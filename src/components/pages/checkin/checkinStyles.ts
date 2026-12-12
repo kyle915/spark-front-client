@@ -100,14 +100,15 @@ export const wrap: CSSProperties = {
   display: "flex",
   justifyContent: "center",
   alignItems: "flex-start",
-  padding: "48px 20px 56px",
-  fontFamily: "system-ui, -apple-system, sans-serif",
+  padding: "max(16px, env(safe-area-inset-top)) 16px 48px",
+  fontFamily: "var(--font-body, 'Geist', system-ui, -apple-system, sans-serif)",
 };
 export const card: CSSProperties = {
   background: "#fff",
   border: "1px solid rgba(0,0,0,0.08)",
-  borderRadius: 18,
+  borderRadius: 16,
   padding: 18,
+  boxShadow: "0 1px 2px rgba(20, 22, 15, 0.04), 0 8px 24px -12px rgba(20, 22, 15, 0.08)",
 };
 export const h2: CSSProperties = { fontSize: 16, fontWeight: 700, margin: 0 };
 export const label: CSSProperties = {
@@ -152,22 +153,22 @@ export const photoRemove: CSSProperties = {
   position: "absolute",
   top: 6,
   right: 6,
-  width: 44,
-  height: 44,
-  minWidth: 44,
-  minHeight: 44,
+  width: 26,
+  height: 26,
   borderRadius: 999,
-  border: "1px solid rgba(255, 255, 255, 0.28)",
-  background: "rgba(20, 22, 15, 0.84)",
+  border: "1px solid rgba(255, 255, 255, 0.32)",
+  background: "rgba(20, 22, 15, 0.82)",
   color: "#fff",
-  fontSize: 18,
+  fontSize: 15,
+  fontWeight: 700,
   lineHeight: 1,
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
   cursor: "pointer",
   padding: 0,
-  zIndex: 1,
+  zIndex: 2,
+  boxShadow: "0 1px 3px rgba(0, 0, 0, 0.3)",
 };
 export function primaryBtn(accent: string): CSSProperties {
   const bg = safeButtonAccent(accent);

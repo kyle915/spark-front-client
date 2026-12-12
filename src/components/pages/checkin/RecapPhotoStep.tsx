@@ -225,8 +225,9 @@ export function PhotoBucketZone({
         </div>
       ) : (
         <>
-          {/* Compact 2-column bucket header: title + single count hint on left, single dashed upload tile on right */}
+          {/* Responsive bucket header: side-by-side on tablet/desktop, stacked full-width title + 2-col button row on <=480px phones */}
           <div
+            className="spark-checkin-photo-bucket-head"
             style={{
               display: "flex",
               alignItems: "center",
@@ -234,7 +235,7 @@ export function PhotoBucketZone({
               gap: 12,
             }}
           >
-            <div style={{ flex: "1 1 0", minWidth: 0 }}>
+            <div className="spark-checkin-photo-bucket-meta" style={{ flex: "1 1 0", minWidth: 0 }}>
               <label
                 style={{
                   ...label,
@@ -303,6 +304,7 @@ export function PhotoBucketZone({
 
             {!atCap ? (
               <div
+                className="spark-checkin-photo-bucket-actions"
                 style={{
                   flex: "0 0 auto",
                   width: "clamp(146px, 44%, 196px)",
@@ -487,29 +489,39 @@ function photoSlotFrame(state: Photo["state"]): CSSProperties {
   }
 }
 
-/** Solid chip so "Uploaded" stays readable on a bright photo. Not a washed overlay. */
-function photoStatusChip(state: Photo["state"]): CSSProperties {
+/** Compact corner status pill so the photo itself stays clearly visible. */
+function photoStatusChip(
+  state: Photo["state"],
+  opts: { iconOnly?: boolean } = {},
+): CSSProperties {
   const base: CSSProperties = {
     position: "absolute",
     left: 6,
-    right: 6,
     bottom: 6,
-    display: "flex",
+    display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 24,
+    gap: 3,
+    minHeight: 22,
+    minWidth: 22,
+    padding: opts.iconOnly ? 0 : "0 7px",
+    maxWidth: "calc(100% - 12px)",
     borderRadius: 999,
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: 800,
     letterSpacing: "0.01em",
+    lineHeight: 1,
     color: "#fff",
     boxShadow: "0 1px 3px rgba(0, 0, 0, 0.35)",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
   };
   switch (state) {
     case "done":
-      return { ...base, background: "#166534" };
+      return { ...base, background: "rgba(22, 101, 52, 0.94)" };
     case "failed":
-      return { ...base, background: "#9b2c14" };
+      return { ...base, background: "rgba(155, 44, 20, 0.94)" };
     case "uploading":
       return { ...base, background: "rgba(20, 24, 26, 0.88)" };
     default: {
@@ -539,264 +551,378 @@ function renderPhotoThumbnails({
     border: "2.5px solid #dc2626",
     boxShadow: "0 0 0 2px rgba(220, 38, 38, 0.25)",
   };
+  const flaggedPhotos = photos
+    .map((photo, index) => ({
+      photo,
+      index,
+      isBlocked: Boolean(blockedPhotoIds?.has(photo.id)),
+      hasCheck: Boolean(photo.check && !photo.check.dismissed && photo.check.message),
+    }))
+    .filter((entry) => entry.isBlocked || entry.hasCheck);
+
   return (
-    <div
-      data-testid="photo-thumbnail-grid"
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-        gap: 8,
-        marginTop: 12,
-      }}
-    >
-      {photos.map((p) => {
-        const isVideo = p.file.type.startsWith("video/");
-        const isBlocked = Boolean(blockedPhotoIds?.has(p.id));
-        const frame = isBlocked ? blockedFrame : photoSlotFrame(p.state);
-        return (
-          <div
-            key={p.id}
-            data-photo-blocked={isBlocked ? "multiple_receipts" : undefined}
-            style={{ minWidth: 0 }}
-          >
+    <div>
+      <div
+        data-testid="photo-thumbnail-grid"
+        className="spark-checkin-photo-grid"
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+          gap: 10,
+          marginTop: 12,
+        }}
+      >
+        {photos.map((p) => {
+          const isVideo = p.file.type.startsWith("video/");
+          const isBlocked = Boolean(blockedPhotoIds?.has(p.id));
+          const frame = isBlocked ? blockedFrame : photoSlotFrame(p.state);
+          const isCompactCheck = !isBlocked && p.state === "done" && !isVideo;
+          return (
             <div
-              style={{
-                position: "relative",
-                width: "100%",
-                aspectRatio: "1 / 1",
-              }}
+              key={p.id}
+              data-photo-blocked={isBlocked ? "multiple_receipts" : undefined}
+              style={{ minWidth: 0 }}
             >
-              {isVideo ? (
-                <video
-                  src={p.previewUrl}
-                  muted
-                  playsInline
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    borderRadius: 10,
-                    opacity: p.state === "done" ? 1 : 0.55,
-                    ...frame,
-                    background: "#111",
-                    display: "block",
-                  }}
-                />
-              ) : p.previewUrl ? (
-                <img
-                  src={p.previewUrl}
-                  alt=""
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    borderRadius: 10,
-                    opacity: p.state === "done" ? 1 : 0.55,
-                    ...frame,
-                    display: "block",
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    borderRadius: 10,
-                    background: isBlocked
-                      ? "#fee2e2"
-                      : p.state === "done"
-                        ? "#e7f6df"
-                        : "#e7e5e4",
-                    ...frame,
-                  }}
-                />
-              )}
-              <span
-                style={
-                  isBlocked
-                    ? { ...photoStatusChip(p.state), background: "#b91c1c" }
-                    : photoStatusChip(p.state)
-                }
-              >
-                {isBlocked
-                  ? "2+ receipts"
-                  : p.state === "done"
-                    ? isVideo
-                      ? "✓ Video"
-                      : "✓ Uploaded"
-                    : p.state === "failed"
-                      ? "Failed"
-                      : "Uploading"}
-              </span>
-              <button
-                type="button"
-                onClick={() => onRemove(p.id)}
-                style={photoRemove}
-                aria-label="Remove photo"
-              >
-                ×
-              </button>
-            </div>
-            {isBlocked ? (
               <div
-                role="alert"
                 style={{
-                  marginTop: 6,
-                  borderRadius: 8,
-                  padding: "6px 8px",
-                  background: "#fef2f2",
-                  border: "1px solid #dc2626",
-                  color: "#991b1b",
+                  position: "relative",
+                  width: "100%",
+                  aspectRatio: "1 / 1",
                 }}
               >
-                <p style={{ fontSize: 12, fontWeight: 700, margin: 0, lineHeight: 1.3 }}>
-                  1 receipt per photo
-                </p>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-                  {onRetake ? (
-                    <button
-                      type="button"
-                      onClick={() => onRetake(p.id)}
-                      aria-label="Remove this photo and take a photo of 1 receipt"
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        minHeight: 44,
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        padding: "8px 13px",
-                        borderRadius: 999,
-                        border: "1px solid #b91c1c",
-                        background: "#dc2626",
-                        color: "#ffffff",
-                        cursor: "pointer",
-                        boxShadow: "0 1px 3px rgba(220, 38, 38, 0.25)",
-                      }}
-                    >
-                      Retake 1 receipt
-                    </button>
-                  ) : null}
-                  {onReplace ? (
-                    <button
-                      type="button"
-                      onClick={() => onReplace(p.id)}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        minHeight: 44,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        padding: "8px 10px",
-                        borderRadius: 999,
-                        border: "1px solid #d6d3c8",
-                        background: "#fff",
-                        color: "#1c1917",
-                        cursor: "pointer",
-                      }}
-                    >
-                      Replace
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => onRemove(p.id)}
+                {isVideo ? (
+                  <video
+                    src={p.previewUrl}
+                    muted
+                    playsInline
                     style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      minHeight: 44,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      padding: "8px 10px",
-                      border: "none",
-                      background: "transparent",
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                      borderRadius: 10,
+                      opacity: p.state === "done" ? 1 : 0.55,
+                      ...frame,
+                      background: "#111",
+                      display: "block",
+                    }}
+                  />
+                ) : p.previewUrl ? (
+                  <img
+                    src={p.previewUrl}
+                    alt=""
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                      borderRadius: 10,
+                      opacity: p.state === "done" ? 1 : 0.55,
+                      ...frame,
+                      display: "block",
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      borderRadius: 10,
+                      background: isBlocked
+                        ? "#fee2e2"
+                        : p.state === "done"
+                          ? "#e7f6df"
+                          : "#e7e5e4",
+                      ...frame,
+                    }}
+                  />
+                )}
+                <span
+                  data-testid="photo-status-pill"
+                  aria-label={
+                    isBlocked
+                      ? "2+ receipts"
+                      : p.state === "done"
+                        ? isVideo
+                          ? "Video uploaded"
+                          : "Uploaded"
+                        : p.state === "failed"
+                          ? "Upload failed"
+                          : "Uploading"
+                  }
+                  title={isCompactCheck ? "Uploaded" : undefined}
+                  style={
+                    isBlocked
+                      ? { ...photoStatusChip(p.state), background: "#b91c1c" }
+                      : photoStatusChip(p.state, { iconOnly: isCompactCheck })
+                  }
+                >
+                  {isBlocked
+                    ? "2+ receipts"
+                    : p.state === "done"
+                      ? isVideo
+                        ? "✓ Video"
+                        : "✓"
+                      : p.state === "failed"
+                        ? "Failed"
+                        : "Uploading"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRemove(p.id)}
+                  className="spark-checkin-photo-remove"
+                  style={photoRemove}
+                  aria-label="Remove photo"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {flaggedPhotos.length > 0 ? (
+        <div
+          data-testid="photo-warning-stack"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+            marginTop: 10,
+          }}
+        >
+          {flaggedPhotos.map(({ photo: p, index, isBlocked, hasCheck }) => {
+            const isVideo = p.file.type.startsWith("video/");
+            const showThumbPreview = Boolean(p.previewUrl && !isVideo);
+            const photoRefLabel = photos.length > 1 ? `Photo #${index + 1}` : null;
+            return (
+              <div
+                key={`warn-${p.id}`}
+                style={{ display: "flex", flexDirection: "column", gap: 8 }}
+              >
+                {isBlocked ? (
+                  <div
+                    role="alert"
+                    style={{
+                      borderRadius: 12,
+                      padding: "10px 12px",
+                      background: "#fef2f2",
+                      border: "1px solid #dc2626",
                       color: "#991b1b",
-                      textDecoration: "underline",
-                      cursor: "pointer",
                     }}
                   >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ) : null}
-            {p.check && !p.check.dismissed && p.check.message ? (
-              <div
-                style={{
-                  marginTop: 6,
-                  borderRadius: 8,
-                  padding: p.check.kind === "warn" ? "6px 8px" : "4px 0",
-                  background: p.check.kind === "warn" ? "#fffbeb" : "transparent",
-                  border: p.check.kind === "warn" ? "1px solid #f59e0b" : "none",
-                  color:
-                    p.check.kind === "warn"
-                      ? "#78350f"
-                      : p.check.kind === "ok"
-                        ? "#166534"
-                        : "#44403c",
-                }}
-              >
-                <p style={{ fontSize: 12, margin: 0, lineHeight: 1.35 }}>{p.check.message}</p>
-                {p.check.kind === "warn" || p.check.kind === "unavailable" ? (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-                    {p.check.kind === "warn" && onRetake ? (
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      {showThumbPreview ? (
+                        <img
+                          src={p.previewUrl}
+                          alt=""
+                          style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: 8,
+                            objectFit: "cover",
+                            flexShrink: 0,
+                            border: "1px solid rgba(220, 38, 38, 0.35)",
+                          }}
+                        />
+                      ) : null}
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <p style={{ fontSize: 13, fontWeight: 700, margin: 0, lineHeight: 1.3 }}>
+                          {photoRefLabel ? `${photoRefLabel} · ` : ""}1 receipt per photo
+                        </p>
+                        <p style={{ fontSize: 12, margin: "2px 0 0", lineHeight: 1.35, color: "#7f1d1d" }}>
+                          Remove this shot and upload a separate photo for each receipt.
+                        </p>
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+                      {onRetake ? (
+                        <button
+                          type="button"
+                          onClick={() => onRetake(p.id)}
+                          aria-label="Remove this photo and take a photo of 1 receipt"
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            minHeight: 44,
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            padding: "8px 14px",
+                            borderRadius: 999,
+                            border: "1px solid #b91c1c",
+                            background: "#dc2626",
+                            color: "#ffffff",
+                            cursor: "pointer",
+                            boxShadow: "0 1px 3px rgba(220, 38, 38, 0.25)",
+                          }}
+                        >
+                          Retake 1 receipt
+                        </button>
+                      ) : null}
+                      {onReplace ? (
+                        <button
+                          type="button"
+                          onClick={() => onReplace(p.id)}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            minHeight: 44,
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            padding: "8px 12px",
+                            borderRadius: 999,
+                            border: "1px solid #d6d3c8",
+                            background: "#fff",
+                            color: "#1c1917",
+                            cursor: "pointer",
+                          }}
+                        >
+                          Replace
+                        </button>
+                      ) : null}
                       <button
                         type="button"
-                        onClick={() => onRetake(p.id)}
+                        onClick={() => onRemove(p.id)}
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
                           justifyContent: "center",
                           minHeight: 44,
-                          fontSize: 12,
+                          fontSize: 12.5,
                           fontWeight: 700,
                           padding: "8px 10px",
-                          borderRadius: 999,
-                          border: "1px solid #d97706",
-                          background: "#fff",
-                          color: "#92400e",
+                          border: "none",
+                          background: "transparent",
+                          color: "#991b1b",
+                          textDecoration: "underline",
                           cursor: "pointer",
                         }}
                       >
-                        Retake
+                        Remove
                       </button>
-                    ) : null}
-                    {p.check.kind === "warn" && onReplace ? (
-                      <button
-                        type="button"
-                        onClick={() => onReplace(p.id)}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          minHeight: 44,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          padding: "8px 10px",
-                          borderRadius: 999,
-                          border: "1px solid #d6d3c8",
-                          background: "#fff",
-                          color: "#44403c",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Replace
-                      </button>
-                    ) : null}
-                    {onKeep ? (
+                    </div>
+                  </div>
+                ) : null}
+                {hasCheck && p.check ? (
+                  <div
+                    style={{
+                      borderRadius: 12,
+                      padding: p.check.kind === "warn" ? "10px 12px" : "6px 10px",
+                      background: p.check.kind === "warn" ? "#fffbeb" : "#ffffff",
+                      border:
+                        p.check.kind === "warn"
+                          ? "1px solid #f59e0b"
+                          : "1px solid rgba(28, 25, 23, 0.1)",
+                      color:
+                        p.check.kind === "warn"
+                          ? "#78350f"
+                          : p.check.kind === "ok"
+                            ? "#166534"
+                            : "#44403c",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      {showThumbPreview && p.check.kind === "warn" ? (
+                        <img
+                          src={p.previewUrl}
+                          alt=""
+                          style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: 8,
+                            objectFit: "cover",
+                            flexShrink: 0,
+                            border: "1px solid rgba(217, 119, 6, 0.35)",
+                          }}
+                        />
+                      ) : null}
+                      <p style={{ fontSize: 12.5, margin: 0, lineHeight: 1.4, flex: 1 }}>
+                        {photoRefLabel ? <strong>{photoRefLabel}: </strong> : null}
+                        {p.check.message}
+                      </p>
+                    </div>
+                    {p.check.kind === "warn" || p.check.kind === "unavailable" ? (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+                        {p.check.kind === "warn" && onRetake ? (
+                          <button
+                            type="button"
+                            onClick={() => onRetake(p.id)}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              minHeight: 44,
+                              fontSize: 12.5,
+                              fontWeight: 700,
+                              padding: "8px 14px",
+                              borderRadius: 999,
+                              border: "1px solid #d97706",
+                              background: "#fff",
+                              color: "#92400e",
+                              cursor: "pointer",
+                            }}
+                          >
+                            Retake
+                          </button>
+                        ) : null}
+                        {p.check.kind === "warn" && onReplace ? (
+                          <button
+                            type="button"
+                            onClick={() => onReplace(p.id)}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              minHeight: 44,
+                              fontSize: 12.5,
+                              fontWeight: 700,
+                              padding: "8px 14px",
+                              borderRadius: 999,
+                              border: "1px solid #d6d3c8",
+                              background: "#fff",
+                              color: "#44403c",
+                              cursor: "pointer",
+                            }}
+                          >
+                            Replace
+                          </button>
+                        ) : null}
+                        {onKeep ? (
+                          <button
+                            type="button"
+                            onClick={() => onKeep(p.id)}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              minHeight: 44,
+                              fontSize: 12.5,
+                              fontWeight: 700,
+                              padding: "8px 10px",
+                              border: "none",
+                              background: "transparent",
+                              color: "#57534e",
+                              textDecoration: "underline",
+                              cursor: "pointer",
+                            }}
+                          >
+                            Keep
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : onKeep ? (
                       <button
                         type="button"
                         onClick={() => onKeep(p.id)}
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
-                          justifyContent: "center",
                           minHeight: 44,
                           fontSize: 12,
-                          fontWeight: 700,
-                          padding: "8px 10px",
+                          fontWeight: 600,
+                          marginTop: 2,
+                          padding: "0 4px",
                           border: "none",
                           background: "transparent",
                           color: "#57534e",
@@ -804,37 +930,16 @@ function renderPhotoThumbnails({
                           cursor: "pointer",
                         }}
                       >
-                        Keep
+                        Dismiss
                       </button>
                     ) : null}
                   </div>
-                ) : onKeep ? (
-                  <button
-                    type="button"
-                    onClick={() => onKeep(p.id)}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      minHeight: 44,
-                      fontSize: 12,
-                      fontWeight: 600,
-                      marginTop: 2,
-                      padding: "0 4px",
-                      border: "none",
-                      background: "transparent",
-                      color: "#57534e",
-                      textDecoration: "underline",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Dismiss
-                  </button>
                 ) : null}
               </div>
-            ) : null}
-          </div>
-        );
-      })}
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

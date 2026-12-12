@@ -92,7 +92,6 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
       data-testid="walkup-docked-inspector"
       aria-label={`Inspecting ${row.ambassadorName || "walk-up"}`}
       className="spark-card p-4 xl:sticky xl:top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4"
-      style={{ borderRadius: 16 }}
     >
       <div
         className="flex items-start justify-between gap-2 pb-3"

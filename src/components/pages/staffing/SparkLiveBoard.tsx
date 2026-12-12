@@ -28,7 +28,7 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { LowStockGuardrailBanner } from "@/components/pages/today/LowStockGuardrailBanner";
 import type { LowStockShiftItem } from "@/components/pages/today/lowStockGuardrail";
-import { Check, Copy, Download, MessageCircle, MessageSquare, MoreHorizontal, Phone, RotateCw } from "lucide-react";
+import { BadgeCheck, Check, Clock, Copy, Download, MessageCircle, MessageSquare, MoreHorizontal, Phone, RotateCw } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
@@ -221,14 +221,7 @@ const TriggerBackupAlertButton: React.FC<{
     <div className="flex items-center gap-2 shrink-0">
       {hasCascade ? (
         <span
-          className="mono text-[9px]"
-          style={{
-            letterSpacing: "0.1em",
-            color: "var(--spark-orange)",
-            border: "1px solid rgba(239,90,42,0.45)",
-            borderRadius: 999,
-            padding: "2px 8px",
-          }}
+          className="chip chip-sm chip-orange whitespace-nowrap"
           title="Backup cascade open for this shift"
         >
           CASCADE
@@ -298,10 +291,24 @@ const BARow: React.FC<{
   const hasFix = ba.lat != null && ba.lng != null;
   const dial = cleanDialablePhone(ba.phone);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [punchEditKind, setPunchEditKind] = useState<"in" | "out" | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const punchWrapRef = useRef<HTMLDivElement | null>(null);
   useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
     priority: LAYER_PRIORITY.MENU,
   });
+
+  useEffect(() => {
+    if (!punchEditKind || !punchWrapRef.current) return;
+    const targetLabel = punchEditKind === "in" ? "Edit in" : "Edit out";
+    const buttons = punchWrapRef.current.querySelectorAll("button");
+    for (const btn of buttons) {
+      if (btn.textContent?.trim() === targetLabel) {
+        btn.click();
+        break;
+      }
+    }
+  }, [punchEditKind]);
 
   return (
     <div className="spark-live-ba-row">
@@ -319,42 +326,23 @@ const BARow: React.FC<{
         <span className="truncate font-medium">{ba.name}</span>
         {ba.certStatus === "certified" ? (
           <span
-            className="mono text-[9px] whitespace-nowrap"
-            style={{
-              letterSpacing: "0.08em",
-              color: "var(--spark-ok-ink)",
-              border: "1px solid var(--spark-ok-border, rgba(197,245,70,0.4))",
-              borderRadius: 999,
-              padding: "1px 6px",
-            }}
+            className="inline-flex items-center shrink-0"
+            style={{ color: "var(--spark-ok-ink)", opacity: 0.85 }}
             title="Verified Brand Certified"
+            aria-label="Verified Brand Certified"
           >
-            CERTIFIED
+            <BadgeCheck size={14} strokeWidth={2} aria-hidden="true" />
           </span>
         ) : ba.certStatus === "needs_recert" ? (
           <span
-            className="mono text-[9px] whitespace-nowrap"
-            style={{
-              letterSpacing: "0.08em",
-              color: "var(--spark-gold)",
-              border: "1px solid rgba(255,196,0,0.4)",
-              borderRadius: 999,
-              padding: "1px 6px",
-            }}
+            className="chip chip-sm chip-gold whitespace-nowrap"
             title="Brand updated quiz — re-certification needed"
           >
             RE-CERT
           </span>
         ) : ba.certStatus === "uncertified" ? (
           <span
-            className="mono text-[9px] whitespace-nowrap"
-            style={{
-              letterSpacing: "0.08em",
-              color: "var(--spark-orange)",
-              border: "1px solid rgba(239,90,42,0.45)",
-              borderRadius: 999,
-              padding: "1px 6px",
-            }}
+            className="chip chip-sm chip-orange whitespace-nowrap"
             title="Has not passed this brand's readiness check yet"
           >
             UNCERTIFIED
@@ -362,14 +350,7 @@ const BARow: React.FC<{
         ) : null}
         {ba.pendingApproval ? (
           <span
-            className="mono text-[9px] whitespace-nowrap"
-            style={{
-              letterSpacing: "0.1em",
-              color: "var(--spark-gold)",
-              border: "1px solid rgba(255,196,0,0.4)",
-              borderRadius: 999,
-              padding: "1px 6px",
-            }}
+            className="chip chip-sm chip-gold whitespace-nowrap"
             title="Walk-up — hours log when you approve their recap"
           >
             PENDING RECAP
@@ -378,14 +359,11 @@ const BARow: React.FC<{
         <GeofenceBadge miles={ba.geofenceMismatchMiles} compact />
         {!ba.isComplianceReady && ba.readinessMissing.length > 0 ? (
           <span
-            className="mono text-[9px] whitespace-nowrap"
+            className="chip chip-sm whitespace-nowrap"
             style={{
-              letterSpacing: "0.08em",
               color: "var(--spark-warn-badge-ink)",
               background: "var(--spark-warn-bg)",
-              border: "1px solid var(--spark-warn-border)",
-              borderRadius: 999,
-              padding: "1px 6px",
+              borderColor: "var(--spark-warn-border)",
             }}
             title={`Pre-shift readiness missing: ${ba.readinessMissing.join(", ")}`}
           >
@@ -449,17 +427,30 @@ const BARow: React.FC<{
         )}
       </div>
 
-      <div className="spark-live-ba-punch">
+      <div
+        ref={punchWrapRef}
+        className="spark-live-ba-punch"
+        onClick={(e) => {
+          if (!punchEditKind) return;
+          const btn = (e.target as HTMLElement | null)?.closest("button");
+          if (btn && btn.textContent?.trim() === "Cancel") {
+            setPunchEditKind(null);
+          }
+        }}
+      >
         <AdminPunchControls
           eventUuid={eventUuid}
           ambassadorUuid={ba.ambassadorUuid}
           status={ba.status}
-          clockInAt={ba.clockInAt}
-          clockOutAt={ba.clockOutAt}
+          clockInAt={punchEditKind ? ba.clockInAt : null}
+          clockOutAt={punchEditKind ? ba.clockOutAt : null}
           referenceLocalIso={shiftStartLocal}
           referenceInstantIso={shiftStartTime}
           utcOffsetMinutes={venueOffsetMinutes}
-          onDone={onPunchChange}
+          onDone={() => {
+            setPunchEditKind(null);
+            onPunchChange();
+          }}
         />
       </div>
 
@@ -467,10 +458,14 @@ const BARow: React.FC<{
         <button
           type="button"
           className="spark-row-overflow-btn"
-          aria-label={`Contact actions for ${ba.name}`}
+          aria-label={`More actions for ${ba.name}`}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          title={`Text, call, or DM ${ba.name}`}
+          title={
+            ba.clockInAt || ba.clockOutAt
+              ? `Contact ${ba.name} or edit punch times`
+              : `Text, call, or DM ${ba.name}`
+          }
           onClick={() => setMenuOpen((v) => !v)}
         >
           <MoreHorizontal size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -478,7 +473,7 @@ const BARow: React.FC<{
         {menuOpen ? (
           <div
             role="menu"
-            aria-label={`Contact ${ba.name}`}
+            aria-label={`Actions for ${ba.name}`}
             className="spark-row-overflow-menu absolute right-0 top-full mt-1 z-30"
           >
             {dial ? (
@@ -527,6 +522,39 @@ const BARow: React.FC<{
               <MessageCircle size={13} strokeWidth={1.75} aria-hidden="true" />
               <span>DM</span>
             </Link>
+            {(ba.clockInAt || ba.clockOutAt) ? (
+              <>
+                <div className="spark-row-overflow-divider" role="separator" />
+                {ba.clockInAt ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="spark-row-overflow-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setPunchEditKind("in");
+                    }}
+                  >
+                    <Clock size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Edit in</span>
+                  </button>
+                ) : null}
+                {ba.clockOutAt ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="spark-row-overflow-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setPunchEditKind("out");
+                    }}
+                  >
+                    <Clock size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Edit out</span>
+                  </button>
+                ) : null}
+              </>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -852,10 +880,11 @@ const Inner: React.FC<{
           {visibleShifts.map((s) => (
             <div
               key={s.eventUuid}
-              className="rounded-2xl p-4"
+              className="spark-card p-4"
               style={{
-                background: "var(--spark-panel, rgba(var(--spark-ink-rgb),0.02))",
-                border: `1px solid ${s.noShows > 0 ? "rgba(239,90,42,0.3)" : "var(--spark-border)"}`,
+                borderColor: s.noShows > 0 ? "rgba(239,90,42,0.35)" : undefined,
+                boxShadow:
+                  s.noShows > 0 ? "inset 3px 0 0 var(--spark-orange)" : undefined,
               }}
             >
               <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3">

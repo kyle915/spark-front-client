@@ -66,15 +66,18 @@ const RecapAiQaView: React.FC<{
 
   return (
     <div
-      className={compact ? "rounded-xl p-3 space-y-2" : "spark-card p-4 space-y-2.5"}
+      className={compact ? "rounded-xl p-3.5 space-y-2.5" : "spark-card p-5 space-y-3"}
       style={{
-        background: "var(--spark-surface-2, var(--spark-surface))",
+        background: "var(--spark-surface)",
         border: "1px solid var(--spark-border)",
       }}
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-          <MessageSquare size={13} strokeWidth={1.65} style={{ color: "var(--spark-lime)" }} />
+        <span
+          className="inline-flex items-center gap-1.5 text-sm font-semibold"
+          style={{ color: "var(--spark-text)" }}
+        >
+          <MessageSquare size={14} strokeWidth={1.75} style={{ color: "var(--spark-text-meta)" }} />
           <span>AI QA Check</span>
           {qa ? (
             <span className="chip chip-sm chip-muted">
@@ -88,28 +91,27 @@ const RecapAiQaView: React.FC<{
             type="button"
             disabled={summarizing}
             onClick={handleRun}
-            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
-            <MessageSquare size={12} strokeWidth={1.65} />
+            <MessageSquare size={12} strokeWidth={1.75} />
             {summarizing ? "Analyzing…" : "Run AI QA"}
           </button>
         ) : null}
       </div>
 
       {qa ? (
-        <div className="space-y-2 text-xs">
+        <div className="space-y-2.5 text-xs">
           {(qa.safetyWarning || (qa.moderationFlags && qa.moderationFlags.length > 0)) ? (
             <div
               role="alert"
-              className="rounded-lg p-2.5 flex items-start gap-2"
+              className="border-t pt-2.5 flex items-start gap-2"
               style={{
-                background: "rgba(239, 90, 42, 0.12)",
-                border: "1px solid rgba(239, 90, 42, 0.45)",
-                color: "var(--spark-orange)",
+                borderColor: "var(--spark-hairline, var(--spark-border))",
+                color: "var(--spark-flag-ink, var(--spark-orange))",
               }}
             >
               <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <p className="m-0 font-semibold">
                   {qa.safetyWarning || "Content safety check flagged this recap for staff review before client approval."}
                 </p>
@@ -149,17 +151,16 @@ const RecapAiQaView: React.FC<{
               ))}
             </div>
           ) : (
-            <p className="m-0" style={{ color: "var(--spark-lime)" }}>
+            <p className="m-0 font-medium" style={{ color: "var(--spark-ok-ink)" }}>
               No AI anomalies flagged.
             </p>
           )}
 
           {qa.visualQaNotes && qa.visualQaNotes.length > 0 ? (
             <div
-              className="rounded-lg p-2.5 space-y-1"
+              className="border-t pt-2.5 space-y-1"
               style={{
-                background: "var(--spark-surface)",
-                border: "1px solid var(--spark-border)",
+                borderColor: "var(--spark-hairline, var(--spark-border))",
               }}
             >
               <p className="m-0 mono text-[10px] font-semibold" style={{ color: "var(--spark-text-meta)" }}>
@@ -175,10 +176,9 @@ const RecapAiQaView: React.FC<{
 
           {qa.followUpQuestion ? (
             <div
-              className="rounded-lg p-2.5 flex items-start justify-between gap-2"
+              className="border-t pt-2.5 flex items-start justify-between gap-2"
               style={{
-                background: "var(--spark-surface)",
-                border: "1px solid var(--spark-border)",
+                borderColor: "var(--spark-hairline, var(--spark-border))",
               }}
             >
               <p className="m-0 flex-1" style={{ color: "var(--spark-text-secondary)" }}>

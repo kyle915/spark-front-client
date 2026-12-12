@@ -18,7 +18,8 @@ import {
   type IEnvironment,
 } from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowRight, Check, CheckCheck, Copy, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, CheckCheck, Copy, RotateCcw, X } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -354,13 +355,17 @@ const InboxSkeleton: React.FC = () => (
       <div className="skeleton-block" style={{ height: 11, width: 160 }} />
       <div className="skeleton-block" style={{ height: 32, width: 260 }} />
     </div>
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="spark-card p-4 space-y-2">
-          <div className="skeleton-block" style={{ height: 10, width: 110 }} />
-          <div className="skeleton-block" style={{ height: 28, width: 56 }} />
-        </div>
-      ))}
+    <div className="spark-card px-3 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
+      <div className="flex items-center gap-2">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="skeleton-block" style={{ height: 24, width: 112 }} />
+        ))}
+      </div>
+      <div className="flex items-center gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="skeleton-block" style={{ height: 24, width: 78 }} />
+        ))}
+      </div>
     </div>
     <div className="flex flex-col lg:flex-row gap-4">
       <div className="w-full lg:w-[400px] xl:w-[440px] lg:shrink-0 spark-card p-4 space-y-3">
@@ -1329,6 +1334,11 @@ const Inner: React.FC = () => {
   };
 
   const approvalsRoute = isClient ? "/my-approvals" : "/approvals";
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const shortcutsRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(shortcutsOpen, () => setShortcutsOpen(false), shortcutsRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
   const hasActiveFilter =
     activeTab !== "all" || quickFilter !== "all" || searchQuery.trim().length > 0;
 
@@ -1380,7 +1390,9 @@ const Inner: React.FC = () => {
   return (
     <div
       className={`space-y-5 w-full spark-fade-in ${
-        selectedUuids.size > 0 || undoBanner ? "pb-24" : ""
+        selectedUuids.size > 0 || undoBanner
+          ? "pb-[calc(6rem+env(safe-area-inset-bottom,0px))]"
+          : ""
       }`.trim()}
     >
       <ErrorBoundary fallback={null}>
@@ -1467,13 +1479,80 @@ const Inner: React.FC = () => {
             }}
           />
           {activeStream === "needs_you" && counts.all > 0 ? (
-            <span
-              className="hidden xl:inline-block text-xs"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Shortcuts: / search · j/k move · x select · a approve · d decline · e dismiss ·
-              Enter open
-            </span>
+            <div ref={shortcutsRef} className="relative">
+              <button
+                type="button"
+                data-testid="inbox-shortcuts-trigger"
+                aria-haspopup="dialog"
+                aria-expanded={shortcutsOpen}
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts"
+                onClick={() => setShortcutsOpen((v) => !v)}
+                className="mono text-[10px] px-2 py-1 rounded-md cursor-pointer"
+                style={{
+                  letterSpacing: "0.14em",
+                  background: shortcutsOpen
+                    ? "var(--spark-selected-bg)"
+                    : "rgba(var(--spark-ink-rgb),0.04)",
+                  border:
+                    "1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb),0.08))",
+                  color: shortcutsOpen
+                    ? "var(--spark-selected-ink)"
+                    : "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+                }}
+              >
+                ?
+              </button>
+              {shortcutsOpen ? (
+                <div
+                  role="dialog"
+                  aria-label="Inbox keyboard shortcuts"
+                  data-testid="inbox-shortcuts-popover"
+                  className="spark-row-overflow-menu absolute right-0 top-full mt-1.5 z-30 min-w-[230px] p-3 space-y-2"
+                >
+                  <p
+                    className="label-mini m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Keyboard shortcuts
+                  </p>
+                  <dl className="m-0 space-y-1.5 text-xs">
+                    {(
+                      [
+                        ["/", "Focus search"],
+                        ["j / k", "Next / previous item"],
+                        ["x", "Toggle select"],
+                        ["a", "Approve active"],
+                        ["d", "Decline active"],
+                        ["e", "Dismiss active"],
+                        ["Enter", "Open full request"],
+                      ] as const
+                    ).map(([keys, desc]) => (
+                      <div
+                        key={keys}
+                        className="flex items-center justify-between gap-3"
+                      >
+                        <dt style={{ color: "var(--spark-text-secondary)" }}>
+                          {desc}
+                        </dt>
+                        <dd className="m-0">
+                          <kbd
+                            className="mono text-[10px] px-1.5 py-0.5 rounded"
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              border: "1px solid var(--spark-border)",
+                              color: "var(--spark-text)",
+                            }}
+                          >
+                            {keys}
+                          </kbd>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>
@@ -1522,82 +1601,159 @@ const Inner: React.FC = () => {
         </ErrorBoundary>
       ) : (
         <>
-          {/* Interactive urgency summary tiles */}
+          {/* Fused urgency summary + queue quick-filter strip */}
           {counts.all > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {(
-                [
-                  {
-                    key: "sla" as const,
-                    label: "Waiting 3d+",
-                    hint: "Oldest requests needing a decision",
-                    count: counts.sla,
-                    color: "var(--spark-flag-ink)",
-                    outline: "var(--spark-orange)",
-                  },
-                  {
-                    key: "pending" as const,
-                    label: "Awaiting approval",
-                    hint: "Incoming requests under 72 hours",
-                    count: counts.pending,
-                    color: "var(--spark-warn-badge-ink)",
-                    outline: "var(--spark-warn-ink)",
-                  },
-                  {
-                    key: "declined" as const,
-                    label: "Declined (7d)",
-                    hint: "Recent declines to re-route or follow up",
-                    count: counts.declined,
-                    color: "var(--spark-info-ink)",
-                    outline: "var(--spark-sky)",
-                  },
-                ] as const
-              ).map((card) => {
-                const active = activeTab === card.key;
-                return (
+            <div
+              data-testid="inbox-fused-urgency-strip"
+              className="spark-card px-3 py-2 flex items-center justify-between gap-2.5 flex-wrap"
+            >
+              <div
+                role="group"
+                aria-label="Filter inbox by urgency"
+                className="flex items-center gap-1.5 flex-wrap"
+              >
+                {(
+                  [
+                    {
+                      key: "sla" as const,
+                      label: "Waiting 3d+",
+                      hint: "Oldest requests needing a decision",
+                      count: counts.sla,
+                      dot: "var(--spark-orange)",
+                      color: "var(--spark-flag-ink)",
+                    },
+                    {
+                      key: "pending" as const,
+                      label: "Awaiting approval",
+                      hint: "Incoming requests under 72 hours",
+                      count: counts.pending,
+                      dot: "var(--spark-warn-ink)",
+                      color: "var(--spark-warn-badge-ink)",
+                    },
+                    {
+                      key: "declined" as const,
+                      label: "Declined (7d)",
+                      hint: "Recent declines to re-route or follow up",
+                      count: counts.declined,
+                      dot: "var(--spark-sky)",
+                      color: "var(--spark-info-ink)",
+                    },
+                  ] as const
+                ).map((card) => {
+                  const active = activeTab === card.key;
+                  return (
+                    <button
+                      key={card.key}
+                      type="button"
+                      aria-pressed={active}
+                      title={card.hint}
+                      onClick={() => {
+                        const nextTab = activeTab === card.key ? "all" : card.key;
+                        setActiveTab(nextTab);
+                        if (
+                          nextTab === "declined" &&
+                          quickFilter === "needs_action"
+                        ) {
+                          setQuickFilter("all");
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer"
+                      style={{
+                        background: active
+                          ? "var(--spark-selected-bg)"
+                          : "transparent",
+                        color: active ? "var(--spark-selected-ink)" : card.color,
+                        border: active
+                          ? "1px solid var(--spark-border)"
+                          : "1px solid transparent",
+                        fontWeight: active ? 600 : 500,
+                      }}
+                    >
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{ background: card.dot }}
+                        aria-hidden="true"
+                      />
+                      <span>{card.label}</span>
+                      <span
+                        className="tab-num text-[11px] font-bold px-1.5 py-0.5 rounded-full leading-none"
+                        style={{
+                          background: active
+                            ? "var(--spark-surface)"
+                            : "rgba(var(--spark-ink-rgb), 0.06)",
+                          color: active
+                            ? "var(--spark-selected-ink)"
+                            : "var(--spark-text)",
+                        }}
+                      >
+                        {card.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap ml-auto">
+                <div
+                  role="group"
+                  aria-label="Quick filter inbox queue"
+                  className="flex items-center gap-1 flex-wrap"
+                >
+                  {quickFilterPills.map((pill) => {
+                    const active = quickFilter === pill.key;
+                    return (
+                      <button
+                        key={pill.key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setQuickFilter(pill.key)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer"
+                        style={{
+                          background: active
+                            ? "var(--spark-selected-bg)"
+                            : "transparent",
+                          color: active
+                            ? "var(--spark-selected-ink)"
+                            : "var(--spark-text-secondary)",
+                          border: active
+                            ? "1px solid var(--spark-border)"
+                            : "1px solid transparent",
+                          fontWeight: active ? 600 : 500,
+                        }}
+                      >
+                        <span>{pill.label}</span>
+                        <span
+                          className="tab-num text-[11px] leading-none px-1.5 py-0.5 rounded-full"
+                          style={{
+                            background: active
+                              ? "var(--spark-surface)"
+                              : "rgba(var(--spark-ink-rgb), 0.06)",
+                            color: active
+                              ? "var(--spark-selected-ink)"
+                              : "var(--spark-text-meta)",
+                          }}
+                        >
+                          {pill.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {hasActiveFilter ? (
                   <button
-                    key={card.key}
                     type="button"
-                    aria-pressed={active}
                     onClick={() => {
-                      const nextTab = activeTab === card.key ? "all" : card.key;
-                      setActiveTab(nextTab);
-                      if (
-                        nextTab === "declined" &&
-                        quickFilter === "needs_action"
-                      ) {
-                        setQuickFilter("all");
-                      }
+                      setActiveTab("all");
+                      setQuickFilter("all");
+                      setSearchQuery("");
                     }}
-                    className="spark-card p-3.5 text-left transition cursor-pointer"
-                    style={{
-                      outline: active ? `1.5px solid ${card.outline}` : undefined,
-                      background: active
-                        ? "var(--spark-selected-bg)"
-                        : undefined,
-                    }}
+                    className="text-xs underline cursor-pointer bg-transparent border-0"
+                    style={{ color: "var(--spark-text-secondary)" }}
                   >
-                    <p
-                      className="text-xs font-semibold mb-1"
-                      style={{ color: card.color }}
-                    >
-                      {card.label}
-                    </p>
-                    <p
-                      className="tab-num text-2xl font-bold"
-                      style={{ color: "var(--spark-text)" }}
-                    >
-                      {card.count}
-                    </p>
-                    <p
-                      className="text-xs mt-0.5"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      {card.hint}
-                    </p>
+                    Reset
                   </button>
-                );
-              })}
+                ) : null}
+              </div>
             </div>
           )}
 
@@ -1629,68 +1785,39 @@ const Inner: React.FC = () => {
               data-inbox-workbench="split-pane"
               className="flex flex-col lg:flex-row lg:items-start gap-4 w-full"
             >
-              {/* Left Pane: Queue Rail (Quo quick-filters + compact rows) */}
+              {/* Left Pane: Queue Rail (compact select + sort bar + rows) */}
               <div className="w-full lg:w-[400px] xl:w-[440px] lg:shrink-0 spark-card overflow-hidden flex flex-col">
-                {/* Quo-style compact Quick-Filter Pills right in queue header */}
                 <div
-                  className="px-3.5 py-2.5 space-y-2.5"
+                  className="px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap"
                   style={{
                     borderBottom: "1px solid var(--spark-border)",
                     background: "var(--spark-surface-2)",
                   }}
                 >
-                  <div
-                    role="group"
-                    aria-label="Quick filter inbox queue"
-                    className="flex items-center gap-1.5 flex-wrap"
-                  >
-                    {quickFilterPills.map((pill) => {
-                      const active = quickFilter === pill.key;
-                      return (
-                        <button
-                          key={pill.key}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setQuickFilter(pill.key)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer"
-                          style={{
-                            background: active
-                              ? "var(--spark-selected-bg)"
-                              : "transparent",
-                            color: active
-                              ? "var(--spark-selected-ink)"
-                              : "var(--spark-text-secondary)",
-                            border: active
-                              ? "1px solid var(--spark-border)"
-                              : "1px solid transparent",
-                            fontWeight: active ? 600 : 500,
-                          }}
-                        >
-                          <span>{pill.label}</span>
-                          <span
-                            className="tab-num text-[11px] leading-none px-1.5 py-0.5 rounded-full"
-                            style={{
-                              background: active
-                                ? "var(--spark-surface)"
-                                : "rgba(var(--spark-ink-rgb), 0.06)",
-                              color: active
-                                ? "var(--spark-selected-ink)"
-                                : "var(--spark-text-meta)",
-                            }}
-                          >
-                            {pill.count}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      disabled={items.length === 0}
+                      onChange={toggleSelectAllVisible}
+                      aria-label="Select all visible inbox items"
+                      style={{ accentColor: "var(--spark-lime)" }}
+                    />
+                    <span
+                      className="tab-num"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {selectedUuids.size > 0
+                        ? `${selectedUuids.size} selected`
+                        : `Select visible (${items.length})`}
+                    </span>
+                  </label>
 
                   <div
                     role="group"
                     aria-label="Sort inbox queue"
                     className="flex items-center gap-1 flex-wrap text-[11px]"
                   >
-                    <span style={{ color: "var(--spark-text-meta)" }}>Sort:</span>
                     {(
                       [
                         ["urgency", "Urgency / SLA"],
@@ -1716,41 +1843,6 @@ const Inner: React.FC = () => {
                         {lbl}
                       </button>
                     ))}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={allVisibleSelected}
-                        disabled={items.length === 0}
-                        onChange={toggleSelectAllVisible}
-                        aria-label="Select all visible inbox items"
-                        style={{ accentColor: "var(--spark-lime)" }}
-                      />
-                      <span
-                        className="tab-num"
-                        style={{ color: "var(--spark-text-secondary)" }}
-                      >
-                        {selectedUuids.size > 0
-                          ? `${selectedUuids.size} selected`
-                          : `Select visible (${items.length})`}
-                      </span>
-                    </label>
-                    {hasActiveFilter ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab("all");
-                          setQuickFilter("all");
-                          setSearchQuery("");
-                        }}
-                        className="underline cursor-pointer"
-                        style={{ color: "var(--spark-text-secondary)" }}
-                      >
-                        Reset filter
-                      </button>
-                    ) : null}
                   </div>
                 </div>
 
@@ -2180,22 +2272,23 @@ const Inner: React.FC = () => {
             <div
               role="region"
               aria-label="Bulk inbox actions"
-              className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-4 right-4 md:left-72 md:right-6 z-40 mx-auto max-w-2xl rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap text-xs spark-fade-in"
-              style={{
-                background: "rgba(var(--spark-bg-rgb), 0.94)",
-                border: "1px solid var(--spark-border)",
-                boxShadow: "0 16px 36px rgba(0, 0, 0, 0.42)",
-                backdropFilter: "saturate(180%) blur(12px)",
-                WebkitBackdropFilter: "saturate(180%) blur(12px)",
-              }}
+              className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
             >
-              <span
-                className="font-semibold tab-num"
-                style={{ color: "var(--spark-text)" }}
-              >
-                {selectedUuids.size} selected
-              </span>
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="spark-floating-bulk-pill">
+                <span className="spark-floating-bulk-count tab-num">
+                  {selectedUuids.size} selected
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedUuids(new Set())}
+                  disabled={bulkPhase !== "idle"}
+                  aria-label="Clear selection"
+                  title="Clear selection"
+                  className="spark-floating-bulk-clear"
+                >
+                  <X size={13} strokeWidth={2} aria-hidden />
+                </button>
+                <span className="spark-floating-bulk-divider" aria-hidden="true" />
                 {bulkDeclineOpen ? (
                   <>
                     <input
@@ -2204,7 +2297,7 @@ const Inner: React.FC = () => {
                       onChange={(e) => setBulkDeclineReason(e.target.value)}
                       placeholder="Shared decline note (optional)…"
                       aria-label="Bulk decline reason"
-                      className="rounded-lg px-2.5 py-1.5 text-xs min-w-[180px]"
+                      className="rounded-lg px-2.5 py-1 text-xs min-w-[180px]"
                       style={{
                         background: "var(--spark-bg)",
                         border: "1px solid var(--spark-border)",
@@ -2215,10 +2308,11 @@ const Inner: React.FC = () => {
                       type="button"
                       disabled={bulkPhase !== "idle"}
                       onClick={() => void handleBulkDecline()}
-                      className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer disabled:opacity-50"
+                      className="spark-floating-bulk-danger"
                       style={{
-                        background: "var(--spark-badge-alert-bg, var(--spark-orange))",
-                        color: "var(--spark-badge-alert-ink, #ffffff)",
+                        background: "var(--spark-badge-alert-bg, #c2410c)",
+                        borderColor: "var(--spark-badge-alert-bg, #c2410c)",
+                        color: "#ffffff",
                       }}
                     >
                       Confirm decline {bulkApprovableCount}
@@ -2229,8 +2323,7 @@ const Inner: React.FC = () => {
                         setBulkDeclineOpen(false);
                         setBulkDeclineReason("");
                       }}
-                      className="underline px-1 cursor-pointer"
-                      style={{ color: "var(--spark-text-secondary)" }}
+                      className="spark-floating-bulk-secondary"
                     >
                       Cancel
                     </button>
@@ -2244,11 +2337,7 @@ const Inner: React.FC = () => {
                           pendingLabel={`Approving ${bulkApprovableCount}…`}
                           successLabel="Approved"
                           onClick={() => void handleBulkApprove()}
-                          className="px-3.5 py-1.5 rounded-xl font-semibold cursor-pointer"
-                          style={{
-                            background: "var(--spark-lime)",
-                            color: "var(--spark-on-accent)",
-                          }}
+                          className="spark-floating-bulk-primary"
                         >
                           Approve {bulkApprovableCount}
                         </ActionMorphButton>
@@ -2256,11 +2345,7 @@ const Inner: React.FC = () => {
                           type="button"
                           disabled={bulkPhase !== "idle"}
                           onClick={() => setBulkDeclineOpen(true)}
-                          className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer disabled:opacity-50"
-                          style={{
-                            border: "1px solid rgba(239,90,42,0.45)",
-                            color: "var(--spark-flag-ink, var(--spark-orange))",
-                          }}
+                          className="spark-floating-bulk-danger"
                         >
                           Decline {bulkApprovableCount}
                         </button>
@@ -2269,21 +2354,9 @@ const Inner: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => dismissMany([...selectedUuids])}
-                      className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
-                      style={{
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                      }}
+                      className="spark-floating-bulk-secondary"
                     >
                       Dismiss {selectedUuids.size}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedUuids(new Set())}
-                      className="underline px-1.5 cursor-pointer"
-                      style={{ color: "var(--spark-text-secondary)" }}
-                    >
-                      Clear
                     </button>
                   </>
                 )}
@@ -2293,29 +2366,22 @@ const Inner: React.FC = () => {
             <div
               role="status"
               aria-live="polite"
-              className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-4 right-4 md:left-72 md:right-6 z-40 mx-auto max-w-md rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs spark-fade-in"
-              style={{
-                background: "rgba(var(--spark-bg-rgb), 0.95)",
-                border: "1px solid var(--spark-border)",
-                boxShadow: "0 14px 32px rgba(0, 0, 0, 0.38)",
-                backdropFilter: "saturate(180%) blur(12px)",
-              }}
+              className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
             >
-              <span style={{ color: "var(--spark-text)" }}>
-                {undoBanner.label}
-              </span>
-              <button
-                type="button"
-                onClick={handleUndoDismiss}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                }}
-              >
-                <RotateCcw size={12} strokeWidth={2.2} />
-                Undo
-              </button>
+              <div className="spark-floating-bulk-pill">
+                <span className="spark-floating-bulk-count">
+                  {undoBanner.label}
+                </span>
+                <span className="spark-floating-bulk-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={handleUndoDismiss}
+                  className="spark-floating-bulk-primary"
+                >
+                  <RotateCcw size={12} strokeWidth={2.2} aria-hidden />
+                  <span>Undo</span>
+                </button>
+              </div>
             </div>
           ) : null}
 

@@ -693,7 +693,7 @@ const Inner: React.FC<{
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search store, market, or BA… (/)"
             aria-label="Search today's events by store, market, or BA"
-            className="px-3 py-1.5 rounded-xl text-xs"
+            className="px-3 py-1.5 rounded-[8px] text-xs"
             style={{
               background: "var(--spark-bg)",
               border: "1px solid var(--spark-border)",
@@ -705,7 +705,7 @@ const Inner: React.FC<{
             type="button"
             onClick={handleCopyTodayBrief}
             disabled={filteredEvents.length === 0}
-            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
+            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-[8px] cursor-pointer disabled:opacity-50"
           >
             {briefCopied ? <Check size={13} /> : <Copy size={13} />}
             {briefCopied ? "Brief copied" : "Copy Today Brief"}
@@ -714,7 +714,7 @@ const Inner: React.FC<{
             type="button"
             onClick={handleExportTodayCsv}
             disabled={filteredEvents.length === 0}
-            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
+            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-[8px] cursor-pointer disabled:opacity-50"
           >
             <Download size={13} />
             Export CSV
@@ -826,7 +826,7 @@ const Inner: React.FC<{
                     : `${events.length} ${plural(events.length, "event", "events")}`}
                 </span>
               </h3>
-              <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
+              <p className="text-xs mt-1 tab-num" style={{ color: "var(--spark-text-meta)" }}>
                 {counts.onClock} clocked in · {clockSummary.clockedOut} clocked out ·{" "}
                 <span
                   style={{
@@ -867,7 +867,7 @@ const Inner: React.FC<{
               </button>
             </div>
           ) : (
-            <ul className="overflow-y-auto flex-1">
+            <ul className="overflow-y-auto flex-1 spark-scroll-thin">
               {filteredEvents.map((e) => (
                 <EventRow
                   key={e.uuid}

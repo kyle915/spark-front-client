@@ -392,7 +392,8 @@ const StoreRow = memo(function StoreRow({
             checked={checkedForWave}
             onChange={() => onToggleWave(store)}
             aria-label={`Select ${store.name}`}
-            className="cursor-pointer"
+            className="checkbox checkbox-xs cursor-pointer"
+            style={{ accentColor: "var(--spark-orange)" }}
           />
         </label>
         <div className="flex-1 min-w-0 pr-3.5">
@@ -424,24 +425,29 @@ const StoreRow = memo(function StoreRow({
                 e.stopPropagation();
                 onOpenProfile(store);
               }}
-              className="mt-3 shrink-0 px-2 py-1 rounded-md text-[11.5px] font-medium transition cursor-pointer hover:underline"
+              className="mt-3 shrink-0 px-1.5 py-0.5 rounded-[6px] text-[11.5px] font-medium transition-colors cursor-pointer hover:bg-[var(--spark-surface-2)] hover:underline"
               style={{
                 color: "var(--spark-text-secondary)",
-                background: "rgba(var(--spark-ink-rgb), 0.04)",
-                border: "1px solid var(--spark-border)",
+                background: "transparent",
+                border: "none",
               }}
             >
               Store details
             </button>
           </div>
           <div
-            className="flex items-center gap-2 pb-3 pl-[36px] pt-1 text-xs"
+            className="flex items-center gap-3 pb-3 pl-[36px] pt-0.5 text-xs"
             style={{ color: "var(--spark-text-meta)" }}
           >
             <button
               type="button"
               onClick={() => onSchedule(store)}
-              className="spark-btn-ghost !py-1 !px-2.5 !text-[11.5px] font-semibold cursor-pointer"
+              className="px-2 py-0.5 rounded-[6px] text-[11.5px] font-semibold transition-colors cursor-pointer hover:bg-[var(--spark-surface-2)]"
+              style={{
+                color: "var(--spark-text)",
+                background: "transparent",
+                border: "1px solid var(--spark-border)",
+              }}
             >
               Schedule visit
             </button>
@@ -456,11 +462,11 @@ const StoreRow = memo(function StoreRow({
                     autoGenerate: true,
                   });
                 }}
-                className="px-2 py-1 rounded-md text-[11.5px] font-medium transition cursor-pointer hover:underline"
+                className="px-1.5 py-0.5 rounded-[6px] text-[11.5px] font-medium transition-colors cursor-pointer hover:bg-[var(--spark-surface-2)] hover:underline"
                 style={{
-                  color: "var(--spark-text-secondary)",
+                  color: "var(--spark-text-meta)",
                   background: "transparent",
-                  border: "1px solid var(--spark-border)",
+                  border: "none",
                 }}
                 title={`Build Buyer Pitch Pack for ${bannerName}`}
               >
@@ -1940,12 +1946,13 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 setCoverageFilter(c.key);
               }}
               aria-pressed={on}
-              className="chip chip-muted cursor-pointer"
+              className="chip chip-muted tab-num cursor-pointer"
               style={
                 on
                   ? {
                       color: "var(--spark-text)",
-                      outline: "1.5px solid var(--spark-text)",
+                      borderColor: "var(--spark-text)",
+                      background: "var(--spark-selected-bg)",
                     }
                   : undefined
               }
@@ -2165,7 +2172,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                       onClick={() => setShowProspects((v) => !v)}
                       aria-pressed={showProspects}
                       title={`Find nearby unpitched stores within 8 miles of ${prospectAnchor.label}`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition tab-num"
                       style={{
                         background: showProspects ? "var(--spark-lime)" : "transparent",
                         color: showProspects
@@ -2186,8 +2193,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         value={prospectCategory}
                         onChange={(e) => setProspectCategory(e.target.value)}
                         aria-label="Unpitched store category"
-                        className="text-xs py-1 px-2 rounded-full outline-none cursor-pointer"
+                        className="spark-focus-ring text-xs font-medium py-1 pl-2.5 pr-6 rounded-full cursor-pointer"
                         style={{
+                          minHeight: 28,
                           background: "var(--spark-surface-2)",
                           border: "1px solid var(--spark-border)",
                           color: "var(--spark-text)",
@@ -2352,7 +2360,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     : counts.all.toLocaleString("en-US")}
                 </span>
               </h3>
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1 flex-wrap">
                 {activeMapBounds ? (
                   <button
                     type="button"
@@ -2369,14 +2377,20 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   </button>
                 ) : coverageSummary.totalStores > 0 ? (
                   <span
-                    className="text-xs font-semibold tab-num"
+                    className="text-xs font-semibold tab-num mr-1"
                     style={{ color: "var(--spark-text-secondary)" }}
                   >
                     {coverageSummary.visitedPct}% sampled
                   </span>
                 ) : null}
                 {listStores.length > 0 ? (
-                  <>
+                  <div
+                    className="inline-flex items-center gap-0.5 rounded-[8px] p-0.5"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
                     <button
                       type="button"
                       data-testid="account-map-copy-brief-btn"
@@ -2406,7 +2420,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                           });
                       }}
                       title="Copy territory coverage and priority rebook brief"
-                      className="spark-btn-ghost !py-1 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                      className="px-2 py-1 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
+                      style={{ color: "var(--spark-text-secondary)" }}
                     >
                       <Copy size={11.5} aria-hidden="true" />
                       <span>Brief</span>
@@ -2427,7 +2442,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         }}
                         onClick={() => setBuyerPackOpen(true)}
                         title="Build a Buyer Deck scoped to this filtered banner or territory"
-                        className="spark-btn-ghost !py-1 !px-2 !text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="px-2 py-1 rounded-[6px] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
+                        style={{ color: "var(--spark-text)" }}
                       >
                         <FileText size={11.5} aria-hidden="true" />
                         <span>Deck</span>
@@ -2439,12 +2455,13 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         downloadAccountMapCsv(sortedListStores, scopedStoreSignals)
                       }
                       title={`Export ${sortedListStores.length.toLocaleString("en-US")} filtered stores as CSV`}
-                      className="spark-btn-ghost !py-1 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                      className="px-2 py-1 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
+                      style={{ color: "var(--spark-text-secondary)" }}
                     >
                       <Download size={11.5} aria-hidden="true" />
                       <span>CSV</span>
                     </button>
-                  </>
+                  </div>
                 ) : null}
               </div>
             </div>
@@ -2526,7 +2543,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               aria-label="Store list — use Up and Down arrow keys to step stores and Enter to open store profile"
               onScroll={virtualRail.virtualized ? handleRailScroll : undefined}
               onKeyDown={handleRailKeyDown}
-              className="overflow-y-auto flex-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+              className="overflow-y-auto flex-1 spark-scroll-thin focus-visible:outline-2 focus-visible:-outline-offset-2"
               style={{ outlineColor: "var(--spark-text)" }}
             >
               {pinnedSelectedStore ? (
@@ -2580,7 +2597,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 />
               ) : null}
               {listStores.length > visibleListCount ? (
-                <li className="px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2" style={{ color: "var(--spark-text-meta)" }}>
+                <li className="px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2 tab-num" style={{ color: "var(--spark-text-meta)" }}>
                   <span>
                     Showing {visibleListCount.toLocaleString("en-US")} of{" "}
                     {listStores.length.toLocaleString("en-US")} stores.

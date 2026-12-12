@@ -160,13 +160,13 @@ const isSchedulingStatus = (v: string) => v !== "all" && !v.startsWith("__");
 const staffingFlag = (v: string): boolean | null =>
   v === STAFFING_UNSTAFFED ? true : v === STAFFING_STAFFED ? false : null;
 
-const STATUS_CHIP: Record<string, string> = {
-  done: "chip chip-lime",
-  scheduled: "chip chip-sky",
-  approved: "chip chip-purple",
-  queue: "chip chip-gold",
-  pending: "chip chip-orange",
-  declined: "chip chip-muted",
+const STATUS_DOT_COLOR: Record<string, string> = {
+  done: "var(--spark-ok-ink)",
+  scheduled: "var(--spark-sky)",
+  approved: "var(--spark-purple)",
+  queue: "var(--spark-amber)",
+  pending: "var(--spark-orange)",
+  declined: "var(--spark-text-meta)",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -178,6 +178,44 @@ const STATUS_LABEL: Record<string, string> = {
   declined: "Declined",
 };
 
+const QUIET_OK_BADGE_STYLE: React.CSSProperties = {
+  display: "inline-flex",
+  color: "var(--spark-ok-ink)",
+  background: "var(--spark-ok-bg)",
+  borderColor: "var(--spark-ok-border)",
+};
+
+const QUIET_NEUTRAL_BADGE_STYLE: React.CSSProperties = {
+  display: "inline-flex",
+  color: "var(--spark-text-secondary)",
+  background: "transparent",
+  borderColor: "var(--spark-border)",
+};
+
+function TrackerStatusBadge({
+  slug,
+  label,
+}: {
+  slug: string;
+  label: string;
+}) {
+  const isException = slug === "pending";
+  const dotColor = STATUS_DOT_COLOR[slug] ?? "var(--spark-text-meta)";
+  return (
+    <span
+      className={isException ? "chip chip-orange chip-sm" : "chip chip-muted chip-sm"}
+      style={isException ? { display: "inline-flex" } : QUIET_NEUTRAL_BADGE_STYLE}
+    >
+      <span
+        aria-hidden="true"
+        className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+        style={{ background: dotColor }}
+      />
+      <span>{label}</span>
+    </span>
+  );
+}
+
 // Friendly export labels for the two-value schedulingStatus metadata.
 const SCHEDULING_LABEL: Record<string, string> = {
   already_scheduled: "Already scheduled with the account",
@@ -187,14 +225,14 @@ const SCHEDULING_LABEL: Record<string, string> = {
 // "Active" = anything not yet completed. Default landing for admins.
 // Status slugs sent server-side via masterTrackerFilters.ts.
 
-const STATUS_FILTERS: { key: string; label: string; chip: string }[] = [
-  { key: "active", label: "Active", chip: "chip chip-lime" },
-  { key: "pending", label: "Pending", chip: "chip chip-orange" },
-  { key: "queue", label: "Queue", chip: "chip chip-gold" },
-  { key: "approved", label: "Approved", chip: "chip chip-purple" },
-  { key: "scheduled", label: "Scheduled", chip: "chip chip-sky" },
-  { key: "done", label: "Done", chip: "chip chip-muted" },
-  { key: "all", label: "All", chip: "chip chip-muted" },
+const STATUS_FILTERS: { key: string; label: string; dotColor?: string }[] = [
+  { key: "active", label: "Active" },
+  { key: "pending", label: "Pending", dotColor: "var(--spark-orange)" },
+  { key: "queue", label: "Queue", dotColor: "var(--spark-amber)" },
+  { key: "approved", label: "Approved", dotColor: "var(--spark-purple)" },
+  { key: "scheduled", label: "Scheduled", dotColor: "var(--spark-sky)" },
+  { key: "done", label: "Done", dotColor: "var(--spark-ok-ink)" },
+  { key: "all", label: "All" },
 ];
 
 type RecapStatus = "submitted" | "due" | "none";
@@ -789,6 +827,7 @@ const TrackerTable: React.FC<{
   onToggleSelectAllVisible?: () => void;
   selectionEnabled?: boolean;
   blockingOverlayOpen?: boolean;
+  kbdHintsOpen?: boolean;
   onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
   onClone?: (row: Row) => void;
   onAssignBa?: (row: Row) => void;
@@ -804,6 +843,7 @@ const TrackerTable: React.FC<{
   onToggleSelectAllVisible,
   selectionEnabled,
   blockingOverlayOpen = false,
+  kbdHintsOpen = false,
   onRowPatched,
   onClone,
   onAssignBa,
@@ -1177,7 +1217,6 @@ const TrackerTable: React.FC<{
           <ul className="divide-y" style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}>
             {visibleRows.map((r, rowIdx) => {
               const slug = r.statusSlug.toLowerCase();
-              const chipClass = STATUS_CHIP[slug] ?? "chip chip-muted";
               const label = STATUS_LABEL[slug] ?? r.statusSlug;
               const prev = rowIdx > 0 ? visibleRows[rowIdx - 1] : null;
               const thisDate = r.date.slice(0, 10);
@@ -1221,7 +1260,7 @@ const TrackerTable: React.FC<{
                           </span>
                         ) : null}
                       </span>
-                      <span className={`${chipClass} chip-sm`}>{label}</span>
+                      <TrackerStatusBadge slug={slug} label={label} />
                     </span>
                     <span className="block text-sm font-semibold mt-1">{r.venue}</span>
                     <span
@@ -1276,39 +1315,42 @@ const TrackerTable: React.FC<{
           </ul>
         )}
       </div>
-      <div
-        className="spark-tracker-kbd-bar hidden md:flex"
-        aria-label="Keyboard shortcuts"
-      >
-        <div className="spark-tracker-kbd-hints">
-          <span className="spark-tracker-kbd-item">
-            <kbd>/</kbd>
-            <span>search</span>
-          </span>
-          <span className="spark-tracker-kbd-item">
-            <kbd>j</kbd>
-            <kbd>k</kbd>
-            <span>move</span>
-          </span>
-          <span className="spark-tracker-kbd-item">
-            <kbd>Space</kbd>
-            <span>/</span>
-            <kbd>Enter</kbd>
-            <span>peek</span>
-          </span>
-          {selectionEnabled ? (
+      {kbdHintsOpen ? (
+        <div
+          id="tracker-kbd-shortcuts"
+          className="spark-tracker-kbd-bar hidden md:flex"
+          aria-label="Keyboard shortcuts"
+        >
+          <div className="spark-tracker-kbd-hints">
             <span className="spark-tracker-kbd-item">
-              <kbd>x</kbd>
-              <span>select</span>
+              <kbd>/</kbd>
+              <span>search</span>
+            </span>
+            <span className="spark-tracker-kbd-item">
+              <kbd>j</kbd>
+              <kbd>k</kbd>
+              <span>move</span>
+            </span>
+            <span className="spark-tracker-kbd-item">
+              <kbd>Space</kbd>
+              <span>/</span>
+              <kbd>Enter</kbd>
+              <span>peek</span>
+            </span>
+            {selectionEnabled ? (
+              <span className="spark-tracker-kbd-item">
+                <kbd>x</kbd>
+                <span>select</span>
+              </span>
+            ) : null}
+          </div>
+          {focusedIndex >= 0 ? (
+            <span className="mono text-[10px] tab-num">
+              Row {focusedIndex + 1} of {rows.length}
             </span>
           ) : null}
         </div>
-        {focusedIndex >= 0 ? (
-          <span className="mono text-[10px] tab-num">
-            Row {focusedIndex + 1} of {rows.length}
-          </span>
-        ) : null}
-      </div>
+      ) : null}
       <div className="hidden md:block overflow-auto max-h-[75vh] spark-table-scroll">
         {/* Daisy table APIs only (table / table-sm / table-pin-rows) —
             Tabler density + hairlines live in .spark-tracker-table CSS. */}
@@ -1393,8 +1435,20 @@ const TrackerTable: React.FC<{
                 </tr>
               ) : null;
               const slug = r.statusSlug.toLowerCase();
-              const chipClass = STATUS_CHIP[slug] ?? "chip chip-muted";
               const label = STATUS_LABEL[slug] ?? r.statusSlug;
+              const venueMetaParts = [
+                r.schedulingStatus === "already_scheduled"
+                  ? "Scheduled with account"
+                  : null,
+                r.isNonActiveProductRequired === true
+                  ? "Non-active required"
+                  : r.isNonActiveProductRequired === false
+                    ? "No non-active"
+                    : null,
+                r.openShiftsOpen === 0 && r.openShiftsTotal > 0
+                  ? "Swapped"
+                  : null,
+              ].filter((part): part is string => Boolean(part));
               const isExpanded = expanded.has(r.uuid);
               // Click target by row state:
               //   has recap        → the event that HOLDS the recap
@@ -1563,61 +1617,40 @@ const TrackerTable: React.FC<{
                         ▸ {r.planName}
                       </span>
                     ) : null}
+                    {venueMetaParts.length > 0 ? (
+                      <span
+                        className="block text-[11px] mt-0.5 spark-tracker-cell-muted"
+                        title={
+                          r.openShiftsTotal > 0 && r.openShiftsTooltip
+                            ? r.openShiftsTooltip
+                            : venueMetaParts.join(" · ")
+                        }
+                      >
+                        {venueMetaParts.join(" · ")}
+                      </span>
+                    ) : null}
                     {r.schedulingStatus === "needs_scheduling" ? (
                       <span
-                        className="chip chip-gold chip-sm mt-1"
+                        className="chip chip-orange chip-sm mt-1"
                         style={{ display: "inline-flex" }}
                         title="Ignite still needs to schedule this with the account"
                       >
                         Needs scheduling
                       </span>
-                    ) : r.schedulingStatus === "already_scheduled" ? (
-                      <span
-                        className="chip chip-muted chip-sm mt-1"
-                        style={{ display: "inline-flex" }}
-                        title="Already scheduled with the account"
-                      >
-                        Scheduled with account
-                      </span>
-                    ) : null}
-                    {r.isNonActiveProductRequired === true ? (
-                      <span
-                        className="chip chip-gold chip-sm mt-1"
-                        style={{ display: "inline-flex" }}
-                        title="Is Non-Active Product Required?"
-                      >
-                        Non-active required
-                      </span>
-                    ) : r.isNonActiveProductRequired === false ? (
-                      <span
-                        className="chip chip-muted chip-sm mt-1"
-                        style={{ display: "inline-flex" }}
-                        title="Is Non-Active Product Required?"
-                      >
-                        No non-active
-                      </span>
                     ) : null}
                     {r.openShiftsOpen > 0 ? (
                       <span
-                        className="chip chip-gold chip-sm mt-1"
+                        className="chip chip-orange chip-sm mt-1"
                         style={{ display: "inline-flex" }}
                         title={r.openShiftsTooltip || "A booked shift was dropped and is open to claim"}
                       >
                         {r.openShiftsOpen} open shift{r.openShiftsOpen > 1 ? "s" : ""}
                       </span>
-                    ) : r.openShiftsTotal > 0 ? (
-                      <span
-                        className="chip chip-muted chip-sm mt-1"
-                        style={{ display: "inline-flex" }}
-                        title={r.openShiftsTooltip}
-                      >
-                        Swapped
-                      </span>
                     ) : null}
                   </td>
                   <td className="align-top">
                     <div className="flex flex-col items-start gap-0.5">
-                      <span className={`${chipClass} chip-sm`}>{label}</span>
+                      <TrackerStatusBadge slug={slug} label={label} />
                       {r.type ? (
                         <span className="text-[12px] spark-tracker-cell-muted">{r.type}</span>
                       ) : null}
@@ -1631,24 +1664,38 @@ const TrackerTable: React.FC<{
                       ) : null}
                       {r.assignedBa > 0 ? (
                         <span
-                          className={
+                          className="chip chip-muted chip-sm"
+                          style={
                             r.confirmedBa > 0
-                              ? "chip chip-lime chip-sm"
-                              : "chip chip-muted chip-sm"
+                              ? QUIET_OK_BADGE_STYLE
+                              : QUIET_NEUTRAL_BADGE_STYLE
                           }
-                          style={{ display: "inline-flex" }}
                           title={`${r.confirmedBa} confirmed of ${r.assignedBa} assigned`}
                         >
-                          {r.confirmedBa >= r.assignedBa
-                            ? `${r.assignedBa} confirmed`
-                            : `${r.confirmedBa} of ${r.assignedBa} confirmed`}
+                          {r.confirmedBa > 0 ? (
+                            <span
+                              aria-hidden="true"
+                              className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{ background: "var(--spark-ok-ink)" }}
+                            />
+                          ) : null}
+                          <span>
+                            {r.confirmedBa >= r.assignedBa
+                              ? `${r.assignedBa} confirmed`
+                              : `${r.confirmedBa} of ${r.assignedBa} confirmed`}
+                          </span>
                         </span>
                       ) : null}
                       {(r.statusSlug === "pending" ||
                         r.statusSlug === "queue") &&
                         (approvedIds.has(r.uuid) ? (
-                          <span className="chip chip-purple chip-sm">
-                            Approved
+                          <span className="chip chip-muted chip-sm" style={QUIET_OK_BADGE_STYLE}>
+                            <span
+                              aria-hidden="true"
+                              className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{ background: "var(--spark-ok-ink)" }}
+                            />
+                            <span>Approved</span>
                           </span>
                         ) : declinedIds.has(r.uuid) ? (
                           <span className="chip chip-orange chip-sm">
@@ -1660,10 +1707,18 @@ const TrackerTable: React.FC<{
                   <td className="whitespace-nowrap">
                     {r.recapStatus === "submitted" ? (
                       <span
-                        className="chip chip-lime chip-sm"
+                        className="chip chip-muted chip-sm"
+                        style={QUIET_OK_BADGE_STYLE}
                         title={`${r.recapCount} recap${r.recapCount === 1 ? "" : "s"} submitted`}
                       >
-                        {r.recapCount} recap{r.recapCount === 1 ? "" : "s"}
+                        <span
+                          aria-hidden="true"
+                          className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ background: "var(--spark-ok-ink)" }}
+                        />
+                        <span>
+                          {r.recapCount} recap{r.recapCount === 1 ? "" : "s"}
+                        </span>
                       </span>
                     ) : r.recapStatus === "due" ? (
                       <span className="chip chip-orange chip-sm" title="Activation scheduled, no recap filed yet">
@@ -2164,6 +2219,7 @@ const MasterTrackerInner: React.FC<{
   onAssignBa?: (row: Row) => void;
   onPostBoard?: (row: Row) => void;
   onDelete?: (row: Row) => void;
+  kbdHintsOpen?: boolean;
 }> = ({
   activeStatus,
   search,
@@ -2194,6 +2250,7 @@ const MasterTrackerInner: React.FC<{
   onAssignBa,
   onPostBoard,
   onDelete,
+  kbdHintsOpen = false,
 }) => {
   const { tenantId } = useAuthStore();
   const environment = useRelayEnvironment();
@@ -2548,6 +2605,7 @@ const MasterTrackerInner: React.FC<{
         onToggleSelectAllVisible={onToggleSelectAllVisible}
         selectionEnabled={selectionEnabled}
         blockingOverlayOpen={blockingOverlayOpen}
+        kbdHintsOpen={kbdHintsOpen}
         onRowPatched={onRowPatched}
         onClone={onClone}
         onAssignBa={onAssignBa}
@@ -2721,6 +2779,7 @@ export default function MasterTracker() {
   const [schedulingFilter, setSchedulingFilter] = useState<string>("all");
   // Recap-status filter — client-side over loaded rows (due / submitted / none).
   const [recapFilter, setRecapFilter] = useState<TrackerRecapFilter>("all");
+  const [kbdHintsOpen, setKbdHintsOpen] = useState(false);
   const [briefCopied, setBriefCopied] = useState(false);
   const briefCopiedTimerRef = useRef<number | null>(null);
   useEffect(() => {
@@ -3405,7 +3464,6 @@ export default function MasterTracker() {
       <div className="spark-page spark-page-wide spark-tracker-page spark-fade-in spark-scale">
         <SparkPageHeader
           className="spark-tracker-header"
-          titleClassName="text-3xl md:text-4xl font-bold"
           title={isClient ? "My requests" : "Master tracker"}
           support={
             <span
@@ -3709,10 +3767,14 @@ export default function MasterTracker() {
                 onClick={() => setMoreFiltersOpen((v) => !v)}
                 aria-expanded={refineOpen}
                 aria-controls="tracker-more-filters"
-                className="pill-btn"
+                className="pill-btn tab-num"
                 style={
                   refineActiveCount > 0
-                    ? { outline: "1.5px solid currentColor", outlineOffset: 0 }
+                    ? {
+                        color: "var(--spark-text)",
+                        background: "var(--spark-selected-bg)",
+                        border: "1px solid var(--spark-text)",
+                      }
                     : undefined
                 }
               >
@@ -3720,25 +3782,78 @@ export default function MasterTracker() {
                 {refineActiveCount > 0 ? ` · ${refineActiveCount}` : ""}
                 <span aria-hidden>{refineOpen ? " ▴" : " ▾"}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setKbdHintsOpen((v) => !v)}
+                aria-label="Keyboard shortcuts"
+                aria-expanded={kbdHintsOpen}
+                aria-controls="tracker-kbd-shortcuts"
+                title="Keyboard shortcuts"
+                className="hidden md:inline-flex items-center justify-center rounded-[8px] mono text-[11px] font-semibold cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)]"
+                style={{
+                  width: 26,
+                  height: 26,
+                  border: kbdHintsOpen
+                    ? "1px solid var(--spark-text)"
+                    : "1px solid var(--spark-border)",
+                  background: kbdHintsOpen
+                    ? "var(--spark-selected-bg)"
+                    : "transparent",
+                  color: kbdHintsOpen
+                    ? "var(--spark-text)"
+                    : "var(--spark-text-meta)",
+                }}
+              >
+                ?
+              </button>
             </>
           }
         >
           {STATUS_FILTERS.map((f) => {
             const n = trackerStatusCount(f.key, counts, total);
             const active = f.key === activeStatus;
+            const isPendingFilter = f.key === "pending";
             return (
               <button
                 key={f.key}
+                type="button"
+                aria-pressed={active}
                 onClick={() => updateStatusFilter(f.key)}
-                className={f.chip}
+                className={
+                  isPendingFilter && active
+                    ? "chip chip-orange tab-num cursor-pointer"
+                    : "chip chip-muted tab-num cursor-pointer"
+                }
                 style={
                   active
-                    ? { outline: "1.5px solid currentColor", outlineOffset: 0 }
-                    : undefined
+                    ? isPendingFilter
+                      ? {
+                          borderColor: "var(--spark-orange)",
+                          color: "var(--spark-orange)",
+                          background: "color-mix(in srgb, var(--spark-orange) 12%, transparent)",
+                        }
+                      : {
+                          borderColor: "var(--spark-text)",
+                          color: "var(--spark-text)",
+                          background: "var(--spark-selected-bg)",
+                        }
+                    : {
+                        borderColor: "var(--spark-border)",
+                        color: "var(--spark-text-secondary)",
+                        background: "transparent",
+                      }
                 }
               >
-                {f.key !== "all" && f.key !== "active" && "● "}
-                {f.label} · {n}
+                {f.dotColor ? (
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ background: f.dotColor }}
+                  />
+                ) : null}
+                <span>
+                  {f.label} · {n}
+                </span>
               </button>
             );
           })}
@@ -4194,6 +4309,7 @@ export default function MasterTracker() {
             onToggleSelect={toggleSelect}
             onToggleSelectAllVisible={toggleSelectAllVisible}
             selectionEnabled={isAdmin}
+            kbdHintsOpen={kbdHintsOpen}
             blockingOverlayOpen={
               sheetMenuOpen ||
               editingSheet ||

@@ -59,8 +59,10 @@ import {
   chartOptions,
   chartQuiet,
   chartSurface,
+  colorWithAlpha,
   hoverCrosshairPlugin,
   lineSeries,
+  seriesColor,
   valueLabels,
 } from "@/lib/sparkChart";
 import { computeTypicalWeeksScale } from "@/lib/typicalWeeksScale";
@@ -278,12 +280,13 @@ const WeeklyPlot: React.FC<{
         });
       }
       if (alignedOverlay) {
+        const overlayStroke = seriesColor(0);
         out.push({
           label: alignedOverlay.label,
           data: alignedOverlay.values,
           yAxisID: "y1",
-          borderColor: "#ef5a2a",
-          backgroundColor: "rgba(239, 90, 42, 0.14)",
+          borderColor: overlayStroke,
+          backgroundColor: colorWithAlpha(overlayStroke, 0.14),
           borderWidth: 2,
           borderDash: [5, 3],
           pointRadius: 2.5,
@@ -534,7 +537,7 @@ const WeeklyPlot: React.FC<{
                   grid: { drawOnChartArea: false },
                   border: { display: false },
                   ticks: {
-                    color: "#ef5a2a",
+                    color: seriesColor(0),
                     maxTicksLimit: 5,
                     font: {
                       family: "'JetBrains Mono', ui-monospace, monospace",

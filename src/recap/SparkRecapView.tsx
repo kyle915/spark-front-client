@@ -1,10 +1,20 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  ArrowLeftRight,
+  CalendarPlus,
+  Check,
+  Copy,
+  Download,
+  MoreHorizontal,
+  Share2,
+  Star,
+  X,
+} from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { ActionMorphButton } from "@/motion/ActionMorphButton";
 import { DownloadRingButton } from "@/motion/FeedbackActionButton";
-import { StatusMorph } from "@/motion/StatusMorph";
 import {
   holdActionSuccess,
-  recapReviewStatus,
   type ActionPhase,
 } from "@/motion/opsMotion";
 import {
@@ -552,6 +562,14 @@ const SparkRecapInner: React.FC<{
   const [isZipping, setIsZipping] = useState(false);
   const [reassignOpen, setReassignOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const moreActionsRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    moreActionsOpen,
+    () => setMoreActionsOpen(false),
+    moreActionsRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
   const [playingVideo, setPlayingVideo] = useState<{
     playSrc: string;
@@ -581,7 +599,7 @@ const SparkRecapInner: React.FC<{
     null,
   );
   // Per-BA optimistic rating average, keyed by ambassador global id, so
-  // the Team card's "★ avg" updates the instant a rating is saved
+  // the Team card's rating avg updates the instant a rating is saved
   // (rateAmbassador returns the recomputed caller-visible average).
   const [ratingOverrides, setRatingOverrides] = useState<
     Record<string, number>
@@ -716,12 +734,12 @@ const SparkRecapInner: React.FC<{
   // icons match the previous fixed layout; "Samples" keeps its glow.
   const kpiTiles = (
     [
-      { icon: "◉", label: "Samples", value: totalConsumer, glow: true },
-      { icon: "★", label: "First-time", value: firstTime },
-      { icon: "◍", label: "Brand aware", value: brandAware },
-      { icon: "$", label: "Willing to buy", value: willing },
-      { icon: "$", label: "Products sold", value: productsSold },
-    ] as { icon: string; label: string; value: number | null; glow?: boolean }[]
+      { label: "Samples", value: totalConsumer, glow: true },
+      { label: "First-time", value: firstTime },
+      { label: "Brand aware", value: brandAware },
+      { label: "Willing to buy", value: willing },
+      { label: "Products sold", value: productsSold },
+    ] as { label: string; value: number | null; glow?: boolean }[]
   ).filter((t) => t.value != null);
   const ambassadors = (recap.ambassadors ?? []).filter(Boolean);
   // All non-empty files. We split into renderable images (img tag) vs
@@ -1196,52 +1214,36 @@ const SparkRecapInner: React.FC<{
       {/* Title card */}
       <div className="spark-card p-6">
         <div className="flex items-start justify-between flex-wrap gap-4">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap mb-2">
-              <span
-                className="mono"
-                style={{
-                  fontSize: 12,
-                  letterSpacing: "0.16em",
-                  padding: "0.2rem 0.55rem",
-                  borderRadius: 6,
-                  background: "rgba(20, 22, 15, 0.05)",
-                  color: "var(--recap-muted, #5c6154)",
-                }}
-              >
-                {recap.name ?? event?.name ?? "Recap"}
-              </span>
-              <span
-                className={`chip ${recap.approved ? "chip-lime" : "chip-orange"}`}
-              >
-                <StatusMorph value={recapReviewStatus(Boolean(recap.approved))} />
-              </span>
-              {approvalMeta ? (
-                <span
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.1em",
-                    color: "rgba(92,97,84,0.9)",
-                  }}
-                >
-                  {approvalMeta}
-                </span>
-              ) : null}
-              {!isClient && lastEditedNote ? (
-                <button
-                  type="button"
-                  onClick={() => setHistoryOpen(true)}
-                  className="chip recap-edited-chip"
-                  title="Admin only — see every staff correction and the BA's original values"
-                  data-no-print=""
-                >
-                  {lastEditedNote} · History
-                </button>
-              ) : null}
-            </div>
+          <div className="min-w-0">
+            {(approvalMeta || (!isClient && lastEditedNote)) ? (
+              <div className="flex items-center gap-2 flex-wrap mb-2">
+                {approvalMeta ? (
+                  <span
+                    className="mono text-[10px]"
+                    style={{
+                      letterSpacing: "0.1em",
+                      color: "rgba(92,97,84,0.9)",
+                    }}
+                  >
+                    {approvalMeta}
+                  </span>
+                ) : null}
+                {!isClient && lastEditedNote ? (
+                  <button
+                    type="button"
+                    onClick={() => setHistoryOpen(true)}
+                    className="chip recap-edited-chip"
+                    title="Admin only — see every staff correction and the BA's original values"
+                    data-no-print=""
+                  >
+                    {lastEditedNote} · History
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             <h1
-              className="display text-3xl font-bold"
-              style={{ letterSpacing: "-0.03em" }}
+              className="editorial-serif text-3xl font-medium"
+              style={{ letterSpacing: "-0.02em" }}
             >
               {recap.name ?? event?.name ?? "Recap"}
             </h1>
@@ -1254,206 +1256,274 @@ const SparkRecapInner: React.FC<{
               {fieldTime ? ` · ${fieldTime}` : ""}
             </p>
           </div>
-          <div className="flex gap-2 flex-wrap">
-            {(() => {
-              const repeatHref = buildRepeatDemoHref({
-                isAuthenticated: true,
-                storeName:
-                  event?.request?.retailer?.name ??
-                  event?.name ??
-                  recap.name,
-                address: event?.address,
-                sourceLabel: "recap",
-              });
-              return repeatHref ? (
-                <Link
-                  to={repeatHref}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap no-underline inline-flex items-center"
-                  style={{
-                    background: "transparent",
-                    color: "var(--spark-text)",
-                    border: "1px solid var(--spark-border)",
-                  }}
-                >
-                  + Book repeat demo
-                </Link>
-              ) : null;
-            })()}
-            <DownloadRingButton
-              busy={isPdfRunning}
-              idleLabel={existingPdfUrl ? "Download PDF" : "PDF"}
-              busyLabel="Generating…"
-              doneLabel="PDF ready"
-              successCount={pdfDoneCount}
-              onClick={() => {
-                // Always generate-on-demand — backend reuses only when the
-                // GCS blob still exists (avoids NoSuchKey on stale rows).
-                commitPdf({
-                  variables: { input: { id: recap.id } },
-                  onCompleted: (res) => {
-                    if (res.generateRecapPdf?.success) {
-                      const file = res.generateRecapPdf.recapFile?.file;
-                      if (file) {
-                        window.open(recapFileUrl(file), "_blank");
-                      }
-                      setPdfDoneCount((c) => c + 1);
-                      showAlert("PDF ready.", "success");
-                    } else {
-                      showAlert(
-                        res.generateRecapPdf?.message ??
-                          "PDF generation failed.",
-                        "error",
-                      );
-                    }
-                  },
-                  onError: (err) =>
-                    {
-                    console.error("Recap PDF failed", err);
-                    showAlert(
-                      "We couldn't build the PDF. Please try again in a moment.",
-                      "error",
-                    );
-                  },
+          {(() => {
+            const repeatHref = buildRepeatDemoHref({
+              isAuthenticated: true,
+              storeName:
+                event?.request?.retailer?.name ??
+                event?.name ??
+                recap.name,
+              address: event?.address,
+              sourceLabel: "recap",
+            });
+            const handleDownloadPhotosZip = async () => {
+              setIsZipping(true);
+              try {
+                const zipName = buildRecapPhotosZipFilename({
+                  brand: useAuthStore.getState().tenantSlug,
+                  store: recap.event?.name,
+                  date: recap.event?.date,
+                  fallback: `recap-${uuid.slice(-6)}`,
                 });
-              }}
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-                opacity: isPdfRunning ? 0.5 : 1,
-              }}
-            />
-            <button
-              disabled={isZipping || allFiles.length === 0}
-              onClick={async () => {
-                setIsZipping(true);
-                try {
-                  const zipName = buildRecapPhotosZipFilename({
-                    brand: useAuthStore.getState().tenantSlug,
-                    store: recap.event?.name,
-                    date: recap.event?.date,
-                    fallback: `recap-${uuid.slice(-6)}`,
-                  });
-                  const added = await downloadRecapPhotosZip(
-                    allFiles.map((f) => ({
-                      url: recapFileUrl(f?.file) ?? "",
-                      name: f?.file ?? null,
-                    })),
-                    zipName,
-                  );
-                  if (added === 0) {
-                    showAlert("No downloadable files.", "warning");
-                    return;
-                  }
-                  showAlert(
-                    `Downloaded ${added} photo${added === 1 ? "" : "s"}.`,
-                    "success",
-                  );
-                } catch (e) {
-                  showAlert(`Download failed: ${(e as Error).message}`, "error");
-                } finally {
-                  setIsZipping(false);
+                const added = await downloadRecapPhotosZip(
+                  allFiles.map((f) => ({
+                    url: recapFileUrl(f?.file) ?? "",
+                    name: f?.file ?? null,
+                  })),
+                  zipName,
+                );
+                if (added === 0) {
+                  showAlert("No downloadable files.", "warning");
+                  return;
                 }
-              }}
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-                opacity:
-                  isZipping || allFiles.length === 0 ? 0.5 : 1,
-              }}
-            >
-              {isZipping
-                ? `Zipping ${allFiles.length}…`
-                : `⬇ Download photos (${allFiles.length})`}
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                const lines = [
-                  recap.name || recap.event?.name || "Field Recap",
-                  [recap.event?.name, recap.event?.date]
-                    .filter(Boolean)
-                    .join(" · "),
-                  kpiTiles.length > 0
-                    ? kpiTiles
-                        .map((t) => `${t.label}: ${fmtNum(t.value)}`)
-                        .join(" · ")
-                    : null,
-                  allFiles.length > 0
-                    ? `Field photos: ${allFiles.length}`
-                    : null,
-                  typeof window !== "undefined" ? window.location.href : null,
-                ].filter(Boolean);
-                try {
-                  await navigator.clipboard.writeText(lines.join("\n"));
-                  showAlert("Recap brief copied.", "success");
-                } catch {
-                  showAlert("Could not copy recap brief.", "error");
-                }
-              }}
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-              }}
-              title="Copy a plain-text summary of this recap for Slack or email"
-            >
-              Copy Recap Brief
-            </button>
-            {!isClient && fileCategoryTenantId !== "0" ? (
-              <AskAiButton
-                tenantId={String(fileCategoryTenantId)}
-                variant="ghost"
-                scope="recap"
-                recapId={String(recap.id)}
-                subjectLabel={recap.name ?? undefined}
-              />
-            ) : null}
-            {isClient && (
-              <button
-                onClick={openShare}
-                className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text)",
-                  border: "1px solid var(--spark-border)",
-                }}
-              >
-                ↗ Share
-              </button>
-            )}
-            {!isClient && (
-            <button
-              onClick={() => setReassignOpen(true)}
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-              }}
-              title="Move this recap to a different event (fixes wrong-event mis-links)"
-            >
-              ⇄ Move to event
-            </button>
-            )}
-            {!isClient && (
-              <PushToPlanButton
-                recapId={recap.id}
-                kind="legacy"
-                recapName={recap.name}
-                className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text)",
-                  border: "1px solid var(--spark-border)",
-                }}
-              />
-            )}
-          </div>
+                showAlert(
+                  `Downloaded ${added} photo${added === 1 ? "" : "s"}.`,
+                  "success",
+                );
+              } catch (e) {
+                showAlert(`Download failed: ${(e as Error).message}`, "error");
+              } finally {
+                setIsZipping(false);
+              }
+            };
+            const handleCopyRecapBrief = async () => {
+              const lines = [
+                recap.name || recap.event?.name || "Field Recap",
+                [recap.event?.name, recap.event?.date]
+                  .filter(Boolean)
+                  .join(" · "),
+                kpiTiles.length > 0
+                  ? kpiTiles
+                      .map((t) => `${t.label}: ${fmtNum(t.value)}`)
+                      .join(" · ")
+                  : null,
+                allFiles.length > 0
+                  ? `Field photos: ${allFiles.length}`
+                  : null,
+                typeof window !== "undefined" ? window.location.href : null,
+              ].filter(Boolean);
+              try {
+                await navigator.clipboard.writeText(lines.join("\n"));
+                showAlert("Recap brief copied.", "success");
+              } catch {
+                showAlert("Could not copy recap brief.", "error");
+              }
+            };
+            return (
+              <div className="flex items-center gap-2 flex-wrap" data-no-print="">
+                {isClient ? (
+                  <button
+                    type="button"
+                    onClick={openShare}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 whitespace-nowrap cursor-pointer"
+                    style={{
+                      background: "var(--recap-surface, #ffffff)",
+                      color: "var(--recap-text, #14160f)",
+                      border: "1px solid var(--recap-border, #e2e4d8)",
+                    }}
+                  >
+                    <Share2 size={14} strokeWidth={1.85} aria-hidden />
+                    <span>Share</span>
+                  </button>
+                ) : repeatHref ? (
+                  <Link
+                    to={repeatHref}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 whitespace-nowrap no-underline"
+                    style={{
+                      background: "var(--recap-surface, #ffffff)",
+                      color: "var(--recap-text, #14160f)",
+                      border: "1px solid var(--recap-border, #e2e4d8)",
+                    }}
+                  >
+                    <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
+                    <span>Book repeat demo</span>
+                  </Link>
+                ) : null}
+
+                <DownloadRingButton
+                  busy={isPdfRunning}
+                  idleLabel={existingPdfUrl ? "Download PDF" : "PDF"}
+                  busyLabel="Generating…"
+                  doneLabel="PDF ready"
+                  successCount={pdfDoneCount}
+                  onClick={() => {
+                    // Always generate-on-demand — backend reuses only when the
+                    // GCS blob still exists (avoids NoSuchKey on stale rows).
+                    commitPdf({
+                      variables: { input: { id: recap.id } },
+                      onCompleted: (res) => {
+                        if (res.generateRecapPdf?.success) {
+                          const file = res.generateRecapPdf.recapFile?.file;
+                          if (file) {
+                            window.open(recapFileUrl(file), "_blank");
+                          }
+                          setPdfDoneCount((c) => c + 1);
+                          showAlert("PDF ready.", "success");
+                        } else {
+                          showAlert(
+                            res.generateRecapPdf?.message ??
+                              "PDF generation failed.",
+                            "error",
+                          );
+                        }
+                      },
+                      onError: (err) => {
+                        console.error("Recap PDF failed", err);
+                        showAlert(
+                          "We couldn't build the PDF. Please try again in a moment.",
+                          "error",
+                        );
+                      },
+                    });
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer"
+                  style={{
+                    background: "var(--recap-text, #14160f)",
+                    color: "#f6f6f2",
+                    border: "1px solid var(--recap-text, #14160f)",
+                    opacity: isPdfRunning ? 0.5 : 1,
+                  }}
+                />
+
+                <div ref={moreActionsRef} className="relative">
+                  <button
+                    type="button"
+                    aria-label="More recap actions"
+                    aria-haspopup="menu"
+                    aria-expanded={moreActionsOpen}
+                    onClick={() => setMoreActionsOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                    style={{
+                      background: "var(--recap-surface, #ffffff)",
+                      color: "var(--recap-text, #14160f)",
+                      border: "1px solid var(--recap-border, #e2e4d8)",
+                    }}
+                  >
+                    <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden />
+                    <span className="hidden sm:inline">More</span>
+                  </button>
+                  {moreActionsOpen ? (
+                    <div
+                      role="menu"
+                      aria-label="Recap actions"
+                      className="absolute right-0 mt-1.5 w-56 rounded-xl p-1.5 z-30 space-y-0.5"
+                      style={{
+                        background: "var(--recap-surface, #ffffff)",
+                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={isZipping || allFiles.length === 0}
+                        onClick={() => {
+                          setMoreActionsOpen(false);
+                          void handleDownloadPhotosZip();
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-45"
+                        style={{ color: "var(--recap-text, #14160f)" }}
+                      >
+                        <Download size={14} strokeWidth={1.85} aria-hidden />
+                        <span>
+                          {isZipping
+                            ? `Zipping ${allFiles.length}…`
+                            : `Download photos (${allFiles.length})`}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreActionsOpen(false);
+                          void handleCopyRecapBrief();
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                        style={{ color: "var(--recap-text, #14160f)" }}
+                        title="Copy a plain-text summary of this recap for Slack or email"
+                      >
+                        <Copy size={14} strokeWidth={1.85} aria-hidden />
+                        <span>Copy Recap Brief</span>
+                      </button>
+                      {isClient && repeatHref ? (
+                        <Link
+                          role="menuitem"
+                          to={repeatHref}
+                          onClick={() => setMoreActionsOpen(false)}
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left no-underline transition hover:bg-[#f6f6f2]"
+                          style={{ color: "var(--recap-text, #14160f)" }}
+                        >
+                          <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
+                          <span>Book repeat demo</span>
+                        </Link>
+                      ) : null}
+                      {!isClient ? (
+                        <>
+                          <div
+                            role="separator"
+                            className="my-1"
+                            style={{ borderTop: "1px solid var(--recap-border, #e2e4d8)" }}
+                          />
+                          {fileCategoryTenantId !== "0" ? (
+                            <div
+                              role="none"
+                              className="px-1 py-0.5"
+                              onClick={() => setMoreActionsOpen(false)}
+                            >
+                              <AskAiButton
+                                tenantId={String(fileCategoryTenantId)}
+                                variant="ghost"
+                                scope="recap"
+                                recapId={String(recap.id)}
+                                subjectLabel={recap.name ?? undefined}
+                              />
+                            </div>
+                          ) : null}
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMoreActionsOpen(false);
+                              setReassignOpen(true);
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                            style={{ color: "var(--recap-text, #14160f)" }}
+                            title="Move this recap to a different event (fixes wrong-event mis-links)"
+                          >
+                            <ArrowLeftRight size={14} strokeWidth={1.85} aria-hidden />
+                            <span>Move to event</span>
+                          </button>
+                          <div role="none" onClick={() => setMoreActionsOpen(false)}>
+                            <PushToPlanButton
+                              recapId={recap.id}
+                              kind="legacy"
+                              recapName={recap.name}
+                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                              style={{
+                                background: "transparent",
+                                color: "var(--recap-text, #14160f)",
+                                border: "none",
+                              }}
+                            />
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
@@ -1486,7 +1556,6 @@ const SparkRecapInner: React.FC<{
               label: t.label,
               value: fmtNum(t.value),
               glow: t.glow,
-              icon: t.icon,
             }))}
           />
         ) : null}
@@ -2512,14 +2581,15 @@ const SparkRecapInner: React.FC<{
                         removeFile(fileId, fileLabel);
                       }}
                       title="Remove this file from the recap"
-                      className="absolute top-1 right-1 z-10 w-6 h-6 rounded-full grid place-items-center text-xs font-bold transition opacity-0 group-hover:opacity-100"
+                      aria-label="Remove file"
+                      className="absolute top-1 right-1 z-10 w-6 h-6 rounded-full grid place-items-center text-xs font-bold transition opacity-0 group-hover:opacity-100 cursor-pointer"
                       style={{
                         background: "rgba(var(--spark-bg-rgb),0.85)",
                         color: "var(--spark-orange)",
                         border: "1px solid rgba(239,90,42,0.5)",
                       }}
                     >
-                      ✕
+                      <X size={12} strokeWidth={2.2} aria-hidden />
                     </button>
                   )}
                   {kind === "image" || kind === "heic" ? (
@@ -2783,12 +2853,17 @@ const SparkRecapInner: React.FC<{
                           {fullName || "Ambassador"}
                         </p>
                         <p
-                          className="mono text-[10px]"
+                          className="mono text-[10px] tab-num"
                           style={{ color: "var(--recap-muted, #5c6154)" }}
                         >
-                          {shownRating != null && shownRating > 0
-                            ? `★ ${shownRating.toFixed(1)} avg`
-                            : "Not yet rated"}
+                          {shownRating != null && shownRating > 0 ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Star size={11} strokeWidth={1.85} aria-hidden />
+                              <span>{shownRating.toFixed(1)} avg</span>
+                            </span>
+                          ) : (
+                            "Not yet rated"
+                          )}
                         </p>
                       </div>
                     </div>
@@ -2873,12 +2948,12 @@ const SparkRecapInner: React.FC<{
                   },
                 ]
               : []),
-            { key: "share", label: "↗ Share", onClick: openShare },
+            { key: "share", label: "Share", onClick: openShare },
             ...(isAdmin
               ? [
                   {
                     key: "edit",
-                    label: editingNumbers ? "✕ Close editor" : "✎ Edit recap",
+                    label: editingNumbers ? "Close editor" : "Edit recap",
                     onClick: () =>
                       editingNumbers
                         ? setEditingNumbers(false)
@@ -2931,7 +3006,10 @@ const SparkRecapInner: React.FC<{
                 }}
                 title="This recap is approved — click to un-approve"
               >
-                ✓ Approved · undo
+                <span className="inline-flex items-center gap-1.5">
+                  <Check size={14} strokeWidth={2} aria-hidden />
+                  <span>Approved · undo</span>
+                </span>
               </button>
             ) : (
               <>

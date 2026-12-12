@@ -311,7 +311,8 @@ const AdminPunchControls: React.FC<Props> = ({
           padding: 8,
           borderRadius: 8,
           border: "1px solid var(--spark-border)",
-          background: "rgba(0,0,0,0.35)",
+          background: "var(--spark-surface-2)",
+          boxShadow: "var(--spark-elev-1)",
         }}
       >
         <span
@@ -325,9 +326,10 @@ const AdminPunchControls: React.FC<Props> = ({
           type="datetime-local"
           value={clockTime}
           onChange={(e) => setClockTime(e.target.value)}
-          className="text-xs px-2 py-1 rounded"
+          className="text-xs px-2.5 py-1 rounded-[8px]"
           style={{
-            background: "rgba(var(--spark-ink-rgb),0.06)",
+            minHeight: 32,
+            background: "var(--spark-field-bg, var(--spark-surface))",
             border: "1px solid var(--spark-border)",
             color: "var(--spark-text)",
           }}
@@ -337,9 +339,10 @@ const AdminPunchControls: React.FC<Props> = ({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Note (optional)"
-          className="text-xs px-2 py-1 rounded"
+          className="text-xs px-2.5 py-1 rounded-[8px]"
           style={{
-            background: "rgba(var(--spark-ink-rgb),0.06)",
+            minHeight: 32,
+            background: "var(--spark-field-bg, var(--spark-surface))",
             border: "1px solid var(--spark-border)",
             color: "var(--spark-text)",
           }}

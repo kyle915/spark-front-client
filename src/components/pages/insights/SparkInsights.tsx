@@ -633,7 +633,6 @@ export function InsightsBody({
           <SparkPageHeader
             eyebrow={fieldProgram ? "Field marketing" : "Program analytics"}
             title="Dashboard"
-            titleClassName="text-2xl lg:text-3xl font-bold"
             support={fieldProgram ? "Monthly scorecard from logged field events." : undefined}
           />
           <div className="w-full min-w-0">{rangeControls}</div>

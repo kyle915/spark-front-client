@@ -324,8 +324,9 @@ export function ShiftCompleteCard({
                     style={{
                       ...input,
                       marginTop: 4,
-                      minHeight: 44,
+                      minHeight: 46,
                       padding: "10px 10px",
+                      background: "#ffffff",
                       borderColor: "rgba(180, 83, 9, 0.3)",
                     }}
                   />
@@ -350,8 +351,9 @@ export function ShiftCompleteCard({
                     style={{
                       ...input,
                       marginTop: 4,
-                      minHeight: 44,
+                      minHeight: 46,
                       padding: "10px 10px",
+                      background: "#ffffff",
                       borderColor: "rgba(180, 83, 9, 0.3)",
                     }}
                   />
@@ -657,12 +659,14 @@ export function ShiftCompleteCard({
                 ...secondaryBtn,
                 marginTop: 10,
                 width: "100%",
-                minHeight: 56,
-                padding: "14px 16px",
-                fontSize: 15,
-                fontWeight: 700,
+                minHeight: 48,
+                padding: "12px 16px",
+                fontSize: 14,
+                fontWeight: 600,
                 lineHeight: 1.35,
-                background: "#fff",
+                background: "#fafaf9",
+                border: "1px solid rgba(28, 25, 23, 0.14)",
+                color: "#44403c",
                 whiteSpace: "normal",
               }}
             >

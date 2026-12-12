@@ -9,16 +9,21 @@ export const StrokeCheckBadge: React.FC<{
   index?: number;
   current?: boolean;
   accent?: string;
+  checkInk?: string;
   size?: number;
+  className?: string;
 }> = ({
   done,
   index,
   current = false,
   accent = "var(--spark-lime)",
+  checkInk,
   size = 22,
+  className,
 }) => (
   <span
     aria-hidden
+    className={className}
     style={{
       flexShrink: 0,
       width: size,
@@ -29,7 +34,11 @@ export const StrokeCheckBadge: React.FC<{
       fontSize: Math.max(10, Math.round(size * 0.52)),
       fontWeight: 700,
       background: done ? accent : current ? "var(--spark-text, #1c1917)" : "transparent",
-      color: done ? "var(--spark-on-accent, #ffffff)" : current ? "var(--spark-bg, #ffffff)" : "var(--spark-text-meta, #57534e)",
+      color: done
+        ? (checkInk ?? "var(--spark-on-accent, #ffffff)")
+        : current
+          ? "var(--spark-bg, #ffffff)"
+          : "var(--spark-text-meta, #57534e)",
       border: done || current ? "none" : "1.5px solid var(--spark-border, #a8a29e)",
       boxShadow: current && !done ? "0 0 0 3px rgba(var(--spark-accent-rgb, 148, 224, 64), 0.24)" : "none",
       transition: "background-color 200ms ease, box-shadow 200ms ease, transform 200ms ease",
@@ -63,10 +72,12 @@ export interface StepTrackItem {
 export const StepTrack: React.FC<{
   steps: readonly StepTrackItem[];
   accent?: string;
+  checkInk?: string;
   ariaLabel?: string;
-}> = ({ steps, accent = "#14160f", ariaLabel = "Progress steps" }) => {
+}> = ({ steps, accent = "#14160f", checkInk, ariaLabel = "Progress steps" }) => {
   return (
     <ol
+      className="spark-step-track"
       aria-label={ariaLabel}
       style={{
         listStyle: "none",
@@ -84,6 +95,7 @@ export const StepTrack: React.FC<{
         return (
           <li
             key={s.key}
+            className="spark-step-track-item"
             aria-current={current ? "step" : undefined}
             style={{
               display: "flex",
@@ -94,13 +106,16 @@ export const StepTrack: React.FC<{
             }}
           >
             <StrokeCheckBadge
+              className="spark-step-track-badge"
               done={done}
               current={current}
               index={i}
               accent={accent}
+              checkInk={checkInk}
               size={22}
             />
             <span
+              className="spark-step-track-label"
               style={{
                 fontSize: 12,
                 fontWeight: current ? 700 : 500,
@@ -118,6 +133,7 @@ export const StepTrack: React.FC<{
             {!isLast ? (
               <span
                 aria-hidden
+                className="spark-step-track-connector"
                 style={{
                   flex: 1,
                   minWidth: 8,

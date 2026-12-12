@@ -1093,6 +1093,7 @@ export function ProgramReportBody({
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [rangePopoverOpen, setRangePopoverOpen] = useState(false);
   const [sectionMenuOpen, setSectionMenuOpen] = useState(false);
+  const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState<"csv" | "brief" | null>(null);
   const urlHydratedRef = useRef(false);
   const autoExportFiredRef = useRef(false);
@@ -1180,6 +1181,7 @@ export function ProgramReportBody({
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const rangePopoverRef = useRef<HTMLDivElement | null>(null);
   const sectionMenuRef = useRef<HTMLDivElement | null>(null);
+  const overlayMenuRef = useRef<HTMLDivElement | null>(null);
 
   useDismissableLayer(
     exportMenuOpen,
@@ -1197,6 +1199,12 @@ export function ProgramReportBody({
     sectionMenuOpen,
     () => setSectionMenuOpen(false),
     sectionMenuRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
+  useDismissableLayer(
+    overlayMenuOpen,
+    () => setOverlayMenuOpen(false),
+    overlayMenuRef,
     { priority: LAYER_PRIORITY.MENU },
   );
 
@@ -1650,52 +1658,44 @@ export function ProgramReportBody({
             )}
           </div>
 
-          {/* Slim sticky report control bar: Row 1 focus lens tabs; Row 2 compact single-row filter bar + section jump menu */}
+          {/* Single slim sticky control bar: segmented Focus Lens on the left, compact filter popovers on the right */}
           <div className="spark-insights-range sticky z-20 overflow-visible print:hidden !py-2 space-y-2">
             {isPending ? (
               <div className="spark-transition-hairline" aria-hidden="true" />
             ) : null}
 
-            {/* Row 1: Crisp underline focus lens tab bar */}
-            <div
-              className="flex items-center gap-4 overflow-x-auto spark-scroll-fade pb-1.5 border-b"
-              style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
-              role="tablist"
-              aria-label="Report focus lens"
-            >
-              {REPORT_LENSES.map((item) => {
-                const active = lens === item.value;
-                return (
-                  <button
-                    key={item.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => startTransition(() => setLens(item.value))}
-                    className="whitespace-nowrap px-0.5 pb-1.5 -mb-[7px] text-xs font-semibold cursor-pointer transition bg-transparent border-0 border-b-2"
-                    style={{
-                      color: active
-                        ? "var(--spark-text)"
-                        : "var(--spark-text-secondary)",
-                      borderBottomColor: active
-                        ? "var(--spark-text)"
-                        : "transparent",
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
+            <div className="flex items-center justify-between gap-2.5 flex-wrap">
+              {/* Left: Segmented Focus Lens control (no second underline bar under SparkHubTabs) */}
+              <div
+                className="pill-group max-w-full overflow-x-auto spark-scroll-fade"
+                role="tablist"
+                aria-label="Report focus lens"
+              >
+                {REPORT_LENSES.map((item) => {
+                  const active = lens === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => startTransition(() => setLens(item.value))}
+                      className={`pill-btn whitespace-nowrap !py-1 !px-2.5 !text-xs ${active ? "on" : ""}`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-            {/* Row 2: Compact single-row filter bar (Date range, Saved views, Section jump menu, Active cross-filters) */}
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+              {/* Right: Compact filter popovers (Date range, Saved views, Section jump) */}
               <div className="flex items-center gap-2 flex-wrap">
                 <div ref={rangePopoverRef} className="relative shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       setSectionMenuOpen(false);
+                      setOverlayMenuOpen(false);
                       setRangePopoverOpen((open) => !open);
                     }}
                     aria-haspopup="dialog"
@@ -1739,7 +1739,7 @@ export function ProgramReportBody({
                     <div
                       role="dialog"
                       aria-label="Date range and comparison settings"
-                      className={`absolute left-0 mt-1.5 rounded-[12px] p-3 z-40 ${
+                      className={`absolute left-0 sm:left-auto sm:right-0 mt-1.5 rounded-[12px] p-3 z-40 ${
                         rangeKey === "custom"
                           ? "w-[calc(100vw-2rem)] max-w-[660px]"
                           : "w-[296px] sm:w-[320px]"
@@ -2010,6 +2010,7 @@ export function ProgramReportBody({
                     type="button"
                     onClick={() => {
                       setRangePopoverOpen(false);
+                      setOverlayMenuOpen(false);
                       setSectionMenuOpen((open) => !open);
                     }}
                     aria-haspopup="menu"
@@ -2050,7 +2051,7 @@ export function ProgramReportBody({
                     <div
                       role="menu"
                       aria-label="Report sections"
-                      className="absolute left-0 mt-1.5 w-56 rounded-[12px] p-1.5 z-40 space-y-0.5"
+                      className="absolute right-0 mt-1.5 w-56 rounded-[12px] p-1.5 z-40 space-y-0.5"
                       style={{
                         background: "var(--spark-surface)",
                         border: "1px solid var(--spark-border)",
@@ -2104,54 +2105,58 @@ export function ProgramReportBody({
                   ) : null}
                 </div>
               </div>
-
-              {crossChain || crossState ? (
-                <div className="flex items-center gap-1.5 flex-wrap" aria-label="Active report cross-filters">
-                  {crossChain ? (
-                    <span
-                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold"
-                      style={{
-                        background: "var(--spark-ok-bg)",
-                        color: "var(--spark-ok-ink)",
-                        border: "1px solid var(--spark-ok-border)",
-                      }}
-                    >
-                      <span>Filtered: {crossChain}</span>
-                      <button
-                        type="button"
-                        aria-label={`Clear ${crossChain} filter`}
-                        onClick={() => startTransition(() => setCrossChain(""))}
-                        className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
-                        style={{ color: "inherit" }}
-                      >
-                        <X size={12} />
-                      </button>
-                    </span>
-                  ) : null}
-                  {crossState ? (
-                    <span
-                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold"
-                      style={{
-                        background: "var(--spark-ok-bg)",
-                        color: "var(--spark-ok-ink)",
-                        border: "1px solid var(--spark-ok-border)",
-                      }}
-                    >
-                      <span>Filtered: {crossState}</span>
-                      <button
-                        type="button"
-                        aria-label={`Clear ${crossState} filter`}
-                        onClick={() => startTransition(() => setCrossState(""))}
-                        className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
-                        style={{ color: "inherit" }}
-                      >
-                        <X size={12} />
-                      </button>
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
             </div>
+
+            {crossChain || crossState ? (
+              <div
+                className="flex items-center gap-1.5 flex-wrap pt-1.5 border-t"
+                style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+                aria-label="Active report cross-filters"
+              >
+                {crossChain ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold"
+                    style={{
+                      background: "var(--spark-ok-bg)",
+                      color: "var(--spark-ok-ink)",
+                      border: "1px solid var(--spark-ok-border)",
+                    }}
+                  >
+                    <span>Filtered: {crossChain}</span>
+                    <button
+                      type="button"
+                      aria-label={`Clear ${crossChain} filter`}
+                      onClick={() => startTransition(() => setCrossChain(""))}
+                      className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
+                      style={{ color: "inherit" }}
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ) : null}
+                {crossState ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold"
+                    style={{
+                      background: "var(--spark-ok-bg)",
+                      color: "var(--spark-ok-ink)",
+                      border: "1px solid var(--spark-ok-border)",
+                    }}
+                  >
+                    <span>Filtered: {crossState}</span>
+                    <button
+                      type="button"
+                      aria-label={`Clear ${crossState} filter`}
+                      onClick={() => startTransition(() => setCrossState(""))}
+                      className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
+                      style={{ color: "inherit" }}
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {tenantId && savedViewsOpen ? (
@@ -2524,7 +2529,7 @@ export function ProgramReportBody({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
                   <div
-                    className="inline-flex items-center gap-1 flex-wrap"
+                    className="pill-group max-w-full overflow-x-auto spark-scroll-fade"
                     role="group"
                     aria-label="Primary weekly chart metric"
                   >
@@ -2550,20 +2555,7 @@ export function ProgramReportBody({
                               }
                             });
                           }}
-                          className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition"
-                          style={
-                            active
-                              ? {
-                                  background: "var(--spark-text)",
-                                  color: "var(--spark-surface)",
-                                  border: "1px solid var(--spark-text)",
-                                }
-                              : {
-                                  background: "var(--spark-surface-2)",
-                                  color: "var(--spark-text-secondary)",
-                                  border: "1px solid var(--spark-border)",
-                                }
-                          }
+                          className={`pill-btn whitespace-nowrap !py-1 !px-2.5 !text-xs ${active ? "on" : ""}`}
                         >
                           {opt.label}
                         </button>
@@ -2572,47 +2564,105 @@ export function ProgramReportBody({
                   </div>
 
                   {velocityKpiTab !== "sold" && velocityKpiTab !== "conversion" ? (
-                    <div
-                      className="inline-flex items-center gap-1.5 text-xs"
-                      aria-label="Secondary overlay metric"
-                    >
-                      <span
-                        className="font-medium"
-                        style={{ color: "var(--spark-text-meta)" }}
+                    <div ref={overlayMenuRef} className="relative shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRangePopoverOpen(false);
+                          setSectionMenuOpen(false);
+                          setOverlayMenuOpen((open) => !open);
+                        }}
+                        aria-haspopup="menu"
+                        aria-expanded={overlayMenuOpen}
+                        aria-label="Secondary overlay metric"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap"
+                        style={
+                          overlayMetric !== "none"
+                            ? {
+                                background: "var(--spark-surface-2)",
+                                color: "var(--spark-text)",
+                                border: "1px solid var(--spark-border)",
+                              }
+                            : {
+                                background: "var(--spark-surface)",
+                                color: "var(--spark-text-secondary)",
+                                border: "1px solid var(--spark-border)",
+                              }
+                        }
                       >
-                        + Overlay:
-                      </span>
-                      {HERO_OVERLAY_OPTIONS.filter(
-                        (opt) => opt.key !== velocityKpiTab,
-                      ).map((opt) => {
-                        const active = overlayMetric === opt.key;
-                        return (
-                          <button
-                            key={opt.key}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() =>
-                              startTransition(() => setOverlayMetric(opt.key))
-                            }
-                            className="px-2 py-0.5 rounded text-[11.5px] font-medium cursor-pointer transition"
-                            style={
-                              active
-                                ? {
-                                    background: "rgba(239, 90, 42, 0.14)",
-                                    color: "var(--spark-orange, #c2410c)",
-                                    border: "1px solid rgba(239, 90, 42, 0.4)",
-                                  }
-                                : {
-                                    background: "transparent",
-                                    color: "var(--spark-text-secondary)",
-                                    border: "1px solid var(--spark-border)",
-                                  }
-                            }
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
+                        {overlayMetric !== "none" ? (
+                          <span
+                            aria-hidden="true"
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ background: "var(--spark-sky, #2a78d6)" }}
+                          />
+                        ) : null}
+                        <span>
+                          {overlayMetric === "none"
+                            ? "Overlay"
+                            : `Overlay: ${
+                                HERO_OVERLAY_OPTIONS.find((o) => o.key === overlayMetric)
+                                  ?.label ?? overlayMetric
+                              }`}
+                        </span>
+                        <ChevronDown
+                          size={12.5}
+                          strokeWidth={2}
+                          style={{ color: "var(--spark-text-meta)" }}
+                          className={`transition-transform duration-150 ${overlayMenuOpen ? "rotate-180" : ""}`}
+                          aria-hidden
+                        />
+                      </button>
+
+                      {overlayMenuOpen ? (
+                        <div
+                          role="menu"
+                          aria-label="Overlay metric options"
+                          className="absolute right-0 mt-1.5 w-48 rounded-[12px] p-1.5 z-40 space-y-0.5"
+                          style={{
+                            background: "var(--spark-surface)",
+                            border: "1px solid var(--spark-border)",
+                            boxShadow: "var(--spark-elev-2)",
+                          }}
+                        >
+                          {HERO_OVERLAY_OPTIONS.filter(
+                            (opt) => opt.key !== velocityKpiTab,
+                          ).map((opt) => {
+                            const active = overlayMetric === opt.key;
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={active}
+                                onClick={() => {
+                                  setOverlayMenuOpen(false);
+                                  startTransition(() => setOverlayMetric(opt.key));
+                                }}
+                                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium text-left cursor-pointer border-0 transition hover:bg-[var(--spark-surface-2)]"
+                                style={{
+                                  background: active
+                                    ? "var(--spark-surface-2)"
+                                    : "transparent",
+                                  color: active
+                                    ? "var(--spark-text)"
+                                    : "var(--spark-text-secondary)",
+                                }}
+                              >
+                                <span>{opt.label}</span>
+                                {active ? (
+                                  <Check
+                                    size={12.5}
+                                    strokeWidth={2.2}
+                                    style={{ color: "var(--spark-text)" }}
+                                    aria-hidden
+                                  />
+                                ) : null}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -2761,46 +2811,31 @@ export function ProgramReportBody({
                 {/* Left Breakdown Card: Stores | Retailers | States */}
                 <div className="spark-card p-5 space-y-4 min-w-0">
                   <div
-                    className="flex items-center justify-between gap-2 pb-2.5 border-b"
-                    style={{
-                      borderColor: "var(--spark-hairline, var(--spark-border))",
-                    }}
+                    className="spark-hub-tabs"
+                    role="tablist"
+                    aria-label="Account and geography breakdown"
                   >
-                    <div
-                      className="flex items-center gap-4"
-                      role="tablist"
-                      aria-label="Account and geography breakdown"
-                    >
-                      {(
-                        [
-                          ["stores", "Stores"],
-                          ["retailers", "Retailers"],
-                          ["states", "States"],
-                        ] as [AccountBreakdownTab, string][]
-                      ).map(([key, lbl]) => {
-                        const active = accountTab === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => setAccountTab(key)}
-                            className="px-0.5 py-1 text-xs font-semibold cursor-pointer transition bg-transparent border-0 border-b-2 -mb-[11px]"
-                            style={{
-                              color: active
-                                ? "var(--spark-text)"
-                                : "var(--spark-text-secondary)",
-                              borderBottomColor: active
-                                ? "var(--spark-text)"
-                                : "transparent",
-                            }}
-                          >
-                            {lbl}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    {(
+                      [
+                        ["stores", "Stores"],
+                        ["retailers", "Retailers"],
+                        ["states", "States"],
+                      ] as [AccountBreakdownTab, string][]
+                    ).map(([key, lbl]) => {
+                      const active = accountTab === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setAccountTab(key)}
+                          className={`spark-hub-tab ${active ? "is-active" : ""}`}
+                        >
+                          {lbl}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <Suspense
@@ -2846,45 +2881,30 @@ export function ProgramReportBody({
                 {/* Right Breakdown Card: SKUs | Trial-to-Sale Funnel */}
                 <div className="spark-card p-5 space-y-4 min-w-0">
                   <div
-                    className="flex items-center justify-between gap-2 pb-2.5 border-b"
-                    style={{
-                      borderColor: "var(--spark-hairline, var(--spark-border))",
-                    }}
+                    className="spark-hub-tabs"
+                    role="tablist"
+                    aria-label="Product and funnel breakdown"
                   >
-                    <div
-                      className="flex items-center gap-4"
-                      role="tablist"
-                      aria-label="Product and funnel breakdown"
-                    >
-                      {(
-                        [
-                          ["skus", "SKUs"],
-                          ["funnel", "Trial-to-Sale Funnel"],
-                        ] as [ProductBreakdownTab, string][]
-                      ).map(([key, lbl]) => {
-                        const active = productTab === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => setProductTab(key)}
-                            className="px-0.5 py-1 text-xs font-semibold cursor-pointer transition bg-transparent border-0 border-b-2 -mb-[11px]"
-                            style={{
-                              color: active
-                                ? "var(--spark-text)"
-                                : "var(--spark-text-secondary)",
-                              borderBottomColor: active
-                                ? "var(--spark-text)"
-                                : "transparent",
-                            }}
-                          >
-                            {lbl}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    {(
+                      [
+                        ["skus", "SKUs"],
+                        ["funnel", "Trial-to-Sale Funnel"],
+                      ] as [ProductBreakdownTab, string][]
+                    ).map(([key, lbl]) => {
+                      const active = productTab === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setProductTab(key)}
+                          className={`spark-hub-tab ${active ? "is-active" : ""}`}
+                        >
+                          {lbl}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {productTab === "skus" ? (

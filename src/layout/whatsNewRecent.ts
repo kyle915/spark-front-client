@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s42o",
+    date: "December 11, 2026",
+    title: "Wave 12 Visual Polish: Mobile Check-In & Recap Ergonomics, Editorial Recaps & Reports, Theme Tokens & Unified Ops Command Bars",
+    staffOnly: true,
+    items: [
+      "Mobile BA Check-In & Recap Form: stacked two-row mobile step nodes with WCAG-safe accent checkmarks, neutral Safari autofill and native select/date styling, full-width primary CTA + softened past-recap button, a single slim sticky recap header (eliminating nested sticky progress bars), a collapsed Voice/Tally quick-fill bar, and 2-column mobile photo upload grids with compact corner remove pills and full-width warning stacks.",
+      "Recaps, Public Pitch, Home & Reports: consolidated 7-button recap headers into 1 primary + 1 secondary + More ⋯ with Lucide icons, pulled the 5 staff QA cards out of RecapDocument into a collapsible Staff Review panel (migrating RecapPhotoReusePanel & RecapAiQaCard onto Spark tokens), cleaned PublicPitch readout chrome, removed duplicate Client Home KPIs, merged Reports focus/date toolbars + Overlay popover, and moved secondary chart overlays off warning orange.",
+      "Theme Tokens & Quiet Ops Workspaces: fixed AdminPunchControls Light Mode slab, refactored SparkTopbar Account Menu and collapsed sidebar rail, replaced hardcoded black shadows in index.css, quieted Master Tracker rainbow pills + Recaps List CTAs + Account Map row actions, unified SparkPageHeader scale, calmed Live Board cards/rows (tucking Edit in/out into ⋯), and unified 2-zone Ops Command Bars, .spark-kpi-band strips, and Lucide icons across Walkups, Payroll, Inbox, Approvals, and Receipts.",
+    ],
+  },
+  {
     id: "2026-12-11s41o",
     date: "December 11, 2026",
     title: "No-Clock Recap Hours Loop, 250+ Door Store Discovery, Inline Program/Store Fixes, O(1) Triage & Walkups Batching, 1-POST Quick-Peek & Off-Thread Check-In",
@@ -507,6 +518,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s42o",
+  "2026-12-11s42",
   "2026-12-11s41o",
   "2026-12-11s41",
   "2026-12-11s40o",

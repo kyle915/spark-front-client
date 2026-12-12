@@ -26,7 +26,7 @@ export const ShiftReceiptCard: React.FC<{
       style={{
         marginTop: 14,
         padding: "14px 16px",
-        borderRadius: 14,
+        borderRadius: 16,
         background: "#fafaf9",
         border: "1px solid #e7e5e4",
         textAlign: "left",

@@ -117,9 +117,13 @@ import { formatInstantDate } from "@/utils/formatInstantDate";
 import { recapApprovalMeta } from "@/recap/recapApprovalMeta";
 import {
   Calendar,
+  ChevronDown,
+  Download,
   Goal,
   MapPin,
   Package,
+  Share2,
+  ShieldCheck,
   ShoppingCart,
   Users,
   List,
@@ -1920,6 +1924,7 @@ const RecapCustomViewInner = ({
   // not an unopenable .heic.
   const [isZipping, setIsZipping] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [staffReviewOpen, setStaffReviewOpen] = useState(false);
   const [detailTab, setDetailTab] = useState<RecapDetailTab>("overview");
   const handleDownloadPhotos = useCallback(async () => {
     if (flatImages.length === 0) {
@@ -2197,16 +2202,19 @@ const RecapCustomViewInner = ({
                 <button
                   onClick={handleDownloadPhotos}
                   disabled={isZipping}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
                   style={{
                     ...ghostBtn,
                     opacity: isZipping ? 0.5 : 1,
                   }}
                   title="Download all photos in this recap as a ZIP"
                 >
-                  {isZipping
-                    ? `Zipping ${flatImages.length}…`
-                    : `⬇ Photos (${flatImages.length})`}
+                  <Download size={14} strokeWidth={1.85} aria-hidden />
+                  <span>
+                    {isZipping
+                      ? `Zipping ${flatImages.length}…`
+                      : `Photos (${flatImages.length})`}
+                  </span>
                 </button>
                 )}
                 <button
@@ -2253,10 +2261,11 @@ const RecapCustomViewInner = ({
                 {isClient && (
                   <button
                     onClick={openShare}
-                    className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
                     style={ghostBtn}
                   >
-                    ↗ Share
+                    <Share2 size={14} strokeWidth={1.85} aria-hidden />
+                    <span>Share</span>
                   </button>
                 )}
                 {!isClient && (
@@ -2377,47 +2386,131 @@ const RecapCustomViewInner = ({
             </Suspense>
           )}
 
+          {!isClient && (
+            <section
+              aria-label="Staff Review"
+              data-no-print=""
+              className="spark-card overflow-hidden print:hidden"
+            >
+              <button
+                type="button"
+                data-testid="recap-staff-review-toggle"
+                aria-expanded={staffReviewOpen}
+                aria-controls="recap-staff-review-panels"
+                onClick={() => setStaffReviewOpen((open) => !open)}
+                className="w-full flex items-center justify-between gap-3 px-5 py-3.5 text-left bg-transparent border-0 cursor-pointer transition hover:opacity-90"
+                style={{ color: "var(--spark-text)" }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ShieldCheck
+                    size={15}
+                    strokeWidth={1.85}
+                    style={{ color: "var(--spark-text-meta)" }}
+                    aria-hidden
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold m-0">Staff Review</p>
+                    <p
+                      className="text-xs m-0 truncate"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Quality checks, photo reuse, AI QA, featured photos &amp; shelf audit
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  <span>{staffReviewOpen ? "Hide" : "Inspect"}</span>
+                  <ChevronDown
+                    size={14}
+                    strokeWidth={2}
+                    className={`transition-transform duration-150 ${staffReviewOpen ? "rotate-180" : ""}`}
+                    aria-hidden
+                  />
+                </span>
+              </button>
+              {staffReviewOpen ? (
+                <div
+                  id="recap-staff-review-panels"
+                  className="divide-y border-t"
+                  style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+                >
+                  <div className="p-4">
+                    <Suspense fallback={null}>
+                      <RecapQualityPanel recapId={recap.id} isCustom={true} />
+                    </Suspense>
+                  </div>
+                  <div className="p-4">
+                    <Suspense fallback={null}>
+                      <RecapPhotoReusePanel recapId={recap.id} isCustom />
+                    </Suspense>
+                  </div>
+                  <div className="p-4">
+                    <Suspense fallback={null}>
+                      <RecapAiQaCard recapId={recap.id} isCustom={true} />
+                    </Suspense>
+                  </div>
+                  <div className="p-4">
+                    <Suspense fallback={null}>
+                      <RecapBestPhotosPanel recapId={recap.id} />
+                    </Suspense>
+                  </div>
+                  <div className="p-4">
+                    <Suspense fallback={null}>
+                      <RecapShelfPanel recapId={recap.id} />
+                    </Suspense>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          )}
+
           <RecapDocument status={recap.approved ? "APPROVED" : "DRAFT"}>
           <div className="space-y-6">
           <div className="spark-card p-6">
             <div className="flex items-start justify-between flex-wrap gap-4">
               <div>
-                <div className="flex items-center gap-2 flex-wrap mb-2">
-                  <span
-                    className={`chip ${recap.approved ? "chip-lime" : "chip-orange"}`}
-                  >
-                    <StatusMorph value={statusLabel} />
-                  </span>
-                  {recap.customRecapTemplate?.name && (
-                    <span
-                      className="chip recap-program-chip is-selected"
-                      aria-current="true"
-                    >
-                      {recap.customRecapTemplate.name}
-                    </span>
-                  )}
-                  {recap.late && <span className="chip chip-orange">LATE</span>}
-                  {recap.incomplete && (
-                    <span className="chip chip-orange">INCOMPLETE</span>
-                  )}
-                  {recap.isThirdParty ? <ThirdPartyRecapBadge notInTotals={recap.excludeFromAggregates} /> : null}
-                  <RecapSourceBadge label={recap.sourceLabel} />
-                  <RecapSourceBadge label={coActivationLabel(recap.coActivation?.brandNames)} />
-                  {!isClient && lastEditedNote ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHistoryMounted(true);
-                        setHistoryOpen(true);
-                      }}
-                      className="chip recap-edited-chip"
-                      title="Admin only — see every staff correction and the BA's original values"
-                      data-no-print=""
-                    >
-                      {lastEditedNote} · History
-                    </button>
-                  ) : null}
-                </div>
+                {(recap.customRecapTemplate?.name ||
+                  recap.late ||
+                  recap.incomplete ||
+                  recap.isThirdParty ||
+                  recap.sourceLabel ||
+                  recap.coActivation?.brandNames?.length ||
+                  (!isClient && lastEditedNote)) ? (
+                  <div className="flex items-center gap-2 flex-wrap mb-2">
+                    {recap.customRecapTemplate?.name && (
+                      <span
+                        className="chip recap-program-chip is-selected"
+                        aria-current="true"
+                      >
+                        {recap.customRecapTemplate.name}
+                      </span>
+                    )}
+                    {recap.late && <span className="chip chip-orange">LATE</span>}
+                    {recap.incomplete && (
+                      <span className="chip chip-orange">INCOMPLETE</span>
+                    )}
+                    {recap.isThirdParty ? <ThirdPartyRecapBadge notInTotals={recap.excludeFromAggregates} /> : null}
+                    <RecapSourceBadge label={recap.sourceLabel} />
+                    <RecapSourceBadge label={coActivationLabel(recap.coActivation?.brandNames)} />
+                    {!isClient && lastEditedNote ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHistoryMounted(true);
+                          setHistoryOpen(true);
+                        }}
+                        className="chip recap-edited-chip"
+                        title="Admin only — see every staff correction and the BA's original values"
+                        data-no-print=""
+                      >
+                        {lastEditedNote} · History
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
                 {isEditingValues ? (
                   <input
                     value={editedName}
@@ -2428,8 +2521,8 @@ const RecapCustomViewInner = ({
                   />
                 ) : (
                   <h1
-                    className="display text-3xl font-bold"
-                    style={{ letterSpacing: "-0.03em" }}
+                    className="editorial-serif text-3xl font-medium"
+                    style={{ letterSpacing: "-0.02em" }}
                   >
                     {recap.name}
                   </h1>
@@ -2560,39 +2653,6 @@ const RecapCustomViewInner = ({
           <RecapDetailPanel
             active={isRecapBodyTab(detailTab) || isEditingValues}
           >
-          {/* ======================================================
-          QUALITY CHECK — server-computed review aid for the approver.
-          Custom recap → isCustom={true}. Self-degrades to nothing on
-          failure; wrapped in Suspense for the initial load.
-          ====================================================== */}
-          {!isClient && (
-          <Suspense fallback={null}>
-            <RecapQualityPanel recapId={recap.id} isCustom={true} />
-          </Suspense>
-          )}
-          {!isClient && (
-            <Suspense fallback={null}>
-              <RecapPhotoReusePanel recapId={recap.id} isCustom />
-            </Suspense>
-          )}
-          {!isClient && (
-            <Suspense fallback={null}>
-              <RecapAiQaCard recapId={recap.id} isCustom={true} />
-            </Suspense>
-          )}
-          {/* Which photos lead client-facing views. Staff only (the server
-              refuses anyone else); approved recaps are the ones scored. */}
-          {!isClient && (
-            <Suspense fallback={null}>
-              <RecapBestPhotosPanel recapId={recap.id} />
-            </Suspense>
-          )}
-          {!isClient && (
-            <Suspense fallback={null}>
-              <RecapShelfPanel recapId={recap.id} />
-            </Suspense>
-          )}
-
           {!isClient && retailerProposal && !recap.isThirdParty ? (
             <Suspense fallback={null}>
               <RetailerSuggestion
@@ -2634,9 +2694,11 @@ const RecapCustomViewInner = ({
                     saved as ambassadorId in saveValues. */}
                 {isEditingValues ? (
                   <div className="space-y-3 rounded-xl p-3" style={inset}>
-                    <label className="flex items-center gap-2">
+                    <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
+                        className="checkbox checkbox-xs"
+                        style={{ accentColor: "var(--spark-orange)" }}
                         checked={editedFillingForAmbassador}
                         onChange={(e) => {
                           setEditedFillingForAmbassador(e.target.checked);
@@ -2842,7 +2904,7 @@ const RecapCustomViewInner = ({
                       aria-label="Total engagements"
                     />
                   ) : (
-                    <span className="text-xl font-bold" style={lime}>
+                    <span className="text-xl font-bold tab-num" style={lime}>
                       {recap.totalEngagements ?? "—"}
                     </span>
                   )}
@@ -2852,6 +2914,8 @@ const RecapCustomViewInner = ({
                   {isEditingValues ? (
                     <input
                       type="checkbox"
+                      className="checkbox checkbox-xs"
+                      style={{ accentColor: "var(--spark-orange)" }}
                       checked={editedUsedCorpoCard}
                       onChange={(e) => setEditedUsedCorpoCard(e.target.checked)}
                       aria-label="Corporate card used"
@@ -2918,7 +2982,7 @@ const RecapCustomViewInner = ({
                           <span style={muted}>
                             Type: {sale.typeOfGood?.name ?? "—"}
                           </span>
-                          <span className="font-bold" style={lime}>
+                          <span className="font-bold tab-num" style={lime}>
                             ${sale.price?.toFixed(2)}
                           </span>
                         </div>
@@ -4128,7 +4192,7 @@ const RecapCustomViewInner = ({
                   },
                 ]
               : []),
-            { key: "share", label: "↗ Share", onClick: openShare },
+            { key: "share", label: "Share", onClick: openShare },
             ...(!recap.approved && !recap.archivedAt
               ? [
                   {
@@ -4143,7 +4207,7 @@ const RecapCustomViewInner = ({
               : []),
             {
               key: "edit",
-              label: "✎ Edit recap",
+              label: "Edit recap",
               onClick: enterEditMode,
               title:
                 "Correct metrics, field values, sampled products and title (e). Changes are logged in edit history.",
@@ -4267,6 +4331,8 @@ const RecapCustomViewInner = ({
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
+                  className="checkbox checkbox-xs"
+                  style={{ accentColor: "var(--spark-orange)" }}
                   checked={declineNotifyBa}
                   onChange={(e) => setDeclineNotifyBa(e.target.checked)}
                 />
@@ -4275,6 +4341,8 @@ const RecapCustomViewInner = ({
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
+                  className="checkbox checkbox-xs"
+                  style={{ accentColor: "var(--spark-orange)" }}
                   checked={declineRequestRetake}
                   onChange={(e) => setDeclineRequestRetake(e.target.checked)}
                 />
@@ -4552,8 +4620,8 @@ const RecapCustomViewInner = ({
               </div>
             ) : null}
             <h1
-              className="display text-3xl font-bold"
-              style={{ letterSpacing: "-0.03em" }}
+              className="editorial-serif text-3xl font-medium"
+              style={{ letterSpacing: "-0.02em" }}
             >
               {recap.name}
             </h1>

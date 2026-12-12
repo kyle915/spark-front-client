@@ -826,6 +826,7 @@ const ClientInner: React.FC = () => {
                     horizon={horizon}
                     onHorizonChange={handleHorizonChange}
                     embeddedInCard
+                    hideDuplicateKpis
                   />
                 </Suspense>
                 <WeeklySummaryCard

@@ -39,6 +39,7 @@ export function VoiceRecapCard({
   accent,
   onDraft,
   onTextOnly,
+  embedded = false,
 }: {
   origin: string;
   code: string;
@@ -48,6 +49,8 @@ export function VoiceRecapCard({
   onDraft: (draft: VoiceDraftResult) => { filled: number; conflicts: number };
   /** Structuring is unavailable: keep the words in the notes box if there is one. */
   onTextOnly: (transcript: string) => boolean;
+  /** When embedded inside RecapForm's collapsible quick-fill strip, omit redundant outer card heading. */
+  embedded?: boolean;
 }) {
   const [lang] = useFieldLocale();
   const realtime = useRealtimeVoice();
@@ -326,8 +329,8 @@ export function VoiceRecapCard({
 
   return (
     <div>
-      <h2 style={h2}>Say what happened</h2>
-      <p style={{ ...helperText, margin: "6px 0 12px" }}>
+      {embedded ? null : <h2 style={h2}>Say what happened</h2>}
+      <p style={{ ...helperText, margin: embedded ? "0 0 10px" : "6px 0 12px" }}>
         {mode === "type"
           ? "Type or paste a few lines about your shift and we'll fill in the form below. Check every answer before you submit."
           : "Talk through your shift: how many people you sampled, what sold, which products, what people said. We fill in the form below. Check every answer before you submit."}
@@ -433,7 +436,19 @@ export function VoiceRecapCard({
                 gap: 8,
               }}
             >
-              <span>🎙️ Hands-free live debrief ({lang === "es" ? "ES" : "EN"})</span>
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                aria-hidden
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+              >
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" strokeLinecap="round" />
+              </svg>
+              <span>Hands-free live debrief ({lang === "es" ? "ES" : "EN"})</span>
             </button>
           )}
           {realtime.error ? (

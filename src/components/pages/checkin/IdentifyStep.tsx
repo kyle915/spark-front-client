@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { MapPin } from "lucide-react";
+import { Calendar, MapPin } from "lucide-react";
 import { reportFieldIssue } from "./fieldIssues";
 import {
   looksLikeAddress,
@@ -1086,7 +1086,7 @@ export default function IdentifyStep({
       </label>
       <input id="checkin-phone" ref={phoneRef} style={{ ...input, marginTop: 0 }} placeholder={recapOnly ? "Mobile phone (optional)" : "Mobile phone (10 digits)"} inputMode="tel" autoComplete="tel-national" value={phone} onChange={(e) => { setPhone(e.target.value); setIdentityAsk(null); }} />
       {recapOnly ? null : (
-        <p style={{ fontSize: 12, lineHeight: 1.4, margin: "-2px 0 0", color: "#57534e" }}>
+        <p style={{ fontSize: 12, lineHeight: 1.45, margin: "6px 0 0", color: "#57534e" }}>
           Ignite may text this number about your shift and recap. Msg frequency varies; msg &amp; data rates may
           apply. Reply STOP to opt out, HELP for help. By continuing you agree to the{" "}
           <a href="/terms-of-service#sms" target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>
@@ -1393,14 +1393,17 @@ export default function IdentifyStep({
               alignItems: "center",
               justifyContent: "center",
               gap: 6,
-              background: "transparent",
-              border: "1px solid rgba(0,0,0,0.15)",
+              background: "#fafaf9",
+              color: "#1c1917",
+              border: "1px solid rgba(28, 25, 23, 0.16)",
               borderRadius: 10,
-              padding: "9px 12px",
-              fontSize: 13,
+              minHeight: 44,
+              padding: "9px 14px",
+              fontSize: 13.5,
               fontWeight: 600,
               cursor: locating ? "default" : "pointer",
               opacity: locating ? 0.6 : 1,
+              marginTop: 8,
               marginBottom: 10,
             }}
           >
@@ -1551,29 +1554,79 @@ export default function IdentifyStep({
                 ? `The day the sampling happened. You can pick any day in the last ${CHECKIN_MAX_PAST_DAYS} days.`
                 : `Working a past shift? Change this to the day you actually worked. You can pick any day in the last ${CHECKIN_MAX_PAST_DAYS} days.`}
           </p>
-          <input
-            id="checkin-work-date"
-            ref={dateInputRef}
-            style={{
-              ...input,
-              marginTop: 0,
-              ...(pastRecap
-                ? { border: "2px solid #1c1917", boxShadow: "0 0 0 3px rgba(28,25,23,0.08)" }
-                : {}),
-            }}
-            type="date"
-            min={shiftedISO(-CHECKIN_MAX_PAST_DAYS)}
-            max={pastRecap ? todayISO() : shiftedISO(CHECKIN_MAX_FUTURE_DAYS)}
-            value={eventDate}
-            onChange={(e) => {
-              const next = e.target.value;
-              setEventDate(next);
-              const today = todayISO();
-              const cal = eventCalendarDate(next);
-              if (cal && cal !== today) writeChosenShiftDate(code, { date: cal, chosenOn: today });
-              else if (cal === today) clearChosenShiftDate(code);
-            }}
-          />
+          <div
+            style={
+              pastRecap && eventDate === ""
+                ? {
+                    padding: "10px 12px 12px",
+                    borderRadius: 12,
+                    border: "1.5px solid #1c1917",
+                    background: "#fafaf9",
+                    boxShadow: "0 0 0 3px rgba(28, 25, 23, 0.06)",
+                  }
+                : undefined
+            }
+          >
+            {pastRecap && eventDate === "" ? (
+              <div
+                data-testid="past-recap-date-prompt"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  marginBottom: 8,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: "#1c1917",
+                }}
+              >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Calendar size={14} strokeWidth={2} aria-hidden />
+                  <span>Tap below to choose the date you worked</span>
+                </span>
+                <span
+                  style={{
+                    flexShrink: 0,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: "2px 7px",
+                    borderRadius: 999,
+                    background: "#fff7ed",
+                    color: "#9a3412",
+                    border: "1px solid rgba(239, 90, 42, 0.3)",
+                  }}
+                >
+                  Required
+                </span>
+              </div>
+            ) : null}
+            <input
+              id="checkin-work-date"
+              ref={dateInputRef}
+              data-empty={eventDate === "" ? "true" : "false"}
+              data-placeholder="Tap to pick shift date"
+              style={{
+                ...input,
+                marginTop: 0,
+                ...(pastRecap && eventDate !== ""
+                  ? { border: "2px solid #1c1917", boxShadow: "0 0 0 3px rgba(28,25,23,0.08)" }
+                  : {}),
+              }}
+              type="date"
+              min={shiftedISO(-CHECKIN_MAX_PAST_DAYS)}
+              max={pastRecap ? todayISO() : shiftedISO(CHECKIN_MAX_FUTURE_DAYS)}
+              value={eventDate}
+              onChange={(e) => {
+                const next = e.target.value;
+                setEventDate(next);
+                const today = todayISO();
+                const cal = eventCalendarDate(next);
+                if (cal && cal !== today) writeChosenShiftDate(code, { date: cal, chosenOn: today });
+                else if (cal === today) clearChosenShiftDate(code);
+              }}
+            />
+          </div>
         </>
       ) : null}
 
@@ -1688,7 +1741,11 @@ export default function IdentifyStep({
         </div>
       ) : null}
       {openShift || shiftDayAsk || shiftLater || identityAsk ? null : (
-        <button style={{ ...primaryBtn(accent), marginTop: 6 }} disabled={busy} onClick={() => void submit()}>
+        <button
+          style={{ ...primaryBtn(accent), width: "100%", marginTop: 16 }}
+          disabled={busy}
+          onClick={() => void submit()}
+        >
           {identifySubmitLabel({
             busy,
             recapOnly,
@@ -1707,13 +1764,15 @@ export default function IdentifyStep({
             ...secondaryBtn,
             width: "100%",
             flex: "none",
-            marginTop: 12,
-            minHeight: 56,
-            padding: "14px 16px",
-            fontSize: 15,
-            fontWeight: 700,
+            marginTop: 10,
+            minHeight: 48,
+            padding: "12px 16px",
+            fontSize: 14,
+            fontWeight: 600,
             lineHeight: 1.35,
-            background: "#fff",
+            background: "#fafaf9",
+            border: "1px solid rgba(28, 25, 23, 0.14)",
+            color: "#44403c",
             whiteSpace: "normal",
           }}
           disabled={busy}

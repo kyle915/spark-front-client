@@ -1,3 +1,4 @@
+import "./checkinPolish.css";
 import { timedFetch } from "./timedFetch";
 import { reportFieldIssue } from "./fieldIssues";
 import CheckinStepBar from "./CheckinStepBar";
@@ -755,7 +756,7 @@ export default function SparkCheckin() {
         {hidePriorEvent ? null : <Header ctx={ctx} />}
         {hidePriorEvent ? null : (
           <CheckinStepBar
-            accent={accent}
+            accent={safeButtonAccent(accent)}
             steps={checkinSteps({
               identified,
               clockState: ctx.session?.clock.state,

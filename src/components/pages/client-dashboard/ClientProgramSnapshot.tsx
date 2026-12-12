@@ -46,6 +46,12 @@ export interface ClientProgramSnapshotProps {
   onHorizonChange?: (next: ClientSnapshotHorizon) => void;
   /** Omit outer .spark-card border/background when fused above WeeklySummaryCard. */
   embeddedInCard?: boolean;
+  /**
+   * When rendered directly above ProgramPerformanceStage's interactive
+   * FusedKpiHeaderBand on Client Home Overview, omit the 4 duplicate headline
+   * KPI tiles and show a calm Executive Brief + Purchase Intent strip instead.
+   */
+  hideDuplicateKpis?: boolean;
 }
 
 /**
@@ -65,6 +71,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   horizon: controlledHorizon,
   onHorizonChange,
   embeddedInCard = false,
+  hideDuplicateKpis = false,
 }) => {
   const [uncontrolledHorizon, setUncontrolledHorizon] =
     useState<ClientSnapshotHorizon>("30d");
@@ -416,78 +423,139 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
         </div>
       </div>
 
-      <dl
-        className="mt-3.5 pt-3.5 grid grid-cols-2 lg:grid-cols-5 border-t"
-        style={{
-          borderColor: "var(--spark-hairline, var(--spark-border))",
-        }}
-      >
-        {tiles.map((t, idx) => {
-          const shortDelta = t.delta ? splitDeltaLabel(t.delta.text).figure : null;
-          const cellDividerClass =
-            idx === 0
-              ? "pr-4 pb-3.5 lg:p-0 lg:pr-4"
-              : idx === 1
-                ? "pl-4 pb-3.5 border-l lg:p-0 lg:px-4 lg:border-l"
-                : idx === 2
-                  ? "pr-4 py-3.5 border-t lg:p-0 lg:px-4 lg:border-t-0 lg:border-l"
-                  : idx === 3
-                    ? "pl-4 py-3.5 border-t border-l lg:p-0 lg:px-4 lg:border-t-0 lg:border-l"
-                    : "col-span-2 pt-3.5 border-t lg:col-span-1 lg:p-0 lg:pl-4 lg:border-t-0 lg:border-l";
-          return (
+      {hideDuplicateKpis ? (
+        <div
+          data-testid="client-snapshot-calm-brief"
+          className="mt-3 pt-3 space-y-2.5 border-t"
+          style={{
+            borderColor: "var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          <WhatChangedLine
+            tenantId={tenantId}
+            startDate={startDate}
+            endDate={endDate}
+          />
+          {intent ? (
             <div
-              key={t.key}
-              className={`flex flex-col justify-between gap-2 min-w-0 ${cellDividerClass}`}
+              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-2 border-t"
               style={{
                 borderColor: "var(--spark-hairline, var(--spark-border))",
               }}
             >
-              <dt
-                className="text-xs font-medium leading-snug"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                {t.label}
-              </dt>
-              <dd className="m-0 space-y-1">
-                <div className="flex items-baseline flex-wrap gap-x-2 gap-y-1">
-                  <span
-                    className="text-2xl font-bold tab-num leading-none"
-                    style={{
-                      letterSpacing: "-0.03em",
-                      color: "var(--spark-text)",
-                    }}
-                  >
-                    {t.value}
-                  </span>
-                  {t.delta && shortDelta ? (
-                    <span title={t.delta.text}>
-                      <KpiDeltaBadge
-                        direction={t.delta.direction}
-                        label={shortDelta}
-                      />
-                    </span>
-                  ) : null}
-                </div>
-                <p
-                  className="text-xs leading-snug m-0 tab-num"
-                  style={{ color: "var(--spark-text-meta)" }}
+              <div className="flex items-baseline flex-wrap gap-x-2 gap-y-1">
+                <span
+                  className="text-xs font-medium"
+                  style={{ color: "var(--spark-text-secondary)" }}
                 >
-                  {t.delta && shortDelta
-                    ? (t.priorFigure ?? `vs ${priorLabel}`)
-                    : t.sub}
-                </p>
-              </dd>
+                  Purchase intent
+                </span>
+                <span
+                  className="text-base font-bold tab-num leading-none"
+                  style={{
+                    letterSpacing: "-0.02em",
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  {intent.rate}
+                </span>
+                {intentDelta ? (
+                  <span title={intentDelta.text}>
+                    <KpiDeltaBadge
+                      direction={intentDelta.direction}
+                      label={splitDeltaLabel(intentDelta.text).figure}
+                    />
+                  </span>
+                ) : null}
+              </div>
+              <span
+                className="text-xs tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {intent.asked ? `${intent.asked} asked` : "said they'd buy"}
+                {hasPriorActivity && priorIntentPct != null
+                  ? ` · ${formatPriorRate(priorIntentPct)} ${priorLabel}`
+                  : ""}
+              </span>
             </div>
-          );
-        })}
-      </dl>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <dl
+            className="mt-3.5 pt-3.5 grid grid-cols-2 lg:grid-cols-5 border-t"
+            style={{
+              borderColor: "var(--spark-hairline, var(--spark-border))",
+            }}
+          >
+            {tiles.map((t, idx) => {
+              const shortDelta = t.delta ? splitDeltaLabel(t.delta.text).figure : null;
+              const cellDividerClass =
+                idx === 0
+                  ? "pr-4 pb-3.5 lg:p-0 lg:pr-4"
+                  : idx === 1
+                    ? "pl-4 pb-3.5 border-l lg:p-0 lg:px-4 lg:border-l"
+                    : idx === 2
+                      ? "pr-4 py-3.5 border-t lg:p-0 lg:px-4 lg:border-t-0 lg:border-l"
+                      : idx === 3
+                        ? "pl-4 py-3.5 border-t border-l lg:p-0 lg:px-4 lg:border-t-0 lg:border-l"
+                        : "col-span-2 pt-3.5 border-t lg:col-span-1 lg:p-0 lg:pl-4 lg:border-t-0 lg:border-l";
+              return (
+                <div
+                  key={t.key}
+                  className={`flex flex-col justify-between gap-2 min-w-0 ${cellDividerClass}`}
+                  style={{
+                    borderColor: "var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <dt
+                    className="text-xs font-medium leading-snug"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    {t.label}
+                  </dt>
+                  <dd className="m-0 space-y-1">
+                    <div className="flex items-baseline flex-wrap gap-x-2 gap-y-1">
+                      <span
+                        className="text-2xl font-bold tab-num leading-none"
+                        style={{
+                          letterSpacing: "-0.03em",
+                          color: "var(--spark-text)",
+                        }}
+                      >
+                        {t.value}
+                      </span>
+                      {t.delta && shortDelta ? (
+                        <span title={t.delta.text}>
+                          <KpiDeltaBadge
+                            direction={t.delta.direction}
+                            label={shortDelta}
+                          />
+                        </span>
+                      ) : null}
+                    </div>
+                    <p
+                      className="text-xs leading-snug m-0 tab-num"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {t.delta && shortDelta
+                        ? (t.priorFigure ?? `vs ${priorLabel}`)
+                        : t.sub}
+                    </p>
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
 
-      <WhatChangedLine
-        tenantId={tenantId}
-        startDate={startDate}
-        endDate={endDate}
-        className="mt-3"
-      />
+          <WhatChangedLine
+            tenantId={tenantId}
+            startDate={startDate}
+            endDate={endDate}
+            className="mt-3"
+          />
+        </>
+      )}
     </section>
   );
 };

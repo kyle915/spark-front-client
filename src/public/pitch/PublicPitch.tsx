@@ -2886,22 +2886,15 @@ const PublicPitch: React.FC = () => {
             type="button"
             disabled={exportingPptx}
             onClick={() => void handleDownloadPptx()}
-            className="group inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-95 active:scale-[0.98] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer whitespace-nowrap"
             style={{
               background: "#14160f",
               color: "#ffffff",
               border: "1px solid #14160f",
-              transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
             }}
           >
+            <Download size={13.5} strokeWidth={1.9} aria-hidden />
             <span>{exportingPptx ? "Building .pptx…" : "Download .pptx"}</span>
-            <span
-              className="inline-flex items-center justify-center w-6 h-6 rounded-full transition-transform duration-200 group-hover:translate-y-0.5"
-              style={{ background: "rgba(255, 255, 255, 0.14)" }}
-              aria-hidden
-            >
-              <Download size={12} strokeWidth={1.6} />
-            </span>
           </button>
           <div ref={moreContainerRef} className="relative">
             <button
@@ -3058,21 +3051,13 @@ const PublicPitch: React.FC = () => {
         ) : null}
 
         {viewMode === "readout" ? (
-          <div
-            className="rounded-[1.5rem] p-1.5 print:p-0 print:bg-transparent print:border-0"
-            style={{
-              background: "rgba(20, 22, 15, 0.035)",
-              border: "1px solid rgba(20, 22, 15, 0.07)",
-            }}
-          >
           <article
             aria-label="Retail Buyer Proof Readout"
-            className="rounded-[1.125rem] overflow-hidden print:rounded-none print:shadow-none"
+            className="rounded-xl overflow-hidden print:rounded-none print:shadow-none"
             style={{
               background: "#ffffff",
               border: `1px solid ${border}`,
-              boxShadow:
-                "inset 0 1px 0 rgba(255,255,255,0.85), 0 10px 28px -18px rgba(20,22,15,0.14)",
+              boxShadow: "0 1px 3px rgba(20, 22, 15, 0.05)",
             }}
           >
             <div className="h-1.5 w-full" style={{ background: accentHex }} />
@@ -4205,18 +4190,22 @@ const PublicPitch: React.FC = () => {
                           </table>
                         </div>
                       ) : (
-                        <div className="space-y-2">
+                        <div
+                          className="divide-y"
+                          style={{
+                            borderTop: `1px solid ${border}`,
+                            borderBottom: `1px solid ${border}`,
+                            borderColor: border,
+                          }}
+                        >
                           {(showAllDoors
                             ? filteredSortedDoors
                             : filteredSortedDoors.slice(0, 5)
                           ).map((row, idx) => (
                             <div
                               key={`${row.storeLabel}-${idx}`}
-                              className="rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3"
-                              style={{
-                                background: "#fafaf6",
-                                border: `1px solid ${border}`,
-                              }}
+                              className="py-2.5 flex items-center justify-between gap-3"
+                              style={{ borderColor: border }}
                             >
                               <div className="min-w-0">
                                 <p
@@ -4532,7 +4521,6 @@ const PublicPitch: React.FC = () => {
               </footer>
             </div>
           </article>
-          </div>
         ) : (
           <div className="space-y-4">
             <div

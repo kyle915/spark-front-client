@@ -218,7 +218,7 @@ code, kbd, samp, pre, .mono-code {
 .hov:hover {
   transform: translateY(-2px);
   border-color: rgba(var(--spark-accent-rgb), 0.3);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--spark-elev-1);
 }
 
 /* Compact 6px rounded-square status badge.
@@ -331,6 +331,10 @@ code, kbd, samp, pre, .mono-code {
   --spark-elev-1: 0 8px 24px rgba(0, 0, 0, 0.28);
   --spark-elev-2: 0 18px 36px rgba(0, 0, 0, 0.35);
   --spark-elev-3: 0 24px 48px rgba(0, 0, 0, 0.4);
+  --spark-selection-bg: rgba(239, 90, 42, 0.55);
+  --spark-selection-fg: #f2f3ee;
+  --spark-selected-row: rgba(239, 90, 42, 0.18);
+  --spark-selected-row-hover: rgba(239, 90, 42, 0.26);
   --spark-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.28);
   --spark-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --spark-spring-duration: 0.35s;
@@ -423,6 +427,10 @@ code, kbd, samp, pre, .mono-code {
   --spark-elev-1: 0 8px 24px rgba(20, 22, 15, 0.08);
   --spark-elev-2: 0 18px 36px rgba(20, 22, 15, 0.1);
   --spark-elev-3: 0 24px 48px rgba(20, 22, 15, 0.12);
+  --spark-selection-bg: rgba(179, 53, 13, 0.22);
+  --spark-selection-fg: #14160f;
+  --spark-selected-row: rgba(179, 53, 13, 0.09);
+  --spark-selected-row-hover: rgba(179, 53, 13, 0.14);
   --spark-card-shadow: 0 1px 2px rgba(20, 22, 15, 0.04), 0 6px 20px -4px rgba(20, 22, 15, 0.05);
   --spark-toast-bg: #14160f;
   /* The toast stays a dark slab in light mode, so its text cannot use the
@@ -482,31 +490,6 @@ code, kbd, samp, pre, .mono-code {
   --pilot-meter-danger: var(--spark-flag-ink);
   --pilot-brand-dot: var(--spark-orange);
   --pilot-control-accent: var(--spark-lime);
-}
-
-/* Desktop collapsible 64px sidebar rail ([ shortcut) */
-@media (min-width: 768px) {
-  .spark-sidebar.is-collapsed .spark-sidebar-expand-only,
-  .spark-sidebar.is-collapsed .spark-sidebar-label,
-  .spark-sidebar.is-collapsed .nav-section,
-  .spark-sidebar.is-collapsed .nav-count-quiet {
-    display: none !important;
-  }
-  .spark-sidebar.is-collapsed .nav-item {
-    justify-content: center;
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
-    position: relative;
-  }
-  .spark-sidebar.is-collapsed .nav-badge {
-    position: absolute;
-    top: 3px;
-    right: 4px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    font-size: 10px;
-  }
 }
 
 /* Tinted chips: the pastel dark-mode inks are unreadable on white. */
@@ -2854,27 +2837,18 @@ body { background: var(--spark-bg); }
   }
 }
 
-/* Desktop sidebar icon rail. Width stays 4.5rem so the page title in the
-   topbar is not covered. The collapsed mark is the spark S cropped from
-   /legal/spark-logo.png (ink box x 32–150, y 40–225 of the 719×304 wordmark),
-   not the wordmark squeezed into the rail. */
-.spark-sidebar.is-collapsed {
-  width: 4.5rem;
-  overflow: visible;
-}
-.spark-sidebar.is-collapsed .nav-section,
-.spark-sidebar.is-collapsed .nav-badge,
-.spark-sidebar.is-collapsed .spark-sidebar-label,
-.spark-sidebar.is-collapsed .spark-sidebar-expand-only {
-  display: none !important;
-}
+/* Desktop sidebar icon rail ([ shortcut). Width stays 4.5rem on desktop
+   so the page title in the topbar is not covered, while mobile drawers keep w-64.
+   The collapsed mark is the spark S cropped from /legal/spark-logo.png
+   (ink box x 32–150, y 40–225 of the 719×304 wordmark), not the wordmark squeezed
+   into the rail. */
 .spark-sidebar-glyph {
+  display: none;
   width: 28px;
   height: 28px;
   flex: 0 0 28px;
   position: relative;
   overflow: hidden;
-  display: block;
 }
 .spark-sidebar-glyph img {
   position: absolute;
@@ -2886,50 +2860,87 @@ body { background: var(--spark-bg); }
   filter: invert(1) hue-rotate(180deg);
   display: block;
 }
-.spark-sidebar.is-collapsed .spark-rail-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  margin-top: 0.45rem;
-  padding-top: 0.45rem;
-  border-top: 1px solid rgba(var(--spark-ink-rgb), 0.08);
-}
-.spark-sidebar.is-collapsed .spark-rail-section:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: none;
-}
-.spark-sidebar.is-collapsed .nav-item {
-  position: relative;
-  justify-content: center;
-  align-items: center;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
-  margin: 0;
-  padding: 0;
-  gap: 0;
-  border-radius: 10px;
-}
-.spark-sidebar.is-collapsed .nav-item.active {
-  background: rgba(var(--spark-ink-rgb), 0.04);
-  color: var(--spark-text);
-  box-shadow: none;
-}
-.spark-sidebar.is-collapsed .nav-item.active::before {
-  display: none;
-}
-.spark-sidebar.is-collapsed .spark-rail-dot {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--spark-orange);
-  box-shadow: none;
+@media (min-width: 768px) {
+  .spark-sidebar.is-collapsed {
+    width: 4.5rem;
+    overflow: visible;
+  }
+  .spark-sidebar.is-collapsed .nav-section,
+  .spark-sidebar.is-collapsed .nav-badge,
+  .spark-sidebar.is-collapsed .nav-count-quiet,
+  .spark-sidebar.is-collapsed .spark-sidebar-label,
+  .spark-sidebar.is-collapsed .spark-sidebar-expand-only {
+    display: none !important;
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-glyph {
+    display: block;
+  }
+  .spark-sidebar.is-collapsed .spark-rail-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    margin-top: 0.45rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid rgba(var(--spark-ink-rgb), 0.08);
+  }
+  .spark-sidebar.is-collapsed .spark-rail-section:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+  .spark-sidebar.is-collapsed .nav-item {
+    position: relative;
+    justify-content: center;
+    align-items: center;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    border-radius: 10px;
+  }
+  .spark-sidebar.is-collapsed .nav-item.active {
+    background: rgba(var(--spark-ink-rgb), 0.04);
+    color: var(--spark-text);
+    box-shadow: none;
+  }
+  .spark-sidebar.is-collapsed .nav-item.active::before {
+    display: none;
+  }
+  .spark-sidebar.is-collapsed .spark-rail-dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--spark-orange);
+    box-shadow: none;
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-brand {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-footer {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-cta {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 9999px;
+    gap: 0;
+  }
 }
 .spark-rail-tip {
   position: fixed;
@@ -2945,17 +2956,7 @@ body { background: var(--spark-bg); }
   font-size: 11px;
   letter-spacing: 0.01em;
   white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-}
-.spark-sidebar.is-collapsed .spark-sidebar-brand {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-.spark-sidebar.is-collapsed .spark-sidebar-footer {
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
+  box-shadow: var(--spark-elev-1);
 }
 
 .spark-sidebar-cta {
@@ -2979,14 +2980,6 @@ body { background: var(--spark-bg); }
 }
 .spark-sidebar-cta:active {
   transform: scale(0.98);
-}
-.spark-sidebar.is-collapsed .spark-sidebar-cta {
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
-  padding: 0;
-  border-radius: 9999px;
-  gap: 0;
 }
 
 /* Quieter topbar crumb */
@@ -3043,20 +3036,6 @@ body { background: var(--spark-bg); }
 :root {
   --spark-focus-ring: rgba(var(--spark-accent-rgb), 0.72);
   --spark-focus-offset: 2px;
-  /* Native copy/paste highlight on dark ops — orange only chromatic. */
-  --spark-selection-bg: rgba(239, 90, 42, 0.55);
-  --spark-selection-fg: #f2f3ee;
-  /* Selected rows / chips on quiet near-black surfaces. */
-  --spark-selected-row: rgba(239, 90, 42, 0.18);
-  --spark-selected-row-hover: rgba(239, 90, 42, 0.26);
-  --spark-text-secondary: rgba(var(--spark-ink-rgb), 0.76);
-  --spark-text-meta: rgba(var(--spark-ink-rgb), 0.64);
-  --spark-faint: rgba(var(--spark-ink-rgb), 0.52);
-  --spark-radius-control: 8px;
-  --spark-radius-panel: 12px;
-  --spark-elev-1: 0 8px 24px rgba(0, 0, 0, 0.28);
-  --spark-elev-2: 0 18px 36px rgba(0, 0, 0, 0.35);
-  --spark-elev-3: 0 24px 48px rgba(0, 0, 0, 0.4);
   --spark-scrollbar-thumb: rgba(var(--spark-ink-rgb), 0.28);
   --spark-scrollbar-track: var(--spark-bg);
 }
@@ -3131,9 +3110,7 @@ tr.spark-row-selected:hover,
 
 .spark-popover {
   border-color: rgba(var(--spark-ink-rgb), 0.1);
-  box-shadow:
-    0 4px 16px rgba(0, 0, 0, 0.28),
-    0 16px 40px rgba(0, 0, 0, 0.32);
+  box-shadow: var(--spark-elev-2);
 }
 
 /* Missing recaps — reasons in the Dismiss menu */
@@ -3327,7 +3304,7 @@ tr:hover > td .spark-row-actions > a,
   border-radius: var(--spark-radius-card, 14px);
   background: rgba(var(--spark-bg-rgb), 0.94);
   border: 1px solid var(--spark-hairline, var(--spark-border));
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--spark-elev-2);
   backdrop-filter: saturate(180%) blur(12px);
   -webkit-backdrop-filter: saturate(180%) blur(12px);
 }
@@ -3421,7 +3398,7 @@ tr:hover > td .spark-row-actions > a,
   border-radius: var(--spark-radius-card, 14px);
   background: var(--spark-surface);
   border: 1px solid var(--spark-hairline, var(--spark-border));
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--spark-elev-2);
 }
 .recap-sticky-ops-menu-item {
   display: block;
@@ -3477,13 +3454,15 @@ tr:hover > td .spark-row-actions > a,
   }
 }
 
-/* Thin dark scrollbars — main, sidebar, sheets, Jump. Light recap paper keeps the native bar. */
+/* Thin dark scrollbars — main, sidebar, sheets, Jump, tables, and rails. Light recap paper keeps the native bar. */
 main:not(.recap-doc-body),
 .spark-sidebar,
 .spark-sidebar nav,
 .spark-sheet-body,
 .spark-overlay-panel,
-.spark-overlay-panel .hide-scroll {
+.spark-overlay-panel .hide-scroll,
+.spark-table-scroll,
+.spark-scroll-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--spark-scrollbar-thumb) var(--spark-scrollbar-track);
 }
@@ -3495,7 +3474,9 @@ main:not(.recap-doc-body)::-webkit-scrollbar,
 .spark-sidebar nav::-webkit-scrollbar,
 .spark-sheet-body::-webkit-scrollbar,
 .spark-overlay-panel::-webkit-scrollbar,
-.spark-overlay-panel .hide-scroll::-webkit-scrollbar {
+.spark-overlay-panel .hide-scroll::-webkit-scrollbar,
+.spark-table-scroll::-webkit-scrollbar,
+.spark-scroll-thin::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
@@ -3504,7 +3485,9 @@ main:not(.recap-doc-body)::-webkit-scrollbar-track,
 .spark-sidebar nav::-webkit-scrollbar-track,
 .spark-sheet-body::-webkit-scrollbar-track,
 .spark-overlay-panel::-webkit-scrollbar-track,
-.spark-overlay-panel .hide-scroll::-webkit-scrollbar-track {
+.spark-overlay-panel .hide-scroll::-webkit-scrollbar-track,
+.spark-table-scroll::-webkit-scrollbar-track,
+.spark-scroll-thin::-webkit-scrollbar-track {
   background: var(--spark-scrollbar-track);
 }
 main:not(.recap-doc-body)::-webkit-scrollbar-thumb,
@@ -3512,7 +3495,9 @@ main:not(.recap-doc-body)::-webkit-scrollbar-thumb,
 .spark-sidebar nav::-webkit-scrollbar-thumb,
 .spark-sheet-body::-webkit-scrollbar-thumb,
 .spark-overlay-panel::-webkit-scrollbar-thumb,
-.spark-overlay-panel .hide-scroll::-webkit-scrollbar-thumb {
+.spark-overlay-panel .hide-scroll::-webkit-scrollbar-thumb,
+.spark-table-scroll::-webkit-scrollbar-thumb,
+.spark-scroll-thin::-webkit-scrollbar-thumb {
   background: var(--spark-scrollbar-thumb);
   border: 1px solid var(--spark-scrollbar-track);
   border-radius: 999px;

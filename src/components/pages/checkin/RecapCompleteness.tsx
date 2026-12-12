@@ -8,9 +8,12 @@ import { StrokeCheckBadge } from "@/motion/ProgressMoments";
 export function RecapCompletionBar({
   totalCheckpoints,
   items,
+  sticky = true,
 }: {
   totalCheckpoints: number;
   items: CompletenessItem[];
+  /** When false, renders inline without creating a nested sticky header. */
+  sticky?: boolean;
 }) {
   const summary = computeCompletionSummary({
     totalCheckpoints,
@@ -25,9 +28,13 @@ export function RecapCompletionBar({
       aria-label="Recap completion progress"
       data-testid="recap-completion-bar"
       style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 20,
+        ...(sticky
+          ? {
+              position: "sticky" as const,
+              top: 0,
+              zIndex: 20,
+            }
+          : {}),
         padding: "8px 12px 10px",
         borderRadius: 12,
         background: done

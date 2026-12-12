@@ -67,21 +67,28 @@ export function RecapPhotoReusePanel({
   };
 
   return (
-    <div className="spark-card p-6" style={{ borderRadius: 18 }}>
-      <div className="flex items-center gap-3 flex-wrap">
+    <div
+      className="spark-card p-5"
+      style={{
+        borderRadius: 12,
+        background: "var(--spark-surface)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <p
-          className="text-sm font-semibold"
-          style={{ color: "var(--recap-heading, #3f5c12)" }}
+          className="text-sm font-semibold m-0"
+          style={{ color: "var(--spark-text)" }}
         >
           Photo reuse
         </p>
         <button
           type="button"
-          className="text-[13px] font-semibold px-2.5 py-1 rounded-full"
+          className="text-xs font-semibold px-2.5 py-1 rounded-lg cursor-pointer transition hover:opacity-85 disabled:opacity-50"
           style={{
-            color: "#1c1917",
-            background: "#fff",
-            border: "1px solid #e2e4d8",
+            color: "var(--spark-text)",
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
           }}
           onClick={run}
           disabled={busy}
@@ -89,21 +96,21 @@ export function RecapPhotoReusePanel({
           {busy ? "Checking…" : "Check photos"}
         </button>
       </div>
-      <p className="text-[13px] mt-2" style={{ color: "#5c6154" }}>
+      <p className="text-[13px] mt-1.5 mb-0" style={{ color: "var(--spark-muted)" }}>
         Same stored photo on another recap or date. This does not approve or reject.
       </p>
       {error ? (
-        <p className="text-[13px] mt-3" style={{ color: "#9b2c14" }}>
+        <p className="text-[13px] mt-3 mb-0" style={{ color: "var(--spark-danger-ink, var(--spark-orange))" }}>
           {error}
         </p>
       ) : null}
       {items && items.length === 0 ? (
-        <p className="text-[13px] mt-3" style={{ color: "#5c6154" }}>
+        <p className="text-[13px] mt-3 mb-0" style={{ color: "var(--spark-muted)" }}>
           No photos to check.
         </p>
       ) : null}
       {items && items.length > 0 ? (
-        <ul className="mt-3 flex flex-col gap-2">
+        <ul className="mt-3 flex flex-col gap-2 list-none p-0 mb-0">
           {items.map((item) => {
             const status = asStatus(item.status);
             const word = status ? statusWord(status) : item.status;
@@ -111,11 +118,19 @@ export function RecapPhotoReusePanel({
             return (
               <li
                 key={item.fileId}
-                className="text-[13px] px-2.5 py-1 rounded-full inline-flex"
+                className="text-xs font-medium px-2.5 py-1 rounded-lg inline-flex w-fit"
                 style={{
-                  color: reused ? "#9b2c14" : "#3f5c12",
-                  background: reused ? "rgba(239, 90, 42, 0.10)" : "rgba(63, 92, 18, 0.08)",
-                  border: `1px solid ${reused ? "rgba(155, 44, 20, 0.38)" : "rgba(63, 92, 18, 0.28)"}`,
+                  color: reused
+                    ? "var(--spark-flag-ink, var(--spark-orange))"
+                    : "var(--spark-ok-ink)",
+                  background: reused
+                    ? "var(--spark-danger-bg)"
+                    : "var(--spark-ok-bg)",
+                  border: `1px solid ${
+                    reused
+                      ? "var(--spark-danger-border)"
+                      : "var(--spark-ok-border)"
+                  }`,
                 }}
               >
                 {word}

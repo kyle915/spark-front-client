@@ -59,6 +59,7 @@ export function TallyPhotoCard({
   pendingCount,
   onProposals,
   onUseAll,
+  embedded = false,
 }: {
   origin: string;
   code: string;
@@ -69,6 +70,8 @@ export function TallyPhotoCard({
   pendingCount: number;
   onProposals: (proposals: TallyProposals) => void;
   onUseAll: () => void;
+  /** When embedded inside RecapForm's collapsible quick-fill strip, keep layout compact. */
+  embedded?: boolean;
 }) {
   const libraryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
@@ -104,8 +107,8 @@ export function TallyPhotoCard({
 
   return (
     <div>
-      <h2 style={h2}>Fill from photo</h2>
-      <p style={{ ...helperText, margin: "6px 0 10px" }}>
+      {embedded ? null : <h2 style={h2}>Fill from photo</h2>}
+      <p style={{ ...helperText, margin: embedded ? "0 0 10px" : "6px 0 10px" }}>
         Kept a tally sheet? Choose a photo from your library or take one now and the counts are
         read for you. Each number shows next to its box so you can check it first. The photo is not
         added to the recap.
@@ -135,13 +138,13 @@ export function TallyPhotoCard({
           Take photo
         </button>
       </div>
-      {/* One line of room is always held, so a result never moves the form. */}
+      {/* One line of room is always held when standalone, so a result never moves the form. */}
       <div
         role="status"
         aria-live="polite"
         style={{
-          minHeight: 48,
-          marginTop: 10,
+          minHeight: embedded && !busy && pendingCount === 0 && !note ? 0 : 48,
+          marginTop: embedded && !busy && pendingCount === 0 && !note ? 0 : 10,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",

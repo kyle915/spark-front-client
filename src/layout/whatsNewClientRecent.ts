@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s42",
+    date: "December 11, 2026",
+    title: "Cleaner Recap & Buyer Pitch Layouts, Streamlined Home & Reports Charts, Polished Light/Dark Depth & Quieter Workspaces",
+    items: [
+      "Recaps and shared recap links now consolidate header actions into a primary Download PDF button, a secondary quick action, and a tidy More menu with crisp icons, uniform 4:3 photo thumbnails, and Newsreader editorial headings; shared Buyer Pitch decks also adopt cleaner single-border readout sheets and hairline-divided top-door lists.",
+      "Client Home replaces the repeated headline metric strip above Program Performance with a calmer Executive Brief and Purchase Intent summary, while Reports merges the focus and date controls into one slim bar, tucks chart overlays into a compact Overlay menu with a calm slate-blue comparison line, and standardizes breakdown sub-tabs.",
+      "Refined Light and Dark mode elevation shadows, upgraded the account menu with cleaner borderless rows and hairline dividers, polished the collapsed navigation rail, and quieted Account Map, My Requests, and Recaps list cards with sharper alignment and calmer action controls.",
+    ],
+  },
+  {
     id: "2026-12-11s41",
     date: "December 11, 2026",
     title: "Faster Reports Loading, Viewport-Scoped Account Map Waves, Snappier Quick-Peek Previews & Smarter Live Refresh",

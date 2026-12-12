@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import {
+  CalendarPlus,
+  FileSpreadsheet,
+  Images,
+  MoreHorizontal,
+  Printer,
+} from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
+import {
   RecapClientSignoff,
   type SignoffStatus,
 } from "@/recap/RecapClientSignoff";
@@ -254,15 +262,22 @@ const PublicRecap: React.FC = () => {
   const [zipBusy, setZipBusy] = useState(false);
   const [photoCategory, setPhotoCategory] = useState<string>("all");
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreContainerRef = useRef<HTMLDivElement | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [playingVideo, setPlayingVideo] = useState<{
     url: string;
     name: string | null;
   } | null>(null);
 
+  useDismissableLayer(moreOpen, () => setMoreOpen(false), moreContainerRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+
   useEffect(() => {
     setPhotoCategory("all");
     setGalleryOpen(false);
+    setMoreOpen(false);
     setLightboxIndex(null);
   }, [endpoint]);
 
@@ -548,8 +563,8 @@ const PublicRecap: React.FC = () => {
               style={{ aspectRatio: "4 / 3", maxHeight: "min(50vh, 420px)" }}
             />
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="skeleton-block rounded-xl h-32 md:h-36" />
-              <div className="skeleton-block rounded-xl h-32 md:h-36" />
+              <div className="skeleton-block rounded-xl aspect-[4/3]" />
+              <div className="skeleton-block rounded-xl aspect-[4/3]" />
             </div>
           </div>
           <div className="order-2 flex-1 w-full xl:order-1 space-y-3">
@@ -835,7 +850,7 @@ const PublicRecap: React.FC = () => {
                               preferDirectThumb
                               eager={i < 12}
                               alt={p.name ?? "Recap photo"}
-                              className="w-full h-32 md:h-36"
+                              className="w-full aspect-[4/3] object-cover"
                             />
                           </button>
                         ))}
@@ -885,7 +900,7 @@ const PublicRecap: React.FC = () => {
                           key={p.url}
                           type="button"
                           onClick={() => setPlayingVideo({ url: p.url, name: p.name })}
-                          className="relative block h-32 w-full overflow-hidden rounded-xl text-left"
+                          className="relative block aspect-[4/3] w-full overflow-hidden rounded-xl text-left"
                           style={{
                             border: "1px solid var(--recap-border, #e2e4d8)",
                             color: "var(--recap-heading, #3f5c12)",
@@ -975,59 +990,8 @@ const PublicRecap: React.FC = () => {
         <div
           role="region"
           aria-label="Recap summary bar"
-          className="flex items-center gap-2 flex-wrap"
+          className="no-print print:hidden flex items-center gap-2 flex-wrap"
         >
-          <CopyMorphButton
-            text={shareUrl}
-            label="Share"
-            copiedLabel="Copied"
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-            style={{
-              background: "transparent",
-              border: "1px solid var(--recap-border, #e2e4d8)",
-              color: "var(--recap-text, #14160f)",
-            }}
-          />
-          <CopyMorphButton
-            text={recapBriefText}
-            label="Copy Recap Brief"
-            copiedLabel="Brief copied"
-            className="no-print print:hidden px-3 py-1.5 rounded-lg text-xs font-semibold"
-            style={{
-              background: "transparent",
-              border: "1px solid var(--recap-border, #e2e4d8)",
-              color: "var(--recap-text, #14160f)",
-            }}
-          />
-          <button
-            type="button"
-            onClick={handleExportRecapCsv}
-            className="no-print print:hidden px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
-            style={{
-              background: "transparent",
-              border: "1px solid var(--recap-border, #e2e4d8)",
-              color: "var(--recap-text, #14160f)",
-            }}
-            title="Export recap metrics, SKUs, and field responses as CSV"
-          >
-            Export CSV
-          </button>
-          {photos.length > 0 && (
-            <button
-              type="button"
-              disabled={zipBusy}
-              onClick={() => void handleDownloadPhotosZip()}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60 transition hover:opacity-85"
-              style={{
-                background: "transparent",
-                border: "1px solid var(--recap-border, #e2e4d8)",
-                color: "var(--recap-text, #14160f)",
-              }}
-              title="Download all recap photos as a single ZIP archive"
-            >
-              {zipBusy ? "Zipping…" : `Photos (${photos.length})`}
-            </button>
-          )}
           {(() => {
             const repeatHref = buildRepeatDemoHref({
               isAuthenticated: false,
@@ -1043,41 +1007,155 @@ const PublicRecap: React.FC = () => {
             return repeatHref ? (
               <a
                 href={repeatHref}
-                className="no-print print:hidden px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85 whitespace-nowrap"
                 style={{
-                  background: "transparent",
+                  background: "#ffffff",
                   border: "1px solid var(--recap-border, #e2e4d8)",
                   color: "var(--recap-text, #14160f)",
                 }}
                 title="Request a follow-up demo at this store pre-filled with store and SKU details"
               >
-                Book Repeat Demo
+                <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
+                <span>Book Repeat Demo</span>
               </a>
-            ) : null;
+            ) : (
+              <CopyMorphButton
+                text={shareUrl}
+                label="Share"
+                copiedLabel="Copied"
+                iconSize={14}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap"
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid var(--recap-border, #e2e4d8)",
+                  color: "var(--recap-text, #14160f)",
+                }}
+              />
+            );
           })()}
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="no-print print:hidden px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
-            style={{
-              background: "transparent",
-              border: "1px solid var(--recap-border, #e2e4d8)",
-              color: "var(--recap-text, #14160f)",
-            }}
-            title="Print a clean 1-page buyer summary"
-          >
-            Print 1-Pager
-          </button>
           <DownloadRingButton
             busy={pdfBusy}
             idleLabel="Download PDF"
             busyLabel="Opening PDF…"
             doneLabel="PDF opened"
             onClick={triggerPdfDownload}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
             style={recapBrandBtn()}
             title="Download branded PDF matching this recap"
           />
+          <div ref={moreContainerRef} className="relative">
+            <button
+              type="button"
+              aria-label="More options"
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+              style={{
+                border: "1px solid var(--recap-border, #e2e4d8)",
+                background: "#ffffff",
+                color: "var(--recap-text, #14160f)",
+              }}
+            >
+              <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden />
+              <span className="hidden sm:inline">More</span>
+            </button>
+            {moreOpen ? (
+              <div
+                role="menu"
+                aria-label="Recap actions"
+                className="absolute right-0 mt-1.5 w-52 rounded-xl p-1.5 z-30 space-y-0.5"
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid var(--recap-border, #e2e4d8)",
+                  boxShadow: "0 12px 28px rgba(20, 22, 15, 0.1)",
+                }}
+              >
+                <div role="none">
+                  <CopyMorphButton
+                    text={shareUrl}
+                    label="Share"
+                    copiedLabel="Copied"
+                    iconSize={14}
+                    className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "var(--recap-text, #14160f)",
+                    }}
+                    title="Copy public link to this recap"
+                  />
+                </div>
+                <div role="none">
+                  <CopyMorphButton
+                    text={recapBriefText}
+                    label="Copy Recap Brief"
+                    copiedLabel="Brief copied"
+                    iconSize={14}
+                    className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "var(--recap-text, #14160f)",
+                    }}
+                    title="Copy a plain-text summary of this recap"
+                  />
+                </div>
+                <div
+                  role="separator"
+                  className="my-1"
+                  style={{ borderTop: "1px solid var(--recap-border, #e2e4d8)" }}
+                />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    handleExportRecapCsv();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  style={{ color: "var(--recap-text, #14160f)" }}
+                  title="Export recap metrics, SKUs, and field responses as CSV"
+                >
+                  <FileSpreadsheet size={14} strokeWidth={1.85} aria-hidden />
+                  <span>Export CSV</span>
+                </button>
+                {photos.length > 0 ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={zipBusy}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      void handleDownloadPhotosZip();
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-60"
+                    style={{ color: "var(--recap-text, #14160f)" }}
+                    title="Download all recap photos as a single ZIP archive"
+                  >
+                    <Images size={14} strokeWidth={1.85} aria-hidden />
+                    <span>
+                      {zipBusy ? "Zipping…" : `Photos (.zip) · ${photos.length}`}
+                    </span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    window.print();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  style={{ color: "var(--recap-text, #14160f)" }}
+                  title="Print a clean 1-page buyer summary"
+                >
+                  <Printer size={14} strokeWidth={1.85} aria-hidden />
+                  <span>Print 1-Pager</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>,
       )}
 

@@ -8,7 +8,18 @@ import {
   useState,
 } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { ArrowUpDown, Check, Copy, Download, Plus, Table2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpDown,
+  Check,
+  Copy,
+  Download,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  Table2,
+} from "lucide-react";
 import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -320,7 +331,7 @@ const ShareLink: React.FC<{ slug: string }> = ({ slug }) => {
       <button
         type="button"
         onClick={copy}
-        className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0"
+        className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
         style={{
           background: copied ? "rgba(95,184,239,0.18)" : "transparent",
           color: copied ? "var(--spark-sky)" : "var(--spark-text)",
@@ -329,7 +340,14 @@ const ShareLink: React.FC<{ slug: string }> = ({ slug }) => {
           }`,
         }}
       >
-        {copied ? "✓ Copied" : "Copy"}
+        {copied ? (
+          <>
+            <Check size={14} strokeWidth={2} aria-hidden />
+            <span>Copied</span>
+          </>
+        ) : (
+          "Copy"
+        )}
       </button>
       <a
         href={url}
@@ -436,18 +454,20 @@ const QrPanel: React.FC<{
           <button
             type="button"
             onClick={download}
-            className="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+            className="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
             style={ghostButton}
           >
-            ⬇ Download QR
+            <Download size={14} strokeWidth={1.85} aria-hidden />
+            <span>Download QR</span>
           </button>
           <button
             type="button"
             onClick={downloadTableTent}
-            className="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+            className="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
             style={ghostButton}
           >
-            ⬇ Download Table Tent
+            <Download size={14} strokeWidth={1.85} aria-hidden />
+            <span>Download Table Tent</span>
           </button>
         </div>
       </div>
@@ -656,17 +676,25 @@ const CampaignCard: React.FC<{
             onToggleActive(!campaign.isActive);
           }}
           disabled={toggling}
-          className="mono text-[11px] disabled:opacity-40"
+          className="mono text-[11px] disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
           style={{
             letterSpacing: "0.12em",
             color: campaign.isActive ? "var(--spark-orange)" : "var(--spark-lime)",
           }}
         >
-          {toggling
-            ? "…"
-            : campaign.isActive
-              ? "⏸ PAUSE CAMPAIGN"
-              : "▶ ACTIVATE"}
+          {toggling ? (
+            "…"
+          ) : campaign.isActive ? (
+            <>
+              <Pause size={14} strokeWidth={1.85} aria-hidden />
+              <span>PAUSE CAMPAIGN</span>
+            </>
+          ) : (
+            <>
+              <Play size={14} strokeWidth={1.85} aria-hidden />
+              <span>ACTIVATE</span>
+            </>
+          )}
         </button>
         <div className="flex items-center gap-4">
           <button
@@ -675,10 +703,11 @@ const CampaignCard: React.FC<{
               e.stopPropagation();
               onEdit();
             }}
-            className="mono text-[11px]"
+            className="mono text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-secondary)" }}
           >
-            ✎ EDIT
+            <Pencil size={14} strokeWidth={1.85} aria-hidden />
+            <span>EDIT</span>
           </button>
           <button
             type="button"
@@ -1321,10 +1350,17 @@ const ReceiptCard: React.FC<{
                   type="button"
                   onClick={() => onReview("validated", note)}
                   disabled={busy}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
                   style={limeButton}
                 >
-                  {busy ? "…" : "✓ Validate"}
+                  {busy ? (
+                    "…"
+                  ) : (
+                    <>
+                      <Check size={14} strokeWidth={2} aria-hidden />
+                      <span>Validate</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -1364,10 +1400,17 @@ const ReceiptCard: React.FC<{
                   type="button"
                   onClick={onMarkPaid}
                   disabled={busy}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
                   style={ghostButton}
                 >
-                  {busy ? "…" : "✓ Mark paid"}
+                  {busy ? (
+                    "…"
+                  ) : (
+                    <>
+                      <Check size={14} strokeWidth={2} aria-hidden />
+                      <span>Mark paid</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -1375,11 +1418,14 @@ const ReceiptCard: React.FC<{
 
           {isPaid && (
             <p
-              className="mono text-[11px] mt-3"
+              className="mono text-[11px] mt-3 inline-flex items-center gap-1.5"
               style={{ letterSpacing: "0.08em", color: "var(--spark-sky)" }}
             >
-              ✓ Paid {reward ? `${reward} ` : ""}
-              {receipt.paidAt ? `· ${formatDateTime(receipt.paidAt)}` : ""}
+              <Check size={14} strokeWidth={2} aria-hidden />
+              <span>
+                Paid {reward ? `${reward} ` : ""}
+                {receipt.paidAt ? `· ${formatDateTime(receipt.paidAt)}` : ""}
+              </span>
             </p>
           )}
 
@@ -1682,14 +1728,15 @@ const ReceiptSplitInspector: React.FC<{
 
         {active.isFlagged && active.flagReason && (
           <div
-            className="rounded-xl px-3.5 py-2.5 text-xs font-medium"
+            className="rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-start gap-2"
             style={{
               background: "rgba(217, 119, 6, 0.12)",
               border: "1px solid rgba(217, 119, 6, 0.35)",
               color: "var(--spark-orange)",
             }}
           >
-            ⚠ {active.flagReason}
+            <AlertTriangle size={14} strokeWidth={2} className="shrink-0 mt-0.5" aria-hidden />
+            <span>{active.flagReason}</span>
           </div>
         )}
 
@@ -1841,10 +1888,17 @@ const ReceiptSplitInspector: React.FC<{
                     type="button"
                     disabled={isRowBusy}
                     onClick={() => onReview(active, "validated", "")}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45"
+                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1.5"
                     style={limeButton}
                   >
-                    {isRowBusy ? "Saving…" : "✓ Validate (a)"}
+                    {isRowBusy ? (
+                      "Saving…"
+                    ) : (
+                      <>
+                        <Check size={14} strokeWidth={2} aria-hidden />
+                        <span>Validate (a)</span>
+                      </>
+                    )}
                   </button>
                   <button
                     type="button"
@@ -1918,10 +1972,17 @@ const ReceiptSplitInspector: React.FC<{
                   type="button"
                   disabled={isRowBusy}
                   onClick={() => onMarkPaid(active)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1.5"
                   style={limeButton}
                 >
-                  {isRowBusy ? "Saving…" : "✓ Mark paid (p)"}
+                  {isRowBusy ? (
+                    "Saving…"
+                  ) : (
+                    <>
+                      <Check size={14} strokeWidth={2} aria-hidden />
+                      <span>Mark paid (p)</span>
+                    </>
+                  )}
                 </button>
               </div>
             )}
@@ -2579,17 +2640,20 @@ const SubmissionsQueue: React.FC<{
   const triageOptions: Array<{
     key: PendingTriageFilter;
     label: string;
+    icon?: "check" | "warn";
     count: number;
   }> = [
     { key: "all", label: "All pending", count: precheckCounts.all },
     {
       key: "matched",
-      label: "✓ Ready to validate",
+      label: "Ready to validate",
+      icon: "check",
       count: precheckCounts.matched,
     },
     {
       key: "flagged",
-      label: "⚠ Duplicate / Wrong item",
+      label: "Duplicate / Wrong item",
+      icon: "warn",
       count: precheckCounts.flagged,
     },
     {
@@ -2603,7 +2667,11 @@ const SubmissionsQueue: React.FC<{
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {tab === "pending" ? (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            className="pill-group flex-wrap"
+            role="group"
+            aria-label="Filter pending receipts"
+          >
             {triageOptions.map((opt) => {
               const active = triageFilter === opt.key;
               return (
@@ -2611,9 +2679,15 @@ const SubmissionsQueue: React.FC<{
                   key={opt.key}
                   type="button"
                   onClick={() => setTriageFilter(opt.key)}
-                  className={`pill-btn text-xs cursor-pointer ${active ? "on" : ""}`}
+                  className={`pill-btn text-xs cursor-pointer inline-flex items-center gap-1.5 ${active ? "on" : ""}`}
                 >
-                  {opt.label} ({opt.count})
+                  {opt.icon === "check" ? (
+                    <Check size={14} strokeWidth={2} aria-hidden />
+                  ) : opt.icon === "warn" ? (
+                    <AlertTriangle size={14} strokeWidth={2} aria-hidden />
+                  ) : null}
+                  <span>{opt.label}</span>
+                  <span className="tab-num">({opt.count})</span>
                 </button>
               );
             })}
@@ -2679,19 +2753,16 @@ const SubmissionsQueue: React.FC<{
               type="button"
               disabled={busy}
               onClick={() => setBatchConfirmOpen(true)}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer inline-flex items-center gap-1.5"
               style={limeButton}
             >
-              ✓ Validate {readyToValidate.length} pre-matched
+              <Check size={14} strokeWidth={2} aria-hidden />
+              <span>Validate {readyToValidate.length} pre-matched</span>
             </button>
           )}
           <div
             data-testid="receipts-view-toggle"
-            className="inline-flex items-center rounded-xl p-0.5"
-            style={{
-              background: "var(--spark-surface-2)",
-              border: "1px solid var(--spark-border)",
-            }}
+            className="pill-group"
             role="group"
             aria-label="Receipt queue view mode"
           >
@@ -2709,21 +2780,10 @@ const SubmissionsQueue: React.FC<{
                   type="button"
                   aria-pressed={active}
                   onClick={() => setViewMode(opt.id)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer border-0 transition inline-flex items-center gap-1"
-                  style={
-                    active
-                      ? {
-                          background: "var(--spark-text)",
-                          color: "var(--spark-bg, #FAF9F5)",
-                        }
-                      : {
-                          background: "transparent",
-                          color: "var(--spark-text-secondary)",
-                        }
-                  }
+                  className={`pill-btn text-xs inline-flex items-center gap-1 cursor-pointer ${active ? "on" : ""}`}
                 >
-                  {opt.id === "table" ? <Table2 size={11.5} /> : null}
-                  {opt.label}
+                  {opt.id === "table" ? <Table2 size={14} strokeWidth={1.85} aria-hidden /> : null}
+                  <span>{opt.label}</span>
                 </button>
               );
             })}
@@ -2750,19 +2810,21 @@ const SubmissionsQueue: React.FC<{
               type="button"
               disabled={exportingMassPay || busy}
               onClick={exportMassPayCsv}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer inline-flex items-center gap-1.5"
               style={ghostButton}
             >
-              {exportingMassPay ? "Exporting…" : "⬇ Export PayPal Mass Pay CSV"}
+              <Download size={14} strokeWidth={1.85} aria-hidden />
+              <span>{exportingMassPay ? "Exporting…" : "Export PayPal Mass Pay CSV"}</span>
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={() => setBulkPayConfirmOpen(true)}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer inline-flex items-center gap-1.5"
               style={limeButton}
             >
-              ✓ Mark {visible.length} paid
+              <Check size={14} strokeWidth={2} aria-hidden />
+              <span>Mark {visible.length} paid</span>
             </button>
           </div>
         </div>

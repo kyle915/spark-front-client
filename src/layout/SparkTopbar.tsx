@@ -12,7 +12,20 @@ import {
   markWhatsNewBadgeSeen,
 } from "./whatsNewBadge";
 import { useLocation, useNavigate } from "react-router";
-import { LogOut, Menu, Search } from "lucide-react";
+import {
+  Check,
+  HelpCircle,
+  Keyboard,
+  Link2,
+  LogOut,
+  Mail,
+  Megaphone,
+  Menu,
+  MessageSquare,
+  Moon,
+  Search,
+  Sun,
+} from "lucide-react";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { useAuthStore } from "@/store/authStore";
 import NotificationBell from "./NotificationBell";
@@ -104,10 +117,29 @@ function PublicLinkMenuItem({ onDone }: { onDone: () => void }) {
           onDone();
         }
       }}
-      className="mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm"
-      style={{ border: "1px solid var(--spark-border)" }}
+      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+      style={{ color: "var(--spark-text)" }}
     >
-      <span>{copied ? "Link copied" : `Copy ${label.toLowerCase()}`}</span>
+      {copied ? (
+        <Check
+          size={14}
+          strokeWidth={1.85}
+          className="shrink-0"
+          style={{ color: "var(--spark-ok-ink)" }}
+          aria-hidden="true"
+        />
+      ) : (
+        <Link2
+          size={14}
+          strokeWidth={1.85}
+          className="shrink-0"
+          style={{ color: "var(--spark-text-meta)" }}
+          aria-hidden="true"
+        />
+      )}
+      <span className="truncate">
+        {copied ? "Link copied" : `Copy ${label.toLowerCase()}`}
+      </span>
     </button>
   );
 }
@@ -362,151 +394,229 @@ export const SparkTopbar: React.FC = () => {
           {menuOpen ? (
             <div
               role="menu"
-              className="absolute right-0 mt-2 w-60 rounded-2xl p-3 z-40"
+              className="absolute right-0 mt-2 w-60 rounded-xl p-1.5 z-40"
               style={{
                 background: "var(--spark-surface, #0f1310)",
                 border: "1px solid var(--spark-border)",
-                boxShadow: "0 16px 40px rgba(0,0,0,0.45)",
+                boxShadow: "var(--spark-elev-2)",
               }}
             >
-              <p className="text-sm font-semibold truncate">
-                {[user?.firstName, user?.lastName].filter(Boolean).join(" ") ||
-                  "Signed in"}
-              </p>
-              {user?.email ? (
-                <p
-                  className="text-xs truncate"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {user.email}
+              <div className="px-2.5 py-2">
+                <p className="text-sm font-semibold truncate">
+                  {[user?.firstName, user?.lastName].filter(Boolean).join(" ") ||
+                    "Signed in"}
                 </p>
-              ) : null}
-              {!isClient && clientName ? (
-                <p
-                  className="text-xs mt-2 truncate"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  Client: {clientName}
-                </p>
-              ) : null}
-              {canToggleRole ? (
-                <div className="mt-3 xl:hidden">
+                {user?.email ? (
                   <p
-                    className="text-xs mb-1.5"
+                    className="text-xs truncate"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
-                    View as
+                    {user.email}
                   </p>
-                  <LeafTabs
-                    ariaLabel="Workspace role view"
-                    value={role}
-                    onChange={(v) => {
-                      setMenuOpen(false);
-                      onRole(v);
-                    }}
-                    options={ROLE_TAB_OPTIONS}
-                  />
-                </div>
-              ) : null}
-              {isClient ? (
-                <TerritoryMobileMenuSection
-                  onEdit={() => {
-                    setMenuOpen(false);
-                    setTerritorySheetOpen(true);
-                  }}
-                  onToggleDone={() => setMenuOpen(false)}
-                />
-              ) : null}
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => openPanel("whatsNew")}
-                className="mt-3 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm"
-                style={{ border: "1px solid var(--spark-border)" }}
-              >
-                <span>What's new</span>
-                {unseenNews ? (
-                  <span
-                    className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                    style={{ background: "var(--spark-sky)", color: "var(--spark-on-accent)" }}
-                  >
-                    New
-                  </span>
                 ) : null}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => openPanel("shortcuts")}
-                className="mt-2 w-full flex items-center px-3 py-2 rounded-xl text-sm"
-                style={{ border: "1px solid var(--spark-border)" }}
-              >
-                Keyboard shortcuts
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  navigate("/email-preferences");
-                }}
-                className="mt-2 w-full flex items-center px-3 py-2 rounded-xl text-sm"
-                style={{ border: "1px solid var(--spark-border)" }}
-              >
-                Email preferences
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setAppearance(appearance === "light" ? "dark" : "light");
-                }}
-                className="mt-2 w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm"
-                style={{ border: "1px solid var(--spark-border)" }}
-              >
-                <span>Appearance</span>
-                <span style={{ color: "var(--spark-text-meta)" }}>
-                  {appearance === "light" ? "Light" : "Dark"}
-                </span>
-              </button>
-              <Suspense fallback={null}>
-                <PublicLinkMenuItem onDone={() => setMenuOpen(false)} />
-              </Suspense>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  navigate("/help");
-                }}
-                className="mt-2 w-full flex items-center px-3 py-2 rounded-xl text-sm"
-                style={{ border: "1px solid var(--spark-border)" }}
-              >
-                Help &amp; Support
-              </button>
-              <a
-                role="menuitem"
-                href={feedbackMailto({
-                  pageTitle: crumb.current,
-                  // Path only — query strings can carry filter values.
-                  pageUrl: `${window.location.origin}${pathname}`,
-                  clientName,
-                })}
-                onClick={() => setMenuOpen(false)}
-                className="mt-2 w-full flex items-center px-3 py-2 rounded-xl text-sm"
-                style={{ border: "1px solid var(--spark-border)", textDecoration: "none", color: "inherit" }}
-              >
-                Send feedback
-              </a>
+                {!isClient && clientName ? (
+                  <p
+                    className="text-xs mt-1.5 truncate"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    Client: {clientName}
+                  </p>
+                ) : null}
+                {canToggleRole ? (
+                  <div className="mt-2.5 xl:hidden">
+                    <p
+                      className="text-xs mb-1.5"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      View as
+                    </p>
+                    <LeafTabs
+                      ariaLabel="Workspace role view"
+                      value={role}
+                      onChange={(v) => {
+                        setMenuOpen(false);
+                        onRole(v);
+                      }}
+                      options={ROLE_TAB_OPTIONS}
+                    />
+                  </div>
+                ) : null}
+                {isClient ? (
+                  <TerritoryMobileMenuSection
+                    onEdit={() => {
+                      setMenuOpen(false);
+                      setTerritorySheetOpen(true);
+                    }}
+                    onToggleDone={() => setMenuOpen(false)}
+                  />
+                ) : null}
+              </div>
+
+              <div
+                className="my-1 border-t"
+                style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+              />
+
+              <div className="space-y-0.5">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => openPanel("whatsNew")}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Megaphone
+                      size={14}
+                      strokeWidth={1.85}
+                      className="shrink-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">What's new</span>
+                  </span>
+                  {unseenNews ? (
+                    <span
+                      className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                      style={{
+                        background: "var(--spark-orange)",
+                        color: "var(--spark-badge-alert-ink, #ffffff)",
+                      }}
+                    >
+                      New
+                    </span>
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => openPanel("shortcuts")}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <Keyboard
+                    size={14}
+                    strokeWidth={1.85}
+                    className="shrink-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                    aria-hidden="true"
+                  />
+                  <span>Keyboard shortcuts</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate("/email-preferences");
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <Mail
+                    size={14}
+                    strokeWidth={1.85}
+                    className="shrink-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                    aria-hidden="true"
+                  />
+                  <span>Email preferences</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAppearance(appearance === "light" ? "dark" : "light");
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <span className="flex items-center gap-2.5">
+                    {appearance === "light" ? (
+                      <Sun
+                        size={14}
+                        strokeWidth={1.85}
+                        className="shrink-0"
+                        style={{ color: "var(--spark-text-meta)" }}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Moon
+                        size={14}
+                        strokeWidth={1.85}
+                        className="shrink-0"
+                        style={{ color: "var(--spark-text-meta)" }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>Appearance</span>
+                  </span>
+                  <span
+                    className="text-xs"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {appearance === "light" ? "Light" : "Dark"}
+                  </span>
+                </button>
+                <Suspense fallback={null}>
+                  <PublicLinkMenuItem onDone={() => setMenuOpen(false)} />
+                </Suspense>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate("/help");
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <HelpCircle
+                    size={14}
+                    strokeWidth={1.85}
+                    className="shrink-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                    aria-hidden="true"
+                  />
+                  <span>Help &amp; Support</span>
+                </button>
+                <a
+                  role="menuitem"
+                  href={feedbackMailto({
+                    pageTitle: crumb.current,
+                    // Path only — query strings can carry filter values.
+                    pageUrl: `${window.location.origin}${pathname}`,
+                    clientName,
+                  })}
+                  onClick={() => setMenuOpen(false)}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  style={{ textDecoration: "none", color: "var(--spark-text)" }}
+                >
+                  <MessageSquare
+                    size={14}
+                    strokeWidth={1.85}
+                    className="shrink-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                    aria-hidden="true"
+                  />
+                  <span>Send feedback</span>
+                </a>
+              </div>
+
+              <div
+                className="my-1 border-t"
+                style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+              />
+
               <button
                 type="button"
                 role="menuitem"
                 onClick={onLogout}
-                className="mt-2 w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm hover:text-error"
-                style={{ border: "1px solid var(--spark-border)" }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] hover:text-error cursor-pointer"
+                style={{ color: "var(--spark-text)" }}
               >
-                <LogOut size={15} strokeWidth={1.85} />
-                Log out
+                <LogOut size={14} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
+                <span>Log out</span>
               </button>
             </div>
           ) : null}

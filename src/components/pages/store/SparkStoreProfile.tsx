@@ -1615,7 +1615,6 @@ export const StoreProfileContent: React.FC<{
         <SparkPageHeader
           eyebrow="Store"
           title={store.name || "Store"}
-          titleClassName="text-3xl md:text-4xl font-bold"
           support={where || undefined}
           action={actionBar}
         />

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ArrowUpRight, Check, Copy, Download, PanelRight, Search, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Copy, Download, PanelRight, RotateCcw, Search, X } from "lucide-react";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { WalkupShiftsQuery } from "@/api/queries/WalkupShiftsQuery";
 import type { WalkupShiftsQuery as WalkupShiftsQueryType } from "@api/queries/__generated__/WalkupShiftsQuery.graphql";
@@ -17,6 +17,7 @@ import type { WalkupMutationsBulkRejectMutation as BulkRejectType } from "@api/m
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SidebarTabCount from "@/shared/SidebarTabCount";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
@@ -154,6 +155,11 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
   const [rejectPrompt, setRejectPrompt] = useState<RejectPrompt | null>(null);
   const [splitInspect, setSplitInspect] = useState(false);
   const [inspectUuid, setInspectUuid] = useState<string | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(toolsOpen, () => setToolsOpen(false), toolsRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
 
   const inspectedIndex = useMemo(() => {
     if (rows.length === 0) return -1;
@@ -375,262 +381,301 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          className="flex items-center gap-2 rounded-xl px-3 py-2 flex-1 min-w-[200px]"
-          style={{
-            background: "var(--spark-surface)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          <Search size={14} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
-          <input
-            ref={searchInputRef}
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search BA, email, phone, store, or brand… (/)"
-            aria-label="Search walk-ups"
-            className="w-full bg-transparent text-xs outline-none"
-            style={{ color: "var(--spark-text)" }}
-          />
-          {search ? (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-              className="cursor-pointer"
-              style={{
-                background: "transparent",
-                border: 0,
-                padding: 0,
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              <X size={13} />
-            </button>
-          ) : null}
-        </div>
-
-        {brandOptions.length > 1 ? (
-          <select
-            value={brandFilter}
-            onChange={(e) => setBrandFilter(e.target.value)}
-            aria-label="Filter walk-ups by brand"
-            className="rounded-xl px-3 py-2 text-xs font-medium outline-none cursor-pointer"
+      <div
+        data-testid="walkups-command-bar"
+        className="spark-card p-3 flex flex-wrap items-center justify-between gap-2.5"
+      >
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <div
+            className="flex items-center gap-2 rounded-lg px-3 py-1.5 flex-1 min-w-[200px] max-w-[300px]"
             style={{
-              background: "var(--spark-surface)",
+              background: "var(--spark-bg)",
               border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
             }}
           >
-            <option value="">All brands ({brandOptions.length})</option>
-            {brandOptions.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
-        ) : null}
+            <Search size={14} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search BA, email, phone, store, or brand… (/)"
+              aria-label="Search walk-ups"
+              className="w-full bg-transparent text-xs outline-none"
+              style={{ color: "var(--spark-text)" }}
+            />
+            {search ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="cursor-pointer"
+                style={{
+                  background: "transparent",
+                  border: 0,
+                  padding: 0,
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                <X size={13} />
+              </button>
+            ) : null}
+          </div>
 
-        <div className="inline-flex items-center gap-1" role="group" aria-label="Filter walk-ups by date">
-          {(
-            [
-              ["all", "All dates"],
-              ["today", "Today"],
-              ["7d", "7d"],
-              ["30d", "30d"],
-            ] as const
-          ).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => setDateWindow(val)}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition"
+          {brandOptions.length > 1 ? (
+            <select
+              value={brandFilter}
+              onChange={(e) => setBrandFilter(e.target.value)}
+              aria-label="Filter walk-ups by brand"
+              className="rounded-lg px-2.5 py-1.5 text-xs font-medium outline-none cursor-pointer"
               style={{
-                background:
-                  dateWindow === val ? "var(--spark-selected-bg)" : "var(--spark-surface)",
-                color:
-                  dateWindow === val ? "var(--spark-selected-ink)" : "var(--spark-text-secondary)",
-                border:
-                  dateWindow === val ? "1px solid transparent" : "1px solid var(--spark-border)",
+                background: "var(--spark-bg)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
               }}
             >
-              {label}
-            </button>
-          ))}
-        </div>
+              <option value="">All brands ({brandOptions.length})</option>
+              {brandOptions.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          ) : null}
 
-        <button
-          type="button"
-          data-testid="walkups-split-inspect-toggle"
-          onClick={() => {
-            setSplitInspect((prev) => {
-              const next = !prev;
-              if (next && !inspectUuid && rows.length > 0) {
-                setInspectUuid(rows[0].ambassadorEventUuid);
-              }
-              return next;
-            });
-          }}
-          aria-pressed={splitInspect}
-          aria-label="Split inspect pane"
-          title="Dock Quick Inspect side-by-side while triaging (j/k navigate, c confirm, r reject)"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
-          style={{
-            background: splitInspect
-              ? "var(--spark-selected-bg)"
-              : "var(--spark-surface)",
-            color: splitInspect
-              ? "var(--spark-selected-ink)"
-              : "var(--spark-text-secondary)",
-            border: splitInspect
-              ? "1px solid transparent"
-              : "1px solid var(--spark-border)",
-          }}
-        >
-          <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
-          <span>Split</span>
-        </button>
-
-        <div className="inline-flex items-center gap-1 flex-wrap" role="group" aria-label="Filter walk-up anomalies">
-          {(
-            [
-              ["far", "> 0.5 mi"],
-              ["store_changed", "Store changed"],
-              ["no_recap", "No recap"],
-              ["missing_hours", "Missing hours"],
-            ] as const
-          ).map(([val, label]) => {
-            const active = anomalyFilter === val;
-            return (
+          <div
+            className="pill-group"
+            role="group"
+            aria-label="Filter walk-ups by date"
+          >
+            {(
+              [
+                ["all", "All dates"],
+                ["today", "Today"],
+                ["7d", "7d"],
+                ["30d", "30d"],
+              ] as const
+            ).map(([val, label]) => (
               <button
                 key={val}
                 type="button"
-                data-testid={val === "missing_hours" ? "walkups-filter-missing-hours" : undefined}
-                aria-pressed={active}
-                onClick={() => setAnomalyFilter(active ? "" : val)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition"
-                style={{
-                  background: active ? "var(--spark-selected-bg)" : "var(--spark-surface)",
-                  color: active ? "var(--spark-selected-ink)" : "var(--spark-text-secondary)",
-                  border: active ? "1px solid transparent" : "1px solid var(--spark-border)",
-                }}
+                onClick={() => setDateWindow(val)}
+                className={`pill-btn ${dateWindow === val ? "on" : ""}`}
               >
-                <span>{label}</span>
-                {val === "missing_hours" ? (
-                  <span
-                    className="tab-num text-[11px] font-semibold px-1.5 rounded-full"
-                    style={{
-                      background: active
-                        ? "rgba(0,0,0,0.16)"
-                        : missingHoursCount > 0
-                          ? "var(--spark-warn-bg)"
-                          : "rgba(var(--spark-ink-rgb),0.06)",
-                      color: active
-                        ? "var(--spark-selected-ink)"
-                        : missingHoursCount > 0
-                          ? "var(--spark-warn-ink)"
-                          : "var(--spark-text-meta)",
-                    }}
-                  >
-                    {missingHoursCount}
-                  </span>
-                ) : null}
+                {label}
               </button>
-            );
-          })}
+            ))}
+          </div>
+
+          <div
+            className="inline-flex items-center gap-1 flex-wrap"
+            role="group"
+            aria-label="Filter walk-up anomalies"
+          >
+            {(
+              [
+                ["far", "> 0.5 mi"],
+                ["store_changed", "Store changed"],
+                ["no_recap", "No recap"],
+                ["missing_hours", "Missing hours"],
+              ] as const
+            ).map(([val, label]) => {
+              const active = anomalyFilter === val;
+              return (
+                <button
+                  key={val}
+                  type="button"
+                  data-testid={val === "missing_hours" ? "walkups-filter-missing-hours" : undefined}
+                  aria-pressed={active}
+                  onClick={() => setAnomalyFilter(active ? "" : val)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition"
+                  style={{
+                    background: active ? "var(--spark-selected-bg)" : "transparent",
+                    color: active ? "var(--spark-selected-ink)" : "var(--spark-text-secondary)",
+                    border: active ? "1px solid transparent" : "1px solid var(--spark-border)",
+                  }}
+                >
+                  <span>{label}</span>
+                  {val === "missing_hours" ? (
+                    <span
+                      className="tab-num text-[11px] font-semibold px-1.5 rounded-full"
+                      style={{
+                        background: active
+                          ? "rgba(0,0,0,0.16)"
+                          : missingHoursCount > 0
+                            ? "var(--spark-warn-bg)"
+                            : "rgba(var(--spark-ink-rgb),0.06)",
+                        color: active
+                          ? "var(--spark-selected-ink)"
+                          : missingHoursCount > 0
+                            ? "var(--spark-warn-ink)"
+                            : "var(--spark-text-meta)",
+                      }}
+                    >
+                      {missingHoursCount}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={async () => {
-            const farCount = rows.filter(
-              (r) => r.distanceFromVenueMi != null && r.distanceFromVenueMi > 0.5,
-            ).length;
-            const noRecapCount = rows.filter((r) => !r.hasRecap).length;
-            const lines = [
-              `Walk-ups Brief (${rows.length} shifts shown)`,
-              `Auto-approved: ${rows.filter((r) => r.isApproved).length} · Needs review: ${rows.filter((r) => !r.isApproved).length}`,
-              `Anomalies: ${farCount} > 0.5 mi · ${noRecapCount} without recap`,
-              ...rows.slice(0, 10).map(
-                (r) =>
-                  `- ${r.ambassadorName || "BA"} · ${r.brandName} · ${r.eventName} · IN ${fmt(r.clockInAt)}${r.distanceFromVenueMi != null ? ` (${r.distanceFromVenueMi.toFixed(2)} mi)` : ""}`,
-              ),
-            ];
-            try {
-              await navigator.clipboard.writeText(lines.join("\n"));
-              showAlert("Walk-ups brief copied.", "success");
-            } catch {
-              showAlert("Could not copy brief.", "error");
-            }
-          }}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
-          style={{
-            background: "var(--spark-surface)",
-            color: "var(--spark-text-secondary)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          <Copy size={12.5} aria-hidden />
-          <span>Copy Brief</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={rows.length === 0}
-          onClick={() => {
-            const csvRows: unknown[][] = [
-              ["Ambassador", "Brand", "Event", "Status", "Clock In", "Clock Out", "Distance (mi)", "Has Recap", "Store Changed", "Email", "Phone"],
-              ...rows.map((r) => [
-                r.ambassadorName ?? "",
-                r.brandName ?? "",
-                r.eventName ?? "",
-                r.isApproved ? "Auto-approved" : "Needs review",
-                r.clockInAt ?? "",
-                r.clockOutAt ?? "",
-                r.distanceFromVenueMi != null ? r.distanceFromVenueMi.toFixed(2) : "",
-                r.hasRecap ? "Yes" : "No",
-                storeChangeNote(r) ? "Yes" : "No",
-                r.ambassadorEmail ?? "",
-                r.ambassadorPhone ?? "",
-              ]),
-            ];
-            downloadCsvFile(
-              sanitizeCsvFilename("walkups-queue", filter),
-              csvRows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n"),
-            );
-          }}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition disabled:opacity-50"
-          style={{
-            background: "var(--spark-surface)",
-            color: "var(--spark-text-secondary)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          <Download size={12.5} aria-hidden />
-          <span>Export Walk-ups CSV</span>
-        </button>
-
-        {hasActiveFilters ? (
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
           <button
             type="button"
+            data-testid="walkups-split-inspect-toggle"
             onClick={() => {
-              setSearch("");
-              setBrandFilter("");
-              setDateWindow("all");
-              setAnomalyFilter("");
+              setSplitInspect((prev) => {
+                const next = !prev;
+                if (next && !inspectUuid && rows.length > 0) {
+                  setInspectUuid(rows[0].ambassadorEventUuid);
+                }
+                return next;
+              });
             }}
-            className="text-xs font-medium underline cursor-pointer"
+            aria-pressed={splitInspect}
+            aria-label="Split inspect pane"
+            title="Dock Quick Inspect side-by-side while triaging (j/k navigate, c confirm, r reject)"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
             style={{
-              background: "transparent",
-              border: 0,
-              color: "var(--spark-text-meta)",
+              background: splitInspect
+                ? "var(--spark-selected-bg)"
+                : "transparent",
+              color: splitInspect
+                ? "var(--spark-selected-ink)"
+                : "var(--spark-text-secondary)",
+              border: splitInspect
+                ? "1px solid transparent"
+                : "1px solid var(--spark-border)",
             }}
           >
-            Reset ({rows.length}/{allRows.length})
+            <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
+            <span>Split</span>
           </button>
-        ) : null}
+
+          <div ref={toolsRef} className="relative">
+            <button
+              type="button"
+              data-testid="walkups-tools-trigger"
+              aria-haspopup="menu"
+              aria-expanded={toolsOpen}
+              onClick={() => setToolsOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+              style={{
+                background: toolsOpen ? "var(--spark-surface-2)" : "transparent",
+                color: "var(--spark-text)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <span>Tools</span>
+              {hasActiveFilters ? (
+                <span
+                  className="tab-num text-[10px] font-semibold px-1.5 rounded-full"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  {rows.length}/{allRows.length}
+                </span>
+              ) : null}
+              <ChevronDown size={13} strokeWidth={1.85} aria-hidden="true" />
+            </button>
+            {toolsOpen ? (
+              <div
+                role="menu"
+                aria-label="Walk-ups tools"
+                className="spark-row-overflow-menu absolute right-0 top-full mt-1.5 z-30 min-w-[200px]"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    setToolsOpen(false);
+                    const farCount = rows.filter(
+                      (r) => r.distanceFromVenueMi != null && r.distanceFromVenueMi > 0.5,
+                    ).length;
+                    const noRecapCount = rows.filter((r) => !r.hasRecap).length;
+                    const lines = [
+                      `Walk-ups Brief (${rows.length} shifts shown)`,
+                      `Auto-approved: ${rows.filter((r) => r.isApproved).length} · Needs review: ${rows.filter((r) => !r.isApproved).length}`,
+                      `Anomalies: ${farCount} > 0.5 mi · ${noRecapCount} without recap`,
+                      ...rows.slice(0, 10).map(
+                        (r) =>
+                          `- ${r.ambassadorName || "BA"} · ${r.brandName} · ${r.eventName} · IN ${fmt(r.clockInAt)}${r.distanceFromVenueMi != null ? ` (${r.distanceFromVenueMi.toFixed(2)} mi)` : ""}`,
+                      ),
+                    ];
+                    try {
+                      await navigator.clipboard.writeText(lines.join("\n"));
+                      showAlert("Walk-ups brief copied.", "success");
+                    } catch {
+                      showAlert("Could not copy brief.", "error");
+                    }
+                  }}
+                  className="spark-row-overflow-item"
+                >
+                  <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Copy Brief</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={rows.length === 0}
+                  onClick={() => {
+                    setToolsOpen(false);
+                    const csvRows: unknown[][] = [
+                      ["Ambassador", "Brand", "Event", "Status", "Clock In", "Clock Out", "Distance (mi)", "Has Recap", "Store Changed", "Email", "Phone"],
+                      ...rows.map((r) => [
+                        r.ambassadorName ?? "",
+                        r.brandName ?? "",
+                        r.eventName ?? "",
+                        r.isApproved ? "Auto-approved" : "Needs review",
+                        r.clockInAt ?? "",
+                        r.clockOutAt ?? "",
+                        r.distanceFromVenueMi != null ? r.distanceFromVenueMi.toFixed(2) : "",
+                        r.hasRecap ? "Yes" : "No",
+                        storeChangeNote(r) ? "Yes" : "No",
+                        r.ambassadorEmail ?? "",
+                        r.ambassadorPhone ?? "",
+                      ]),
+                    ];
+                    downloadCsvFile(
+                      sanitizeCsvFilename("walkups-queue", filter),
+                      csvRows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n"),
+                    );
+                  }}
+                  className="spark-row-overflow-item disabled:opacity-50"
+                >
+                  <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Export Walk-ups CSV</span>
+                </button>
+                {hasActiveFilters ? (
+                  <>
+                    <div className="spark-row-overflow-divider" role="separator" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setToolsOpen(false);
+                        setSearch("");
+                        setBrandFilter("");
+                        setDateWindow("all");
+                        setAnomalyFilter("");
+                      }}
+                      className="spark-row-overflow-item"
+                    >
+                      <RotateCcw size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span className="tab-num">
+                        Reset ({rows.length}/{allRows.length})
+                      </span>
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -719,7 +764,6 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
           }}
           className={`spark-card p-4 ${isSelected ? "spark-row-selected" : ""} ${splitInspect ? "cursor-pointer" : ""}`}
           style={{
-            borderRadius: 16,
             borderColor: isInspected ? "var(--spark-text)" : undefined,
           }}
         >
@@ -801,8 +845,8 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 ) : null}
               </div>
               <p
-                className="mono text-[11px] mt-1"
-                style={{ letterSpacing: "0.06em", color: "var(--spark-text-meta)" }}
+                className="text-xs mt-1"
+                style={{ color: "var(--spark-text-meta)" }}
               >
                 {r.brandName} ·{" "}
                 {r.eventUuid ? (
@@ -819,7 +863,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
               </p>
               {r.ambassadorEmail ? (
                 <p
-                  className="mono text-[10px] mt-0.5"
+                  className="text-xs tab-num mt-0.5"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {r.ambassadorEmail}
@@ -827,13 +871,14 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 </p>
               ) : null}
               <div
-                className="flex items-center gap-3 mt-2 flex-wrap mono text-[10px]"
-                style={{ color: "var(--spark-text-meta)", letterSpacing: "0.06em" }}
+                className="flex items-center gap-3 mt-2 flex-wrap text-xs"
+                style={{ color: "var(--spark-text-meta)" }}
               >
-                <span>IN {fmt(r.clockInAt)}</span>
-                <span>OUT {fmt(r.clockOutAt)}</span>
+                <span className="tab-num">IN {fmt(r.clockInAt)}</span>
+                <span className="tab-num">OUT {fmt(r.clockOutAt)}</span>
                 {r.distanceFromVenueMi != null && (
                   <span
+                    className="tab-num font-medium"
                     style={{
                       color:
                         r.distanceFromVenueMi > 0.5
@@ -850,15 +895,23 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                     return (
                       <Link
                         to={recapHref}
-                        className="inline-flex items-center gap-0.5 underline underline-offset-2 font-semibold hover:opacity-80"
+                        className="inline-flex items-center gap-1 underline underline-offset-2 font-semibold hover:opacity-80"
                         style={{ color: "var(--spark-ok-ink)" }}
                       >
-                        <span>✓ recap filed</span>
+                        <Check size={12} strokeWidth={2.2} aria-hidden />
+                        <span>Recap filed</span>
                         <ArrowUpRight size={11} strokeWidth={2} aria-hidden />
                       </Link>
                     );
                   }
-                  return <span>{r.hasRecap ? "✓ recap filed" : "no recap"}</span>;
+                  return r.hasRecap ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Check size={12} strokeWidth={2.2} aria-hidden />
+                      <span>Recap filed</span>
+                    </span>
+                  ) : (
+                    <span>No recap</span>
+                  );
                 })()}
               </div>
               {storeChangeNote(r) ? (

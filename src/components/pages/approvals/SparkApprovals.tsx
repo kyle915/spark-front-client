@@ -1150,49 +1150,54 @@ const ApprovalsInner: React.FC<{
   ]);
 
   const StatsGrid = (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <div className="spark-card p-4">
-        <p className="label-mini">Pending</p>
-        <p
-          className="tab-num text-3xl font-bold mt-1"
-          style={{ color: "var(--spark-orange)" }}
-        >
-          <CountReel value={stats.pending} />
-        </p>
-      </div>
-      <div className="spark-card p-4">
-        <p className="label-mini">Approved · 30d</p>
-        <p
-          className="tab-num text-3xl font-bold mt-1"
-          style={{ color: "var(--spark-lime)" }}
-        >
-          <CountReel value={stats.approvedLast30} />
-        </p>
-      </div>
-      <div className="spark-card p-4">
-        <p className="label-mini">Declined · 30d</p>
-        <p
-          className="tab-num text-3xl font-bold mt-1"
-          style={{ color: "var(--spark-orange)" }}
-        >
-          <CountReel value={stats.declinedLast30} />
-        </p>
-      </div>
-      <div className="spark-card p-4">
-        <p className="label-mini">Decided &lt; 24h</p>
-        <p
-          className="tab-num text-3xl font-bold mt-1"
-          style={{
-            color:
-              stats.slaPct === null
-                ? "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))"
-                : stats.slaPct >= 80
-                  ? "var(--spark-lime)"
-                  : "var(--spark-orange)",
-          }}
-        >
-          {slaLabel}
-        </p>
+    <div className="spark-kpi-band">
+      <div
+        className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+        style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+      >
+        <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+          <p className="label-mini">Pending</p>
+          <p
+            className="tab-num text-3xl font-bold mt-1"
+            style={{ color: "var(--spark-orange)" }}
+          >
+            <CountReel value={stats.pending} />
+          </p>
+        </div>
+        <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+          <p className="label-mini">Approved · 30d</p>
+          <p
+            className="tab-num text-3xl font-bold mt-1"
+            style={{ color: "var(--spark-lime)" }}
+          >
+            <CountReel value={stats.approvedLast30} />
+          </p>
+        </div>
+        <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+          <p className="label-mini">Declined · 30d</p>
+          <p
+            className="tab-num text-3xl font-bold mt-1"
+            style={{ color: "var(--spark-orange)" }}
+          >
+            <CountReel value={stats.declinedLast30} />
+          </p>
+        </div>
+        <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+          <p className="label-mini">Decided &lt; 24h</p>
+          <p
+            className="tab-num text-3xl font-bold mt-1"
+            style={{
+              color:
+                stats.slaPct === null
+                  ? "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))"
+                  : stats.slaPct >= 80
+                    ? "var(--spark-lime)"
+                    : "var(--spark-orange)",
+            }}
+          >
+            {slaLabel}
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -1266,10 +1271,14 @@ const ApprovalsInner: React.FC<{
           }
           style={{
             background: slaOnly
-              ? "var(--spark-orange)"
+              ? "var(--spark-badge-alert-bg, #c2410c)"
               : "rgba(239,90,42,0.12)",
-            border: `1px solid ${slaOnly ? "var(--spark-orange)" : "rgba(239,90,42,0.4)"}`,
-            color: slaOnly ? "var(--spark-on-accent)" : "var(--spark-orange)",
+            border: `1px solid ${
+              slaOnly
+                ? "var(--spark-badge-alert-bg, #c2410c)"
+                : "rgba(239,90,42,0.4)"
+            }`,
+            color: slaOnly ? "#ffffff" : "var(--spark-orange)",
             fontWeight: slaOnly ? 600 : 500,
           }}
         >

@@ -966,7 +966,7 @@ export const SparkSidebar: React.FC = () => {
     <aside
       className={[
         "spark-sidebar shrink-0 flex flex-col h-dvh min-h-0 w-64",
-        collapsed ? "md:w-16 is-collapsed" : "md:w-64",
+        collapsed ? "md:w-16 is-collapsed md:w-[4.5rem]" : "md:w-64",
         "fixed inset-y-0 left-0 z-50 transition-[width,transform] duration-200 ease-out md:sticky md:top-0 md:bottom-auto md:translate-x-0 md:z-auto",
         open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
       ].join(" ")}
@@ -996,6 +996,11 @@ export const SparkSidebar: React.FC = () => {
             filter: "invert(1) hue-rotate(180deg)",
           }}
         />
+        {collapsed ? (
+          <span className="spark-sidebar-glyph" aria-hidden="true">
+            <img src="/legal/spark-logo.png" alt="" />
+          </span>
+        ) : null}
         <button
           type="button"
           onClick={toggleCollapsed}

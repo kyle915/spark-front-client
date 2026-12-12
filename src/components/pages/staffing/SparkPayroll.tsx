@@ -1,7 +1,9 @@
 import StatusChip from "@/shared/StatusChip";
-import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { AlertTriangle, Check, CheckCircle2, Copy, Download, RefreshCw, Search, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, Copy, Download, RefreshCw, Search, X } from "lucide-react";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 
 const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 import TimesheetShiftRows from "./TimesheetShiftRows";
@@ -453,6 +455,11 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
   const [sortDir, setSortDir] = useState<PayrollSortDir>("desc");
   const [briefCopied, setBriefCopied] = useState(false);
   const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(toolsOpen, () => setToolsOpen(false), toolsRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
   // Hours check: rule-based flags on padded or impossible shifts. Staff
   // decide; nothing here blocks an approval.
   const [explain, setExplain] = useState(false);
@@ -627,7 +634,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
   return (
     <>
       {/* Close-out financial summary KPI band */}
-      <div className="spark-card overflow-hidden mb-4">
+      <div className="spark-kpi-band mb-4">
         <div
           className="grid grid-cols-2 lg:grid-cols-4 gap-px"
           style={{ background: "var(--spark-hairline, var(--spark-border))" }}
@@ -725,132 +732,144 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
         />
       ) : null}
 
-      <div className="flex items-center gap-2 mb-3 flex-wrap">
-        <div className="relative">
-          <Search
-            size={13}
-            aria-hidden="true"
-            className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: "var(--spark-text-meta)" }}
-          />
-          <input
-            type="search"
-            data-testid="payroll-ba-search-input"
-            value={baQuery}
-            onChange={(e) => setBaQuery(e.target.value)}
-            placeholder="Search BA, email, or phone…"
-            aria-label="Search ambassadors"
-            className="text-xs rounded-xl pl-8 pr-3 py-2"
-            style={{
-              background: "transparent",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-              minWidth: 210,
-            }}
-          />
-        </div>
-        <div
-          data-testid="payroll-status-pills"
-          className="flex items-center gap-1.5 flex-wrap"
-          role="group"
-          aria-label="Filter payroll rows"
-        >
-          {(
-            [
-              { key: "all", label: "All", n: statusCounts.all },
-              { key: "flagged", label: "Flagged hours", n: statusCounts.flagged },
-              { key: "unapproved", label: "Unapproved", n: statusCounts.unapproved },
-              {
-                key: "approved_unpaid",
-                label: "Approved · Unpaid",
-                n: statusCounts.approved_unpaid,
-              },
-              { key: "has_extras", label: "Has extras", n: statusCounts.has_extras },
-            ] as const
-          ).map((pill) => {
-            const active = statusFilter === pill.key;
-            return (
+      <div
+        data-testid="payroll-command-bar"
+        className="spark-card p-3 mb-4 flex flex-wrap items-center justify-between gap-2.5"
+      >
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <div className="relative">
+            <Search
+              size={13}
+              aria-hidden="true"
+              className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              style={{ color: "var(--spark-text-meta)" }}
+            />
+            <input
+              type="search"
+              data-testid="payroll-ba-search-input"
+              value={baQuery}
+              onChange={(e) => setBaQuery(e.target.value)}
+              placeholder="Search BA, email, or phone…"
+              aria-label="Search ambassadors"
+              className="text-xs rounded-lg pl-8 pr-3 py-1.5"
+              style={{
+                background: "var(--spark-bg)",
+                color: "var(--spark-text)",
+                border: "1px solid var(--spark-border)",
+                minWidth: 200,
+              }}
+            />
+          </div>
+          <div
+            data-testid="payroll-status-pills"
+            className="flex items-center gap-1.5 flex-wrap"
+            role="group"
+            aria-label="Filter payroll rows"
+          >
+            {(
+              [
+                { key: "all", label: "All", n: statusCounts.all },
+                { key: "flagged", label: "Flagged hours", n: statusCounts.flagged },
+                { key: "unapproved", label: "Unapproved", n: statusCounts.unapproved },
+                {
+                  key: "approved_unpaid",
+                  label: "Approved · Unpaid",
+                  n: statusCounts.approved_unpaid,
+                },
+                { key: "has_extras", label: "Has extras", n: statusCounts.has_extras },
+              ] as const
+            ).map((pill) => {
+              const active = statusFilter === pill.key;
+              return (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => setStatusFilter(pill.key)}
+                  aria-pressed={active}
+                  className="text-xs rounded-full px-3 py-1 font-semibold tab-num cursor-pointer transition"
+                  style={
+                    active
+                      ? {
+                          background: "var(--spark-text)",
+                          color: "var(--spark-surface)",
+                          border: "1px solid var(--spark-text)",
+                        }
+                      : {
+                          background: "transparent",
+                          color: "var(--spark-text-secondary)",
+                          border: "1px solid var(--spark-border)",
+                        }
+                  }
+                >
+                  {pill.label} · {pill.n}
+                </button>
+              );
+            })}
+            {sheet.flaggedRows > 0 ? (
               <button
-                key={pill.key}
                 type="button"
-                onClick={() => setStatusFilter(pill.key)}
-                aria-pressed={active}
+                data-testid="payroll-review-only-pill"
+                aria-pressed={reviewOnly}
+                onClick={() => setReviewOnly((v) => !v)}
                 className="text-xs rounded-full px-3 py-1 font-semibold tab-num cursor-pointer transition"
-                style={
-                  active
-                    ? {
-                        background: "var(--spark-text)",
-                        color: "var(--spark-surface)",
-                        border: "1px solid var(--spark-text)",
-                      }
-                    : {
-                        background: "transparent",
-                        color: "var(--spark-text-secondary)",
-                        border: "1px solid var(--spark-border)",
-                      }
-                }
+                style={{
+                  color: reviewOnly ? "#ffffff" : "var(--spark-orange)",
+                  background: reviewOnly
+                    ? "var(--spark-badge-alert-bg, #c2410c)"
+                    : "rgba(239,90,42,0.12)",
+                  border: `1px solid ${
+                    reviewOnly
+                      ? "var(--spark-badge-alert-bg, #c2410c)"
+                      : "rgba(239,90,42,0.4)"
+                  }`,
+                }}
               >
-                {pill.label} · {pill.n}
+                Needs review · {sheet.flaggedRows}
               </button>
-            );
-          })}
+            ) : null}
+            {sheet.totalHighHoursCheckWarnings > 0 ? (
+              <button
+                type="button"
+                data-testid="payroll-high-only-pill"
+                aria-pressed={highOnly}
+                onClick={() => setHighOnly((v) => !v)}
+                className="text-xs rounded-full px-3 py-1 font-semibold tab-num inline-flex items-center gap-1.5 cursor-pointer transition"
+                style={{
+                  color: highOnly ? "#ffffff" : "var(--spark-orange)",
+                  background: highOnly
+                    ? "var(--spark-badge-alert-bg, #c2410c)"
+                    : "rgba(239,90,42,0.14)",
+                  border: `1px solid ${
+                    highOnly
+                      ? "var(--spark-badge-alert-bg, #c2410c)"
+                      : "rgba(239,90,42,0.48)"
+                  }`,
+                }}
+              >
+                <AlertTriangle size={12} strokeWidth={2.2} aria-hidden />
+                <span>HIGH warnings · {sheet.totalHighHoursCheckWarnings}</span>
+              </button>
+            ) : null}
+          </div>
+          {hasAnyFilter ? (
+            <button
+              type="button"
+              onClick={() => {
+                setReviewOnly(false);
+                setHighOnly(false);
+                setLookOnly(false);
+                setBaQuery("");
+                setStatusFilter("all");
+              }}
+              className="text-xs px-2 py-1 underline cursor-pointer bg-transparent border-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Reset
+            </button>
+          ) : null}
         </div>
-        {hasAnyFilter ? (
-          <button
-            type="button"
-            onClick={() => {
-              setReviewOnly(false);
-              setHighOnly(false);
-              setLookOnly(false);
-              setBaQuery("");
-              setStatusFilter("all");
-            }}
-            className="text-xs px-2 py-1 underline cursor-pointer bg-transparent border-0"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
-            Reset
-          </button>
-        ) : null}
-      </div>
 
-      <div className="flex items-center gap-2.5 mb-4 flex-wrap">
-        {sheet.flaggedRows > 0 ? (
-          <button
-            type="button"
-            onClick={() => setReviewOnly((v) => !v)}
-            className="mono text-[11px] rounded-full cursor-pointer"
-            style={{
-              letterSpacing: "0.08em",
-              padding: "4px 12px",
-              color: reviewOnly ? "var(--spark-on-accent)" : "var(--spark-orange)",
-              background: reviewOnly ? "var(--spark-orange)" : "rgba(239,90,42,0.12)",
-              border: "1px solid rgba(239,90,42,0.4)",
-            }}
-          >
-            {sheet.flaggedRows} NEED{sheet.flaggedRows === 1 ? "S" : ""} REVIEW
-          </button>
-        ) : null}
-        {sheet.totalHighHoursCheckWarnings > 0 ? (
-          <button
-            type="button"
-            onClick={() => setHighOnly((v) => !v)}
-            className="mono text-[11px] rounded-full inline-flex items-center gap-1.5 cursor-pointer"
-            style={{
-              letterSpacing: "0.08em",
-              padding: "4px 12px",
-              color: highOnly ? "#ffffff" : "var(--spark-orange)",
-              background: highOnly ? "var(--spark-orange)" : "rgba(239,90,42,0.14)",
-              border: "1px solid rgba(239,90,42,0.48)",
-            }}
-          >
-            <AlertTriangle size={12} strokeWidth={2.2} aria-hidden />
-            <span>
-              {sheet.totalHighHoursCheckWarnings} HIGH HOURS-CHECK WARNING
-              {sheet.totalHighHoursCheckWarnings === 1 ? "" : "S"}
-            </span>
-          </button>
-        ) : null}
-        <div className="ml-auto flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 shrink-0 ml-auto flex-wrap">
           {unapprovedUuids.length > 0 ? (
             <button
               type="button"
@@ -867,7 +886,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                 );
               }}
               disabled={busy || held}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
               style={{
                 background: "transparent",
                 color: "var(--spark-text)",
@@ -881,7 +900,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
               type="button"
               onClick={() => runPayroll("paid", approvedUnpaidUuids)}
               disabled={busy}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
               style={{
                 background: "transparent",
                 color: "var(--spark-text)",
@@ -893,40 +912,8 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
           ) : null}
           <button
             type="button"
-            data-testid="payroll-copy-closeout-brief-btn"
-            onClick={() => void handleCopyCloseoutBrief()}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            style={{
-              background: "transparent",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
-            title="Copy payroll closeout summary for finance / ops review"
-          >
-            {briefCopied ? (
-              <Check size={13} strokeWidth={2.1} aria-hidden />
-            ) : (
-              <Copy size={13} strokeWidth={1.9} aria-hidden />
-            )}
-            <span>{briefCopied ? "Brief copied" : "Copy Closeout Brief"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setReconcileOpen(true)}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            style={{
-              background: "transparent",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            <RefreshCw size={13} strokeWidth={1.9} aria-hidden />
-            <span>Reconcile Wingspan Payouts</span>
-          </button>
-          <button
-            type="button"
             onClick={() => downloadCsv(sheet)}
-            className="px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             style={{
               background: "var(--spark-lime)",
               color: "var(--spark-on-accent)",
@@ -936,21 +923,77 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
             <Download size={13} strokeWidth={2} aria-hidden />
             <span>Download CSV</span>
           </button>
-          <button
-            type="button"
-            onClick={() => void downloadTimesheet()}
-            disabled={exporting}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            style={{
-              background: "transparent",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
-            title="One line per shift: name, phone, date, location, clock in, clock out, hours, mileage, extensions"
-          >
-            <Download size={13} strokeWidth={1.9} aria-hidden />
-            <span>{exporting ? "Building…" : "Time sheet (per shift)"}</span>
-          </button>
+          <div ref={toolsRef} className="relative">
+            <button
+              type="button"
+              data-testid="payroll-tools-trigger"
+              aria-haspopup="menu"
+              aria-expanded={toolsOpen}
+              onClick={() => setToolsOpen((v) => !v)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              style={{
+                background: toolsOpen ? "var(--spark-surface-2)" : "transparent",
+                color: "var(--spark-text)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <span>Tools</span>
+              <ChevronDown size={13} strokeWidth={1.85} aria-hidden="true" />
+            </button>
+            {toolsOpen ? (
+              <div
+                role="menu"
+                aria-label="Payroll tools"
+                className="spark-row-overflow-menu absolute right-0 top-full mt-1.5 z-30 min-w-[230px]"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="payroll-copy-closeout-brief-btn"
+                  onClick={() => {
+                    setToolsOpen(false);
+                    void handleCopyCloseoutBrief();
+                  }}
+                  className="spark-row-overflow-item"
+                  title="Copy payroll closeout summary for finance / ops review"
+                >
+                  {briefCopied ? (
+                    <Check size={13} strokeWidth={2.1} aria-hidden />
+                  ) : (
+                    <Copy size={13} strokeWidth={1.9} aria-hidden />
+                  )}
+                  <span>{briefCopied ? "Brief copied" : "Copy Closeout Brief"}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setToolsOpen(false);
+                    setReconcileOpen(true);
+                  }}
+                  className="spark-row-overflow-item"
+                >
+                  <RefreshCw size={13} strokeWidth={1.9} aria-hidden />
+                  <span>Reconcile Wingspan Payouts</span>
+                </button>
+                <div className="spark-row-overflow-divider" role="separator" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={exporting}
+                  onClick={() => {
+                    setToolsOpen(false);
+                    void downloadTimesheet();
+                  }}
+                  className="spark-row-overflow-item disabled:opacity-50"
+                  title="One line per shift: name, phone, date, location, clock in, clock out, hours, mileage, extensions"
+                >
+                  <Download size={13} strokeWidth={1.9} aria-hidden />
+                  <span>{exporting ? "Building…" : "Time sheet (per shift)"}</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -1320,57 +1363,123 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
   );
 };
 
-// Wraps the timesheet with a client (tenant) selector — payroll close-out is
-// per-client, so the sheet is scoped to one tenant. It opens on the client
-// picked in the sidebar (it used to open on the alphabetically first one);
-// a lone-tenant client sees no picker.
-const Body: React.FC<{ startDate: string; endDate: string }> = ({
-  startDate,
-  endDate,
+// Wraps the timesheet with a client (tenant) selector + date window directly
+// inside SparkPageHeader's action slot so payroll controls don't stack three
+// separate bars above the table.
+const Body: React.FC<{
+  start: string;
+  end: string;
+  appliedStart: string;
+  appliedEnd: string;
+  onStartChange: (next: string) => void;
+  onEndChange: (next: string) => void;
+  onRun: () => void;
+}> = ({
+  start,
+  end,
+  appliedStart,
+  appliedEnd,
+  onStartChange,
+  onEndChange,
+  onRun,
 }) => {
   const { tenantId, tenantUuid } = useAuthStore();
   const { tenantOptions, selectedTenantId, setSelectedTenantId } =
     useTenantSelection({ tenantId, tenantUuid });
-  if (tenantOptions.length === 0) {
-    return (
-      <p className="p-10 text-center text-sm" style={{ color: "var(--spark-text-meta)" }}>
-        No client available.
-      </p>
-    );
-  }
+
+  const controlStyle = {
+    background: "var(--spark-bg, #0d0f10)",
+    border: "1px solid var(--spark-border)",
+    color: "var(--spark-text)",
+    borderRadius: 8,
+    padding: "6px 10px",
+  } as const;
+
+  const headerControls = (
+    <div className="flex items-center gap-2 flex-wrap">
+      {tenantOptions.length > 1 ? (
+        <select
+          aria-label="Select client"
+          value={selectedTenantId}
+          onChange={(e) => setSelectedTenantId(e.target.value)}
+          className="text-xs font-medium cursor-pointer max-w-[210px]"
+          style={controlStyle}
+        >
+          {tenantOptions.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      <input
+        type="date"
+        aria-label="Pay period start date"
+        value={start}
+        max={end}
+        onChange={(e) => onStartChange(e.target.value)}
+        className="text-xs tab-num"
+        style={controlStyle}
+      />
+      <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+        –
+      </span>
+      <input
+        type="date"
+        aria-label="Pay period end date"
+        value={end}
+        min={start}
+        onChange={(e) => onEndChange(e.target.value)}
+        className="text-xs tab-num"
+        style={controlStyle}
+      />
+      <button
+        type="button"
+        onClick={onRun}
+        className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+        style={{
+          background: "transparent",
+          color: "var(--spark-text)",
+          border: "1px solid var(--spark-border)",
+        }}
+      >
+        Run
+      </button>
+    </div>
+  );
+
   return (
     <>
-      {tenantOptions.length > 1 ? (
-        <label
-          className="flex flex-col gap-1 text-[11px] mb-4"
-          style={{ color: "var(--spark-text-meta)", maxWidth: 280 }}
-        >
-          CLIENT
-          <select
-            value={selectedTenantId}
-            onChange={(e) => setSelectedTenantId(e.target.value)}
-            style={{
-              background: "var(--spark-bg, #0d0f10)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              borderRadius: 10,
-              padding: "8px 10px",
-            }}
-          >
-            {tenantOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      <Inner
-        key={`${startDate}:${endDate}:${selectedTenantId}`}
-        startDate={startDate}
-        endDate={endDate}
-        tenantId={selectedTenantId}
+      <SparkPageHeader
+        className="mb-5"
+        eyebrow="WORKSPACE"
+        title="Payroll timesheet"
+        support="Close-out hours, base pay, reimbursements, and referral bonuses per BA. Export a Wingspan-ready CSV or auto-reconcile paid disbursements."
+        action={headerControls}
       />
+      {tenantOptions.length === 0 ? (
+        <p className="p-10 text-center text-sm" style={{ color: "var(--spark-text-meta)" }}>
+          No client available.
+        </p>
+      ) : (
+        <Suspense
+          fallback={
+            <p
+              className="p-10 text-center text-sm"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Computing hours…
+            </p>
+          }
+        >
+          <Inner
+            key={`${appliedStart}:${appliedEnd}:${selectedTenantId}`}
+            startDate={appliedStart}
+            endDate={appliedEnd}
+            tenantId={selectedTenantId}
+          />
+        </Suspense>
+      )}
     </>
   );
 };
@@ -1388,64 +1497,35 @@ export default function SparkPayroll() {
     e: end,
   });
 
-  const inputStyle = {
-    background: "var(--spark-bg, #0d0f10)",
-    border: "1px solid var(--spark-border)",
-    color: "var(--spark-text)",
-    borderRadius: 10,
-    padding: "8px 10px",
-  } as const;
-
   return (
     <div className="p-5 md:p-8">
-      <p
-        className="mono text-[10px] mb-1"
-        style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
-      >
-        WORKSPACE
-      </p>
-      <div className="mb-5">
-        <h1 className="display text-2xl font-bold">Payroll timesheet</h1>
-        <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-          Close-out hours, base pay, reimbursements, and referral bonuses per BA. Export a
-          Wingspan-ready CSV or auto-reconcile paid disbursements.
-        </p>
-      </div>
-
-      <div className="flex items-end gap-3 flex-wrap mb-5">
-        <label className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
-          FROM
-          <input type="date" value={start} max={end} onChange={(e) => setStart(e.target.value)} style={inputStyle} />
-        </label>
-        <label className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
-          TO
-          <input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} style={inputStyle} />
-        </label>
-        <button
-          type="button"
-          onClick={() => setApplied({ s: start, e: end })}
-          className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
-          style={{
-            background: "transparent",
-            color: "var(--spark-text)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          Run
-        </button>
-      </div>
-
       <Suspense
         fallback={
-          <p
-            className="p-10 text-center text-sm"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Computing hours…
-          </p>
+          <>
+            <SparkPageHeader
+              className="mb-5"
+              eyebrow="WORKSPACE"
+              title="Payroll timesheet"
+              support="Close-out hours, base pay, reimbursements, and referral bonuses per BA. Export a Wingspan-ready CSV or auto-reconcile paid disbursements."
+            />
+            <p
+              className="p-10 text-center text-sm"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Computing hours…
+            </p>
+          </>
         }
       >
-        <Body startDate={applied.s} endDate={applied.e} />
+        <Body
+          start={start}
+          end={end}
+          appliedStart={applied.s}
+          appliedEnd={applied.e}
+          onStartChange={setStart}
+          onEndChange={setEnd}
+          onRun={() => setApplied({ s: start, e: end })}
+        />
       </Suspense>
     </div>
   );

@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronDown, Mic, ScanLine } from "lucide-react";
 import { reportFieldIssue } from "./fieldIssues";
 import { numberHint, wantsDecimalKeypad } from "./numberSanity";
 import {
@@ -67,6 +68,7 @@ import {
   errText,
   h2,
   helperText,
+  inkAccentOnLight,
   inkOnAccent,
   input,
   label,
@@ -147,10 +149,9 @@ import {
 import {
   PhotoQualityWarnings,
   RecapCompletenessChecklist,
-  RecapCompletionBar,
 } from "./RecapCompleteness";
 import QuickCountSteppers from "./QuickCountSteppers";
-import { wantsQuickStepper } from "./oneHandedCheckin";
+import { computeCompletionSummary, wantsQuickStepper } from "./oneHandedCheckin";
 import { RecapCheckFieldNotes, RecapCheckNotes } from "./RecapCheckNotes";
 import { TallyPhotoCard, TallyProposal } from "./TallyPhotoCard";
 import { isTallyNumberType, shownProposals, type TallyProposals } from "./tallyRead";
@@ -558,6 +559,17 @@ export default function RecapForm({
   // Use all); nothing here is submitted or saved with the draft.
   const [tallyFields, setTallyFields] = useState<Record<string, string>>({});
   const [tallyProducts, setTallyProducts] = useState<Record<string, string>>({});
+  // Quick-fill tools (Voice recap + Tally scan) stay collapsed into a 1-row
+  // strip by default so Section 1 starts above the fold on mobile phones.
+  const [activeQuickFill, setActiveQuickFill] = useState<"voice" | "tally" | null>(null);
+  const [mountedQuickFill, setMountedQuickFill] = useState<{ voice: boolean; tally: boolean }>({
+    voice: false,
+    tally: false,
+  });
+  const toggleQuickFill = (panel: "voice" | "tally") => {
+    setMountedQuickFill((prev) => (prev[panel] ? prev : { ...prev, [panel]: true }));
+    setActiveQuickFill((cur) => (cur === panel ? null : panel));
+  };
   const showProductGrid = Boolean(
     template?.productSamples &&
       (template?.products.length ?? 0) > 0 &&
@@ -2031,9 +2043,73 @@ export default function RecapForm({
       : trimmedEventAddress || trimmedEventName;
   const activeProgramLabel = (programName ?? "").trim();
 
+  const completionSummary = computeCompletionSummary({
+    totalCheckpoints,
+    remainingItems: completenessItems.length,
+  });
+  const remainingCount = completenessItems.length;
+  const allRequiredComplete = remainingCount === 0;
+  const progressBarInk = allRequiredComplete
+    ? "var(--spark-ok-ink, #166534)"
+    : inkAccentOnLight(accent);
+
+  const visibleTemplateSections = template.sections.filter(
+    (s) =>
+      s.fields.filter(
+        (f) => !isMileageCustomFieldName(f.name) && isFieldShown(f, values),
+      ).length > 0,
+  );
+  const hasProductSamplesGrid =
+    template.productSamples &&
+    template.products.length > 0 &&
+    !hasProductsSampledMultiselect &&
+    !hasDropOffLocations;
+  const hasSamples =
+    hasProductSamplesGrid ||
+    (template.productSales && template.products.length > 0);
+  const hasPhotosSection =
+    buckets.length > 0 || (buckets.length === 0 && !hasPhotoField);
+  const hasMileageSection = template.sections.some((s) =>
+    s.fields.some((f) => isMileageCustomFieldName(f.name)),
+  );
+  const sectionNavItems: Array<{ label: string; target: string }> = [
+    ...visibleTemplateSections.map((s) => ({
+      label: s.name.trim() || "Details",
+      target: `section-${s.id}`,
+    })),
+    ...(hasSamples
+      ? [
+          {
+            label: hasProductSamplesGrid ? "Samples" : "Sales",
+            target: "section-samples",
+          },
+        ]
+      : []),
+    ...(hasPhotosSection
+      ? [
+          {
+            label: "Photos",
+            target: buckets.length > 0 ? "section-photos" : "photos",
+          },
+        ]
+      : []),
+    ...(hasMileageSection
+      ? [{ label: "Mileage", target: "section-mileage" }]
+      : []),
+  ];
+  const showSectionJumpBar =
+    !isPhotosOnly && (template.sections.length >= 2 || sectionNavItems.length >= 2);
+  const hasVoiceQuickFill = Boolean(token && !isPhotosOnly);
+  const hasTallyQuickFill = Boolean(
+    token && !isPhotosOnly && (tallyFieldIds.length > 0 || showProductGrid),
+  );
+  const unresolvedProductVoiceConflicts = !showProductGrid
+    ? voiceConflicts.filter((c) => c.kind === "product")
+    : [];
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {/* ── Compact Sticky Top Header Bar + Pinned Progress Bar ── */}
+      {/* ── Unified Slim Sticky Header Bar (~80–90px total) ── */}
       <div
         data-testid="recap-sticky-top"
         style={{
@@ -2042,11 +2118,10 @@ export default function RecapForm({
           zIndex: 20,
           display: "flex",
           flexDirection: "column",
-          gap: 8,
-          padding: "6px 0 8px",
-          background: "rgba(250, 247, 241, 0.96)",
-          backdropFilter: "blur(8px)",
-          WebkitBackdropFilter: "blur(8px)",
+          gap: 6,
+          padding: "6px 0 0",
+          background: "#faf7f1",
+          borderBottom: isPhotosOnly ? "1px solid rgba(28, 25, 23, 0.08)" : "none",
         }}
       >
         <div
@@ -2055,6 +2130,7 @@ export default function RecapForm({
             alignItems: "center",
             justifyContent: "space-between",
             gap: 8,
+            paddingBottom: isPhotosOnly ? 6 : 0,
           }}
         >
           <button
@@ -2066,13 +2142,13 @@ export default function RecapForm({
               alignItems: "center",
               justifyContent: "center",
               gap: 4,
-              minHeight: 44,
-              padding: "0 12px 0 10px",
+              minHeight: 40,
+              padding: "0 11px 0 9px",
               borderRadius: 10,
               border: "1px solid rgba(28, 25, 23, 0.16)",
               background: "#ffffff",
               color: "#1c1917",
-              fontSize: 14,
+              fontSize: 13.5,
               fontWeight: 600,
               cursor: busy ? "not-allowed" : "pointer",
               flexShrink: 0,
@@ -2087,6 +2163,7 @@ export default function RecapForm({
                 fontSize: 14,
                 fontWeight: 700,
                 color: "#1c1917",
+                lineHeight: 1.25,
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
@@ -2094,190 +2171,149 @@ export default function RecapForm({
             >
               {isPhotosOnly ? "Add photos" : template.name || "Event recap"}
             </div>
-            {eventDate ? (
+            {eventDate || (!isPhotosOnly && savedAt) ? (
               <div
+                aria-live="polite"
                 style={{
                   color: "#57534e",
                   fontSize: 11.5,
-                  lineHeight: 1.3,
+                  lineHeight: 1.25,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
                 }}
               >
-                {isPhotosOnly ? fmtDay(eventDate) : `Recap for ${fmtDay(eventDate)}`}
-                {!isPhotosOnly && forceNew && shiftLabel
+                {eventDate
+                  ? isPhotosOnly
+                    ? fmtDay(eventDate)
+                    : `Recap for ${fmtDay(eventDate)}`
+                  : null}
+                {!isPhotosOnly && eventDate && forceNew && shiftLabel
                   ? ` · ${shiftLabel}`
-                  : !isPhotosOnly && forceNew
+                  : !isPhotosOnly && eventDate && forceNew
                     ? " · additional filing"
                     : ""}
+                {!isPhotosOnly && savedAt
+                  ? `${eventDate ? " · " : ""}${draftSavedLabel(savedAt)}`
+                  : ""}
               </div>
             ) : null}
           </div>
-          <div style={{ minWidth: 68, textAlign: "right", flexShrink: 0 }}>
-            {!isPhotosOnly && savedAt ? (
-              <span
-                aria-live="polite"
-                style={{
-                  color: "#57534e",
-                  fontSize: 11.5,
-                  fontWeight: 500,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {draftSavedLabel(savedAt)}
-              </span>
-            ) : null}
-          </div>
-        </div>
-        {!isPhotosOnly ? (
-          <>
-            <RecapCompletionBar
-              totalCheckpoints={totalCheckpoints}
-              items={completenessItems}
-            />
-            {(() => {
-              const visibleTemplateSections = template.sections.filter(
-                (s) =>
-                  s.fields.filter(
-                    (f) => !isMileageCustomFieldName(f.name) && isFieldShown(f, values),
-                  ).length > 0,
-              );
-              const hasProductSamplesGrid =
-                template.productSamples &&
-                template.products.length > 0 &&
-                !hasProductsSampledMultiselect &&
-                !hasDropOffLocations;
-              const hasSamples =
-                hasProductSamplesGrid ||
-                (template.productSales && template.products.length > 0);
-              const hasPhotosSection =
-                buckets.length > 0 || (buckets.length === 0 && !hasPhotoField);
-              const hasMileageSection = template.sections.some((s) =>
-                s.fields.some((f) => isMileageCustomFieldName(f.name)),
-              );
-              const navItems: Array<{ label: string; target: string }> = [
-                ...visibleTemplateSections.map((s) => ({
-                  label: s.name.trim() || "Details",
-                  target: `section-${s.id}`,
-                })),
-                ...(hasSamples
-                  ? [
-                      {
-                        label: hasProductSamplesGrid ? "Samples" : "Sales",
-                        target: "section-samples",
-                      },
-                    ]
-                  : []),
-                ...(hasPhotosSection
-                  ? [
-                      {
-                        label: "Photos",
-                        target: buckets.length > 0 ? "section-photos" : "photos",
-                      },
-                    ]
-                  : []),
-                ...(hasMileageSection
-                  ? [{ label: "Mileage", target: "section-mileage" }]
-                  : []),
-              ];
-              if (template.sections.length < 2 && navItems.length < 2) {
-                return null;
+          {!isPhotosOnly ? (
+            <button
+              type="button"
+              data-testid="recap-required-progress"
+              aria-label={
+                remainingCount > 0
+                  ? `${completionSummary.completed} of ${completionSummary.total} required ready — jump to next needed`
+                  : `${completionSummary.total} of ${completionSummary.total} required ready`
               }
-              const remainingCount = completenessItems.length;
-              const completedRequired = Math.max(0, totalCheckpoints - remainingCount);
+              onClick={() =>
+                scrollToCompletenessTarget(
+                  remainingCount > 0 ? completenessItems[0].target : "section-submit",
+                )
+              }
+              style={{
+                padding: "4px 10px",
+                minHeight: 34,
+                borderRadius: 999,
+                border:
+                  remainingCount > 0
+                    ? "1px solid rgba(239, 90, 42, 0.35)"
+                    : "1px solid rgba(22, 101, 52, 0.3)",
+                background: remainingCount > 0 ? "#fff7ed" : "#f0fdf4",
+                color: remainingCount > 0 ? "#9a3412" : "#166534",
+                fontSize: 12,
+                fontWeight: 700,
+                fontVariantNumeric: "tabular-nums",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+                touchAction: "manipulation",
+              }}
+            >
+              {remainingCount > 0
+                ? `${completionSummary.completed}/${completionSummary.total}`
+                : `${completionSummary.total}/${completionSummary.total} ✓`}
+            </button>
+          ) : (
+            <div style={{ width: 44, flexShrink: 0 }} aria-hidden="true" />
+          )}
+        </div>
+        {showSectionJumpBar ? (
+          <nav
+            aria-label="Recap sections"
+            data-testid="recap-section-jump-bar"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              overflowX: "auto",
+              minWidth: 0,
+              paddingBottom: 2,
+              WebkitOverflowScrolling: "touch",
+              scrollbarWidth: "none",
+            }}
+          >
+            {sectionNavItems.map((item) => {
+              const active = activeSectionTarget === item.target;
               return (
-                <nav
-                  aria-label="Recap sections"
-                  data-testid="recap-section-jump-bar"
+                <button
+                  key={item.target}
+                  type="button"
+                  onClick={() => {
+                    setActiveSectionTarget(item.target);
+                    scrollToCompletenessTarget(item.target);
+                  }}
                   style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                    marginTop: 2,
+                    padding: "4px 11px",
+                    minHeight: 28,
+                    borderRadius: 999,
+                    border: active
+                      ? "1px solid #1c1917"
+                      : "1px solid rgba(28, 25, 23, 0.14)",
+                    background: active ? "#1c1917" : "#ffffff",
+                    color: active ? "#ffffff" : "#44403c",
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
+                    touchAction: "manipulation",
                   }}
                 >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      overflowX: "auto",
-                      flex: 1,
-                      minWidth: 0,
-                      paddingBottom: 2,
-                      WebkitOverflowScrolling: "touch",
-                      scrollbarWidth: "none",
-                    }}
-                  >
-                    {navItems.map((item) => {
-                      const active = activeSectionTarget === item.target;
-                      return (
-                        <button
-                          key={item.target}
-                          type="button"
-                          onClick={() => {
-                            setActiveSectionTarget(item.target);
-                            scrollToCompletenessTarget(item.target);
-                          }}
-                          style={{
-                            padding: "4px 11px",
-                            minHeight: 30,
-                            borderRadius: 999,
-                            border: active
-                              ? "1px solid #1c1917"
-                              : "1px solid rgba(28, 25, 23, 0.14)",
-                            background: active ? "#1c1917" : "#ffffff",
-                            color: active ? "#ffffff" : "#44403c",
-                            fontSize: 11.5,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                            whiteSpace: "nowrap",
-                            flexShrink: 0,
-                            touchAction: "manipulation",
-                          }}
-                        >
-                          {item.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <button
-                    type="button"
-                    data-testid="recap-required-progress"
-                    onClick={() =>
-                      scrollToCompletenessTarget(
-                        remainingCount > 0 ? completenessItems[0].target : "section-submit",
-                      )
-                    }
-                    style={{
-                      padding: "4px 10px",
-                      minHeight: 30,
-                      borderRadius: 999,
-                      border:
-                        remainingCount > 0
-                          ? "1px solid rgba(239, 90, 42, 0.35)"
-                          : "1px solid rgba(22, 101, 52, 0.3)",
-                      background: remainingCount > 0 ? "#fff7ed" : "#f0fdf4",
-                      color: remainingCount > 0 ? "#9a3412" : "#166534",
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      fontVariantNumeric: "tabular-nums",
-                      cursor: "pointer",
-                      whiteSpace: "nowrap",
-                      flexShrink: 0,
-                      touchAction: "manipulation",
-                    }}
-                  >
-                    {remainingCount > 0
-                      ? `${completedRequired} / ${totalCheckpoints} required`
-                      : `${totalCheckpoints} / ${totalCheckpoints} required ✓`}
-                  </button>
-                </nav>
+                  {item.label}
+                </button>
               );
-            })()}
-          </>
+            })}
+          </nav>
+        ) : null}
+        {!isPhotosOnly ? (
+          <div
+            data-testid="recap-progress-track"
+            role="progressbar"
+            aria-label="Recap completion"
+            aria-valuemin={0}
+            aria-valuemax={completionSummary.total}
+            aria-valuenow={completionSummary.completed}
+            style={{
+              height: 3,
+              borderRadius: 999,
+              background: "rgba(28, 25, 23, 0.1)",
+              overflow: "hidden",
+              marginTop: showSectionJumpBar ? 0 : 2,
+            }}
+          >
+            <div
+              style={{
+                width: `${completionSummary.pct}%`,
+                height: "100%",
+                borderRadius: 999,
+                background: progressBarInk,
+                transition: "width 180ms ease-out",
+              }}
+            />
+          </div>
         ) : null}
       </div>
       {!isPhotosOnly && (activeStoreLabel || activeProgramLabel) ? (
@@ -2516,47 +2552,213 @@ export default function RecapForm({
           />
         </Suspense>
       ) : null}
-      {token && !isPhotosOnly ? (
-        <div style={card}>
-          <Suspense fallback={null}>
-            <VoiceRecapCard
-              origin={apiOrigin()}
-              code={code}
-              session={token}
-              accent={accent}
-              onDraft={onVoiceDraft}
-              onTextOnly={onVoiceTextOnly}
-            />
-          </Suspense>
-          {!showProductGrid
-            ? voiceConflicts
-                .filter((c) => c.kind === "product")
-                .map((c) => {
-                  const product = (template?.products ?? []).find((p) => p.id === c.id);
-                  return (
-                    <div key={`vp-${c.id}`} style={{ marginTop: 10 }}>
-                      <p style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>
-                        {product?.name ?? "Product"} count
-                      </p>
-                      {voiceConflictFor("product", c.id)}
-                    </div>
-                  );
-                })
-            : null}
-        </div>
-      ) : null}
-      {token && !isPhotosOnly && (tallyFieldIds.length > 0 || showProductGrid) ? (
-        <div style={card}>
-          <TallyPhotoCard
-            origin={apiOrigin()}
-            code={code}
-            session={token}
-            accent={accent}
-            includeProducts={showProductGrid}
-            pendingCount={tallyPending}
-            onProposals={onTallyProposals}
-            onUseAll={acceptAllTally}
-          />
+      {hasVoiceQuickFill || hasTallyQuickFill ? (
+        <div
+          data-testid="recap-quick-fill-bar"
+          style={{
+            background: "#ffffff",
+            border: "1px solid rgba(28, 25, 23, 0.1)",
+            borderRadius: 14,
+            padding: "8px 10px",
+            boxShadow: "0 1px 2px rgba(20, 22, 15, 0.04)",
+          }}
+        >
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                hasVoiceQuickFill && hasTallyQuickFill
+                  ? "repeat(2, minmax(0, 1fr))"
+                  : "minmax(0, 1fr)",
+              gap: 8,
+            }}
+          >
+            {hasVoiceQuickFill ? (
+              <button
+                type="button"
+                data-testid="quick-fill-voice-toggle"
+                aria-expanded={activeQuickFill === "voice"}
+                onClick={() => toggleQuickFill("voice")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 6,
+                  minHeight: 42,
+                  padding: "0 10px",
+                  borderRadius: 10,
+                  border:
+                    activeQuickFill === "voice"
+                      ? "1.5px solid #1c1917"
+                      : "1px solid rgba(28, 25, 23, 0.14)",
+                  background: activeQuickFill === "voice" ? "#1c1917" : "#fafaf9",
+                  color: activeQuickFill === "voice" ? "#ffffff" : "#1c1917",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  touchAction: "manipulation",
+                  minWidth: 0,
+                }}
+              >
+                <Mic size={14} strokeWidth={2} aria-hidden style={{ flexShrink: 0 }} />
+                <span
+                  style={{
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Voice recap
+                </span>
+                <ChevronDown
+                  size={14}
+                  strokeWidth={2}
+                  aria-hidden
+                  style={{
+                    flexShrink: 0,
+                    transform: activeQuickFill === "voice" ? "rotate(180deg)" : "rotate(0deg)",
+                    transition: "transform 160ms ease",
+                  }}
+                />
+              </button>
+            ) : null}
+            {hasTallyQuickFill ? (
+              <button
+                type="button"
+                data-testid="quick-fill-tally-toggle"
+                aria-expanded={activeQuickFill === "tally"}
+                onClick={() => toggleQuickFill("tally")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 6,
+                  minHeight: 42,
+                  padding: "0 10px",
+                  borderRadius: 10,
+                  border:
+                    activeQuickFill === "tally"
+                      ? "1.5px solid #1c1917"
+                      : "1px solid rgba(28, 25, 23, 0.14)",
+                  background: activeQuickFill === "tally" ? "#1c1917" : "#fafaf9",
+                  color: activeQuickFill === "tally" ? "#ffffff" : "#1c1917",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  touchAction: "manipulation",
+                  minWidth: 0,
+                }}
+              >
+                <ScanLine size={14} strokeWidth={2} aria-hidden style={{ flexShrink: 0 }} />
+                <span
+                  style={{
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Scan tally sheet
+                </span>
+                {tallyPending > 0 ? (
+                  <span
+                    style={{
+                      flexShrink: 0,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      fontVariantNumeric: "tabular-nums",
+                      padding: "1px 6px",
+                      borderRadius: 999,
+                      background:
+                        activeQuickFill === "tally"
+                          ? "rgba(255, 255, 255, 0.18)"
+                          : "#ecfdf5",
+                      color: activeQuickFill === "tally" ? "#ffffff" : "#065f46",
+                    }}
+                  >
+                    {tallyPending}
+                  </span>
+                ) : null}
+                <ChevronDown
+                  size={14}
+                  strokeWidth={2}
+                  aria-hidden
+                  style={{
+                    flexShrink: 0,
+                    transform: activeQuickFill === "tally" ? "rotate(180deg)" : "rotate(0deg)",
+                    transition: "transform 160ms ease",
+                  }}
+                />
+              </button>
+            ) : null}
+          </div>
+
+          {hasVoiceQuickFill && mountedQuickFill.voice ? (
+            <div
+              className="spark-checkin-quick-fill-panel"
+              style={{
+                display: activeQuickFill === "voice" ? "block" : "none",
+                marginTop: 10,
+                paddingTop: 10,
+                borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+              }}
+            >
+              <Suspense
+                fallback={
+                  <p style={{ ...helperText, margin: 0 }}>Loading voice recap…</p>
+                }
+              >
+                <VoiceRecapCard
+                  origin={apiOrigin()}
+                  code={code}
+                  session={token}
+                  accent={accent}
+                  onDraft={onVoiceDraft}
+                  onTextOnly={onVoiceTextOnly}
+                  embedded
+                />
+              </Suspense>
+            </div>
+          ) : null}
+
+          {hasTallyQuickFill && (mountedQuickFill.tally || tallyPending > 0) ? (
+            <div
+              className="spark-checkin-quick-fill-panel"
+              style={{
+                display: activeQuickFill === "tally" ? "block" : "none",
+                marginTop: 10,
+                paddingTop: 10,
+                borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+              }}
+            >
+              <TallyPhotoCard
+                origin={apiOrigin()}
+                code={code}
+                session={token}
+                accent={accent}
+                includeProducts={showProductGrid}
+                pendingCount={tallyPending}
+                onProposals={onTallyProposals}
+                onUseAll={acceptAllTally}
+                embedded
+              />
+            </div>
+          ) : null}
+
+          {unresolvedProductVoiceConflicts.length > 0 ? (
+            <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(28, 25, 23, 0.08)" }}>
+              {unresolvedProductVoiceConflicts.map((c) => {
+                const product = (template?.products ?? []).find((p) => p.id === c.id);
+                return (
+                  <div key={`vp-${c.id}`} style={{ marginTop: 8 }}>
+                    <p style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>
+                      {product?.name ?? "Product"} count
+                    </p>
+                    {voiceConflictFor("product", c.id)}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {!isPhotosOnly
