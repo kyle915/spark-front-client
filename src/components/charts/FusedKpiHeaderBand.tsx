@@ -329,8 +329,9 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 
             {item.note ? (
               <p
-                className="text-[11px] tab-num m-0 mt-1.5 leading-snug w-full"
+                className="text-[11px] tab-num m-0 mt-1.5 leading-snug w-full truncate"
                 style={{ color: "var(--spark-text-meta)" }}
+                title={typeof item.note === "string" ? item.note : undefined}
               >
                 {item.note}
               </p>
@@ -341,7 +342,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
         const explainerCorner = hasExplainer ? (
           <div
             data-testid="fused-kpi-explainer-slot"
-            className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 z-10 flex items-center gap-1"
+            className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 z-10 flex items-center gap-1 opacity-65 group-hover/kpi:opacity-100 focus-within:opacity-100 transition-opacity duration-150"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
               if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -349,8 +350,9 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
               }
             }}
           >
-            {item.explainSlot}
-            {hasInfoTip ? (
+            {item.explainSlot ? (
+              item.explainSlot
+            ) : hasInfoTip ? (
               <KpiInfoPopover label={item.label} tip={trimmedTip} />
             ) : null}
           </div>
@@ -372,7 +374,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
           idx < 2
             ? ""
             : items.length >= 5
-              ? "xl:!border-t-0"
+              ? "lg:!border-t-0"
               : items.length === 4
                 ? "lg:!border-t-0"
                 : "sm:!border-t-0";
@@ -382,7 +384,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
             <div
               key={item.key}
               role="none"
-              className={`relative flex flex-col min-w-0 ${resetTopBorderClass}`}
+              className={`group/kpi relative flex flex-col min-w-0 ${resetTopBorderClass}`}
               style={cellStyle}
             >
               <button
@@ -392,7 +394,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
                 onClick={() => onSelect(item.key)}
                 onKeyDown={(e) => handleKeyDown(e, idx)}
                 title={item.title}
-                className="relative flex-1 flex flex-col items-start text-left w-full px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 border-0 cursor-pointer bg-transparent transition-colors hover:bg-[var(--spark-surface-2)]"
+                className="relative flex-1 flex flex-col items-start text-left w-full px-3.5 py-3 sm:px-4 sm:py-3.5 min-w-0 border-0 cursor-pointer bg-transparent transition-colors hover:bg-[var(--spark-surface-2)]"
               >
                 {cellInner}
               </button>
@@ -405,7 +407,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
           <div
             key={item.key}
             title={item.title}
-            className={`relative flex flex-col items-start text-left px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 ${resetTopBorderClass}`}
+            className={`group/kpi relative flex flex-col items-start text-left px-3.5 py-3 sm:px-4 sm:py-3.5 min-w-0 ${resetTopBorderClass}`}
             style={cellStyle}
           >
             {cellInner}

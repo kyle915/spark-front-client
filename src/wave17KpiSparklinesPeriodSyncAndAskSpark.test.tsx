@@ -449,7 +449,7 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
       expect(dashSrc).toContain("periodToClientHorizon");
       expect(dashSrc).toContain("useReportingPeriodStore.getState().setPeriod(next)");
       expect(dashSrc).toContain(
-        "sticky top-0 z-20 spark-sticky-horizon -mx-2 px-2 py-2 rounded-xl",
+        "sticky top-0 z-20 spark-sticky-horizon py-2",
       );
       expect(dashSrc).toContain('aria-label="Overview date horizon"');
       expect(dashSrc).not.toMatch(/\bSparkles\b/);

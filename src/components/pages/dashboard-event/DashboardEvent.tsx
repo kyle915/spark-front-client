@@ -155,18 +155,17 @@ const TodaysSnapshot: React.FC = () => {
 
   if (opsClear && counts.upcoming === 0 && counts.alertsUnread === 0) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] text-xs font-medium"
-          style={{
-            background: "var(--spark-ok-bg)",
-            color: "var(--spark-ok-ink)",
-            border: "1px solid var(--spark-ok-border)",
-          }}
+      <div
+        data-testid="ops-clear-inline-strip"
+        className="flex flex-wrap items-center justify-between gap-2 py-0.5 text-xs"
+      >
+        <span
+          className="inline-flex items-center gap-1.5 font-medium"
+          style={{ color: "var(--spark-ok-ink)" }}
         >
-          <CheckCircle2 size={14} strokeWidth={1.75} />
+          <CheckCircle2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
           Recaps &amp; approvals clear
-        </div>
+        </span>
         {activeRequestsMetaLink}
       </div>
     );
@@ -564,7 +563,7 @@ function DashboardInner() {
             {program === "field" ? null : (
               <div
                 id="ops-triage"
-                className="space-y-4 lg:space-y-5"
+                className="space-y-3 lg:space-y-3.5"
                 style={{ scrollMarginTop: 84 }}
               >
                 {!isClient ? (

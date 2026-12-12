@@ -168,7 +168,8 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       expect(html).toContain("Purchase intent");
       expect(html).toContain("82%");
       expect(html).toContain("1,000 asked");
-      expect(html.match(/data-testid="fused-kpi-info-trigger"/g)?.length).toBe(5);
+      expect(html.match(/data-testid="fused-kpi-explainer-slot"/g)?.length).toBe(5);
+      expect(html.match(/data-testid="fused-kpi-info-trigger"/g)?.length).toBe(2);
     });
   });
 

@@ -212,7 +212,7 @@ export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
     if ((!canEditTarget || dismissedPrompt) && !editing) return null;
     return (
       <section
-        className="spark-card px-4 py-3.5 sm:px-5"
+        className="spark-card px-4 py-2.5"
         aria-label="Program pacing target"
       >
         {!editing ? (

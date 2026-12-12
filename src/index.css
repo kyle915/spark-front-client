@@ -2809,12 +2809,28 @@ body { background: var(--spark-bg); }
   border-bottom: 1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.08));
 }
 
-/* Sticky Overview horizon bar — subtle frosted surface that stays calm over charts. */
+/* Sticky Overview horizon bar — full-bleed frosted sub-header with a quiet hairline divider. */
 .spark-sticky-horizon {
   background: var(--spark-bg);
   background: color-mix(in srgb, var(--spark-bg) 92%, transparent);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--spark-hairline, var(--spark-border));
+  border-radius: 0;
+  margin-inline: -1.25rem;
+  padding-inline: 1.25rem;
+}
+@media (min-width: 640px) {
+  .spark-sticky-horizon {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  .spark-sticky-horizon {
+    margin-inline: -2.25rem;
+    padding-inline: 2.25rem;
+  }
 }
 
 /* Desktop Studio Frame — #0A0B0D obsidian outer shell framing an inset 12px

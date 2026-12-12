@@ -199,8 +199,9 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
       expect(html30d).toContain('data-testid="stage-compare-prior-toggle"');
       expect(html30d).toContain('aria-pressed="true"');
       expect(html30d).toContain("vs prior");
-      // 5 KPI info triggers (one per tab)
-      expect(html30d.match(/data-testid="fused-kpi-info-trigger"/g)?.length).toBe(5);
+      // 5 KPI explainer slots (1 clean icon per tile: 3 KpiExplainTriggers + 2 info popovers)
+      expect(html30d.match(/data-testid="fused-kpi-explainer-slot"/g)?.length).toBe(5);
+      expect(html30d.match(/data-testid="fused-kpi-info-trigger"/g)?.length).toBe(2);
       // 3 KpiExplainTrigger buttons for Consumers sampled, Units sold, Events run
       expect(html30d).toContain('aria-label="How consumers sampled is counted"');
       expect(html30d).toContain('aria-label="How units sold is counted"');

@@ -347,7 +347,7 @@ describe("Wave 17 Track C — Admin Ops Live Freshness Bar & Above-the-Fold Dens
 
     // Tighter above-the-fold vertical stack gaps
     expect(dashSrc).toMatch(
-      /id="ops-triage"[\s\S]{0,120}className="space-y-4 lg:space-y-5"/,
+      /id="ops-triage"[\s\S]{0,120}className="space-y-3 lg:space-y-3\.5"/,
     );
     expect(dashSrc).toMatch(
       /id="live-clock"[\s\S]{0,120}className="spark-dash-rail space-y-4 lg:space-y-5"/,

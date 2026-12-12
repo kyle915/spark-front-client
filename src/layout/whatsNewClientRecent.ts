@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s56",
+    date: "December 12, 2026",
+    title: "High-Agency Studio Polish: Single-Row KPIs, Topbar Ask Spark, Driver Ledgers & Editorial Recap Cards",
+    items: [
+      "Program Performance KPIs now sit in one balanced single row across laptop screens with quiet hover-revealed explainers and single-line footnotes so your main trend chart stays visible right away, and fixed the duplicated word on the Purchase Intent sample basis label.",
+      "Ask Spark (⌘J) now docks neatly beside Jump (⌘K) in the top command bar instead of floating over bottom-right cards or actions.",
+      "Performance drivers now display as a clean aligned ledger with proportional change bars (without repeating your Executive Takeaway text), the sticky 30d / 90d / YTD horizon bar spans cleanly edge-to-edge with a hairline divider, and empty schedule/pacing states compress into a single tidy bar.",
+      "Recap cards now feature cleaner venue titles (stripping redundant leading dates), uncluttered photography without duplicate status overlays, crisp spacing on retailer and state labels, and non-overlapping Sampled / Sold / Conv metrics.",
+    ],
+  },
+  {
     id: "2026-12-12s55",
     date: "December 12, 2026",
     title: "Crisper Ask Spark Streaming Typography",

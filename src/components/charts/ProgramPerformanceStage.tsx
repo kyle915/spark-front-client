@@ -1114,7 +1114,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               }}
               title={
                 purchaseIntent.asked
-                  ? `Purchase intent: ${purchaseIntent.rate} (${purchaseIntent.asked} asked)${purchaseIntent.priorText ? ` · ${purchaseIntent.priorText}` : ""}`
+                  ? `Purchase intent: ${purchaseIntent.rate} (${/\basked\b/i.test(purchaseIntent.asked) ? purchaseIntent.asked.trim() : `${purchaseIntent.asked.trim()} asked`})${purchaseIntent.priorText ? ` · ${purchaseIntent.priorText}` : ""}`
                   : `Purchase intent: ${purchaseIntent.rate}`
               }
             >
@@ -1132,7 +1132,10 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   className="hidden sm:inline text-[11px]"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  · {purchaseIntent.asked} asked
+                  ·{" "}
+                  {/\basked\b/i.test(purchaseIntent.asked)
+                    ? purchaseIntent.asked.trim()
+                    : `${purchaseIntent.asked.trim()} asked`}
                 </span>
               ) : null}
             </div>

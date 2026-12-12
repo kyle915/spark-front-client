@@ -54,6 +54,11 @@ function stripBracketedInternalTags(input: string): string {
 }
 
 const LEADING_INTERNAL_PREFIX_RES: readonly RegExp[] = [
+  // Leading raw date prefixes (e.g. "12/10/2026 - ", "2026-12-10 — ", "Dec 10, 2026 · ")
+  // that truncate venue names right above the structured Event Date line.
+  /^\d{1,2}\/\d{1,2}\/\d{2,4}\s*[-–—|·:]\s+/i,
+  /^\d{4}-\d{2}-\d{2}\s*[-–—|·:]\s+/i,
+  /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:,\s*\d{4})?\s*[-–—|·:]\s+/i,
   // Walk-up / walk-in prefixes: WALKUP:, WALK-UP:, WALK-UP -, WALK-IN:
   /^(?:walk[\s-]?up|walk[\s-]?in)(?:\s*[:\-–—|·]\s*|\s+)/i,
   // Numbered ops/Ignite ID prefixes: IGN-412 - , IGHN-77 | , OP-1234 - , OPS-123:
@@ -113,7 +118,7 @@ function trimOrphanDelimiters(input: string): string {
 }
 
 const BARE_BOILERPLATE_TITLE_RE =
-  /^(?:(?:retail\s+sampling|event\s+activation|on[\s-]?premise|product\s+seeding|seeding|guer+illa(?:\s+sampling)?|event|field|custom|sampling|activation|demo|walk[\s-]?up|walk[\s-]?in|costco\s+roadshow|roadshow)\s+recap|retail\s+sampling|event\s+activation|on[\s-]?premise|product\s+seeding|recap|demo)$/i;
+  /^(?:(?:retail\s+sampling|event\s+activation|on[\s-]?premise|product\s+seeding|seeding|guer+illa(?:\s+sampling)?|event|field|custom|sampling|activation|demo|walk[\s-]?up|walk[\s-]?in|costco\s+roadshow|roadshow)\s+recap|retail\s+sampling|event\s+activation|on[\s-]?premise|product\s+seeding|recap|demo|\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})$/i;
 
 export function formatClientSafeRecapTitle(
   rawTitle: string | null | undefined,
@@ -132,9 +137,9 @@ export function formatClientSafeRecapTitle(
     const prev = current;
     current = stripBracketedInternalTags(current);
     current = trimOrphanDelimiters(current);
-    current = stripTrailingTemplateSuffix(current);
-    current = trimOrphanDelimiters(current);
     current = stripLeadingInternalPrefixes(current);
+    current = trimOrphanDelimiters(current);
+    current = stripTrailingTemplateSuffix(current);
     current = trimOrphanDelimiters(current);
     current = stripLeadingBrandPrefix(current, opts?.brandName);
     current = trimOrphanDelimiters(current);

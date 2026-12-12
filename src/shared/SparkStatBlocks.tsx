@@ -18,11 +18,13 @@ export function SparkStat({
   count?: number;
 }) {
   return (
-    <div className={`spark-stat spark-stat-${size}`}>
+    <div className={`spark-stat spark-stat-${size} min-w-0`}>
       <p className={`spark-stat-value${toneClass(tone)}`}>
         {typeof count === "number" ? <CountReel value={count} /> : value}
       </p>
-      <p className="spark-stat-label">{label}</p>
+      <p className="spark-stat-label truncate" title={label}>
+        {label}
+      </p>
     </div>
   );
 }

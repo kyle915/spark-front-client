@@ -34,6 +34,8 @@ import useSparkRole from "@/hooks/useSparkRole";
 import { shouldRedirectRootToClientDashboard } from "@/hooks/sparkRoleAccess";
 import { looksLikeRouteId, usePageCrumb } from "./pageCrumb";
 import { dispatchOpenJump } from "@/motion/opsMotion";
+import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
+import { SparkEmblem } from "@/components/ai/SparkEmblem";
 import { PublicFormPill } from "./PublicFormPill";
 import { publicFormCtaLabel } from "./publicFormCtaLabel";
 import { usePublicFormLink } from "@/hooks/usePublicFormLink";
@@ -155,7 +157,7 @@ const ROLE_TAB_OPTIONS = [
 ] as const;
 
 export const SparkTopbar: React.FC = () => {
-  const { user, tenantMeta, tenantSlug } = useAuthStore();
+  const { user, tenantId, tenantMeta, tenantSlug } = useAuthStore();
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -221,6 +223,13 @@ export const SparkTopbar: React.FC = () => {
 
   const openJump = (el: HTMLElement) => {
     dispatchOpenJump(el);
+  };
+
+  const warmAskSpark = () => {
+    void (isClient
+      ? import("@/components/ai/BrandChatPanel")
+      : import("@/components/ai/AskAiModal")
+    ).catch(() => {});
   };
 
   return (
@@ -355,6 +364,41 @@ export const SparkTopbar: React.FC = () => {
             ⌘K
           </span>
         </button>
+
+        {Boolean(tenantId) || !isClient ? (
+          <button
+            type="button"
+            data-testid="ask-spark-launcher"
+            onMouseEnter={warmAskSpark}
+            onFocus={warmAskSpark}
+            onClick={() =>
+              dispatchOpenAskSpark({
+                tenantId: tenantId ? String(tenantId) : undefined,
+              })
+            }
+            className="spark-focus-ring hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition hover:opacity-90 active:scale-[0.985]"
+            style={{
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-border)",
+              background: "var(--spark-surface)",
+            }}
+            aria-label="Open Ask Spark (⌘J)"
+            title="Ask Spark about your program (⌘J)"
+          >
+            <SparkEmblem size={13} />
+            <span className="leading-none">Ask Spark</span>
+            <span
+              className="hidden lg:inline ml-1 mono-code text-[10px] px-1.5 py-0.5 rounded-[5px]"
+              style={{
+                background: "var(--spark-surface-2)",
+                color: "var(--spark-text-meta)",
+                border: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              ⌘J
+            </span>
+          </button>
+        ) : null}
 
         {canToggleRole ? (
           <div className="hidden xl:block">

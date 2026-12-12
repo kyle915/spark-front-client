@@ -129,9 +129,19 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
       {!loaded && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse"
-          style={{ background: groundBg }}
-        />
+          className="absolute inset-0 flex items-center justify-center animate-pulse"
+          style={{
+            background:
+              "linear-gradient(120deg, var(--spark-surface-2, rgba(20,22,15,0.05)) 25%, rgba(var(--spark-ink-rgb, 20,22,15), 0.08) 50%, var(--spark-surface-2, rgba(20,22,15,0.05)) 75%)",
+          }}
+        >
+          <span
+            className="text-[11px] font-medium"
+            style={{ color: metaColor, opacity: 0.7 }}
+          >
+            Loading photo…
+          </span>
+        </div>
       )}
       {src ? (
         <img

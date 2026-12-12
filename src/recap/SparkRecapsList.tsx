@@ -386,11 +386,27 @@ type LegacyRecapNode =
 type CustomRecapNode =
   CustomRecapsListQueryType["response"]["customRecaps"]["edges"][number]["node"];
 
+const NON_IMAGE_ATTACHMENT_EXT_RE = /\.(?:pdf|csv|xlsx|xls|doc|docx|zip|txt)$/i;
+
+/**
+ * Returns true when a recap attachment URL points to a renderable image rather
+ * than a PDF/spreadsheet/document attachment so card hero slots never mount
+ * broken or blank gray image frames.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function isRenderablePhotoUrl(url: string | null | undefined): boolean {
+  const clean = (url ?? "").trim();
+  if (!clean) return false;
+  const pathOnly = clean.split(/[?#]/, 1)[0] ?? "";
+  return !NON_IMAGE_ATTACHMENT_EXT_RE.test(pathOnly);
+}
+
 const mapLegacyRecap = (n: LegacyRecapNode): Recap => {
   const retailerName = n.eventRetailer || "—";
   const stateCode = toStateCode(n.eventState);
-  const hero = n.heroFile?.file
-    ? thumbUrl(recapFileUrl(n.heroFile.file), 400)
+  const rawHero = n.heroFile?.file ? recapFileUrl(n.heroFile.file) : null;
+  const hero = isRenderablePhotoUrl(rawHero)
+    ? thumbUrl(rawHero, 400) || rawHero
     : null;
   const fileCount = n.recapFilesCount ?? 0;
   const photoCount = n.recapPhotosCount ?? n.recapFilesCount ?? 0;
@@ -472,7 +488,9 @@ const mapCustomRecap = (n: CustomRecapNode): Recap => {
     n.approvedBy,
     n.approvedAt ?? null,
   ),
-  heroImage: thumbUrl(n.heroImageUrl, 400) || n.heroImageUrl || null,
+  heroImage: isRenderablePhotoUrl(n.heroImageUrl)
+    ? thumbUrl(n.heroImageUrl, 400) || n.heroImageUrl || null
+    : null,
   fileCount: n.customRecapFilesCount ?? 0,
   photoCount: n.customRecapPhotosCount ?? n.customRecapFilesCount ?? 0,
   engagements: n.totalEngagements ?? n.consumersSampled ?? null,
@@ -709,12 +727,14 @@ export const RecapCard: React.FC<{
           imgStyle={{ border: "1px solid rgba(23, 24, 21, 0.08)" }}
         />
       ) : (
-        <div className="absolute inset-0 grid place-items-center">
+        <div className="absolute inset-0 grid place-items-center px-3 text-center">
           <span
             className="text-xs font-medium"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            No photo
+            {visiblePhotoCount > 0
+              ? `${visiblePhotoCount} photo${visiblePhotoCount === 1 ? "" : "s"} in recap`
+              : "No photos"}
           </span>
         </div>
       )}
@@ -746,37 +766,39 @@ export const RecapCard: React.FC<{
           {photoCountLabel}
         </span>
       ) : null}
-      <span
-        className={`absolute top-2 right-2 chip ${
-          status.tone === "attention" ? "chip-orange" : ""
-        }`}
-        style={
-          status.tone === "neutral"
-            ? {
-                background: "rgba(var(--spark-ink-rgb),0.06)",
-                border: "1px solid rgba(var(--spark-ink-rgb),0.18)",
-                color: "var(--spark-text-secondary)",
-              }
-            : status.tone === "done"
+      {!(isClient && status.tone === "done") ? (
+        <span
+          className={`absolute top-2 right-2 chip ${
+            status.tone === "attention" ? "chip-orange" : ""
+          }`}
+          style={
+            status.tone === "neutral"
               ? {
-                  // Reminted chip-lime is off-white outline — unreadable as
-                  // "approved" on busy hero photos. Match the green used by
-                  // the "Approved by …" meta line under the card title.
-                  background: "rgba(var(--spark-ok-rgb),0.92)",
-                  border: "1px solid rgba(var(--spark-ok-rgb),1)",
-                  color: "var(--spark-on-accent)",
+                  background: "rgba(var(--spark-ink-rgb),0.06)",
+                  border: "1px solid rgba(var(--spark-ink-rgb),0.18)",
+                  color: "var(--spark-text-secondary)",
                 }
-              : {
-                  // Sits on a photo: needs its own solid ground to be
-                  // readable in either appearance.
-                  background: "var(--spark-surface)",
-                  border: "1px solid var(--spark-orange)",
-                  color: "var(--spark-orange)",
-                }
-        }
-      >
-        <StatusMorph value={statusText} />
-      </span>
+              : status.tone === "done"
+                ? {
+                    // Reminted chip-lime is off-white outline — unreadable as
+                    // "approved" on busy hero photos. Match the green used by
+                    // the "Approved by …" meta line under the card title.
+                    background: "rgba(var(--spark-ok-rgb),0.92)",
+                    border: "1px solid rgba(var(--spark-ok-rgb),1)",
+                    color: "var(--spark-on-accent)",
+                  }
+                : {
+                    // Sits on a photo: needs its own solid ground to be
+                    // readable in either appearance.
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-orange)",
+                    color: "var(--spark-orange)",
+                  }
+          }
+        >
+          <StatusMorph value={statusText} />
+        </span>
+      ) : null}
     </div>
 
     <div className="p-3.5">
@@ -830,7 +852,7 @@ export const RecapCard: React.FC<{
         </div>
       ) : null}
       <div
-        className="text-[11px] mt-1 flex items-center min-w-0"
+        className="text-[11px] mt-1 flex items-center gap-1 min-w-0"
         style={{
           color: "var(--spark-text-meta)",
         }}
@@ -878,15 +900,17 @@ export const RecapCard: React.FC<{
           </span>
         ) : null}
       </div>
-      <p
-        className="text-[11px] mt-0.5 tab-num truncate"
-        style={{
-          color: recap.approvalMeta ? "var(--spark-ok-ink)" : "var(--spark-text-meta)",
-        }}
-        title={recap.approvalMeta ?? completeness}
-      >
-        {recap.approvalMeta ? recap.approvalMeta : completeness}
-      </p>
+      {!isClient || !approved ? (
+        <p
+          className="text-[11px] mt-0.5 tab-num truncate"
+          style={{
+            color: recap.approvalMeta ? "var(--spark-ok-ink)" : "var(--spark-text-meta)",
+          }}
+          title={recap.approvalMeta ?? completeness}
+        >
+          {recap.approvalMeta ? recap.approvalMeta : completeness}
+        </p>
+      ) : null}
       {emptyShell ? (
         <p
           className="text-[12px] mt-1"
@@ -915,7 +939,11 @@ export const RecapCard: React.FC<{
                   ? recap.engagements.toLocaleString()
                   : "—"
               }
-              label="Engagements"
+              label={
+                recap.consumersSampled != null && !recap.isDryDemo
+                  ? "Sampled"
+                  : "Reached"
+              }
             />
             <SparkStat
               value={

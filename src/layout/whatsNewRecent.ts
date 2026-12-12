@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s56o",
+    date: "December 12, 2026",
+    title: "Wave 18 High-Agency Studio Polish: Single-Row 5-Up KPI Strip, Topbar Ask Spark Dock, Driver Ledger, Tighter Admin Ops Chrome & Editorial Client Recap Cards",
+    staffOnly: true,
+    items: [
+      "Recap Card & Copy Fixes (`SparkRecapsList.tsx`, `SparkStatBlocks.tsx`, `clientRecapTitle.ts`, `ClientProgramSnapshot.tsx`, `ProgramPerformanceStage.tsx`): fixed the `EngagementsSold` 3-column label crash by switching to `Sampled`/`Reached` with `min-w-0 truncate`, fixed `Tom Thumb 1780 · TX` spacing via flex `gap-1`, guarded non-image attachments (`.pdf`/`.xlsx`) out of hero `<img>` frames with shimmer loading cues, stripped leading date prefixes from client recap titles, hid redundant `Approved` photo overlays and internal `Approved by` audit lines in Client View (kept intact in Admin Ops), and fixed duplicated `asked asked` text on Purchase Intent labels via `formatAskedBasis`.",
+      "Studio Chrome & Data Density (`fusedKpiTabs.ts`, `FusedKpiHeaderBand.tsx`, `SparkTopbar.tsx`, `AskSparkHost.tsx`, `ExecutiveInsightsStrip.tsx`, `SparkInsights.tsx`, `DashboardEvent.tsx`, `SparkClientDashboard.tsx`, `ProgramPacingBar.tsx`, `index.css`): promoted 5-up KPI bands to `lg:grid-cols-5` with a single quiet hover-revealed explainer icon and single-line footnotes, docked `Ask Spark ⌘J` (`data-testid=\"ask-spark-launcher\"`) beside `Jump ⌘K` in `SparkTopbar` and removed the floating bottom-right FAB overlay, replaced the salmon `What changed` pill cloud with an aligned 2-column driver ledger with proportional bars, added `omitTakeawayText` on embedded Client Home `InsightsBody`, flattened the Admin `Recaps & approvals clear` row into a slim inline strip, upgraded `.spark-sticky-horizon` to a full-bleed hairline divider bar, and compressed zero-event `WeekAheadPanel` & zero-target `ProgramPacingBar` states.",
+    ],
+  },
+  {
     id: "2026-12-12s55o",
     date: "December 12, 2026",
     title: "Cost-Optimized GPT-6.2 Sol Frontier Default & Ask Spark UTF-8 SSE Fix",
@@ -639,6 +649,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-12s56o",
+  "2026-12-12s56",
   "2026-12-12s55o",
   "2026-12-12s55",
   "2026-12-12s54o",

@@ -271,6 +271,45 @@ const WeekAheadPanel: React.FC<{
   const hasTopRetailers = topRetailers.length > 0;
   const maxRetailerCount = Math.max(1, ...topRetailers.map((r) => r.count));
 
+  if (totalThisWeek === 0 && !hasTopRetailers) {
+    return (
+      <div
+        data-testid="week-ahead-empty-bar"
+        className="spark-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+      >
+        <p className="spark-kpi-label m-0">
+          Coming up in the next {horizonDays} days · 0 events
+        </p>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate("/requests/create")}
+            className="text-xs font-semibold px-2.5 py-1 rounded-[8px] transition cursor-pointer hover:opacity-90"
+            style={{
+              background: "var(--spark-surface-2)",
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            Request activation
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(`/requests/list?when=${trackerWhen}`)}
+            className="text-xs font-medium px-2.5 py-1 rounded-[8px] transition cursor-pointer hover:opacity-80"
+            style={{
+              color: "var(--spark-text-secondary)",
+              border: "1px solid var(--spark-hairline, var(--spark-border))",
+              background: "transparent",
+            }}
+          >
+            Open tracker
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={
@@ -712,7 +751,7 @@ const ClientInner: React.FC = () => {
 
       {/* Tab content */}
       {activeTab === "overview" && (<>
-        <div className="sticky top-0 z-20 spark-sticky-horizon -mx-2 px-2 py-2 rounded-xl flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
+        <div className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
           <div
             className="flex flex-wrap items-center gap-2.5"
             role="region"
@@ -993,6 +1032,7 @@ const ClientInner: React.FC = () => {
                     embedded
                     omitNarration
                     omitStage
+                    omitTakeawayText
                     initialRange={horizon}
                   />
                 </Suspense>

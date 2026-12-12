@@ -19,12 +19,15 @@ describe("Floating bottom-right Ask Spark pop-up (Client & Admin)", () => {
     expect(routeContextLabel("/unknown-route")).toBe("Spark");
   });
 
-  it("mounts a persistent bottom-right launcher + floating pop-up for both Client and Admin", () => {
+  it("mounts a docked topbar launcher + floating pop-up for both Client and Admin without bottom-right FAB occlusion", () => {
+    const topbarSrc = readFileSync(resolve(__dirname, "../../layout/SparkTopbar.tsx"), "utf8");
+    expect(topbarSrc).toContain('data-testid="ask-spark-launcher"');
+    expect(topbarSrc).toContain("dispatchOpenAskSpark");
+    expect(topbarSrc).toContain("⌘J");
+
     const hostSrc = readFileSync(resolve(__dirname, "./AskSparkHost.tsx"), "utf8");
-    expect(hostSrc).toContain("ask-spark-launcher");
+    expect(hostSrc).not.toContain("fixed right-6");
     expect(hostSrc).toContain('e.key.toLowerCase() === "j"');
-    expect(hostSrc).toContain("fixed right-6");
-    expect(hostSrc).toContain("bottom-20"); // lifts cleanly above /chat composer
     expect(hostSrc).toContain("BrandChatPanel");
     expect(hostSrc).toContain("AskAiModal");
     expect(hostSrc).toContain("useStoreSheetStore");

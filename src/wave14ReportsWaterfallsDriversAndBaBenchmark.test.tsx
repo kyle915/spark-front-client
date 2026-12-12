@@ -805,10 +805,10 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
       );
       expect(chips).toHaveLength(4);
       expect(chips.map((c) => c.textContent)).toEqual([
-        "Kroger +2.6 pts",
-        "TX +184 sampled",
-        "Peach 12oz +1.4 pts",
-        "Target -1.8 pts",
+        "Retailer Kroger +2.6 pts",
+        "State TX +184 sampled",
+        "Product Peach 12oz +1.4 pts",
+        "Retailer Target -1.8 pts",
       ]);
 
       // Positive vs negative semantic colors

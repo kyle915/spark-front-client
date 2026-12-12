@@ -628,6 +628,7 @@ export function InsightsBody({
   embedded = false,
   omitNarration = false,
   omitStage = false,
+  omitTakeawayText = false,
   initialRange,
 }: {
   embedded?: boolean;
@@ -635,6 +636,8 @@ export function InsightsBody({
   omitNarration?: boolean;
   /** Client home Overview renders the top range bar and ProgramPerformanceStage itself. */
   omitStage?: boolean;
+  /** Client home Overview already displays WhatChangedLine inside Executive takeaway. */
+  omitTakeawayText?: boolean;
   /** Preserves the parent dashboard's selected reporting period (30d / 90d / ytd). */
   initialRange?: SharedInsightsHorizon;
 }) {
@@ -958,12 +961,14 @@ export function InsightsBody({
             </div>
           </div>
 
-          <WhatChangedLine
-            tenantId={tenantId}
-            startDate={startDate}
-            endDate={endDate}
-            className="m-0"
-          />
+          {!omitTakeawayText ? (
+            <WhatChangedLine
+              tenantId={tenantId}
+              startDate={startDate}
+              endDate={endDate}
+              className="m-0"
+            />
+          ) : null}
           <ErrorBoundary fallback={null}>
             <Suspense fallback={null}>
               <MergedDriverChips

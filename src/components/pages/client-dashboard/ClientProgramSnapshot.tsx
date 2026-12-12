@@ -39,6 +39,17 @@ const EMPTY_DASHBOARD_METRICS = {
   purchaseIntentBase: 0,
 };
 
+/**
+ * Formats a purchase-intent denominator label without duplicating "asked" when
+ * `ofAsked()` already returned `"of 835 asked"`.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function formatAskedBasis(asked: string | null | undefined): string {
+  const clean = (asked ?? "").trim();
+  if (!clean) return "";
+  return /\basked\b/i.test(clean) ? clean : `${clean} asked`;
+}
+
 export interface ClientPurchaseIntentSummary {
   horizon: ClientSnapshotHorizon;
   rate: string;
@@ -396,7 +407,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       key: "intent",
       label: "Purchase intent",
       value: intent ? intent.rate : "—",
-      sub: intent?.asked ? `${intent.asked} asked` : "said they'd buy",
+      sub: intent?.asked ? formatAskedBasis(intent.asked) : "said they'd buy",
       delta: intentDelta,
       priorFigure:
         hasPriorActivity && priorIntentPct != null
@@ -536,7 +547,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
                 className="text-xs tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                {intent.asked ? `${intent.asked} asked` : "said they'd buy"}
+                {intent.asked ? formatAskedBasis(intent.asked) : "said they'd buy"}
                 {hasPriorActivity && priorIntentPct != null
                   ? ` · ${formatPriorRate(priorIntentPct)} ${priorLabel}`
                   : ""}

@@ -161,14 +161,21 @@ export type WhatChangedPayload = {
   readonly drivers: ReadonlyArray<ChangeDriverItem>;
 };
 
-function formatDriverChipLabel(driver: ChangeDriverItem): string {
+function formatDriverDelta(driver: ChangeDriverItem): string {
   if (driver.metric === "conversion") {
     const sign = driver.delta > 0 ? "+" : "";
-    return `${driver.label} ${sign}${driver.delta.toFixed(1)} pts`;
+    return `${sign}${driver.delta.toFixed(1)} pts`;
   }
   const rounded = Math.round(driver.delta);
   const sign = rounded > 0 ? "+" : "";
-  return `${driver.label} ${sign}${rounded.toLocaleString("en-US")} sampled`;
+  return `${sign}${rounded.toLocaleString("en-US")} sampled`;
+}
+
+function driverDimensionTag(dimension: string): string {
+  if (dimension === "state") return "State";
+  if (dimension === "chain") return "Retailer";
+  if (dimension === "sku") return "Product";
+  return dimension;
 }
 
 function driverChipTooltip(driver: ChangeDriverItem): string {
@@ -198,11 +205,61 @@ function skuDriverHref(key: string): string {
   return `/reports/sku-scorecard?sku=${encodeURIComponent(key)}`;
 }
 
+const DriverLedgerRowContent: React.FC<{
+  driver: ChangeDriverItem;
+  isDown: boolean;
+  barPct: number;
+}> = ({ driver, isDown, barPct }) => (
+  <>
+    <span className="flex items-center gap-2 min-w-0">
+      <span
+        className="text-[11px] font-medium uppercase tracking-wider shrink-0"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        {driverDimensionTag(driver.dimension)}
+      </span>
+      {" "}
+      <span
+        className="text-xs font-medium truncate min-w-0"
+        style={{ color: "var(--spark-text)" }}
+      >
+        {driver.label}
+      </span>
+    </span>
+    {" "}
+    <span className="flex items-center gap-2.5 shrink-0 tab-num">
+      <span
+        aria-hidden="true"
+        className="hidden sm:inline-block w-12 h-1.5 rounded-full overflow-hidden shrink-0"
+        style={{ background: "var(--spark-surface-2)" }}
+      >
+        <span
+          className="block h-full rounded-full"
+          style={{
+            width: `${barPct}%`,
+            background: isDown ? "var(--spark-orange)" : "var(--spark-ok-ink)",
+            opacity: 0.78,
+          }}
+        />
+      </span>
+      <span
+        className="text-xs font-semibold whitespace-nowrap"
+        style={{
+          color: isDown ? "var(--spark-orange)" : "var(--spark-ok-ink)",
+        }}
+      >
+        {formatDriverDelta(driver)}
+      </span>
+    </span>
+  </>
+);
+
 const RouterDriverChipButton: React.FC<{
   driver: ChangeDriverItem;
+  barPct: number;
   onCrossFilterChain?: (chain: string) => void;
   onCrossFilterState?: (state: string) => void;
-}> = ({ driver, onCrossFilterChain, onCrossFilterState }) => {
+}> = ({ driver, barPct, onCrossFilterChain, onCrossFilterState }) => {
   const navigate = useNavigate();
   const isDown = driver.direction === "down" || driver.delta < 0;
   const handleClick = () => {
@@ -222,31 +279,24 @@ const RouterDriverChipButton: React.FC<{
       data-driver-key={driver.key}
       onClick={handleClick}
       title={driverChipTooltip(driver)}
-      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold tab-num cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
-      style={
-        isDown
-          ? {
-              background: "rgba(var(--spark-orange-rgb, 239, 90, 42), 0.10)",
-              color: "var(--spark-orange)",
-              border: "1px solid rgba(var(--spark-orange-rgb, 239, 90, 42), 0.28)",
-            }
-          : {
-              background: "var(--spark-ok-bg)",
-              color: "var(--spark-ok-ink)",
-              border: "1px solid var(--spark-ok-border)",
-            }
-      }
+      className="w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[8px] text-left cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
+      style={{
+        background: "transparent",
+        color: isDown ? "var(--spark-orange)" : "var(--spark-ok-ink)",
+        border: "1px solid var(--spark-hairline, var(--spark-border))",
+      }}
     >
-      <span>{formatDriverChipLabel(driver)}</span>
+      <DriverLedgerRowContent driver={driver} isDown={isDown} barPct={barPct} />
     </button>
   );
 };
 
 const StaticDriverChipButton: React.FC<{
   driver: ChangeDriverItem;
+  barPct: number;
   onCrossFilterChain?: (chain: string) => void;
   onCrossFilterState?: (state: string) => void;
-}> = ({ driver, onCrossFilterChain, onCrossFilterState }) => {
+}> = ({ driver, barPct, onCrossFilterChain, onCrossFilterState }) => {
   const isDown = driver.direction === "down" || driver.delta < 0;
   const handleClick = () => {
     if (driver.dimension === "chain") {
@@ -265,22 +315,14 @@ const StaticDriverChipButton: React.FC<{
       data-driver-key={driver.key}
       onClick={handleClick}
       title={driverChipTooltip(driver)}
-      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold tab-num cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
-      style={
-        isDown
-          ? {
-              background: "rgba(var(--spark-orange-rgb, 239, 90, 42), 0.10)",
-              color: "var(--spark-orange)",
-              border: "1px solid rgba(var(--spark-orange-rgb, 239, 90, 42), 0.28)",
-            }
-          : {
-              background: "var(--spark-ok-bg)",
-              color: "var(--spark-ok-ink)",
-              border: "1px solid var(--spark-ok-border)",
-            }
-      }
+      className="w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[8px] text-left cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
+      style={{
+        background: "transparent",
+        color: isDown ? "var(--spark-orange)" : "var(--spark-ok-ink)",
+        border: "1px solid var(--spark-hairline, var(--spark-border))",
+      }}
     >
-      <span>{formatDriverChipLabel(driver)}</span>
+      <DriverLedgerRowContent driver={driver} isDown={isDown} barPct={barPct} />
     </button>
   );
 };
@@ -381,29 +423,44 @@ export const WhatChangedDriversCard: React.FC<{
         </p>
       ) : null}
       {drivers.length > 0 ? (
-        <div
-          className="flex items-center gap-2 flex-wrap mt-2.5 print:hidden"
-          role="group"
-          aria-label="What changed drivers"
-        >
-          {drivers.map((driver) =>
-            inRouter ? (
-              <RouterDriverChipButton
-                key={`${driver.dimension}|${driver.key}|${driver.metric}`}
-                driver={driver}
-                onCrossFilterChain={onCrossFilterChain}
-                onCrossFilterState={onCrossFilterState}
-              />
-            ) : (
-              <StaticDriverChipButton
-                key={`${driver.dimension}|${driver.key}|${driver.metric}`}
-                driver={driver}
-                onCrossFilterChain={onCrossFilterChain}
-                onCrossFilterState={onCrossFilterState}
-              />
-            ),
-          )}
-        </div>
+        (() => {
+          const maxAbsDelta = Math.max(
+            1,
+            ...drivers.map((d) => Math.abs(d.delta || 0)),
+          );
+          return (
+            <div
+              data-testid="what-changed-driver-ledger"
+              className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1.5 mt-2.5 print:hidden"
+              role="group"
+              aria-label="What changed drivers"
+            >
+              {drivers.map((driver) => {
+                const barPct = Math.max(
+                  10,
+                  Math.round((Math.abs(driver.delta || 0) / maxAbsDelta) * 100),
+                );
+                return inRouter ? (
+                  <RouterDriverChipButton
+                    key={`${driver.dimension}|${driver.key}|${driver.metric}`}
+                    driver={driver}
+                    barPct={barPct}
+                    onCrossFilterChain={onCrossFilterChain}
+                    onCrossFilterState={onCrossFilterState}
+                  />
+                ) : (
+                  <StaticDriverChipButton
+                    key={`${driver.dimension}|${driver.key}|${driver.metric}`}
+                    driver={driver}
+                    barPct={barPct}
+                    onCrossFilterChain={onCrossFilterChain}
+                    onCrossFilterState={onCrossFilterState}
+                  />
+                );
+              })}
+            </div>
+          );
+        })()
       ) : null}
     </>
   );
