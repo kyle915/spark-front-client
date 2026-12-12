@@ -12,6 +12,15 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s53o",
+    date: "December 12, 2026",
+    title: "OpenAI GPT-6.3 Astra Primary Default with Claude Hot Failover",
+    staffOnly: true,
+    items: [
+      "Set `AI_PROSE_PROVIDER` and `AI_ASK_SPARK_PROVIDER` defaults to `openai` so OpenAI (`gpt-6.3-astra` for Ask Spark, executive summaries, and Sales Assist; `gpt-6.1-terra` for fast extraction, OCR, and tagging) remains primary across Spark even after `ANTHROPIC_API_KEY` is added, with Claude (`claude-sonnet-5-5` / `claude-haiku-5-5`) serving as automatic hot failover (and still opt-in per lane via env var).",
+    ],
+  },
+  {
     id: "2026-12-11s51o",
     date: "December 11, 2026",
     title: "Live OpenAI & Claude Connectivity Diagnostic Button in Admin Settings",
@@ -610,6 +619,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-12s53o",
   "2026-12-11s52",
   "2026-12-11s51o",
   "2026-12-11s50o",
