@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Activity, RefreshCw } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, RefreshCw, Zap } from "lucide-react";
 import {
   fetchAdminAiTelemetry,
+  runAdminAiDiagnostic,
+  type AdminAiDiagnosticResult,
   type AdminAiTelemetrySnapshot,
   type AiTelemetryWindowHours,
 } from "./adminAiTelemetryClient";
@@ -36,6 +38,9 @@ const AdminAiSpendCard: React.FC = () => {
   const [data, setData] = useState<AdminAiTelemetrySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pinging, setPinging] = useState(false);
+  const [pingError, setPingError] = useState<string | null>(null);
+  const [diagnostic, setDiagnostic] = useState<AdminAiDiagnosticResult | null>(null);
 
   const load = useCallback(async (targetHours: AiTelemetryWindowHours) => {
     setLoading(true);
@@ -52,6 +57,22 @@ const AdminAiSpendCard: React.FC = () => {
 
   useEffect(() => {
     void load(hours);
+  }, [hours, load]);
+
+  const handleRunDiagnostic = useCallback(async () => {
+    setPinging(true);
+    setPingError(null);
+    try {
+      const res = await runAdminAiDiagnostic();
+      setDiagnostic(res);
+      void load(hours);
+    } catch (err) {
+      setPingError(
+        err instanceof Error ? err.message : "Could not run live AI test.",
+      );
+    } finally {
+      setPinging(false);
+    }
   }, [hours, load]);
 
   const windowSpend = data ? (data.windowSpendUsd ?? data.dailySpendUsd) : 0;
@@ -119,6 +140,21 @@ const AdminAiSpendCard: React.FC = () => {
           </div>
           <button
             type="button"
+            data-testid="admin-ai-live-ping-btn"
+            onClick={() => void handleRunDiagnostic()}
+            disabled={pinging}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+            style={{
+              border: "1px solid var(--spark-border)",
+              background: "var(--spark-surface)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <Zap size={13} strokeWidth={1.75} />
+            {pinging ? "Testing…" : "Test live AI"}
+          </button>
+          <button
+            type="button"
             onClick={() => void load(hours)}
             disabled={loading}
             aria-label="Refresh AI spend"
@@ -155,6 +191,118 @@ const AdminAiSpendCard: React.FC = () => {
           }}
         >
           {error}
+        </div>
+      ) : null}
+
+      {pingError ? (
+        <div
+          className="rounded-lg px-3 py-2 text-xs"
+          style={{
+            background: "rgba(255,95,46,0.08)",
+            border: "1px solid rgba(255,95,46,0.28)",
+            color: "var(--spark-orange)",
+          }}
+        >
+          {pingError}
+        </div>
+      ) : null}
+
+      {diagnostic ? (
+        <div
+          data-testid="admin-ai-live-ping-results"
+          className="rounded-lg p-3 space-y-2"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              {diagnostic.allConfiguredHealthy ? (
+                <CheckCircle2 size={14} style={{ color: "var(--spark-ok-ink)" }} />
+              ) : (
+                <AlertTriangle size={14} style={{ color: "var(--spark-orange)" }} />
+              )}
+              <span>
+                Live AI Connectivity Check —{" "}
+                {diagnostic.allConfiguredHealthy
+                  ? "All configured models reachable"
+                  : "Issue detected on a configured provider"}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDiagnostic(null)}
+              className="text-[11px] cursor-pointer"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Dismiss
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {diagnostic.probes.map((p) => {
+              const title =
+                p.tier === "frontier_reasoning"
+                  ? "OpenAI Frontier"
+                  : p.tier === "fast_extraction"
+                    ? "OpenAI Fast"
+                    : "Anthropic Claude";
+              const badgeClass =
+                p.status === "ok"
+                  ? "chip-ok"
+                  : p.status === "fallback" || p.status === "error"
+                    ? "chip-orange"
+                    : "chip-muted";
+              return (
+                <div
+                  key={`${p.provider}-${p.tier}`}
+                  className="rounded-lg p-2.5 space-y-1 text-xs"
+                  style={{
+                    background: "rgba(var(--spark-ink-rgb),0.02)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-semibold">{title}</span>
+                    <span className={`chip chip-sm ${badgeClass}`}>
+                      {p.status === "ok"
+                        ? "Live"
+                        : p.status === "fallback"
+                          ? "Fallback"
+                          : p.status === "standby"
+                            ? "Standby"
+                            : p.status === "unconfigured"
+                              ? "Unset"
+                              : "Error"}
+                    </span>
+                  </div>
+                  <div
+                    className="mono text-[11px]"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {p.resolvedModel || p.requestedModel}
+                    {p.latencyMs > 0 ? ` · ${p.latencyMs}ms` : ""}
+                  </div>
+                  {p.keyHint ? (
+                    <div
+                      className="mono text-[11px]"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Key: {p.keyHint}
+                    </div>
+                  ) : null}
+                  {p.error ? (
+                    <div
+                      className="text-[11px]"
+                      style={{ color: "var(--spark-orange)" }}
+                    >
+                      {p.error}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 

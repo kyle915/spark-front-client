@@ -106,3 +106,53 @@ export async function fetchAdminAiTelemetry(
   }
   return body.telemetry;
 }
+
+export interface AdminAiDiagnosticProbe {
+  provider: "openai" | "anthropic" | string;
+  tier: string;
+  configured: boolean;
+  ok: boolean;
+  status: "ok" | "fallback" | "standby" | "unconfigured" | "error" | string;
+  requestedModel: string;
+  resolvedModel: string | null;
+  latencyMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  keyHint: string;
+  error: string | null;
+}
+
+export interface AdminAiDiagnosticResult {
+  probes: AdminAiDiagnosticProbe[];
+  providers?: AdminAiProvidersMeta;
+  allConfiguredHealthy: boolean;
+}
+
+export async function runAdminAiDiagnostic(): Promise<AdminAiDiagnosticResult> {
+  const url = `${apiOrigin()}/api/admin/ai-telemetry/ping`;
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      ...authHeader(),
+    },
+  });
+  if (!resp.ok) {
+    let msg = `Live AI test failed (${resp.status})`;
+    try {
+      const data = (await resp.json()) as { message?: string; error?: string };
+      if (data?.message) msg = data.message;
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg);
+  }
+  const body = (await resp.json()) as {
+    ok?: boolean;
+    diagnostic?: AdminAiDiagnosticResult;
+  };
+  if (!body?.diagnostic) {
+    throw new Error("Malformed AI diagnostic response.");
+  }
+  return body.diagnostic;
+}

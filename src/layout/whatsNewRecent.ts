@@ -12,6 +12,15 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s51o",
+    date: "December 11, 2026",
+    title: "Live OpenAI & Claude Connectivity Diagnostic Button in Admin Settings",
+    staffOnly: true,
+    items: [
+      "Added an Ignite-admin-only `POST /api/admin/ai-telemetry/ping` diagnostic endpoint (`utils/ai_telemetry_views.py`) and a 1-click \"Test live AI\" button inside Settings' AI Usage & Spend Breakdown card (`AdminAiSpendCard.tsx`) that runs parallel 1-token smoke tests against OpenAI Frontier (`gpt-6.3-astra`), OpenAI Fast (`gpt-6.1-terra`), and Anthropic Claude (`claude-sonnet-5-5`), reporting resolved models, latency, masked key fingerprint, fallback status, and exact error reasons.",
+    ],
+  },
+  {
     id: "2026-12-11s50o",
     date: "December 11, 2026",
     title: "Upgraded Spark Reasoning Tier to GPT-6.3 Astra (`gpt-6.3-astra`) with Automatic 6.2 Sol Fallback",
@@ -601,6 +610,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s51o",
   "2026-12-11s50o",
   "2026-12-11s49o",
   "2026-12-11s48o",
