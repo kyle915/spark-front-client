@@ -142,6 +142,7 @@ import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { LikeBurst } from "@/motion/LikeBurst";
 import { tenantLogoCandidates } from "@/layout/tenantLogo";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import { formatClientSafeRecapTitle } from "@/recap/clientRecapTitle";
 import { photoAlbumPublicUrl } from "@/utils/publicHosts";
 import {
   copyOrDownloadBrandedCard,
@@ -811,14 +812,24 @@ const SparkRecapInner: React.FC<{
   );
   const crumbTitle = useMemo(() => {
     if (!recap) return null;
-    const venue =
+    const rawVenue =
       recap.name ||
       recap.event?.request?.retailer?.name ||
       recap.event?.address ||
       "Recap";
+    const venue = isClient
+      ? formatClientSafeRecapTitle(rawVenue, {
+          brandName:
+            recap.event?.tenant?.name ||
+            tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
+            null,
+          retailerName: recap.event?.request?.retailer?.name ?? null,
+          locationLabel: recap.event?.address ?? null,
+        }) || rawVenue
+      : rawVenue;
     const date = fmtDate(recap.event?.date ?? recap.createdAt);
     return date && date !== "—" ? `${venue} · ${date}` : venue;
-  }, [recap]);
+  }, [recap, isClient, authTenantMeta?.requestUrlName, authTenantSlug]);
   useRecapPageCrumb(crumbTitle);
   const [confirmDeleteRecap, setConfirmDeleteRecap] = useState(false);
   const [pendingRemoveFile, setPendingRemoveFile] = useState<{
@@ -900,6 +911,39 @@ const SparkRecapInner: React.FC<{
   const allFiles = (recap.recapFiles ?? []).filter(
     (f) => f && (f.file?.toString() || "").length > 0,
   );
+  // Belt-and-suspenders client filter (guards admin "Client view" preview too):
+  // hide receipt/internal-spend attachments from client viewers, and count ONLY
+  // visible image photos for photoCount so card & detail tabs stay exact.
+  const visibleFiles = isClient
+    ? allFiles.filter(
+        (f) => !isReceiptLikeCategory(f?.fileRecapCategory?.name),
+      )
+    : allFiles;
+  const visiblePhotoFiles = visibleFiles.filter((f) => {
+    const ext = (f?.fileType?.extension ?? "").toLowerCase();
+    const typeName = (f?.fileType?.name ?? "").toLowerCase();
+    if (ext.includes("pdf") || typeName === "pdf") return false;
+    const rawKind = recapFileKind(f?.file);
+    const displayKind = recapFileKind(f?.displayUrl);
+    return (
+      rawKind === "image" ||
+      rawKind === "heic" ||
+      displayKind === "image" ||
+      displayKind === "heic"
+    );
+  });
+  const recapHeaderBrandName =
+    event?.tenant?.name ||
+    tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
+    null;
+  const rawRecapTitle = recap.name ?? event?.name ?? "Recap";
+  const displayTitle = isClient
+    ? formatClientSafeRecapTitle(rawRecapTitle, {
+        brandName: recapHeaderBrandName,
+        retailerName: event?.request?.retailer?.name ?? null,
+        locationLabel: event?.address ?? null,
+      }) || rawRecapTitle
+    : rawRecapTitle;
   const existingPdf = allFiles.find((f) => {
     const ext = (f?.fileType?.extension ?? "").toLowerCase();
     const typeName = (f?.fileType?.name ?? "").toLowerCase();
@@ -1345,7 +1389,7 @@ const SparkRecapInner: React.FC<{
     >
       <RecapDetailBackLink onClick={() => navigate(backToListUrl)}>
         ← {backLabel}
-        {recap.name ? ` / ${recap.name}` : ""}
+        {displayTitle ? ` / ${displayTitle}` : ""}
         {event?.request?.retailer?.name || event?.address
           ? ` / ${event?.request?.retailer?.name ?? event?.address}`
           : ""}
@@ -1398,7 +1442,7 @@ const SparkRecapInner: React.FC<{
               className="editorial-serif text-3xl font-medium"
               style={{ letterSpacing: "-0.02em" }}
             >
-              {recap.name ?? event?.name ?? "Recap"}
+              {displayTitle}
             </h1>
             <p className="mt-1 recap-doc-kicker">
               Field recap
@@ -1415,7 +1459,7 @@ const SparkRecapInner: React.FC<{
               storeName:
                 event?.request?.retailer?.name ??
                 event?.name ??
-                recap.name,
+                displayTitle,
               address: event?.address,
               sourceLabel: "recap",
             });
@@ -1429,8 +1473,9 @@ const SparkRecapInner: React.FC<{
                   fallback: `recap-${uuid.slice(-6)}`,
                 });
                 const added = await downloadRecapPhotosZip(
-                  allFiles.map((f) => ({
-                    url: recapFileUrl(f?.file) ?? "",
+                  visiblePhotoFiles.map((f) => ({
+                    url: recapDisplayUrl(f?.displayUrl || f?.file) || "",
+                    fallbackUrl: recapFileUrl(f?.file) || undefined,
                     name: f?.file ?? null,
                   })),
                   zipName,
@@ -1451,7 +1496,7 @@ const SparkRecapInner: React.FC<{
             };
             const handleCopyRecapBrief = async () => {
               const lines = [
-                recap.name || recap.event?.name || "Field Recap",
+                displayTitle || recap.event?.name || "Field Recap",
                 [recap.event?.name, recap.event?.date]
                   .filter(Boolean)
                   .join(" · "),
@@ -1460,8 +1505,8 @@ const SparkRecapInner: React.FC<{
                       .map((t) => `${t.label}: ${fmtNum(t.value)}`)
                       .join(" · ")
                   : null,
-                allFiles.length > 0
-                  ? `Field photos: ${allFiles.length}`
+                visiblePhotoFiles.length > 0
+                  ? `Field photos: ${visiblePhotoFiles.length}`
                   : null,
                 typeof window !== "undefined" ? window.location.href : null,
               ].filter(Boolean);
@@ -1579,7 +1624,7 @@ const SparkRecapInner: React.FC<{
                       <button
                         type="button"
                         role="menuitem"
-                        disabled={isZipping || allFiles.length === 0}
+                        disabled={isZipping || visiblePhotoFiles.length === 0}
                         onClick={() => {
                           setMoreActionsOpen(false);
                           void handleDownloadPhotosZip();
@@ -1590,8 +1635,8 @@ const SparkRecapInner: React.FC<{
                         <Download size={14} strokeWidth={1.85} aria-hidden />
                         <span>
                           {isZipping
-                            ? `Zipping ${allFiles.length}…`
-                            : `Download photos (${allFiles.length})`}
+                            ? `Zipping ${visiblePhotoFiles.length}…`
+                            : `Download photos (${visiblePhotoFiles.length})`}
                         </span>
                       </button>
                       <button
@@ -1700,7 +1745,7 @@ const SparkRecapInner: React.FC<{
         <RecapDetailTabs
           value={detailTab}
           onChange={setDetailTab}
-          photoCount={allFiles.length}
+          photoCount={visiblePhotoFiles.length}
         />
 
         {kpiTiles.length > 0 ? (
@@ -2288,7 +2333,7 @@ const SparkRecapInner: React.FC<{
           recapId={recap.id}
           kind="legacy"
           shareToken={recap.shareToken}
-          recapName={recap.name}
+          recapName={displayTitle}
           onClose={() => setShareOpen(false)}
         />
       )}
@@ -2669,7 +2714,7 @@ const SparkRecapInner: React.FC<{
 
       <div className="spark-card p-6">
         {(() => {
-          const recapPhotoItems = allFiles
+          const recapPhotoItems = visibleFiles
             .map((p, i) => {
               const source = recapDisplayUrl(p?.displayUrl || p?.file);
               const kind = recapFileKind(source);
@@ -2702,8 +2747,9 @@ const SparkRecapInner: React.FC<{
             event?.tenant?.name ||
             tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
             "Brand Partner";
-          const recapCollageTitle =
-            recap.name || event?.request?.retailer?.name || event?.name || "Field Activation";
+          const recapCollageTitle = isClient
+            ? displayTitle
+            : recap.name || event?.request?.retailer?.name || event?.name || "Field Activation";
           const recapCollageSubtitle =
             [
               event?.request?.retailer?.name ?? event?.address ?? null,
@@ -2837,7 +2883,13 @@ const SparkRecapInner: React.FC<{
           return (
             <>
               <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-                <h3 className="display font-bold">Files · {allFiles.length}</h3>
+                <h3 className="display font-bold">
+                  {isClient
+                    ? `Photos · ${visiblePhotoFiles.length}`
+                    : visibleFiles.length > visiblePhotoFiles.length
+                      ? `Photos · ${visiblePhotoFiles.length} · ${visibleFiles.length - visiblePhotoFiles.length} ${visibleFiles.length - visiblePhotoFiles.length === 1 ? "file" : "files"}`
+                      : `Photos · ${visiblePhotoFiles.length}`}
+                </h3>
                 <div className="flex items-center gap-2 flex-wrap" data-no-print="">
                   {recapPhotoItems.length >= 2 ? (
                     <button
@@ -3182,13 +3234,15 @@ const SparkRecapInner: React.FC<{
                 </div>
               ) : null}
 
-              {allFiles.length === 0 ? (
+              {visibleFiles.length === 0 ? (
                 <div className="spark-chart-empty min-h-[140px]">
-                  No files attached yet. Upload above to add photos or receipts.
+                  {isClient
+                    ? "No photos attached yet."
+                    : "No files attached yet. Upload above to add photos or receipts."}
                 </div>
               ) : (
                 <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                  {allFiles.slice(0, 36).map((p, i) => {
+                  {visibleFiles.slice(0, 36).map((p, i) => {
                     const source = recapDisplayUrl(p?.displayUrl || p?.file);
                     const kind = recapFileKind(source);
                     const url = recapFileUrlFresh(source);
@@ -3396,7 +3450,7 @@ const SparkRecapInner: React.FC<{
             </>
           );
         })()}
-        {allFiles.length > 36 ? (
+        {visibleFiles.length > 36 ? (
           <p
             className="mt-3 mono text-[10px]"
             style={{
@@ -3404,7 +3458,7 @@ const SparkRecapInner: React.FC<{
               color: "var(--recap-muted, #5c6154)",
             }}
           >
-            + {allFiles.length - 36} more files
+            + {visibleFiles.length - 36} more files
           </p>
         ) : null}
       </div>

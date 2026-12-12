@@ -95,7 +95,7 @@ export function programReportsRollupVariables(
   end.setHours(23, 59, 59, 999);
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - 90);
+  start.setDate(start.getDate() - 89);
   return {
     tenantId,
     startDate: localYmd(start),
@@ -197,7 +197,7 @@ export function programPerformanceStageVariables(
 ) {
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const start = new Date(end);
-  start.setDate(end.getDate() - days);
+  start.setDate(end.getDate() - (days - 1));
   const startDate = localYmd(start);
   const endDate = localYmd(end);
   const prior = computePriorDateWindow(startDate, endDate);

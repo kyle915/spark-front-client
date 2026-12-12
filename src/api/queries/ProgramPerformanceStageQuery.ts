@@ -27,6 +27,7 @@ export const ProgramPerformanceStageQuery = graphql`
     ) {
       total
       recaps
+      events
       storeCount
       stateCount
       byWeek {
@@ -56,6 +57,7 @@ export const ProgramPerformanceStageQuery = graphql`
     ) @include(if: $hasPrior) {
       total
       recaps
+      events
       storeCount
       stateCount
       byWeek {

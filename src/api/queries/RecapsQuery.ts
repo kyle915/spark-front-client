@@ -53,6 +53,7 @@ export const RecapsQuery = graphql`
           accountSpendAmount
           externalBaName
           recapFilesCount
+          recapPhotosCount
           heroFile {
             file
           }

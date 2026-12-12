@@ -110,6 +110,64 @@ function toUniformBandDelta(
 }
 
 /**
+ * Resolves the distinct event count from a ConsumerBreakdown response so
+ * multi-recap events never inflate `Events run` or skew `Avg / event`.
+ * Falls back to `recaps` only when `events` is null/undefined (e.g. legacy mocks).
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function resolveDistinctEventCount(
+  breakdown:
+    | { readonly events?: number | null; readonly recaps?: number | null }
+    | null
+    | undefined,
+): number {
+  if (!breakdown) return 0;
+  if (typeof breakdown.events === "number" && Number.isFinite(breakdown.events)) {
+    return Math.max(0, breakdown.events);
+  }
+  return typeof breakdown.recaps === "number" && Number.isFinite(breakdown.recaps)
+    ? Math.max(0, breakdown.recaps)
+    : 0;
+}
+
+export interface ConversionBaseNote {
+  /** Compact sub-note shown beneath Conversion % inside the KPI tile. */
+  tileNote: string;
+  /** Optional exclusion note explaining why eligible tastings differ from total sampled. */
+  exclusionNote: string | null;
+}
+
+/**
+ * Formats the eligible-base note for Conversion % so clients immediately see
+ * why the denominator differs from total consumers sampled (e.g. dry/non-retail demos).
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function formatConversionBaseNote(args: {
+  sold: number;
+  convEngagements: number;
+  totalSampled: number;
+}): ConversionBaseNote {
+  const { sold, convEngagements, totalSampled } = args;
+  if (sold <= 0 || convEngagements <= 0) {
+    return { tileNote: "retail & on-premise", exclusionNote: null };
+  }
+  if (totalSampled > 0 && convEngagements !== totalSampled) {
+    const excludedCount = Math.max(0, totalSampled - convEngagements);
+    return {
+      tileNote: `${sold.toLocaleString("en-US")} sold / ${convEngagements.toLocaleString("en-US")} eligible tastings`,
+      exclusionNote:
+        excludedCount > 0
+          ? `Excludes ${excludedCount.toLocaleString("en-US")} dry/non-retail ${excludedCount === 1 ? "sample" : "samples"}`
+          : "Retail & on-premise selling demos only",
+    };
+  }
+  return {
+    tileNote: `${sold.toLocaleString("en-US")} ÷ ${convEngagements.toLocaleString("en-US")}`,
+    exclusionNote: null,
+  };
+}
+
+/**
  * Plain-English formula descriptions shown in each KPI header tab's (?) popover.
  */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -120,8 +178,8 @@ export const STAGE_KPI_INFO_TIPS: Record<PerformanceKpiTabKey, string> = {
   conversion:
     "Units sold ÷ consumers sampled on selling demos. Dry sampling events and festivals (where product is not sold at retail) are excluded from the denominator so conversion reflects true retail and on-premise sell-through.",
   activations:
-    "Count of completed activations with approved recaps whose event date falls inside this window.",
-  avg: "Consumers sampled ÷ approved events run in this window, rounded to the nearest whole consumer per activation.",
+    "Count of distinct completed events with approved recaps whose event date falls inside this window.",
+  avg: "Consumers sampled ÷ distinct events run in this window, rounded to the nearest whole consumer per event.",
 };
 
 /**
@@ -167,6 +225,12 @@ const StageKpiSourceTrigger: React.FC<{
   </KpiExplainTrigger>
 );
 
+export interface ProgramStagePurchaseIntent {
+  rate: string;
+  asked?: string | null;
+  priorText?: string | null;
+}
+
 export interface ProgramPerformanceStageProps {
   tenantId: string;
   startDate: string;
@@ -177,6 +241,8 @@ export interface ProgramPerformanceStageProps {
   sectionTitle?: string;
   /** Optional right-aligned controls in the top header strip (e.g. synced horizon pills + deep-dive link). */
   headerControls?: React.ReactNode;
+  /** Optional Purchase Intent summary surfaced cleanly beside the top KPI header strip. */
+  purchaseIntent?: ProgramStagePurchaseIntent | null;
 }
 
 const SalesAndConversionStageBody: React.FC<{
@@ -590,6 +656,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   rangeLabel,
   sectionTitle,
   headerControls,
+  purchaseIntent,
 }) => {
   const [activeKpi, setActiveKpi] = useState<PerformanceKpiTabKey>("sampled");
   const [activityView, setActivityView] =
@@ -632,14 +699,16 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   const conv = stageData.tenantConversionKpis;
 
   const totalSampled = breakdown?.total ?? 0;
-  const totalEvents = breakdown?.recaps ?? 0;
+  const totalRecaps = breakdown?.recaps ?? 0;
+  const totalEvents = resolveDistinctEventCount(breakdown);
   const avgPerEvent = perEvent(totalSampled, totalEvents);
 
   const priorSampled = priorWin ? (priorBreakdown?.total ?? null) : null;
-  const priorEvents = priorWin ? (priorBreakdown?.recaps ?? null) : null;
+  const priorEvents =
+    priorWin && priorBreakdown ? resolveDistinctEventCount(priorBreakdown) : null;
   const priorAvg =
     priorWin && priorBreakdown
-      ? perEvent(priorBreakdown.total, priorBreakdown.recaps)
+      ? perEvent(priorBreakdown.total, resolveDistinctEventCount(priorBreakdown))
       : null;
   const priorLabel = priorWin?.shortLabel ?? "prior period";
   const uniformSublabel = normalizeDeltaSublabel(range, priorLabel);
@@ -652,6 +721,15 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   const convEngagements = conv?.engagements ?? 0;
   const convPct =
     conv?.pct != null && sold > 0 && convEngagements > 0 ? conv.pct : null;
+  const conversionBase = useMemo(
+    () =>
+      formatConversionBaseNote({
+        sold,
+        convEngagements,
+        totalSampled,
+      }),
+    [sold, convEngagements, totalSampled],
+  );
   const engagedCount = Math.max(
     totalSampled + (conv?.dryEngagements ?? 0),
     convEngagements,
@@ -673,7 +751,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           formatPercentDelta(totalSampled, priorSampled, priorLabel),
           uniformSublabel,
         ),
-        note: `${totalEvents.toLocaleString("en-US")} approved ${totalEvents === 1 ? "recap" : "recaps"}`,
+        note: `${totalRecaps.toLocaleString("en-US")} approved ${totalRecaps === 1 ? "recap" : "recaps"}`,
         title: "Plot consumers sampled over time and top splits",
         infoTip: STAGE_KPI_INFO_TIPS.sampled,
         explainSlot: (
@@ -713,11 +791,21 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           formatPointDelta(convPct, conv?.previousPct, priorLabel),
           uniformSublabel,
         ),
-        note:
-          sold > 0 && convEngagements > 0
-            ? `${sold.toLocaleString("en-US")} ÷ ${convEngagements.toLocaleString("en-US")}`
-            : "retail & on-premise",
-        title: "Inspect sample-to-sale conversion by product and retailer",
+        note: conversionBase.exclusionNote ? (
+          <span
+            data-testid="conversion-eligible-base-note"
+            title={conversionBase.exclusionNote}
+            className="block"
+          >
+            <span className="block">{conversionBase.tileNote}</span>
+            <span className="block opacity-85">{conversionBase.exclusionNote}</span>
+          </span>
+        ) : (
+          conversionBase.tileNote
+        ),
+        title: conversionBase.exclusionNote
+          ? `Inspect sample-to-sale conversion (${conversionBase.exclusionNote})`
+          : "Inspect sample-to-sale conversion by product and retailer",
         infoTip: STAGE_KPI_INFO_TIPS.conversion,
       },
       {
@@ -728,7 +816,10 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           formatPercentDelta(totalEvents, priorEvents, priorLabel),
           uniformSublabel,
         ),
-        note: "approved activations",
+        note:
+          totalRecaps > totalEvents
+            ? `across ${totalRecaps.toLocaleString("en-US")} recaps`
+            : "approved activations",
         title: "Plot approved events run per week and top stores",
         infoTip: STAGE_KPI_INFO_TIPS.activations,
         explainSlot: (
@@ -748,8 +839,8 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
           uniformSublabel,
         ),
-        note: "sampled per activation",
-        title: "Plot average sampled per activation",
+        note: "sampled per event",
+        title: "Plot average sampled per event",
         infoTip: STAGE_KPI_INFO_TIPS.avg,
       },
     ],
@@ -757,6 +848,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
       tenantId,
       explainYear,
       totalSampled,
+      totalRecaps,
       priorSampled,
       priorLabel,
       uniformSublabel,
@@ -765,7 +857,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
       conv?.previousSold,
       conv?.previousPct,
       convPct,
-      convEngagements,
+      conversionBase,
       priorEvents,
       avgPerEvent,
       priorAvg,
@@ -832,9 +924,9 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
       aria-label={sectionTitle || "Program performance"}
       className="spark-card w-full overflow-hidden"
     >
-      {sectionTitle || headerControls ? (
+      {sectionTitle || headerControls || purchaseIntent ? (
         <div
-          className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-6"
+          className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6"
           style={{
             borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
           }}
@@ -855,8 +947,41 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               {friendlyDates}
             </span>
           </div>
-          {headerControls ? (
+          {purchaseIntent || headerControls ? (
             <div className="flex flex-wrap items-center gap-2.5">
+              {purchaseIntent ? (
+                <div
+                  data-testid="stage-purchase-intent-badge"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs tab-num"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                  title={
+                    purchaseIntent.asked
+                      ? `Purchase intent: ${purchaseIntent.rate} (${purchaseIntent.asked} asked)${purchaseIntent.priorText ? ` · ${purchaseIntent.priorText}` : ""}`
+                      : `Purchase intent: ${purchaseIntent.rate}`
+                  }
+                >
+                  <span style={{ color: "var(--spark-text-secondary)" }}>
+                    Purchase intent
+                  </span>
+                  <span
+                    className="font-semibold"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {purchaseIntent.rate}
+                  </span>
+                  {purchaseIntent.asked ? (
+                    <span
+                      className="hidden sm:inline text-[11px]"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      · {purchaseIntent.asked} asked
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
               {headerControls}
             </div>
           ) : null}
@@ -1043,25 +1168,49 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
             )}
           </Suspense>
         ) : (
-          <ErrorBoundary
-            key={`sales|${tenantId}|${startDate}|${endDate}|${activeKpi}`}
-            fallback={null}
-          >
-            <Suspense fallback={<PanelSkeleton label="Loading sales breakdown" />}>
-              <SalesAndConversionStageBody
-                tenantId={tenantId}
-                startDate={startDate}
-                endDate={endDate}
-                mode={activeKpi === "conversion" ? "conversion" : "sold"}
-                view={salesView}
-                reportedSold={sold}
-                onSwitchToSampledProducts={() => {
-                  setActiveKpi("sampled");
-                  setActivityView("products");
+          <div className="space-y-3">
+            {activeKpi === "conversion" && conversionBase.exclusionNote ? (
+              <div
+                data-testid="conversion-eligible-population-banner"
+                className="rounded-lg px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2 tab-num"
+                style={{
+                  background: "rgba(var(--spark-ink-rgb), 0.025)",
+                  border: "1px solid var(--spark-hairline, var(--spark-border))",
+                  color: "var(--spark-text-secondary)",
                 }}
-              />
-            </Suspense>
-          </ErrorBoundary>
+              >
+                <span>
+                  Conversion base:{" "}
+                  <strong style={{ color: "var(--spark-text)" }}>
+                    {conversionBase.tileNote}
+                  </strong>
+                </span>
+                <span style={{ color: "var(--spark-text-meta)" }}>
+                  {conversionBase.exclusionNote} (out of{" "}
+                  {totalSampled.toLocaleString("en-US")} total sampled)
+                </span>
+              </div>
+            ) : null}
+            <ErrorBoundary
+              key={`sales|${tenantId}|${startDate}|${endDate}|${activeKpi}`}
+              fallback={null}
+            >
+              <Suspense fallback={<PanelSkeleton label="Loading sales breakdown" />}>
+                <SalesAndConversionStageBody
+                  tenantId={tenantId}
+                  startDate={startDate}
+                  endDate={endDate}
+                  mode={activeKpi === "conversion" ? "conversion" : "sold"}
+                  view={salesView}
+                  reportedSold={sold}
+                  onSwitchToSampledProducts={() => {
+                    setActiveKpi("sampled");
+                    setActivityView("products");
+                  }}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
         )}
 
         {sold > 0 ? (

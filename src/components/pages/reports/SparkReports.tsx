@@ -259,6 +259,18 @@ const isoWeekKey = (d: Date): string => {
 
 type RangeKey = "30" | "90" | "180" | "ytd" | "custom";
 type ReportsRange = { start: Date; end: Date; label: string };
+export type SharedReportHorizon = "30d" | "90d" | "ytd";
+
+/** Maps Client Home's shared horizon (`30d` / `90d` / `ytd`) to ProgramReportBody's RangeKey. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function mapHorizonToReportRangeKey(
+  horizon?: SharedReportHorizon,
+): RangeKey | null {
+  if (horizon === "30d") return "30";
+  if (horizon === "90d") return "90";
+  if (horizon === "ytd") return "ytd";
+  return null;
+}
 
 const ymdLocal = (d: Date) => {
   const y = d.getFullYear();
@@ -274,7 +286,8 @@ const parseYmd = (v: string): Date | null => {
   return Number.isNaN(out.getTime()) ? null : out;
 };
 
-function buildReportsRange(
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildReportsRange(
   key: RangeKey,
   customFrom: string,
   customTo: string,
@@ -306,7 +319,7 @@ function buildReportsRange(
   }
   const days = Number(key);
   const start = startOf(now);
-  start.setDate(start.getDate() - days);
+  start.setDate(start.getDate() - Math.max(0, days - 1));
   return { start, end, label: `Last ${days} days` };
 }
 
@@ -1116,7 +1129,8 @@ const PeriodConversionSupport: React.FC<{
   startDate: string;
   endDate: string;
   comparePrior: boolean;
-}> = ({ tenantId, startDate, endDate, comparePrior }) => {
+  totalSampled?: number | null;
+}> = ({ tenantId, startDate, endDate, comparePrior, totalSampled }) => {
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantConversionKpisQueryType>(
@@ -1133,10 +1147,28 @@ const PeriodConversionSupport: React.FC<{
   const convDelta = comparePrior
     ? formatPointDelta(pct, kpis?.previousPct, priorLabel)
     : null;
-  const counts =
-    sold > 0 || sampled > 0
-      ? `${sold.toLocaleString()} ÷ ${sampled.toLocaleString()} sampled`
-      : "retail and on-premise only";
+  const excludedSamples =
+    typeof totalSampled === "number" &&
+    totalSampled > sampled &&
+    sampled > 0
+      ? totalSampled - sampled
+      : 0;
+  const counts: React.ReactNode =
+    sold > 0 && sampled > 0 && excludedSamples > 0 ? (
+      <span
+        title={`Excludes ${excludedSamples.toLocaleString()} dry/non-retail ${excludedSamples === 1 ? "sample" : "samples"}`}
+      >
+        {sold.toLocaleString()} sold / {sampled.toLocaleString()} eligible tastings
+        <span className="block opacity-85">
+          Excludes {excludedSamples.toLocaleString()} dry/non-retail{" "}
+          {excludedSamples === 1 ? "sample" : "samples"}
+        </span>
+      </span>
+    ) : sold > 0 || sampled > 0 ? (
+      `${sold.toLocaleString()} ÷ ${sampled.toLocaleString()} sampled`
+    ) : (
+      "retail and on-premise only"
+    );
   return (
     <SummaryItem
       tier="supporting"
@@ -1206,26 +1238,61 @@ function parseYmdLocal(ymd: string): Date | undefined {
 
 export function ProgramReportBody({
   embedded = false,
+  initialRange,
 }: {
   embedded?: boolean;
+  /** Preserves the parent dashboard's selected reporting period (30d / 90d / ytd) when embedded. */
+  initialRange?: SharedReportHorizon;
 } = {}) {
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const { isAdmin: isStaffView } = useSparkRole();
   const environment = useRelayEnvironment();
   const [searchParams, setSearchParams] = useSearchParams();
+  const explicitUrlRange = useMemo(
+    () => parseReportsUrlParams(searchParams.toString()).range,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inspect initial URL ?range= override once on mount
+    [],
+  );
+  const mappedInitialRange = mapHorizonToReportRangeKey(initialRange);
   const initialUrlPatch = useMemo(
     () => (embedded ? {} : parseReportsUrlParams(searchParams.toString())),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read initial URL params once on mount
     [],
   );
   const stickyKey = `@spark.view.reports/${tenantId || "all"}`;
-  const [rangeKey, setRangeKey] = useStickyState<RangeKey>(
+  const [stickyRangeKey, setStickyRangeKey] = useStickyState<RangeKey>(
     `${stickyKey}/range`,
-    initialUrlPatch.range ?? "90",
+    initialUrlPatch.range ?? mappedInitialRange ?? "90",
     (raw) =>
       raw === "30" || raw === "90" || raw === "180" || raw === "ytd" || raw === "custom"
         ? raw
         : null,
+  );
+  const [embeddedRangeKey, setEmbeddedRangeKey] = useState<RangeKey | null>(() => {
+    if (!embedded) return null;
+    if (explicitUrlRange) return explicitUrlRange;
+    return mappedInitialRange;
+  });
+  const prevInitialRangeRef = useRef<RangeKey | null>(mappedInitialRange);
+  useEffect(() => {
+    if (!embedded) return;
+    if (mappedInitialRange && mappedInitialRange !== prevInitialRangeRef.current) {
+      prevInitialRangeRef.current = mappedInitialRange;
+      if (!explicitUrlRange) {
+        setEmbeddedRangeKey(mappedInitialRange);
+      }
+    }
+  }, [embedded, mappedInitialRange, explicitUrlRange]);
+  const rangeKey: RangeKey =
+    embedded && embeddedRangeKey !== null ? embeddedRangeKey : stickyRangeKey;
+  const setRangeKey = useCallback(
+    (next: RangeKey) => {
+      if (embedded) {
+        setEmbeddedRangeKey(next);
+      }
+      setStickyRangeKey(next);
+    },
+    [embedded, setStickyRangeKey],
   );
   const isYmd = (raw: unknown) =>
     typeof raw === "string" && (raw === "" || /^\d{4}-\d{2}-\d{2}$/.test(raw)) ? raw : null;
@@ -2746,6 +2813,7 @@ export function ProgramReportBody({
                         startDate={startYmd}
                         endDate={endYmd}
                         comparePrior={comparePrior}
+                        totalSampled={loadedConsumers?.total ?? m.consumersSampled}
                       />
                     </Suspense>
                   </ErrorBoundary>

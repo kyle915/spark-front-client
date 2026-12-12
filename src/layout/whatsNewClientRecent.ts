@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s48",
+    date: "December 11, 2026",
+    title: "Performance-First Home Dashboard, Exact Reporting Windows & Conversion Math, Clean Recap Titles & Photo Counts, Pre-Filled Repeat Bookings, and Sharper Readability",
+    items: [
+      "Client Home now brings Program Performance metrics, Purchase Intent, and interactive charts straight to the top of your Overview, followed by a concise Executive Takeaway paired with recent field photography, expandable weekly commentary, recommended store actions, upcoming activations, and a compact setup bar once your program is live.",
+      "Reporting accuracy upgrades: Events run now counts distinct activations, 30-day and 90-day filters span exact inclusive calendar dates, switching from Home Overview into Performance or Program Report keeps your chosen reporting period, Conversion % clearly shows the eligible tasting denominator alongside any non-retail samples excluded, and Recap cards match the exact visible photo count shown inside each recap.",
+      "Clicking Book repeat demo now carries the venue, date context, and recap notes cleanly into the pre-filled booking form; client-facing recap titles strip internal tracking codes and template prefixes; Account Map fixes mobile button overlaps and tucks secondary controls into a tidy menu; and secondary labels gain stronger contrast across light and dark modes.",
+    ],
+  },
+  {
     id: "2026-12-11s47",
     date: "December 11, 2026",
     title: "Collapsed Navigation Rail Tooltip & Flyout Layering Fix",

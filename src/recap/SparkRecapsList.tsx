@@ -167,6 +167,8 @@ import {
   writeCachedRecapListKinds,
   type CachedRecapListKinds,
 } from "./recapListKindsCache";
+import { formatClientSafeRecapTitle } from "./clientRecapTitle";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
 
 const loadRecapQuickPeekSheet = () => import("./RecapQuickPeekSheet");
 const RecapQuickPeekSheet = lazy(loadRecapQuickPeekSheet);
@@ -259,6 +261,7 @@ export type Recap = {
   approvalMeta: string | null;
   heroImage: string | null;
   fileCount: number;
+  photoCount?: number;
   engagements: number | null;
   // Consumers SAMPLED — the conversion base (sold ÷ sampled). Distinct from
   // engagements: a custom recap can carry both a typed total_engagements (286)
@@ -390,6 +393,7 @@ const mapLegacyRecap = (n: LegacyRecapNode): Recap => {
     ? thumbUrl(recapFileUrl(n.heroFile.file), 400)
     : null;
   const fileCount = n.recapFilesCount ?? 0;
+  const photoCount = n.recapPhotosCount ?? n.recapFilesCount ?? 0;
   const requestUuid = n.requestUuid ?? null;
   const requestType = n.requestTypeName ?? null;
   const linkedBaName = [
@@ -422,6 +426,7 @@ const mapLegacyRecap = (n: LegacyRecapNode): Recap => {
     ),
     heroImage: hero,
     fileCount,
+    photoCount,
     engagements: n.totalEngagements ?? null,
     consumersSampled: null,
     productsSold: n.productsSold ?? null,
@@ -469,6 +474,7 @@ const mapCustomRecap = (n: CustomRecapNode): Recap => {
   ),
   heroImage: thumbUrl(n.heroImageUrl, 400) || n.heroImageUrl || null,
   fileCount: n.customRecapFilesCount ?? 0,
+  photoCount: n.customRecapPhotosCount ?? n.customRecapFilesCount ?? 0,
   engagements: n.totalEngagements ?? n.consumersSampled ?? null,
   consumersSampled: n.consumersSampled ?? null,
   productsSold: n.soldUnits ?? null,
@@ -536,7 +542,8 @@ export const RecapCard: React.FC<{
   onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
   reviewFlags?: readonly ReviewFlagSummary[] | null;
   needsEyesWhy?: string | null;
-}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy }) => {
+  brandName?: string | null;
+}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy, brandName }) => {
   const baLabel = useBaLabel();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -554,6 +561,35 @@ export const RecapCard: React.FC<{
   const emptyShell = recapIsEmptyShell(recap);
   const approved = recap.approved || Boolean(forceApproved);
   const { isClient } = useSparkRole();
+  const authTenantSlug = useAuthStore((s) => s.tenantSlug);
+  const authRequestUrlName = useAuthStore((s) => s.tenantMeta?.requestUrlName);
+  const resolvedBrandName =
+    brandName !== undefined
+      ? brandName
+      : tenantDisplayName(authRequestUrlName, authTenantSlug) || null;
+  const displayTitle = isClient
+    ? formatClientSafeRecapTitle(recap.name, {
+        brandName: resolvedBrandName,
+        retailerName:
+          recap.retailerName && recap.retailerName !== "—"
+            ? recap.retailerName
+            : null,
+      }) || recap.name
+    : recap.name;
+  const visiblePhotoCount = recap.photoCount ?? recap.fileCount;
+  const extraFileCount = !isClient
+    ? Math.max(0, recap.fileCount - visiblePhotoCount)
+    : 0;
+  const photoCountLabel =
+    visiblePhotoCount > 0
+      ? `${visiblePhotoCount} photo${visiblePhotoCount === 1 ? "" : "s"}${
+          extraFileCount > 0
+            ? ` · ${extraFileCount} file${extraFileCount === 1 ? "" : "s"}`
+            : ""
+        }`
+      : extraFileCount > 0
+        ? `${extraFileCount} file${extraFileCount === 1 ? "" : "s"}`
+        : "";
   const status = recapRowStatus({
     emptyShell,
     approved,
@@ -569,9 +605,7 @@ export const RecapCard: React.FC<{
   const completeness = emptyShell
     ? "Not filed"
     : [
-        recap.fileCount > 0
-          ? `${recap.fileCount} photo${recap.fileCount === 1 ? "" : "s"}`
-          : "No photos",
+        photoCountLabel || "No photos",
         recap.engagements != null || recap.productsSold != null
           ? "Metrics in"
           : "No metrics",
@@ -627,7 +661,7 @@ export const RecapCard: React.FC<{
     <Link
       to={href}
       onClick={(e) => onOpenRecap?.(recap, e)}
-      aria-label={`Open recap ${recap.name}`}
+      aria-label={`Open recap ${displayTitle}`}
       className="absolute inset-0 z-[1]"
     />
     {/* Always-visible top-left checkbox so multi-select works without toggling a mode first. */}
@@ -648,7 +682,7 @@ export const RecapCard: React.FC<{
         type="checkbox"
         checked={selected}
         onChange={onToggleSelect}
-        aria-label={`Select ${recap.name}`}
+        aria-label={`Select ${displayTitle}`}
         className="cursor-pointer"
         style={{
           accentColor: "var(--spark-orange, #ef5a2a)",
@@ -669,7 +703,7 @@ export const RecapCard: React.FC<{
           displayUrl={recap.heroImage}
           rawUrl={recap.heroImage}
           width={400}
-          alt={recap.name || "Recap photo"}
+          alt={displayTitle || "Recap photo"}
           className="absolute inset-0 w-full h-full"
           imgClassName="transition-transform duration-300 group-hover:scale-[1.015]"
           imgStyle={{ border: "1px solid rgba(23, 24, 21, 0.08)" }}
@@ -684,8 +718,9 @@ export const RecapCard: React.FC<{
           </span>
         </div>
       )}
-      {recap.fileCount > 0 ? (
+      {photoCountLabel ? (
         <span
+          data-testid="recap-card-photo-count"
           className="absolute top-2 left-10 mono tab-num"
           style={
             recap.heroImage
@@ -708,7 +743,7 @@ export const RecapCard: React.FC<{
                 }
           }
         >
-          {recap.fileCount} photo{recap.fileCount === 1 ? "" : "s"}
+          {photoCountLabel}
         </span>
       ) : null}
       <span
@@ -746,8 +781,8 @@ export const RecapCard: React.FC<{
 
     <div className="p-3.5">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="font-bold text-sm truncate min-w-0" title={recap.name}>
-          {recap.name}
+        <p className="font-bold text-sm truncate min-w-0" title={displayTitle}>
+          {displayTitle}
         </p>
         <span
           className="mono text-[10px] tab-num shrink-0"
@@ -913,7 +948,7 @@ export const RecapCard: React.FC<{
           <button
             type="button"
             className="spark-row-overflow-btn"
-            aria-label={`More actions for ${recap.name}`}
+            aria-label={`More actions for ${displayTitle}`}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             title="Recap actions"
@@ -928,7 +963,7 @@ export const RecapCard: React.FC<{
           {menuOpen ? (
             <div
               role="menu"
-              aria-label={`Actions for ${recap.name}`}
+              aria-label={`Actions for ${displayTitle}`}
               className="spark-row-overflow-menu absolute right-0 bottom-full mb-1.5 z-40 w-48"
             >
               {onOpenRecap ? (
@@ -1867,6 +1902,10 @@ const RecapsListFetched: React.FC<{
   const territoryScope = useActiveTerritoryScope();
   const navigate = useNavigate();
   const { tenantSlug, tenantMeta } = useAuthStore();
+  const brandDisplayName = useMemo(
+    () => tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || null,
+    [tenantMeta?.requestUrlName, tenantSlug],
+  );
   const plansOn = !isClient && isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const [planTarget, setPlanTarget] = useState<Recap | null>(null);
 
@@ -2421,6 +2460,7 @@ const RecapsListFetched: React.FC<{
         <RecapCard
           key={r.uuid}
           recap={r}
+          brandName={brandDisplayName}
           selected={selectedIds.has(r.id)}
           onToggleSelect={() => onToggleSelected(r.id)}
           selectMode={selectMode}
@@ -2449,7 +2489,17 @@ const RecapsListFetched: React.FC<{
           recapId={shareTarget.id}
           kind={shareTarget.kind}
           shareToken={shareTarget.shareToken}
-          recapName={shareTarget.name}
+          recapName={
+            isClient
+              ? formatClientSafeRecapTitle(shareTarget.name, {
+                  brandName: brandDisplayName,
+                  retailerName:
+                    shareTarget.retailerName && shareTarget.retailerName !== "—"
+                      ? shareTarget.retailerName
+                      : null,
+                }) || shareTarget.name
+              : shareTarget.name
+          }
           onClose={() => setShareTarget(null)}
         />
       </Suspense>
@@ -2474,6 +2524,26 @@ const RecapsListFetched: React.FC<{
 export default function SparkRecapsList() {
   const { tenantId, tenantUuid, tenantSlug, tenantMeta } = useAuthStore();
   const { isClient } = useSparkRole();
+  const brandDisplayName = useMemo(
+    () => tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || null,
+    [tenantMeta?.requestUrlName, tenantSlug],
+  );
+  const formatPeekRecap = useCallback(
+    (r: Recap | null): Recap | null => {
+      if (!r) return null;
+      const visiblePhotos = r.photoCount ?? r.fileCount;
+      const nextName = isClient
+        ? formatClientSafeRecapTitle(r.name, {
+            brandName: brandDisplayName,
+            retailerName:
+              r.retailerName && r.retailerName !== "—" ? r.retailerName : null,
+          }) || r.name
+        : r.name;
+      if (nextName === r.name && visiblePhotos === r.fileCount) return r;
+      return { ...r, name: nextName, fileCount: visiblePhotos };
+    },
+    [brandDisplayName, isClient],
+  );
   const missingRecapsOn = showsMissingRecaps(
     tenantSlug,
     tenantMeta?.requestUrlName,
@@ -2662,6 +2732,8 @@ export default function SparkRecapsList() {
   const windowMenuRef = useRef<HTMLDivElement | null>(null);
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const moreFiltersRef = useRef<HTMLDivElement | null>(null);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const mobileMoreRef = useRef<HTMLDivElement | null>(null);
   useDismissableLayer(opsOpen, () => setOpsOpen(false), opsPanelRef, {
     priority: LAYER_PRIORITY.MENU,
   });
@@ -2671,6 +2743,12 @@ export default function SparkRecapsList() {
   useDismissableLayer(sortMenuOpen, () => setSortMenuOpen(false), sortMenuRef, {
     priority: LAYER_PRIORITY.MENU,
   });
+  useDismissableLayer(
+    mobileMoreOpen,
+    () => setMobileMoreOpen(false),
+    mobileMoreRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
   useDismissableLayer(
     windowMenuOpen,
     () => setWindowMenuOpen(false),
@@ -3185,6 +3263,7 @@ export default function SparkRecapsList() {
       setWindowMenuOpen(false);
       setTypeMenuOpen(false);
       setSortMenuOpen(false);
+      setMobileMoreOpen(false);
       setPage(1);
     }
     prevTenantUuidRef.current = tenantUuid;
@@ -3791,12 +3870,7 @@ export default function SparkRecapsList() {
           }}
         >
           <div
-            className="relative flex items-center"
-            style={{
-              flex: "1 1 155px",
-              minWidth: 145,
-              maxWidth: 235,
-            }}
+            className="relative flex items-center min-w-[145px] flex-1 sm:flex-[1_1_155px] sm:max-w-[235px]"
           >
             <input
               ref={searchRef}
@@ -3881,7 +3955,7 @@ export default function SparkRecapsList() {
               aria-pressed={unlistedSkusOnly}
               onClick={() => setUnlistedSkusOnly((prev) => !prev)}
               title="Surface recaps carrying out-of-template SKU selections across the active tab"
-              className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
+              className="hidden sm:inline-flex items-center rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
               style={
                 unlistedSkusOnly
                   ? {
@@ -4009,6 +4083,7 @@ export default function SparkRecapsList() {
                 setMoreFiltersOpen(false);
                 setOpsOpen(false);
                 setSortMenuOpen(false);
+                setMobileMoreOpen(false);
                 setTypeMenuOpen((v) => !v);
               }}
               className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
@@ -4086,6 +4161,7 @@ export default function SparkRecapsList() {
                 setMoreFiltersOpen(false);
                 setOpsOpen(false);
                 setSortMenuOpen(false);
+                setMobileMoreOpen(false);
                 setWindowMenuOpen((v) => !v);
               }}
               className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
@@ -4250,6 +4326,7 @@ export default function SparkRecapsList() {
                 setWindowMenuOpen(false);
                 setOpsOpen(false);
                 setSortMenuOpen(false);
+                setMobileMoreOpen(false);
                 setMoreFiltersOpen((v) => !v);
               }}
             >
@@ -4297,9 +4374,9 @@ export default function SparkRecapsList() {
             )}
           </div>
 
-          {/* Right edge: Sort popover, Cards / Scan icon toggle, Review next */}
+          {/* Right edge: Sort popover, Cards / Scan icon toggle, Review next + mobile overflow */}
           <div className="ml-auto flex items-center gap-1.5 shrink-0">
-            <div className="relative shrink-0" ref={sortMenuRef}>
+            <div className="hidden sm:block relative shrink-0" ref={sortMenuRef}>
               <button
                 type="button"
                 onClick={() => {
@@ -4307,6 +4384,7 @@ export default function SparkRecapsList() {
                   setWindowMenuOpen(false);
                   setMoreFiltersOpen(false);
                   setOpsOpen(false);
+                  setMobileMoreOpen(false);
                   setSortMenuOpen((v) => !v);
                 }}
                 aria-haspopup="menu"
@@ -4385,7 +4463,7 @@ export default function SparkRecapsList() {
             <div
               role="group"
               aria-label="Recap view layout"
-              className="pill-group shrink-0"
+              className="hidden sm:inline-flex pill-group shrink-0"
             >
               <button
                 type="button"
@@ -4437,6 +4515,238 @@ export default function SparkRecapsList() {
                   <span className="hidden sm:inline">Split</span>
                 </button>
               ) : null}
+            </div>
+
+            {/* Mobile (< sm) overflow menu tucking secondary sort, layout, export & ops controls */}
+            <div className="relative shrink-0 sm:hidden" ref={mobileMoreRef}>
+              <button
+                type="button"
+                data-testid="recaps-mobile-more-btn"
+                onClick={() => {
+                  setTypeMenuOpen(false);
+                  setWindowMenuOpen(false);
+                  setMoreFiltersOpen(false);
+                  setOpsOpen(false);
+                  setSortMenuOpen(false);
+                  setMobileMoreOpen((v) => !v);
+                }}
+                onPointerEnter={() => {
+                  void loadRecapsOpsPopover().catch(() => {});
+                }}
+                onFocus={() => {
+                  void loadRecapsOpsPopover().catch(() => {});
+                }}
+                aria-haspopup="menu"
+                aria-expanded={mobileMoreOpen}
+                aria-label="More recap actions"
+                className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                style={
+                  mobileMoreOpen ||
+                  sortKey !== "date-desc" ||
+                  (!isClient && unlistedSkusOnly)
+                    ? {
+                        ...ghostBtn,
+                        borderColor: "var(--spark-text)",
+                        background: "var(--spark-selected-bg)",
+                        color: "var(--spark-text)",
+                      }
+                    : ghostBtn
+                }
+              >
+                <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden="true" />
+                <span>Actions</span>
+              </button>
+              {mobileMoreOpen && (
+                <div
+                  role="menu"
+                  aria-label="Mobile recap toolbar actions"
+                  className="absolute right-0 top-full mt-2 z-40 w-56 max-w-[calc(100vw-2rem)] p-1.5 rounded-xl flex flex-col gap-0.5"
+                  style={{
+                    background: "var(--spark-surface, var(--spark-bg))",
+                    border: "1px solid var(--spark-border)",
+                    boxShadow: "var(--spark-elev-2, 0 14px 40px rgba(0,0,0,0.28))",
+                  }}
+                >
+                  <span
+                    className="mono text-[10px] uppercase px-2.5 pt-1 pb-0.5"
+                    style={{
+                      letterSpacing: "0.12em",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    View
+                  </span>
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={density === "cards"}
+                    onClick={() => {
+                      setDensity("cards");
+                      setMobileMoreOpen(false);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left inline-flex items-center gap-2 cursor-pointer"
+                    style={{
+                      background:
+                        density === "cards"
+                          ? "rgba(var(--spark-ok-rgb),0.16)"
+                          : "transparent",
+                      color:
+                        density === "cards"
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text)",
+                    }}
+                  >
+                    <LayoutGrid size={13} strokeWidth={1.85} aria-hidden="true" />
+                    <span>Cards view</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={density === "compact"}
+                    onClick={() => {
+                      setDensity("compact");
+                      setMobileMoreOpen(false);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left inline-flex items-center gap-2 cursor-pointer"
+                    style={{
+                      background:
+                        density === "compact"
+                          ? "rgba(var(--spark-ok-rgb),0.16)"
+                          : "transparent",
+                      color:
+                        density === "compact"
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text)",
+                    }}
+                  >
+                    <List size={13} strokeWidth={1.85} aria-hidden="true" />
+                    <span>Scan view</span>
+                  </button>
+                  <div
+                    role="separator"
+                    className="my-1"
+                    style={{
+                      borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  />
+                  <span
+                    className="mono text-[10px] uppercase px-2.5 pt-0.5 pb-0.5"
+                    style={{
+                      letterSpacing: "0.12em",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    Sort
+                  </span>
+                  {(
+                    [
+                      ["date-desc", "Newest first"],
+                      ["date-asc", "Oldest first"],
+                      ...(flagsEnabled
+                        ? ([["needs-eyes", "Needs Eyes first"]] as const)
+                        : []),
+                      ["eng-desc", "Most engagements"],
+                      ["sold-desc", "Most products sold"],
+                    ] as readonly (readonly [SortKey, string])[]
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={sortKey === key}
+                      onClick={() => {
+                        setSortKey(key);
+                        setMobileMoreOpen(false);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left cursor-pointer"
+                      style={{
+                        background:
+                          sortKey === key
+                            ? "rgba(var(--spark-ok-rgb),0.16)"
+                            : "transparent",
+                        color:
+                          sortKey === key
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <div
+                    role="separator"
+                    className="my-1"
+                    style={{
+                      borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  />
+                  {!isClient ? (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={unlistedSkusOnly}
+                      onClick={() => {
+                        setUnlistedSkusOnly((prev) => !prev);
+                        setMobileMoreOpen(false);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left flex items-center justify-between gap-2 cursor-pointer tab-num"
+                      style={{
+                        background: unlistedSkusOnly
+                          ? "rgba(239, 90, 42, 0.12)"
+                          : "transparent",
+                        color: unlistedSkusOnly
+                          ? "var(--spark-orange)"
+                          : "var(--spark-text)",
+                      }}
+                    >
+                      <span>Unlisted SKUs</span>
+                      {unlistedSkuCount > 0 ? (
+                        <span className="mono text-[10px] opacity-80">
+                          {unlistedSkuCount}
+                        </span>
+                      ) : null}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileMoreOpen(false);
+                      setOpsOpen(true);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left cursor-pointer"
+                    style={{ color: "var(--spark-text)", background: "transparent" }}
+                  >
+                    Export CSV / Sheets…
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileMoreOpen(false);
+                      showAllPublished();
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left cursor-pointer"
+                    style={{ color: "var(--spark-text)", background: "transparent" }}
+                  >
+                    All published
+                  </button>
+                  {removableChips.length > 0 || !isClient ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMobileMoreOpen(false);
+                        pinCurrentView();
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left cursor-pointer"
+                      style={{ color: "var(--spark-text)", background: "transparent" }}
+                    >
+                      + Pin current view
+                    </button>
+                  ) : null}
+                </div>
+              )}
             </div>
 
             {!isClient && (
@@ -4697,8 +5007,8 @@ export default function SparkRecapsList() {
               <Suspense fallback={null}>
                 <RecapQuickPeekSheet
                   mode="docked"
-                  recap={dockedRecap}
-                  nextRecap={nextDockedRecap}
+                  recap={formatPeekRecap(dockedRecap)}
+                  nextRecap={formatPeekRecap(nextDockedRecap)}
                   open={Boolean(dockedRecap)}
                   onOpenChange={(next) => {
                     if (!next && !(isBulkApproving || approvePhase !== "idle")) {
@@ -4938,8 +5248,8 @@ export default function SparkRecapsList() {
         return (
           <Suspense fallback={null}>
             <RecapQuickPeekSheet
-              recap={peekRecap}
-              nextRecap={nextPeekRecap}
+              recap={formatPeekRecap(peekRecap)}
+              nextRecap={formatPeekRecap(nextPeekRecap)}
               open={Boolean(peekRecap)}
               onOpenChange={(next) => {
                 if (!next && !(isBulkApproving || approvePhase !== "idle")) {
@@ -5095,7 +5405,18 @@ export default function SparkRecapsList() {
             recapId={peekShareModalRecap.id}
             kind={peekShareModalRecap.kind}
             shareToken={peekShareModalRecap.shareToken}
-            recapName={peekShareModalRecap.name}
+            recapName={
+              isClient
+                ? formatClientSafeRecapTitle(peekShareModalRecap.name, {
+                    brandName: brandDisplayName,
+                    retailerName:
+                      peekShareModalRecap.retailerName &&
+                      peekShareModalRecap.retailerName !== "—"
+                        ? peekShareModalRecap.retailerName
+                        : null,
+                  }) || peekShareModalRecap.name
+                : peekShareModalRecap.name
+            }
             onClose={() => setPeekShareModalRecap(null)}
           />
         </Suspense>

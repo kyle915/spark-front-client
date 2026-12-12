@@ -26,6 +26,78 @@ import {
 
 const META = { color: "var(--spark-text-meta)" } as const;
 
+const NON_TERMINAL_ABBREV_RE = /\b(?:Dr|Mr|Mrs|Ms|St|vs|No|Inc|Co|U\.S)\.$/i;
+
+function splitSummarySentences(text: string): string[] {
+  const rawParts = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const merged: string[] = [];
+  for (const part of rawParts) {
+    if (
+      merged.length > 0 &&
+      NON_TERMINAL_ABBREV_RE.test(merged[merged.length - 1])
+    ) {
+      merged[merged.length - 1] = `${merged[merged.length - 1]} ${part}`;
+    } else {
+      merged.push(part);
+    }
+  }
+  return merged;
+}
+
+export interface ExecutiveTakeawayPreview {
+  previewText: string;
+  isTruncated: boolean;
+}
+
+/**
+ * Extracts a crisp 2-3 sentence Executive Takeaway preview for Client Home
+ * Overview so long multi-paragraph weekly narratives stay scannable above the
+ * fold until the user expands the full summary.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function extractExecutiveTakeawayPreview(
+  text: string,
+  maxSentences = 3,
+  maxChars = 340,
+): ExecutiveTakeawayPreview {
+  const paragraphs = summaryParagraphs(text);
+  const fullNormalized = paragraphs.join(" ").trim();
+  if (!fullNormalized) {
+    return { previewText: "", isTruncated: false };
+  }
+
+  const sentences = splitSummarySentences(fullNormalized);
+  if (sentences.length <= 2 && fullNormalized.length <= maxChars) {
+    return { previewText: fullNormalized, isTruncated: false };
+  }
+
+  const picked: string[] = [];
+  let runningLen = 0;
+  for (let i = 0; i < sentences.length && picked.length < maxSentences; i += 1) {
+    const sentence = sentences[i];
+    const nextLen = runningLen + (picked.length > 0 ? 1 : 0) + sentence.length;
+    if (picked.length >= 2 && nextLen > maxChars) break;
+    picked.push(sentence);
+    runningLen = nextLen;
+  }
+
+  const preview = picked.join(" ").trim();
+  if (preview.length > maxChars + 80) {
+    const cut = preview.slice(0, maxChars).replace(/\s+\S*$/, "").trim();
+    return {
+      previewText: `${cut}…`,
+      isTruncated: true,
+    };
+  }
+
+  const isTruncated =
+    picked.length < sentences.length || preview.length < fullNormalized.length;
+  return {
+    previewText: isTruncated ? preview : fullNormalized,
+    isTruncated,
+  };
+}
+
 const WEEKLY_SUMMARY_ARCHIVE_QUERY = `
   query TenantWeeklySummaryArchive($tenantId: ID!, $limit: Int) {
     tenantWeeklySummaries(tenantId: $tenantId, limit: $limit) {
@@ -87,9 +159,11 @@ const Body: React.FC<{
   const [fallbackNarration, setFallbackNarration] =
     useState<WeeklyNarrationFallback | null>(null);
   const [weekIndex, setWeekIndex] = useState(0);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     setWeekIndex(0);
+    setExpanded(false);
     setFetchedArchive([]);
     setFallbackNarration(null);
     let cancelled = false;
@@ -178,6 +252,13 @@ const Body: React.FC<{
     weekStart: summary.weekStart,
     weekEnd: summary.weekEnd,
   });
+  const compactTakeawayMode = forClient && embeddedInCard;
+  const paragraphs = summaryParagraphs(summary.text);
+  const takeawayPreview = compactTakeawayMode
+    ? extractExecutiveTakeawayPreview(summary.text)
+    : null;
+  const showCollapsedTakeaway =
+    Boolean(takeawayPreview?.isTruncated) && !expanded;
 
   return (
     <section
@@ -220,7 +301,10 @@ const Body: React.FC<{
             <button
               type="button"
               disabled={!canStepOlder}
-              onClick={() => setWeekIndex((i) => Math.min(archive.length - 1, i + 1))}
+              onClick={() => {
+                setWeekIndex((i) => Math.min(archive.length - 1, i + 1));
+                setExpanded(false);
+              }}
               aria-label="Previous week summary"
               title="Previous reviewed week"
               className="p-1 rounded-md cursor-pointer disabled:opacity-35 transition"
@@ -240,7 +324,10 @@ const Body: React.FC<{
             <button
               type="button"
               disabled={!canStepNewer}
-              onClick={() => setWeekIndex((i) => Math.max(0, i - 1))}
+              onClick={() => {
+                setWeekIndex((i) => Math.max(0, i - 1));
+                setExpanded(false);
+              }}
               aria-label="Next week summary"
               title="Newer reviewed week"
               className="p-1 rounded-md cursor-pointer disabled:opacity-35 transition"
@@ -257,15 +344,37 @@ const Body: React.FC<{
       </div>
 
       <div className="flex flex-col gap-3">
-        {summaryParagraphs(summary.text).map((paragraph, i) => (
+        {showCollapsedTakeaway && takeawayPreview ? (
           <p
-            key={i}
+            data-testid="weekly-summary-preview"
             className="text-sm leading-relaxed m-0"
             style={{ color: "var(--spark-text)" }}
           >
-            {paragraph}
+            {takeawayPreview.previewText}
           </p>
-        ))}
+        ) : (
+          paragraphs.map((paragraph, i) => (
+            <p
+              key={i}
+              className="text-sm leading-relaxed m-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              {paragraph}
+            </p>
+          ))
+        )}
+        {takeawayPreview?.isTruncated ? (
+          <button
+            type="button"
+            data-testid="weekly-summary-expand-toggle"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className="self-start inline-flex items-center gap-1 text-xs font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-4"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {expanded ? "Show less" : "Read full weekly summary"}
+          </button>
+        ) : null}
       </div>
 
       <div

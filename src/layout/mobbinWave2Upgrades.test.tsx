@@ -145,7 +145,7 @@ describe("Mobbin Wave 2 upgrades", () => {
   it("3. Account map moves Upload CSV to header, floats unpitched pill without #6366f1, locks active rows, and uses floating bulk pill", () => {
     const mapSrc = readSrc("components/pages/map/SparkAccountMap.tsx");
     expect(mapSrc).toContain("{stores.length > 0 ? <AccountUploader list={list} quiet /> : null}");
-    expect(mapSrc).toContain("absolute top-3 left-1/2 -translate-x-1/2 z-10");
+    expect(mapSrc).toContain("absolute top-14 left-3 right-3 sm:top-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-10");
     expect(mapSrc).toContain("Discover unpitched doors");
     expect(mapSrc).not.toContain("#6366f1");
     expect(mapSrc).toContain('inset 0 0 0 1.5px var(--spark-text)');

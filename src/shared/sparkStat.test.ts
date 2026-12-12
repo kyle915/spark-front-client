@@ -320,20 +320,22 @@ describe("3rd-party recaps stay out of totals", () => {
 
 
 describe("attentionSnapshotKpis", () => {
-  it("hides empty optional tiles and oranges SLA / due", () => {
+  it("prioritizes approvals, recaps due, unread alerts, and upcoming while omitting raw tracker volume", () => {
     const tiles = attentionSnapshotKpis({
       approvals: 2,
       approvalsSlaBreach: 1,
       recapsDue: 3,
-      upcoming: 0,
-      alertsUnread: 0,
-      tracker: 9,
+      upcoming: 12,
+      alertsUnread: 4,
+      tracker: 1068,
     });
     expect(tiles.map((t) => t.label)).toEqual([
       "Need your call",
       "Recaps due",
-      "Active requests",
+      "Unread alerts",
+      "Upcoming · 14d",
     ]);
+    expect(tiles.some((t) => t.label === "Active requests")).toBe(false);
   });
 
   it("can hide the Recaps due tile for gated tenants", () => {
@@ -346,17 +348,17 @@ describe("attentionSnapshotKpis", () => {
       tracker: 9,
       showMissingRecaps: false,
     });
-    expect(tiles.map((t) => t.label)).toEqual(["Active requests"]);
+    expect(tiles).toEqual([]);
   });
 
-  it("oranges SLA / due details", () => {
+  it("oranges SLA / due details and keeps alerts & upcoming neutral", () => {
     const tiles = attentionSnapshotKpis({
       approvals: 2,
       approvalsSlaBreach: 1,
       recapsDue: 3,
-      upcoming: 0,
-      alertsUnread: 0,
-      tracker: 9,
+      upcoming: 6,
+      alertsUnread: 2,
+      tracker: 1068,
     });
     expect(tiles[0]).toMatchObject({
       count: 2,
@@ -370,7 +372,16 @@ describe("attentionSnapshotKpis", () => {
       delta: "Due",
       to: "/recaps/missing",
     });
-    expect(tiles[2].to).toBe("/requests/list");
+    expect(tiles[2]).toMatchObject({
+      label: "Unread alerts",
+      count: 2,
+      to: "/inbox?tab=activity",
+    });
+    expect(tiles[3]).toMatchObject({
+      label: "Upcoming · 14d",
+      count: 6,
+      to: "/upcoming",
+    });
   });
 });
 

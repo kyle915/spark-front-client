@@ -108,7 +108,8 @@ describe("Wave 12 — Light/Dark Surface & Shadow Tokens, Chrome Polish & Quiet 
     expect(recaps).not.toContain("var(--spark-lime-ink");
     expect(recaps).not.toContain('titleClassName="text-3xl md:text-4xl font-bold"');
     expect(recaps).not.toContain("radial-gradient(circle at 50% 50%");
-    expect(recaps).toContain('aria-label="Recap view layout"\n              className="pill-group shrink-0"');
+    expect(recaps).toContain('aria-label="Recap view layout"');
+    expect(recaps).toContain("pill-group shrink-0");
     expect(recaps).toContain("var(--spark-ok-ink)");
     expect(recaps).toContain("var(--spark-ok-border)");
 

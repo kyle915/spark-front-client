@@ -23,13 +23,24 @@ export type SparkStatItem = {
 /** Clickable Needs-you / home snapshot tiles. Orange only on real attention. */
 export type SparkStatNavItem = SparkStatItem & { to: string };
 
+/**
+ * Clickable Needs-you snapshot tiles in strict operational urgency order:
+ * 1. Overdue / Need your call (approvals + SLA breaches)
+ * 2. Recaps due
+ * 3. Unread alerts
+ * 4. Upcoming · 14d
+ *
+ * Raw `tracker` volume (`Active requests`) is intentionally omitted from this
+ * primary urgency strip so large catalog counts never drown out real action
+ * queues; Dashboard renders it as a quiet secondary header reference link.
+ */
 export function attentionSnapshotKpis(input: {
   approvals: number;
   approvalsSlaBreach: number;
   recapsDue: number;
   upcoming: number;
   alertsUnread: number;
-  tracker: number;
+  tracker?: number;
   /** When false, skip the Recaps-due tile (Famus Missing Recaps off). */
   showMissingRecaps?: boolean;
 }): SparkStatNavItem[] {
@@ -67,14 +78,6 @@ export function attentionSnapshotKpis(input: {
       to: "/recaps/missing",
     });
   }
-  if (input.upcoming > 0) {
-    tiles.push({
-      label: "Upcoming · 14d",
-      value: input.upcoming.toLocaleString(),
-      count: input.upcoming,
-      to: "/upcoming",
-    });
-  }
   if (input.alertsUnread > 0) {
     tiles.push({
       label: "Unread alerts",
@@ -83,12 +86,14 @@ export function attentionSnapshotKpis(input: {
       to: "/inbox?tab=activity",
     });
   }
-  tiles.push({
-    label: "Active requests",
-    value: input.tracker.toLocaleString(),
-    count: input.tracker,
-    to: "/requests/list",
-  });
+  if (input.upcoming > 0) {
+    tiles.push({
+      label: "Upcoming · 14d",
+      value: input.upcoming.toLocaleString(),
+      count: input.upcoming,
+      to: "/upcoming",
+    });
+  }
   return tiles;
 }
 

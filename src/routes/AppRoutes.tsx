@@ -18,7 +18,7 @@
 // or a recap with HEIC photos never download them.
 
 import { lazy, type ComponentType } from "react";
-import { Navigate } from "react-router";
+import { Navigate, useLocation } from "react-router";
 import BaLegacyRedirect from "./BaLegacyRedirect";
 import ShowcaseRedirect from "./ShowcaseRedirect";
 
@@ -726,6 +726,18 @@ const DashboardLinks = {
 /* -----------------------------------------------------------
    REQUESTS
 ----------------------------------------------------------- */
+// eslint-disable-next-line react-refresh/only-export-components
+function PreserveQueryNavigate({ to }: { to: string }) {
+  const location = useLocation();
+  return (
+    <Navigate
+      to={{ pathname: to, search: location.search, hash: location.hash }}
+      state={location.state}
+      replace
+    />
+  );
+}
+
 const RequestsLinks = {
   routes: [
     {
@@ -745,7 +757,7 @@ const RequestsLinks = {
     },
     {
       path: "/request/create",
-      component: <Navigate to="/requests/create" replace />,
+      component: <PreserveQueryNavigate to="/requests/create" />,
       isPublic: false,
     },
     {

@@ -23,6 +23,7 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  Plus,
   Search,
   Sun,
 } from "lucide-react";
@@ -224,7 +225,7 @@ export const SparkTopbar: React.FC = () => {
 
   return (
     <header
-      className="sticky top-0 z-30 min-h-[48px] px-4 sm:px-6 py-1.5 flex items-center justify-between gap-2 sm:gap-3 flex-nowrap"
+      className="sticky top-0 z-30 min-h-[48px] px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 sm:gap-3 flex-nowrap"
       style={{
         background: "color-mix(in srgb, var(--spark-bg) 92%, transparent)",
         borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -233,7 +234,7 @@ export const SparkTopbar: React.FC = () => {
       }}
     >
       {/* Left: menu + quiet breadcrumb + (optional) public share-link pill */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <button
           type="button"
           className="md:hidden btn btn-ghost btn-sm btn-square shrink-0"
@@ -244,14 +245,16 @@ export const SparkTopbar: React.FC = () => {
           <Menu size={19} strokeWidth={1.85} />
         </button>
         {isClient ? (
-          <TenantLogo
-            variant="header"
-            tone="dark"
-            name={clientName || tenantMeta?.requestUrlName}
-            requestUrlName={tenantMeta?.requestUrlName}
-            tenantSlug={tenantSlug}
-            image={tenantMeta?.logo}
-          />
+          <div className="min-w-0 max-w-[132px] sm:max-w-none overflow-hidden">
+            <TenantLogo
+              variant="header"
+              tone="dark"
+              name={clientName || tenantMeta?.requestUrlName}
+              requestUrlName={tenantMeta?.requestUrlName}
+              tenantSlug={tenantSlug}
+              image={tenantMeta?.logo}
+            />
+          </div>
         ) : null}
         {/* On phones staff see the client chip instead of the crumb: the
             page title sits right below and the sidebar (which names the
@@ -282,7 +285,7 @@ export const SparkTopbar: React.FC = () => {
 
         {!isClient && clientName ? (
           <span
-            className="inline-flex md:hidden items-center px-2.5 py-1 rounded-[6px] text-xs font-medium truncate max-w-[130px]"
+            className="inline-flex md:hidden items-center px-2 py-1 rounded-[6px] text-xs font-medium truncate max-w-[120px] sm:max-w-[160px]"
             style={{
               color: "var(--spark-text)",
               border: "1px solid var(--spark-border)",
@@ -306,10 +309,12 @@ export const SparkTopbar: React.FC = () => {
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Tablet quick CTA; on phones (< sm) tucked into Account menu so
+            Menu, brand mark, Jump, Notifications, and Account fit cleanly. */}
         <button
           type="button"
           onClick={() => navigate("/requests/create")}
-          className="flex md:hidden items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition hover:opacity-90 active:scale-[0.99]"
+          className="hidden sm:flex md:hidden items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition hover:opacity-90 active:scale-[0.99]"
           aria-label="Create Request"
           style={{
             background: "var(--spark-lime)",
@@ -458,6 +463,26 @@ export const SparkTopbar: React.FC = () => {
               />
 
               <div className="space-y-0.5">
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="topbar-mobile-create-request"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate("/requests/create");
+                  }}
+                  className="sm:hidden w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] font-semibold text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <Plus
+                    size={14}
+                    strokeWidth={2}
+                    className="shrink-0"
+                    style={{ color: "var(--spark-text)" }}
+                    aria-hidden="true"
+                  />
+                  <span>Create request</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"

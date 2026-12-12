@@ -21,6 +21,7 @@ import {
   List as ListIcon,
   Map as MapIcon,
   MapPin,
+  MoreHorizontal,
   Route as RouteIcon,
   SlidersHorizontal,
   X,
@@ -1710,6 +1711,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
 
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
   const [buyerPackMounted, setBuyerPackMounted] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const mobileMoreRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(mobileMoreOpen, () => setMobileMoreOpen(false), mobileMoreRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
   useEffect(() => {
     if (buyerPackOpen) setBuyerPackMounted(true);
   }, [buyerPackOpen]);
@@ -1745,7 +1751,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         support="One pin per store. Coverage counts filed recaps only: sampled is one visit, repeat is two or more."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {stores.length > 0 ? <AccountUploader list={list} quiet /> : null}
+            <div className="hidden sm:flex items-center gap-2">
+              {stores.length > 0 ? <AccountUploader list={list} quiet /> : null}
+            </div>
             <SparkPrimaryButton
               onPointerEnter={() => {
                 void loadBuyerProofPackSheet().catch(() => {});
@@ -1761,6 +1769,94 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 ? `Generate buyer readout · ${selectedRetailerLabel}`
                 : "Generate buyer readout"}
             </SparkPrimaryButton>
+            {stores.length > 0 || listStores.length > 0 ? (
+              <div ref={mobileMoreRef} className="relative sm:hidden">
+                <button
+                  type="button"
+                  data-testid="account-map-mobile-more-btn"
+                  aria-label="More map actions"
+                  aria-haspopup="menu"
+                  aria-expanded={mobileMoreOpen}
+                  onClick={() => setMobileMoreOpen((v) => !v)}
+                  className="spark-btn-ghost !px-2.5 !py-2 inline-flex items-center justify-center cursor-pointer"
+                >
+                  <MoreHorizontal size={16} strokeWidth={1.9} aria-hidden="true" />
+                </button>
+                {mobileMoreOpen ? (
+                  <div
+                    role="menu"
+                    data-testid="account-map-mobile-more-menu"
+                    className="spark-popover absolute right-0 mt-1.5 w-56 rounded-xl p-2 z-30 space-y-1.5"
+                    style={{
+                      background: "var(--spark-surface)",
+                      border: "1px solid var(--spark-border)",
+                      boxShadow: "var(--spark-elev-2)",
+                    }}
+                  >
+                    {stores.length > 0 ? (
+                      <div
+                        className="px-2 py-1.5 rounded-lg"
+                        style={{ background: "var(--spark-surface-2)" }}
+                      >
+                        <AccountUploader list={list} quiet />
+                      </div>
+                    ) : null}
+                    {listStores.length > 0 ? (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            const filterLabel = [
+                              selectedRetailerLabel,
+                              selectedMarketLabel,
+                              activeMapBounds ? "Map Area" : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ");
+                            const brief = formatAccountMapCoverageBrief({
+                              brandName: mapBrandName,
+                              filterLabel: filterLabel || undefined,
+                              stores: sortedListStores,
+                              overdueKeys: overdue45Keys,
+                              signalKeys: signalStoreKeys,
+                              signals: scopedStoreSignals,
+                            });
+                            setMobileMoreOpen(false);
+                            void navigator.clipboard
+                              ?.writeText(brief)
+                              .then(() => {
+                                showAlert("Territory coverage brief copied.", "success");
+                              })
+                              .catch(() => {
+                                showAlert("Could not copy brief to clipboard.", "warning");
+                              });
+                          }}
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          <Copy size={13} aria-hidden="true" />
+                          <span>Copy coverage brief</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMobileMoreOpen(false);
+                            downloadAccountMapCsv(sortedListStores, scopedStoreSignals);
+                          }}
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          <Download size={13} aria-hidden="true" />
+                          <span>Export CSV ({sortedListStores.length.toLocaleString("en-US")})</span>
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         }
       />
@@ -1794,7 +1890,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       <SparkFilterBar
         label="Stores"
         search={
-          <div className="inline-flex items-center gap-1.5">
+          <div className="w-full sm:w-auto inline-flex items-center gap-1.5">
             <input
               type="search"
               value={search}
@@ -1807,8 +1903,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               }}
               placeholder="Search store, city, or ask AI (e.g. 'unvisited WI & MN')…"
               aria-label="Search stores by name, city, address, or natural language"
-              className="spark-filter-search"
-              style={{ minWidth: 230, maxWidth: 320 }}
+              className="spark-filter-search w-full sm:w-auto sm:min-w-[230px] sm:max-w-[320px]"
             />
             {search.trim().length >= 3 ? (
               <button
@@ -2154,7 +2249,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             {prospectAnchor || mapMoved || activeMapBounds ? (
               <div
                 data-map-overlay="true"
-                className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex flex-wrap items-center justify-center gap-1.5 max-w-[calc(100%-10rem)] pointer-events-none"
+                data-testid="map-stage-overlay-pills"
+                className="absolute top-14 left-3 right-3 sm:top-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-10 flex flex-wrap items-center justify-start sm:justify-center gap-1.5 sm:max-w-[calc(100%-16rem)] lg:max-w-[calc(100%-10rem)] pointer-events-none"
               >
                 {prospectAnchor ? (
                   <div

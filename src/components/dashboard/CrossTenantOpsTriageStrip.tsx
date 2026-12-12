@@ -1,10 +1,26 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, RefreshCw } from "lucide-react";
 import useSparkRole from "@/hooks/useSparkRole";
 import { switchWorkspace } from "@/layout/workspaceSwitch";
 import { useAuthStore } from "@/store/authStore";
 import type { SwitchableTenant } from "@/lib/tenantDeepLink";
+
+export type OpsTriageOldestKind = "approval" | "recap" | "walkup" | "receipt";
+
+export interface OpsTriageOldestItem {
+  tenantUuid?: string;
+  tenantId?: string;
+  brandName?: string | null;
+  kind?: OpsTriageOldestKind | null;
+  targetPath?: string | null;
+  createdAt?: string | null;
+  oldestPendingAt?: string | null;
+  ageHours?: number | null;
+  oldestPendingHours?: number | null;
+  ageLabel?: string | null;
+  oldestPendingAgeLabel?: string | null;
+}
 
 export interface OpsTriageBrandRow extends SwitchableTenant {
   pendingApprovals: number;
@@ -16,6 +32,11 @@ export interface OpsTriageBrandRow extends SwitchableTenant {
   awaitingPayoutReceipts: number;
   totalActionable: number;
   urgencyScore: number;
+  oldestPendingAt?: string | null;
+  oldestPendingHours?: number | null;
+  oldestPendingAgeLabel?: string | null;
+  oldestPendingKind?: OpsTriageOldestKind | null;
+  oldestPendingTargetPath?: string | null;
 }
 
 export interface OpsTriageTotals {
@@ -34,7 +55,160 @@ export interface OpsTriagePayload {
   ok: boolean;
   totals: OpsTriageTotals;
   brands: OpsTriageBrandRow[];
+  oldestItem?: OpsTriageOldestItem | null;
   generatedAt?: string;
+}
+
+export interface ResolvedOpsAge {
+  label: string;
+  hours: number | null;
+  overdue: boolean;
+}
+
+const KIND_TARGET_PATHS: Record<OpsTriageOldestKind, string> = {
+  approval: "/approvals",
+  recap: "/recaps/list?status=needs_review",
+  walkup: "/walkups",
+  receipt: "/receipts",
+};
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function targetPathForOpsKind(
+  kind?: OpsTriageOldestKind | null,
+): string | null {
+  if (!kind) return null;
+  return KIND_TARGET_PATHS[kind] ?? null;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function resolveOpsPendingAge(
+  input: {
+    oldestPendingAt?: string | null;
+    oldestPendingHours?: number | null;
+    oldestPendingAgeLabel?: string | null;
+  },
+  nowMs: number = Date.now(),
+): ResolvedOpsAge | null {
+  let hours: number | null =
+    typeof input.oldestPendingHours === "number" &&
+    Number.isFinite(input.oldestPendingHours) &&
+    input.oldestPendingHours >= 0
+      ? input.oldestPendingHours
+      : null;
+
+  if (hours == null && input.oldestPendingAt) {
+    const parsed = Date.parse(input.oldestPendingAt);
+    if (Number.isFinite(parsed)) {
+      hours = Math.max(0, (nowMs - parsed) / 3_600_000);
+    }
+  }
+
+  const trimmedLabel = (input.oldestPendingAgeLabel ?? "").trim();
+  if (trimmedLabel) {
+    const overdue =
+      hours != null
+        ? hours >= 24
+        : /\bd\b|\bday/i.test(trimmedLabel) || /^\d+d$/i.test(trimmedLabel);
+    return { label: trimmedLabel, hours, overdue };
+  }
+
+  if (hours == null) return null;
+  const label =
+    hours < 1
+      ? "<1h"
+      : hours < 24
+        ? `${Math.floor(hours)}h`
+        : `${Math.floor(hours / 24)}d`;
+  return { label, hours, overdue: hours >= 24 };
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function defaultBrandTargetPath(brand: OpsTriageBrandRow): string {
+  const explicit = (brand.oldestPendingTargetPath ?? "").trim();
+  if (explicit.startsWith("/")) return explicit;
+  const fromKind = targetPathForOpsKind(brand.oldestPendingKind);
+  if (fromKind) return fromKind;
+  if (brand.overdueApprovals72h > 0) return "/approvals";
+  if (brand.overdueRecaps24h > 0) return "/recaps/list?status=needs_review";
+  if (brand.pendingApprovals > 0) return "/approvals";
+  if (brand.recapsNeedsReview > 0) return "/recaps/list?status=needs_review";
+  if (brand.pendingWalkups > 0) return "/walkups";
+  return "/receipts";
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function resolveReviewOldestTarget(
+  payload: Pick<OpsTriagePayload, "brands" | "oldestItem">,
+  nowMs: number = Date.now(),
+): {
+  brand: OpsTriageBrandRow;
+  targetPath: string;
+  ageLabel: string | null;
+} | null {
+  const { brands, oldestItem } = payload;
+  if (!brands || brands.length === 0) return null;
+
+  if (oldestItem) {
+    const matchByUuid = oldestItem.tenantUuid
+      ? brands.find(
+          (b) => b.uuid.toLowerCase() === oldestItem.tenantUuid!.toLowerCase(),
+        )
+      : undefined;
+    const matchById =
+      !matchByUuid && oldestItem.tenantId
+        ? brands.find((b) => b.id === oldestItem.tenantId)
+        : undefined;
+    const matched = matchByUuid ?? matchById;
+    if (matched) {
+      const explicitTarget = (oldestItem.targetPath ?? "").trim();
+      const targetPath = explicitTarget.startsWith("/")
+        ? explicitTarget
+        : targetPathForOpsKind(oldestItem.kind) ?? defaultBrandTargetPath(matched);
+      const age = resolveOpsPendingAge(
+        {
+          oldestPendingAt:
+            oldestItem.oldestPendingAt ??
+            oldestItem.createdAt ??
+            matched.oldestPendingAt,
+          oldestPendingHours:
+            oldestItem.oldestPendingHours ??
+            oldestItem.ageHours ??
+            matched.oldestPendingHours,
+          oldestPendingAgeLabel:
+            oldestItem.oldestPendingAgeLabel ??
+            oldestItem.ageLabel ??
+            matched.oldestPendingAgeLabel,
+        },
+        nowMs,
+      );
+      return {
+        brand: matched,
+        targetPath,
+        ageLabel: age?.label ?? null,
+      };
+    }
+  }
+
+  let oldestBrand: OpsTriageBrandRow | null = null;
+  let maxHours = -1;
+  let oldestAgeLabel: string | null = null;
+  for (const brand of brands) {
+    const age = resolveOpsPendingAge(brand, nowMs);
+    if (age?.hours != null && age.hours > maxHours) {
+      maxHours = age.hours;
+      oldestBrand = brand;
+      oldestAgeLabel = age.label;
+    }
+  }
+
+  const chosen = oldestBrand ?? brands[0];
+  const fallbackAge =
+    oldestAgeLabel ?? resolveOpsPendingAge(chosen, nowMs)?.label ?? null;
+  return {
+    brand: chosen,
+    targetPath: defaultBrandTargetPath(chosen),
+    ageLabel: fallbackAge,
+  };
 }
 
 function apiOrigin(): string {
@@ -77,13 +251,14 @@ async function fetchCrossTenantOpsTriage(
 
 export const CrossTenantOpsTriageStrip: React.FC<{
   compact?: boolean;
-}> = ({ compact = false }) => {
+  initialData?: OpsTriagePayload | null;
+}> = ({ compact = false, initialData = null }) => {
   const { isClient, isAdmin } = useSparkRole();
   const currentTenantUuid = useAuthStore((s) => s.tenantUuid);
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [data, setData] = useState<OpsTriagePayload | null>(null);
+  const [data, setData] = useState<OpsTriagePayload | null>(initialData);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
@@ -101,9 +276,9 @@ export const CrossTenantOpsTriageStrip: React.FC<{
   }, [isClient, isAdmin]);
 
   useEffect(() => {
-    if (isClient || !isAdmin) return;
+    if (isClient || !isAdmin || initialData) return;
     void load();
-  }, [isClient, isAdmin, load]);
+  }, [isClient, isAdmin, initialData, load]);
 
   if (isClient || !isAdmin) return null;
   if (!data) return null;
@@ -166,6 +341,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
   const visibleBrands = expanded ? brands : brands.slice(0, maxInitial);
   const receiptActionTotal =
     totals.pendingReceipts + totals.awaitingPayoutReceipts;
+  const reviewOldestTarget = resolveReviewOldestTarget(data);
 
   return (
     <section
@@ -232,16 +408,38 @@ export const CrossTenantOpsTriageStrip: React.FC<{
             )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={loading}
-          className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-          aria-label="Refresh cross-brand triage"
-        >
-          <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-          <span>{loading ? "Refreshing…" : "Refresh"}</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {reviewOldestTarget ? (
+            <button
+              type="button"
+              data-testid="ops-triage-review-oldest"
+              onClick={() =>
+                jumpBrandQueue(
+                  reviewOldestTarget.brand,
+                  reviewOldestTarget.targetPath,
+                )
+              }
+              className="spark-btn-primary !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              title={`Open oldest pending queue in ${reviewOldestTarget.brand.name}${
+                reviewOldestTarget.ageLabel
+                  ? ` (${reviewOldestTarget.ageLabel} old)`
+                  : ""
+              }`}
+            >
+              <span>Review oldest →</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            aria-label="Refresh cross-brand triage"
+          >
+            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
+            <span>{loading ? "Refreshing…" : "Refresh"}</span>
+          </button>
+        </div>
       </div>
 
       <div
@@ -254,6 +452,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
             currentTenantUuid?.toLowerCase() === brand.uuid.toLowerCase();
           const brandReceipts =
             brand.pendingReceipts + brand.awaitingPayoutReceipts;
+          const rowAge = resolveOpsPendingAge(brand);
 
           return (
             <div
@@ -261,7 +460,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
               className="py-2.5 flex flex-wrap items-center justify-between gap-2.5"
               style={{ borderColor: "var(--spark-border)" }}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 {brand.logo ? (
                   <img
                     src={brand.logo}
@@ -270,7 +469,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                   />
                 ) : (
                   <span
-                    className="w-5 h-5 rounded grid place-items-center text-[10px] font-bold shrink-0"
+                    className="w-5 h-5 rounded grid place-items-center text-[11px] font-bold shrink-0"
                     style={{
                       background: "var(--spark-surface-2)",
                       border: "1px solid var(--spark-border)",
@@ -289,7 +488,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                 </span>
                 {isCurrent && (
                   <span
-                    className="text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0"
+                    className="text-[11px] font-medium px-1.5 py-0.5 rounded shrink-0"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -298,6 +497,31 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                     Active
                   </span>
                 )}
+                {rowAge ? (
+                  <span
+                    data-testid="ops-triage-oldest-age"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded tab-num shrink-0"
+                    style={
+                      rowAge.overdue
+                        ? {
+                            background:
+                              "color-mix(in srgb, var(--spark-orange) 12%, transparent)",
+                            border:
+                              "1px solid color-mix(in srgb, var(--spark-orange) 32%, transparent)",
+                            color: "var(--spark-orange)",
+                          }
+                        : {
+                            background: "var(--spark-surface-2)",
+                            border: "1px solid var(--spark-border)",
+                            color: "var(--spark-text-meta)",
+                          }
+                    }
+                    title={`Oldest pending item in ${brand.name}: ${rowAge.label}`}
+                  >
+                    <Clock size={10.5} strokeWidth={2} aria-hidden="true" />
+                    <span>Oldest {rowAge.label}</span>
+                  </span>
+                ) : null}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">

@@ -2,8 +2,8 @@
  * Builds pre-filled "Book Repeat Demo" / "Book Visit" URLs from a shared recap,
  * client recap detail, reorder lead, or shelf out-of-stock alert.
  *
- * - Authenticated client/staff users land on `/request/create?...` (which reads
- *   `venue`, `address`, `state`, and `notes` via `useSearchParams`).
+ * - Authenticated client/staff users land directly on `/requests/create?...`
+ *   (which reads `venue`, `address`, `state`, and `notes` via `useSearchParams`).
  * - Unauthenticated public viewers on `/r/:token` land on the brand's public
  *   express booking form `/spark-form/:slug?...` (reading `venue`, `address`,
  *   and `notes`).
@@ -45,7 +45,7 @@ export function buildRepeatDemoHref(opts: RepeatDemoHrefOptions): string | null 
   qs.set("notes", noteParts.join(" · "));
 
   if (opts.isAuthenticated) {
-    return `/request/create?${qs.toString()}`;
+    return `/requests/create?${qs.toString()}`;
   }
 
   const slug = (opts.requestUrlName || opts.tenantSlug || "").trim();

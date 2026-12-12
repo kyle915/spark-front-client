@@ -81,6 +81,7 @@ export const CustomRecapsListQuery = graphql`
           peopleEngaged
           heroImageUrl
           customRecapFilesCount
+          customRecapPhotosCount
           accountSpend
           baDisplayName
         }

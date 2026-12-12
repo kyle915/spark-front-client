@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s48o",
+    date: "December 11, 2026",
+    title: "Wave 16 Reporting Accuracy, Performance-First Client Home, Actionable Admin Ops Cockpit, Repeat Booking & Client Recap Polish",
+    staffOnly: true,
+    items: [
+      "Admin Ops Cockpit & Cross-Brand Triage: promoted `#ops-triage` (overdue approvals/recaps, staffing gaps, live shifts, and operational issues) above the workspace setup checklist in `DashboardEvent`, demoted raw Active requests volume out of headline KPI tiles into a quiet header metadata link, and added per-brand oldest pending item age (`oldestPendingAgeLabel`) plus a global 1-click `Review oldest` CTA backed by batched `GROUP BY Min(...)` queries in `/api/admin/ops-triage`.",
+      "Reporting Parity, Repeat Booking & Photo Counts: switched `ProgramPerformanceStage` Events run to distinct `breakdown.events`, standardized inclusive `days - 1` calendar windows across Home, Insights, Reports, and prefetch helpers, preserved the active reporting horizon when switching from Home Overview to Performance or Program Report, surfaced the eligible conversion denominator beside Conversion %, added zero-migration `recapPhotosCount` and `customRecapPhotosCount` resolvers (visible images only, excluding receipt/internal files for clients), and added `PreserveQueryNavigate` on `/request/create` so `repeatDemoUrl` preserves venue and notes through redirects.",
+      "Client Home Hierarchy, Contrast, Mobile Toolbars & Recap Title Hygiene: reordered Client Home Overview (`ProgramPerformanceStage` → Executive Takeaway + 2×2 field proof strip → Recommended Actions → Upcoming Activations, with auto-collapsed onboarding progress once live), raised `--spark-text-meta` WCAG AA contrast in light and dark modes with an `11px` label floor, fixed the mobile Account Map button overlap with a compact overflow menu alongside slimmer mobile toolbars in `SparkTopbar` and `SparkRecapsList`, and added `formatClientSafeRecapTitle` to strip internal ops prefixes and template suffixes on client-facing and shared recap views while preserving full titles in admin view.",
+    ],
+  },
+  {
     id: "2026-12-11s47o",
     date: "December 11, 2026",
     title: "Collapsed Rail Overlay Layering Fix",
@@ -570,6 +581,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s48o",
+  "2026-12-11s48",
   "2026-12-11s47o",
   "2026-12-11s47",
   "2026-12-11s46o",

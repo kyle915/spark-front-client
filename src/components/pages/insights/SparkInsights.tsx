@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import DashboardProgramSwitch from "@/field/DashboardProgramSwitch";
 import FieldMarketingScorecard from "@/field/FieldMarketingScorecard";
 import { isTorchTenant } from "@/field/torch";
@@ -30,11 +30,12 @@ import { ProgramPerformanceStage } from "@/components/charts/ProgramPerformanceS
 import { formatFriendlyDateRange } from "@/components/charts/programPerformanceHelpers";
 import { cleanEventName, formatTimelineDay, timelineKind } from "@/utils/eventLabel";
 import {
-  computeInsightsDateWindow,
+  comparisonPeriodForRange,
   filterTimelineEventsByState,
   formatInsightsSummaryCopy,
   INSIGHTS_RANGES as RANGES,
   resolveInsightsRedirectTarget,
+  stageRangeForInsightsRange,
   type InsightsRangeKey as RangeKey,
 } from "./insightsHelpers";
 import MarketConcentrationStrip from "@/components/insights/MarketConcentrationStrip";
@@ -494,25 +495,103 @@ function InsightsTimeline({
   );
 }
 
+export type SharedInsightsHorizon = "30d" | "90d" | "ytd";
+
+/** Maps Client Home's shared horizon (`30d` / `90d` / `ytd`) to InsightsBody's RangeKey. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function mapHorizonToInsightsRange(
+  horizon?: SharedInsightsHorizon,
+): RangeKey {
+  if (horizon === "90d") return "qtd";
+  if (horizon === "ytd") return "ytd";
+  return "30d";
+}
+
+function formatLocalCalendarYmd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Exact inclusive calendar-day window for Performance (`7d` = 7 dates,
+ * `30d` = 30 dates, `qtd` / `90d` = 90 dates, `ytd` = Jan 1..today) so
+ * Client Home Overview, Performance, and Program Report always agree.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function computePerformanceDateWindow(
+  range: RangeKey,
+  now: Date = new Date(),
+): {
+  startDate: string;
+  endDate: string;
+  filters: DashboardFilters;
+  rangeLabel: string;
+  comparisonPeriod: "month" | "quarter" | "year";
+  stageRange: "7d" | "30d" | "90d" | "ytd";
+} {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(today);
+  if (range === "ytd") {
+    start.setMonth(0, 1);
+  } else {
+    const days = range === "7d" ? 7 : range === "30d" ? 30 : 90;
+    start.setDate(today.getDate() - (days - 1));
+  }
+  const startDate = formatLocalCalendarYmd(start);
+  const endDate = formatLocalCalendarYmd(today);
+  const filters: DashboardFilters = {
+    distributorIds: [],
+    rmmAsignedId: null,
+    quarter: null,
+    startDate,
+    endDate,
+  };
+  const rangeLabel =
+    RANGES.find((r) => r.key === range)?.label ?? range;
+  return {
+    startDate,
+    endDate,
+    filters,
+    rangeLabel,
+    comparisonPeriod: comparisonPeriodForRange(range),
+    stageRange: stageRangeForInsightsRange(range),
+  };
+}
+
 /** Program analytics body — embedded on Dashboard (admin + client). */
 export function InsightsBody({
   embedded = false,
   omitNarration = false,
+  initialRange,
 }: {
   embedded?: boolean;
   /** Client home renders the weekly summary above Performance itself. */
   omitNarration?: boolean;
+  /** Preserves the parent dashboard's selected reporting period (30d / 90d / ytd). */
+  initialRange?: SharedInsightsHorizon;
 }) {
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
-  const [range, setRange] = useState<RangeKey>("30d");
+  const [range, setRange] = useState<RangeKey>(() =>
+    mapHorizonToInsightsRange(initialRange),
+  );
   const [selectedState, setSelectedState] = useState<string | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [copying, setCopying] = useState(false);
   const { program, choose: chooseProgram } = useDashboardProgram(torch);
   const fieldProgram = program === "field";
+  const prevInitialRangeRef = useRef<SharedInsightsHorizon | undefined>(
+    initialRange,
+  );
+
+  useEffect(() => {
+    if (initialRange && initialRange !== prevInitialRangeRef.current) {
+      prevInitialRangeRef.current = initialRange;
+      setRange(mapHorizonToInsightsRange(initialRange));
+      setSelectedState(null);
+    }
+  }, [initialRange]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -527,7 +606,7 @@ export function InsightsBody({
   }, []);
 
   const { startDate, endDate, filters, rangeLabel, comparisonPeriod, stageRange } =
-    useMemo(() => computeInsightsDateWindow(range), [range]);
+    useMemo(() => computePerformanceDateWindow(range), [range]);
   const kpiYear = new Date().getFullYear();
 
   const onCopySummary = async () => {

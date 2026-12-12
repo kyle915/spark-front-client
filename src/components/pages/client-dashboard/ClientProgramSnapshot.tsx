@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { CalendarRange, Plus } from "lucide-react";
@@ -39,6 +39,13 @@ const EMPTY_DASHBOARD_METRICS = {
   purchaseIntentBase: 0,
 };
 
+export interface ClientPurchaseIntentSummary {
+  horizon: ClientSnapshotHorizon;
+  rate: string;
+  asked: string | null;
+  priorText: string | null;
+}
+
 export interface ClientProgramSnapshotProps {
   tenantId: string;
   /** Controlled horizon lifted into SparkClientDashboard (falls back to internal state when omitted). */
@@ -47,11 +54,13 @@ export interface ClientProgramSnapshotProps {
   /** Omit outer .spark-card border/background when fused above WeeklySummaryCard. */
   embeddedInCard?: boolean;
   /**
-   * When rendered directly above ProgramPerformanceStage's interactive
+   * When rendered alongside ProgramPerformanceStage's interactive
    * FusedKpiHeaderBand on Client Home Overview, omit the 4 duplicate headline
-   * KPI tiles and show a calm Executive Brief + Purchase Intent strip instead.
+   * KPI tiles and show a calm Executive Takeaway + Purchase Intent strip instead.
    */
   hideDuplicateKpis?: boolean;
+  /** Optional callback so Client Home can surface Purchase Intent in the top KPI header strip with zero extra queries. */
+  onPurchaseIntentChange?: (summary: ClientPurchaseIntentSummary | null) => void;
 }
 
 /**
@@ -72,6 +81,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   onHorizonChange,
   embeddedInCard = false,
   hideDuplicateKpis = false,
+  onPurchaseIntentChange,
 }) => {
   const [uncontrolledHorizon, setUncontrolledHorizon] =
     useState<ClientSnapshotHorizon>("30d");
@@ -173,9 +183,41 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   const intent = ofAsked(m.purchaseIntent, m.purchaseIntentBase);
   const hasPriorActivity = (prior.totalEvents ?? 0) > 0;
   const hasPriorConv = (convKpis?.previousRecaps ?? 0) > 0;
+  const priorIntentPctForSummary = normalizeDashboardRatePct(
+    prior.purchaseIntent,
+    prior.purchaseIntentBase,
+  );
+  const priorIntentSummaryText =
+    hasPriorActivity && priorIntentPctForSummary != null
+      ? `${formatPriorRate(priorIntentPctForSummary)} ${priorLabel}`
+      : null;
 
   const hasActivity =
     (m.totalEvents ?? 0) > 0 || (m.consumersSampled ?? 0) > 0 || sold > 0;
+
+  const intentRate = intent?.rate ?? null;
+  const intentAsked = intent?.asked ?? null;
+
+  useEffect(() => {
+    if (!onPurchaseIntentChange) return;
+    if (!hasActivity || !intentRate) {
+      onPurchaseIntentChange(null);
+      return;
+    }
+    onPurchaseIntentChange({
+      horizon,
+      rate: intentRate,
+      asked: intentAsked,
+      priorText: priorIntentSummaryText,
+    });
+  }, [
+    onPurchaseIntentChange,
+    hasActivity,
+    horizon,
+    intentRate,
+    intentAsked,
+    priorIntentSummaryText,
+  ]);
 
   if (!hasActivity) {
     return (
@@ -374,13 +416,27 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       aria-label={`Your program · ${heading}`}
     >
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-baseline gap-2.5 flex-wrap">
           <h2
-            className="text-xl sm:text-2xl font-semibold"
+            className={
+              hideDuplicateKpis && embeddedInCard
+                ? "display text-base sm:text-lg font-semibold m-0"
+                : "text-xl sm:text-2xl font-semibold"
+            }
             style={{ letterSpacing: "-0.02em" }}
           >
-            {heading}
+            {hideDuplicateKpis && embeddedInCard
+              ? "Executive takeaway"
+              : heading}
           </h2>
+          {hideDuplicateKpis && embeddedInCard ? (
+            <span
+              className="text-xs font-medium tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {heading}
+            </span>
+          ) : null}
           {!isControlled ? (
             <>
               <LeafTabs

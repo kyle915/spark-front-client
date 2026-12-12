@@ -102,7 +102,7 @@ export function computeSnapshotHorizon(
   } else {
     const days = horizon === "90d" ? 90 : 30;
     start = new Date(end);
-    start.setDate(end.getDate() - days);
+    start.setDate(end.getDate() - (days - 1));
     heading = `Last ${days} days`;
   }
 

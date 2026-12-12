@@ -65,7 +65,7 @@ describe("publicFieldPreload", () => {
 });
 
 describe("buildRepeatDemoHref", () => {
-  it("builds authenticated /request/create URLs with venue, address, state, and SKUs", () => {
+  it("builds authenticated /requests/create URLs with venue, address, state, and SKUs", () => {
     const href = buildRepeatDemoHref({
       isAuthenticated: true,
       storeName: "Central Market Austin",
@@ -76,7 +76,7 @@ describe("buildRepeatDemoHref", () => {
     });
     expect(href).toBeTruthy();
     const parsed = new URL(`https://client.igniteproductions.co${href}`);
-    expect(parsed.pathname).toBe("/request/create");
+    expect(parsed.pathname).toBe("/requests/create");
     expect(parsed.searchParams.get("venue")).toBe("Central Market Austin");
     expect(parsed.searchParams.get("address")).toBe("4001 N Lamar Blvd, Austin, TX");
     expect(parsed.searchParams.get("state")).toBe("TX");

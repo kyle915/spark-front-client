@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, X } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import { fetchBrandOnboardingSnapshot } from "@/components/pages/help/brandOnboardingClient";
@@ -9,6 +9,7 @@ import {
   computeBrandOnboardingSummary,
   shouldShowClientOnboardingCard,
   type BrandOnboardingSnapshot,
+  type BrandOnboardingSummary,
 } from "@/components/pages/help/brandOnboardingHelpers";
 
 function readDismissed(tenantId: string): boolean {
@@ -19,76 +20,99 @@ function readDismissed(tenantId: string): boolean {
   }
 }
 
-export const BrandOnboardingProgressCard: React.FC<{
-  tenantId: string | null;
+export interface BrandOnboardingProgressViewProps {
   brandName?: string | null;
-}> = ({ tenantId, brandName }) => {
-  const tenantMeta = useAuthStore((s) => s.tenantMeta);
-  const tenantSlug = useAuthStore((s) => s.tenantSlug);
-  const id = tenantId ? String(tenantId) : "";
+  summary: BrandOnboardingSummary;
+  hasLiveProgram?: boolean;
+  expanded: boolean;
+  onToggleExpanded: () => void;
+  onDismiss: () => void;
+}
 
-  const [dismissed, setDismissed] = useState<boolean>(() =>
-    id ? readDismissed(id) : true,
-  );
-  const [snapshot, setSnapshot] = useState<BrandOnboardingSnapshot | null>(null);
-
-  useEffect(() => {
-    setDismissed(id ? readDismissed(id) : true);
-    setSnapshot(null);
-  }, [id]);
-
-  useEffect(() => {
-    if (!id || dismissed) return;
-    let cancelled = false;
-    fetchBrandOnboardingSnapshot(id, {
-      isIgniteAdmin: false,
-      fallbackLogoUrl: tenantMeta?.logo ?? null,
-      fallbackName: brandName ?? tenantMeta?.requestUrlName ?? tenantSlug ?? null,
-    })
-      .then((res) => {
-        if (!cancelled) setSnapshot(res);
-      })
-      .catch(() => {
-        if (!cancelled) setSnapshot(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id, dismissed, brandName, tenantMeta?.logo, tenantMeta?.requestUrlName, tenantSlug]);
-
-  const summary = useMemo(
-    () => (snapshot ? computeBrandOnboardingSummary(snapshot) : null),
-    [snapshot],
-  );
-
-  if (
-    !id ||
-    !snapshot ||
-    !summary ||
-    !shouldShowClientOnboardingCard({
-      isBrandAdmin: snapshot.isBrandAdmin,
-      dismissed,
-      doneCount: summary.doneCount,
-      totalCount: summary.totalCount,
-    })
-  ) {
-    return null;
-  }
-
+export const BrandOnboardingProgressView: React.FC<
+  BrandOnboardingProgressViewProps
+> = ({
+  brandName,
+  summary,
+  hasLiveProgram = false,
+  expanded,
+  onToggleExpanded,
+  onDismiss,
+}) => {
   const remaining = summary.steps.filter((s) => !s.done);
+  const nextStep = remaining[0] ?? null;
 
-  const handleDismiss = () => {
-    setDismissed(true);
-    try {
-      window.localStorage.setItem(brandOnboardingDismissKey(id), "1");
-    } catch {
-      /* ignore storage errors */
-    }
-  };
+  if (hasLiveProgram && !expanded) {
+    return (
+      <section
+        aria-label="Brand workspace onboarding progress"
+        data-testid="brand-onboarding-compact-bar"
+        className="spark-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 text-xs">
+          <span
+            className="mono text-[10px] uppercase tracking-[0.14em] font-semibold"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Workspace setup
+          </span>
+          <span aria-hidden="true" style={{ color: "var(--spark-text-meta)" }}>
+            ·
+          </span>
+          <span
+            className="font-medium tab-num"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {summary.doneCount} of {summary.totalCount} complete
+          </span>
+          {nextStep ? (
+            <>
+              <span
+                aria-hidden="true"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                ·
+              </span>
+              <span
+                className="truncate"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Next: {nextStep.title}
+              </span>
+            </>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleExpanded}
+            aria-expanded={false}
+            data-testid="brand-onboarding-expand-btn"
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+          >
+            <span>Expand</span>
+            <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss setup progress card"
+            title="Dismiss"
+            className="rounded-lg p-1 cursor-pointer transition spark-row-hover"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            <X size={14} strokeWidth={1.85} />
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
       aria-label="Brand workspace onboarding progress"
+      data-testid="brand-onboarding-expanded-card"
       className="spark-card p-4 sm:p-5 space-y-3"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -125,9 +149,21 @@ export const BrandOnboardingProgressCard: React.FC<{
             Finish Setup
             <ArrowRight size={13} strokeWidth={2} />
           </Link>
+          {hasLiveProgram ? (
+            <button
+              type="button"
+              onClick={onToggleExpanded}
+              aria-expanded={true}
+              data-testid="brand-onboarding-collapse-btn"
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>Collapse</span>
+              <ChevronUp size={13} strokeWidth={2} aria-hidden="true" />
+            </button>
+          ) : null}
           <button
             type="button"
-            onClick={handleDismiss}
+            onClick={onDismiss}
             aria-label="Dismiss setup progress card"
             title="Dismiss"
             className="rounded-lg p-1.5 cursor-pointer transition spark-row-hover"
@@ -180,6 +216,91 @@ export const BrandOnboardingProgressCard: React.FC<{
         </div>
       ) : null}
     </section>
+  );
+};
+
+export const BrandOnboardingProgressCard: React.FC<{
+  tenantId: string | null;
+  brandName?: string | null;
+  /** When true (brand already has active events/recaps/requests), auto-collapse into a compact single-line bar. */
+  hasLiveProgram?: boolean;
+}> = ({ tenantId, brandName, hasLiveProgram = false }) => {
+  const tenantMeta = useAuthStore((s) => s.tenantMeta);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
+  const id = tenantId ? String(tenantId) : "";
+
+  const [dismissed, setDismissed] = useState<boolean>(() =>
+    id ? readDismissed(id) : true,
+  );
+  const [expanded, setExpanded] = useState<boolean>(false);
+  const [snapshot, setSnapshot] = useState<BrandOnboardingSnapshot | null>(null);
+
+  useEffect(() => {
+    setDismissed(id ? readDismissed(id) : true);
+    setExpanded(false);
+    setSnapshot(null);
+  }, [id]);
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [hasLiveProgram]);
+
+  useEffect(() => {
+    if (!id || dismissed) return;
+    let cancelled = false;
+    fetchBrandOnboardingSnapshot(id, {
+      isIgniteAdmin: false,
+      fallbackLogoUrl: tenantMeta?.logo ?? null,
+      fallbackName: brandName ?? tenantMeta?.requestUrlName ?? tenantSlug ?? null,
+    })
+      .then((res) => {
+        if (!cancelled) setSnapshot(res);
+      })
+      .catch(() => {
+        if (!cancelled) setSnapshot(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, dismissed, brandName, tenantMeta?.logo, tenantMeta?.requestUrlName, tenantSlug]);
+
+  const summary = useMemo(
+    () => (snapshot ? computeBrandOnboardingSummary(snapshot) : null),
+    [snapshot],
+  );
+
+  if (
+    !id ||
+    !snapshot ||
+    !summary ||
+    !shouldShowClientOnboardingCard({
+      isBrandAdmin: snapshot.isBrandAdmin,
+      dismissed,
+      doneCount: summary.doneCount,
+      totalCount: summary.totalCount,
+    })
+  ) {
+    return null;
+  }
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(brandOnboardingDismissKey(id), "1");
+    } catch {
+      /* ignore storage errors */
+    }
+  };
+
+  return (
+    <BrandOnboardingProgressView
+      brandName={brandName}
+      summary={summary}
+      hasLiveProgram={hasLiveProgram}
+      expanded={expanded}
+      onToggleExpanded={() => setExpanded((v) => !v)}
+      onDismiss={handleDismiss}
+    />
   );
 };
 

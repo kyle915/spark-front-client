@@ -11,7 +11,9 @@
  * Approvals / map lazy-load. Legacy /insights redirects here (#performance).
  */
 
-import ClientProgramSnapshot from "./ClientProgramSnapshot";
+import ClientProgramSnapshot, {
+  type ClientPurchaseIntentSummary,
+} from "./ClientProgramSnapshot";
 import ClientFieldProofStrip from "./ClientFieldProofStrip";
 import ClientWelcomeBanner from "./ClientWelcomeBanner";
 import ProgramPacingBar from "./ProgramPacingBar";
@@ -550,11 +552,40 @@ const ClientInner: React.FC = () => {
   // openShifts, nested location trees this page never renders.
   const [horizon, setHorizon] = useState<ClientSnapshotHorizon>("30d");
   const [isHorizonPending, startHorizonTransition] = useTransition();
+  const [purchaseIntentSummary, setPurchaseIntentSummary] =
+    useState<ClientPurchaseIntentSummary | null>(null);
   const handleHorizonChange = useCallback((next: ClientSnapshotHorizon) => {
     startHorizonTransition(() => {
       setHorizon(next);
     });
   }, []);
+  const handlePurchaseIntentChange = useCallback(
+    (next: ClientPurchaseIntentSummary | null) => {
+      setPurchaseIntentSummary((prev) => {
+        if (prev === next) return prev;
+        if (
+          prev &&
+          next &&
+          prev.horizon === next.horizon &&
+          prev.rate === next.rate &&
+          prev.asked === next.asked &&
+          prev.priorText === next.priorText
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    },
+    [],
+  );
+  const activePurchaseIntent =
+    purchaseIntentSummary && purchaseIntentSummary.horizon === horizon
+      ? {
+          rate: purchaseIntentSummary.rate,
+          asked: purchaseIntentSummary.asked,
+          priorText: purchaseIntentSummary.priorText,
+        }
+      : null;
 
   const horizonWindow = useMemo(
     () => computeSnapshotHorizon(horizon),
@@ -656,14 +687,18 @@ const ClientInner: React.FC = () => {
         </Suspense>
       ) : (<>
 
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <BrandOnboardingProgressCard
-            tenantId={tenantId ? String(tenantId) : null}
-            brandName={brandLabel}
-          />
-        </Suspense>
-      </ErrorBoundary>
+      {/* For brand-new workspaces with zero live data, surface onboarding + welcome prominently at top. */}
+      {!hasLiveProgram ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <BrandOnboardingProgressCard
+              tenantId={tenantId ? String(tenantId) : null}
+              brandName={brandLabel}
+              hasLiveProgram={false}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
 
       <ClientWelcomeBanner
         brandName={brandLabel}
@@ -808,34 +843,126 @@ const ClientInner: React.FC = () => {
           ) : null}
         </div>
 
-        {/* Wide desktop only (xl+): Direction A (Churnkey / Shopify) —
-            unified KPI snapshot + weekly prose summary on the left, 2x2 visual
-            field proof grid on the right so clients see headline numbers, written
-            brief, pacing, and 4 approved field photos above the fold. Empty right
-            slot expands the unified program card to full width automatically. */}
         <div
-          className={`space-y-3.5 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
+          className={`space-y-4 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
         >
-        <div className="grid grid-cols-1 gap-4 items-start xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
-          <div className="min-w-0 space-y-3.5">
-            {tenantId ? (
-              <div className="spark-card overflow-hidden">
-                <Suspense fallback={<PanelSkeleton label="Loading your program" />}>
-                  <ClientProgramSnapshot
+          {/* 2. Performance Metrics & Interactive Chart right at the top (zero scroll on laptop/mobile) */}
+          {tenantId ? (
+            <ProgramPerformanceStage
+              tenantId={tenantId}
+              startDate={horizonWindow.startDate}
+              endDate={horizonWindow.endDate}
+              range={horizon}
+              rangeLabel={horizonWindow.heading}
+              sectionTitle="Program performance"
+              purchaseIntent={activePurchaseIntent}
+              headerControls={
+                <button
+                  type="button"
+                  onClick={() => switchTab("performance")}
+                  className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80"
+                  style={{
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
+                    background: "transparent",
+                  }}
+                >
+                  <span>Deep dive</span>
+                  <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
+                </button>
+              }
+            />
+          ) : null}
+
+          {/* 3. Executive Takeaway beside Recent Field Photography (2-column desktop layout) */}
+          <div
+            data-testid="client-home-executive-takeaway-band"
+            className="grid grid-cols-1 gap-4 items-start xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]"
+          >
+            <div className="min-w-0">
+              {tenantId ? (
+                <div className="spark-card overflow-hidden">
+                  <Suspense fallback={<PanelSkeleton label="Loading executive takeaway" />}>
+                    <ClientProgramSnapshot
+                      tenantId={tenantId}
+                      horizon={horizon}
+                      onHorizonChange={handleHorizonChange}
+                      embeddedInCard
+                      hideDuplicateKpis
+                      onPurchaseIntentChange={handlePurchaseIntentChange}
+                    />
+                  </Suspense>
+                  <WeeklySummaryCard
                     tenantId={tenantId}
-                    horizon={horizon}
-                    onHorizonChange={handleHorizonChange}
+                    forClient
                     embeddedInCard
-                    hideDuplicateKpis
                   />
-                </Suspense>
-                <WeeklySummaryCard
-                  tenantId={tenantId}
-                  forClient
-                  embeddedInCard
-                />
+                </div>
+              ) : null}
+            </div>
+            {tenantId ? (
+              <div className="client-weekly-slot min-w-0 xl:sticky xl:top-4 self-start empty:hidden">
+                <ErrorBoundary fallback={null}>
+                  <Suspense fallback={null}>
+                    <ClientFieldProofStrip
+                      tenantId={tenantId}
+                      startDate={horizonWindow.startDate}
+                      endDate={horizonWindow.endDate}
+                      horizon={horizon}
+                      layout="grid2x2"
+                    />
+                  </Suspense>
+                </ErrorBoundary>
               </div>
             ) : null}
+          </div>
+
+          {/* 4. Recommended Actions: live shifts, OOS/reorder/competitor signals & store insights */}
+          {tenantId ? (
+            <section
+              data-testid="client-home-recommended-actions"
+              aria-label="Recommended actions and field signals"
+              className="space-y-3.5"
+            >
+              <div className="client-alert-slot-live empty:hidden">
+                <ErrorBoundary fallback={null}>
+                  <Suspense fallback={null}>
+                    <HappeningTodayBanner tenantId={tenantId} />
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <ClientFieldSignalsLedger
+                    tenantId={tenantId}
+                    brandName={brandLabel}
+                    startDate={horizonWindow.startDate}
+                    endDate={horizonWindow.endDate}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+              <Suspense fallback={null}>
+                <StoreInsightsCards tenantId={tenantId} forClient />
+              </Suspense>
+            </section>
+          ) : null}
+
+          {/* 5. Upcoming Activations & Program Pacing */}
+          <section
+            data-testid="client-home-upcoming-and-pacing"
+            aria-label="Upcoming activations and program pacing"
+            className="space-y-3.5"
+          >
+            {program === "field" ? null : (
+              <Suspense fallback={<PanelSkeleton label="Loading the month ahead" />}>
+                <WeekAheadPanel
+                  tenantId={tenantId ?? null}
+                  horizonDays={horizonDays}
+                  dateWindow={dateWindow}
+                  torch={torch}
+                />
+              </Suspense>
+            )}
             {tenantId ? (
               <div className="empty:hidden">
                 <ErrorBoundary fallback={null}>
@@ -845,92 +972,20 @@ const ClientInner: React.FC = () => {
                 </ErrorBoundary>
               </div>
             ) : null}
-          </div>
-          {tenantId ? (
-            <div className="client-weekly-slot min-w-0 xl:sticky xl:top-4 self-start empty:hidden">
-              <ErrorBoundary fallback={null}>
-                <Suspense fallback={null}>
-                  <ClientFieldProofStrip
-                    tenantId={tenantId}
-                    startDate={horizonWindow.startDate}
-                    endDate={horizonWindow.endDate}
-                    horizon={horizon}
-                    layout="grid2x2"
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-          ) : null}
-        </div>
+          </section>
 
-        {tenantId ? (
-          <ProgramPerformanceStage
-            tenantId={tenantId}
-            startDate={horizonWindow.startDate}
-            endDate={horizonWindow.endDate}
-            range={horizon}
-            rangeLabel={horizonWindow.heading}
-            sectionTitle="Program performance"
-            headerControls={
-              <button
-                type="button"
-                onClick={() => switchTab("performance")}
-                className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80"
-                style={{
-                  color: "var(--spark-text-secondary)",
-                  border: "1px solid var(--spark-border)",
-                  background: "transparent",
-                }}
-              >
-                <span>Deep dive</span>
-                <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
-              </button>
-            }
-          />
-        ) : null}
-
-        {/* Unified live shift banner + calm 3-tab field signals & buyer activity ledger */}
-        {tenantId ? (
-          <section
-            aria-label="Live activity and stock alerts"
-            className="space-y-3.5"
-          >
-            <div className="client-alert-slot-live empty:hidden">
-              <ErrorBoundary fallback={null}>
-                <Suspense fallback={null}>
-                  <HappeningTodayBanner tenantId={tenantId} />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
+          {/* 6. Compact Onboarding Strip (auto-collapsed once brand has active reporting) */}
+          {hasLiveProgram ? (
             <ErrorBoundary fallback={null}>
               <Suspense fallback={null}>
-                <ClientFieldSignalsLedger
-                  tenantId={tenantId}
+                <BrandOnboardingProgressCard
+                  tenantId={tenantId ? String(tenantId) : null}
                   brandName={brandLabel}
-                  startDate={horizonWindow.startDate}
-                  endDate={horizonWindow.endDate}
+                  hasLiveProgram={hasLiveProgram}
                 />
               </Suspense>
             </ErrorBoundary>
-          </section>
-        ) : null}
-
-      {program === "field" ? null : (
-        <Suspense fallback={<PanelSkeleton label="Loading the month ahead" />}>
-          <WeekAheadPanel
-            tenantId={tenantId ?? null}
-            horizonDays={horizonDays}
-            dateWindow={dateWindow}
-            torch={torch}
-          />
-        </Suspense>
-      )}
-
-      {tenantId ? (
-        <Suspense fallback={null}>
-          <StoreInsightsCards tenantId={tenantId} forClient />
-        </Suspense>
-      ) : null}
+          ) : null}
         </div>
 
       </>)}
@@ -938,7 +993,7 @@ const ClientInner: React.FC = () => {
       {activeTab === "performance" && (
         <section id="client-performance" className="space-y-4">
           <Suspense fallback={<DashboardSkeleton />}>
-            <InsightsBody embedded omitNarration />
+            <InsightsBody embedded omitNarration initialRange={horizon} />
           </Suspense>
         </section>
       )}
@@ -954,7 +1009,7 @@ const ClientInner: React.FC = () => {
             }
           >
             <Suspense fallback={<DashboardSkeleton />}>
-              <ProgramReportBody embedded />
+              <ProgramReportBody embedded initialRange={horizon} />
             </Suspense>
           </ErrorBoundary>
         </section>

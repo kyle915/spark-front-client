@@ -77,23 +77,41 @@ const TodaysSnapshot: React.FC = () => {
 
   if (visibleTiles.length === 0 && !opsClear) return null;
 
-  if (
-    opsClear &&
-    counts.tracker === 0 &&
-    counts.upcoming === 0 &&
-    counts.alertsUnread === 0
-  ) {
-    return (
-      <div
-        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] text-xs font-medium"
+  const activeRequestsMetaLink =
+    counts.tracker > 0 ? (
+      <button
+        type="button"
+        data-testid="ops-active-requests-meta"
+        onClick={() => navigate("/requests/list")}
+        className="text-xs font-medium tab-num inline-flex items-center gap-1 cursor-pointer transition-colors hover:underline"
         style={{
-          background: "var(--spark-ok-bg)",
-          color: "var(--spark-ok-ink)",
-          border: "1px solid var(--spark-ok-border)",
+          color: "var(--spark-text-meta)",
+          background: "transparent",
+          border: "none",
+          padding: 0,
         }}
+        title="View all active requests in Master Tracker"
       >
-        <CheckCircle2 size={14} strokeWidth={1.75} />
-        Recaps &amp; approvals clear
+        <span>Active requests: {counts.tracker.toLocaleString()}</span>
+        <ArrowUpRight size={12} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+    ) : null;
+
+  if (opsClear && counts.upcoming === 0 && counts.alertsUnread === 0) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] text-xs font-medium"
+          style={{
+            background: "var(--spark-ok-bg)",
+            color: "var(--spark-ok-ink)",
+            border: "1px solid var(--spark-ok-border)",
+          }}
+        >
+          <CheckCircle2 size={14} strokeWidth={1.75} />
+          Recaps &amp; approvals clear
+        </div>
+        {activeRequestsMetaLink}
       </div>
     );
   }
@@ -107,20 +125,23 @@ const TodaysSnapshot: React.FC = () => {
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <p className="spark-kpi-label">Needs you</p>
-        {opsClear ? (
-          <span
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-xs font-medium"
-            style={{
-              background: "var(--spark-ok-bg)",
-              color: "var(--spark-ok-ink)",
-              border: "1px solid var(--spark-ok-border)",
-            }}
-          >
-            <CheckCircle2 size={13} strokeWidth={1.75} />
-            Recaps &amp; approvals clear
-          </span>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="spark-kpi-label">Needs you</p>
+          {opsClear ? (
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-xs font-medium"
+              style={{
+                background: "var(--spark-ok-bg)",
+                color: "var(--spark-ok-ink)",
+                border: "1px solid var(--spark-ok-border)",
+              }}
+            >
+              <CheckCircle2 size={13} strokeWidth={1.75} />
+              Recaps &amp; approvals clear
+            </span>
+          ) : null}
+        </div>
+        {activeRequestsMetaLink}
       </div>
       <div className="spark-stat-band-grid">
         {visibleTiles.map((t) => (
@@ -128,7 +149,7 @@ const TodaysSnapshot: React.FC = () => {
             key={t.label}
             type="button"
             onClick={() => navigate(t.to)}
-            className="text-left transition"
+            className="text-left transition cursor-pointer"
             style={{ background: "transparent", border: "none", padding: 0 }}
           >
             <SparkKpiLockup {...t} />
@@ -358,19 +379,6 @@ function DashboardInner() {
           </Suspense>
         ) : (
           <>
-            {isAdmin ? (
-              <Suspense
-                fallback={
-                  <CompactSkeletonStrip
-                    height={56}
-                    label="Loading workspace setup status"
-                  />
-                }
-              >
-                <SetupChecklistCard key={String(tenantId ?? "")} />
-              </Suspense>
-            ) : null}
-
             {program === "field" ? null : (
               <div
                 id="ops-triage"
@@ -412,6 +420,21 @@ function DashboardInner() {
                 </Suspense>
               </div>
             )}
+
+            {isAdmin ? (
+              <div data-testid="ops-setup-checklist-slot">
+                <Suspense
+                  fallback={
+                    <CompactSkeletonStrip
+                      height={56}
+                      label="Loading workspace setup status"
+                    />
+                  }
+                >
+                  <SetupChecklistCard key={String(tenantId ?? "")} />
+                </Suspense>
+              </div>
+            ) : null}
           </>
         )}
       </div>

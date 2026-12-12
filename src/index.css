@@ -190,7 +190,7 @@ code, kbd, samp, pre, .mono-code {
   font-size: 11px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: rgba(var(--spark-ink-rgb), 0.5);
+  color: var(--spark-text-meta);
   font-weight: 500;
 }
 
@@ -251,7 +251,7 @@ code, kbd, samp, pre, .mono-code {
 .chip-sm {
   padding: 0.08rem 0.42rem;
   border-radius: 5px;
-  font-size: 0.6rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.04em;
   gap: 0.28rem;
 }
@@ -321,7 +321,7 @@ code, kbd, samp, pre, .mono-code {
   --spark-border: #2a2a2e;
   --spark-text: #f2f3ee;
   --spark-text-secondary: rgba(255, 255, 255, 0.76);
-  --spark-text-meta: rgba(255, 255, 255, 0.64);
+  --spark-text-meta: rgba(242, 243, 238, 0.68);
   --spark-faint: rgba(255, 255, 255, 0.52);
   --spark-hairline: rgba(255, 255, 255, 0.08);
   --spark-radius-control: 8px;
@@ -420,7 +420,7 @@ code, kbd, samp, pre, .mono-code {
   --spark-border: #dcddd5;
   --spark-text: #14160f;
   --spark-text-secondary: rgba(20, 22, 15, 0.78);
-  --spark-text-meta: rgba(20, 22, 15, 0.64);
+  --spark-text-meta: rgba(20, 22, 15, 0.70);
   --spark-faint: rgba(20, 22, 15, 0.52);
   --spark-muted: rgba(20, 22, 15, 0.66);
   --spark-hairline: rgba(20, 22, 15, 0.1);
@@ -557,7 +557,7 @@ code, kbd, samp, pre, .mono-code {
   --spark-border: #2a2a2e;
   --spark-text: #f2f3ee;
   --spark-text-secondary: rgba(255, 255, 255, 0.76);
-  --spark-text-meta: rgba(255, 255, 255, 0.64);
+  --spark-text-meta: rgba(242, 243, 238, 0.68);
   --spark-faint: rgba(255, 255, 255, 0.52);
   --spark-muted: rgba(255, 255, 255, 0.66);
   --spark-hairline: rgba(255, 255, 255, 0.08);
@@ -739,13 +739,13 @@ textarea::placeholder {
   letter-spacing: -0.035em;
 }
 .spark-page-header .label-mini {
-  color: rgba(var(--spark-ink-rgb), 0.32);
+  color: var(--spark-text-meta);
   margin-bottom: 0.35rem;
 }
 .spark-page-header .spark-support {
   margin-top: 0.45rem;
   font-size: 0.875rem;
-  color: rgba(var(--spark-ink-rgb), 0.48);
+  color: var(--spark-text-meta);
   max-width: 32rem;
 }
 .spark-support {
@@ -933,7 +933,7 @@ textarea::placeholder {
 .spark-tracker-filters .spark-filter-bar .pill-btn {
   min-height: 24px;
   padding: 0.16rem 0.42rem;
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
 }
 .spark-tracker-filters .pill-group {
   padding: 0.12rem;
@@ -953,11 +953,11 @@ textarea::placeholder {
   vertical-align: top;
 }
 .spark-tracker-table thead th {
-  font-size: 0.625rem !important;
-  letter-spacing: 0.14em;
+  font-size: 0.6875rem !important;
+  letter-spacing: 0.12em;
   font-weight: 600;
   text-transform: uppercase;
-  color: var(--spark-muted, rgba(var(--spark-ink-rgb), 0.5)) !important;
+  color: var(--spark-text-meta) !important;
   background: var(--spark-surface-2, #0A0B0D) !important;
   border-bottom: 1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.1)) !important;
 }
@@ -972,17 +972,17 @@ textarea::placeholder {
 .spark-tracker-table tbody tr.spark-row-selected td.spark-table-sticky-date,
 .spark-tracker-table tbody tr.spark-row-selected td.spark-table-sticky-select,
 .spark-tracker-table tbody tr.spark-row-selected td.spark-table-sticky-actions {
-  background: color-mix(in srgb, var(--spark-orange) 12%, var(--spark-surface));
+  background: color-mix(in srgb, var(--spark-accent) 10%, var(--spark-surface));
 }
 .spark-tracker-cell-muted {
-  color: var(--spark-text-meta, rgba(var(--spark-ink-rgb), 0.48));
+  color: var(--spark-text-meta);
 }
 .spark-tracker-cell-primary {
   color: var(--spark-text, rgba(var(--spark-ink-rgb), 0.92));
 }
 .spark-tracker-group {
-  letter-spacing: 0.14em;
-  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+  font-size: 0.6875rem;
   color: var(--spark-lime, #f2f3ee);
   background: rgba(var(--spark-accent-rgb), 0.035);
   border-top: 1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.08));
@@ -1100,10 +1100,10 @@ thead .spark-table-sticky-actions {
 /* iOS Settings-style grouped inset — Recaps compact + Jump groups */
 .spark-inset-label {
   font-family: inherit; /* captions use the UI typeface; mono is for numbers and code */
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(var(--spark-ink-rgb), 0.4);
+  color: var(--spark-text-meta);
   padding: 0 4px 8px;
 }
 .spark-inset-group {
@@ -1847,10 +1847,10 @@ a.spark-upcoming-row:focus-visible {
 }
 .spark-kpi-label {
   font-family: var(--font-body);
-  font-size: 0.8125rem;
+  font-size: max(11px, 0.8125rem);
   font-weight: 500;
   letter-spacing: -0.005em;
-  color: rgba(var(--spark-ink-rgb), 0.58);
+  color: var(--spark-text-meta);
   margin: 0;
   line-height: 1.25;
 }
@@ -1881,20 +1881,20 @@ a.spark-upcoming-row:focus-visible {
   margin: 0.15rem 0 0;
   font-family: "Space Grotesk", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: -0.005em;
-  color: rgba(var(--spark-ink-rgb), 0.54);
+  color: var(--spark-text-meta);
 }
 .spark-kpi-delta.is-attention {
   color: var(--spark-orange);
 }
 .spark-idx {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
-  color: var(--spark-text-meta, rgba(var(--spark-ink-rgb), 0.48));
+  color: var(--spark-text-meta);
   width: 1.6em;
   flex-shrink: 0;
 }
@@ -2002,7 +2002,7 @@ a.spark-upcoming-row:focus-visible {
   top: 28%;
   bottom: 28%;
   width: 2px;
-  background: var(--spark-orange);
+  background: var(--spark-lime);
   border-radius: 2px;
   opacity: 1;
   box-shadow: none;
@@ -3087,7 +3087,7 @@ body { background: var(--spark-bg); }
     bottom: 9px;
     width: 3px;
     border-radius: 0 3px 3px 0;
-    background: var(--spark-orange);
+    background: var(--spark-lime);
   }
   .spark-sidebar.is-collapsed .spark-rail-dot {
     position: absolute;
@@ -3772,8 +3772,9 @@ main:not(.recap-doc-body)::-webkit-scrollbar-thumb,
   display: none;
 }
 
-/* Readability floor: the 9–10px mono caption sizes used across the app
-   render at 11px. Layout classes are untouched; only the glyph size moves. */
+/* Readability floor: the 8–10px mono caption sizes used across the app
+   render at 11px minimum. Layout classes are untouched; only the glyph size moves. */
+.text-\[8px\],
 .text-\[9px\],
 .text-\[10px\] {
   font-size: 11px;
@@ -3970,7 +3971,17 @@ main table th {
   outline-offset: 2px;
 }
 
-/* Editorial section rhythm divider — breaks up stacked card-on-card layouts */
+/* Editorial section rhythm divider & consistent vertical section cadence */
+.spark-section-rhythm {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+@media (min-width: 1024px) {
+  .spark-section-rhythm {
+    gap: 1.5rem;
+  }
+}
 .spark-editorial-divider {
   display: flex;
   align-items: center;

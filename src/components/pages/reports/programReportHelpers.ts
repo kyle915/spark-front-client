@@ -25,6 +25,25 @@ const parseLocalYmd = (v: string): Date | null => {
 };
 
 /**
+ * Computes an exact inclusive trailing calendar-day window ending on `now`
+ * (`30` days subtracts `29` days → 30 inclusive calendar dates; `90` subtracts `89`).
+ */
+export function computeInclusiveTrailingWindow(
+  days: number,
+  now: Date = new Date(),
+): { startDate: string; endDate: string; spanDays: number } {
+  const safeDays = Math.max(1, Math.round(days));
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(end);
+  start.setDate(end.getDate() - (safeDays - 1));
+  return {
+    startDate: formatYmd(start),
+    endDate: formatYmd(end),
+    spanDays: safeDays,
+  };
+}
+
+/**
  * Computes the immediately preceding date window of equal inclusive day length.
  */
 export function computePriorDateWindow(

@@ -167,6 +167,7 @@ import useBaLabel from "@/hooks/useBaLabel";
 import { ClientTenantRecapBrand } from "@/recap/TenantBrandedRecap";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { clientRecapKpis } from "@/recap/clientRecapKpis";
+import { formatClientSafeRecapTitle } from "@/recap/clientRecapTitle";
 import {
   RecapChoiceChip,
   RecapFieldBlockLabel,
@@ -2181,14 +2182,24 @@ const RecapCustomViewInner = ({
     [gallerySlot],
   );
 
+  const visibleRecapFiles = useMemo(
+    () =>
+      isClient
+        ? recapFiles.filter(
+            (file) => !isReceiptLikeCategory(file.fileRecapCategory?.name),
+          )
+        : recapFiles,
+    [isClient, recapFiles],
+  );
+
   const categories = useMemo(() => {
-    if (recapFiles.length === 0) return [];
+    if (visibleRecapFiles.length === 0) return [];
     const categoryMap = new Map<
       string,
-      { name: string; files: (typeof recapFiles)[number][] }
+      { name: string; files: (typeof visibleRecapFiles)[number][] }
     >();
 
-    recapFiles.forEach((file) => {
+    visibleRecapFiles.forEach((file) => {
       const categoryName = file.fileRecapCategory?.name ?? "Uncategorized";
       if (!categoryMap.has(categoryName)) {
         categoryMap.set(categoryName, { name: categoryName, files: [] });
@@ -2197,7 +2208,7 @@ const RecapCustomViewInner = ({
     });
 
     return Array.from(categoryMap.values());
-  }, [recapFiles]);
+  }, [visibleRecapFiles]);
 
   const categoriesWithImages = useMemo(
     () =>
@@ -2238,6 +2249,24 @@ const RecapCustomViewInner = ({
   const [shareOpen, setShareOpen] = useState(false);
   const [staffReviewOpen, setStaffReviewOpen] = useState(false);
   const [detailTab, setDetailTab] = useState<RecapDetailTab>("overview");
+  const clientBrandName = useMemo(
+    () => tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) || null,
+    [authTenantMeta?.requestUrlName, authTenantSlug],
+  );
+
+  const displayRecapName = useMemo(() => {
+    if (!recap) return "";
+    const raw = recap.name ?? "";
+    if (!isClient) return raw;
+    return (
+      formatClientSafeRecapTitle(raw, {
+        brandName: clientBrandName,
+        retailerName: recap.eventRetailer ?? recap.retailer?.name ?? null,
+        locationLabel: recap.eventVenue ?? recap.location?.name ?? null,
+      }) || raw
+    );
+  }, [isClient, recap, clientBrandName]);
+
   const handleDownloadPhotos = useCallback(async () => {
     if (flatImages.length === 0) {
       showAlert("No photos to download.", "warning");
@@ -2247,7 +2276,7 @@ const RecapCustomViewInner = ({
     try {
       const zipName = buildRecapPhotosZipFilename({
         brand: useAuthStore.getState().tenantSlug,
-        store: recap?.location?.name ?? recap?.name,
+        store: recap?.location?.name ?? (displayRecapName || recap?.name),
         date: recap?.event?.date,
         fallback: `recap-${(uuid ?? "").slice(-6) || "photos"}`,
       });
@@ -2275,6 +2304,7 @@ const RecapCustomViewInner = ({
     showAlert,
     uuid,
     recap?.location?.name,
+    displayRecapName,
     recap?.name,
     recap?.event?.date,
   ]);
@@ -2339,14 +2369,14 @@ const RecapCustomViewInner = ({
   const crumbTitle = useMemo(() => {
     if (!recap) return null;
     const venue =
-      recap.name ||
+      displayRecapName ||
       recap.eventRetailer ||
       recap.retailer?.name ||
       recap.eventVenue ||
       "Recap";
     const date = formatDate(recap.event?.date ?? recap.eventDate ?? null);
     return date && date !== "—" && date !== "-" ? `${venue} · ${date}` : venue;
-  }, [recap]);
+  }, [recap, displayRecapName]);
   useRecapPageCrumb(crumbTitle);
 
   const openShare = useCallback(() => {
@@ -5624,7 +5654,7 @@ const RecapCustomViewInner = ({
               }}
             >
               ← {backLabel}
-              {recap.name ? ` / ${recap.name}` : ""}
+              {displayRecapName ? ` / ${displayRecapName}` : ""}
             </Link>
             <div className="flex items-center gap-2 flex-wrap">
               {(() => {
@@ -5636,7 +5666,7 @@ const RecapCustomViewInner = ({
                     recap.eventVenue ??
                     recap.location?.name ??
                     recap.event?.name ??
-                    recap.name,
+                    displayRecapName,
                   address:
                     recap.typedStoreAddress ??
                     [recap.eventCity, recap.eventState ?? recap.state?.name]
@@ -5722,7 +5752,7 @@ const RecapCustomViewInner = ({
               className="editorial-serif text-3xl font-medium"
               style={{ letterSpacing: "-0.02em" }}
             >
-              {recap.name}
+              {displayRecapName}
             </h1>
             <p className="mt-1 recap-doc-kicker">
               {recap.isThirdParty ? "3rd Party Recap" : "Field recap"}
@@ -5755,7 +5785,10 @@ const RecapCustomViewInner = ({
                 className="mono text-[10px] mb-4"
                 style={{ letterSpacing: "0.18em", color: "var(--recap-muted, #5c6154)" }}
               >
-                PHOTOS · {flatImages.length + flatVideos.length}
+                PHOTOS · {flatImages.length}
+                {flatVideos.length > 0
+                  ? ` · ${flatVideos.length} VIDEO${flatVideos.length === 1 ? "" : "S"}`
+                  : ""}
               </p>
               {clientPhotoTiles}
             </div>
@@ -5859,7 +5892,7 @@ const RecapCustomViewInner = ({
               recapId={recap.id}
               kind="custom"
               shareToken={recap.shareToken}
-              recapName={recap.name}
+              recapName={displayRecapName}
               onClose={() => setShareOpen(false)}
             />
           </Suspense>

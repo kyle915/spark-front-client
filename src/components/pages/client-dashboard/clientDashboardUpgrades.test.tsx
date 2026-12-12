@@ -37,11 +37,16 @@ describe("Brand Client Dashboard Upgrades", () => {
     const ref = new Date(2026, 10, 28); // Nov 28, 2026
     const w30 = computeSnapshotHorizon("30d", ref);
     expect(w30.heading).toBe("Last 30 days");
+    expect(w30.startDate).toBe("2026-10-30");
     expect(w30.endDate).toBe("2026-11-28");
+    expect(w30.spanDays).toBe(30);
     expect(w30.priorLabel).toBe("prior 30d");
 
     const w90 = computeSnapshotHorizon("90d", ref);
     expect(w90.heading).toBe("Last 90 days");
+    expect(w90.startDate).toBe("2026-08-31");
+    expect(w90.endDate).toBe("2026-11-28");
+    expect(w90.spanDays).toBe(90);
     expect(w90.priorLabel).toBe("prior 90d");
 
     const wYtd = computeSnapshotHorizon("ytd", ref);

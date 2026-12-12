@@ -42,6 +42,7 @@ import {
   sanitizeCsvFilename,
 } from "@/public/pitch/pitchCsvExport";
 import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
+import { formatClientSafeRecapTitle } from "@/recap/clientRecapTitle";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { recapFileKind, recapVideoPlayUrl } from "@/utils/recapFileUrl";
 import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
@@ -474,11 +475,17 @@ const PublicRecap: React.FC = () => {
     if (recapPhotos.length === 0) return;
     setZipBusy(true);
     try {
+      const cleanName =
+        formatClientSafeRecapTitle(recap.name, {
+          brandName: recap.brand?.name ?? null,
+          retailerName: recap.retailer,
+          locationLabel: recap.venue || recap.address,
+        }) || recap.name;
       const zipName = buildRecapPhotosZipFilename({
         brand: recap.brand?.name,
-        store: recap.venue || recap.retailer || recap.name,
+        store: recap.venue || recap.retailer || cleanName,
         date: recap.date,
-        fallback: recap.name,
+        fallback: cleanName,
       });
       await downloadRecapPhotosZip(
         recapPhotos.map((p) => ({
@@ -601,6 +608,12 @@ const PublicRecap: React.FC = () => {
   const place = [recap.retailer, recap.venue, recap.city, recap.state]
     .filter(Boolean)
     .join(" · ");
+  const displayTitle =
+    formatClientSafeRecapTitle(recap.name, {
+      brandName: brand?.name ?? null,
+      retailerName: recap.retailer,
+      locationLabel: recap.venue || place || recap.address,
+    }) || recap.name;
   const kpis = (recap.kpis ?? []).filter((k) => k.value != null);
   const allPhotos = recap.photos ?? [];
   const photos = allPhotos.filter(
@@ -638,7 +651,7 @@ const PublicRecap: React.FC = () => {
 
   const recapBriefText = (() => {
     const lines = [
-      `${brandName} — ${recap.name}`,
+      `${brandName} — ${displayTitle}`,
       [place || recap.address, fmtDate(recap.date)].filter(Boolean).join(" · "),
       kpis.length > 0
         ? kpis
@@ -666,7 +679,7 @@ const PublicRecap: React.FC = () => {
 
   const handleExportRecapCsv = () => {
     const rows: unknown[][] = [
-      ["Field Recap Export", recap.name],
+      ["Field Recap Export", displayTitle],
       ["Brand", brandName],
       ["Date", recap.date ?? ""],
       ["Location", place || recap.address || ""],
@@ -691,7 +704,7 @@ const PublicRecap: React.FC = () => {
     }
     const csv = rows.map((r) => r.map(escapeCsvCell).join(",")).join("\r\n");
     downloadCsvFile(
-      sanitizeCsvFilename(`${brandName}-${recap.name}`, "recap"),
+      sanitizeCsvFilename(`${brandName}-${displayTitle}`, "recap"),
       csv,
     );
   };
@@ -712,7 +725,7 @@ const PublicRecap: React.FC = () => {
                 color: "var(--recap-text, #14160f)",
               }}
             >
-              {recap.name}
+              {displayTitle}
             </h1>
             <p className="mt-1.5 recap-doc-kicker">
               {place || recap.address || "—"}
@@ -997,7 +1010,7 @@ const PublicRecap: React.FC = () => {
               isAuthenticated: false,
               requestUrlName: recap.brand?.requestUrlName,
               tenantSlug: recap.brand?.tenantSlug,
-              storeName: recap.venue || recap.retailer || recap.name,
+              storeName: recap.venue || recap.retailer || displayTitle,
               address: recap.address,
               skuNames: (recap.samples ?? [])
                 .map((s) => s.name)
@@ -1177,7 +1190,7 @@ const PublicRecap: React.FC = () => {
       <SharedPhotoGallerySheet
         open={galleryOpen}
         onClose={() => setGalleryOpen(false)}
-        title={recap.retailer || recap.name || "Recap photos"}
+        title={recap.retailer || displayTitle || "Recap photos"}
         photos={galleryPhotos}
         initialGroup={photoCategory}
         onSelectPhoto={(idx) => {

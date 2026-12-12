@@ -51,13 +51,13 @@ describe("hotPrefetchVariables (exact Relay cache-key alignment)", () => {
     });
     expect(programReportsRollupVariables("t-1", ref)).toEqual({
       tenantId: "t-1",
-      startDate: "2026-08-29",
+      startDate: "2026-08-30",
       endDate: "2026-11-27",
       dateField: "created_at",
     });
     expect(programReportsConversionVariables("t-1", ref)).toEqual({
       tenantId: "t-1",
-      startDate: "2026-08-29",
+      startDate: "2026-08-30",
       endDate: "2026-11-27",
     });
     expect(skuScorecardDefaultVariables("t-1", undefined, ref)).toEqual({

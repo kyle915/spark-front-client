@@ -41,9 +41,9 @@ describe("client home stays slim", () => {
     // The Quick links card repeated the sidebar and was removed (Nov 2026).
     expect(dash).not.toContain(">Quick links<");
     expect(dash).toContain("<SparkSheet");
-    expect(dash).toContain("<InsightsBody embedded omitNarration />");
+    expect(dash).toContain("<InsightsBody embedded omitNarration initialRange={horizon} />");
     expect(dash).toContain('label: "Program Report"');
-    expect(dash).toContain("<ProgramReportBody embedded />");
+    expect(dash).toContain("<ProgramReportBody embedded initialRange={horizon} />");
     expect(insights).toContain("rangePills");
     expect(insights).toContain("omitNarration");
     expect(insights).toContain("<WeeklySummaryCard");
