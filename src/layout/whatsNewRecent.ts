@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s46o",
+    date: "December 11, 2026",
+    title: "Fluid Collapsed Sidebar Rail: Vector Monogram, Compact Tenant Flyout, Scrubbing Tooltips, Status Dots & Secondary More Menu",
+    staffOnly: true,
+    items: [
+      "Replaced the pixel-cropped `spark-logo.png` collapsed mark with our vector `/favicon.svg` monogram inside an aligned `58px` header that smoothly cross-fades to `PanelLeftOpen` on hover/focus, paired with a clickable right-edge rail seam and quiet footer expand button.",
+      "Wired centered `.spark-rail-section` micro-dividers, live `.spark-rail-dot` attention dots, distinct `Compass` icon for Plans, a compact `38×38` `TenantPicker` avatar opening a floating right-side switcher flyout (`spark-tenant-popover`), a `RailMoreFlyout` (`MoreHorizontal`) exposing all secondary admin/workspace sections directly from collapsed mode, and a single compositor-animated zero-delay scrubbing `RailTooltip` (`Escape` & focus accessible, `prefers-reduced-motion` guarded).",
+    ],
+  },
+  {
     id: "2026-12-11s45o",
     date: "December 11, 2026",
     title: "Wave 15 Platform Reliability, Security, Ops Triage & Studio Assets: Case Drop 500 Fix, Hypercorn Async Unblocking, O(1) Crons, Compliance Triage Studio, Job Pay/Hours Persistence & Public Parity",
@@ -551,6 +561,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s46o",
+  "2026-12-11s46",
   "2026-12-11s45o",
   "2026-12-11s45",
   "2026-12-11s44o",

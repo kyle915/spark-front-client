@@ -1,4 +1,14 @@
-import React, { Suspense, lazy, useEffect, useState } from "react";
+import React, {
+  Suspense,
+  createContext,
+  lazy,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useLocation } from "react-router";
 import { fetchQuery } from "react-relay";
 import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
@@ -22,8 +32,17 @@ import { useAuthStore } from "@/store/authStore";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
 import useSparkRole from "@/hooks/useSparkRole";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 const TenantPicker = lazy(() => import("./TenantPicker"));
-import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Compass,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
+} from "lucide-react";
 import useSidebarCounts from "@/hooks/useSidebarCounts";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import useChatUnreadCount from "@/hooks/useChatUnreadCount";
@@ -33,7 +52,6 @@ import {
   Activity,
   LayoutDashboard,
   ListChecks,
-  Calendar,
   MapPin,
   CheckCircle2,
   Hammer,
@@ -165,7 +183,7 @@ const SECTIONS: NavSection[] = [
       },
       {
         label: "All Plans",
-        Icon: Calendar,
+        Icon: Compass,
         to: "/plans",
         clientLabel: "Plans",
       },
@@ -438,6 +456,288 @@ const badgeClass = (tone: ChipTone): string => {
   }
 };
 
+type RailTipPayload = {
+  label: string;
+  badgeText?: string;
+  badgeTone?: ChipTone;
+  quietBadge?: boolean;
+  shortcut?: string;
+};
+
+type RailTipState = RailTipPayload & {
+  top: number;
+  visible: boolean;
+};
+
+type RailTipContextValue = {
+  showTip: (el: HTMLElement, payload: RailTipPayload, immediate?: boolean) => void;
+  hideTip: (immediate?: boolean) => void;
+};
+
+const RailTipContext = createContext<RailTipContextValue>({
+  showTip: () => undefined,
+  hideTip: () => undefined,
+});
+
+const dotToneClass = (tone: ChipTone): string => {
+  if (tone === "gold") return "spark-rail-dot spark-rail-dot--gold";
+  if (tone === "lime") return "spark-rail-dot spark-rail-dot--lime";
+  return "spark-rail-dot";
+};
+
+const RailTooltip: React.FC<{ tip: RailTipState | null }> = ({ tip }) => {
+  if (!tip) return null;
+  return (
+    <div
+      role="tooltip"
+      data-testid="spark-rail-tooltip"
+      className="spark-rail-tip hidden md:inline-flex"
+      style={{
+        transform: `translate3d(${tip.visible ? 0 : -4}px, calc(${tip.top}px - 50%), 0)`,
+        opacity: tip.visible ? 1 : 0,
+      }}
+    >
+      <span>{tip.label}</span>
+      {tip.badgeText ? (
+        tip.quietBadge ? (
+          <span
+            className="text-[11px] tabular-nums"
+            style={{ color: "rgba(242, 243, 238, 0.54)" }}
+          >
+            {tip.badgeText}
+          </span>
+        ) : (
+          <span className={`nav-badge ${badgeClass(tip.badgeTone ?? "orange")}`}>
+            {tip.badgeText}
+          </span>
+        )
+      ) : null}
+      {tip.shortcut ? (
+        <kbd className="spark-rail-tip-kbd">{tip.shortcut}</kbd>
+      ) : null}
+    </div>
+  );
+};
+
+const RailMoreFlyout: React.FC<{
+  sections: NavSection[];
+  activePath: string | null;
+  onStub: (label: string) => void;
+  isClient: boolean;
+}> = ({ sections, activePath, onStub, isClient }) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [panelTop, setPanelTop] = useState(140);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const { setOpen } = useMobileNav();
+  const { showTip, hideTip } = useContext(RailTipContext);
+
+  useDismissableLayer(menuOpen, () => setMenuOpen(false), containerRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+
+  const attention = useMemo(() => {
+    let total = 0;
+    let tone: ChipTone = "lime";
+    for (const s of sections) {
+      const chip = summarizeCollapsedSectionChip(s);
+      if (!chip) continue;
+      const n = Number.parseInt(chip.text.replace(/[^0-9]/g, ""), 10);
+      total += Number.isFinite(n) ? n : 1;
+      if (chip.tone === "orange" || chip.tone === "gold") tone = chip.tone;
+    }
+    return total > 0
+      ? { text: total > 99 ? "99+" : String(total), tone }
+      : null;
+  }, [sections]);
+
+  const hasActiveChild = useMemo(
+    () =>
+      sections.some((s) =>
+        s.items.some((it) => {
+          const to = isClient && it.clientTo ? it.clientTo : it.to;
+          return Boolean(to) && to === activePath;
+        }),
+      ),
+    [sections, activePath, isClient],
+  );
+
+  const toggleMenu = () => {
+    hideTip(true);
+    setMenuOpen((prev) => {
+      if (!prev && triggerRef.current && typeof window !== "undefined") {
+        const rect = triggerRef.current.getBoundingClientRect();
+        const estimatedHeight = Math.min(window.innerHeight * 0.72, 460);
+        const clampedTop = Math.max(
+          16,
+          Math.min(rect.top - 12, window.innerHeight - estimatedHeight - 16),
+        );
+        setPanelTop(Math.round(clampedTop));
+      }
+      return !prev;
+    });
+  };
+
+  if (sections.length === 0) return null;
+
+  return (
+    <div ref={containerRef} className="spark-rail-section hidden md:flex">
+      <button
+        ref={triggerRef}
+        type="button"
+        data-testid="spark-rail-more-trigger"
+        onClick={toggleMenu}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        aria-label="More navigation sections"
+        onMouseEnter={(e) => {
+          if (!menuOpen) {
+            showTip(e.currentTarget, {
+              label: "More pages",
+              badgeText: attention?.text,
+              badgeTone: attention?.tone,
+            });
+          }
+        }}
+        onMouseLeave={() => hideTip()}
+        onFocus={(e) => {
+          if (!menuOpen) {
+            showTip(
+              e.currentTarget,
+              {
+                label: "More pages",
+                badgeText: attention?.text,
+                badgeTone: attention?.tone,
+              },
+              true,
+            );
+          }
+        }}
+        onBlur={() => hideTip()}
+        className={`spark-rail-more-btn spark-focus-ring cursor-pointer ${
+          hasActiveChild ? "text-[#f2f3ee]" : ""
+        }`}
+        style={{ background: "transparent", border: "none" }}
+      >
+        <MoreHorizontal size={17} strokeWidth={1.85} aria-hidden="true" />
+        {attention ? (
+          <span className={dotToneClass(attention.tone)} aria-hidden="true" />
+        ) : null}
+      </button>
+
+      {menuOpen ? (
+        <div
+          role="menu"
+          data-testid="spark-rail-more-flyout"
+          aria-label="Secondary navigation"
+          className="spark-rail-flyout spark-scroll-thin fixed left-[78px] z-[85] w-[252px] max-h-[min(72vh,460px)] overflow-y-auto rounded-xl p-1.5"
+          style={{
+            top: panelTop,
+            background: "#131519",
+            border: "1px solid rgba(255, 255, 255, 0.12)",
+            boxShadow:
+              "0 20px 48px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.05)",
+          }}
+        >
+          {sections.map((section, idx) => {
+            const sectionTitle =
+              isClient && section.clientTitle ? section.clientTitle : section.title;
+            return (
+              <div
+                key={section.title}
+                className={idx > 0 ? "mt-1.5 pt-1.5" : ""}
+                style={
+                  idx > 0
+                    ? { borderTop: "1px solid rgba(255, 255, 255, 0.08)" }
+                    : undefined
+                }
+              >
+                <div
+                  className="px-2.5 py-1 text-[11px] font-medium select-none"
+                  style={{ color: "rgba(242, 243, 238, 0.48)" }}
+                >
+                  {sectionTitle}
+                </div>
+                <div className="space-y-0.5">
+                  {section.items.map((item) => {
+                    const effectiveTo =
+                      isClient && item.clientTo ? item.clientTo : item.to;
+                    const active =
+                      Boolean(effectiveTo) && effectiveTo === activePath;
+                    const Icon = item.Icon;
+                    const label =
+                      isClient && item.clientLabel ? item.clientLabel : item.label;
+                    const rowClass =
+                      "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors cursor-pointer text-left no-underline";
+                    const rowStyle: React.CSSProperties = {
+                      background: active
+                        ? "rgba(255, 255, 255, 0.1)"
+                        : "transparent",
+                      color: active
+                        ? "#f2f3ee"
+                        : "rgba(242, 243, 238, 0.78)",
+                      fontWeight: active ? 600 : 500,
+                    };
+                    const rowInner = (
+                      <>
+                        <Icon
+                          size={15}
+                          strokeWidth={1.75}
+                          className="shrink-0 opacity-85"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate flex-1">{label}</span>
+                        {item.chip && !item.chip.quiet ? (
+                          <span className={`nav-badge ${badgeClass(item.chip.tone)}`}>
+                            {item.chip.text}
+                          </span>
+                        ) : null}
+                      </>
+                    );
+                    if (item.stub || !effectiveTo) {
+                      return (
+                        <button
+                          key={item.label}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onStub(item.label);
+                          }}
+                          className={`${rowClass} hover:bg-white/[0.07]`}
+                          style={{ ...rowStyle, border: "none" }}
+                        >
+                          {rowInner}
+                        </button>
+                      );
+                    }
+                    return (
+                      <Link
+                        key={item.label}
+                        to={effectiveTo}
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setOpen(false);
+                        }}
+                        onPointerEnter={() => prefetchRouteChunk(effectiveTo)}
+                        className={`${rowClass} hover:bg-white/[0.07]`}
+                        style={rowStyle}
+                      >
+                        {rowInner}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 const CollapsibleNavSection: React.FC<{
   section: NavSection;
   activePath: string | null;
@@ -488,16 +788,17 @@ const CollapsibleNavSection: React.FC<{
 
   if (section.pinned) {
     return (
-      <div>
+      <div className="spark-rail-section">
         <div className="nav-section select-none" aria-hidden="true">
           <span>{title}</span>
         </div>
-        <div className="space-y-0.5 px-1">
+        <div className="spark-rail-section-items space-y-0.5 px-1">
           {section.items.map((item) => (
             <NavRow
               key={item.label}
               item={item}
               activePath={activePath}
+              collapsedRail={collapsedRail}
               onStub={onStub}
               isClient={isClient}
             />
@@ -508,7 +809,7 @@ const CollapsibleNavSection: React.FC<{
   }
 
   return (
-    <div>
+    <div className={isOpen ? "spark-rail-section" : "spark-sidebar-expand-only"}>
       <button
         type="button"
         onClick={toggleOpen}
@@ -534,12 +835,13 @@ const CollapsibleNavSection: React.FC<{
         </span>
       </button>
       {isOpen && (
-        <div className="space-y-0.5 px-1">
+        <div className="spark-rail-section-items space-y-0.5 px-1">
           {section.items.map((item) => (
             <NavRow
               key={item.label}
               item={item}
               activePath={activePath}
+              collapsedRail={collapsedRail}
               onStub={onStub}
               isClient={isClient}
             />
@@ -553,24 +855,33 @@ const CollapsibleNavSection: React.FC<{
 const NavRow: React.FC<{
   item: NavItem;
   activePath: string | null;
+  collapsedRail?: boolean;
   onStub: (label: string) => void;
   isClient?: boolean;
-}> = ({ item, activePath, onStub, isClient }) => {
+}> = ({ item, activePath, collapsedRail = false, onStub, isClient }) => {
   const { setOpen } = useMobileNav();
+  const { showTip, hideTip } = useContext(RailTipContext);
   const effectiveTo =
     isClient && item.clientTo ? item.clientTo : item.to;
   const active = Boolean(effectiveTo) && effectiveTo === activePath;
   const cls = `nav-item ${active ? "active" : ""}`;
   const Icon = item.Icon;
   const label = isClient && item.clientLabel ? item.clientLabel : item.label;
+  const tipPayload: RailTipPayload = {
+    label,
+    badgeText: item.chip?.text,
+    badgeTone: item.chip?.tone,
+    quietBadge: item.chip?.quiet,
+  };
+  const showDot = collapsedRail && Boolean(item.chip && !item.chip.quiet);
   const content = (
     <>
       <span
         className="shrink-0 flex items-center justify-center"
-        style={{ width: 22, opacity: 0.85 }}
+        style={{ width: 22, opacity: active ? 1 : 0.85 }}
         aria-hidden
       >
-        <Icon size={16} strokeWidth={1.75} />
+        <Icon size={16} strokeWidth={active ? 1.95 : 1.75} />
       </span>
       <span className="truncate spark-sidebar-label">{label}</span>
       {item.chip?.quiet ? (
@@ -585,15 +896,31 @@ const NavRow: React.FC<{
           {item.chip.text}
         </span>
       ) : null}
+      {showDot && item.chip ? (
+        <span className={dotToneClass(item.chip.tone)} aria-hidden="true" />
+      ) : null}
     </>
   );
   if (item.stub || !effectiveTo) {
     return (
       <button
+        type="button"
         onClick={() => onStub(item.label)}
         className={cls}
-        title={label}
+        title={collapsedRail ? undefined : label}
         aria-label={label}
+        onMouseEnter={(e) => {
+          if (collapsedRail) showTip(e.currentTarget, tipPayload);
+        }}
+        onMouseLeave={() => {
+          if (collapsedRail) hideTip();
+        }}
+        onFocus={(e) => {
+          if (collapsedRail) showTip(e.currentTarget, tipPayload, true);
+        }}
+        onBlur={() => {
+          if (collapsedRail) hideTip();
+        }}
       >
         {content}
       </button>
@@ -621,12 +948,27 @@ const NavRow: React.FC<{
     <Link
       to={effectiveTo}
       className={cls}
-      title={label}
+      title={collapsedRail ? undefined : label}
       aria-label={label}
-      onClick={() => setOpen(false)}
+      onClick={() => {
+        hideTip(true);
+        setOpen(false);
+      }}
       onPointerEnter={warmTarget}
-      onMouseEnter={warmTarget}
-      onFocus={warmTarget}
+      onMouseEnter={(e) => {
+        warmTarget();
+        if (collapsedRail) showTip(e.currentTarget, tipPayload);
+      }}
+      onMouseLeave={() => {
+        if (collapsedRail) hideTip();
+      }}
+      onFocus={(e) => {
+        warmTarget();
+        if (collapsedRail) showTip(e.currentTarget, tipPayload, true);
+      }}
+      onBlur={() => {
+        if (collapsedRail) hideTip();
+      }}
     >
       {content}
     </Link>
@@ -736,9 +1078,15 @@ const SidebarNav: React.FC<{
   const activePath = pickActivePath(withChips, pathname, isClient);
   const pinnedSections = withChips.filter((s) => s.pinned);
   const secondarySections = withChips.filter((s) => !s.pinned);
+  const { hideTip } = useContext(RailTipContext);
 
   return (
-    <nav className="flex-1 overflow-y-auto px-2 py-2 hide-scroll">
+    <nav
+      className="spark-rail-nav flex-1 overflow-y-auto px-2 py-2 hide-scroll"
+      onScroll={() => {
+        if (collapsed) hideTip(true);
+      }}
+    >
       {pinnedSections.map((section) => (
         <CollapsibleNavSection
           key={section.title}
@@ -770,6 +1118,14 @@ const SidebarNav: React.FC<{
           isClient={isClient}
         />
       ))}
+      {collapsed ? (
+        <RailMoreFlyout
+          sections={secondarySections}
+          activePath={activePath}
+          onStub={onStub}
+          isClient={isClient}
+        />
+      ) : null}
     </nav>
   );
 };
@@ -781,6 +1137,92 @@ export const SparkSidebar: React.FC = () => {
   const { isClient } = useSparkRole();
   const workspaceEpoch = useWorkspaceEpoch();
   const { open, setOpen, collapsed, toggleCollapsed } = useMobileNav();
+  const [railTip, setRailTip] = useState<RailTipState | null>(null);
+  const showTimerRef = useRef<number | null>(null);
+  const warmUntilRef = useRef<number>(0);
+
+  const clearTipTimers = useCallback(() => {
+    if (showTimerRef.current !== null) {
+      window.clearTimeout(showTimerRef.current);
+      showTimerRef.current = null;
+    }
+  }, []);
+
+  const hideTip = useCallback(
+    (immediate = false) => {
+      clearTipTimers();
+      if (!immediate) {
+        warmUntilRef.current = Date.now() + 320;
+      } else {
+        warmUntilRef.current = 0;
+      }
+      setRailTip((prev) => (prev ? { ...prev, visible: false } : null));
+    },
+    [clearTipTimers],
+  );
+
+  const showTip = useCallback(
+    (el: HTMLElement, payload: RailTipPayload, immediate = false) => {
+      if (!collapsed) return;
+      clearTipTimers();
+      const rect = el.getBoundingClientRect();
+      const top = Math.round(rect.top + rect.height / 2);
+      const isWarm = immediate || Date.now() < warmUntilRef.current;
+      if (isWarm) {
+        warmUntilRef.current = Date.now() + 320;
+        setRailTip({ ...payload, top, visible: true });
+        return;
+      }
+      showTimerRef.current = window.setTimeout(() => {
+        warmUntilRef.current = Date.now() + 320;
+        setRailTip({ ...payload, top, visible: true });
+        showTimerRef.current = null;
+      }, 120);
+    },
+    [collapsed, clearTipTimers],
+  );
+
+  useEffect(() => {
+    if (!collapsed) {
+      clearTipTimers();
+      warmUntilRef.current = 0;
+      setRailTip(null);
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") hideTip(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      clearTipTimers();
+    };
+  }, [collapsed, clearTipTimers, hideTip]);
+
+  const railTipCtx = useMemo(
+    () => ({ showTip, hideTip }),
+    [showTip, hideTip],
+  );
+
+  const handleToggleCollapsed = useCallback(() => {
+    hideTip(true);
+    toggleCollapsed();
+  }, [hideTip, toggleCollapsed]);
+
+  const handleCompactWorkspaceHover = useCallback(
+    (el: HTMLElement, label: string, meta?: string) => {
+      showTip(el, {
+        label,
+        badgeText: meta,
+        quietBadge: true,
+      });
+    },
+    [showTip],
+  );
+
+  const handleCompactWorkspaceLeave = useCallback(() => {
+    hideTip();
+  }, [hideTip]);
   const [capabilities, setCapabilities] = useState<Pick<
     WorkspaceCapabilitySnapshot,
     "contexts" | "workspaceOverview"
@@ -878,7 +1320,7 @@ export const SparkSidebar: React.FC = () => {
     const trackerAt = items.findIndex((it) => it.to === "/requests/list");
     const plansItem: NavItem = {
       label: "Plans",
-      Icon: CalendarRange,
+      Icon: Compass,
       to: "/field-marketing",
       clientLabel: "Plans",
     };
@@ -894,7 +1336,7 @@ export const SparkSidebar: React.FC = () => {
 
   const tenantFallback = (
     <div
-      className="flex items-center gap-2 px-3 py-2 rounded-[8px]"
+      className="spark-tenant-single flex items-center gap-2 px-3 py-2 rounded-[8px]"
       style={{
         background: "rgba(var(--spark-ink-rgb),0.025)",
         border: "1px solid var(--spark-border)",
@@ -911,7 +1353,7 @@ export const SparkSidebar: React.FC = () => {
         {tenantDisplay.slice(0, 2).toUpperCase()}
       </span>
       <span
-        className="text-sm truncate flex-1"
+        className="spark-tenant-label text-sm truncate flex-1"
         style={{ color: "var(--spark-text-meta)" }}
       >
         {tenantDisplay}
@@ -927,7 +1369,7 @@ export const SparkSidebar: React.FC = () => {
   const pinnedFallback = visibleSections.filter((s) => s.pinned);
   const secondaryFallback = visibleSections.filter((s) => !s.pinned);
   const navFallback = (
-    <nav className="flex-1 overflow-y-auto px-2 py-2 hide-scroll">
+    <nav className="spark-rail-nav flex-1 overflow-y-auto px-2 py-2 hide-scroll">
       {pinnedFallback.map((section) => (
         <CollapsibleNavSection
           key={section.title}
@@ -959,146 +1401,262 @@ export const SparkSidebar: React.FC = () => {
           isClient={isClient}
         />
       ))}
+      {collapsed ? (
+        <RailMoreFlyout
+          sections={secondaryFallback}
+          activePath={activePath}
+          onStub={onStub}
+          isClient={isClient}
+        />
+      ) : null}
     </nav>
   );
 
-  return (
-    <aside
-      className={[
-        "spark-sidebar shrink-0 flex flex-col h-dvh min-h-0 w-64",
-        collapsed ? "md:w-16 is-collapsed md:w-[4.5rem]" : "md:w-64",
-        "fixed inset-y-0 left-0 z-50 transition-[width,transform] duration-200 ease-out md:sticky md:top-0 md:bottom-auto md:translate-x-0 md:z-auto",
-        open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
-      ].join(" ")}
-      style={{
-        background: "rgba(var(--spark-bg-rgb),0.92)",
-        borderRight: "1px solid var(--spark-border)",
-        backdropFilter: "blur(12px)",
-        paddingBottom: "env(safe-area-inset-bottom, 0px)",
-      }}
-      aria-label="Main navigation"
-    >
-      {/* Brand mark — real Spark logo PNG, inverted to white for the
-          dark sidebar (the source logo is black on transparent). */}
-      <div
-        className={`spark-sidebar-brand flex items-center gap-2 py-4 ${
-          collapsed ? "md:px-2 md:justify-center px-5 justify-between" : "px-5 justify-between"
-        }`}
-        style={{ borderBottom: "1px solid var(--spark-border)" }}
-      >
-        <img
-          src="/legal/spark-logo.png"
-          alt="Spark by Ignite"
-          className={collapsed ? "md:hidden block" : "block"}
-          style={{
-            height: 28,
-            width: "auto",
-            filter: "invert(1) hue-rotate(180deg)",
-          }}
-        />
-        {collapsed ? (
-          <span className="spark-sidebar-glyph" aria-hidden="true">
-            <img src="/legal/spark-logo.png" alt="" />
-          </span>
-        ) : null}
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          className="hidden md:inline-flex items-center justify-center rounded-lg p-2 transition hover:bg-white/10"
-          style={{ color: "rgba(255,255,255,0.75)" }}
-          aria-label={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
-          title={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
-        >
-          {collapsed ? (
-            <PanelLeftOpen size={16} strokeWidth={1.75} />
-          ) : (
-            <PanelLeftClose size={16} strokeWidth={1.75} />
-          )}
-        </button>
-        <button
-          type="button"
-          className="md:hidden btn btn-ghost btn-sm btn-square"
-          style={{ minWidth: "var(--spark-hit, 44px)", minHeight: "var(--spark-hit, 44px)" }}
-          aria-label="Close menu"
-          onClick={() => setOpen(false)}
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+  const ctaLabel = isClient ? "New Request" : "Create Request";
+  const userName = user?.firstName ?? user?.email ?? "User";
+  const userRoleLabel = isClient ? "Client view" : "Ignite Productions";
 
-      {/* Unified workspace switcher (desktop + mobile drawer) */}
-      <div
-        className="px-3 py-3 spark-sidebar-expand-only"
-        style={{ borderBottom: "1px solid var(--spark-border)" }}
+  return (
+    <RailTipContext.Provider value={railTipCtx}>
+      <aside
+        className={[
+          "spark-sidebar shrink-0 flex flex-col h-dvh min-h-0 w-64",
+          collapsed ? "md:w-16 is-collapsed md:w-[4.5rem]" : "md:w-64",
+          "fixed inset-y-0 left-0 z-50 backdrop-blur-md md:backdrop-blur-none transition-[width,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:sticky md:top-0 md:bottom-auto md:translate-x-0 md:z-auto",
+          open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
+        ].join(" ")}
+        style={{
+          background: "rgba(var(--spark-bg-rgb),0.92)",
+          borderRight: "1px solid var(--spark-border)",
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        }}
+        aria-label="Main navigation"
       >
-        <div className="label-mini mb-1.5 px-1">Workspace</div>
-        <ErrorBoundary fallback={tenantFallback}>
-          <Suspense fallback={tenantFallback}>
-            <TenantPicker />
+        {/* Whisper-quiet clickable rail edge seam for fluid desktop toggle */}
+        <button
+          type="button"
+          onClick={handleToggleCollapsed}
+          aria-label={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
+          tabIndex={-1}
+          className="spark-sidebar-edge-handle"
+        />
+
+        {/* Brand header — aligned to 58px desktop studio topbar height.
+            Expanded shows the full white Spark wordmark + collapse button;
+            collapsed shows the crisp vector /favicon.svg monogram that smoothly
+            morphs into PanelLeftOpen on hover/focus. */}
+        <div
+          className={`spark-sidebar-brand h-[58px] shrink-0 flex items-center gap-2 ${
+            collapsed
+              ? "md:px-0 md:justify-center px-5 justify-between"
+              : "px-5 justify-between"
+          }`}
+          style={{ borderBottom: "1px solid var(--spark-border)" }}
+        >
+          <img
+            src="/legal/spark-logo.png"
+            alt="Spark by Ignite"
+            className={collapsed ? "md:hidden block" : "block"}
+            style={{
+              height: 26,
+              width: "auto",
+              filter: "invert(1) hue-rotate(180deg)",
+            }}
+          />
+          {collapsed ? (
+            <button
+              type="button"
+              data-testid="sidebar-collapse-toggle"
+              onClick={handleToggleCollapsed}
+              onMouseEnter={(e) =>
+                showTip(e.currentTarget, {
+                  label: "Expand sidebar",
+                  shortcut: "[",
+                })
+              }
+              onMouseLeave={() => hideTip()}
+              onFocus={(e) =>
+                showTip(
+                  e.currentTarget,
+                  { label: "Expand sidebar", shortcut: "[" },
+                  true,
+                )
+              }
+              onBlur={() => hideTip()}
+              className="spark-sidebar-brand-toggle spark-focus-ring hidden md:inline-flex relative items-center justify-center w-[38px] h-[38px] rounded-[10px] cursor-pointer"
+              style={{ background: "transparent", border: "none", padding: 0 }}
+              aria-label="Expand sidebar ([)"
+            >
+              <span className="spark-sidebar-glyph" aria-hidden="true">
+                <img src="/favicon.svg" alt="" width={32} height={32} />
+              </span>
+              <span className="spark-sidebar-glyph-expand" aria-hidden="true">
+                <PanelLeftOpen size={17} strokeWidth={1.85} />
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="sidebar-collapse-toggle"
+              onClick={handleToggleCollapsed}
+              className="hidden md:inline-flex items-center justify-center rounded-lg p-2 transition hover:bg-white/10 cursor-pointer"
+              style={{ color: "rgba(255,255,255,0.72)" }}
+              aria-label="Collapse sidebar ([)"
+              title="Collapse sidebar ([)"
+            >
+              <PanelLeftClose size={16} strokeWidth={1.75} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="md:hidden btn btn-ghost btn-sm btn-square"
+            style={{ minWidth: "var(--spark-hit, 44px)", minHeight: "var(--spark-hit, 44px)" }}
+            aria-label="Close menu"
+            onClick={() => setOpen(false)}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Unified workspace switcher — full searchable dropdown when expanded
+            or in mobile drawer; compact 38×38 brand avatar + floating flyout
+            when collapsed on desktop. */}
+        <div
+          className="spark-sidebar-workspace px-3 py-3 shrink-0"
+          style={{ borderBottom: "1px solid var(--spark-border)" }}
+        >
+          <div className="label-mini mb-1.5 px-1 spark-sidebar-expand-only">
+            Workspace
+          </div>
+          <ErrorBoundary fallback={tenantFallback}>
+            <Suspense fallback={tenantFallback}>
+              <TenantPicker
+                compactRail={collapsed}
+                onCompactHover={handleCompactWorkspaceHover}
+                onCompactLeave={handleCompactWorkspaceLeave}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
+
+        <div className="spark-sidebar-cta-wrap px-3 pt-2.5 pb-1 shrink-0">
+          <Link
+            to="/requests/create"
+            title={collapsed ? undefined : ctaLabel}
+            aria-label={ctaLabel}
+            onClick={() => {
+              hideTip(true);
+              setOpen(false);
+            }}
+            onPointerEnter={() => prefetchRouteChunk("/requests/create")}
+            onMouseEnter={(e) => {
+              prefetchRouteChunk("/requests/create");
+              if (collapsed) showTip(e.currentTarget, { label: ctaLabel });
+            }}
+            onMouseLeave={() => {
+              if (collapsed) hideTip();
+            }}
+            onFocus={(e) => {
+              prefetchRouteChunk("/requests/create");
+              if (collapsed) showTip(e.currentTarget, { label: ctaLabel }, true);
+            }}
+            onBlur={() => {
+              if (collapsed) hideTip();
+            }}
+            className="spark-sidebar-cta"
+          >
+            <Plus size={16} strokeWidth={2.2} className="shrink-0" />
+            <span className="spark-sidebar-label truncate">{ctaLabel}</span>
+          </Link>
+        </div>
+
+        {/* Nav — collapsed by default except pinned groups and the section
+            containing the active route. Counts on chip badges come from
+            useSidebarCounts (suspends on first load). */}
+        {/* ErrorBoundary OUTSIDE Suspense: if the counts query throws (not
+            just suspends), fall back to the same count-less nav instead of
+            letting the throw blank the whole app (the sidebar is chrome,
+            above the page-content boundary in Layout). */}
+        <ErrorBoundary fallback={navFallback}>
+          <Suspense fallback={navFallback}>
+            <SidebarNav
+              sections={visibleSections}
+              pathname={pathname}
+              isClient={isClient}
+              complianceAttentionCount={complianceAttentionCount}
+              onStub={onStub}
+            />
           </Suspense>
         </ErrorBoundary>
-      </div>
 
-      <div
-        className={
-          collapsed
-            ? "px-2 pt-2.5 pb-1 flex justify-center"
-            : "px-3 pt-2.5 pb-1"
-        }
-      >
-        <Link
-          to="/requests/create"
-          title={isClient ? "New Request" : "Create Request"}
-          aria-label={isClient ? "New Request" : "Create Request"}
-          onClick={() => setOpen(false)}
-          onPointerEnter={() => prefetchRouteChunk("/requests/create")}
-          className="spark-sidebar-cta"
+        {/* Footer — adds a quiet persistent expand control in collapsed mode
+            for touch & discoverability alongside the interactive user avatar. */}
+        <div
+          className="spark-sidebar-footer px-3 py-3 shrink-0 flex items-center gap-3"
+          style={{ borderTop: "1px solid var(--spark-border)" }}
         >
-          <Plus size={16} strokeWidth={2.2} className="shrink-0" />
-          <span className="spark-sidebar-label truncate">
-            {isClient ? "New Request" : "Create Request"}
-          </span>
-        </Link>
-      </div>
-
-      {/* Nav — collapsed by default except Workspace and the section
-          containing the active route. Counts on chip badges come from
-          useSidebarCounts (suspends on first load). */}
-      {/* ErrorBoundary OUTSIDE Suspense: if the counts query throws (not
-          just suspends), fall back to the same count-less nav instead of
-          letting the throw blank the whole app (the sidebar is chrome,
-          above the page-content boundary in Layout). */}
-      <ErrorBoundary fallback={navFallback}>
-        <Suspense fallback={navFallback}>
-          <SidebarNav
-            sections={visibleSections}
-            pathname={pathname}
-            isClient={isClient}
-            complianceAttentionCount={complianceAttentionCount}
-            onStub={onStub}
-          />
-        </Suspense>
-      </ErrorBoundary>
-
-      {/* Footer */}
-      <div
-        className="spark-sidebar-footer px-3 py-3 flex items-center gap-3"
-        style={{ borderTop: "1px solid var(--spark-border)" }}
-      >
-        <span className="spark-avatar">{initial}</span>
-        <div className="flex-1 min-w-0 spark-sidebar-expand-only">
-          <p className="text-sm font-semibold truncate">
-            {user?.firstName ?? user?.email ?? "User"}
-          </p>
-          <p
-            className="text-xs truncate"
-            style={{ color: "var(--spark-text-meta)" }}
+          {collapsed ? (
+            <button
+              type="button"
+              data-testid="sidebar-footer-expand"
+              onClick={handleToggleCollapsed}
+              onMouseEnter={(e) =>
+                showTip(e.currentTarget, {
+                  label: "Expand sidebar",
+                  shortcut: "[",
+                })
+              }
+              onMouseLeave={() => hideTip()}
+              onFocus={(e) =>
+                showTip(
+                  e.currentTarget,
+                  { label: "Expand sidebar", shortcut: "[" },
+                  true,
+                )
+              }
+              onBlur={() => hideTip()}
+              aria-label="Expand sidebar ([)"
+              className="hidden md:inline-flex spark-focus-ring items-center justify-center w-[34px] h-[34px] rounded-[9px] transition-colors hover:bg-white/10 active:scale-95 cursor-pointer"
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "rgba(255, 255, 255, 0.56)",
+              }}
+            >
+              <PanelLeftOpen size={15} strokeWidth={1.8} />
+            </button>
+          ) : null}
+          <span
+            className="spark-avatar"
+            onMouseEnter={(e) => {
+              if (collapsed) {
+                showTip(e.currentTarget, {
+                  label: userName,
+                  badgeText: userRoleLabel,
+                  quietBadge: true,
+                });
+              }
+            }}
+            onMouseLeave={() => {
+              if (collapsed) hideTip();
+            }}
           >
-            {isClient ? "Client view" : "Ignite Productions"}
-          </p>
+            {initial}
+          </span>
+          <div className="flex-1 min-w-0 spark-sidebar-expand-only">
+            <p className="text-sm font-semibold truncate">{userName}</p>
+            <p
+              className="text-xs truncate"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {userRoleLabel}
+            </p>
+          </div>
         </div>
-      </div>
-    </aside>
+
+        {collapsed ? <RailTooltip tip={railTip} /> : null}
+      </aside>
+    </RailTipContext.Provider>
   );
 };
 

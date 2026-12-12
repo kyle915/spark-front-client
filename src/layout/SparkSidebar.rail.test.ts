@@ -11,6 +11,8 @@ function read(rel: string): string {
 
 describe("collapsible 64px sidebar rail and hub consolidation", () => {
   const sidebar = read("src/layout/SparkSidebar.tsx");
+  const picker = read("src/layout/TenantPicker.tsx");
+  const css = read("src/index.css");
   const nav = read("src/layout/MobileNavContext.tsx");
 
   it("supports the 64px desktop icon rail (`md:w-16`) while preserving mobile w-64 drawer", () => {
@@ -20,6 +22,34 @@ describe("collapsible 64px sidebar rail and hub consolidation", () => {
     expect(sidebar).toContain('alt="Spark by Ignite"');
     expect(sidebar).toContain("Collapse sidebar ([)");
     expect(sidebar).toContain("Expand sidebar ([)");
+  });
+
+  it("renders a crisp unclipped vector monogram, aligned 58px header, edge seam toggle, distinct Plans icon, section dividers, status dots, gliding tooltip, compact workspace flyout, and secondary More flyout", () => {
+    // Crisp unclipped /favicon.svg monogram instead of pixel-cropped wordmark
+    expect(sidebar).toContain('src="/favicon.svg"');
+    expect(sidebar).toContain("spark-sidebar-glyph-expand");
+    expect(sidebar).toContain("h-[58px]");
+    expect(sidebar).toContain("spark-sidebar-edge-handle");
+    expect(css).not.toContain("calc(719 / 185 * 28px)");
+
+    // Distinct icon for Plans (not duplicate Calendar icon)
+    expect(sidebar).toContain("Icon: Compass");
+
+    // Wired section micro-dividers, status dots, gliding tooltips, and More flyout
+    expect(sidebar).toContain('className="spark-rail-section"');
+    expect(sidebar).toContain("spark-rail-dot");
+    expect(sidebar).toContain('data-testid="spark-rail-tooltip"');
+    expect(sidebar).toContain('data-testid="spark-rail-more-trigger"');
+    expect(sidebar).toContain('data-testid="spark-rail-more-flyout"');
+    expect(sidebar).toContain('data-testid="sidebar-footer-expand"');
+    expect(sidebar).toContain("cubic-bezier(0.22,1,0.36,1)");
+
+    // Compact workspace switcher avatar + right-side floating flyout
+    expect(sidebar).toContain("compactRail={collapsed}");
+    expect(picker).toContain("spark-tenant-trigger");
+    expect(picker).toContain("spark-tenant-popover");
+    expect(css).toContain(".spark-sidebar.is-collapsed .spark-tenant-popover");
+    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
   });
 
   it("pins + New Request CTA, adds Brand Kit in Workspace, and gates multi-agency links for standard clients", () => {

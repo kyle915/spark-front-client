@@ -69,6 +69,9 @@ export interface WorkspaceSwitcherViewProps {
   defaultOpen?: boolean;
   defaultQuery?: string;
   showPortfolioLink?: boolean;
+  compactRail?: boolean;
+  onCompactHover?: (el: HTMLElement, label: string, meta?: string) => void;
+  onCompactLeave?: () => void;
   onOpenPortfolio?: () => void;
   onSelectOption: (option: UnifiedWorkspaceOption) => void;
   onOpenChange?: (open: boolean) => void;
@@ -86,6 +89,9 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
   defaultOpen = false,
   defaultQuery = "",
   showPortfolioLink = false,
+  compactRail = false,
+  onCompactHover,
+  onCompactLeave,
   onOpenPortfolio,
   onSelectOption,
   onOpenChange,
@@ -252,13 +258,19 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
       <div className="space-y-1.5">
         <div
           data-testid="workspace-single-pill"
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-md"
+          className="spark-tenant-single w-full flex items-center gap-2 px-3 py-2 rounded-md"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",
             color: "var(--spark-text)",
           }}
-          title={label}
+          title={compactRail ? undefined : label}
+          onMouseEnter={(e) => {
+            if (compactRail) onCompactHover?.(e.currentTarget, label);
+          }}
+          onMouseLeave={() => {
+            if (compactRail) onCompactLeave?.();
+          }}
         >
           <TenantLogo
             name={label}
@@ -267,13 +279,15 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
             image={fallbackLogo}
             active
           />
-          <span className="text-sm truncate flex-1 text-left">{label}</span>
+          <span className="spark-tenant-label text-sm truncate flex-1 text-left">
+            {label}
+          </span>
         </div>
         {showPortfolioLink && onOpenPortfolio ? (
           <button
             type="button"
             onClick={onOpenPortfolio}
-            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
+            className="spark-tenant-portfolio w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
             style={{
               background: "var(--spark-surface-2)",
               border: "1px solid var(--spark-border)",
@@ -308,13 +322,19 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
       <div className="space-y-1.5">
         <div
           data-testid="workspace-single-pill"
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-md"
+          className="spark-tenant-single w-full flex items-center gap-2 px-3 py-2 rounded-md"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",
             color: "var(--spark-text)",
           }}
-          title={single.displayLabel}
+          title={compactRail ? undefined : single.displayLabel}
+          onMouseEnter={(e) => {
+            if (compactRail) onCompactHover?.(e.currentTarget, badgeLabel);
+          }}
+          onMouseLeave={() => {
+            if (compactRail) onCompactLeave?.();
+          }}
         >
           <TenantLogo
             name={single.name}
@@ -323,13 +343,15 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
             image={single.logo}
             active
           />
-          <span className="text-sm truncate flex-1 text-left">{badgeLabel}</span>
+          <span className="spark-tenant-label text-sm truncate flex-1 text-left">
+            {badgeLabel}
+          </span>
         </div>
         {showPortfolioLink && onOpenPortfolio ? (
           <button
             type="button"
             onClick={onOpenPortfolio}
-            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
+            className="spark-tenant-portfolio w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
             style={{
               background: "var(--spark-surface-2)",
               border: "1px solid var(--spark-border)",
@@ -524,16 +546,35 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
         data-testid="workspace-switcher-trigger"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label="Switch workspace"
+        aria-label={`Switch workspace (${current.name})`}
         aria-busy={switching || undefined}
-        onClick={() => setOpen((v) => !v)}
-        className="spark-focus-ring w-full flex items-center gap-2 px-3 py-2 rounded-md transition-colors cursor-pointer"
+        onClick={() => {
+          onCompactLeave?.();
+          setOpen((v) => !v);
+        }}
+        onMouseEnter={(e) => {
+          if (compactRail && !open) {
+            onCompactHover?.(e.currentTarget, current.name, "Switch");
+          }
+        }}
+        onMouseLeave={() => {
+          if (compactRail) onCompactLeave?.();
+        }}
+        onFocus={(e) => {
+          if (compactRail && !open) {
+            onCompactHover?.(e.currentTarget, current.name, "Switch");
+          }
+        }}
+        onBlur={() => {
+          if (compactRail) onCompactLeave?.();
+        }}
+        className="spark-focus-ring spark-tenant-trigger w-full flex items-center gap-2 px-3 py-2 rounded-md transition-colors cursor-pointer"
         style={{
           background: "var(--spark-surface-2)",
           border: "1px solid var(--spark-border)",
           color: "var(--spark-text)",
         }}
-        title={current.displayLabel}
+        title={compactRail ? undefined : current.displayLabel}
       >
         <TenantLogo
           name={current.name}
@@ -542,7 +583,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
           image={current.logo}
           active
         />
-        <span className="flex-1 min-w-0 text-left">
+        <span className="spark-tenant-label flex-1 min-w-0 text-left">
           <span className="block text-sm truncate">{current.name}</span>
           {triggerSubtitle ? (
             <span
@@ -556,7 +597,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
         <ChevronDown
           size={14}
           strokeWidth={2}
-          className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`spark-tenant-label shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
           style={{ color: "var(--spark-text-meta)" }}
         />
       </button>
@@ -565,7 +606,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
         <div
           role="listbox"
           aria-label="Available workspaces"
-          className="spark-popover spark-scroll-thin absolute left-0 right-0 top-full mt-1 z-50 max-h-[min(65vh,34rem)] overflow-y-auto p-1"
+          className="spark-popover spark-tenant-popover spark-scroll-thin absolute left-0 right-0 top-full mt-1 z-50 max-h-[min(65vh,34rem)] overflow-y-auto p-1"
           style={{
             background: "var(--spark-surface)",
             border: "1px solid var(--spark-border)",
@@ -690,7 +731,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
         <button
           type="button"
           onClick={onOpenPortfolio}
-          className="mt-1.5 w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
+          className="spark-tenant-portfolio mt-1.5 w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",
@@ -713,7 +754,17 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
   );
 };
 
-export const TenantPicker: React.FC = () => {
+export interface TenantPickerProps {
+  compactRail?: boolean;
+  onCompactHover?: (el: HTMLElement, label: string, meta?: string) => void;
+  onCompactLeave?: () => void;
+}
+
+export const TenantPicker: React.FC<TenantPickerProps> = ({
+  compactRail = false,
+  onCompactHover,
+  onCompactLeave,
+}) => {
   const {
     isAuthenticated,
     user,
@@ -955,6 +1006,9 @@ export const TenantPicker: React.FC = () => {
       fallbackRequestUrlName={tenantMeta?.requestUrlName ?? null}
       fallbackTenantSlug={tenantSlug}
       showPortfolioLink={canCompare}
+      compactRail={compactRail}
+      onCompactHover={onCompactHover}
+      onCompactLeave={onCompactLeave}
       onOpenPortfolio={handleOpenPortfolio}
       onSelectOption={handleSelectOption}
       onOpenChange={handleOpenChange}

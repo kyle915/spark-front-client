@@ -97,7 +97,7 @@ describe("Unified sidebar workspace switcher & single-brand client isolation", (
 
     expect(topbarSrc).not.toContain("WorkspaceContextSwitcher");
     expect(topbarSrc).not.toContain("<select");
-    expect(sidebarSrc).toContain("<TenantPicker />");
+    expect(sidebarSrc).toContain("<TenantPicker");
     expect(sidebarSrc).toContain("Workspace");
   });
 

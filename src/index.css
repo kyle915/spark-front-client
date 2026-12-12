@@ -2837,30 +2837,103 @@ body { background: var(--spark-bg); }
   }
 }
 
-/* Desktop sidebar icon rail ([ shortcut). Width stays 4.5rem on desktop
-   so the page title in the topbar is not covered, while mobile drawers keep w-64.
-   The collapsed mark is the spark S cropped from /legal/spark-logo.png
-   (ink box x 32–150, y 40–225 of the 719×304 wordmark), not the wordmark squeezed
-   into the rail. */
+/* Desktop sidebar icon rail ([ shortcut). Width stays 4.5rem (72px) on desktop
+   so every 38px tile centers cleanly on one vertical spine while mobile drawers
+   keep w-64. The collapsed mark uses the crisp vector /favicon.svg Spark
+   monogram (never a pixel-cropped wordmark). */
 .spark-sidebar-glyph {
   display: none;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   position: relative;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
   overflow: hidden;
+  transition: opacity 160ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .spark-sidebar-glyph img {
-  position: absolute;
-  width: calc(719 / 185 * 28px);
-  height: calc(304 / 185 * 28px);
-  max-width: none;
-  left: calc((28px - (118 / 185 * 28px)) / 2 - (32 / 185 * 28px));
-  top: calc(-40 / 185 * 28px);
-  filter: invert(1) hue-rotate(180deg);
+  width: 32px;
+  height: 32px;
   display: block;
 }
+.spark-sidebar-glyph-expand {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  opacity: 0;
+  transform: scale(0.88);
+  transition: opacity 150ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.spark-sidebar-edge-handle {
+  display: none;
+}
+
+/* Smooth springy open motion for collapsed-rail flyouts (TenantPicker & More menu) */
+@keyframes spark-rail-flyout-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.spark-rail-flyout {
+  transform-origin: left center;
+  animation: spark-rail-flyout-in 180ms ease-out both;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spark-rail-flyout {
+    animation: spark-rail-flyout-in 240ms
+      linear(0, 0.42 14%, 0.88 34%, 1.03 56%, 0.99 78%, 1) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark-rail-flyout {
+    animation: none;
+  }
+}
+
 @media (min-width: 768px) {
+  .spark-sidebar-edge-handle {
+    display: block;
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    right: -4px;
+    width: 8px;
+    z-index: 35;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: ew-resize;
+  }
+  .spark-sidebar-edge-handle::after {
+    content: "";
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 3px;
+    width: 2px;
+    border-radius: 999px;
+    background: transparent;
+    transition: background-color 150ms ease;
+  }
+  .spark-sidebar-edge-handle:hover::after,
+  .spark-sidebar-edge-handle:focus-visible::after {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
   .spark-sidebar.is-collapsed {
     width: 4.5rem;
     overflow: visible;
@@ -2869,94 +2942,253 @@ body { background: var(--spark-bg); }
   .spark-sidebar.is-collapsed .nav-badge,
   .spark-sidebar.is-collapsed .nav-count-quiet,
   .spark-sidebar.is-collapsed .spark-sidebar-label,
-  .spark-sidebar.is-collapsed .spark-sidebar-expand-only {
+  .spark-sidebar.is-collapsed .spark-sidebar-expand-only,
+  .spark-sidebar.is-collapsed .spark-tenant-label,
+  .spark-sidebar.is-collapsed .spark-tenant-portfolio {
     display: none !important;
   }
   .spark-sidebar.is-collapsed .spark-sidebar-glyph {
-    display: block;
+    display: flex;
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-glyph-expand {
+    display: flex;
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-brand-toggle:hover .spark-sidebar-glyph,
+  .spark-sidebar.is-collapsed .spark-sidebar-brand-toggle:focus-visible .spark-sidebar-glyph {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-brand-toggle:hover .spark-sidebar-glyph-expand,
+  .spark-sidebar.is-collapsed .spark-sidebar-brand-toggle:focus-visible .spark-sidebar-glyph-expand {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .spark-sidebar.is-collapsed .spark-sidebar-brand {
+    height: 58px;
+    padding: 6px 0 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-workspace {
+    padding: 10px 0 6px;
+    display: flex;
+    justify-content: center;
+    border-bottom-color: transparent !important;
+  }
+  .spark-sidebar.is-collapsed .spark-tenant-trigger,
+  .spark-sidebar.is-collapsed .spark-tenant-single {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+  }
+  .spark-sidebar.is-collapsed .spark-tenant-trigger:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+  }
+  .spark-sidebar.is-collapsed .spark-tenant-trigger:active {
+    transform: scale(0.95);
+  }
+  .spark-sidebar.is-collapsed .spark-tenant-popover {
+    left: calc(100% + 14px);
+    right: auto;
+    top: -4px;
+    margin-top: 0;
+    width: 272px;
+    transform-origin: top left;
+    animation: spark-rail-flyout-in 180ms ease-out both;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  .spark-sidebar.is-collapsed .spark-rail-nav {
+    padding-left: 0;
+    padding-right: 0;
+    padding-top: 6px;
+    padding-bottom: 10px;
+    overflow-x: hidden;
   }
   .spark-sidebar.is-collapsed .spark-rail-section {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
-    margin-top: 0.45rem;
-    padding-top: 0.45rem;
-    border-top: 1px solid rgba(var(--spark-ink-rgb), 0.08);
+    gap: 3px;
+    position: relative;
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
+  }
+  .spark-sidebar.is-collapsed .spark-rail-section::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 20px;
+    height: 1px;
+    background: rgba(var(--spark-ink-rgb), 0.11);
   }
   .spark-sidebar.is-collapsed .spark-rail-section:first-child {
     margin-top: 0;
     padding-top: 0;
-    border-top: none;
   }
-  .spark-sidebar.is-collapsed .nav-item {
+  .spark-sidebar.is-collapsed .spark-rail-section:first-child::before {
+    display: none;
+  }
+  .spark-sidebar.is-collapsed .spark-rail-section-items {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .spark-sidebar.is-collapsed .nav-item,
+  .spark-sidebar.is-collapsed .spark-rail-more-btn {
     position: relative;
+    display: flex;
     justify-content: center;
     align-items: center;
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
     margin: 0;
     padding: 0;
     gap: 0;
     border-radius: 10px;
+    color: rgba(255, 255, 255, 0.62);
+    transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .spark-sidebar.is-collapsed .nav-item.active {
-    background: rgba(var(--spark-ink-rgb), 0.04);
-    color: var(--spark-text);
-    box-shadow: none;
+  .spark-sidebar.is-collapsed .nav-item:hover,
+  .spark-sidebar.is-collapsed .spark-rail-more-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.96);
+  }
+  .spark-sidebar.is-collapsed .nav-item:active,
+  .spark-sidebar.is-collapsed .spark-rail-more-btn:active {
+    transform: scale(0.94);
+  }
+  .spark-sidebar.is-collapsed .nav-item.active,
+  .spark-sidebar.is-collapsed .spark-rail-more-btn[aria-expanded="true"] {
+    background: rgba(255, 255, 255, 0.11);
+    color: #f2f3ee;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
   }
   .spark-sidebar.is-collapsed .nav-item.active::before {
-    display: none;
+    display: block;
+    content: "";
+    position: absolute;
+    left: -16px;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--spark-orange);
   }
   .spark-sidebar.is-collapsed .spark-rail-dot {
     position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
+    top: 6px;
+    right: 6px;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
     background: var(--spark-orange);
-    box-shadow: none;
+    box-shadow: 0 0 0 2px #0a0b0d;
+    pointer-events: none;
   }
-  .spark-sidebar.is-collapsed .spark-sidebar-brand {
+  .spark-sidebar.is-collapsed .spark-rail-dot--gold {
+    background: #f5b942;
+  }
+  .spark-sidebar.is-collapsed .spark-rail-dot--lime {
+    background: #c5f546;
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-footer {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
+    gap: 8px;
+    padding: 10px 0 12px;
   }
-  .spark-sidebar.is-collapsed .spark-sidebar-footer {
+  .spark-sidebar.is-collapsed .spark-sidebar-cta-wrap {
+    padding: 4px 0 8px;
+    display: flex;
     justify-content: center;
-    padding-left: 0;
-    padding-right: 0;
   }
   .spark-sidebar.is-collapsed .spark-sidebar-cta {
-    width: 36px;
-    height: 36px;
-    min-height: 36px;
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
     padding: 0;
-    border-radius: 9999px;
+    border-radius: 10px;
     gap: 0;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-cta:hover {
+    opacity: 1;
+    filter: brightness(0.95);
+  }
+  .spark-sidebar.is-collapsed .spark-sidebar-cta:active {
+    transform: scale(0.94);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .spark-sidebar-glyph,
+  .spark-sidebar-glyph-expand,
+  .spark-sidebar.is-collapsed .nav-item,
+  .spark-sidebar.is-collapsed .spark-rail-more-btn,
+  .spark-sidebar.is-collapsed .spark-tenant-popover {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 .spark-rail-tip {
   position: fixed;
-  z-index: 80;
-  transform: translateY(-50%);
+  top: 0;
+  left: 78px;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   pointer-events: none;
-  background: var(--spark-bg);
-  color: rgba(var(--spark-ink-rgb), 0.92);
-  border: 1px solid var(--spark-border);
-  border-radius: 6px;
-  padding: 0.28rem 0.5rem;
+  background: #14161a;
+  color: rgba(242, 243, 238, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 8px;
+  padding: 0.36rem 0.62rem;
   font-family: "Space Grotesk", sans-serif;
-  font-size: 11px;
-  letter-spacing: 0.01em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
   white-space: nowrap;
-  box-shadow: var(--spark-elev-1);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), opacity 110ms ease-out;
+  will-change: transform, opacity;
+}
+.spark-rail-tip-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(242, 243, 238, 0.72);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  line-height: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark-rail-tip {
+    transition: opacity 80ms linear;
+  }
 }
 
 .spark-sidebar-cta {
@@ -2973,7 +3205,10 @@ body { background: var(--spark-bg); }
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
-  transition: transform 120ms ease, opacity 150ms ease;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 120ms ease,
+    opacity 150ms ease;
 }
 .spark-sidebar-cta:hover {
   opacity: 0.92;

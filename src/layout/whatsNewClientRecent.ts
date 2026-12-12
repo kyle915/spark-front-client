@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s46",
+    date: "December 11, 2026",
+    title: "Refined Collapsed Navigation Rail, Compact Brand Switcher Flyout, Instant Scrubbing Tooltips & More Menu",
+    items: [
+      "The collapsed navigation rail now replaces the cropped header mark with a crisp Spark monogram aligned cleanly with the top bar, smoothly cross-fading to the expand control on hover or focus alongside a quiet right-edge click handle and footer expand button.",
+      "Every rail icon centers onto one balanced column with subtle section dividers, a distinct Compass icon for Plans, live status dots for unread alerts and approvals, a compact workspace avatar that opens the full brand switcher beside the rail, and a More flyout so secondary pages stay one click away without expanding.",
+      "Sweeping your cursor across collapsed icons now glides a single instant tooltip pill showing each page name, live counts, and keyboard shortcuts with smooth width transitions that respect reduced-motion preferences.",
+    ],
+  },
+  {
     id: "2026-12-11s45",
     date: "December 11, 2026",
     title: "Live Notification Triage, Persistent Ask Spark & Faster Command Search, Projector-Ready Pitch Mode, Richer Shared Leave-Behinds & Upgraded Rebate Uploads",
