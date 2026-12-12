@@ -36,7 +36,7 @@ import {
 } from "./AskSparkGroundingBar";
 import { deriveAskSparkFollowups } from "./askSparkFollowups";
 import { routeContextLabel } from "./routeAskSparkPrompts";
-import { streamBrandChat } from "./brandChatStream";
+import { repairMojibakeText, streamBrandChat } from "./brandChatStream";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -204,6 +204,8 @@ function TurnView({
   onNavigate: () => void;
 }) {
   const answered = turn.status === "answered";
+  const cleanQuestion = repairMojibakeText(turn.question);
+  const cleanAnswer = repairMojibakeText(turn.answer);
   const canFlagUnhelpful =
     !turn.stopped &&
     !String(turn.id).startsWith("stopped-") &&
@@ -218,7 +220,7 @@ function TurnView({
             color: "var(--spark-on-accent)",
           }}
         >
-          {turn.question}
+          {cleanQuestion}
         </p>
       </div>
       <div
@@ -235,11 +237,11 @@ function TurnView({
             allowInternalLinks
             onInternalNavigate={onNavigate}
           >
-            {autolinkEntitiesInMarkdown(turn.answer, turn.links)}
+            {autolinkEntitiesInMarkdown(cleanAnswer, turn.links)}
           </AiMarkdown>
         ) : (
           <p className="text-[13px]" style={META}>
-            {turn.answer}
+            {cleanAnswer}
           </p>
         )}
         {STATUS_NOTE[turn.status] ? (
@@ -252,7 +254,7 @@ function TurnView({
             className="mt-2.5 pt-2 flex items-center justify-between gap-3"
             style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
           >
-            {answered && turn.answer ? <CopyReplyButton text={turn.answer} /> : <span />}
+            {answered && cleanAnswer ? <CopyReplyButton text={cleanAnswer} /> : <span />}
             {!canFlagUnhelpful ? null : flagged ? (
               <span className="text-[11px]" style={META}>
                 Flagged for your Ignite team — thanks!

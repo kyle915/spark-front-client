@@ -63,6 +63,33 @@ export type StreamBrandChatResult =
 
 const FALLBACK_ELIGIBLE_HTTP_STATUSES = new Set([404, 405, 502, 503]);
 
+const UTF8_LATIN1_RUN_RE = /[\u00c2-\u00f4][\u0080-\u00bf]+/g;
+const MOJIBAKE_MARKERS = ["\u00e2\u0080", "\u00e2\u0086", "\u00c3", "\u00c2"] as const;
+
+/**
+ * Losslessly repairs UTF-8 byte sequences that were previously mis-decoded as
+ * ISO-8859-1 (e.g. `Iâ€™m` -> `I’m`), leaving normal Unicode untouched.
+ */
+export function repairMojibakeText(text: string): string {
+  if (!text || !MOJIBAKE_MARKERS.some((marker) => text.includes(marker))) {
+    return text;
+  }
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  return text.replace(UTF8_LATIN1_RUN_RE, (chunk) => {
+    const bytes = new Uint8Array(chunk.length);
+    for (let i = 0; i < chunk.length; i += 1) {
+      const code = chunk.charCodeAt(i);
+      if (code > 0xff) return chunk;
+      bytes[i] = code;
+    }
+    try {
+      return decoder.decode(bytes);
+    } catch {
+      return chunk;
+    }
+  });
+}
+
 function parseRetryAfterHeader(
   headerValue: string | null,
   body: Record<string, unknown> | null,
@@ -353,13 +380,24 @@ export async function streamBrandChat(
       const tool = typeof payload.tool === "string" ? payload.tool : undefined;
       if (label) callbacks.onStatus?.(label, stage, tool);
     } else if (ev.event === "delta") {
-      const text = typeof payload.text === "string" ? payload.text : "";
+      const rawText = typeof payload.text === "string" ? payload.text : "";
+      const text = rawText ? repairMojibakeText(rawText) : "";
       if (text) {
         partialText += text;
         callbacks.onDelta?.(text);
       }
     } else if (ev.event === "done") {
-      doneReply = payload as unknown as StreamBrandChatReply;
+      const parsedReply = payload as unknown as StreamBrandChatReply;
+      doneReply = parsedReply.turn
+        ? {
+            ...parsedReply,
+            turn: {
+              ...parsedReply.turn,
+              question: repairMojibakeText(parsedReply.turn.question),
+              answer: repairMojibakeText(parsedReply.turn.answer),
+            },
+          }
+        : parsedReply;
       if (doneReply.conversationId) {
         activeConversationId = doneReply.conversationId;
       }

@@ -14,6 +14,14 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s55",
+    date: "December 12, 2026",
+    title: "Crisper Ask Spark Streaming Typography",
+    items: [
+      "Fixed a text-encoding glitch on live Ask Spark responses so apostrophes, quotes, and dashes render cleanly in both new answers and earlier conversation threads.",
+    ],
+  },
+  {
     id: "2026-12-12s54",
     date: "December 12, 2026",
     title: "Inline KPI Trend Sparklines, Tabbed Deep-Dive Insights, Shared Reporting Period Sync, Sticky Home Controls & 1-Click Ask Spark Chart Analysis",

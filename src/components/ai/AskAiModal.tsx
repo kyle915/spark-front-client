@@ -40,6 +40,7 @@ import {
   AskSparkTerritoryPill,
 } from "./AskSparkGroundingBar";
 import {
+  repairMojibakeText,
   streamBrandChat,
   type StreamBrandChatLink,
   type StreamBrandChatSource,
@@ -992,7 +993,7 @@ export const AskAiModal: React.FC<{
                         className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed"
                         style={limeBtn}
                       >
-                        {dt.question}
+                        {repairMojibakeText(dt.question)}
                       </p>
                     </div>
                     <div
@@ -1098,7 +1099,7 @@ export const AskAiModal: React.FC<{
                             onInternalNavigate={onClose}
                           >
                             {autolinkEntitiesInMarkdown(
-                              dt.answer,
+                              repairMojibakeText(dt.answer),
                               turnMetaById[dt.id]?.links ?? [],
                             )}
                           </AiMarkdown>
@@ -1119,7 +1120,11 @@ export const AskAiModal: React.FC<{
                                 "1px solid var(--spark-hairline, var(--spark-border))",
                             }}
                           >
-                            {dt.answer ? <CopyReplyButton text={dt.answer} /> : <span />}
+                            {dt.answer ? (
+                              <CopyReplyButton text={repairMojibakeText(dt.answer)} />
+                            ) : (
+                              <span />
+                            )}
                             {dt.thoughtFor != null ? (
                               <span>{thoughtLabel(dt.thoughtFor)}</span>
                             ) : null}

@@ -337,7 +337,7 @@ const AdminAiSpendCard: React.FC = () => {
                       data.providers.askSparkProvider === "openai"
                         ? "Primary"
                         : "Active"
-                    } (${data.providers.openaiReasoningModel || "gpt-6.3-astra"})`
+                    } (${data.providers.openaiReasoningModel || "gpt-6.2-sol"})`
                   : "Unset"}
               </span>
               <span

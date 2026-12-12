@@ -218,4 +218,15 @@ describe("brandChatStream", () => {
       conversationId: "convo-99",
     });
   });
+
+  it("repairs Latin-1 UTF-8 mojibake while leaving clean Unicode untouched", async () => {
+    const { repairMojibakeText } = await import("./brandChatStream");
+    const broken =
+      "I\u00e2\u0080\u0099m Spark\u00e2\u0080\u0099s Ignite Ops assistant. I don\u00e2\u0080\u0099t guess \u00e2\u0080\u0094 caf\u00c3\u00a9.";
+    expect(repairMojibakeText(broken)).toBe(
+      "I\u2019m Spark\u2019s Ignite Ops assistant. I don\u2019t guess \u2014 caf\u00e9.",
+    );
+    const clean = "I\u2019m \u2022 100% \u2014 caf\u00e9";
+    expect(repairMojibakeText(clean)).toBe(clean);
+  });
 });

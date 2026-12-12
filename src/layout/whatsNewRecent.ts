@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s55o",
+    date: "December 12, 2026",
+    title: "Cost-Optimized GPT-6.2 Sol Frontier Default & Ask Spark UTF-8 SSE Fix",
+    staffOnly: true,
+    items: [
+      "Switched `OPENAI_MODEL_REASONING` default from `gpt-6.3-astra` to `gpt-6.2-sol` in `config/settings.py`, `utils/anthropic_text.py`, and Cloud Run deploys (`.github/workflows/deploy-cloud-run.yml`), cutting frontier token cost by ~80% ($2/$0.20 cached/$8 per 1M tokens) while unlocking 24h extended prompt caching and 50%-off Flex tier support alongside `gpt-6.1-terra` and Claude Sonnet 5.5 hot failover.",
+      "Fixed UTF-8 SSE stream decoding in `utils/ai_text.py` (`_post_sse_events` now decodes raw bytes explicitly as UTF-8 instead of `requests`' RFC 2616 `ISO-8859-1` fallback on `text/event-stream`), added `charset=utf-8` to `/api/brand-chat/stream`, and added lossless mojibake repair on saved `BrandChatTurn` readback and Ask Spark client rendering.",
+    ],
+  },
+  {
     id: "2026-12-12s54o",
     date: "December 12, 2026",
     title: "Wave 17 Dashboard & Data Experience: Live Admin Ops Freshness Bar, Shared Reporting Period Store, Inline Sparklines, Tabbed Insights & Unified Card Rhythm",
@@ -629,6 +639,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-12s55o",
+  "2026-12-12s55",
   "2026-12-12s54o",
   "2026-12-12s54",
   "2026-12-12s53o",
