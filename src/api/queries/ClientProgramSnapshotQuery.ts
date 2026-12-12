@@ -2,9 +2,11 @@ import { graphql } from "react-relay";
 
 /**
  * Single combined GraphQL query for ClientProgramSnapshot (current + prior
- * eventDashboard metrics, tenantConversionKpis, and upcoming 90-day
- * tenantRequestsRollup) — eliminates 4 sequential Suspense round-trips on
- * Client Home while fetching only the scalar KPI fields rendered by the card.
+ * eventDashboard metrics, plus optional tenantConversionKpis and upcoming
+ * 90-day tenantRequestsRollup). When mounted on Client Home Overview with
+ * `hideDuplicateKpis` enabled (`includeKpiSnapshot: false`), skips the
+ * redundant `tenantConversionKpis` and `tenantRequestsRollup` fields already
+ * loaded by ProgramPerformanceStage and WeekAheadPanel.
  */
 export const ClientProgramSnapshotQuery = graphql`
   query ClientProgramSnapshotQuery(
@@ -17,6 +19,7 @@ export const ClientProgramSnapshotQuery = graphql`
     $upcomingEndDate: Date
     $states: [String!]
     $chains: [String!]
+    $includeKpiSnapshot: Boolean!
   ) {
     currentDashboard: eventDashboard(filters: $currentFilters) {
       metrics {
@@ -40,7 +43,7 @@ export const ClientProgramSnapshotQuery = graphql`
       endDate: $endDate
       states: $states
       chains: $chains
-    ) {
+    ) @include(if: $includeKpiSnapshot) {
       sold
       engagements
       pct
@@ -57,7 +60,7 @@ export const ClientProgramSnapshotQuery = graphql`
       dateField: "date"
       states: $states
       chains: $chains
-    ) {
+    ) @include(if: $includeKpiSnapshot) {
       byDay {
         date
         count

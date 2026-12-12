@@ -6,6 +6,10 @@ import type { TenantGoalsQuery as TenantGoalsQueryType } from "@api/queries/__ge
 import { SetTenantGoalsMutation } from "@/api/mutations/SetTenantGoalsMutation";
 import type { SetTenantGoalsMutation as SetTenantGoalsMutationType } from "@api/mutations/__generated__/SetTenantGoalsMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { computeBulletGoalMetrics } from "./pacingAndFunnelMath";
 
 /**
@@ -30,7 +34,263 @@ const METRIC_TO_ARG: Record<GoalMetric, string> = {
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-export interface PaceToGoalHeroViewProps {
+const FORECAST_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+export type GoalPaceStatus =
+  | "met"
+  | "ahead"
+  | "on_track"
+  | "at_risk"
+  | "behind";
+
+export interface GoalForecastFields {
+  expectedPacePct?: number | null;
+  paceGapPts?: number | null;
+  paceStatus?: string | null;
+  projectedYearEnd?: number | null;
+  projectedHitDate?: string | null;
+  remainingNeeded?: number | null;
+  requiredMonthlyRate?: number | null;
+  avgPerDemo?: number | null;
+  estimatedDemosNeeded?: number | null;
+  scheduledDemosRemaining?: number | null;
+}
+
+export interface GoalPaceStatusMeta {
+  key: GoalPaceStatus;
+  label: string;
+  barColor: string;
+  badgeStyle: React.CSSProperties;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function normalizeGoalPaceStatus(
+  rawStatus: string | null | undefined,
+  fallbackMet: boolean,
+  fallbackAhead: boolean,
+): GoalPaceStatus {
+  const normalized = (rawStatus ?? "").trim().toLowerCase();
+  if (
+    normalized === "met" ||
+    normalized === "ahead" ||
+    normalized === "on_track" ||
+    normalized === "at_risk" ||
+    normalized === "behind"
+  ) {
+    return normalized;
+  }
+  if (fallbackMet) return "met";
+  return fallbackAhead ? "ahead" : "behind";
+}
+
+/**
+ * Calm, Spark-token visual treatment for annual goal pace statuses (no neon pills).
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function resolveGoalPaceStatusMeta(
+  rawStatus: string | null | undefined,
+  opts: { met?: boolean; ahead?: boolean } = {},
+): GoalPaceStatusMeta {
+  const key = normalizeGoalPaceStatus(
+    rawStatus,
+    Boolean(opts.met),
+    Boolean(opts.ahead),
+  );
+  if (key === "met") {
+    return {
+      key,
+      label: "Met",
+      barColor: "var(--spark-ok-ink, var(--spark-lime))",
+      badgeStyle: {
+        background: "var(--spark-ok-bg)",
+        color: "var(--spark-ok-ink)",
+        border: "1px solid var(--spark-ok-border)",
+      },
+    };
+  }
+  if (key === "ahead") {
+    return {
+      key,
+      label: "Ahead",
+      barColor: "var(--spark-ok-ink, var(--spark-lime))",
+      badgeStyle: {
+        background: "var(--spark-ok-bg)",
+        color: "var(--spark-ok-ink)",
+        border: "1px solid var(--spark-ok-border)",
+      },
+    };
+  }
+  if (key === "on_track") {
+    return {
+      key,
+      label: "On track",
+      barColor: "var(--spark-ok-ink, var(--spark-lime))",
+      badgeStyle: {
+        background: "var(--spark-surface-2)",
+        color: "var(--spark-ok-ink)",
+        border: "1px solid var(--spark-ok-border)",
+      },
+    };
+  }
+  if (key === "at_risk") {
+    return {
+      key,
+      label: "At risk",
+      barColor: "var(--spark-warn-ink)",
+      badgeStyle: {
+        background: "var(--spark-warn-bg)",
+        color: "var(--spark-warn-badge-ink, var(--spark-warn-ink))",
+        border: "1px solid var(--spark-warn-border)",
+      },
+    };
+  }
+  return {
+    key: "behind",
+    label: "Behind",
+    barColor: "var(--spark-orange)",
+    badgeStyle: {
+      background: "rgba(210, 72, 27, 0.10)",
+      color: "var(--spark-flag-ink, var(--spark-orange))",
+      border: "1px solid rgba(210, 72, 27, 0.28)",
+    },
+  };
+}
+
+/**
+ * Formats an ISO YYYY-MM-DD projected hit date as "Nov 18" (or "Feb 4, 2027"
+ * if it crosses into another calendar year) without UTC drift.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function formatForecastHitDate(
+  ymd: string | null | undefined,
+  targetYear: number,
+): string | null {
+  if (!ymd) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd.trim());
+  if (!match) return null;
+  const y = Number(match[1]);
+  const mo = Number(match[2]);
+  const day = Number(match[3]);
+  if (mo < 1 || mo > 12 || day < 1 || day > 31) return null;
+  const monthLabel = FORECAST_MONTHS[mo - 1];
+  return y === targetYear ? `${monthLabel} ${day}` : `${monthLabel} ${day}, ${y}`;
+}
+
+/**
+ * Builds a concise plain-English executive forecast summary line for a goal.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function formatGoalForecastSummary(
+  args: {
+    year: number;
+    target: number;
+    current: number;
+    pacePct: number;
+  } & GoalForecastFields,
+): string | null {
+  const {
+    year,
+    target,
+    current,
+    pacePct,
+    paceStatus,
+    projectedYearEnd,
+    projectedHitDate,
+    requiredMonthlyRate,
+    avgPerDemo,
+    estimatedDemosNeeded,
+    scheduledDemosRemaining,
+  } = args;
+  if (target <= 0) return null;
+
+  const status = normalizeGoalPaceStatus(
+    paceStatus,
+    current >= target,
+    pacePct >= 100,
+  );
+  const hitDate = formatForecastHitDate(projectedHitDate, year);
+  const scheduled =
+    typeof scheduledDemosRemaining === "number" &&
+    Number.isFinite(scheduledDemosRemaining)
+      ? Math.max(0, Math.round(scheduledDemosRemaining))
+      : null;
+  const scheduledIfAny =
+    scheduled !== null && scheduled > 0 ? ` · ${fmt(scheduled)} scheduled` : "";
+
+  if (status === "met" || current >= target) {
+    const pctLabel = `${Math.round(pacePct)}%`;
+    if (
+      typeof projectedYearEnd === "number" &&
+      Number.isFinite(projectedYearEnd) &&
+      projectedYearEnd > target
+    ) {
+      return `Goal met (${pctLabel}) · projected ${fmt(Math.round(projectedYearEnd))} by year-end`;
+    }
+    return `Goal met (${pctLabel} of ${year} target)`;
+  }
+
+  if ((status === "ahead" || status === "on_track") && hitDate) {
+    const lead =
+      status === "ahead"
+        ? "Ahead of pace — 100% by"
+        : "On track for 100% by";
+    return `${lead} ${hitDate}${scheduledIfAny}`;
+  }
+
+  if (
+    typeof avgPerDemo === "number" &&
+    Number.isFinite(avgPerDemo) &&
+    avgPerDemo > 0 &&
+    typeof estimatedDemosNeeded === "number" &&
+    Number.isFinite(estimatedDemosNeeded) &&
+    estimatedDemosNeeded > 0
+  ) {
+    const avgText =
+      avgPerDemo >= 10 ? fmt(Math.round(avgPerDemo)) : avgPerDemo.toFixed(1);
+    const demos = Math.round(estimatedDemosNeeded);
+    const demoWord = demos === 1 ? "demo" : "demos";
+    const schedSuffix =
+      scheduled !== null ? ` · ${fmt(scheduled)} scheduled` : "";
+    return `At ${avgText}/demo, need ~${fmt(demos)} ${demoWord} to hit target${schedSuffix}`;
+  }
+
+  if (hitDate) {
+    return `At current pace, projected to hit 100% by ${hitDate}${scheduledIfAny}`;
+  }
+
+  if (
+    typeof requiredMonthlyRate === "number" &&
+    Number.isFinite(requiredMonthlyRate) &&
+    requiredMonthlyRate > 0
+  ) {
+    return `Need ${fmt(Math.round(requiredMonthlyRate))}/mo to hit target${scheduledIfAny}`;
+  }
+
+  if (
+    typeof projectedYearEnd === "number" &&
+    Number.isFinite(projectedYearEnd) &&
+    projectedYearEnd > 0
+  ) {
+    return `Projected ${fmt(Math.round(projectedYearEnd))} by year-end${scheduledIfAny}`;
+  }
+
+  return null;
+}
+
+export interface PaceToGoalHeroViewProps extends GoalForecastFields {
   year: number;
   label: string;
   current: number;
@@ -52,6 +312,16 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
   current,
   target,
   last7 = 0,
+  expectedPacePct,
+  paceGapPts,
+  paceStatus,
+  projectedYearEnd,
+  projectedHitDate,
+  remainingNeeded,
+  requiredMonthlyRate,
+  avgPerDemo,
+  estimatedDemosNeeded,
+  scheduledDemosRemaining,
   chromeless = false,
   now,
   onOpenReports,
@@ -63,18 +333,75 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
     [current, target, year, now],
   );
 
-  const behind = metrics.status === "behind";
-  const onPace = metrics.status === "ahead";
-  const barTone = behind
-    ? "var(--spark-orange)"
-    : onPace
-      ? "var(--spark-ok-ink, var(--spark-lime))"
-      : "rgba(var(--spark-ink-rgb), 0.45)";
+  const effectiveExpectedPct =
+    typeof expectedPacePct === "number" && Number.isFinite(expectedPacePct)
+      ? Math.max(0, Math.min(100, Math.round(expectedPacePct)))
+      : metrics.elapsedPct;
+
+  const effectiveGap =
+    typeof remainingNeeded === "number" && Number.isFinite(remainingNeeded)
+      ? Math.max(0, Math.round(remainingNeeded))
+      : metrics.gap;
+
+  const statusMeta = resolveGoalPaceStatusMeta(paceStatus, {
+    met: metrics.target > 0 && metrics.current >= metrics.target,
+    ahead: metrics.status === "ahead",
+  });
+  const behind = statusMeta.key === "behind" || statusMeta.key === "at_risk";
+  const barTone =
+    metrics.target > 0 ? statusMeta.barColor : "rgba(var(--spark-ink-rgb), 0.45)";
+
+  const effectiveGapPts =
+    typeof paceGapPts === "number" && Number.isFinite(paceGapPts)
+      ? Math.round(paceGapPts)
+      : metrics.paceDeltaPts;
+
+  const forecastSummary = useMemo(
+    () =>
+      formatGoalForecastSummary({
+        year,
+        target: metrics.target,
+        current: metrics.current,
+        pacePct: metrics.pacePct,
+        paceStatus,
+        projectedYearEnd,
+        projectedHitDate,
+        remainingNeeded: effectiveGap,
+        requiredMonthlyRate,
+        avgPerDemo,
+        estimatedDemosNeeded,
+        scheduledDemosRemaining,
+      }),
+    [
+      year,
+      metrics,
+      paceStatus,
+      projectedYearEnd,
+      projectedHitDate,
+      effectiveGap,
+      requiredMonthlyRate,
+      avgPerDemo,
+      estimatedDemosNeeded,
+      scheduledDemosRemaining,
+    ],
+  );
+
+  const hasProjectedPill =
+    metrics.target > 0 &&
+    typeof projectedYearEnd === "number" &&
+    Number.isFinite(projectedYearEnd) &&
+    projectedYearEnd > 0;
+  const hasMonthlyNeedPill =
+    metrics.target > 0 &&
+    effectiveGap > 0 &&
+    typeof requiredMonthlyRate === "number" &&
+    Number.isFinite(requiredMonthlyRate) &&
+    requiredMonthlyRate > 0;
 
   const markerAlign =
-    metrics.elapsedPct > 78
+    effectiveExpectedPct > 78
       ? "-100%"
-      : metrics.elapsedPct < 18
+      : effectiveExpectedPct < 18
         ? "0%"
         : "-50%";
 
@@ -103,21 +430,21 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
       value:
         metrics.target <= 0
           ? "—"
-          : metrics.gap > 0
-            ? fmt(metrics.gap)
+          : effectiveGap > 0
+            ? fmt(effectiveGap)
             : "Goal met",
       hint:
         metrics.target <= 0
           ? "Set a target to track gap"
-          : metrics.gap > 0
+          : effectiveGap > 0
             ? "remaining to goal"
             : `+${fmt(metrics.overTarget)} above target`,
       accent:
         metrics.target <= 0
           ? undefined
-          : metrics.gap > 0
+          : effectiveGap > 0
             ? behind
-              ? "var(--spark-orange)"
+              ? statusMeta.barColor
               : undefined
             : "var(--spark-ok-ink)",
     },
@@ -134,7 +461,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
         metrics.weeklyNeed == null
           ? undefined
           : metrics.weeklyNeed > 0 && behind
-            ? "var(--spark-orange)"
+            ? statusMeta.barColor
             : metrics.weeklyNeed === 0
               ? "var(--spark-ok-ink)"
               : undefined,
@@ -157,22 +484,22 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             </p>
             {metrics.target > 0 ? (
               <span
+                data-testid="goal-pace-status-badge"
                 className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tab-num"
-                style={
-                  behind
-                    ? {
-                        background: "rgba(210, 72, 27, 0.12)",
-                        color: "var(--spark-orange)",
-                        border: "1px solid rgba(210, 72, 27, 0.3)",
-                      }
-                    : {
-                        background: "var(--spark-ok-bg)",
-                        color: "var(--spark-ok-ink)",
-                        border: "1px solid var(--spark-ok-border)",
-                      }
-                }
+                style={statusMeta.badgeStyle}
               >
-                {metrics.statusLabel}
+                {statusMeta.label}
+              </span>
+            ) : null}
+            {metrics.target > 0 &&
+            statusMeta.key !== "met" &&
+            effectiveGapPts != null &&
+            effectiveGapPts !== 0 ? (
+              <span
+                className="text-[11px] font-medium tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {effectiveGapPts > 0 ? `+${effectiveGapPts}` : effectiveGapPts} pts vs pace
               </span>
             ) : null}
           </div>
@@ -214,18 +541,18 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
         </div>
       </div>
 
-      {/* Horizontal Bullet Bar with vertical Year elapsed marker */}
-      <div className="mt-2 mb-5">
+      {/* Horizontal Bullet Bar with vertical Year elapsed / expected pace marker */}
+      <div className="mt-2 mb-4">
         <div className="relative h-5 mb-1.5">
           <div
             className="absolute top-0 text-[11px] font-medium tab-num whitespace-nowrap"
             style={{
-              left: `${metrics.elapsedPct}%`,
+              left: `${effectiveExpectedPct}%`,
               transform: `translateX(${markerAlign})`,
               color: "var(--spark-text-secondary)",
             }}
           >
-            Year elapsed · {metrics.elapsedPct}%
+            Year elapsed · {effectiveExpectedPct}%
           </div>
         </div>
 
@@ -244,7 +571,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
               aria-hidden="true"
               className="absolute inset-y-0 left-0"
               style={{
-                width: `${metrics.elapsedPct}%`,
+                width: `${effectiveExpectedPct}%`,
                 background: "rgba(var(--spark-ink-rgb), 0.06)",
               }}
             />
@@ -260,13 +587,14 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             ) : null}
           </div>
 
-          {/* Vertical Year elapsed marker across the bullet track */}
+          {/* Vertical expected-pace / Year elapsed marker across the bullet track */}
           <div
             data-year-elapsed-marker="true"
+            data-testid="goal-expected-pace-marker"
             aria-hidden="true"
             className="pointer-events-none absolute top-0 bottom-0 z-[2] w-[2px] rounded-full"
             style={{
-              left: `${metrics.elapsedPct}%`,
+              left: `${effectiveExpectedPct}%`,
               background: "var(--spark-text)",
               boxShadow: "0 0 0 2px var(--spark-surface)",
             }}
@@ -286,6 +614,58 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
           <span>{metrics.target > 0 ? fmt(metrics.target) : "Target"}</span>
         </div>
       </div>
+
+      {/* Plain-English forecast summary + projected year-end & required monthly run-rate pills */}
+      {forecastSummary || hasProjectedPill || hasMonthlyNeedPill ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2.5 py-3"
+          style={{
+            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          {forecastSummary ? (
+            <p
+              data-testid="goal-forecast-summary"
+              className="text-xs font-medium tab-num m-0 leading-relaxed min-w-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              {forecastSummary}
+            </p>
+          ) : null}
+          {hasProjectedPill || hasMonthlyNeedPill ? (
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {hasProjectedPill ? (
+                <span
+                  data-testid="goal-projected-pill"
+                  className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tab-num whitespace-nowrap"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                    color: "var(--spark-text-secondary)",
+                  }}
+                >
+                  Projected: {fmt(Math.round(projectedYearEnd!))}
+                </span>
+              ) : null}
+              {hasMonthlyNeedPill ? (
+                <span
+                  data-testid="goal-monthly-rate-pill"
+                  className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tab-num whitespace-nowrap"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                    color: "var(--spark-text-secondary)",
+                  }}
+                >
+                  Need: {fmt(Math.round(requiredMonthlyRate!))}/mo
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Hairline-divided Current / Target / Gap / Weekly need metrics */}
       <div
@@ -345,6 +725,8 @@ const Inner: React.FC<{ tenantId: string; chromeless?: boolean }> = ({
 }) => {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const [fetchKey, setFetchKey] = useState(0);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -353,7 +735,7 @@ const Inner: React.FC<{ tenantId: string; chromeless?: boolean }> = ({
 
   const goalsData = useLazyLoadQuery<TenantGoalsQueryType>(
     TenantGoalsQuery,
-    { tenantId, year: null },
+    { tenantId, year: null, ...territoryArgs },
     {
       fetchPolicy: fetchKey > 0 ? "network-only" : "store-or-network",
       fetchKey,
@@ -430,6 +812,16 @@ const Inner: React.FC<{ tenantId: string; chromeless?: boolean }> = ({
       current={primary?.current ?? 0}
       target={primary?.target ?? 0}
       last7={primary?.last7 ?? 0}
+      expectedPacePct={primary?.expectedPacePct}
+      paceGapPts={primary?.paceGapPts}
+      paceStatus={primary?.paceStatus}
+      projectedYearEnd={primary?.projectedYearEnd}
+      projectedHitDate={primary?.projectedHitDate}
+      remainingNeeded={primary?.remainingNeeded}
+      requiredMonthlyRate={primary?.requiredMonthlyRate}
+      avgPerDemo={primary?.avgPerDemo}
+      estimatedDemosNeeded={primary?.estimatedDemosNeeded}
+      scheduledDemosRemaining={primary?.scheduledDemosRemaining}
       chromeless={chromeless}
       onOpenReports={chromeless ? undefined : () => navigate("/reports")}
       onEditTarget={primary ? openEdit : undefined}

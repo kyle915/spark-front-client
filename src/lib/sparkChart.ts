@@ -609,6 +609,8 @@ type OptionOpts = {
   beginAtZero?: boolean;
   /** Stack series on the value axis. */
   stacked?: boolean;
+  /** Optional suggested maximum for the value axis (keeps target reference lines visible). */
+  suggestedMax?: number;
   /** Use the rich external HTML hover card instead of Chart.js canvas tooltip (default true). */
   externalTooltip?: boolean;
 };
@@ -620,6 +622,7 @@ export function chartOptions<T extends "bar" | "line">({
   legend = false,
   beginAtZero = true,
   stacked = false,
+  suggestedMax,
   externalTooltip = true,
 }: OptionOpts = {}): ChartOptions<T> {
   const useExternalHtml = externalTooltip && typeof document !== "undefined";
@@ -627,6 +630,9 @@ export function chartOptions<T extends "bar" | "line">({
   const valueAxis = {
     beginAtZero,
     stacked,
+    ...(typeof suggestedMax === "number" && Number.isFinite(suggestedMax)
+      ? { suggestedMax }
+      : {}),
     border: { display: false },
     grid: { color: chartGrid(), lineWidth: 1, drawTicks: false },
     ticks: {
@@ -723,16 +729,17 @@ export function chartOptions<T extends "bar" | "line">({
   } as unknown as ChartOptions<T>;
 }
 
-/** Which points get a printed value: never one on every point. */
+/** Which points get a printed value: never one on every point unless sparse or ranked. */
 export function labelledPoints(
   values: ReadonlyArray<number | null>,
-  mode: "last" | "peak" | "all",
+  mode: "last" | "peak" | "all" | "nonzero",
 ): number[] {
   const real = values
     .map((v, i) => ({ v, i }))
     .filter((p): p is { v: number; i: number } => typeof p.v === "number" && Number.isFinite(p.v));
   if (real.length === 0) return [];
   if (mode === "all") return real.map((p) => p.i);
+  if (mode === "nonzero") return real.filter((p) => p.v > 0).map((p) => p.i);
   if (mode === "last") return [real[real.length - 1].i];
   return [real.reduce((best, p) => (p.v > best.v ? p : best)).i];
 }
@@ -1097,15 +1104,152 @@ export function exportChartCanvasPng(
   }
 }
 
+export interface HorizontalReferenceLineOptions {
+  /** Scale value where the dashed reference line is drawn. */
+  value: number;
+  /** Short pill label rendered at the chart edge (e.g. "85% OSA target"). */
+  label: string;
+  /** Optional stroke & text accent color; defaults to theme-aware muted ink. */
+  color?: string;
+  /** Which linear scale axis to project onto: "y" for vertical charts, "x" for horizontal bars. */
+  axis?: "y" | "x";
+}
+
+function tracePillRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+}
+
+/**
+ * Reusable Chart.js plugin that draws a crisp dashed benchmark/target reference
+ * line with a small pill label at the chart edge. Supports both vertical charts
+ * (`axis: "y"`) and horizontal bar charts (`axis: "x"`).
+ */
+export function horizontalReferenceLinePlugin({
+  value,
+  label,
+  color,
+  axis = "y",
+}: HorizontalReferenceLineOptions): Plugin<"bar" | "line"> {
+  return {
+    id: `sparkReferenceLine-${axis}-${value}-${label}`,
+    afterDatasetsDraw(chart: Chart) {
+      if (!Number.isFinite(value)) return;
+      const scale = chart.scales?.[axis];
+      const { ctx, chartArea } = chart;
+      if (!scale || !chartArea || typeof scale.getPixelForValue !== "function") {
+        return;
+      }
+      const pixel = scale.getPixelForValue(value);
+      if (!Number.isFinite(pixel)) return;
+
+      const strokeColor = color ?? chartTextMuted();
+      const labelColor = color ?? chartText();
+      const trimmed = label.trim();
+
+      ctx.save();
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 4]);
+
+      if (axis === "x") {
+        if (pixel < chartArea.left - 2 || pixel > chartArea.right + 2) {
+          ctx.restore();
+          return;
+        }
+        const x = Math.round(pixel) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x, chartArea.top);
+        ctx.lineTo(x, chartArea.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (trimmed) {
+          ctx.font = "600 10.5px 'JetBrains Mono', ui-monospace, monospace";
+          const tw = Math.ceil(ctx.measureText(trimmed).width);
+          const pillW = tw + 12;
+          const pillH = 18;
+          const pillX = Math.min(
+            Math.max(x - pillW / 2, chartArea.left + 2),
+            chartArea.right - pillW - 2,
+          );
+          const pillY =
+            chartArea.top >= pillH + 4 ? chartArea.top - pillH - 2 : chartArea.top + 4;
+
+          tracePillRect(ctx, pillX, pillY, pillW, pillH, 999);
+          ctx.fillStyle = chartSurface();
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = strokeColor;
+          ctx.stroke();
+
+          ctx.fillStyle = labelColor;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(trimmed, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+        }
+      } else {
+        if (pixel < chartArea.top - 2 || pixel > chartArea.bottom + 2) {
+          ctx.restore();
+          return;
+        }
+        const y = Math.round(pixel) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(chartArea.left, y);
+        ctx.lineTo(chartArea.right, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (trimmed) {
+          ctx.font = "600 10.5px 'JetBrains Mono', ui-monospace, monospace";
+          const tw = Math.ceil(ctx.measureText(trimmed).width);
+          const pillW = tw + 12;
+          const pillH = 18;
+          const pillX = Math.max(chartArea.left + 4, chartArea.right - pillW - 4);
+          const pillY =
+            y - pillH - 4 >= chartArea.top
+              ? y - pillH - 4
+              : Math.min(chartArea.bottom - pillH - 2, y + 4);
+
+          tracePillRect(ctx, pillX, pillY, pillW, pillH, 999);
+          ctx.fillStyle = chartSurface();
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = strokeColor;
+          ctx.stroke();
+
+          ctx.fillStyle = labelColor;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(trimmed, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+        }
+      }
+
+      ctx.restore();
+    },
+  };
+}
+
 /**
  * Prints a value on the mark itself: the last point of a line, the peak, or
- * (for a short ranked list) the tip of every bar. Text uses the text colour,
- * never the series colour.
+ * (for a short ranked list / sparse series) the tip of every bar or non-zero point.
+ * Text uses the text colour, never the series colour.
  *
  *   <Bar plugins={[valueLabels("all")]} … />
  */
 export function valueLabels(
-  mode: "last" | "peak" | "all" = "last",
+  mode: "last" | "peak" | "all" | "nonzero" = "last",
   format: (value: number) => string = compactNumber,
 ): Plugin<"bar" | "line"> {
   return {

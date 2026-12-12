@@ -1,7 +1,6 @@
 import React, { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import type { Plugin } from "chart.js";
 import {
   ArrowDownUp,
   CalendarPlus,
@@ -40,9 +39,13 @@ import {
 } from "@/store/territoryStore";
 import ChartBlock from "@/components/charts/ChartBlock";
 import {
+  RankedBarList,
+  RankedBarModeToggle,
+} from "@/components/charts/RankedBarList";
+import type { RankedDisplayMode } from "@/components/charts/rankedBarListMath";
+import {
   barSeries,
   chartOptions,
-  chartQuiet,
   peakIndex,
   percentLabel,
   valueLabels,
@@ -328,7 +331,7 @@ const CohortMatrixBody: React.FC<{
         </div>
       </div>
 
-      <div className="overflow-x-auto max-h-[440px] overflow-y-auto">
+      <div className="overflow-x-auto max-h-[440px] overflow-y-auto spark-table-scroll">
         <table
           className="w-full text-xs sm:text-sm"
           style={{ borderCollapse: "collapse" }}
@@ -343,8 +346,9 @@ const CohortMatrixBody: React.FC<{
             >
               {columns.map((col, idx) => {
                 const active = sortKey === col.key;
+                const isFirstCol = idx === 0;
                 const pad =
-                  idx === 0
+                  isFirstCol
                     ? "pr-3"
                     : idx === columns.length - 1
                       ? "pl-2.5"
@@ -361,8 +365,20 @@ const CohortMatrixBody: React.FC<{
                     }
                     className={`${
                       col.align === "right" ? "text-right" : "text-left"
-                    } py-2.5 ${pad} font-medium whitespace-nowrap`}
-                    style={META}
+                    } py-2.5 ${pad} font-medium whitespace-nowrap ${
+                      isFirstCol ? "sticky left-0 z-[3]" : ""
+                    }`.trim()}
+                    style={
+                      isFirstCol
+                        ? {
+                            ...META,
+                            background: "var(--spark-surface)",
+                            borderRight:
+                              "1px solid var(--spark-hairline, var(--spark-border))",
+                            boxShadow: "4px 0 8px -4px rgba(0, 0, 0, 0.14)",
+                          }
+                        : META
+                    }
                   >
                     <button
                       type="button"
@@ -420,8 +436,14 @@ const CohortMatrixBody: React.FC<{
                     }
                   >
                     <td
-                      className="py-2.5 pr-3 font-medium max-w-[220px]"
-                      style={TEXT}
+                      className="sticky left-0 z-[1] py-2.5 pr-3 font-medium max-w-[220px]"
+                      style={{
+                        ...TEXT,
+                        background: "var(--spark-surface)",
+                        borderRight:
+                          "1px solid var(--spark-hairline, var(--spark-border))",
+                        boxShadow: "4px 0 8px -4px rgba(0, 0, 0, 0.12)",
+                      }}
                       title={r.label}
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
@@ -578,7 +600,14 @@ const CohortMatrixBody: React.FC<{
                   color: "var(--spark-text)",
                 }}
               >
-                <td className="py-2.5 pr-3 whitespace-nowrap">
+                <td
+                  className="sticky left-0 z-[3] py-2.5 pr-3 whitespace-nowrap"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    borderRight: "1px solid var(--spark-border)",
+                    boxShadow: "4px 0 8px -4px rgba(0, 0, 0, 0.12)",
+                  }}
+                >
                   Program Benchmark &amp; Totals
                   <span className="ml-1.5 text-[11px] font-normal" style={META}>
                     ({benchmark.cohortCount})
@@ -1131,13 +1160,144 @@ export const CohortAndRepeatSection: React.FC<{
   );
 };
 
+export interface SalesConversionVelocityRow {
+  readonly cohortKey: string;
+  readonly label: string;
+  readonly visits: number;
+  readonly unitsSold: number;
+  readonly conversionPct?: number | null;
+}
+
+export const SalesConversionVelocityView: React.FC<{
+  rows: ReadonlyArray<SalesConversionVelocityRow>;
+  totalUnitsSold: number;
+  overallConversionPct?: number | null;
+  mode: "sold" | "conversion";
+  onCrossFilterChain?: (chain: string) => void;
+}> = ({
+  rows: rawRows,
+  totalUnitsSold,
+  overallConversionPct = null,
+  mode,
+  onCrossFilterChain,
+}) => {
+  const [barMode, setBarMode] = useState<RankedDisplayMode>("absolute");
+  const isConversion = mode === "conversion";
+
+  const rows = useMemo(() => {
+    const raw = [...rawRows];
+    if (isConversion) {
+      return raw
+        .filter((r) => r.conversionPct != null)
+        .sort((a, b) => (b.conversionPct ?? 0) - (a.conversionPct ?? 0))
+        .slice(0, 12);
+    }
+    return raw
+      .filter((r) => r.unitsSold > 0)
+      .sort((a, b) => b.unitsSold - a.unitsSold)
+      .slice(0, 12);
+  }, [rawRows, isConversion]);
+
+  if (rows.length === 0) {
+    return (
+      <p className="text-sm py-4" style={META}>
+        {isConversion
+          ? "No conversion data available for retailer banners in this window yet."
+          : "No unit sales recorded in this window yet."}
+      </p>
+    );
+  }
+
+  const blockTitle = isConversion
+    ? "Conversion % by retailer banner"
+    : "Units sold by retailer banner";
+
+  const rankedRows = rows.map((r) => ({
+    key: r.cohortKey || r.label,
+    label: r.label,
+    value: isConversion ? (r.conversionPct ?? 0) : r.unitsSold,
+    sublabel: isConversion
+      ? `${r.unitsSold.toLocaleString("en-US")} sold · ${r.visits} ${r.visits === 1 ? "demo" : "demos"}`
+      : `${r.visits} ${r.visits === 1 ? "demo" : "demos"}${r.conversionPct != null ? ` · ${r.conversionPct.toFixed(1)}% conv` : ""}`,
+  }));
+
+  const sumSold = rows.reduce((s, r) => s + r.unitsSold, 0);
+  const fullTotal = Math.max(totalUnitsSold, sumSold);
+
+  return (
+    <div className="space-y-4">
+      <ChartBlock
+        title={blockTitle}
+        headline={
+          <p className="text-xs m-0 tab-num" style={META}>
+            {isConversion
+              ? `${rows.length} banners ranked by retail conversion rate${
+                  overallConversionPct != null
+                    ? ` · ${overallConversionPct.toFixed(1)}% overall`
+                    : ""
+                }`
+              : `${totalUnitsSold.toLocaleString("en-US")} total units sold across ${rows.length} top banners`}
+            {onCrossFilterChain ? " · Click any banner to cross-filter" : ""}
+          </p>
+        }
+        categoryHeader="Retailer banner"
+        valueHeader={isConversion ? "Conversion %" : "Units sold"}
+        secondaryHeader="Demos"
+        tableRows={rows.map((r) => ({
+          label: r.label,
+          value: isConversion ? (r.conversionPct ?? 0) : r.unitsSold,
+          secondary: `${r.visits} demos`,
+        }))}
+        headerAction={
+          !isConversion ? (
+            <RankedBarModeToggle
+              mode={barMode}
+              onChange={setBarMode}
+              ariaLabel={`${blockTitle} display mode`}
+            />
+          ) : null
+        }
+        height={240}
+        autoHeight
+      >
+        <RankedBarList
+          rows={rankedRows}
+          total={isConversion ? undefined : fullTotal}
+          mode={isConversion ? "absolute" : barMode}
+          nonAdditive={isConversion}
+          ariaLabel={blockTitle}
+          formatValue={
+            isConversion
+              ? (n) => `${n.toFixed(1)}%`
+              : (n) => n.toLocaleString("en-US")
+          }
+          onRowSelect={
+            onCrossFilterChain
+              ? (row) => onCrossFilterChain(row.label)
+              : undefined
+          }
+        />
+      </ChartBlock>
+      <div className="flex justify-end">
+        <a
+          href="#report-cohorts"
+          className="text-xs font-medium no-underline hover:underline"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          View full Cohort Matrix &amp; Repeat-Visit Curve ↓
+        </a>
+      </div>
+    </div>
+  );
+};
+
 export const SalesConversionVelocityPanel: React.FC<{
   tenantId: string;
   startDate: string;
   endDate: string;
   mode: "sold" | "conversion";
-}> = ({ tenantId, startDate, endDate, mode }) => {
-  useAppearance();
+  onCrossFilterChain?: (chain: string) => void;
+}> = ({ tenantId, startDate, endDate, mode, onCrossFilterChain }) => {
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
 
@@ -1153,128 +1313,14 @@ export const SalesConversionVelocityPanel: React.FC<{
     { fetchPolicy: "store-and-network" },
   );
 
-  const rows = useMemo(() => {
-    const raw = [...(data.tenantCohortMatrix?.rows ?? [])];
-    if (mode === "conversion") {
-      return raw
-        .filter((r) => r.conversionPct != null)
-        .sort((a, b) => (b.conversionPct ?? 0) - (a.conversionPct ?? 0))
-        .slice(0, 12);
-    }
-    return raw
-      .filter((r) => r.unitsSold > 0)
-      .sort((a, b) => b.unitsSold - a.unitsSold)
-      .slice(0, 12);
-  }, [data.tenantCohortMatrix?.rows, mode]);
-
-  const values = useMemo(
-    () =>
-      rows.map((r) =>
-        mode === "conversion" ? (r.conversionPct ?? 0) : r.unitsSold,
-      ),
-    [rows, mode],
-  );
-  const avgBenchmarkPlugin = useMemo<Plugin<"bar"> | null>(() => {
-    if (values.length < 3) return null;
-    const avg = values.reduce((s, n) => s + n, 0) / values.length;
-    if (avg <= 0) return null;
-    return {
-      id: "sparkVelocityAvgLine",
-      afterDatasetsDraw(chart) {
-        const yScale = chart.scales.y;
-        const { ctx, chartArea } = chart;
-        if (!yScale || !chartArea) return;
-        const y = yScale.getPixelForValue(avg);
-        if (y < chartArea.top + 8 || y > chartArea.bottom - 8) return;
-        ctx.save();
-        ctx.strokeStyle = chartQuiet();
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        ctx.moveTo(chartArea.left, y);
-        ctx.lineTo(chartArea.right, y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.font = "600 10.5px 'JetBrains Mono', ui-monospace, monospace";
-        ctx.fillStyle = chartQuiet();
-        ctx.textAlign = "right";
-        ctx.textBaseline = "bottom";
-        ctx.fillText(
-          mode === "conversion" ? `Avg ${avg.toFixed(1)}%` : `Avg ${Math.round(avg)}`,
-          chartArea.right - 4,
-          y - 3,
-        );
-        ctx.restore();
-      },
-    };
-  }, [values, mode]);
-
-  if (rows.length === 0) {
-    return (
-      <p className="text-sm py-4" style={META}>
-        {mode === "conversion"
-          ? "No conversion data available for retailer banners in this window yet."
-          : "No unit sales recorded in this window yet."}
-      </p>
-    );
-  }
-
-  const chartData = {
-    labels: rows.map((r) => r.label),
-    datasets: [
-      barSeries({
-        label: mode === "conversion" ? "Conversion %" : "Units sold",
-        data: values,
-        emphasis: peakIndex(values),
-      }),
-    ],
-  };
-
   return (
-    <div className="space-y-4">
-      <ChartBlock
-        title={
-          mode === "conversion"
-            ? "Conversion % by retailer banner"
-            : "Units sold by retailer banner"
-        }
-        headline={
-          <p className="text-xs m-0 tab-num" style={META}>
-            {mode === "conversion"
-              ? `${rows.length} banners ranked by retail conversion rate`
-              : `${data.tenantCohortMatrix?.totalUnitsSold?.toLocaleString("en-US") ?? 0} total units sold across ${rows.length} top banners`}
-          </p>
-        }
-        categoryHeader="Retailer banner"
-        valueHeader={mode === "conversion" ? "Conversion %" : "Units sold"}
-        secondaryHeader="Demos"
-        tableRows={rows.map((r) => ({
-          label: r.label,
-          value: mode === "conversion" ? (r.conversionPct ?? 0) : r.unitsSold,
-          secondary: `${r.visits} demos`,
-        }))}
-        height={256}
-      >
-        <Suspense fallback={null}>
-          <LazyBarCanvas
-            data={chartData}
-            options={chartOptions<"bar">({
-              format: mode === "conversion" ? percentLabel : undefined,
-            })}
-            plugins={avgBenchmarkPlugin ? [allLabels, avgBenchmarkPlugin] : [allLabels]}
-          />
-        </Suspense>
-      </ChartBlock>
-      <div className="flex justify-end">
-        <a
-          href="#report-cohorts"
-          className="text-xs font-medium no-underline hover:underline"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
-          View full Cohort Matrix &amp; Repeat-Visit Curve ↓
-        </a>
-      </div>
-    </div>
+    <SalesConversionVelocityView
+      rows={data.tenantCohortMatrix?.rows ?? []}
+      totalUnitsSold={data.tenantCohortMatrix?.totalUnitsSold ?? 0}
+      overallConversionPct={data.tenantCohortMatrix?.overallConversionPct ?? null}
+      mode={mode}
+      onCrossFilterChain={onCrossFilterChain}
+    />
   );
 };
 

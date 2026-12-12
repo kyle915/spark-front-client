@@ -2,9 +2,10 @@ import { graphql } from "react-relay";
 
 /**
  * Top-performer BA leaderboard for one tenant. Optional `startDate` /
- * `endDate` scope to the Insights page range. `reliabilityPct` stays hidden
- * in UI until the API fills it; `consumersReached` / `samplesDistributed`
- * power staffing-useful rows when present.
+ * `endDate`, `states`, and `chains` scope to the Insights/Reports filter.
+ * Includes sales velocity (`unitsSold`, `conversionPct`, `samplesPerHour`,
+ * `unitsPerHour`), reliability (`reliabilityPct`), and banner-normalized
+ * conversion delta (`conversionVsBannerAvgPts`).
  */
 export const TenantBaLeaderboardQuery = graphql`
   query TenantBaLeaderboardQuery(
@@ -12,12 +13,16 @@ export const TenantBaLeaderboardQuery = graphql`
     $year: Int
     $startDate: String
     $endDate: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantBaLeaderboard(
       tenantId: $tenantId
       year: $year
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       baId
       name
@@ -25,9 +30,15 @@ export const TenantBaLeaderboardQuery = graphql`
       recapsFiled
       consumersReached
       samplesDistributed
+      unitsSold
+      conversionPct
+      hoursWorked
+      samplesPerHour
+      unitsPerHour
       avgRating
       ratingsCount
       reliabilityPct
+      conversionVsBannerAvgPts
     }
   }
 `;

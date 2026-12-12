@@ -21,6 +21,11 @@ import {
   type ChartTableSortColumn,
   type ChartTableSortState,
 } from "@/lib/sparkChart";
+import {
+  downloadBrandedCard,
+  type RankedBarCardRow,
+} from "@/shared/copyBrandedCard";
+import { useAuthStore } from "@/store/authStore";
 
 export interface ChartTableRow {
   label: string;
@@ -55,6 +60,10 @@ export default function ChartBlock({
   onModeChange,
   onPlotMouseLeave,
   tableRows,
+  rankedRows,
+  brandName,
+  brandLogoUrl,
+  subtitle,
   categoryHeader = "Item",
   valueHeader = "Value",
   secondaryHeader,
@@ -74,6 +83,14 @@ export default function ChartBlock({
   onModeChange?: (mode: "chart" | "table") => void;
   onPlotMouseLeave?: () => void;
   tableRows?: ReadonlyArray<ChartTableRow>;
+  /** Optional pre-computed ranked bar rows (for crisp branded PNG export when no canvas is mounted). */
+  rankedRows?: ReadonlyArray<RankedBarCardRow>;
+  /** Optional brand display name override for exported slide cards. */
+  brandName?: string | null;
+  /** Optional brand logo URL override for exported slide cards. */
+  brandLogoUrl?: string | null;
+  /** Optional subtitle rendered on exported slide cards. */
+  subtitle?: string | null;
   categoryHeader?: string;
   valueHeader?: string;
   secondaryHeader?: string;
@@ -94,6 +111,10 @@ export default function ChartBlock({
   const modalPlotRef = useRef<HTMLDivElement | null>(null);
 
   const hasTable = Boolean(tableRows && tableRows.length > 0);
+  const canExportRankedPng = Boolean(
+    (rankedRows && rankedRows.length > 0) || hasTable,
+  );
+  const canSavePng = hasCanvas || canExportRankedPng;
   const hasSecondary = Boolean(
     secondaryHeader && tableRows?.some((r) => r.secondary != null && r.secondary !== ""),
   );
@@ -225,13 +246,66 @@ export default function ChartBlock({
     if (typeof document === "undefined") return;
     const container = expanded ? modalPlotRef.current : inlinePlotRef.current;
     const canvas = container?.querySelector("canvas");
-    if (!canvas) return;
-    const dataUrl = exportChartCanvasPng(canvas, title);
-    if (!dataUrl) return;
-    const a = document.createElement("a");
-    a.href = dataUrl;
-    a.download = `${slugifyChartFilename(title)}.png`;
-    a.click();
+    if (canvas) {
+      const dataUrl = exportChartCanvasPng(canvas, title);
+      if (!dataUrl) return;
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `${slugifyChartFilename(title)}.png`;
+      a.click();
+      return;
+    }
+
+    const cardRows: RankedBarCardRow[] =
+      rankedRows && rankedRows.length > 0
+        ? [...rankedRows]
+        : sortedRows.map((r) => {
+            const numericVal =
+              typeof r.value === "number"
+                ? r.value
+                : Number(String(r.value).replace(/[^0-9.-]/g, ""));
+            const safeVal = Number.isFinite(numericVal) ? numericVal : 0;
+            return {
+              label: r.label,
+              value: safeVal,
+              valueFormatted:
+                typeof r.value === "number"
+                  ? r.value.toLocaleString("en-US")
+                  : String(r.value),
+              sharePct:
+                showShare && typeof r.value === "number" && valueTotal > 0
+                  ? (r.value / valueTotal) * 100
+                  : null,
+              secondary:
+                r.secondary != null && r.secondary !== ""
+                  ? String(r.secondary)
+                  : null,
+            };
+          });
+    if (cardRows.length === 0) return;
+
+    const auth = useAuthStore.getState();
+    const resolvedBrand =
+      brandName ??
+      auth.tenantMeta?.requestUrlName ??
+      auth.tenantSlug ??
+      undefined;
+    const resolvedLogo = brandLogoUrl ?? auth.tenantMeta?.logo ?? undefined;
+
+    void downloadBrandedCard({
+      kind: "ranked-bars",
+      title,
+      subtitle:
+        subtitle ??
+        `${valueHeader} · ${cardRows.length} ${categoryHeader.toLowerCase()}${cardRows.length === 1 ? "" : "s"}`,
+      valueHeader,
+      rows: cardRows,
+      total: showShare ? valueTotal : null,
+      nonAdditive: !showShare,
+      brandName: resolvedBrand,
+      brandLogoUrl: resolvedLogo,
+      fileSlug: slugifyChartFilename(title),
+    });
   };
 
   const renderDistributionStrip = () => {
@@ -282,16 +356,16 @@ export default function ChartBlock({
   };
 
   const renderControls = (inModal: boolean) => (
-    <div className="flex items-center gap-2 flex-wrap print:hidden">
+    <div className="flex items-center gap-1.5 flex-wrap shrink-0 print:hidden">
       {mode === "chart" ? headerAction : null}
-      {mode === "chart" && hasCanvas ? (
+      {mode === "chart" && canSavePng ? (
         <button
           type="button"
           data-testid="chart-save-png-btn"
           onClick={savePng}
           aria-label={`Save ${title} as PNG`}
           title={`Save ${title} as PNG`}
-          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 cursor-pointer"
+          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
           style={{
             border: "1px solid var(--spark-border)",
             color: "var(--spark-text-secondary)",
@@ -299,7 +373,7 @@ export default function ChartBlock({
           }}
         >
           <ImageDown size={12} strokeWidth={1.75} aria-hidden />
-          <span>Save PNG</span>
+          <span className={inModal ? "" : "hidden 2xl:inline"}>Save PNG</span>
         </button>
       ) : null}
       {hasTable && mode === "table" ? (
@@ -307,7 +381,7 @@ export default function ChartBlock({
           <button
             type="button"
             onClick={() => void copyTable()}
-            className="px-2 py-1 rounded-md text-xs font-medium transition cursor-pointer"
+            className="px-2 py-1 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer"
             style={{
               border: "1px solid var(--spark-border)",
               color: "var(--spark-text-secondary)",
@@ -320,7 +394,7 @@ export default function ChartBlock({
             type="button"
             onClick={downloadCsv}
             aria-label={`Download ${title} as CSV`}
-            className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 cursor-pointer"
+            className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
             style={{
               border: "1px solid var(--spark-border)",
               color: "var(--spark-text-secondary)",
@@ -356,7 +430,7 @@ export default function ChartBlock({
           onClick={() => setExpanded(true)}
           aria-label={`Expand ${title}`}
           title={`Expand ${title}`}
-          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 cursor-pointer"
+          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
           style={{
             border: "1px solid var(--spark-border)",
             color: "var(--spark-text-secondary)",
@@ -364,7 +438,7 @@ export default function ChartBlock({
           }}
         >
           <Maximize2 size={12} strokeWidth={1.75} aria-hidden />
-          <span>Expand</span>
+          <span className="hidden 2xl:inline">Expand</span>
         </button>
       ) : null}
       {inModal ? (
@@ -372,7 +446,7 @@ export default function ChartBlock({
           type="button"
           onClick={() => setExpanded(false)}
           aria-label={`Close ${title} expanded view`}
-          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 cursor-pointer"
+          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
           style={{
             border: "1px solid var(--spark-border)",
             color: "var(--spark-text-secondary)",
@@ -645,14 +719,14 @@ export default function ChartBlock({
 
   return (
     <figure className="m-0">
-      <div className="mb-1.5 flex items-center justify-between gap-2 flex-wrap">
+      <div className="mb-1.5 flex items-center justify-between gap-x-2 gap-y-1.5 flex-wrap">
         <figcaption
-          className="text-[13px] font-medium"
+          className="text-[13px] font-medium min-w-0"
           style={{ color: "var(--spark-text-secondary)" }}
         >
           {title}
         </figcaption>
-        {headerAction || hasTable || expandable || hasCanvas ? renderControls(false) : null}
+        {headerAction || hasTable || expandable || canSavePng ? renderControls(false) : null}
       </div>
 
       {headline ? <div className="mb-2">{headline}</div> : null}

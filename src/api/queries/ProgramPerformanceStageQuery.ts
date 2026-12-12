@@ -2,8 +2,10 @@ import { graphql } from "react-relay";
 
 /**
  * Single combined GraphQL query for ProgramPerformanceStageInner — replaces
- * 3 sequential Suspense round-trips (`currentBreakdown`, `priorBreakdown`,
- * and `tenantConversionKpis`) with 1 parallel server execution.
+ * sequential Suspense round-trips (`currentBreakdown`, `priorBreakdown`,
+ * `ConsumerBreakdownQuery` weekly/state/store splits, and `tenantConversionKpis`)
+ * with 1 parallel server execution so the initial chart renders without a
+ * second Suspense waterfall.
  */
 export const ProgramPerformanceStageQuery = graphql`
   query ProgramPerformanceStageQuery(
@@ -25,10 +27,24 @@ export const ProgramPerformanceStageQuery = graphql`
     ) {
       total
       recaps
+      storeCount
+      stateCount
+      byWeek {
+        weekStart
+        consumers
+        recaps
+      }
       byStore {
         label
         kind
         consumers
+        recaps
+      }
+      byState {
+        label
+        kind
+        consumers
+        recaps
       }
     }
     priorBreakdown: tenantConsumerBreakdown(
@@ -40,6 +56,25 @@ export const ProgramPerformanceStageQuery = graphql`
     ) @include(if: $hasPrior) {
       total
       recaps
+      storeCount
+      stateCount
+      byWeek {
+        weekStart
+        consumers
+        recaps
+      }
+      byStore {
+        label
+        kind
+        consumers
+        recaps
+      }
+      byState {
+        label
+        kind
+        consumers
+        recaps
+      }
     }
     tenantConversionKpis(
       tenantId: $tenantId

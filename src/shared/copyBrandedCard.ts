@@ -151,6 +151,26 @@ export interface CollageSlotRect {
   h: number;
 }
 
+export interface RankedBarCardRow {
+  label: string;
+  value: number;
+  valueFormatted?: string;
+  sharePct?: number | null;
+  secondary?: string | null;
+  quiet?: boolean;
+}
+
+export interface RankedBarsCardSpec extends BrandedCardHeader {
+  kind: "ranked-bars";
+  title: string;
+  subtitle?: string | null;
+  valueHeader?: string | null;
+  rows: ReadonlyArray<RankedBarCardRow>;
+  total?: number | null;
+  nonAdditive?: boolean;
+  footerNote?: string;
+}
+
 export type BrandedCardSpec =
   | KpiSnapshotCardSpec
   | WeeklySummaryCardSpec
@@ -159,7 +179,8 @@ export type BrandedCardSpec =
   | DaypartHeatmapCardSpec
   | MsrpStripCardSpec
   | SkuQuadrantCardSpec
-  | PhotoCollageCardSpec;
+  | PhotoCollageCardSpec
+  | RankedBarsCardSpec;
 
 export type BrandedCardCopyOutcome = "copied" | "downloaded";
 
@@ -226,6 +247,8 @@ export function cardDimensionsFor(spec: BrandedCardSpec): { width: number; heigh
       return { width: 1200, height: 720 };
     case "field-photo":
       return { width: 1200, height: 860 };
+    case "ranked-bars":
+      return { width: 1200, height: 760 };
     case "photo-collage":
       return spec.aspect === "square"
         ? { width: 1080, height: 1080 }
@@ -261,7 +284,9 @@ export function buildCardFilename(spec: BrandedCardSpec): string {
                 ? slugifySegment(spec.periodLabel) || "sku-quadrant"
                 : spec.kind === "photo-collage"
                   ? `${slugifySegment(spec.title) || "activation-highlights"}-${spec.aspect === "square" ? "square" : "collage"}`
-                  : slugifySegment(spec.title) || "field-photo";
+                  : spec.kind === "ranked-bars"
+                    ? slugifySegment(spec.title) || "ranked-bars"
+                    : slugifySegment(spec.title) || "field-photo";
 
   const combined = [brand, subject].filter(Boolean).join("-");
   return `${combined || "spark-program"}-spark-card.png`;
@@ -1159,6 +1184,8 @@ function eyebrowFor(spec: BrandedCardSpec): string {
       return "SKU Performance Quadrant";
     case "photo-collage":
       return "Activation Highlights";
+    case "ranked-bars":
+      return "Ranked Breakdown";
   }
 }
 
@@ -1461,6 +1488,167 @@ function renderSkuQuadrant(
   );
 }
 
+function renderRankedBars(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  spec: RankedBarsCardSpec,
+): void {
+  const padX = 52;
+  const contentW = width - padX * 2;
+
+  ctx.font = `700 34px ${DISPLAY_FONT}`;
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textBaseline = "top";
+  drawWrappedText(ctx, spec.title || "Ranked Breakdown", padX, 88, contentW, 40, 1);
+
+  const subtitleText =
+    spec.subtitle?.trim() ||
+    (spec.valueHeader?.trim() ? `${spec.valueHeader.trim()} · Top ranked breakdown` : "");
+  if (subtitleText) {
+    ctx.font = `500 15px ${MONO_FONT}`;
+    ctx.fillStyle = PALETTE.secondary;
+    drawWrappedText(ctx, subtitleText, padX, 134, contentW, 20, 1);
+  }
+
+  const cardX = padX;
+  const cardY = 174;
+  const cardW = contentW;
+  const cardH = 496;
+  fillRoundedRect(
+    ctx,
+    cardX,
+    cardY,
+    cardW,
+    cardH,
+    18,
+    PALETTE.surface,
+    PALETTE.border,
+    1.2,
+  );
+
+  const rows = spec.rows.slice(0, 10);
+  if (rows.length === 0) {
+    ctx.font = `500 16px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.meta;
+    ctx.textBaseline = "middle";
+    const emptyMsg = "No ranked rows in this window.";
+    const ew = ctx.measureText(emptyMsg).width;
+    ctx.fillText(emptyMsg, cardX + (cardW - ew) / 2, cardY + cardH / 2);
+  } else {
+    const maxVal = Math.max(
+      1,
+      ...rows.map((r) => (Number.isFinite(r.value) ? Math.max(0, r.value) : 0)),
+    );
+    const totalDenom =
+      !spec.nonAdditive && typeof spec.total === "number" && spec.total > 0
+        ? spec.total
+        : !spec.nonAdditive
+          ? rows.reduce(
+              (sum, r) => sum + (Number.isFinite(r.value) ? Math.max(0, r.value) : 0),
+              0,
+            )
+          : 0;
+
+    let leaderIdx = -1;
+    let leaderVal = -1;
+    rows.forEach((r, idx) => {
+      if (!r.quiet && Number.isFinite(r.value) && r.value > leaderVal) {
+        leaderVal = r.value;
+        leaderIdx = idx;
+      }
+    });
+
+    const innerPadX = 24;
+    const innerPadY = 22;
+    const trackX = cardX + innerPadX;
+    const trackW = cardW - innerPadX * 2;
+    const rowGap = 8;
+    const availH = cardH - innerPadY * 2;
+    const rowH = Math.min(
+      44,
+      Math.max(30, Math.floor((availH - rowGap * (rows.length - 1)) / rows.length)),
+    );
+    const totalListH = rows.length * rowH + (rows.length - 1) * rowGap;
+    const startY = cardY + Math.max(innerPadY, Math.floor((cardH - totalListH) / 2));
+
+    rows.forEach((row, idx) => {
+      const ry = startY + idx * (rowH + rowGap);
+      const safeVal = Number.isFinite(row.value) ? Math.max(0, row.value) : 0;
+      const fillRatio = Math.max(0.03, Math.min(1, safeVal / maxVal));
+      const isLeader = idx === leaderIdx && safeVal > 0;
+
+      // Subtle warm full-width row track
+      fillRoundedRect(ctx, trackX, ry, trackW, rowH, 10, "#F7F6F1");
+
+      // Proportional rounded fill bar
+      const barW = Math.max(12, Math.round(trackW * fillRatio));
+      const barFill = row.quiet
+        ? "#F0EFE8"
+        : isLeader
+          ? PALETTE.upBg
+          : "#E9E9E0";
+      fillRoundedRect(ctx, trackX, ry, barW, rowH, 10, barFill);
+
+      // Crisp left accent bar on leader row
+      if (isLeader) {
+        fillRoundedRect(ctx, trackX, ry, 5, rowH, 3, PALETTE.upInk);
+      }
+
+      const valueStr =
+        row.valueFormatted?.trim() ||
+        (Number.isFinite(row.value)
+          ? Math.round(row.value).toLocaleString("en-US")
+          : "—");
+      const shareStr =
+        row.sharePct != null && Number.isFinite(row.sharePct)
+          ? `${row.sharePct.toFixed(1)}%`
+          : !spec.nonAdditive && totalDenom > 0 && safeVal >= 0
+            ? `${((safeVal / totalDenom) * 100).toFixed(1)}%`
+            : row.secondary?.trim() || "";
+
+      const cy = ry + rowH / 2 + 0.5;
+      const rightEdge = trackX + trackW - 14;
+      let labelRightLimit = rightEdge - 110;
+
+      // Right-aligned % share (or secondary) column
+      if (shareStr) {
+        ctx.font = `500 13px ${MONO_FONT}`;
+        ctx.fillStyle = PALETTE.secondary;
+        ctx.textBaseline = "middle";
+        const sw = ctx.measureText(shareStr).width;
+        ctx.fillText(shareStr, rightEdge - sw, cy);
+        labelRightLimit = rightEdge - Math.max(76, Math.ceil(sw) + 18);
+      }
+
+      // Direct tabular value
+      ctx.font = `700 15px ${MONO_FONT}`;
+      ctx.fillStyle = isLeader ? PALETTE.upInk : PALETTE.ink;
+      ctx.textBaseline = "middle";
+      const vw = ctx.measureText(valueStr).width;
+      const valX = shareStr ? labelRightLimit - vw : rightEdge - vw;
+      ctx.fillText(valueStr, valX, cy);
+
+      // Left-aligned row label
+      const labelX = trackX + 16;
+      const maxLabelW = Math.max(120, valX - labelX - 18);
+      ctx.font = `${row.quiet ? "400" : "600"} 15px ${DISPLAY_FONT}`;
+      ctx.fillStyle = row.quiet ? PALETTE.secondary : PALETTE.ink;
+      ctx.textBaseline = "middle";
+      const clipped = wrapCanvasLines(ctx, row.label, maxLabelW, 1)[0] || row.label;
+      ctx.fillText(clipped, labelX, cy, maxLabelW);
+    });
+  }
+
+  drawFooter(
+    ctx,
+    width,
+    height,
+    spec.footerNote || "IGNITE · SPARK",
+    spec.brandName,
+  );
+}
+
 export async function renderBrandedCardCanvas(
   spec: BrandedCardSpec,
   options: RenderBrandedCardOptions = {},
@@ -1527,6 +1715,8 @@ export async function renderBrandedCardCanvas(
       renderSkuQuadrant(ctx, width, height, spec);
     } else if (spec.kind === "photo-collage") {
       renderPhotoCollage(ctx, width, height, spec, collageAssets);
+    } else if (spec.kind === "ranked-bars") {
+      renderRankedBars(ctx, width, height, spec);
     } else {
       renderFieldPhoto(ctx, width, height, spec, photoAsset);
     }

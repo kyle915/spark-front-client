@@ -88,6 +88,207 @@ const OK_BANNER_STYLE = {
   border: "1px solid var(--spark-ok-border)",
 } as const;
 
+export interface BuyerReportTakeawayRowLike {
+  readonly storeLabel: string;
+  readonly retailerBanner?: string | null;
+  readonly market?: string | null;
+  readonly visitCount: number;
+  readonly repObservedUnits: number;
+  readonly adjustedRegisterUnits?: number | null;
+  readonly recommendationSummary?: string | null;
+  readonly recommendationId?: string | number | null;
+  readonly currentActionType?: string | null;
+}
+
+/**
+ * Deterministic zero-latency Key Takeaways strip summarizing top store/retailer
+ * velocity, program average units/visit, and the clearest follow-up opportunity.
+ */
+export const BuyerReportKeyTakeaways: React.FC<{
+  rows: readonly BuyerReportTakeawayRowLike[];
+  avgUnitsPerVisit: number | null;
+  medianUnitsPerVisit: number | null;
+}> = ({ rows, avgUnitsPerVisit, medianUnitsPerVisit }) => {
+  const summary = useMemo(() => {
+    if (rows.length === 0) return null;
+
+    let topStore: {
+      row: BuyerReportTakeawayRowLike;
+      upv: number;
+    } | null = null;
+
+    const bannerAgg = new Map<
+      string,
+      { label: string; units: number; visits: number; doors: number }
+    >();
+
+    for (const r of rows) {
+      const upv = computeUnitsPerVisit(r.repObservedUnits, r.visitCount);
+      if (
+        upv != null &&
+        (!topStore ||
+          upv > topStore.upv ||
+          (upv === topStore.upv &&
+            r.repObservedUnits > topStore.row.repObservedUnits))
+      ) {
+        topStore = { row: r, upv };
+      }
+
+      const banner = (r.retailerBanner || "").trim();
+      if (banner) {
+        const key = banner.toLowerCase();
+        const prev = bannerAgg.get(key);
+        if (prev) {
+          prev.units += r.repObservedUnits;
+          prev.visits += r.visitCount;
+          prev.doors += 1;
+        } else {
+          bannerAgg.set(key, {
+            label: banner,
+            units: r.repObservedUnits,
+            visits: r.visitCount,
+            doors: 1,
+          });
+        }
+      }
+    }
+
+    const topBanner = Array.from(bannerAgg.values())
+      .filter((b) => b.visits > 0)
+      .sort((a, b) => b.units / b.visits - a.units / a.visits || b.units - a.units)[0] ?? null;
+
+    const pendingRecommendations = rows
+      .filter(
+        (r) =>
+          Boolean(r.recommendationSummary || r.recommendationId) &&
+          !r.currentActionType,
+      )
+      .sort((a, b) => b.repObservedUnits - a.repObservedUnits);
+
+    const posMatchedRows = rows.filter((r) => r.adjustedRegisterUnits != null);
+
+    let opportunityHeadline = "";
+    let opportunityDetail = "";
+    if (pendingRecommendations.length > 0) {
+      const lead = pendingRecommendations[0];
+      opportunityHeadline = `${pendingRecommendations.length} ${
+        pendingRecommendations.length === 1 ? "door" : "doors"
+      } ready for action`;
+      opportunityDetail = `Lead recommendation: ${lead.storeLabel} (${lead.repObservedUnits.toLocaleString("en-US")} units observed)`;
+    } else if (
+      topStore &&
+      medianUnitsPerVisit != null &&
+      medianUnitsPerVisit > 0 &&
+      topStore.upv >= medianUnitsPerVisit * 1.2
+    ) {
+      const pctAbove = Math.round(
+        ((topStore.upv - medianUnitsPerVisit) / medianUnitsPerVisit) * 100,
+      );
+      opportunityHeadline = `Rebook standout: ${topStore.row.storeLabel}`;
+      opportunityDetail = `+${pctAbove}% above median velocity (${topStore.upv.toFixed(1)} vs ${medianUnitsPerVisit.toFixed(1)} u/visit)`;
+    } else if (posMatchedRows.length > 0) {
+      const totalAdj = posMatchedRows.reduce(
+        (s, r) => s + (r.adjustedRegisterUnits ?? 0),
+        0,
+      );
+      opportunityHeadline = `${posMatchedRows.length} POS-verified ${
+        posMatchedRows.length === 1 ? "door" : "doors"
+      }`;
+      opportunityDetail = `${totalAdj.toLocaleString("en-US")} adjusted register units matched in window`;
+    } else {
+      const highestVolume = [...rows].sort(
+        (a, b) => b.repObservedUnits - a.repObservedUnits,
+      )[0];
+      opportunityHeadline = `Top volume: ${highestVolume.storeLabel}`;
+      opportunityDetail = `${highestVolume.repObservedUnits.toLocaleString("en-US")} observed units across ${highestVolume.visitCount} ${
+        highestVolume.visitCount === 1 ? "visit" : "visits"
+      }`;
+    }
+
+    return {
+      topStore,
+      topBanner: bannerAgg.size >= 2 ? topBanner : null,
+      opportunityHeadline,
+      opportunityDetail,
+    };
+  }, [rows, medianUnitsPerVisit]);
+
+  if (!summary) return null;
+
+  return (
+    <div
+      data-testid="buyer-report-key-takeaways"
+      className="rounded-xl p-3.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs tab-num"
+      style={{
+        background: "var(--spark-surface-2)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      <div className="min-w-0">
+        <p className="text-[10.5px] font-semibold uppercase tracking-wider m-0" style={META}>
+          Top Velocity Door
+        </p>
+        <p
+          className="text-xs font-bold m-0 mt-1 truncate"
+          style={{ color: "var(--spark-text)" }}
+          title={summary.topStore?.row.storeLabel}
+        >
+          {summary.topStore
+            ? `${summary.topStore.row.storeLabel} · ${summary.topStore.upv.toFixed(1)} u/visit`
+            : "—"}
+        </p>
+        <p className="text-[11px] m-0 mt-0.5 truncate" style={META}>
+          {summary.topBanner
+            ? `Top banner: ${summary.topBanner.label} (${(
+                summary.topBanner.units / summary.topBanner.visits
+              ).toFixed(1)} u/visit)`
+            : summary.topStore
+              ? `${summary.topStore.row.retailerBanner || summary.topStore.row.market || "Retail"} · ${summary.topStore.row.repObservedUnits.toLocaleString("en-US")} observed`
+              : "No visits recorded"}
+        </p>
+      </div>
+
+      <div className="min-w-0">
+        <p className="text-[10.5px] font-semibold uppercase tracking-wider m-0" style={META}>
+          Average Units / Visit
+        </p>
+        <p
+          className="text-xs font-bold m-0 mt-1"
+          style={{ color: "var(--spark-text)" }}
+        >
+          {avgUnitsPerVisit != null ? `${avgUnitsPerVisit.toFixed(1)} u/visit` : "—"}
+        </p>
+        <p className="text-[11px] m-0 mt-0.5" style={META}>
+          Across {rows.length} {rows.length === 1 ? "door" : "doors"}
+          {medianUnitsPerVisit != null
+            ? ` · Median ${medianUnitsPerVisit.toFixed(1)} u/visit`
+            : ""}
+        </p>
+      </div>
+
+      <div className="min-w-0">
+        <p className="text-[10.5px] font-semibold uppercase tracking-wider m-0" style={META}>
+          Standout Opportunity
+        </p>
+        <p
+          className="text-xs font-bold m-0 mt-1 truncate"
+          style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
+          title={summary.opportunityHeadline}
+        >
+          {summary.opportunityHeadline}
+        </p>
+        <p
+          className="text-[11px] m-0 mt-0.5 truncate"
+          style={META}
+          title={summary.opportunityDetail}
+        >
+          {summary.opportunityDetail}
+        </p>
+      </div>
+    </div>
+  );
+};
+
 const BuyerReportBody: React.FC<{
   scope: ActiveTerritoryScope;
   periodStart: string | null;
@@ -585,6 +786,13 @@ const BuyerReportBody: React.FC<{
             </div>
           </div>
         ) : null}
+        {filteredReportRows.length > 0 ? (
+          <BuyerReportKeyTakeaways
+            rows={filteredReportRows}
+            avgUnitsPerVisit={tableTotals.unitsPerVisit}
+            medianUnitsPerVisit={medianUnitsPerVisit}
+          />
+        ) : null}
         {reportRows.length === 0 ? (
           <SparkEmptyState
             illustration="reports-pos"
@@ -607,9 +815,15 @@ const BuyerReportBody: React.FC<{
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto max-h-[65vh] overflow-y-auto">
             <table className="w-full text-left text-xs">
-              <thead>
+              <thead
+                className="sticky top-0 z-[2]"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  borderBottom: "1px solid var(--spark-border)",
+                }}
+              >
                 <tr style={META}>
                   {(
                     [
@@ -627,7 +841,14 @@ const BuyerReportBody: React.FC<{
                   ).map(([key, label, align]) => (
                     <th
                       key={label}
-                      className={`py-2 pr-3 ${align}`}
+                      className={`py-2 pr-3 ${align} ${
+                        key === "store" ? "pl-2 sticky left-0 z-[3]" : ""
+                      }`.trim()}
+                      style={
+                        key === "store"
+                          ? { background: "var(--spark-surface-2)" }
+                          : undefined
+                      }
                       aria-sort={
                         key && sortKey === key
                           ? sortDir === "asc"
@@ -672,7 +893,10 @@ const BuyerReportBody: React.FC<{
                     key={r.storeKey}
                     style={{ borderTop: "1px solid var(--spark-border)" }}
                   >
-                    <td className="py-2.5 pr-3">
+                    <td
+                      className="py-2.5 pr-3 pl-2 sticky left-0 z-[1]"
+                      style={{ background: "var(--spark-surface)" }}
+                    >
                       <button
                         type="button"
                         onClick={() =>
@@ -817,14 +1041,17 @@ const BuyerReportBody: React.FC<{
                 })}
               </tbody>
               <tfoot
-                className="sticky bottom-0"
+                className="sticky bottom-0 z-[2]"
                 style={{
                   background: "var(--spark-surface)",
                   borderTop: "1px solid var(--spark-border-strong, var(--spark-border))",
                 }}
               >
                 <tr className="font-semibold">
-                  <td className="py-2.5 pr-3">
+                  <td
+                    className="py-2.5 pr-3 pl-2 sticky left-0 z-[3]"
+                    style={{ background: "var(--spark-surface)" }}
+                  >
                     Total ({filteredReportRows.length}{" "}
                     {filteredReportRows.length === 1 ? "door" : "doors"})
                   </td>

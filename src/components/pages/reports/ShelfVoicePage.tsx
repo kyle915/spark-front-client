@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -18,6 +19,7 @@ import {
   Copy,
   Download,
   FileText,
+  HelpCircle,
   Search,
   Tag,
   TrendingUp,
@@ -40,6 +42,7 @@ const LazyLineCanvas = lazy(() => import("@/components/charts/LazyLineCanvas"));
 import {
   barSeries,
   chartOptions,
+  horizontalReferenceLinePlugin,
   hoverCrosshairPlugin,
   lineSeries,
   percentLabel,
@@ -97,10 +100,92 @@ import {
   formatDistributorShelfFixDigest,
 } from "./shelfFixPackHelpers";
 
-const everyValue = valueLabels("all");
+const everyPercentValue = valueLabels("all", percentLabel);
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
+
+const ShelfMetricExplainer: React.FC<{
+  id: string;
+  term: string;
+  summary: string;
+  formula?: string;
+  align?: "left" | "right";
+}> = ({ id, term, summary, formula, align = "left" }) => {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <span ref={wrapRef} className="relative inline-flex items-center">
+      <button
+        type="button"
+        data-testid={`shelf-explainer-${id}`}
+        aria-label={`Explain ${term}`}
+        aria-expanded={open}
+        aria-controls={`shelf-explainer-popover-${id}`}
+        title={`${term}: ${summary}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        className="inline-flex items-center justify-center rounded-full p-0.5 cursor-pointer bg-transparent border-0 transition-colors hover:text-[var(--spark-text)]"
+        style={META}
+      >
+        <HelpCircle size={13} strokeWidth={1.85} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div
+          id={`shelf-explainer-popover-${id}`}
+          data-testid={`shelf-explainer-popover-${id}`}
+          role="note"
+          className={`absolute top-full mt-1.5 z-40 w-64 sm:w-72 rounded-xl p-3 text-left text-xs leading-relaxed font-normal normal-case tracking-normal ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0, 0, 0, 0.16))",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          <p className="font-semibold m-0 mb-1" style={TEXT}>
+            {term}
+          </p>
+          <p className="m-0">{summary}</p>
+          {formula ? (
+            <p
+              className="mono text-[11px] m-0 mt-1.5 pt-1.5"
+              style={{
+                color: "var(--spark-text-meta)",
+                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              {formula}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </span>
+  );
+};
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const FIELD_STYLE = {
   border: "1px solid var(--spark-border)",
@@ -194,7 +279,7 @@ const ShelfVoiceBody: React.FC<{
   setStoreQuery,
   onHeaderSnapshot,
 }) => {
-  useAppearance();
+  const appearance = useAppearance();
   const showAlert = useAlertStore((s) => s.showAlert);
   const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
@@ -310,6 +395,24 @@ const ShelfVoiceBody: React.FC<{
 
   const marketOsaRows = useMemo(() => aggregateOsaByMarket(stores), [stores]);
 
+  const osaTargetYPlugin = useMemo(() => {
+    void appearance;
+    return horizontalReferenceLinePlugin({
+      value: 85,
+      label: "85% OSA target",
+      axis: "y",
+    });
+  }, [appearance]);
+
+  const osaTargetXPlugin = useMemo(() => {
+    void appearance;
+    return horizontalReferenceLinePlugin({
+      value: 85,
+      label: "85% OSA target",
+      axis: "x",
+    });
+  }, [appearance]);
+
   const lightboxItems: PhotoLightboxItem[] = useMemo(
     () =>
       visiblePhotos.map((p) => {
@@ -385,8 +488,14 @@ const ShelfVoiceBody: React.FC<{
       >
         <div className="spark-card p-5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium" style={META}>
-              On-Shelf Availability (OSA)
+            <span className="inline-flex items-center gap-1 text-xs font-medium" style={META}>
+              <span>On-Shelf Availability (OSA)</span>
+              <ShelfMetricExplainer
+                id="osa"
+                term="On-Shelf Availability (OSA %)"
+                summary="Share of audited retail visits where your product was verified on shelf rather than missing. Spark targets ≥ 85% OSA across active accounts."
+                formula="OSA % = On-shelf visits ÷ (On-shelf + Not found)"
+              />
             </span>
             <CheckCircle2
               size={15}
@@ -440,8 +549,14 @@ const ShelfVoiceBody: React.FC<{
 
         <div className="spark-card p-5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium" style={META}>
-              Price Tag Compliance
+            <span className="inline-flex items-center gap-1 text-xs font-medium" style={META}>
+              <span>Price Tag Compliance</span>
+              <ShelfMetricExplainer
+                id="price-tag"
+                term="Price Tag %"
+                summary="Share of audited shelf visits where a legible retailer price tag was visible next to your product so shoppers know the shelf price."
+                formula="Price Tag % = Tagged visits ÷ (Tagged + Missing tag)"
+              />
             </span>
             <Tag size={15} style={META} />
           </div>
@@ -486,8 +601,14 @@ const ShelfVoiceBody: React.FC<{
 
         <div className="spark-card p-5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium" style={META}>
-              Facings & Shelf Gaps
+            <span className="inline-flex items-center gap-1 text-xs font-medium" style={META}>
+              <span>Facings & Shelf Gaps</span>
+              <ShelfMetricExplainer
+                id="oos-gap-vs-not-found"
+                term="OOS Gap vs. Not Found"
+                summary="Not found means zero units were located on the shelf during the audit. OOS gap means your product was on shelf, but empty holes or low-stock gaps appeared in the facing block."
+                align="right"
+              />
             </span>
             <AlertTriangle
               size={15}
@@ -590,8 +711,9 @@ const ShelfVoiceBody: React.FC<{
                 options={chartOptions<"line">({
                   legend: true,
                   format: percentLabel,
+                  suggestedMax: 100,
                 })}
-                plugins={[hoverCrosshairPlugin]}
+                plugins={[hoverCrosshairPlugin, osaTargetYPlugin]}
               />
             </Suspense>
           </ChartBlock>
@@ -625,8 +747,12 @@ const ShelfVoiceBody: React.FC<{
                     }),
                   ],
                 }}
-                options={chartOptions<"bar">({ horizontal: true })}
-                plugins={[everyValue]}
+                options={chartOptions<"bar">({
+                  horizontal: true,
+                  format: percentLabel,
+                  suggestedMax: 100,
+                })}
+                plugins={[everyPercentValue, osaTargetXPlugin]}
               />
             </Suspense>
           </ChartBlock>
@@ -883,7 +1009,12 @@ const ShelfVoiceBody: React.FC<{
                         aria-sort={ariaSort}
                         className={`py-2 ${col.align === "right" ? "text-right" : ""} ${
                           col.key === "oos_visits" ? "" : "pr-3"
-                        }`}
+                        } ${col.key === "store" ? "sticky left-0 z-[3]" : ""}`.trim()}
+                        style={
+                          col.key === "store"
+                            ? { background: "var(--spark-surface)" }
+                            : undefined
+                        }
                       >
                         <button
                           type="button"
@@ -920,7 +1051,10 @@ const ShelfVoiceBody: React.FC<{
                         containIntrinsicSize: "auto 52px",
                       }}
                     >
-                      <td className="py-2.5 pr-3">
+                      <td
+                        className="py-2.5 pr-3 sticky left-0 z-[1]"
+                        style={{ background: "var(--spark-surface)" }}
+                      >
                         <button
                           type="button"
                           onClick={() =>
@@ -1080,7 +1214,10 @@ const ShelfVoiceBody: React.FC<{
                 }}
               >
                 <tr className="font-semibold tab-num" style={TEXT}>
-                  <td className="py-2.5 pr-3">
+                  <td
+                    className="py-2.5 pr-3 sticky left-0 z-[2]"
+                    style={{ background: "var(--spark-surface-2)" }}
+                  >
                     Program Shelf Benchmark ({shelfBenchmark.totalStores}{" "}
                     {shelfBenchmark.totalStores === 1 ? "door" : "doors"})
                   </td>

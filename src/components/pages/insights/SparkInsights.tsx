@@ -5,7 +5,8 @@ import { isTorchTenant } from "@/field/torch";
 import { useDashboardProgram } from "@/field/useDashboardProgram";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
+import { X } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -328,26 +329,59 @@ function InsightsTimeline({
   return (
     <div className="spark-card p-6 lg:p-8">
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
-        <h2
-          className="display text-lg lg:text-xl font-bold"
-          style={{ letterSpacing: "-0.02em" }}
-        >
-          Timeline
-          {selectedState ? ` · ${selectedState}` : ""}
-        </h2>
-        <div className="flex items-center gap-3">
-          {selectedState && (
-            <button
-              type="button"
-              onClick={onClearState}
-              className="text-xs font-medium"
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h2
+            className="display text-lg lg:text-xl font-bold m-0"
+            style={{ letterSpacing: "-0.02em" }}
+          >
+            Timeline
+          </h2>
+          {selectedState ? (
+            <span
+              data-testid="insights-active-state-pill"
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold tab-num"
               style={{
-                color: "var(--spark-orange)",
+                background: "var(--spark-ok-bg)",
+                color: "var(--spark-ok-ink)",
+                border: "1px solid var(--spark-ok-border)",
               }}
             >
-              Clear state
-            </button>
-          )}
+              <span>State: {selectedState}</span>
+              <button
+                type="button"
+                onClick={onClearState}
+                aria-label={`Clear ${selectedState} filter`}
+                className="inline-flex items-center justify-center rounded-full bg-transparent border-0 p-0 cursor-pointer hover:opacity-80"
+                style={{ color: "inherit" }}
+                title="Clear state filter"
+              >
+                <X size={12} strokeWidth={2.2} aria-hidden="true" />
+              </button>
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-3">
+          {selectedState ? (
+            <>
+              <Link
+                to={`/recaps/list?state=${encodeURIComponent(selectedState)}&status=approved`}
+                className="text-xs font-medium no-underline hover:underline whitespace-nowrap"
+                style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
+              >
+                View {selectedState} recaps ↗
+              </Link>
+              <button
+                type="button"
+                onClick={onClearState}
+                className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                style={{
+                  color: "var(--spark-orange)",
+                }}
+              >
+                Clear state
+              </button>
+            </>
+          ) : null}
           <button
             type="button"
             onClick={() => navigate("/requests/list")}
@@ -577,15 +611,33 @@ export function InsightsBody({
   const showingLine =
     fieldProgram ? null : (
       <p
-        className="text-xs tab-num min-w-0 whitespace-normal inline-flex items-center gap-1"
+        className="text-xs tab-num min-w-0 whitespace-normal inline-flex items-center gap-1.5 flex-wrap"
         style={{
           color: "var(--spark-text-meta)",
         }}
       >
-        <span>
-          {formatFriendlyDateRange(startDate, endDate)}
-          {selectedState ? ` · ${selectedState}` : ""}
-        </span>
+        <span>{formatFriendlyDateRange(startDate, endDate)}</span>
+        {selectedState ? (
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+            style={{
+              background: "var(--spark-ok-bg)",
+              color: "var(--spark-ok-ink)",
+              border: "1px solid var(--spark-ok-border)",
+            }}
+          >
+            <span>{selectedState}</span>
+            <button
+              type="button"
+              onClick={() => setSelectedState(null)}
+              aria-label={`Clear ${selectedState} filter`}
+              className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
+              style={{ color: "inherit" }}
+            >
+              <X size={11} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          </span>
+        ) : null}
         <SparkInfoTip
           note="One shared date range drives KPIs, charts, funnel, activation mix, geo map, and timeline across this page."
           label="Range scope"
@@ -844,7 +896,9 @@ export function InsightsBody({
                   startDate={startDate}
                   endDate={endDate}
                   rangeLabel={rangeLabel}
+                  selectedState={selectedState}
                   onStateSelect={(code) => setSelectedState(code)}
+                  onClearState={() => setSelectedState(null)}
                 />
               </Suspense>
               <Suspense fallback={<PanelSkeleton />}>

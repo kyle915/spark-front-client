@@ -145,9 +145,17 @@ const VoiceCardPreloader: React.FC<Window> = ({ tenantId, startDate, endDate }) 
   );
 };
 
+const EvidenceShimmer: React.FC = () => (
+  <div
+    data-testid="report-evidence-shimmer"
+    className="min-h-[132px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+    aria-hidden="true"
+  />
+);
+
 const Guard: React.FC<{ children: ReactNode }> = ({ children }) => (
   <ErrorBoundary fallback={null}>
-    <Suspense fallback={null}>{children}</Suspense>
+    <Suspense fallback={<EvidenceShimmer />}>{children}</Suspense>
   </ErrorBoundary>
 );
 

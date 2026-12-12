@@ -25,6 +25,18 @@ export const TenantWhatChangedQuery = graphql`
       source
       previousStartDate
       previousEndDate
+      conversionDeltaPts
+      drivers {
+        dimension
+        key
+        label
+        metric
+        delta
+        priorValue
+        currentValue
+        direction
+        shareOfChangePct
+      }
     }
   }
 `;

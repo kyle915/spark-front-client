@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useInRouterContext } from "react-router";
+import { X } from "lucide-react";
 import { geoAlbersUsa, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import statesTopoJson from "us-atlas/states-10m.json";
@@ -39,18 +41,85 @@ export type MetricKey =
   | "consumersReached"
   | "samplesDistributed"
   | "productsSold"
+  | "conversionPct"
+  | "avgPerEvent"
   | "totalEngagements"
   | "eventCount";
 
-const METRICS: { key: MetricKey; label: string }[] = [
-  { key: "consumersReached", label: "Consumers sampled" },
-  { key: "samplesDistributed", label: "Samples handed out" },
-  { key: "productsSold", label: "Products sold" },
-  { key: "totalEngagements", label: "Total engagements" },
-  { key: "eventCount", label: "Events" },
+export interface GeoMetricOption {
+  key: MetricKey;
+  label: string;
+  fullLabel: string;
+  isRate?: boolean;
+}
+
+const METRICS: GeoMetricOption[] = [
+  { key: "consumersReached", label: "Sampled", fullLabel: "Consumers sampled" },
+  { key: "eventCount", label: "Events", fullLabel: "Events" },
+  { key: "productsSold", label: "Units sold", fullLabel: "Products sold" },
+  { key: "conversionPct", label: "Conversion %", fullLabel: "Conversion %", isRate: true },
+  { key: "avgPerEvent", label: "Avg / event", fullLabel: "Avg / event", isRate: true },
+  { key: "samplesDistributed", label: "Samples", fullLabel: "Samples handed out" },
+  { key: "totalEngagements", label: "Engagements", fullLabel: "Total engagements" },
 ];
 
-const fmt = (n: number) => n.toLocaleString("en-US");
+const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function isGeoRateMetric(key: MetricKey): boolean {
+  return key === "conversionPct" || key === "avgPerEvent";
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function computeGeoMetricValue(row: GeoRow, key: MetricKey): number {
+  if (key === "conversionPct") {
+    if (row.consumersReached <= 0 || row.productsSold <= 0) return 0;
+    return Math.round((row.productsSold / row.consumersReached) * 1000) / 10;
+  }
+  if (key === "avgPerEvent") {
+    if (row.eventCount <= 0 || row.consumersReached <= 0) return 0;
+    return Math.round((row.consumersReached / row.eventCount) * 10) / 10;
+  }
+  return row[key] ?? 0;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function formatGeoMetricValue(value: number, key: MetricKey): string {
+  if (!Number.isFinite(value)) return "—";
+  if (key === "conversionPct") return `${value.toFixed(1)}%`;
+  if (key === "avgPerEvent") {
+    return value.toLocaleString("en-US", {
+      minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
+      maximumFractionDigits: 1,
+    });
+  }
+  return fmt(value);
+}
+
+const defaultRecapsHrefForState = (code: string) =>
+  `/recaps/list?state=${encodeURIComponent(code.toUpperCase())}&status=approved`;
+
+const RouterSafeLink: React.FC<{
+  to: string;
+  className?: string;
+  style?: React.CSSProperties;
+  "data-testid"?: string;
+  children: React.ReactNode;
+}> = ({ to, className, style, "data-testid": testId, children }) => {
+  const inRouter = useInRouterContext();
+  if (inRouter) {
+    return (
+      <Link to={to} className={className} style={style} data-testid={testId}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <a href={to} className={className} style={style} data-testid={testId}>
+      {children}
+    </a>
+  );
+};
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
@@ -292,7 +361,7 @@ type Tip = { code: string; x: number; y: number; above: boolean };
 
 const Tooltip: React.FC<{
   row: GeoRow;
-  metric: { key: MetricKey; label: string };
+  metric: GeoMetricOption;
   total: number;
   x: number;
   y: number;
@@ -300,15 +369,37 @@ const Tooltip: React.FC<{
   /** Open upward (cursor in the lower half of the map). */
   above: boolean;
 }> = ({ row, metric, total, x, y, flip, above }) => {
-  const others: { label: string; value: number }[] = [
-    { label: "Events", value: row.eventCount },
-    { label: "Recaps", value: row.recapCount },
-    { label: "Consumers sampled", value: row.consumersReached },
-    { label: "Samples handed out", value: row.samplesDistributed },
-    { label: "Products sold", value: row.productsSold },
-  ].filter((r) => r.label !== metric.label);
-  const value = row[metric.key];
-  const share = shareLabel(value, total);
+  const convVal = computeGeoMetricValue(row, "conversionPct");
+  const avgVal = computeGeoMetricValue(row, "avgPerEvent");
+  const allOtherRows: { key: MetricKey | "recaps"; label: string; display: string }[] = [
+    { key: "eventCount", label: "Events", display: fmt(row.eventCount) },
+    { key: "recaps", label: "Recaps", display: fmt(row.recapCount) },
+    { key: "consumersReached", label: "Consumers sampled", display: fmt(row.consumersReached) },
+    { key: "productsSold", label: "Products sold", display: fmt(row.productsSold) },
+    ...(convVal > 0
+      ? [{ key: "conversionPct" as const, label: "Conversion %", display: `${convVal.toFixed(1)}%` }]
+      : []),
+    ...(avgVal > 0
+      ? [
+          {
+            key: "avgPerEvent" as const,
+            label: "Avg / event",
+            display: formatGeoMetricValue(avgVal, "avgPerEvent"),
+          },
+        ]
+      : []),
+  ];
+  const others = allOtherRows.filter((r) => r.key !== metric.key);
+  const value = computeGeoMetricValue(row, metric.key);
+  const rate = isGeoRateMetric(metric.key);
+  const share = !rate ? shareLabel(value, total) : "";
+  const rateSub =
+    metric.key === "conversionPct"
+      ? `${fmt(row.productsSold)} / ${fmt(row.consumersReached)} sampled`
+      : metric.key === "avgPerEvent"
+        ? `${fmt(row.eventCount)} ${row.eventCount === 1 ? "event" : "events"}`
+        : "";
+
   return (
     <div
       role="tooltip"
@@ -318,24 +409,24 @@ const Tooltip: React.FC<{
         right: flip ? `calc(100% - ${x - 14}px)` : undefined,
         top: above ? undefined : y + 14,
         bottom: above ? `calc(100% - ${y - 14}px)` : undefined,
-        minWidth: 200,
+        minWidth: 210,
         background: "var(--spark-surface)",
         border: "1px solid var(--spark-border)",
         borderRadius: 10,
         padding: "10px 12px",
-        boxShadow: "var(--spark-elev-1)",
+        boxShadow: "var(--spark-elev-2)",
       }}
     >
       <p className="text-[13px] font-semibold m-0" style={TEXT}>
         {stateName(row.state.toUpperCase())}
       </p>
-      <p className="m-0 mt-1 mb-2 flex items-baseline gap-2">
+      <p className="m-0 mt-1 mb-2 flex items-baseline gap-2 flex-wrap">
         <span className="tab-num text-lg font-semibold" style={TEXT}>
-          {fmt(value)}
+          {formatGeoMetricValue(value, metric.key)}
         </span>
         <span className="text-xs" style={SECONDARY}>
-          {metric.label.toLowerCase()}
-          {share ? ` · ${share} of total` : ""}
+          {metric.fullLabel.toLowerCase()}
+          {share ? ` · ${share} of total` : rateSub ? ` · ${rateSub}` : ""}
         </span>
       </p>
       <div className="grid gap-1" style={{ borderTop: "1px solid var(--spark-hairline)", paddingTop: 8 }}>
@@ -345,7 +436,7 @@ const Tooltip: React.FC<{
               {r.label}
             </span>
             <span className="tab-num text-xs font-medium" style={TEXT}>
-              {fmt(r.value)}
+              {r.display}
             </span>
           </div>
         ))}
@@ -385,37 +476,111 @@ export const GeoHeatmapView: React.FC<{
   rows: readonly GeoRow[];
   rangeLabel?: string;
   onSelectState?: (code: string) => void;
-}> = ({ rows, rangeLabel, onSelectState }) => {
+  /** Optional controlled 2-letter state code synced with a parent filter. */
+  selectedState?: string | null;
+  /** Optional callback when the user clears the inspected state strip. */
+  onClearState?: () => void;
+  /** Optional custom link builder for "View <ST> recaps ↗". */
+  recapsHrefForState?: (code: string) => string;
+  /** Initial metric mode. */
+  initialMetric?: MetricKey;
+}> = ({
+  rows,
+  rangeLabel,
+  onSelectState,
+  selectedState,
+  onClearState,
+  recapsHrefForState = defaultRecapsHrefForState,
+  initialMetric = "consumersReached",
+}) => {
   const mode: Mode = useAppearance();
-  const [metricKey, setMetricKey] = useState<MetricKey>("consumersReached");
+  const [metricKey, setMetricKey] = useState<MetricKey>(initialMetric);
   const [hover, setHover] = useState<string | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [showFullMap, setShowFullMap] = useState(false);
+  const [showAllStates, setShowAllStates] = useState(false);
+  const [inspectedCode, setInspectedCode] = useState<string | null>(null);
   const [mapRef, mapWidth] = useWidth<HTMLDivElement>();
 
-  const metric = METRICS.find((m) => m.key === metricKey) ?? METRICS[0];
+  const availableMetrics = useMemo(() => {
+    const hasSalesData = rows.some(
+      (r) => r.productsSold > 0 && r.consumersReached > 0,
+    );
+    const hasAvgData = rows.some(
+      (r) => r.eventCount > 0 && r.consumersReached > 0,
+    );
+    const hasDistinctSamples = rows.some(
+      (r) => r.samplesDistributed > 0 && r.samplesDistributed !== r.consumersReached,
+    );
+    const hasDistinctEngagements = rows.some(
+      (r) => r.totalEngagements > 0 && r.totalEngagements !== r.consumersReached,
+    );
+    return METRICS.filter((m) => {
+      if (m.key === "conversionPct") return hasSalesData;
+      if (m.key === "avgPerEvent") return hasAvgData;
+      if (m.key === "samplesDistributed") return hasDistinctSamples;
+      if (m.key === "totalEngagements") return hasDistinctEngagements;
+      return true;
+    });
+  }, [rows]);
 
-  const { byCode, ranked, max, min, total } = useMemo(() => {
+  const effectiveMetricKey: MetricKey = availableMetrics.some(
+    (m) => m.key === metricKey,
+  )
+    ? metricKey
+    : (availableMetrics[0]?.key ?? "consumersReached");
+
+  const metric =
+    availableMetrics.find((m) => m.key === effectiveMetricKey) ?? METRICS[0];
+  const isRate = isGeoRateMetric(effectiveMetricKey);
+
+  const { byCode, ranked, max, min, total, weightedOverall } = useMemo(() => {
     const byCode: Record<string, GeoRow> = {};
     for (const r of rows) {
       const code = r.state?.toUpperCase();
       if (code && STATE_BY_CODE[code]) byCode[code] = r;
     }
     const ranked = Object.values(byCode)
-      .filter((r) => r[metricKey] > 0)
-      .sort((a, b) => b[metricKey] - a[metricKey]);
-    const values = ranked.map((r) => r[metricKey]);
+      .filter((r) => computeGeoMetricValue(r, effectiveMetricKey) > 0)
+      .sort(
+        (a, b) =>
+          computeGeoMetricValue(b, effectiveMetricKey) -
+            computeGeoMetricValue(a, effectiveMetricKey) ||
+          b.consumersReached - a.consumersReached,
+      );
+    const values = ranked.map((r) =>
+      computeGeoMetricValue(r, effectiveMetricKey),
+    );
+    let weightedOverall = 0;
+    if (effectiveMetricKey === "conversionPct") {
+      const sumSold = ranked.reduce((s, r) => s + r.productsSold, 0);
+      const sumSampled = ranked.reduce((s, r) => s + r.consumersReached, 0);
+      weightedOverall =
+        sumSampled > 0 ? Math.round((sumSold / sumSampled) * 1000) / 10 : 0;
+    } else if (effectiveMetricKey === "avgPerEvent") {
+      const sumSampled = ranked.reduce((s, r) => s + r.consumersReached, 0);
+      const sumEvents = ranked.reduce((s, r) => s + r.eventCount, 0);
+      weightedOverall =
+        sumEvents > 0 ? Math.round((sumSampled / sumEvents) * 10) / 10 : 0;
+    }
     return {
       byCode,
       ranked,
       max: values[0] ?? 0,
       min: values[values.length - 1] ?? 0,
       total: values.reduce((s, v) => s + v, 0),
+      weightedOverall,
     };
-  }, [rows, metricKey]);
+  }, [rows, effectiveMetricKey]);
+
+  const activeSelectedCode =
+    (selectedState !== undefined ? selectedState : inspectedCode)?.toUpperCase() ??
+    null;
+  const selectedRow = activeSelectedCode ? byCode[activeSelectedCode] : undefined;
 
   const fillFor = (code: string): string => {
-    const v = byCode[code]?.[metricKey] ?? 0;
+    const row = byCode[code];
+    const v = row ? computeGeoMetricValue(row, effectiveMetricKey) : 0;
     return v > 0 ? rampColor(rampPosition(v, max), mode) : NO_DATA_FILL[mode];
   };
 
@@ -427,7 +592,7 @@ export const GeoHeatmapView: React.FC<{
       ),
     [ranked],
   );
-  const view: Box = focus && !showAll ? focus : { x: 0, y: 0, w: MAP_W, h: MAP_H };
+  const view: Box = focus && !showFullMap ? focus : { x: 0, y: 0, w: MAP_W, h: MAP_H };
   // Map units per screen pixel, so labels stay a fixed on-screen size
   // whatever the zoom or the card width.
   const unitsPerPx = mapWidth > 0 ? view.w / mapWidth : 0;
@@ -438,7 +603,10 @@ export const GeoHeatmapView: React.FC<{
       const code = r.state.toUpperCase();
       const shape = SHAPE_BY_CODE[code];
       if (!shape) return [];
-      const text = fmt(r[metricKey]);
+      const text = formatGeoMetricValue(
+        computeGeoMetricValue(r, effectiveMetricKey),
+        effectiveMetricKey,
+      );
       const needW = labelWidthPx(code, text) * unitsPerPx;
       const needH = 30 * unitsPerPx;
       const spot = labelSpot(shape, needW, needH);
@@ -446,9 +614,9 @@ export const GeoHeatmapView: React.FC<{
       const fill = fillFor(code);
       return [{ code, text, x: spot[0], y: spot[1], ink: labelInk(fill), halo: fill }];
     });
-    // fillFor reads byCode/max/mode, all covered by ranked + metricKey + mode.
+    // fillFor reads byCode/max/mode, all covered by ranked + effectiveMetricKey + mode.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ranked, metricKey, unitsPerPx, mode]);
+  }, [ranked, effectiveMetricKey, unitsPerPx, mode]);
 
   // When zoomed in, name the neighbouring states quietly so the frame is
   // easy to place. On the full map they would only add noise.
@@ -475,7 +643,16 @@ export const GeoHeatmapView: React.FC<{
     });
   }, [zoomed, unitsPerPx, ranked, view.x, view.y, view.w, view.h]);
 
-  const select = (code: string) => onSelectState?.(code);
+  const select = (code: string) => {
+    const normalized = code.toUpperCase();
+    setInspectedCode(normalized);
+    onSelectState?.(normalized);
+  };
+
+  const clearSelection = () => {
+    setInspectedCode(null);
+    onClearState?.();
+  };
 
   const scope = rangeLabel ? rangeLabel : "All time";
 
@@ -490,67 +667,172 @@ export const GeoHeatmapView: React.FC<{
   }
 
   const controls = (
-    <select
+    <div
+      className="pill-group flex-wrap max-w-full"
+      role="group"
       aria-label="Metric shown on the map"
-      value={metricKey}
-      onChange={(e) => {
-        setMetricKey(e.target.value as MetricKey);
-        setShowAll(false);
-      }}
-      className="text-[13px] rounded-lg px-2.5 py-1.5 cursor-pointer"
-      style={{
-        background: inkRgba(0.04),
-        border: "1px solid var(--spark-border)",
-        color: "var(--spark-text)",
-      }}
+      data-testid="geo-metric-pills"
     >
-      {METRICS.map((m) => (
-        <option key={m.key} value={m.key}>
-          {m.label}
-        </option>
-      ))}
-    </select>
+      {availableMetrics.map((m) => {
+        const active = m.key === effectiveMetricKey;
+        return (
+          <button
+            key={m.key}
+            type="button"
+            aria-pressed={active}
+            onClick={() => {
+              setMetricKey(m.key);
+              setShowFullMap(false);
+            }}
+            className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
+          >
+            {m.label}
+          </button>
+        );
+      })}
+    </div>
   );
 
   const meta = `${ranked.length} ${ranked.length === 1 ? "state" : "states"} · ${scope}`;
   const tipRow = tip ? byCode[tip.code] : undefined;
   const stroke = chartSurface();
   const hoverStroke = mode === "light" ? "#14160f" : "#f2f3ee";
+  const highlightedCode = hover ?? (selectedRow ? activeSelectedCode : null);
+  const visibleRows = showAllStates ? ranked : ranked.slice(0, LIST_ROWS);
+  const selectedConv = selectedRow
+    ? computeGeoMetricValue(selectedRow, "conversionPct")
+    : 0;
+  const selectedAvg = selectedRow
+    ? computeGeoMetricValue(selectedRow, "avgPerEvent")
+    : 0;
 
   return (
     <Card meta={meta} controls={controls}>
+      {selectedRow && activeSelectedCode ? (
+        <div
+          data-testid="geo-selected-state-strip"
+          className="mb-5 rounded-xl px-4 py-3 space-y-2.5"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold tab-num"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                {activeSelectedCode}
+              </span>
+              <span className="text-sm font-semibold truncate" style={TEXT}>
+                {stateName(activeSelectedCode)}
+              </span>
+              <span className="text-xs hidden sm:inline" style={META}>
+                · {scope}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <RouterSafeLink
+                to={recapsHrefForState(activeSelectedCode)}
+                data-testid="geo-view-state-recaps-link"
+                className="text-xs font-semibold no-underline hover:underline whitespace-nowrap"
+                style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
+              >
+                View {activeSelectedCode} recaps ↗
+              </RouterSafeLink>
+              <button
+                type="button"
+                data-testid="geo-clear-state-btn"
+                onClick={clearSelection}
+                aria-label="Clear selected state"
+                className="spark-btn-ghost !py-1 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer"
+              >
+                <X size={12} aria-hidden="true" />
+                <span>Clear</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            {[
+              { label: "Events", value: fmt(selectedRow.eventCount) },
+              { label: "Sampled", value: fmt(selectedRow.consumersReached) },
+              { label: "Units sold", value: fmt(selectedRow.productsSold) },
+              {
+                label: "Conversion %",
+                value: selectedConv > 0 ? `${selectedConv.toFixed(1)}%` : "—",
+              },
+              {
+                label: "Avg / event",
+                value:
+                  selectedAvg > 0
+                    ? formatGeoMetricValue(selectedAvg, "avgPerEvent")
+                    : "—",
+              },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-lg px-2.5 py-1.5"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <p className="text-[11px] m-0" style={META}>
+                  {stat.label}
+                </p>
+                <p className="tab-num text-sm font-semibold m-0 mt-0.5" style={TEXT}>
+                  {stat.value}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8">
         {/* Map */}
         <div className="lg:col-span-3 min-w-0">
           <div ref={mapRef} className="relative" onMouseLeave={() => setTip(null)}>
             {ranked.length === 0 ? (
               <p className="text-sm py-10 text-center m-0" style={META}>
-                No states with {metric.label.toLowerCase()} in this range.
+                No states with {metric.fullLabel.toLowerCase()} in this range.
               </p>
             ) : (
               <svg
                 viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
                 role="img"
-                aria-label={`US map shaded by ${metric.label.toLowerCase()}. ${ranked
+                aria-label={`US map shaded by ${metric.fullLabel.toLowerCase()}. ${ranked
                   .slice(0, 5)
-                  .map((r) => `${stateName(r.state.toUpperCase())} ${fmt(r[metricKey])}`)
+                  .map(
+                    (r) =>
+                      `${stateName(r.state.toUpperCase())} ${formatGeoMetricValue(computeGeoMetricValue(r, effectiveMetricKey), effectiveMetricKey)}`,
+                  )
                   .join(", ")}.`}
                 preserveAspectRatio="xMidYMid meet"
                 style={{ width: "100%", height: "auto", maxHeight: 340, display: "block" }}
               >
                 {SHAPES.map((s) => {
-                  const active = (byCode[s.code]?.[metricKey] ?? 0) > 0;
+                  const row = byCode[s.code];
+                  const active =
+                    (row ? computeGeoMetricValue(row, effectiveMetricKey) : 0) > 0;
                   return (
                     <path
                       key={s.code}
+                      data-state-code={s.code}
                       d={s.d}
                       fill={fillFor(s.code)}
                       // While one state is hovered, the others step back.
-                      opacity={hover && hover !== s.code && active ? 0.55 : 1}
+                      opacity={highlightedCode && highlightedCode !== s.code && active ? 0.55 : 1}
                       stroke={stroke}
                       strokeWidth={1}
                       vectorEffect="non-scaling-stroke"
-                      style={{ cursor: active && onSelectState ? "pointer" : "default" }}
+                      style={{ cursor: active ? "pointer" : "default" }}
                       onMouseEnter={(e) => {
                         setHover(active ? s.code : null);
                         if (!active) return setTip(null);
@@ -574,10 +856,10 @@ export const GeoHeatmapView: React.FC<{
                     />
                   );
                 })}
-                {/* Hovered state's outline on top, so its full edge shows. */}
-                {hover && SHAPE_BY_CODE[hover] ? (
+                {/* Hovered or selected state's outline on top, so its full edge shows. */}
+                {highlightedCode && SHAPE_BY_CODE[highlightedCode] ? (
                   <path
-                    d={SHAPE_BY_CODE[hover].d}
+                    d={SHAPE_BY_CODE[highlightedCode].d}
                     fill="none"
                     stroke={hoverStroke}
                     strokeWidth={2}
@@ -641,18 +923,20 @@ export const GeoHeatmapView: React.FC<{
           {ranked.length > 0 ? (
             <div className="flex items-center gap-x-5 gap-y-2 mt-4 flex-wrap text-xs" style={SECONDARY}>
               <span className="font-medium" style={TEXT}>
-                {metric.label}
+                {metric.fullLabel}
               </span>
               {ranked.length === 1 ? (
                 <span className="flex items-center gap-2">
                   <Swatch color={fillFor(ranked[0].state.toUpperCase())} />
-                  <span className="tab-num">{fmt(max)}</span>
+                  <span className="tab-num">
+                    {formatGeoMetricValue(max, effectiveMetricKey)}
+                  </span>
                 </span>
               ) : (
                 <span className="flex items-center gap-2">
-                  <span>Fewer</span>
+                  <span>{isRate ? "Lower" : "Fewer"}</span>
                   <span className="tab-num" style={TEXT}>
-                    {fmt(min)}
+                    {formatGeoMetricValue(min, effectiveMetricKey)}
                   </span>
                   <span
                     aria-hidden="true"
@@ -664,9 +948,9 @@ export const GeoHeatmapView: React.FC<{
                     }}
                   />
                   <span className="tab-num" style={TEXT}>
-                    {fmt(max)}
+                    {formatGeoMetricValue(max, effectiveMetricKey)}
                   </span>
-                  <span>More</span>
+                  <span>{isRate ? "Higher" : "More"}</span>
                 </span>
               )}
               <span className="flex items-center gap-2">
@@ -676,11 +960,11 @@ export const GeoHeatmapView: React.FC<{
               {focus ? (
                 <button
                   type="button"
-                  onClick={() => setShowAll((v) => !v)}
+                  onClick={() => setShowFullMap((v) => !v)}
                   className="text-xs underline underline-offset-2 cursor-pointer ml-auto"
                   style={{ ...SECONDARY, background: "none", border: 0, padding: 0 }}
                 >
-                  {showAll ? "Zoom to active states" : "Show all states"}
+                  {showFullMap ? "Zoom to active states" : "Show full US map"}
                 </button>
               ) : null}
             </div>
@@ -694,20 +978,36 @@ export const GeoHeatmapView: React.FC<{
               By state
             </p>
             <p className="text-xs m-0" style={META}>
-              Share of total
+              {effectiveMetricKey === "conversionPct"
+                ? "Sold / sampled"
+                : effectiveMetricKey === "avgPerEvent"
+                  ? "Events"
+                  : "Share of total"}
             </p>
           </div>
           {ranked.length === 0 ? (
             <p className="text-[13px] m-0" style={META}>
-              No states with {metric.label.toLowerCase()} yet.
+              No states with {metric.fullLabel.toLowerCase()} yet.
             </p>
           ) : (
             <>
-              <ul className="m-0 p-0 list-none">
-                {ranked.slice(0, LIST_ROWS).map((r) => {
+              <ul
+                className={`m-0 p-0 list-none ${
+                  showAllStates
+                    ? "max-h-[420px] overflow-y-auto spark-scroll-thin pr-1"
+                    : ""
+                }`}
+              >
+                {visibleRows.map((r) => {
                   const code = r.state.toUpperCase();
-                  const value = r[metricKey];
-                  const active = hover === code;
+                  const value = computeGeoMetricValue(r, effectiveMetricKey);
+                  const active = hover === code || activeSelectedCode === code;
+                  const secondary =
+                    effectiveMetricKey === "conversionPct"
+                      ? `${fmt(r.productsSold)}/${fmt(r.consumersReached)}`
+                      : effectiveMetricKey === "avgPerEvent"
+                        ? `${fmt(r.eventCount)} ev`
+                        : shareLabel(value, total);
                   return (
                     <li key={code}>
                       <button
@@ -717,10 +1017,11 @@ export const GeoHeatmapView: React.FC<{
                         onMouseLeave={() => setHover((h) => (h === code ? null : h))}
                         onFocus={() => setHover(code)}
                         onBlur={() => setHover((h) => (h === code ? null : h))}
-                        title={onSelectState ? `Show ${stateName(code)} in the tracker` : undefined}
+                        aria-pressed={activeSelectedCode === code}
+                        title={`Inspect ${stateName(code)} metrics`}
                         className="w-full text-left rounded-lg px-2 py-2 cursor-pointer"
                         style={{
-                          background: active ? inkRgba(0.05) : "transparent",
+                          background: active ? inkRgba(0.06) : "transparent",
                           border: 0,
                           borderBottom: "1px solid var(--spark-hairline)",
                         }}
@@ -734,10 +1035,10 @@ export const GeoHeatmapView: React.FC<{
                           </span>
                           <span className="flex items-baseline gap-2 shrink-0">
                             <span className="tab-num text-[13px] font-semibold" style={TEXT}>
-                              {fmt(value)}
+                              {formatGeoMetricValue(value, effectiveMetricKey)}
                             </span>
-                            <span className="tab-num text-xs w-9 text-right" style={META}>
-                              {shareLabel(value, total)}
+                            <span className="tab-num text-xs min-w-[2.5rem] text-right" style={META}>
+                              {secondary}
                             </span>
                           </span>
                         </span>
@@ -749,7 +1050,7 @@ export const GeoHeatmapView: React.FC<{
                           <span
                             className="block h-full"
                             style={{
-                              width: `${Math.max(2, (value / max) * 100)}%`,
+                              width: `${max > 0 ? Math.max(2, (value / max) * 100) : 0}%`,
                               borderRadius: 2,
                               background: fillFor(code),
                             }}
@@ -761,17 +1062,35 @@ export const GeoHeatmapView: React.FC<{
                 })}
               </ul>
               {ranked.length > LIST_ROWS ? (
-                <p className="text-xs m-0 mt-2" style={META}>
-                  {ranked.length - LIST_ROWS} more{" "}
-                  {ranked.length - LIST_ROWS === 1 ? "state adds" : "states add"}{" "}
-                  {fmt(ranked.slice(LIST_ROWS).reduce((s, r) => s + r[metricKey], 0))}. Hover the map for
-                  each one.
-                </p>
+                <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs tab-num" style={META}>
+                    {showAllStates
+                      ? `Showing all ${ranked.length} states`
+                      : `Showing top ${LIST_ROWS} of ${ranked.length} states`}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="geo-show-all-states-btn"
+                    aria-expanded={showAllStates}
+                    onClick={() => setShowAllStates((v) => !v)}
+                    className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium cursor-pointer whitespace-nowrap"
+                  >
+                    {showAllStates
+                      ? `Show top ${LIST_ROWS}`
+                      : `Show all ${ranked.length} states`}
+                  </button>
+                </div>
               ) : null}
               <p className="text-xs m-0 mt-3 flex justify-between gap-3" style={META}>
-                <span>Total across mapped states</span>
+                <span>
+                  {isRate
+                    ? "Weighted avg across mapped states"
+                    : "Total across mapped states"}
+                </span>
                 <span className="tab-num font-semibold" style={TEXT}>
-                  {fmt(total)}
+                  {isRate
+                    ? formatGeoMetricValue(weightedOverall, effectiveMetricKey)
+                    : formatGeoMetricValue(total, effectiveMetricKey)}
                 </span>
               </p>
             </>

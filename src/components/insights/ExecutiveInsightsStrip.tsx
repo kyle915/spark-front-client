@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
+import { useInRouterContext, useNavigate } from "react-router";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { TenantActivationBreakdownQuery } from "@/api/queries/TenantActivationBreakdownQuery";
 import type { TenantActivationBreakdownQuery as TenantActivationBreakdownQueryType } from "@api/queries/__generated__/TenantActivationBreakdownQuery.graphql";
@@ -11,6 +12,12 @@ import { TenantKpiComparisonQuery } from "@/api/queries/TenantKpiComparisonQuery
 import type { TenantKpiComparisonQuery as TenantKpiComparisonQueryType } from "@api/queries/__generated__/TenantKpiComparisonQuery.graphql";
 import { TenantSkuPulseQuery } from "@/api/queries/TenantSkuPulseQuery";
 import type { TenantSkuPulseQuery as TenantSkuPulseQueryType } from "@api/queries/__generated__/TenantSkuPulseQuery.graphql";
+import { TenantWhatChangedQuery } from "@/api/queries/TenantWhatChangedQuery";
+import type { TenantWhatChangedQuery as TenantWhatChangedQueryType } from "@api/queries/__generated__/TenantWhatChangedQuery.graphql";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { collapseSamplingKpis } from "@/lib/collapseSamplingKpis";
 import {
   audienceGapLabel,
@@ -131,6 +138,350 @@ type ConvValue = TenantConversionKpisQueryType["response"]["tenantConversionKpis
 type CadenceValue = TenantFieldCadenceQueryType["response"]["tenantFieldCadence"];
 type CompareValue = TenantKpiComparisonQueryType["response"]["tenantKpiComparison"];
 type MixValue = TenantActivationBreakdownQueryType["response"]["tenantActivationBreakdown"];
+type WhatChangedValue = TenantWhatChangedQueryType["response"]["tenantWhatChanged"];
+
+export type ChangeDriverItem = {
+  readonly dimension: string;
+  readonly key: string;
+  readonly label: string;
+  readonly metric: string;
+  readonly delta: number;
+  readonly priorValue: number;
+  readonly currentValue: number;
+  readonly direction: string;
+  readonly shareOfChangePct?: number | null;
+};
+
+export type WhatChangedPayload = {
+  readonly text: string;
+  readonly source?: string;
+  readonly previousStartDate?: string | null;
+  readonly previousEndDate?: string | null;
+  readonly conversionDeltaPts?: number | null;
+  readonly drivers: ReadonlyArray<ChangeDriverItem>;
+};
+
+function formatDriverChipLabel(driver: ChangeDriverItem): string {
+  if (driver.metric === "conversion") {
+    const sign = driver.delta > 0 ? "+" : "";
+    return `${driver.label} ${sign}${driver.delta.toFixed(1)} pts`;
+  }
+  const rounded = Math.round(driver.delta);
+  const sign = rounded > 0 ? "+" : "";
+  return `${driver.label} ${sign}${rounded.toLocaleString("en-US")} sampled`;
+}
+
+function driverChipTooltip(driver: ChangeDriverItem): string {
+  const unit = driver.metric === "conversion" ? "%" : "";
+  const prior =
+    driver.metric === "conversion"
+      ? `${driver.priorValue.toFixed(1)}${unit}`
+      : Math.round(driver.priorValue).toLocaleString("en-US");
+  const curr =
+    driver.metric === "conversion"
+      ? `${driver.currentValue.toFixed(1)}${unit}`
+      : Math.round(driver.currentValue).toLocaleString("en-US");
+  const action =
+    driver.dimension === "chain"
+      ? `Click to filter report by ${driver.label}`
+      : driver.dimension === "state"
+        ? `Click to filter report by ${driver.label}`
+        : `Click to inspect ${driver.label} on SKU Scorecard`;
+  const share =
+    typeof driver.shareOfChangePct === "number" && Number.isFinite(driver.shareOfChangePct)
+      ? ` · ${Math.round(driver.shareOfChangePct)}% of change`
+      : "";
+  return `${prior} → ${curr}${share} · ${action}`;
+}
+
+function skuDriverHref(key: string): string {
+  return `/reports/sku-scorecard?sku=${encodeURIComponent(key)}`;
+}
+
+const RouterDriverChipButton: React.FC<{
+  driver: ChangeDriverItem;
+  onCrossFilterChain?: (chain: string) => void;
+  onCrossFilterState?: (state: string) => void;
+}> = ({ driver, onCrossFilterChain, onCrossFilterState }) => {
+  const navigate = useNavigate();
+  const isDown = driver.direction === "down" || driver.delta < 0;
+  const handleClick = () => {
+    if (driver.dimension === "chain") {
+      onCrossFilterChain?.(driver.key);
+    } else if (driver.dimension === "state") {
+      onCrossFilterState?.(driver.key);
+    } else if (driver.dimension === "sku") {
+      navigate(skuDriverHref(driver.key));
+    }
+  };
+  return (
+    <button
+      type="button"
+      data-testid="what-changed-driver-chip"
+      data-driver-dimension={driver.dimension}
+      data-driver-key={driver.key}
+      onClick={handleClick}
+      title={driverChipTooltip(driver)}
+      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold tab-num cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
+      style={
+        isDown
+          ? {
+              background: "rgba(var(--spark-orange-rgb, 239, 90, 42), 0.10)",
+              color: "var(--spark-orange)",
+              border: "1px solid rgba(var(--spark-orange-rgb, 239, 90, 42), 0.28)",
+            }
+          : {
+              background: "var(--spark-ok-bg)",
+              color: "var(--spark-ok-ink)",
+              border: "1px solid var(--spark-ok-border)",
+            }
+      }
+    >
+      <span>{formatDriverChipLabel(driver)}</span>
+    </button>
+  );
+};
+
+const StaticDriverChipButton: React.FC<{
+  driver: ChangeDriverItem;
+  onCrossFilterChain?: (chain: string) => void;
+  onCrossFilterState?: (state: string) => void;
+}> = ({ driver, onCrossFilterChain, onCrossFilterState }) => {
+  const isDown = driver.direction === "down" || driver.delta < 0;
+  const handleClick = () => {
+    if (driver.dimension === "chain") {
+      onCrossFilterChain?.(driver.key);
+    } else if (driver.dimension === "state") {
+      onCrossFilterState?.(driver.key);
+    } else if (driver.dimension === "sku" && typeof window !== "undefined") {
+      window.location.assign(skuDriverHref(driver.key));
+    }
+  };
+  return (
+    <button
+      type="button"
+      data-testid="what-changed-driver-chip"
+      data-driver-dimension={driver.dimension}
+      data-driver-key={driver.key}
+      onClick={handleClick}
+      title={driverChipTooltip(driver)}
+      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold tab-num cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
+      style={
+        isDown
+          ? {
+              background: "rgba(var(--spark-orange-rgb, 239, 90, 42), 0.10)",
+              color: "var(--spark-orange)",
+              border: "1px solid rgba(var(--spark-orange-rgb, 239, 90, 42), 0.28)",
+            }
+          : {
+              background: "var(--spark-ok-bg)",
+              color: "var(--spark-ok-ink)",
+              border: "1px solid var(--spark-ok-border)",
+            }
+      }
+    >
+      <span>{formatDriverChipLabel(driver)}</span>
+    </button>
+  );
+};
+
+export const ExecutiveInsightsSkeleton: React.FC<{ chromeless?: boolean }> = ({
+  chromeless = false,
+}) => (
+  <div
+    data-testid="executive-insights-skeleton"
+    aria-busy="true"
+    aria-label="Loading program pulse"
+    className={
+      chromeless
+        ? "min-h-[84px] rounded-[12px] p-4 animate-pulse"
+        : "spark-card min-h-[84px] p-5 lg:p-6 animate-pulse"
+    }
+    style={
+      chromeless
+        ? {
+            border: "1px solid var(--spark-hairline, var(--spark-border))",
+            background: "var(--spark-surface-2)",
+          }
+        : { borderRadius: 22 }
+    }
+  >
+    <div
+      className="h-3 w-28 rounded"
+      style={{ background: "rgba(var(--spark-ink-rgb),0.08)" }}
+    />
+    <div
+      className="h-4 w-3/4 max-w-md rounded mt-3"
+      style={{ background: "rgba(var(--spark-ink-rgb),0.06)" }}
+    />
+  </div>
+);
+
+export const WhatChangedDriversCard: React.FC<{
+  whatChanged: WhatChangedPayload | null | undefined;
+  chromeless?: boolean;
+  hideText?: boolean;
+  onCrossFilterChain?: (chain: string) => void;
+  onCrossFilterState?: (state: string) => void;
+}> = ({
+  whatChanged,
+  chromeless = false,
+  hideText = false,
+  onCrossFilterChain,
+  onCrossFilterState,
+}) => {
+  const inRouter = useInRouterContext();
+  const text = whatChanged?.text?.trim() ?? "";
+  const drivers = whatChanged?.drivers ?? [];
+  const convPts = whatChanged?.conversionDeltaPts;
+  const hasConvPts =
+    typeof convPts === "number" &&
+    Number.isFinite(convPts) &&
+    Math.abs(convPts) >= 0.1;
+
+  if ((!text || hideText) && drivers.length === 0) return null;
+
+  const content = (
+    <>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <p
+          className="label-mini m-0"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          What changed
+        </p>
+        {hasConvPts ? (
+          <span
+            className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tab-num"
+            style={
+              convPts < 0
+                ? {
+                    background: "rgba(var(--spark-orange-rgb, 239, 90, 42), 0.10)",
+                    color: "var(--spark-orange)",
+                    border: "1px solid rgba(var(--spark-orange-rgb, 239, 90, 42), 0.28)",
+                  }
+                : {
+                    background: "var(--spark-ok-bg)",
+                    color: "var(--spark-ok-ink)",
+                    border: "1px solid var(--spark-ok-border)",
+                  }
+            }
+          >
+            Conversion {convPts > 0 ? "+" : ""}
+            {convPts.toFixed(1)} pts
+          </span>
+        ) : null}
+      </div>
+      {text && !hideText ? (
+        <p
+          className="text-sm leading-relaxed m-0 mt-1.5 max-w-3xl"
+          style={{ color: "var(--spark-text)" }}
+        >
+          {text}
+        </p>
+      ) : null}
+      {drivers.length > 0 ? (
+        <div
+          className="flex items-center gap-2 flex-wrap mt-2.5 print:hidden"
+          role="group"
+          aria-label="What changed drivers"
+        >
+          {drivers.map((driver) =>
+            inRouter ? (
+              <RouterDriverChipButton
+                key={`${driver.dimension}|${driver.key}|${driver.metric}`}
+                driver={driver}
+                onCrossFilterChain={onCrossFilterChain}
+                onCrossFilterState={onCrossFilterState}
+              />
+            ) : (
+              <StaticDriverChipButton
+                key={`${driver.dimension}|${driver.key}|${driver.metric}`}
+                driver={driver}
+                onCrossFilterChain={onCrossFilterChain}
+                onCrossFilterState={onCrossFilterState}
+              />
+            ),
+          )}
+        </div>
+      ) : null}
+    </>
+  );
+
+  if (chromeless) {
+    return (
+      <div
+        className="mt-4 pt-3.5"
+        style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+        aria-label="What changed"
+      >
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <section
+      className="spark-card p-5 sm:p-6 spark-print-keep"
+      aria-label="What changed"
+      data-testid="what-changed-card"
+    >
+      {content}
+    </section>
+  );
+};
+
+const WhatChangedPulseQuery: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  onData: (value: WhatChangedValue) => void;
+}> = ({ tenantId, startDate, endDate, onData }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const data = useLazyLoadQuery<TenantWhatChangedQueryType>(
+    TenantWhatChangedQuery,
+    { tenantId, startDate, endDate, ...territoryArgs },
+    { fetchPolicy: "store-or-network" },
+  );
+  const value = data.tenantWhatChanged;
+  useEffect(() => {
+    onData(value);
+  }, [value, onData]);
+  return null;
+};
+
+const WhatChangedOnlyCard: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  chromeless?: boolean;
+  onCrossFilterChain?: (chain: string) => void;
+  onCrossFilterState?: (state: string) => void;
+}> = ({
+  tenantId,
+  startDate,
+  endDate,
+  chromeless = false,
+  onCrossFilterChain,
+  onCrossFilterState,
+}) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const data = useLazyLoadQuery<TenantWhatChangedQueryType>(
+    TenantWhatChangedQuery,
+    { tenantId, startDate, endDate, ...territoryArgs },
+    { fetchPolicy: "store-or-network" },
+  );
+  return (
+    <WhatChangedDriversCard
+      whatChanged={data.tenantWhatChanged}
+      chromeless={chromeless}
+      onCrossFilterChain={onCrossFilterChain}
+      onCrossFilterState={onCrossFilterState}
+    />
+  );
+};
 
 /** One query per sibling so the four pulse reads start together. */
 const ConversionPulseQuery: React.FC<{
@@ -214,6 +565,9 @@ const PulseCard: React.FC<{
   compare: CompareValue;
   mixData: MixValue;
   skuState: { topSkus: SkuRow[]; totalSamples: number };
+  whatChanged?: WhatChangedValue;
+  onCrossFilterChain?: (chain: string) => void;
+  onCrossFilterState?: (state: string) => void;
 }> = ({
   startDate,
   endDate,
@@ -226,6 +580,9 @@ const PulseCard: React.FC<{
   compare,
   mixData,
   skuState,
+  whatChanged,
+  onCrossFilterChain,
+  onCrossFilterState,
 }) => {
   const { showAlert } = useAlertStore();
   const [copying, setCopying] = useState(false);
@@ -555,6 +912,14 @@ const PulseCard: React.FC<{
           </div>
         </div>
       )}
+
+      <WhatChangedDriversCard
+        whatChanged={whatChanged}
+        chromeless
+        hideText={chromeless}
+        onCrossFilterChain={onCrossFilterChain}
+        onCrossFilterState={onCrossFilterState}
+      />
     </div>
   );
 };
@@ -569,6 +934,10 @@ type PulseProps = {
   chromeless?: boolean;
   /** False keeps just the one-liner; tiles and Top SKUs stay collapsed. */
   detail?: boolean;
+  /** "what-changed" loads only TenantWhatChangedQuery (used on Reports Hub). */
+  mode?: "full" | "what-changed";
+  onCrossFilterChain?: (chain: string) => void;
+  onCrossFilterState?: (state: string) => void;
 };
 
 function useReported<T>(onSame: (prev: T, next: T) => boolean) {
@@ -594,6 +963,10 @@ function PulseQueries(props: PulseProps) {
   const cadence = useReported<CadenceValue>(sameRef);
   const compare = useReported<CompareValue>(sameRef);
   const mix = useReported<MixValue>(sameRef);
+  const [whatChanged, setWhatChanged] = useState<WhatChangedValue>(null);
+  const onWhatChanged = useCallback((next: WhatChangedValue) => {
+    setWhatChanged((prev) => (prev === next ? prev : next));
+  }, []);
   const [skuState, setSkuState] = useState<{
     topSkus: SkuRow[];
     totalSamples: number;
@@ -615,6 +988,23 @@ function PulseQueries(props: PulseProps) {
     [],
   );
 
+  if (props.mode === "what-changed") {
+    return (
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={<ExecutiveInsightsSkeleton chromeless={props.chromeless} />}>
+          <WhatChangedOnlyCard
+            tenantId={tenantId}
+            startDate={startDate}
+            endDate={endDate}
+            chromeless={props.chromeless}
+            onCrossFilterChain={props.onCrossFilterChain}
+            onCrossFilterState={props.onCrossFilterState}
+          />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <>
       <ErrorBoundary fallback={null}>
@@ -627,7 +1017,17 @@ function PulseQueries(props: PulseProps) {
           />
         </Suspense>
       </ErrorBoundary>
-      <Suspense fallback={null}>
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <WhatChangedPulseQuery
+            tenantId={tenantId}
+            startDate={startDate}
+            endDate={endDate}
+            onData={onWhatChanged}
+          />
+        </Suspense>
+      </ErrorBoundary>
+      <Suspense fallback={<ExecutiveInsightsSkeleton chromeless={props.chromeless} />}>
         <ConversionPulseQuery
           tenantId={tenantId}
           startDate={startDate}
@@ -662,8 +1062,13 @@ function PulseQueries(props: PulseProps) {
             compare={compare.slot.value}
             mixData={mix.slot.value}
             skuState={skuState}
+            whatChanged={whatChanged}
+            onCrossFilterChain={props.onCrossFilterChain}
+            onCrossFilterState={props.onCrossFilterState}
           />
-        ) : null}
+        ) : (
+          <ExecutiveInsightsSkeleton chromeless={props.chromeless} />
+        )}
       </Suspense>
     </>
   );

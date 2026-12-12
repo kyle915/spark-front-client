@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useState, useTransition } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
@@ -15,7 +15,7 @@ import {
   type DemoCostRollupSortKey,
   type DemoCostVisitSortKey,
 } from "./pilotHelpers";
-import { ArrowUpRight, Check, Copy, Download, Plus, Search, Split, Trash2 } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Download, HelpCircle, Plus, Search, Split, Trash2 } from "lucide-react";
 import { PlanGateCallout } from "./PlanGateCallout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -87,6 +87,88 @@ const GROUP_BY_LABELS: Record<string, string> = {
   program: "Program",
   provider: "Provider",
   month: "Month",
+};
+
+const CostMetricExplainer: React.FC<{
+  id: string;
+  term: string;
+  summary: string;
+  formula?: string;
+}> = ({ id, term, summary, formula }) => {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <span ref={wrapRef} className="relative inline-flex items-center">
+      <button
+        type="button"
+        data-testid={`demo-costs-explainer-${id}`}
+        aria-label={`Explain ${term}`}
+        aria-expanded={open}
+        aria-controls={`demo-costs-explainer-popover-${id}`}
+        title={`${term}: ${summary}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        className="inline-flex items-center justify-center rounded-full p-0.5 cursor-pointer bg-transparent border-0 transition-colors hover:text-[var(--spark-text)]"
+        style={META}
+      >
+        <HelpCircle size={14} strokeWidth={1.85} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div
+          id={`demo-costs-explainer-popover-${id}`}
+          data-testid={`demo-costs-explainer-popover-${id}`}
+          role="note"
+          className="absolute left-0 top-full mt-1.5 z-40 w-72 sm:w-80 rounded-xl p-3 text-left text-xs leading-relaxed font-normal normal-case tracking-normal"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0, 0, 0, 0.16))",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          <p
+            className="font-semibold m-0 mb-1"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {term}
+          </p>
+          <p className="m-0">{summary}</p>
+          {formula ? (
+            <p
+              className="mono text-[11px] m-0 mt-1.5 pt-1.5"
+              style={{
+                color: "var(--spark-text-meta)",
+                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              {formula}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </span>
+  );
 };
 
 function downloadDemoCostsCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
@@ -288,7 +370,15 @@ const DemoCostsBody: React.FC<{
       {/* Rollup Table */}
       <section className="spark-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="display text-lg font-bold">Cost Rollups</h2>
+          <div className="inline-flex items-center gap-1.5">
+            <h2 className="display text-lg font-bold">Cost Rollups</h2>
+            <CostMetricExplainer
+              id="supported-vs-known"
+              term="Supported Cost vs. Known + Unknown Cost"
+              summary="Supported Cost counts only visits whose cost lines are backed by invoices, receipts, or contracted rate cards. When any visit is still missing a cost line, Total Brand Cost shows 'Known + Unknown' instead of understating your spend."
+              formula="Total Brand Cost = Known logged lines (+ Unknown when incomplete visits > 0)"
+            />
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {periodControls}
             <div className="pill-group" role="group" aria-label="Group demo costs by">
@@ -411,9 +501,19 @@ const DemoCostsBody: React.FC<{
         ) : (
           <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
             <table className="w-full text-left text-xs">
-              <thead>
+              <thead
+                className="sticky top-0 z-[2]"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  borderBottom: "1px solid var(--spark-border)",
+                }}
+              >
                 <tr style={META}>
-                  <th className="py-2 pr-3" aria-sort={rollupAriaSort("label")}>
+                  <th
+                    className="py-2 pr-3 pl-2 sticky left-0 z-[3]"
+                    style={{ background: "var(--spark-surface-2)" }}
+                    aria-sort={rollupAriaSort("label")}
+                  >
                     <button
                       type="button"
                       onClick={() => toggleRollupSort("label")}
@@ -500,7 +600,10 @@ const DemoCostsBody: React.FC<{
                     key={r.key}
                     style={{ borderTop: "1px solid var(--spark-border)" }}
                   >
-                    <td className="py-2.5 pr-3 font-semibold">
+                    <td
+                      className="py-2.5 pr-3 pl-2 font-semibold sticky left-0 z-[1]"
+                      style={{ background: "var(--spark-surface)" }}
+                    >
                       {groupBy === "store" ? (
                         <button
                           type="button"
@@ -561,7 +664,10 @@ const DemoCostsBody: React.FC<{
                 }}
               >
                 <tr className="font-semibold">
-                  <td className="py-2.5 pr-3">
+                  <td
+                    className="py-2.5 pr-3 pl-2 sticky left-0 z-[3]"
+                    style={{ background: "var(--spark-surface-2)" }}
+                  >
                     Filtered totals ({rollupSummary.rowCount})
                   </td>
                   <td className="py-2.5 pr-3 tab-num">

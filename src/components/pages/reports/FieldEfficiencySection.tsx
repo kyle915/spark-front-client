@@ -1,7 +1,9 @@
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { graphql } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { ArrowDown, ArrowUp, ArrowUpDown, Palette } from "lucide-react";
+import { Link, useInRouterContext } from "react-router";
+import { ArrowDown, ArrowUp, ArrowUpDown, Palette, X } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import {
   territoryFilterArgs,
@@ -16,9 +18,12 @@ import { pickTopStoresForWave } from "@/components/charts/rebookTopStores";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import type { FieldEfficiencySectionQuery as QueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import {
+  SAMPLES_PER_HOUR_CEILING,
+  UNITS_PER_HOUR_CEILING,
   cleanRates,
   efficiencyHeadline,
   formatStoreEfficiencyLabel,
+  publishRate,
   samplesPerHourText,
   unitsPerHourText,
   unitsSoldText,
@@ -92,6 +97,7 @@ const Query = graphql`
         sampled
         sold
         hours
+        samplesPerHour
         unitsPerHour
         conversionPct
         avgUnitsPerVisit
@@ -501,70 +507,126 @@ export const EfficiencyTable: React.FC<{
 
 const HEATMAP_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 const HEATMAP_PARTS = ["Morning", "Midday", "Afternoon", "Evening"] as const;
-type HeatmapMetric = "conversionPct" | "avgUnitsPerVisit" | "unitsPerHour";
+const FULL_WEEKDAY_NAMES: Record<string, string> = {
+  Mon: "Monday",
+  Tue: "Tuesday",
+  Wed: "Wednesday",
+  Thu: "Thursday",
+  Fri: "Friday",
+  Sat: "Saturday",
+  Sun: "Sunday",
+};
+type HeatmapMetric =
+  | "conversionPct"
+  | "avgUnitsPerVisit"
+  | "samplesPerHour"
+  | "unitsPerHour";
 
-const DayTimeHeatmap: React.FC<{
-  cells: ReadonlyArray<{
-    readonly weekday: string;
-    readonly daypart: string;
-    readonly recaps: number;
-    readonly sampled: number;
-    readonly sold: number;
-    readonly hours: number;
-    readonly unitsPerHour: number | null | undefined;
-    readonly conversionPct: number | null | undefined;
-    readonly avgUnitsPerVisit: number | null | undefined;
-    readonly avgConsumersPerVisit: number | null | undefined;
-  }>;
+export type HeatmapCellData = {
+  readonly weekday: string;
+  readonly daypart: string;
+  readonly recaps: number;
+  readonly sampled: number;
+  readonly sold: number;
+  readonly hours: number;
+  readonly samplesPerHour?: number | null | undefined;
+  readonly unitsPerHour: number | null | undefined;
+  readonly conversionPct: number | null | undefined;
+  readonly avgUnitsPerVisit: number | null | undefined;
+  readonly avgConsumersPerVisit: number | null | undefined;
+};
+
+export const DayTimeHeatmap: React.FC<{
+  cells: ReadonlyArray<HeatmapCellData>;
   retailers: readonly string[];
   selectedRetailer: string;
   onSelectRetailer: (v: string) => void;
   periodLabel?: string;
 }> = ({ cells, retailers, selectedRetailer, onSelectRetailer, periodLabel }) => {
   const [metric, setMetric] = useState<HeatmapMetric>("conversionPct");
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const inRouter = useInRouterContext();
 
   const cellMap = useMemo(() => {
-    const m = new Map<string, (typeof cells)[number]>();
+    const m = new Map<string, HeatmapCellData>();
     for (const c of cells) {
       m.set(`${c.weekday}|${c.daypart}`, c);
     }
     return m;
   }, [cells]);
 
+  const metricValueOf = (cell: HeatmapCellData | undefined, m: HeatmapMetric): number | null => {
+    if (!cell) return null;
+    if (m === "samplesPerHour") {
+      return publishRate(cell.samplesPerHour, SAMPLES_PER_HOUR_CEILING);
+    }
+    if (m === "unitsPerHour") {
+      return publishRate(cell.unitsPerHour, UNITS_PER_HOUR_CEILING);
+    }
+    const v = cell[m];
+    return typeof v === "number" && Number.isFinite(v) ? v : null;
+  };
+
   const maxVal = useMemo(() => {
     let best = 0;
     for (const c of cells) {
-      const v = c[metric];
-      if (typeof v === "number" && Number.isFinite(v) && v > best) best = v;
+      const v = metricValueOf(c, metric);
+      if (v != null && v > best) best = v;
     }
     return best;
   }, [cells, metric]);
 
   const bestSlot = useMemo(() => {
-    let winner: (typeof cells)[number] | null = null;
+    let winner: HeatmapCellData | null = null;
+    let winnerVal = -1;
     for (const c of cells) {
       if (c.recaps <= 0) continue;
-      const v = c[metric];
-      if (typeof v !== "number" || !Number.isFinite(v)) continue;
-      if (!winner || (winner[metric] ?? -1) < v) winner = c;
+      const v = metricValueOf(c, metric);
+      if (v == null) continue;
+      if (!winner || winnerVal < v) {
+        winner = c;
+        winnerVal = v;
+      }
     }
     return winner;
   }, [cells, metric]);
 
+  const selectedCell = selectedKey ? (cellMap.get(selectedKey) ?? null) : null;
+  useDismissableLayer(Boolean(selectedCell), () => setSelectedKey(null), sectionRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
+
   const activeCells = cells.filter((c) => c.recaps > 0);
   if (activeCells.length === 0) return null;
 
+  const bestVal = metricValueOf(bestSlot ?? undefined, metric);
   const bestSlotLabel =
-    bestSlot && bestSlot[metric] != null
+    bestSlot && bestVal != null
       ? `Peak: ${bestSlot.weekday} ${bestSlot.daypart} (${
-          metric === "conversionPct"
-            ? `${bestSlot[metric]!.toFixed(1)}%`
-            : `${bestSlot[metric]!.toFixed(1)}`
+          metric === "conversionPct" ? `${bestVal.toFixed(1)}%` : bestVal.toFixed(1)
         })`
       : null;
 
+  const selectedFullDay = selectedCell
+    ? (FULL_WEEKDAY_NAMES[selectedCell.weekday] ?? selectedCell.weekday)
+    : "";
+  const selectedSph = selectedCell
+    ? publishRate(selectedCell.samplesPerHour, SAMPLES_PER_HOUR_CEILING)
+    : null;
+  const selectedUph = selectedCell
+    ? publishRate(selectedCell.unitsPerHour, UNITS_PER_HOUR_CEILING)
+    : null;
+  const scheduleHref = selectedCell
+    ? `/requests/create?day=${encodeURIComponent(selectedFullDay)}&daypart=${encodeURIComponent(selectedCell.daypart)}`
+    : "/requests/create";
+
   return (
-    <section className="spark-card p-5 overflow-hidden mb-4" aria-label="Day and time conversion heatmap">
+    <section
+      ref={sectionRef}
+      className="spark-card p-5 overflow-hidden mb-4"
+      aria-label="Day and time conversion heatmap"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -583,7 +645,7 @@ const DayTimeHeatmap: React.FC<{
             ) : null}
           </div>
           <p className="text-xs mt-0.5 m-0" style={meta}>
-            Find the highest-converting weekday and shift-start windows across your approved demos.
+            Click any active window to inspect hourly rates and schedule more demos.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -639,6 +701,7 @@ const DayTimeHeatmap: React.FC<{
               [
                 ["conversionPct", "Conv %"],
                 ["avgUnitsPerVisit", "Units/demo"],
+                ["samplesPerHour", "Samples/hr"],
                 ["unitsPerHour", "Sold/hr"],
               ] as const
             ).map(([key, label]) => (
@@ -679,9 +742,11 @@ const DayTimeHeatmap: React.FC<{
                   {part}
                 </th>
                 {HEATMAP_DAYS.map((day) => {
-                  const cell = cellMap.get(`${day}|${part}`);
-                  const raw = cell ? cell[metric] : null;
+                  const cellKey = `${day}|${part}`;
+                  const cell = cellMap.get(cellKey);
+                  const raw = metricValueOf(cell, metric);
                   const hasData = Boolean(cell && cell.recaps > 0);
+                  const isSelected = selectedKey === cellKey;
                   const ratio =
                     typeof raw === "number" && maxVal > 0 ? Math.min(1, raw / maxVal) : 0;
                   const alpha = hasData && typeof raw === "number" && raw > 0 ? 0.1 + ratio * 0.48 : 0;
@@ -691,30 +756,53 @@ const DayTimeHeatmap: React.FC<{
                       : metric === "conversionPct"
                         ? `${raw.toFixed(1)}%`
                         : raw.toFixed(1);
+                  const cellSph = cell
+                    ? publishRate(cell.samplesPerHour, SAMPLES_PER_HOUR_CEILING)
+                    : null;
                   return (
-                    <td
-                      key={`${day}-${part}`}
-                      className="text-center rounded-lg px-2 py-2 tab-num transition"
-                      style={{
-                        background:
-                          alpha > 0
-                            ? `rgba(var(--spark-ok-rgb), ${alpha.toFixed(2)})`
-                            : "var(--spark-surface-2)",
-                        border: "1px solid var(--spark-hairline, var(--spark-border))",
-                        color: hasData ? "var(--spark-text)" : "var(--spark-text-meta)",
-                      }}
-                      title={
-                        hasData && cell
-                          ? `${day} ${part}: ${cell.recaps} demos · ${cell.sampled} sampled · ${cell.sold} sold${cell.conversionPct != null ? ` · ${cell.conversionPct}% conv` : ""}`
-                          : `${day} ${part}: no demos`
-                      }
-                    >
-                      <div className="font-semibold text-[12px] leading-tight">{display}</div>
+                    <td key={`${day}-${part}`} className="p-0 align-stretch">
                       {hasData && cell ? (
-                        <div className="text-[10px] mt-0.5 opacity-75">
-                          {cell.recaps} {cell.recaps === 1 ? "demo" : "demos"}
+                        <button
+                          type="button"
+                          data-testid="heatmap-cell-btn"
+                          data-weekday={day}
+                          data-daypart={part}
+                          aria-expanded={isSelected}
+                          aria-controls={isSelected ? "heatmap-cell-popover" : undefined}
+                          onClick={() =>
+                            setSelectedKey((prev) => (prev === cellKey ? null : cellKey))
+                          }
+                          className="w-full h-full text-center rounded-lg px-2 py-2 tab-num transition cursor-pointer hover:opacity-90 active:scale-[0.98]"
+                          style={{
+                            background:
+                              alpha > 0
+                                ? `rgba(var(--spark-ok-rgb), ${alpha.toFixed(2)})`
+                                : "var(--spark-surface-2)",
+                            border: isSelected
+                              ? "1.5px solid var(--spark-text)"
+                              : "1px solid var(--spark-hairline, var(--spark-border))",
+                            color: "var(--spark-text)",
+                          }}
+                          title={`${day} ${part}: ${cell.recaps} demos · ${cell.sampled} sampled · ${cell.sold} sold${cell.conversionPct != null ? ` · ${cell.conversionPct}% conv` : ""}${cellSph != null ? ` · ${cellSph.toFixed(1)} samples/hr` : ""}`}
+                        >
+                          <div className="font-semibold text-[12px] leading-tight">{display}</div>
+                          <div className="text-[10px] mt-0.5 opacity-75">
+                            {cell.recaps} {cell.recaps === 1 ? "demo" : "demos"}
+                          </div>
+                        </button>
+                      ) : (
+                        <div
+                          className="w-full h-full text-center rounded-lg px-2 py-2 tab-num"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            border: "1px solid var(--spark-hairline, var(--spark-border))",
+                            color: "var(--spark-text-meta)",
+                          }}
+                          title={`${day} ${part}: no demos`}
+                        >
+                          <div className="font-semibold text-[12px] leading-tight">—</div>
                         </div>
-                      ) : null}
+                      )}
                     </td>
                   );
                 })}
@@ -723,6 +811,114 @@ const DayTimeHeatmap: React.FC<{
           </tbody>
         </table>
       </div>
+
+      {selectedCell ? (
+        <div
+          id="heatmap-cell-popover"
+          role="dialog"
+          aria-label={`${selectedFullDay} ${selectedCell.daypart} performance details`}
+          data-testid="heatmap-cell-popover"
+          className="mt-3 rounded-[12px] p-4 space-y-3"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+            boxShadow: "var(--spark-elev-1)",
+          }}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h5
+                className="display text-sm font-semibold m-0"
+                style={{ color: "var(--spark-text)", letterSpacing: "-0.01em" }}
+              >
+                {selectedFullDay} · {selectedCell.daypart}
+              </h5>
+              <p className="text-xs m-0 mt-0.5 tab-num" style={meta}>
+                {selectedCell.recaps.toLocaleString("en-US")}{" "}
+                {selectedCell.recaps === 1 ? "event" : "events"}
+                {selectedCell.hours > 0
+                  ? ` · ${selectedCell.hours.toFixed(1)} clocked hrs`
+                  : ""}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedKey(null)}
+              aria-label="Close slot details"
+              className="inline-flex items-center justify-center w-6 h-6 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface)]"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <X size={13} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+
+          <dl className="m-0 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 tab-num">
+            <div>
+              <dt className="text-[11px] font-medium" style={meta}>Sampled</dt>
+              <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
+                {selectedCell.sampled.toLocaleString("en-US")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-medium" style={meta}>Units sold</dt>
+              <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
+                {selectedCell.sold.toLocaleString("en-US")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-medium" style={meta}>Conversion %</dt>
+              <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
+                {selectedCell.conversionPct != null
+                  ? `${selectedCell.conversionPct.toFixed(1)}%`
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-medium" style={meta}>Samples / hr</dt>
+              <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
+                {selectedSph != null ? selectedSph.toFixed(1) : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-medium" style={meta}>Units / hr</dt>
+              <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
+                {selectedUph != null ? selectedUph.toFixed(1) : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-medium" style={meta}>Events</dt>
+              <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
+                {selectedCell.recaps.toLocaleString("en-US")}
+              </dd>
+            </div>
+          </dl>
+
+          <div
+            className="pt-2.5 flex items-center justify-between gap-2 flex-wrap print:hidden"
+            style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+          >
+            {inRouter ? (
+              <Link
+                to={scheduleHref}
+                data-testid="heatmap-schedule-cta"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold no-underline hover:underline"
+                style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
+              >
+                Schedule more {selectedFullDay} {selectedCell.daypart} demos →
+              </Link>
+            ) : (
+              <a
+                href={scheduleHref}
+                data-testid="heatmap-schedule-cta"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold no-underline hover:underline"
+                style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
+              >
+                Schedule more {selectedFullDay} {selectedCell.daypart} demos →
+              </a>
+            )}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 };

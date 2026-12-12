@@ -19,8 +19,18 @@ import { graphql } from "react-relay";
  * carries a stable `metric` slug plus a human `label` for the row heading.
  */
 export const TenantGoalsQuery = graphql`
-  query TenantGoalsQuery($tenantId: ID!, $year: Int) {
-    tenantGoals(tenantId: $tenantId, year: $year) {
+  query TenantGoalsQuery(
+    $tenantId: ID!
+    $year: Int
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantGoals(
+      tenantId: $tenantId
+      year: $year
+      states: $states
+      chains: $chains
+    ) {
       year
       items {
         metric
@@ -29,6 +39,16 @@ export const TenantGoalsQuery = graphql`
         current
         pacePct
         last7
+        expectedPacePct
+        paceGapPts
+        paceStatus
+        projectedYearEnd
+        projectedHitDate
+        remainingNeeded
+        requiredMonthlyRate
+        avgPerDemo
+        estimatedDemosNeeded
+        scheduledDemosRemaining
       }
     }
   }

@@ -1,7 +1,7 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { ArrowUpDown, Check, Copy, Download, Presentation, Search, X } from "lucide-react";
+import { ArrowUpDown, Check, Copy, Download, HelpCircle, Presentation, Search, X } from "lucide-react";
 import {
   computePosHaloMultiple,
   computePosLiftPct,
@@ -19,7 +19,13 @@ import SparkHubTabs from "@/shared/SparkHubTabs";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import ChartBlock from "@/components/charts/ChartBlock";
-import { barSeries, chartOptions, peakIndex, valueLabels } from "@/lib/sparkChart";
+import {
+  barSeries,
+  chartOptions,
+  horizontalReferenceLinePlugin,
+  peakIndex,
+  valueLabels,
+} from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
 import {
   REPORTS_HUB_TABS,
@@ -83,6 +89,91 @@ const OK_BANNER_STYLE = {
 const haloValueLabels = valueLabels("all");
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 
+const PosMetricExplainer: React.FC<{
+  id: string;
+  term: string;
+  summary: string;
+  formula?: string;
+  align?: "left" | "right";
+}> = ({ id, term, summary, formula, align = "left" }) => {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <span ref={wrapRef} className="relative inline-flex items-center">
+      <button
+        type="button"
+        data-testid={`pos-explainer-${id}`}
+        aria-label={`Explain ${term}`}
+        aria-expanded={open}
+        aria-controls={`pos-explainer-popover-${id}`}
+        title={`${term}: ${summary}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        className="inline-flex items-center justify-center rounded-full p-0.5 cursor-pointer bg-transparent border-0 transition-colors hover:text-[var(--spark-text)]"
+        style={META}
+      >
+        <HelpCircle size={13} strokeWidth={1.85} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div
+          id={`pos-explainer-popover-${id}`}
+          data-testid={`pos-explainer-popover-${id}`}
+          role="note"
+          className={`absolute top-full mt-1.5 z-40 w-64 sm:w-72 rounded-xl p-3 text-left text-xs leading-relaxed font-normal normal-case tracking-normal ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0, 0, 0, 0.16))",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          <p
+            className="font-semibold m-0 mb-1"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {term}
+          </p>
+          <p className="m-0">{summary}</p>
+          {formula ? (
+            <p
+              className="mono text-[11px] m-0 mt-1.5 pt-1.5"
+              style={{
+                color: "var(--spark-text-meta)",
+                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              {formula}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </span>
+  );
+};
+
 function downloadPosCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
   const esc = (v: string | number | null | undefined) => {
     const s = v == null ? "" : String(v);
@@ -118,7 +209,7 @@ const PosBody: React.FC<{
   fetchKey,
   bump,
 }) => {
-  useAppearance();
+  const appearance = useAppearance();
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const showAlert = useAlertStore((s) => s.showAlert);
   const [briefCopied, setBriefCopied] = useState(false);
@@ -327,6 +418,23 @@ const PosBody: React.FC<{
     }
   };
 
+  const haloBaseline = pos?.halo?.baselineAvgUnits ?? null;
+  const haloBaselinePlugin = useMemo(() => {
+    void appearance;
+    if (
+      typeof haloBaseline !== "number" ||
+      !Number.isFinite(haloBaseline) ||
+      haloBaseline <= 0
+    ) {
+      return null;
+    }
+    return horizontalReferenceLinePlugin({
+      value: haloBaseline,
+      label: `Baseline ${haloBaseline} u/wk`,
+      axis: "y",
+    });
+  }, [haloBaseline, appearance]);
+
   if (!ws || !pos) {
     return (
       <p className="text-sm" style={META}>
@@ -476,14 +584,25 @@ const PosBody: React.FC<{
             >
               {pos.repObservedUnits} vs {pos.registerUnits ?? "—"}
             </p>
-            <p className="text-[11px] mt-1 tab-num" style={META}>
-              Crew bought: -{pos.crewPurchasedUnits} units
+            <p className="text-[11px] mt-1 tab-num inline-flex items-center gap-1" style={META}>
+              <span>Crew bought: -{pos.crewPurchasedUnits} units</span>
+              <PosMetricExplainer
+                id="crew-bought"
+                term="Crew bought"
+                summary="Units bought at the register by the demo crew to stock the sampling table. Subtracted from Adjusted POS so sample-stock purchases never inflate consumer sales."
+              />
             </p>
           </div>
 
           <div className="spark-card p-4">
-            <p className="text-xs font-medium" style={META}>
-              Adjusted POS Units
+            <p className="text-xs font-medium inline-flex items-center gap-1" style={META}>
+              <span>Adjusted POS Units</span>
+              <PosMetricExplainer
+                id="adjusted-pos"
+                term="Adjusted POS"
+                summary="Total retailer register units minus any linked crew-bought sampling units, keeping raw POS totals intact for audit."
+                formula="Adjusted POS = Raw register POS − Crew bought"
+              />
             </p>
             <p
               className="display text-xl font-bold tab-num mt-1"
@@ -497,8 +616,14 @@ const PosBody: React.FC<{
           </div>
 
           <div className="spark-card p-4">
-            <p className="text-xs font-medium" style={META}>
-              Incremental Lift
+            <p className="text-xs font-medium inline-flex items-center gap-1" style={META}>
+              <span>Incremental Lift</span>
+              <PosMetricExplainer
+                id="withheld"
+                term="Withheld lift & ROI"
+                summary="Incremental lift and ROI stay Withheld until pre-demo baseline weeks and complete shift cost coverage exist—Spark never invents estimates."
+                align="right"
+              />
             </p>
             <p
               className="display text-xl font-bold tab-num mt-1"
@@ -515,8 +640,14 @@ const PosBody: React.FC<{
           </div>
 
           <div className="spark-card p-4">
-            <p className="text-xs font-medium" style={META}>
-              Contribution & ROI
+            <p className="text-xs font-medium inline-flex items-center gap-1" style={META}>
+              <span>Contribution & ROI</span>
+              <PosMetricExplainer
+                id="roi-withheld"
+                term="Why ROI may show Withheld"
+                summary="ROI requires both verified incremental lift over a clean pre-demo baseline and a configured contribution margin per unit."
+                align="right"
+              />
             </p>
             <p
               className="display text-xl font-bold tab-num mt-1"
@@ -538,8 +669,14 @@ const PosBody: React.FC<{
         <section className="spark-card p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="display text-base font-bold">
-                2–4 Week POS Halo &amp; Lift Trajectory
+              <h2 className="display text-base font-bold inline-flex items-center gap-1.5">
+                <span>2–4 Week POS Halo &amp; Lift Trajectory</span>
+                <PosMetricExplainer
+                  id="halo-multiple"
+                  term="Halo Multiple (POS ÷ Rep)"
+                  summary="Measures store-wide lift beyond shoppers sampled directly at the demo table—comparing total weekly Adjusted POS units against rep-observed units sold during the shift."
+                  formula="Halo Multiple = Adjusted POS ÷ Rep-observed units"
+                />
               </h2>
               <p className="text-xs mt-0.5 tab-num" style={META}>
                 {pos.halo.note || `Averaged across ${pos.halo.matchedStores} matched demo stores`}
@@ -593,7 +730,10 @@ const PosBody: React.FC<{
                   ],
                 }}
                 options={chartOptions<"bar">()}
-                plugins={[haloValueLabels]}
+                plugins={[
+                  haloValueLabels,
+                  ...(haloBaselinePlugin ? [haloBaselinePlugin] : []),
+                ]}
               />
             </Suspense>
           </ChartBlock>
@@ -1377,12 +1517,20 @@ const PosBody: React.FC<{
       {pos.storeWeeks.length > 0 && (
         <section className="spark-card p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="display text-lg font-bold tab-num">
-              Store-Week POS vs Rep-Observed Velocity ({filteredSortedStoreWeeks.length}
-              {filteredSortedStoreWeeks.length !== pos.storeWeeks.length
-                ? ` of ${pos.storeWeeks.length}`
-                : ""}
-              )
+            <h2 className="display text-lg font-bold tab-num inline-flex items-center gap-1.5">
+              <span>
+                Store-Week POS vs Rep-Observed Velocity ({filteredSortedStoreWeeks.length}
+                {filteredSortedStoreWeeks.length !== pos.storeWeeks.length
+                  ? ` of ${pos.storeWeeks.length}`
+                  : ""}
+                )
+              </span>
+              <PosMetricExplainer
+                id="store-week-halo"
+                term="POS ÷ Rep (Halo Multiple)"
+                summary="Shows how many total adjusted register units sold across the week for every 1 unit observed at the demo table (e.g. 2.5× indicates strong aisle carry-through)."
+                formula="POS ÷ Rep = Adjusted POS ÷ Rep Observed"
+              />
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <div

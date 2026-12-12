@@ -10,11 +10,37 @@ import {
 } from "@/store/territoryStore";
 
 /**
+ * Builds the approved recaps link filtered to a 2-letter US state code.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildStateRecapsHref(stateCode: string): string {
+  return `/recaps/list?state=${encodeURIComponent(stateCode.toUpperCase())}&status=approved`;
+}
+
+/**
+ * Handles selecting a state on <TenantGeoHeatmap>: delegates to `onStateSelect`
+ * when provided (staying on the current page), and only auto-navigates to the
+ * tracker when `onStateSelect` is omitted.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function resolveTenantGeoStateSelect(opts: {
+  code: string;
+  onStateSelect?: (stateCode: string) => void;
+  navigate: (to: string) => void;
+}): void {
+  if (opts.onStateSelect) {
+    opts.onStateSelect(opts.code);
+    return;
+  }
+  // Tracker market filter takes a 2-letter state code.
+  opts.navigate(`/requests/list?market=${encodeURIComponent(opts.code)}`);
+}
+
+/**
  * Geographic performance for one client (tenant): loads
  * `tenantMarketPerformance` for the page's date range (all-time when none)
  * and hands the per-state rows to <GeoHeatmapView>, which draws the map,
- * the ranked list and the tooltip. Clicking a state opens the tracker
- * filtered to it.
+ * the ranked list, tap-to-inspect summary strip, and tooltip.
  *
  * Mounted on the dashboard, Reports and the client detail page inside a
  * <Suspense>, scoped to the active tenant and territory scope.
@@ -26,7 +52,9 @@ const TenantGeoHeatmap: React.FC<{
   states?: string[];
   chains?: string[];
   rangeLabel?: string;
+  selectedState?: string | null;
   onStateSelect?: (stateCode: string) => void;
+  onClearState?: () => void;
 }> = ({
   tenantId,
   startDate = null,
@@ -34,7 +62,9 @@ const TenantGeoHeatmap: React.FC<{
   states,
   chains,
   rangeLabel,
+  selectedState,
   onStateSelect,
+  onClearState,
 }) => {
   const navigate = useNavigate();
   const scope = useActiveTerritoryScope();
@@ -60,11 +90,12 @@ const TenantGeoHeatmap: React.FC<{
     <GeoHeatmapView
       rows={data?.tenantMarketPerformance ?? []}
       rangeLabel={rangeLabel}
-      onSelectState={(code) => {
-        onStateSelect?.(code);
-        // Tracker market filter takes a 2-letter state code.
-        navigate(`/requests/list?market=${encodeURIComponent(code)}`);
-      }}
+      selectedState={selectedState}
+      onClearState={onClearState}
+      recapsHrefForState={buildStateRecapsHref}
+      onSelectState={(code) =>
+        resolveTenantGeoStateSelect({ code, onStateSelect, navigate })
+      }
     />
   );
 };

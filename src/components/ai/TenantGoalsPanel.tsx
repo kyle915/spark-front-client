@@ -6,6 +6,15 @@ import { SetTenantGoalsMutation } from "@/api/mutations/SetTenantGoalsMutation";
 import type { SetTenantGoalsMutation as SetTenantGoalsMutationType } from "@api/mutations/__generated__/SetTenantGoalsMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
 import SparkOverlay from "@/shared/SparkOverlay";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
+import {
+  formatGoalForecastSummary,
+  resolveGoalPaceStatusMeta,
+  type GoalForecastFields,
+} from "@/components/insights/PaceToGoalHero";
 
 /**
  * Goals & pace-to-target panel for the dashboards.
@@ -70,63 +79,106 @@ const METRIC_FALLBACK_LABEL: Record<GoalMetric, string> = {
   total_engagements: "Total engagements",
 };
 
-type GoalItem = {
+export type GoalItem = {
   metric: string;
   label: string;
   target: number;
   current: number;
   pacePct: number;
-};
+} & GoalForecastFields;
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("en-US");
 
 // Round + clamp pace for the bar fill (a metric ahead of plan reports >100 but
 // the bar caps at 100%). The numeric % we show is the un-clamped rounded value.
 const clampPct = (pct: number) => Math.max(0, Math.min(100, Math.round(pct)));
 
-type Tone = {
-  color: string;
-  track: string;
-};
-
-// Pace → bar treatment. On / ahead of pace is lime; behind is amber; no target
-// is a muted track with no fill (the row shows "Set a target" instead of a %).
-const toneFor = (target: number, pacePct: number): Tone => {
-  if (target <= 0) {
-    return { color: "var(--spark-text-meta)", track: "rgba(var(--spark-ink-rgb),0.06)" };
-  }
-  if (pacePct >= 100) {
-    return { color: "var(--spark-lime)", track: "rgba(var(--spark-accent-rgb),0.10)" };
-  }
-  return { color: "var(--spark-gold, #f0b429)", track: "rgba(240,180,41,0.10)" };
-};
-
 /* ───────────────────────── pace-to-target row ───────────────────────── */
 
-const PaceRow: React.FC<{ item: GoalItem }> = ({ item }) => {
+export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
+  item,
+  year,
+}) => {
   const hasTarget = item.target > 0;
-  const tone = toneFor(item.target, item.pacePct);
   const fillPct = clampPct(item.pacePct);
   const shownPct = Math.max(0, Math.round(item.pacePct));
+  const expectedPct =
+    typeof item.expectedPacePct === "number" &&
+    Number.isFinite(item.expectedPacePct)
+      ? clampPct(item.expectedPacePct)
+      : null;
+
+  const statusMeta = resolveGoalPaceStatusMeta(item.paceStatus, {
+    met: hasTarget && item.current >= item.target,
+    ahead: hasTarget && (expectedPct != null ? item.pacePct >= expectedPct : item.pacePct >= 100),
+  });
+  const barColor = hasTarget ? statusMeta.barColor : "var(--spark-text-meta)";
+
+  const forecastSummary = hasTarget
+    ? formatGoalForecastSummary({
+        year,
+        target: item.target,
+        current: item.current,
+        pacePct: item.pacePct,
+        expectedPacePct: item.expectedPacePct,
+        paceGapPts: item.paceGapPts,
+        paceStatus: item.paceStatus,
+        projectedYearEnd: item.projectedYearEnd,
+        projectedHitDate: item.projectedHitDate,
+        remainingNeeded: item.remainingNeeded,
+        requiredMonthlyRate: item.requiredMonthlyRate,
+        avgPerDemo: item.avgPerDemo,
+        estimatedDemosNeeded: item.estimatedDemosNeeded,
+        scheduledDemosRemaining: item.scheduledDemosRemaining,
+      })
+    : null;
+
+  const hasProjectedPill =
+    hasTarget &&
+    typeof item.projectedYearEnd === "number" &&
+    Number.isFinite(item.projectedYearEnd) &&
+    item.projectedYearEnd > 0;
+  const remaining =
+    typeof item.remainingNeeded === "number" &&
+    Number.isFinite(item.remainingNeeded)
+      ? Math.max(0, Math.round(item.remainingNeeded))
+      : Math.max(0, item.target - item.current);
+  const hasMonthlyNeedPill =
+    hasTarget &&
+    remaining > 0 &&
+    typeof item.requiredMonthlyRate === "number" &&
+    Number.isFinite(item.requiredMonthlyRate) &&
+    item.requiredMonthlyRate > 0;
 
   return (
     <div
-      className="rounded-2xl px-4 py-4"
+      className="rounded-xl px-4 py-4 space-y-2.5"
       style={{
         background: "rgba(var(--spark-ink-rgb),0.02)",
-        border: "1px solid var(--spark-border)",
+        border: "1px solid var(--spark-hairline, var(--spark-border))",
       }}
     >
-      <div className="flex items-baseline justify-between gap-3 mb-2.5">
-        <p
-          className="font-bold text-sm"
-          style={{ color: "var(--spark-text)", letterSpacing: "-0.01em" }}
-        >
-          {item.label}
-        </p>
+      <div className="flex items-center justify-between gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+          <p
+            className="font-semibold text-sm m-0"
+            style={{ color: "var(--spark-text)", letterSpacing: "-0.01em" }}
+          >
+            {item.label}
+          </p>
+          {hasTarget ? (
+            <span
+              data-testid="goal-pace-status-badge"
+              className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tab-num"
+              style={statusMeta.badgeStyle}
+            >
+              {statusMeta.label}
+            </span>
+          ) : null}
+        </div>
         {hasTarget ? (
           <p
-            className="mono tab-num text-[12px] shrink-0"
+            className="mono tab-num text-[12px] shrink-0 m-0"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             <span style={{ color: "var(--spark-text)", fontWeight: 700 }}>
@@ -136,7 +188,7 @@ const PaceRow: React.FC<{ item: GoalItem }> = ({ item }) => {
           </p>
         ) : (
           <p
-            className="mono text-[11px] shrink-0"
+            className="mono text-[11px] shrink-0 m-0"
             style={{ letterSpacing: "0.06em", color: "var(--spark-text-meta)" }}
           >
             Set a target
@@ -145,32 +197,114 @@ const PaceRow: React.FC<{ item: GoalItem }> = ({ item }) => {
       </div>
 
       <div className="flex items-center gap-3">
-        <div
-          className="flex-1 h-2 rounded-full overflow-hidden"
-          style={{ background: tone.track }}
-        >
+        <div className="relative flex-1 py-1">
           <div
-            className="h-full rounded-full"
-            style={{
-              width: `${fillPct}%`,
-              background: tone.color,
-              boxShadow:
-                hasTarget && item.pacePct >= 100
-                  ? "0 0 10px rgba(var(--spark-accent-rgb),0.45)"
-                  : "none",
-              transition: "width 240ms ease",
-            }}
-          />
+            className="relative h-2.5 w-full rounded-full overflow-hidden"
+            style={{ background: "rgba(var(--spark-ink-rgb),0.08)" }}
+            role="progressbar"
+            aria-label={`${item.label} progress toward ${year} target`}
+            aria-valuenow={shownPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            {hasTarget && expectedPct != null && expectedPct > 0 ? (
+              <div
+                aria-hidden="true"
+                className="absolute inset-y-0 left-0"
+                style={{
+                  width: `${expectedPct}%`,
+                  background: "rgba(var(--spark-ink-rgb),0.05)",
+                }}
+              />
+            ) : null}
+            <div
+              className="relative z-[1] h-full rounded-full"
+              style={{
+                width: `${hasTarget ? fillPct : 0}%`,
+                background: barColor,
+                transition: "width 240ms ease",
+              }}
+            />
+          </div>
+          {hasTarget && expectedPct != null && expectedPct > 0 ? (
+            <div
+              data-testid="goal-expected-pace-marker"
+              aria-hidden="true"
+              title={`Expected calendar pace: ${expectedPct}%`}
+              className="pointer-events-none absolute top-0 bottom-0 z-[2] w-[2px] rounded-full"
+              style={{
+                left: `${expectedPct}%`,
+                background: "var(--spark-text)",
+                boxShadow: "0 0 0 1.5px var(--spark-surface)",
+              }}
+            />
+          ) : null}
         </div>
         {hasTarget && (
           <span
-            className="mono tab-num text-[11px] shrink-0"
-            style={{ letterSpacing: "0.04em", color: tone.color, minWidth: 38, textAlign: "right" }}
+            className="mono tab-num text-[11px] font-semibold shrink-0"
+            style={{
+              letterSpacing: "0.04em",
+              color: barColor,
+              minWidth: 38,
+              textAlign: "right",
+            }}
           >
             {shownPct}%
           </span>
         )}
       </div>
+
+      {hasTarget && (forecastSummary || hasProjectedPill || hasMonthlyNeedPill) ? (
+        <div
+          className="pt-2 space-y-2"
+          style={{
+            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          {forecastSummary ? (
+            <p
+              data-testid="goal-forecast-summary"
+              className="text-xs tab-num m-0 leading-snug"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              {forecastSummary}
+            </p>
+          ) : null}
+          {hasProjectedPill || hasMonthlyNeedPill ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {hasProjectedPill ? (
+                <span
+                  data-testid="goal-projected-pill"
+                  className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tab-num"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                    color: "var(--spark-text-secondary)",
+                  }}
+                >
+                  Projected: {fmt(Math.round(item.projectedYearEnd!))}
+                </span>
+              ) : null}
+              {hasMonthlyNeedPill ? (
+                <span
+                  data-testid="goal-monthly-rate-pill"
+                  className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tab-num"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                    color: "var(--spark-text-secondary)",
+                  }}
+                >
+                  Need: {fmt(Math.round(item.requiredMonthlyRate!))}/mo
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -365,13 +499,15 @@ const EditGoalsModal: React.FC<{
 const TenantGoalsPanel: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   // Bumped after a successful save to force useLazyLoadQuery to refetch the
   // goals (same fetchKey refresh pattern the rest of the app uses).
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const [fetchKey, setFetchKey] = useState(0);
   const [editing, setEditing] = useState(false);
 
   const data = useLazyLoadQuery<TenantGoalsQueryType>(
     TenantGoalsQuery,
     // year: null → current year (backend default).
-    { tenantId, year: null },
+    { tenantId, year: null, ...territoryArgs },
     {
       fetchPolicy: fetchKey > 0 ? "network-only" : "store-or-network",
       fetchKey,
@@ -494,7 +630,7 @@ const TenantGoalsPanel: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {rows.map((item) => (
-          <PaceRow key={item.metric} item={item} />
+          <PaceRow key={item.metric} item={item} year={year} />
         ))}
       </div>
 

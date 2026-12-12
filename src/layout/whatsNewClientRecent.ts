@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s44",
+    date: "December 11, 2026",
+    title: "Richer Interactive Charts, Click-to-Drill-Down Maps & Heatmaps, Goal Pace Forecasts, Faster Dashboards & Upgraded Portfolio View",
+    items: [
+      "Hovering the weekly performance chart now reads out both primary and comparison metrics together (and docks cleanly above the chart on mobile), sparse-week programs show crisp point markers and labels, ranked bar charts support 1-click PNG downloads, and Reports' Slide Card now includes Units Sold, Conversion %, and prior-period deltas.",
+      "Click any week point on the weekly velocity chart to open a Week Drill-Down sheet straight to that week's approved recaps, click any SKU or retailer bar on Home to drill in, tap states on the US map to filter locally (with new Conversion %, Avg per event, and Show all states views), click Day × Time heatmap cells to view samples per hour and schedule follow-up demos, and click What Changed driver chips to cross-filter by retailer, state, or SKU.",
+      "Added plain-English metric formula explainers and target reference lines across Home, Reports, POS, Shelf, Demo Costs, and ROI Pacing, deterministic Key Takeaways strips above key tables, frozen first columns and sticky headers on wide data tables, annual goal pace forecasts with projected hit dates and demos-needed run-rates, an upgraded sortable Multi-Brand Portfolio view with CSV export, and streamlined dashboard data loading for faster page opens.",
+    ],
+  },
+  {
     id: "2026-12-11s43",
     date: "December 11, 2026",
     title: "2×2 Recap Highlight Collages, Custom Photo Album Notes, Direct Recap Photo Pinning & Saved Request Templates",

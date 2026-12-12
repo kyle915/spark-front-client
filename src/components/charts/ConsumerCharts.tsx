@@ -5,8 +5,13 @@ import ChartBlock from "@/components/charts/ChartBlock";
 
 const LazyLineCanvas = lazy(() => import("@/components/charts/LazyLineCanvas"));
 import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
-import { ChartHoverCard } from "@/components/charts/ChartHoverCard";
+import {
+  ChartHoverCard,
+  type ChartHoverCardOverlay,
+} from "@/components/charts/ChartHoverCard";
 import { RankedBarList, RankedBarModeToggle } from "@/components/charts/RankedBarList";
+import SparkSheet from "@/shared/SparkSheet";
+import type { RankedBarCardRow } from "@/shared/copyBrandedCard";
 import type { RankedDisplayMode } from "@/components/charts/rankedBarListMath";
 import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
 import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
@@ -70,11 +75,84 @@ import { formatPriorLegendLabel } from "./programPerformanceHelpers";
 import { useAppearance } from "@/theme/appearance";
 
 const lastValue = valueLabels("last");
+const nonZeroValues = valueLabels("nonzero");
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
 
 const count = (n: number) => n.toLocaleString("en-US");
+
+function addDaysToYmd(ymd: string, days: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd;
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + days);
+  if (Number.isNaN(dt.getTime())) return ymd;
+  const yr = dt.getFullYear();
+  const mo = String(dt.getMonth() + 1).padStart(2, "0");
+  const dy = String(dt.getDate()).padStart(2, "0");
+  return `${yr}-${mo}-${dy}`;
+}
+
+function formatFriendlyWeekSpan(weekStart: string, weekEnd: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart) || !/^\d{4}-\d{2}-\d{2}$/.test(weekEnd)) {
+    return weekStart;
+  }
+  const [sy, sm, sd] = weekStart.split("-").map(Number);
+  const [ey, em, ed] = weekEnd.split("-").map(Number);
+  const s = new Date(sy, sm - 1, sd);
+  const e = new Date(ey, em - 1, ed);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return weekStart;
+  const sLabel = s.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const eLabel =
+    sy === ey && sm === em
+      ? `${ed}, ${ey}`
+      : e.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return `${sLabel} – ${eLabel}`;
+}
+
+function formatOverlayMetricValue(
+  value: number | null | undefined,
+  overlayMetric: WeeklyOverlayMetric,
+  isPercent: boolean,
+): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  if (isPercent || overlayMetric === "conversion") {
+    return `${value.toFixed(1)}%`;
+  }
+  if (overlayMetric === "avg") {
+    return Number.isInteger(value) ? count(value) : value.toFixed(1);
+  }
+  return count(Math.round(value));
+}
+
+function formatOverlayWowDelta(
+  current: number | null | undefined,
+  prior: number | null | undefined,
+  isPercent: boolean,
+): string | null {
+  if (
+    current == null ||
+    !Number.isFinite(current) ||
+    prior == null ||
+    !Number.isFinite(prior)
+  ) {
+    return null;
+  }
+  if (isPercent) {
+    const diffPp = Math.round((current - prior) * 10) / 10;
+    if (Math.abs(diffPp) < 0.2) return "0pp WoW";
+    return `${diffPp > 0 ? "+" : ""}${diffPp.toFixed(1)}pp WoW`;
+  }
+  if (prior <= 0) {
+    return current > 0 ? "New" : null;
+  }
+  const pct = ((current - prior) / prior) * 100;
+  const rounded = Math.round(pct * 10) / 10;
+  if (Math.abs(rounded) < 0.5) return "0% WoW";
+  const pctText =
+    Math.abs(rounded) >= 10 ? String(Math.round(rounded)) : rounded.toFixed(1);
+  return `${rounded > 0 ? "+" : ""}${pctText}% WoW`;
+}
 
 /** One short sentence where a chart has nothing to draw, under its title. */
 const Nothing: React.FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
@@ -143,7 +221,7 @@ const Guard: React.FC<Window & { title: string; height: number; children: ReactN
 
 const WEEKLY_HEIGHT = 224;
 
-const WeeklyPlot: React.FC<{
+export const WeeklyPlot: React.FC<{
   tenantId: string;
   startDate: string;
   endDate: string;
@@ -156,6 +234,10 @@ const WeeklyPlot: React.FC<{
   height?: number;
   overlayMetric?: WeeklyOverlayMetric;
   weeklyUnitsSeries?: ReadonlyArray<WeeklySalesSeriesPoint>;
+  /** Optional initial hovered week index (useful for deterministic previews/tests). */
+  initialHoveredIndex?: number | null;
+  /** Optional initial selected week index opening the Week Drill-Down sheet. */
+  initialSelectedWeekIndex?: number | null;
 }> = ({
   tenantId,
   startDate,
@@ -169,21 +251,39 @@ const WeeklyPlot: React.FC<{
   height = WEEKLY_HEIGHT,
   overlayMetric = "none",
   weeklyUnitsSeries,
+  initialHoveredIndex = null,
+  initialSelectedWeekIndex = null,
 }) => {
   const appearance = useAppearance();
   const [focusTypical, setFocusTypical] = useState(false);
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(initialHoveredIndex);
   const [hoveredXPct, setHoveredXPct] = useState<number>(50);
-  const lastHoveredIndexRef = useRef<number | null>(null);
+  const [selectedWeekIndex, setSelectedWeekIndex] = useState<number | null>(
+    initialSelectedWeekIndex,
+  );
+  const lastHoveredIndexRef = useRef<number | null>(initialHoveredIndex);
+  const lastHoveredXPctRef = useRef<number>(50);
   const canvasCleanupRef = useRef<(() => void) | null>(null);
   const axisCopy = metricAxisTitle("week", metric);
 
   const setHoveredIndexSafe = useCallback((next: number | null, xPct?: number) => {
+    if (lastHoveredIndexRef.current === next) {
+      if (
+        next !== null &&
+        typeof xPct === "number" &&
+        Number.isFinite(xPct) &&
+        Math.abs(xPct - lastHoveredXPctRef.current) >= 2
+      ) {
+        lastHoveredXPctRef.current = xPct;
+        setHoveredXPct(xPct);
+      }
+      return;
+    }
+    lastHoveredIndexRef.current = next;
     if (typeof xPct === "number" && Number.isFinite(xPct)) {
+      lastHoveredXPctRef.current = xPct;
       setHoveredXPct(xPct);
     }
-    if (lastHoveredIndexRef.current === next) return;
-    lastHoveredIndexRef.current = next;
     setHoveredIndex(next);
   }, []);
 
@@ -197,7 +297,10 @@ const WeeklyPlot: React.FC<{
       canvasCleanupRef.current = null;
       const canvas = instance?.canvas;
       if (!canvas) return;
-      const onLeave = () => resetHover();
+      const onLeave = () => {
+        canvas.style.cursor = "default";
+        resetHover();
+      };
       canvas.addEventListener("mouseleave", onLeave);
       canvasCleanupRef.current = () => {
         canvas.removeEventListener("mouseleave", onLeave);
@@ -238,6 +341,15 @@ const WeeklyPlot: React.FC<{
     [breakdown?.byWeek, overlayMetric, weeklyUnitsSeries],
   );
 
+  const nonZeroWeeks = useMemo(
+    () =>
+      trend.values.filter(
+        (v) => typeof v === "number" && Number.isFinite(v) && v > 0,
+      ).length,
+    [trend.values],
+  );
+  const isSparseSeries = nonZeroWeeks > 0 && nonZeroWeeks <= 3;
+
   const spikeMeta = useMemo(
     () =>
       metric === "sampled" && !alignedPrior && !alignedOverlay
@@ -246,8 +358,14 @@ const WeeklyPlot: React.FC<{
     [trend.values, trend.labels, metric, alignedPrior, alignedOverlay],
   );
 
+  const isFirstWindowRenderRef = useRef(true);
   useEffect(() => {
+    if (isFirstWindowRenderRef.current) {
+      isFirstWindowRenderRef.current = false;
+      return;
+    }
     resetHover();
+    setSelectedWeekIndex(null);
   }, [
     tenantId,
     startDate,
@@ -262,12 +380,21 @@ const WeeklyPlot: React.FC<{
   const datasets = useMemo<ChartDataset<"line", Array<number | null>>[]>(() => {
     void appearance;
     if (!focusTypical || !spikeMeta) {
-      const main = lineSeries({
+      const baseMain = lineSeries({
         label: alignedPrior ? "This period" : axisCopy.measure,
         data: trend.values,
         area: true,
         provisionalFromIndex: provisionalIdx,
       });
+      const main: ChartDataset<"line", Array<number | null>> = isSparseSeries
+        ? {
+            ...baseMain,
+            pointRadius: trend.values.map((v) =>
+              typeof v === "number" && Number.isFinite(v) && v > 0 ? 4.5 : 0,
+            ),
+            pointHoverRadius: 6,
+          }
+        : baseMain;
       const out: ChartDataset<"line", Array<number | null>>[] = [main];
       if (alignedPrior) {
         out.push({
@@ -341,6 +468,7 @@ const WeeklyPlot: React.FC<{
   }, [
     focusTypical,
     spikeMeta,
+    isSparseSeries,
     trend.values,
     provisionalIdx,
     alignedPrior,
@@ -422,6 +550,7 @@ const WeeklyPlot: React.FC<{
     const lastIdx = trend.values.length - 1;
     const showPeakCallout =
       !focusTypical &&
+      !isSparseSeries &&
       bestIdx >= 0 &&
       bestIdx !== lastIdx &&
       bestVal > avg * 1.15;
@@ -482,7 +611,7 @@ const WeeklyPlot: React.FC<{
         ctx.restore();
       },
     };
-  }, [trend.values, focusTypical, appearance]);
+  }, [trend.values, focusTypical, isSparseSeries, appearance]);
 
   const lineOptions = useMemo(() => {
     void appearance;
@@ -499,6 +628,9 @@ const WeeklyPlot: React.FC<{
       external: () => {},
     };
     const onHover: ChartOptions<"line">["onHover"] = (event, elements, chart) => {
+      if (chart?.canvas) {
+        chart.canvas.style.cursor = elements.length > 0 ? "pointer" : "default";
+      }
       if (event.type === "mouseout" || elements.length === 0) {
         setHoveredIndexSafe(null);
         return;
@@ -517,10 +649,17 @@ const WeeklyPlot: React.FC<{
           : ((idx + 0.5) / Math.max(1, trend.labels.length)) * 100;
       setHoveredIndexSafe(idx, xPct);
     };
+    const onClick: ChartOptions<"line">["onClick"] = (_event, elements) => {
+      const idx = elements[0]?.index;
+      if (typeof idx === "number" && idx >= 0 && idx < trend.labels.length) {
+        setSelectedWeekIndex(idx);
+      }
+    };
     if (!focusTypical || !spikeMeta) {
       return {
         ...base,
         onHover,
+        onClick,
         plugins: {
           ...base.plugins,
           tooltip: silentTooltip,
@@ -558,6 +697,7 @@ const WeeklyPlot: React.FC<{
     return {
       ...base,
       onHover,
+      onClick,
       layout: {
         ...base.layout,
         padding: {
@@ -635,6 +775,110 @@ const WeeklyPlot: React.FC<{
       nonAdditive: metric === "avg",
     });
   }, [hoveredIndex, trend.labels, trend.values, provisionalIdx, alignedPrior, metric]);
+
+  const hoverOverlayData = useMemo<ChartHoverCardOverlay | null>(() => {
+    void appearance;
+    if (
+      !alignedOverlay ||
+      hoveredIndex === null ||
+      hoveredIndex < 0 ||
+      hoveredIndex >= alignedOverlay.values.length
+    ) {
+      return null;
+    }
+    const ovCurrent = alignedOverlay.values[hoveredIndex] ?? null;
+    const ovPrior =
+      hoveredIndex > 0 ? (alignedOverlay.values[hoveredIndex - 1] ?? null) : null;
+    return {
+      label: alignedOverlay.label,
+      value: formatOverlayMetricValue(
+        ovCurrent,
+        overlayMetric,
+        alignedOverlay.isPercent,
+      ),
+      deltaText: formatOverlayWowDelta(
+        ovCurrent,
+        ovPrior,
+        alignedOverlay.isPercent,
+      ),
+      color: seriesColor(0),
+    };
+  }, [alignedOverlay, hoveredIndex, overlayMetric, appearance]);
+
+  const selectedWeekDetails = useMemo(() => {
+    void appearance;
+    const rows = breakdown?.byWeek ?? [];
+    if (
+      selectedWeekIndex === null ||
+      selectedWeekIndex < 0 ||
+      selectedWeekIndex >= rows.length
+    ) {
+      return null;
+    }
+    const row = rows[selectedWeekIndex];
+    const weekStart = row.weekStart;
+    const weekEnd = addDaysToYmd(weekStart, 6);
+    const label = trend.labels[selectedWeekIndex] ?? `Week ${selectedWeekIndex + 1}`;
+    const currentVal = trend.values[selectedWeekIndex] ?? 0;
+    const priorVal = alignedPrior
+      ? (alignedPrior[selectedWeekIndex] ?? null)
+      : selectedWeekIndex > 0
+        ? (trend.values[selectedWeekIndex - 1] ?? null)
+        : null;
+    const comparison = buildHoverComparisonCardData({
+      label,
+      current: currentVal,
+      prior: priorVal,
+      priorLabel: alignedPrior ? formatPriorLegendLabel(priorShortLabel) : "Previous week",
+      isProvisional: provisionalIdx !== null && selectedWeekIndex >= provisionalIdx,
+      nonAdditive: metric === "avg",
+    });
+    const overlayCurrent = alignedOverlay?.values[selectedWeekIndex] ?? null;
+    const overlayPrior =
+      alignedOverlay && selectedWeekIndex > 0
+        ? (alignedOverlay.values[selectedWeekIndex - 1] ?? null)
+        : null;
+    const overlaySummary = alignedOverlay
+      ? {
+          label: alignedOverlay.label,
+          value: formatOverlayMetricValue(
+            overlayCurrent,
+            overlayMetric,
+            alignedOverlay.isPercent,
+          ),
+          deltaText: formatOverlayWowDelta(
+            overlayCurrent,
+            overlayPrior,
+            alignedOverlay.isPercent,
+          ),
+          color: seriesColor(0),
+        }
+      : null;
+
+    return {
+      weekStart,
+      weekEnd,
+      friendlyRange: formatFriendlyWeekSpan(weekStart, weekEnd),
+      consumers: row.consumers,
+      recaps: row.recaps,
+      avgPerRecap: row.recaps > 0 ? Math.round(row.consumers / row.recaps) : 0,
+      comparison,
+      overlaySummary,
+      recapsHref: `/recaps/list?from=${encodeURIComponent(weekStart)}&to=${encodeURIComponent(weekEnd)}&status=approved`,
+    };
+  }, [
+    selectedWeekIndex,
+    breakdown?.byWeek,
+    trend.labels,
+    trend.values,
+    alignedPrior,
+    priorShortLabel,
+    provisionalIdx,
+    metric,
+    alignedOverlay,
+    overlayMetric,
+    appearance,
+  ]);
 
   const restingContextLabel = useMemo(() => {
     if (metric === "avg") return "Period avg";
@@ -741,30 +985,228 @@ const WeeklyPlot: React.FC<{
           ) : null
         }
       >
-        <div className="relative h-full w-full">
+        <div className="relative h-full w-full max-sm:flex max-sm:flex-col">
           {hoverCardData ? (
-            <ChartHoverCard data={hoverCardData} xPct={hoveredXPct} />
-          ) : null}
-          <Suspense fallback={null}>
-            <LazyLineCanvas
-              ref={attachChartRef}
-              key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${overlayMetric}-${focusTypical ? "typical" : "full"}`}
-              aria-label={`${axisCopy.title}: ${trend.labels.length} weeks, peak ${count(peakVal)}`}
-              data={{
-                labels: trend.labels,
-                datasets,
-              }}
-              options={lineOptions}
-              plugins={[
-                lastValue,
-                hoverCrosshairPlugin,
-                ...(benchmarkAndPeakPlugin ? [benchmarkAndPeakPlugin] : []),
-                ...(cappedPeakPlugin ? [cappedPeakPlugin] : []),
-              ]}
+            <ChartHoverCard
+              data={hoverCardData}
+              overlay={hoverOverlayData}
+              xPct={hoveredXPct}
             />
-          </Suspense>
+          ) : null}
+          <div className="relative h-full w-full max-sm:flex-1 max-sm:min-h-0">
+            <Suspense fallback={null}>
+              <LazyLineCanvas
+                ref={attachChartRef}
+                key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${overlayMetric}-${focusTypical ? "typical" : "full"}-${isSparseSeries ? "sparse" : "dense"}`}
+                aria-label={`${axisCopy.title}: ${trend.labels.length} weeks, peak ${count(peakVal)}`}
+                data={{
+                  labels: trend.labels,
+                  datasets,
+                }}
+                options={lineOptions}
+                plugins={[
+                  isSparseSeries ? nonZeroValues : lastValue,
+                  hoverCrosshairPlugin,
+                  ...(benchmarkAndPeakPlugin ? [benchmarkAndPeakPlugin] : []),
+                  ...(cappedPeakPlugin ? [cappedPeakPlugin] : []),
+                ]}
+              />
+            </Suspense>
+          </div>
         </div>
       </ChartBlock>
+      <SparkSheet
+        open={selectedWeekDetails !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedWeekIndex(null);
+        }}
+        eyebrow="Week drill-down"
+        title={
+          selectedWeekDetails
+            ? `${selectedWeekDetails.comparison.title} · ${selectedWeekDetails.friendlyRange}`
+            : "Week drill-down"
+        }
+        side="right"
+        size="md"
+      >
+        {selectedWeekDetails ? (
+          <div
+            data-testid="weekly-plot-drilldown-sheet"
+            className="space-y-4 tab-num"
+          >
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span
+                className="inline-flex items-center rounded-md px-2 py-0.5 font-medium"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                {selectedWeekDetails.weekStart} → {selectedWeekDetails.weekEnd}
+              </span>
+              {selectedWeekDetails.comparison.isProvisional ? (
+                <span
+                  className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  In progress
+                </span>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div
+                className="rounded-xl p-3.5"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <div className="text-[11px] font-medium" style={META}>
+                  {axisCopy.measure}
+                </div>
+                <div
+                  className="display text-2xl font-bold mt-1"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {selectedWeekDetails.comparison.currentFormatted}
+                </div>
+                {selectedWeekDetails.comparison.varianceFormatted !== "—" ? (
+                  <div
+                    className="text-xs font-semibold mt-0.5"
+                    style={{
+                      color:
+                        selectedWeekDetails.comparison.direction === "up"
+                          ? "var(--spark-ok-ink)"
+                          : selectedWeekDetails.comparison.direction === "down"
+                            ? "var(--spark-orange)"
+                            : "var(--spark-text-secondary)",
+                    }}
+                  >
+                    {selectedWeekDetails.comparison.varianceFormatted} vs{" "}
+                    {selectedWeekDetails.comparison.priorColumnLabel.toLowerCase()}
+                  </div>
+                ) : null}
+              </div>
+
+              <div
+                className="rounded-xl p-3.5"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <div className="text-[11px] font-medium" style={META}>
+                  {selectedWeekDetails.comparison.priorColumnLabel}
+                </div>
+                <div
+                  className="display text-2xl font-bold mt-1"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {selectedWeekDetails.comparison.priorFormatted}
+                </div>
+                {selectedWeekDetails.comparison.varianceDeltaAbs ? (
+                  <div className="text-xs mt-0.5" style={META}>
+                    Delta {selectedWeekDetails.comparison.varianceDeltaAbs}
+                  </div>
+                ) : null}
+              </div>
+
+              <div
+                className="rounded-xl p-3.5"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <div className="text-[11px] font-medium" style={META}>
+                  Approved recaps
+                </div>
+                <div
+                  className="display text-xl font-bold mt-1"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {count(selectedWeekDetails.recaps)}
+                </div>
+                <div className="text-xs mt-0.5" style={META}>
+                  Avg {count(selectedWeekDetails.avgPerRecap)} sampled / recap
+                </div>
+              </div>
+
+              {selectedWeekDetails.overlaySummary ? (
+                <div
+                  className="rounded-xl p-3.5"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium" style={META}>
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-2 h-2 rounded-full shrink-0"
+                      style={{ background: selectedWeekDetails.overlaySummary.color }}
+                    />
+                    <span className="truncate">{selectedWeekDetails.overlaySummary.label}</span>
+                  </div>
+                  <div
+                    className="display text-xl font-bold mt-1"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {selectedWeekDetails.overlaySummary.value}
+                  </div>
+                  {selectedWeekDetails.overlaySummary.deltaText ? (
+                    <div className="text-xs mt-0.5" style={META}>
+                      {selectedWeekDetails.overlaySummary.deltaText}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div
+                  className="rounded-xl p-3.5"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <div className="text-[11px] font-medium" style={META}>
+                    Consumers sampled
+                  </div>
+                  <div
+                    className="display text-xl font-bold mt-1"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {count(selectedWeekDetails.consumers)}
+                  </div>
+                  <div className="text-xs mt-0.5" style={META}>
+                    Dated by event week
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-1">
+              <Link
+                to={selectedWeekDetails.recapsHref}
+                onClick={() => setSelectedWeekIndex(null)}
+                data-testid="weekly-plot-drilldown-recaps-link"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold no-underline transition hover:opacity-90"
+                style={{
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
+                }}
+              >
+                View approved recaps for this week →
+              </Link>
+            </div>
+          </div>
+        ) : null}
+      </SparkSheet>
       {focusTypical && spikeMeta ? (
         <p className="text-xs" style={META}>
           Y-axis zoomed to {count(spikeMeta.axisMax)} for typical weeks; peak week (
@@ -939,6 +1381,21 @@ const RankedSplitChart: React.FC<{
     [bars, hrefByLabel],
   );
 
+  const rankedCardRows = useMemo<RankedBarCardRow[]>(
+    () =>
+      bars.map((b) => ({
+        label: barTitle(b),
+        value: b.value,
+        valueFormatted: count(b.value),
+        sharePct:
+          !nonAdditive && split.total > 0
+            ? (b.value / split.total) * 100
+            : null,
+        quiet: b.context,
+      })),
+    [bars, nonAdditive, split.total],
+  );
+
   if (bars.length === 0) return <Nothing title={title}>{empty}</Nothing>;
   if (bars.length === 1 && !aside) {
     const only = bars[0];
@@ -962,6 +1419,7 @@ const RankedSplitChart: React.FC<{
         autoHeight
         categoryHeader={categoryTitle}
         valueHeader={measure}
+        rankedRows={rankedCardRows}
         headerAction={
           !nonAdditive ? (
             <RankedBarModeToggle

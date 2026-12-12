@@ -1,9 +1,30 @@
-import React, { type KeyboardEvent } from "react";
+import React, {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import { HelpCircle } from "lucide-react";
 import { KpiDeltaBadge } from "@/motion/StudioKpiCard";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { fusedKpiGridClass, type FusedKpiTabItem } from "./fusedKpiTabs";
 
+declare module "./fusedKpiTabs" {
+  interface FusedKpiTabItem {
+    /** Optional plain-English formula or methodology popover shown via an understated (?) icon. */
+    infoTip?: string;
+    /** Optional custom explainer trigger (e.g. KpiExplainTrigger) rendered in the tile header. */
+    explainSlot?: React.ReactNode;
+  }
+}
+
+export type FusedKpiTile = FusedKpiTabItem;
+export type { FusedKpiTabItem };
+
 export interface FusedKpiHeaderBandProps {
-  items: ReadonlyArray<FusedKpiTabItem>;
+  items: ReadonlyArray<FusedKpiTile>;
   /** Currently active tab key when used as a chart metric switcher. */
   activeKey?: string | null;
   /** Selecting a tab switches the attached chart series below. */
@@ -12,10 +33,155 @@ export interface FusedKpiHeaderBandProps {
   className?: string;
 }
 
+const POPOVER_MAX_WIDTH = 280;
+
+const KpiInfoPopover: React.FC<{
+  label: string;
+  tip: string;
+}> = ({ label, tip }) => {
+  const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{
+    top: number;
+    left: number;
+    above: boolean;
+  } | null>(null);
+  const popoverId = useId();
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  useDismissableLayer(open, () => setOpen(false), wrapRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+    ignoreRefs: [popoverRef],
+  });
+
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+
+    const updatePosition = () => {
+      const btn = triggerRef.current;
+      if (!btn || typeof btn.getBoundingClientRect !== "function") {
+        setCoords(null);
+        return;
+      }
+      const rect = btn.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        setCoords(null);
+        return;
+      }
+      const vw = window.innerWidth || 1024;
+      const vh = window.innerHeight || 768;
+      const width = Math.min(POPOVER_MAX_WIDTH, Math.max(200, vw - 24));
+      const left = Math.max(12, Math.min(rect.right - width, vw - width - 12));
+      const above = vh - rect.bottom < 160 && rect.top > 160;
+      const top = above ? rect.top - 8 : rect.bottom + 8;
+      setCoords({ top, left, above });
+    };
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open]);
+
+  const canPortal =
+    open &&
+    coords !== null &&
+    typeof document !== "undefined" &&
+    Boolean(document.body);
+
+  const popoverNode = open ? (
+    <div
+      ref={popoverRef}
+      id={popoverId}
+      role="dialog"
+      aria-label={`How ${label} is calculated`}
+      data-testid="fused-kpi-info-popover"
+      onClick={(e) => e.stopPropagation()}
+      className="rounded-xl p-3 text-left"
+      style={
+        canPortal && coords
+          ? {
+              position: "fixed",
+              top: coords.top,
+              left: coords.left,
+              transform: coords.above ? "translateY(-100%)" : undefined,
+              zIndex: 60,
+              width: "min(280px, calc(100vw - 2rem))",
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              boxShadow: "var(--spark-elev-2)",
+            }
+          : {
+              position: "absolute",
+              right: 0,
+              top: "100%",
+              marginTop: 6,
+              zIndex: 50,
+              width: "min(280px, calc(100vw - 2rem))",
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              boxShadow: "var(--spark-elev-2)",
+            }
+      }
+    >
+      <p
+        className="text-[11px] font-semibold uppercase tracking-wide m-0 mb-1"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        {label}
+      </p>
+      <p
+        className="text-xs m-0 leading-relaxed"
+        style={{ color: "var(--spark-text)" }}
+      >
+        {tip}
+      </p>
+    </div>
+  ) : null;
+
+  return (
+    <span ref={wrapRef} className="relative inline-flex items-center">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={`How ${label} is calculated`}
+        aria-expanded={open}
+        aria-controls={open ? popoverId : undefined}
+        data-testid="fused-kpi-info-trigger"
+        title={`How ${label} is calculated`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((prev) => !prev);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.stopPropagation();
+          }
+        }}
+        className="inline-flex items-center justify-center w-5 h-5 rounded-full transition-colors cursor-pointer bg-transparent border-0 p-0 hover:bg-[var(--spark-surface-2)] focus-visible:outline focus-visible:outline-2"
+        style={{
+          color: open ? "var(--spark-text)" : "var(--spark-text-meta)",
+        }}
+      >
+        <HelpCircle size={13} strokeWidth={1.85} aria-hidden="true" />
+      </button>
+      {canPortal && document.body
+        ? createPortal(popoverNode, document.body)
+        : popoverNode}
+    </span>
+  );
+};
+
 /**
  * Hairline-divided KPI header band fused directly to the top of a chart card.
  * Clicking a KPI tab switches the active chart series below it while displaying
- * tabular numerals and delta pills.
+ * tabular numerals, delta pills, and optional plain-English formula explainers.
  */
 export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
   items,
@@ -43,13 +209,16 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
       role={interactive ? "tablist" : undefined}
       aria-label={ariaLabel}
       data-fused-kpi-band="true"
-      className={`grid ${fusedKpiGridClass(items.length)} overflow-hidden ${className}`.trim()}
+      className={`grid ${fusedKpiGridClass(items.length)} overflow-visible ${className}`.trim()}
       style={{
         borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
       }}
     >
       {items.map((item, idx) => {
         const isActive = interactive && activeKey === item.key;
+        const trimmedTip = item.infoTip?.trim() ?? "";
+        const hasInfoTip = trimmedTip.length > 0;
+        const hasExplainer = hasInfoTip || Boolean(item.explainSlot);
 
         const cellInner = (
           <>
@@ -66,7 +235,9 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 
             <div className="w-full min-w-0">
               <p
-                className="text-xs font-medium m-0 leading-snug"
+                className={`text-xs font-medium m-0 leading-snug ${
+                  hasExplainer ? "pr-7" : ""
+                }`.trim()}
                 style={{
                   color: isActive
                     ? "var(--spark-text)"
@@ -113,6 +284,24 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
           </>
         );
 
+        const explainerCorner = hasExplainer ? (
+          <div
+            data-testid="fused-kpi-explainer-slot"
+            className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 z-10 flex items-center gap-1"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                e.stopPropagation();
+              }
+            }}
+          >
+            {item.explainSlot}
+            {hasInfoTip ? (
+              <KpiInfoPopover label={item.label} tip={trimmedTip} />
+            ) : null}
+          </div>
+        ) : null;
+
         const cellStyle: React.CSSProperties = {
           background: isActive ? "var(--spark-surface-2)" : "transparent",
           borderLeft:
@@ -136,19 +325,25 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 
         if (interactive) {
           return (
-            <button
+            <div
               key={item.key}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => onSelect(item.key)}
-              onKeyDown={(e) => handleKeyDown(e, idx)}
-              title={item.title}
-              className={`relative flex flex-col items-start text-left px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 border-0 cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] ${resetTopBorderClass}`}
+              role="none"
+              className={`relative flex flex-col min-w-0 ${resetTopBorderClass}`}
               style={cellStyle}
             >
-              {cellInner}
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onSelect(item.key)}
+                onKeyDown={(e) => handleKeyDown(e, idx)}
+                title={item.title}
+                className="relative flex-1 flex flex-col items-start text-left w-full px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 border-0 cursor-pointer bg-transparent transition-colors hover:bg-[var(--spark-surface-2)]"
+              >
+                {cellInner}
+              </button>
+              {explainerCorner}
+            </div>
           );
         }
 
@@ -160,6 +355,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
             style={cellStyle}
           >
             {cellInner}
+            {explainerCorner}
           </div>
         );
       })}

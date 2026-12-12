@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s44o",
+    date: "December 11, 2026",
+    title: "Wave 14 Analytics & Perf: Distributor/Archive/Math Fixes, Off-Thread Caching, Goal Forecasts, Driver Chips, Banner-Normalized BA Leaderboard & Waterfall Elimination",
+    staffOnly: true,
+    items: [
+      "Fixed live distributor-user `TypeError` (`prefix=` → `event_prefix=`) in `recap_field_totals.py` and `photo_gallery.py`, fixed `can_edit_budget` cache-key leakage in `brand_insights/schema.py`, enforced `archived_at__isnull=True` + `_approved_only` across `client_counted_q`, `tenant_metro_breakdown`, `tenant_ba_leaderboard`, and `field_sampling_report`, fixed `recap_dashboard`'s 1-to-N `ConsumerEngagements` fan-out inflation + custom-recap zeros in `goals_service` & `event_dashboard`, reconciled `cans`/`packs` `_sold_unit_lines`, `samples_distributed` precedence, `extract_state_code` counts, and `event_states_q` short-code guards, and wired `states`/`chains`/`distributor_ids` consistently across report resolvers.",
+      "Eliminated Home & Reports waterfalls (`ProgramReportHeaderQuery` replacing 4× `EventDashboardQuery`, `byWeek`/`byState` bundled into `ProgramPerformanceStageQuery`, `@include(if: $includeKpiSnapshot)` in `ClientProgramSnapshot`, deferred `ReportEvidenceStrip`, guarded `setHoveredXPct` re-renders, fixed `ExecutiveInsightsStrip` CLS), moved 19+ remaining backend analytics resolvers off `thread_sensitive=True` onto `run_offthread`, collapsed `roi_pacing`'s 6-month loop into 1 bulk fetch, replaced `field_efficiency`'s `event_pnl_rows` call with a lightweight clock-hours query, and added `cached_tenant_report` across uncached dashboards.",
+      "Shipped dual-axis `ChartHoverCard` overlay + mobile top-docking, sparse-series markers, `WeeklyPlot` drill-down sheet, `ranked-bars` PNG export, `horizontalReferenceLinePlugin` (`85% OSA` + `percentLabel`, POS baseline, stacked ROI pacing), `FusedKpiHeaderBand` & Pilot `(?)` explainers, `TenantGeoHeatmap` navigation fix + `Show all states` + Conversion/Avg modes, sticky table columns/headers, `SparkPortfolio` overhaul, annual `tenantGoals` forecasting (`PaceToGoalHero` / `TenantGoalsPanel`), clickable `whatChanged.drivers[]` chips, `samplesPerHour` on `DayTimeHeatmap`, and banner-normalized `TenantBaLeaderboard` (`conversionVsBannerAvgPts`, `samplesPerHour`, `reliabilityPct`).",
+    ],
+  },
+  {
     id: "2026-12-11s43o",
     date: "December 11, 2026",
     title: "Wave 13 Workflows: BA Upcoming Shifts & Live .ics Feed, In-Place Photo Re-Bucketing, Schedule Conflict Guardrails, Batch Draft Invoicing & Inline Payroll Rate Fix",
@@ -529,6 +540,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s44o",
+  "2026-12-11s44",
   "2026-12-11s43o",
   "2026-12-11s43",
   "2026-12-11s42o",

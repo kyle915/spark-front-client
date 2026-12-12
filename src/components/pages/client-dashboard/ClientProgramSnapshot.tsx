@@ -121,6 +121,8 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
     [tenantId, priorStart, priorEnd, isClient, territoryArgs],
   );
 
+  const includeKpiSnapshot = !hideDuplicateKpis;
+
   const snapshotData = useLazyLoadQuery<ClientProgramSnapshotQueryType>(
     ClientProgramSnapshotQuery,
     {
@@ -131,6 +133,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       endDate,
       upcomingStartDate: endDate,
       upcomingEndDate: windowInfo.upcomingEndDate,
+      includeKpiSnapshot,
       ...territoryArgs,
     },
     { fetchPolicy: "store-or-network" },
@@ -145,8 +148,10 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   const convDisplay = conversionFigure(sold, convSampled, convPct);
 
   // Upcoming 90-day scheduled activations rollup (powers the welcoming launch
-  // state when a newly onboarded brand has 0 completed recaps yet).
-  const upcomingRollup = snapshotData.tenantRequestsRollup;
+  // state when a newly onboarded brand has 0 completed recaps yet). Skipped on
+  // Client Home Overview when hideDuplicateKpis is true because WeekAheadPanel
+  // already loads TenantRequestsRollupQuery.
+  const upcomingRollup = snapshotData?.tenantRequestsRollup;
 
   const upcomingCount = useMemo(
     () =>
@@ -359,6 +364,9 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   ];
 
   const showComparisonSubtitle = hasPriorActivity || hasPriorConv;
+  const cardTiles = hideDuplicateKpis
+    ? tiles.filter((t) => t.key !== "sold" && t.key !== "conversion")
+    : tiles;
 
   return (
     <section
@@ -401,7 +409,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
               comparisonLabel: showComparisonSubtitle
                 ? `vs ${priorLabel}${priorRangeDisplay ? ` (${priorRangeDisplay})` : ""}`
                 : null,
-              tiles: tiles.map((t) => ({
+              tiles: cardTiles.map((t) => ({
                 label: t.label,
                 value: t.value,
                 delta: t.delta ? splitDeltaLabel(t.delta.text).figure : null,

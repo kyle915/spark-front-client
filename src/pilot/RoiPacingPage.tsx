@@ -1,11 +1,13 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import type { ChartDataset } from "chart.js";
 import {
   ArrowDownUp,
   Check,
   Copy,
   Download,
+  HelpCircle,
   Presentation,
   Search,
   X,
@@ -35,7 +37,7 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import ChartBlock from "@/components/charts/ChartBlock";
-import { barSeries, chartOptions, seriesColor } from "@/lib/sparkChart";
+import { barSeries, chartOptions, chartSurface, seriesColor } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
@@ -58,6 +60,91 @@ import {
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
+
+const RoiMetricExplainer: React.FC<{
+  id: string;
+  term: string;
+  summary: string;
+  formula?: string;
+  align?: "left" | "right";
+}> = ({ id, term, summary, formula, align = "left" }) => {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <span ref={wrapRef} className="relative inline-flex items-center">
+      <button
+        type="button"
+        data-testid={`roi-explainer-${id}`}
+        aria-label={`Explain ${term}`}
+        aria-expanded={open}
+        aria-controls={`roi-explainer-popover-${id}`}
+        title={`${term}: ${summary}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        className="inline-flex items-center justify-center rounded-full p-0.5 cursor-pointer bg-transparent border-0 transition-colors hover:text-[var(--spark-text)]"
+        style={META}
+      >
+        <HelpCircle size={13} strokeWidth={1.85} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div
+          id={`roi-explainer-popover-${id}`}
+          data-testid={`roi-explainer-popover-${id}`}
+          role="note"
+          className={`absolute top-full mt-1.5 z-40 w-64 sm:w-72 rounded-xl p-3 text-left text-xs leading-relaxed font-normal normal-case tracking-normal ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0, 0, 0, 0.16))",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          <p
+            className="font-semibold m-0 mb-1"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {term}
+          </p>
+          <p className="m-0">{summary}</p>
+          {formula ? (
+            <p
+              className="mono text-[11px] m-0 mt-1.5 pt-1.5"
+              style={{
+                color: "var(--spark-text-meta)",
+                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              {formula}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </span>
+  );
+};
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const FIELD_STYLE = {
   border: "1px solid var(--spark-border)",
@@ -483,8 +570,14 @@ const PacingBody: React.FC<{
             }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider" style={META}>
-                New-to-Brand Customer Acquisition Economics
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={META}>
+                <span>New-to-Brand Customer Acquisition Economics</span>
+                <RoiMetricExplainer
+                  id="ntb"
+                  term="New-to-Brand (NTB) Triers & Cost / NTB"
+                  summary="First-time shoppers who reported they had not tried your brand before the demo. Measures net-new customer acquisition rather than discounting to existing buyers."
+                  formula="Cost / NTB Trier = Demo spend ÷ New-to-Brand triers"
+                />
               </span>
               <span className="text-[11px]" style={META}>
                 First-time triers recruited vs. existing brand buyers
@@ -605,32 +698,62 @@ const PacingBody: React.FC<{
                 data={{
                   labels: (pacing.monthlyTrend ?? []).map((pt) => pt.label),
                   datasets: [
-                    barSeries({
-                      label: "Spent",
-                      data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.spentAmount || 0)),
-                      color: seriesColor(0),
-                    }),
-                    barSeries({
-                      label: "Committed",
-                      data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.committedAmount || 0)),
-                      color: seriesColor(3),
-                    }),
-                    barSeries({
+                    {
+                      ...barSeries({
+                        label: "Spent",
+                        data: (pacing.monthlyTrend ?? []).map((pt) =>
+                          Number(pt.spentAmount || 0),
+                        ),
+                        color: seriesColor(0),
+                      }),
+                      stack: "spend",
+                      order: 2,
+                    },
+                    {
+                      ...barSeries({
+                        label: "Committed",
+                        data: (pacing.monthlyTrend ?? []).map((pt) =>
+                          Number(pt.committedAmount || 0),
+                        ),
+                        color: seriesColor(3),
+                      }),
+                      stack: "spend",
+                      order: 2,
+                    },
+                    {
+                      type: "line" as const,
                       label: "Target",
-                      data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.targetAmount || 0)),
-                      color: seriesColor(1),
-                    }),
+                      data: (pacing.monthlyTrend ?? []).map((pt) => {
+                        const targetNum = Number(pt.targetAmount || 0);
+                        return targetNum > 0 ? targetNum : null;
+                      }),
+                      stack: "target",
+                      borderColor: seriesColor(1),
+                      backgroundColor: seriesColor(1),
+                      borderWidth: 2,
+                      borderDash: [5, 4],
+                      pointRadius: 3.5,
+                      pointHoverRadius: 5,
+                      pointBackgroundColor: chartSurface(),
+                      pointBorderColor: seriesColor(1),
+                      pointBorderWidth: 2,
+                      fill: false,
+                      tension: 0,
+                      spanGaps: true,
+                      order: 1,
+                    } as unknown as ChartDataset<"bar", number[]>,
                   ],
                 }}
                 options={chartOptions<"bar">({
                   legend: true,
+                  stacked: true,
                   format: (v) => `$${Math.round(v).toLocaleString("en-US")}`,
                 })}
               />
             </Suspense>
           </ChartBlock>
           <p className="text-xs" style={META}>
-            Rolling 6-month actual spend, committed demos, and monthly budget targets.
+            Rolling 6-month stacked actual spend + committed demos against monthly budget targets.
           </p>
         </section>
       ) : null}
@@ -850,7 +973,15 @@ const PacingBody: React.FC<{
       <section className="spark-card spark-panel" style={BORDER}>
         <div className="spark-panel-head flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
-            <h2 className="spark-panel-title">ROI leaderboard</h2>
+            <h2 className="spark-panel-title inline-flex items-center gap-1.5">
+              <span>ROI leaderboard</span>
+              <RoiMetricExplainer
+                id="ntb-leaderboard"
+                term="NTB % & Cost / NTB"
+                summary="NTB (New-to-Brand) tracks first-time shoppers trying your brand. Cost / NTB divides demo spend by the count of first-time triers recruited in each retailer, market, or SKU."
+                formula="Cost / NTB = Demo $ ÷ New-to-Brand triers"
+              />
+            </h2>
             {efficiencyBaseline.baselineAvg > 0 ? (
               <span className="text-xs tab-num" style={META}>
                 Workspace avg:{" "}

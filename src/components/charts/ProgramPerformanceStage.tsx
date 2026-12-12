@@ -1,8 +1,10 @@
 import React, { lazy, Suspense, useMemo, useState } from "react";
-import { Link } from "react-router";
-import { ArrowRight } from "lucide-react";
+import { Link, useNavigate } from "react-router";
+import { ArrowRight, FileText } from "lucide-react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { KpiExplainTrigger } from "@/components/ai/KpiExplanation";
+import type { KpiMetric } from "@/lib/kpiExplain";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { CountReel } from "@/motion/CountReel";
 import { splitDeltaLabel } from "@/motion/sparklineMath";
@@ -47,6 +49,11 @@ import {
   type SalesStageView,
 } from "./programPerformanceHelpers";
 
+const WeeklyPlot = lazy(() =>
+  import("./ConsumerCharts").then((m) => ({
+    default: m.WeeklyPlot,
+  })),
+);
 const ConsumersPerWeek = lazy(() =>
   import("./ConsumerCharts").then((m) => ({
     default: m.ConsumersPerWeek,
@@ -102,6 +109,64 @@ function toUniformBandDelta(
   };
 }
 
+/**
+ * Plain-English formula descriptions shown in each KPI header tab's (?) popover.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export const STAGE_KPI_INFO_TIPS: Record<PerformanceKpiTabKey, string> = {
+  sampled:
+    "Total consumers sampled across approved recaps dated within this window, excluding deleted requests and off-dashboard events.",
+  sold: "Total retail and on-premise units reported sold on approved recaps dated within this window.",
+  conversion:
+    "Units sold ÷ consumers sampled on selling demos. Dry sampling events and festivals (where product is not sold at retail) are excluded from the denominator so conversion reflects true retail and on-premise sell-through.",
+  activations:
+    "Count of completed activations with approved recaps whose event date falls inside this window.",
+  avg: "Consumers sampled ÷ approved events run in this window, rounded to the nearest whole consumer per activation.",
+};
+
+/**
+ * Builds the drill-down route when a user clicks a Product or Retailer bar row
+ * inside ProgramPerformanceStage's sales/conversion breakdown.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildSalesRowDrilldownHref(
+  view: SalesStageView,
+  label: string,
+  startDate: string,
+  endDate: string,
+): string | null {
+  if (view === "retailers") {
+    const name = extractRetailerBannerName(label) || label.trim();
+    if (!name) return null;
+    return `/reports?chain=${encodeURIComponent(name)}&from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}`;
+  }
+  const name = label.trim();
+  if (!name) return null;
+  return `/reports/sku-scorecard?sku=${encodeURIComponent(name)}`;
+}
+
+const StageKpiSourceTrigger: React.FC<{
+  tenantId: string;
+  metric: KpiMetric;
+  year: number | null;
+  label: string;
+}> = ({ tenantId, metric, year, label }) => (
+  <KpiExplainTrigger
+    tenantId={tenantId}
+    metric={metric}
+    year={year}
+    label={label}
+    className="!w-5 h-5 inline-flex items-center justify-center !rounded-full bg-transparent border-0 p-0 transition-colors hover:bg-[var(--spark-surface-2)] focus-visible:outline focus-visible:outline-2"
+  >
+    <span
+      className="inline-flex items-center justify-center"
+      style={{ color: "var(--spark-text-meta)" }}
+    >
+      <FileText size={12.5} strokeWidth={1.85} aria-hidden="true" />
+    </span>
+  </KpiExplainTrigger>
+);
+
 export interface ProgramPerformanceStageProps {
   tenantId: string;
   startDate: string;
@@ -131,6 +196,7 @@ const SalesAndConversionStageBody: React.FC<{
   reportedSold,
   onSwitchToSampledProducts,
 }) => {
+  const navigate = useNavigate();
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const [barMode, setBarMode] = useState<RankedDisplayMode>("absolute");
@@ -290,6 +356,16 @@ const SalesAndConversionStageBody: React.FC<{
                 ? (n) => `${n.toFixed(1)}%`
                 : (n) => n.toLocaleString("en-US")
             }
+            onRowSelect={(row) => {
+              if (row.quiet) return;
+              const href = buildSalesRowDrilldownHref(
+                view,
+                row.label,
+                startDate,
+                endDate,
+              );
+              if (href) navigate(href);
+            }}
             renderRowAction={
               view === "retailers"
                 ? (row) => {
@@ -440,6 +516,16 @@ const SalesAndConversionStageBody: React.FC<{
             mode="absolute"
             ariaLabel="All sampled SKUs in this window"
             formatValue={(n) => n.toLocaleString("en-US")}
+            onRowSelect={(row) => {
+              if (row.quiet) return;
+              const href = buildSalesRowDrilldownHref(
+                "products",
+                row.label,
+                startDate,
+                endDate,
+              );
+              if (href) navigate(href);
+            }}
           />
 
           {sampledSlice.totalNamedCount > DEFAULT_VISIBLE_BREAKDOWN_ROWS ? (
@@ -509,6 +595,18 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   const [activityView, setActivityView] =
     useState<ActivityStageView>("velocity");
   const [salesView, setSalesView] = useState<SalesStageView>("products");
+  const defaultComparePrior = range !== "7d";
+  const [comparePriorOverride, setComparePriorOverride] = useState<{
+    range: ProgramPerformanceStageProps["range"];
+    value: boolean;
+  } | null>(null);
+  const comparePrior =
+    comparePriorOverride && comparePriorOverride.range === range
+      ? comparePriorOverride.value
+      : defaultComparePrior;
+  const toggleComparePrior = () => {
+    setComparePriorOverride({ range, value: !comparePrior });
+  };
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
 
@@ -560,6 +658,11 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     totalSampled,
   );
 
+  const explainYear = useMemo(() => {
+    const parsed = Number(endDate.slice(0, 4));
+    return Number.isFinite(parsed) && parsed >= 2020 ? parsed : null;
+  }, [endDate]);
+
   const kpiTabs = useMemo<FusedKpiTabItem[]>(
     () => [
       {
@@ -572,6 +675,15 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         ),
         note: `${totalEvents.toLocaleString("en-US")} approved ${totalEvents === 1 ? "recap" : "recaps"}`,
         title: "Plot consumers sampled over time and top splits",
+        infoTip: STAGE_KPI_INFO_TIPS.sampled,
+        explainSlot: (
+          <StageKpiSourceTrigger
+            tenantId={tenantId}
+            metric="consumers_reached"
+            year={explainYear}
+            label="Consumers sampled"
+          />
+        ),
       },
       {
         key: "sold",
@@ -583,6 +695,15 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         ),
         note: "retail & on-premise recaps",
         title: "Inspect units sold by product and retailer",
+        infoTip: STAGE_KPI_INFO_TIPS.sold,
+        explainSlot: (
+          <StageKpiSourceTrigger
+            tenantId={tenantId}
+            metric="products_sold"
+            year={explainYear}
+            label="Units sold"
+          />
+        ),
       },
       {
         key: "conversion",
@@ -597,6 +718,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
             ? `${sold.toLocaleString("en-US")} ÷ ${convEngagements.toLocaleString("en-US")}`
             : "retail & on-premise",
         title: "Inspect sample-to-sale conversion by product and retailer",
+        infoTip: STAGE_KPI_INFO_TIPS.conversion,
       },
       {
         key: "activations",
@@ -608,6 +730,15 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         ),
         note: "approved activations",
         title: "Plot approved events run per week and top stores",
+        infoTip: STAGE_KPI_INFO_TIPS.activations,
+        explainSlot: (
+          <StageKpiSourceTrigger
+            tenantId={tenantId}
+            metric="total_engagements"
+            year={explainYear}
+            label="Events run"
+          />
+        ),
       },
       {
         key: "avg",
@@ -619,9 +750,12 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         ),
         note: "sampled per activation",
         title: "Plot average sampled per activation",
+        infoTip: STAGE_KPI_INFO_TIPS.avg,
       },
     ],
     [
+      tenantId,
+      explainYear,
       totalSampled,
       priorSampled,
       priorLabel,
@@ -754,26 +888,69 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           </div>
 
           {isActivityKpi ? (
-            <div
-              className="pill-group max-w-full overflow-x-auto"
-              role="tablist"
-              aria-label="Chart breakdown view"
-            >
-              {visibleActivityViews.map((tab) => {
-                const active = effectiveActivityView === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setActivityView(tab.key)}
-                    className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
+              {effectiveActivityView === "velocity" ? (
+                <button
+                  type="button"
+                  data-testid="stage-compare-prior-toggle"
+                  aria-pressed={comparePrior}
+                  onClick={toggleComparePrior}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs whitespace-nowrap cursor-pointer transition-colors ${
+                    comparePrior ? "font-semibold" : "font-medium"
+                  }`}
+                  style={
+                    comparePrior
+                      ? {
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text)",
+                          border: "1px solid var(--spark-border)",
+                        }
+                      : {
+                          background: "transparent",
+                          color: "var(--spark-text-meta)",
+                          border:
+                            "1px solid var(--spark-hairline, var(--spark-border))",
+                        }
+                  }
+                  title={
+                    comparePrior
+                      ? `Hide ${priorLabel} comparison line`
+                      : `Compare weekly trend against ${priorLabel}`
+                  }
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-2 h-2 rounded-full"
+                    style={{
+                      background: comparePrior
+                        ? "var(--spark-ok-ink, var(--spark-lime))"
+                        : "rgba(var(--spark-ink-rgb), 0.25)",
+                    }}
+                  />
+                  vs prior
+                </button>
+              ) : null}
+              <div
+                className="pill-group max-w-full overflow-x-auto"
+                role="tablist"
+                aria-label="Chart breakdown view"
+              >
+                {visibleActivityViews.map((tab) => {
+                  const active = effectiveActivityView === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setActivityView(tab.key)}
+                      className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <div
@@ -803,15 +980,29 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         {isActivityKpi ? (
           <Suspense fallback={<PanelSkeleton label="Loading chart" />}>
             {effectiveActivityView === "velocity" ? (
-              <ConsumersPerWeek
-                tenantId={tenantId}
-                startDate={trendWindow.startDate}
-                endDate={trendWindow.endDate}
-                metric={reportMetric}
-                comparePrior={range !== "7d"}
-                hideRestingHeadline
-                height={256}
-              />
+              range !== "7d" ? (
+                <WeeklyPlot
+                  tenantId={tenantId}
+                  startDate={startDate}
+                  endDate={endDate}
+                  breakdown={breakdown}
+                  priorBreakdown={comparePrior ? priorBreakdown : null}
+                  priorShortLabel={priorLabel}
+                  metric={reportMetric}
+                  hideRestingHeadline
+                  height={256}
+                />
+              ) : (
+                <ConsumersPerWeek
+                  tenantId={tenantId}
+                  startDate={trendWindow.startDate}
+                  endDate={trendWindow.endDate}
+                  metric={reportMetric}
+                  comparePrior={comparePrior}
+                  hideRestingHeadline
+                  height={256}
+                />
+              )
             ) : effectiveActivityView === "stores" ? (
               <div className="space-y-5">
                 <RebookTopStoresBar

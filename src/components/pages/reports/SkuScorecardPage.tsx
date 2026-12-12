@@ -232,8 +232,11 @@ export const SkuComparisonMatrix: React.FC<{
           >
             <th
               scope="col"
-              className="text-left text-xs font-semibold px-4 py-3.5 w-40 align-bottom whitespace-nowrap"
-              style={{ color: "var(--spark-text-meta)" }}
+              className="text-left text-xs font-semibold px-4 py-3.5 w-40 align-bottom whitespace-nowrap sticky left-0 z-[2]"
+              style={{
+                color: "var(--spark-text-meta)",
+                background: "var(--spark-surface-2)",
+              }}
             >
               Metric
             </th>
@@ -308,8 +311,11 @@ export const SkuComparisonMatrix: React.FC<{
           <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
             <th
               scope="row"
-              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap"
-              style={{ color: "var(--spark-text-secondary)" }}
+              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap sticky left-0 z-[1]"
+              style={{
+                color: "var(--spark-text-secondary)",
+                background: "var(--spark-surface)",
+              }}
             >
               Units / Demo
             </th>
@@ -351,8 +357,11 @@ export const SkuComparisonMatrix: React.FC<{
           <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
             <th
               scope="row"
-              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap"
-              style={{ color: "var(--spark-text-secondary)" }}
+              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap sticky left-0 z-[1]"
+              style={{
+                color: "var(--spark-text-secondary)",
+                background: "var(--spark-surface)",
+              }}
             >
               Conversion %
             </th>
@@ -410,8 +419,11 @@ export const SkuComparisonMatrix: React.FC<{
           <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
             <th
               scope="row"
-              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap"
-              style={{ color: "var(--spark-text-secondary)" }}
+              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap sticky left-0 z-[1]"
+              style={{
+                color: "var(--spark-text-secondary)",
+                background: "var(--spark-surface)",
+              }}
             >
               First-Time Buyer %
             </th>
@@ -455,8 +467,11 @@ export const SkuComparisonMatrix: React.FC<{
           <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
             <th
               scope="row"
-              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap"
-              style={{ color: "var(--spark-text-secondary)" }}
+              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap sticky left-0 z-[1]"
+              style={{
+                color: "var(--spark-text-secondary)",
+                background: "var(--spark-surface)",
+              }}
             >
               Units Sold
             </th>
@@ -533,8 +548,11 @@ export const SkuComparisonMatrix: React.FC<{
           <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
             <th
               scope="row"
-              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap"
-              style={{ color: "var(--spark-text-secondary)" }}
+              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap sticky left-0 z-[1]"
+              style={{
+                color: "var(--spark-text-secondary)",
+                background: "var(--spark-surface)",
+              }}
             >
               Samples
             </th>
@@ -579,8 +597,11 @@ export const SkuComparisonMatrix: React.FC<{
           <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
             <th
               scope="row"
-              className="text-left text-xs font-medium px-4 py-3 align-top whitespace-nowrap"
-              style={{ color: "var(--spark-text-secondary)" }}
+              className="text-left text-xs font-medium px-4 py-3 align-top whitespace-nowrap sticky left-0 z-[1]"
+              style={{
+                color: "var(--spark-text-secondary)",
+                background: "var(--spark-surface)",
+              }}
             >
               <span className="inline-flex items-center gap-1.5">
                 <Store size={13} strokeWidth={1.85} aria-hidden="true" />
@@ -637,8 +658,11 @@ export const SkuComparisonMatrix: React.FC<{
           <tr>
             <th
               scope="row"
-              className="text-left text-xs font-medium px-4 py-3 align-top whitespace-nowrap"
-              style={{ color: "var(--spark-text-secondary)" }}
+              className="text-left text-xs font-medium px-4 py-3 align-top whitespace-nowrap sticky left-0 z-[1]"
+              style={{
+                color: "var(--spark-text-secondary)",
+                background: "var(--spark-surface)",
+              }}
             >
               <span className="inline-flex items-center gap-1.5">
                 <MessageSquareQuote
@@ -766,6 +790,86 @@ export const SkuScorecardTable: React.FC<{
   );
   const footer = useMemo(() => computeSkuTableFooter(items), [items]);
 
+  const keyTakeaways = useMemo(() => {
+    if (items.length === 0) return null;
+
+    const withConv = items.filter(
+      (i) => typeof i.conversionPct === "number" && Number.isFinite(i.conversionPct),
+    );
+    const qualifiedConv = withConv.filter((i) => i.demosCount >= 3);
+    const convPool = qualifiedConv.length > 0 ? qualifiedConv : withConv;
+    const topConverter =
+      [...convPool].sort(
+        (a, b) =>
+          (b.conversionPct ?? -1) - (a.conversionPct ?? -1) ||
+          b.unitsSold - a.unitsSold,
+      )[0] ?? null;
+
+    const topVolume =
+      [...items].sort(
+        (a, b) => b.unitsSold - a.unitsSold || b.samplesCount - a.samplesCount,
+      )[0] ?? null;
+    const volumeSharePct =
+      topVolume && footer.totalUnitsSold > 0
+        ? Math.round((topVolume.unitsSold / footer.totalUnitsSold) * 1000) / 10
+        : null;
+
+    const withUnitsDelta = items.filter(
+      (i) => typeof i.unitsDeltaPct === "number" && Number.isFinite(i.unitsDeltaPct),
+    );
+    const withConvDelta = items.filter(
+      (i) =>
+        typeof i.conversionDeltaPp === "number" &&
+        Number.isFinite(i.conversionDeltaPp),
+    );
+
+    let moverHeadline = "—";
+    let moverDetail = "Prior-window comparison unlocks as demos accumulate";
+    if (withUnitsDelta.length > 0) {
+      const positive = withUnitsDelta.filter((i) => (i.unitsDeltaPct ?? 0) > 0);
+      const pool = positive.length > 0 ? positive : withUnitsDelta;
+      const best = [...pool].sort(
+        (a, b) =>
+          Math.abs(b.unitsDeltaPct ?? 0) - Math.abs(a.unitsDeltaPct ?? 0),
+      )[0];
+      const delta = best.unitsDeltaPct ?? 0;
+      moverHeadline = `${best.productName} (${delta > 0 ? "+" : ""}${delta.toFixed(0)}% units)`;
+      moverDetail =
+        best.priorUnitsSold != null
+          ? `${best.unitsSold.toLocaleString("en-US")} vs ${best.priorUnitsSold.toLocaleString("en-US")} prior window`
+          : "Largest unit movement vs prior window";
+    } else if (withConvDelta.length > 0) {
+      const positive = withConvDelta.filter((i) => (i.conversionDeltaPp ?? 0) > 0);
+      const pool = positive.length > 0 ? positive : withConvDelta;
+      const best = [...pool].sort(
+        (a, b) =>
+          Math.abs(b.conversionDeltaPp ?? 0) - Math.abs(a.conversionDeltaPp ?? 0),
+      )[0];
+      const delta = best.conversionDeltaPp ?? 0;
+      moverHeadline = `${best.productName} (${delta > 0 ? "+" : ""}${delta.toFixed(1)}pp conv)`;
+      moverDetail = "Largest conversion shift vs prior window";
+    } else {
+      const topFirstTime = items
+        .filter(
+          (i) =>
+            typeof i.firstTimePct === "number" && Number.isFinite(i.firstTimePct),
+        )
+        .sort((a, b) => (b.firstTimePct ?? -1) - (a.firstTimePct ?? -1))[0];
+      if (topFirstTime) {
+        moverHeadline = `${topFirstTime.productName} (${topFirstTime.firstTimePct!.toFixed(1)}% NTB)`;
+        moverDetail = "Top first-time buyer recruiter in window";
+      }
+    }
+
+    return {
+      topConverter,
+      topVolume,
+      volumeSharePct,
+      moverHeadline,
+      moverDetail,
+    };
+  }, [items, footer.totalUnitsSold]);
+
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -842,6 +946,92 @@ export const SkuScorecardTable: React.FC<{
         </div>
       </div>
 
+      {keyTakeaways ? (
+        <div
+          data-testid="sku-scorecard-key-takeaways"
+          className="rounded-xl p-3.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs tab-num"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="min-w-0">
+            <p
+              className="text-[10.5px] font-semibold uppercase tracking-wider m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Top-Converting SKU
+            </p>
+            <p
+              className="text-xs font-bold m-0 mt-1 truncate"
+              style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
+              title={keyTakeaways.topConverter?.productName}
+            >
+              {keyTakeaways.topConverter
+                ? `${keyTakeaways.topConverter.productName} · ${keyTakeaways.topConverter.conversionPct!.toFixed(1)}%`
+                : "—"}
+            </p>
+            <p
+              className="text-[11px] m-0 mt-0.5 truncate"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {keyTakeaways.topConverter
+                ? `${keyTakeaways.topConverter.demosCount} demos · ${keyTakeaways.topConverter.unitsSold.toLocaleString("en-US")} sold`
+                : "Needs retail/on-premise conversion counts"}
+            </p>
+          </div>
+
+          <div className="min-w-0">
+            <p
+              className="text-[10.5px] font-semibold uppercase tracking-wider m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Top Volume Driver
+            </p>
+            <p
+              className="text-xs font-bold m-0 mt-1 truncate"
+              style={{ color: "var(--spark-text)" }}
+              title={keyTakeaways.topVolume?.productName}
+            >
+              {keyTakeaways.topVolume
+                ? `${keyTakeaways.topVolume.productName} · ${keyTakeaways.topVolume.unitsSold.toLocaleString("en-US")} sold`
+                : "—"}
+            </p>
+            <p
+              className="text-[11px] m-0 mt-0.5 truncate"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {keyTakeaways.volumeSharePct != null
+                ? `${keyTakeaways.volumeSharePct.toFixed(1)}% of SKU-attributed units sold`
+                : `${keyTakeaways.topVolume?.samplesCount.toLocaleString("en-US") ?? 0} samples handed out`}
+            </p>
+          </div>
+
+          <div className="min-w-0">
+            <p
+              className="text-[10.5px] font-semibold uppercase tracking-wider m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Biggest Period Mover
+            </p>
+            <p
+              className="text-xs font-bold m-0 mt-1 truncate"
+              style={{ color: "var(--spark-text)" }}
+              title={keyTakeaways.moverHeadline}
+            >
+              {keyTakeaways.moverHeadline}
+            </p>
+            <p
+              className="text-[11px] m-0 mt-0.5 truncate"
+              style={{ color: "var(--spark-text-meta)" }}
+              title={keyTakeaways.moverDetail}
+            >
+              {keyTakeaways.moverDetail}
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <div className="spark-card overflow-x-auto max-h-[68vh] overflow-y-auto">
         <table className="w-full text-sm border-collapse">
           <thead>
@@ -895,9 +1085,18 @@ export const SkuScorecardTable: React.FC<{
                           : "descending"
                         : "none"
                     }
-                    className={`${idx === 0 ? "pl-4 pr-3" : "px-2.5 lg:px-3"} py-2.5 font-semibold whitespace-nowrap ${
+                    className={`${
+                      idx === 0
+                        ? "pl-4 pr-3 sticky left-0 z-[3]"
+                        : "px-2.5 lg:px-3"
+                    } py-2.5 font-semibold whitespace-nowrap ${
                       col.align === "right" ? "text-right" : "text-left"
                     }`}
+                    style={
+                      idx === 0
+                        ? { background: "var(--spark-surface-2)" }
+                        : undefined
+                    }
                   >
                     <button
                       type="button"
@@ -976,7 +1175,14 @@ export const SkuScorecardTable: React.FC<{
                     containIntrinsicSize: "auto 48px",
                   }}
                 >
-                  <td className="pl-4 pr-2.5 py-2.5 font-semibold max-w-[16rem]">
+                  <td
+                    className="pl-4 pr-2.5 py-2.5 font-semibold max-w-[16rem] sticky left-0 z-[1]"
+                    style={{
+                      background: inDeck
+                        ? "var(--spark-surface-2)"
+                        : "var(--spark-surface)",
+                    }}
+                  >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="truncate" title={item.productName}>
                         {item.productName}
@@ -1111,7 +1317,10 @@ export const SkuScorecardTable: React.FC<{
                   color: "var(--spark-text)",
                 }}
               >
-                <td className="pl-4 pr-2.5 py-2.5 text-left whitespace-nowrap">
+                <td
+                  className="pl-4 pr-2.5 py-2.5 text-left whitespace-nowrap sticky left-0 z-[3]"
+                  style={{ background: "var(--spark-surface-2)" }}
+                >
                   Total / Avg{" "}
                   <span
                     className="font-normal"
