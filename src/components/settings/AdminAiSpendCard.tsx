@@ -377,7 +377,7 @@ const AdminAiSpendCard: React.FC = () => {
               }}
             >
               <div
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -397,7 +397,7 @@ const AdminAiSpendCard: React.FC = () => {
               }}
             >
               <div
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -430,7 +430,7 @@ const AdminAiSpendCard: React.FC = () => {
               }}
             >
               <div
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -456,7 +456,7 @@ const AdminAiSpendCard: React.FC = () => {
               }}
             >
               <div
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -517,7 +517,7 @@ const AdminAiSpendCard: React.FC = () => {
               style={{ borderBottom: "1px solid var(--spark-border)" }}
             >
               <span
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -565,7 +565,7 @@ const AdminAiSpendCard: React.FC = () => {
                     <tr
                       className="text-left mono"
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         letterSpacing: "0.12em",
                         color: "var(--spark-text-meta)",
                         background: "var(--spark-surface-2)",

@@ -9,7 +9,11 @@ import { createPortal } from "react-dom";
 import { HelpCircle } from "lucide-react";
 import { KpiDeltaBadge } from "@/motion/StudioKpiCard";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
-import { fusedKpiGridClass, type FusedKpiTabItem } from "./fusedKpiTabs";
+import {
+  computeInlineSparklineGeometry,
+  fusedKpiGridClass,
+  type FusedKpiTabItem,
+} from "./fusedKpiTabs";
 
 declare module "./fusedKpiTabs" {
   interface FusedKpiTabItem {
@@ -178,6 +182,51 @@ const KpiInfoPopover: React.FC<{
   );
 };
 
+const SPARKLINE_WIDTH = 56;
+const SPARKLINE_HEIGHT = 18;
+
+const KpiTrendSparkline: React.FC<{
+  values?: readonly number[] | null;
+}> = ({ values }) => {
+  const geom = computeInlineSparklineGeometry(
+    values,
+    SPARKLINE_WIDTH,
+    SPARKLINE_HEIGHT,
+  );
+  if (!geom) return null;
+  const stroke = geom.trendingUp
+    ? "var(--spark-ok-ink)"
+    : "var(--spark-text-meta)";
+
+  return (
+    <svg
+      width={SPARKLINE_WIDTH}
+      height={SPARKLINE_HEIGHT}
+      viewBox={`0 0 ${SPARKLINE_WIDTH} ${SPARKLINE_HEIGHT}`}
+      aria-hidden="true"
+      focusable="false"
+      data-testid="fused-kpi-sparkline"
+      data-trend={geom.trendingUp ? "up" : "neutral"}
+      className="hidden sm:inline-block shrink-0"
+    >
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={geom.points}
+      />
+      <circle
+        cx={geom.lastPoint.x}
+        cy={geom.lastPoint.y}
+        r={1.8}
+        fill={stroke}
+      />
+    </svg>
+  );
+};
+
 /**
  * Hairline-divided KPI header band fused directly to the top of a chart card.
  * Clicking a KPI tab switches the active chart series below it while displaying
@@ -246,20 +295,25 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
               >
                 {item.label}
               </p>
-              <div
-                className={`display tab-num mt-1.5 font-semibold leading-none ${
-                  item.untracked
-                    ? "text-sm font-normal"
-                    : "text-xl sm:text-2xl"
-                }`}
-                style={{
-                  color: item.untracked
-                    ? "var(--spark-text-meta)"
-                    : "var(--spark-text)",
-                  letterSpacing: item.untracked ? undefined : "-0.03em",
-                }}
-              >
-                {item.figure}
+              <div className="mt-1.5 flex items-center justify-between gap-2 min-w-0">
+                <div
+                  className={`display tab-num font-semibold leading-none ${
+                    item.untracked
+                      ? "text-sm font-normal"
+                      : "text-xl sm:text-2xl"
+                  }`}
+                  style={{
+                    color: item.untracked
+                      ? "var(--spark-text-meta)"
+                      : "var(--spark-text)",
+                    letterSpacing: item.untracked ? undefined : "-0.03em",
+                  }}
+                >
+                  {item.figure}
+                </div>
+                {!item.untracked ? (
+                  <KpiTrendSparkline values={item.sparkline} />
+                ) : null}
               </div>
             </div>
 

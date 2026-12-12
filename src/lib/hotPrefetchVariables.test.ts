@@ -62,7 +62,7 @@ describe("hotPrefetchVariables (exact Relay cache-key alignment)", () => {
     });
     expect(skuScorecardDefaultVariables("t-1", undefined, ref)).toEqual({
       tenantId: "t-1",
-      startDate: "2026-08-29",
+      startDate: "2026-08-30",
       endDate: "2026-11-27",
       limit: 200,
     });
@@ -74,7 +74,7 @@ describe("hotPrefetchVariables (exact Relay cache-key alignment)", () => {
       ),
     ).toEqual({
       tenantId: "t-1",
-      startDate: "2026-08-29",
+      startDate: "2026-08-30",
       endDate: "2026-11-27",
       states: ["TX"],
       chains: ["HEB"],

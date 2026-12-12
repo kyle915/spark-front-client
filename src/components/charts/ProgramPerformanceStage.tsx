@@ -1,9 +1,10 @@
 import React, { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, FileText } from "lucide-react";
+import { ArrowRight, FileText, MessageSquare, Target } from "lucide-react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { KpiExplainTrigger } from "@/components/ai/KpiExplanation";
+import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import type { KpiMetric } from "@/lib/kpiExplain";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { CountReel } from "@/motion/CountReel";
@@ -181,6 +182,116 @@ export const STAGE_KPI_INFO_TIPS: Record<PerformanceKpiTabKey, string> = {
     "Count of distinct completed events with approved recaps whose event date falls inside this window.",
   avg: "Consumers sampled ÷ distinct events run in this window, rounded to the nearest whole consumer per event.",
 };
+
+/**
+ * Builds a tailored Ask Spark prompt for the active KPI tab, date window,
+ * and optional territory scope so one click launches a context-rich query.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildStageAskSparkQuestion(args: {
+  activeKpi: PerformanceKpiTabKey;
+  startDate: string;
+  endDate: string;
+  territoryLabel?: string | null;
+}): string {
+  const { activeKpi, startDate, endDate, territoryLabel } = args;
+  const cleanScope = territoryLabel?.trim() ?? "";
+  const scopeSuffix = cleanScope ? ` in ${cleanScope}` : "";
+  switch (activeKpi) {
+    case "sold":
+      return `What drove units sold from ${startDate} to ${endDate}${scopeSuffix}, and which SKUs and retailers led sell-through?`;
+    case "conversion":
+      return `Why did sample-to-sale conversion perform the way it did from ${startDate} to ${endDate}${scopeSuffix}, and which stores or SKUs drove it?`;
+    case "activations":
+      return `How did our events run pace compare from ${startDate} to ${endDate}${scopeSuffix}, and where should we focus upcoming activations?`;
+    case "avg":
+      return `What drove average consumers sampled per event from ${startDate} to ${endDate}${scopeSuffix}, and which stores outperformed?`;
+    case "sampled":
+    default:
+      return `Why did consumers sampled trend the way it did from ${startDate} to ${endDate}${scopeSuffix}, and which stores or states drove the biggest shifts?`;
+  }
+}
+
+export interface WeeklyBenchmarkSummary {
+  avg: number;
+  peak: number;
+  aboveAvgCount: number;
+  totalWeeks: number;
+  priorAvg: number | null;
+  unitLabel: string;
+  noteText: string;
+}
+
+/**
+ * Computes period weekly average & peak benchmark stats for the active
+ * velocity metric directly from already-fetched `byWeek` rows.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function computeWeeklyBenchmarkSummary(
+  byWeek:
+    | ReadonlyArray<{ readonly consumers: number; readonly recaps: number }>
+    | null
+    | undefined,
+  metric: ReportChartMetric,
+  priorByWeek?:
+    | ReadonlyArray<{ readonly consumers: number; readonly recaps: number }>
+    | null,
+): WeeklyBenchmarkSummary | null {
+  const extract = (
+    rows:
+      | ReadonlyArray<{ readonly consumers: number; readonly recaps: number }>
+      | null
+      | undefined,
+  ): number[] => {
+    if (!rows || rows.length === 0) return [];
+    if (metric === "activations") return rows.map((w) => w.recaps);
+    if (metric === "avg") {
+      return rows.map((w) =>
+        w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0,
+      );
+    }
+    return rows.map((w) => w.consumers);
+  };
+
+  const values = extract(byWeek);
+  if (values.length === 0 || !values.some((v) => v > 0)) return null;
+
+  const avg = Math.round(
+    values.reduce((sum, v) => sum + v, 0) / values.length,
+  );
+  const peak = Math.max(...values);
+  const aboveAvgCount = values.filter((v) => v >= avg).length;
+
+  const priorValues = extract(priorByWeek);
+  const priorAvg =
+    priorValues.length > 0 && priorValues.some((v) => v > 0)
+      ? Math.round(
+          priorValues.reduce((sum, v) => sum + v, 0) / priorValues.length,
+        )
+      : null;
+
+  const unitLabel =
+    metric === "activations"
+      ? "recaps / wk"
+      : metric === "avg"
+        ? "sampled / event"
+        : "sampled / wk";
+
+  const priorPart =
+    priorAvg !== null
+      ? ` · Prior window avg: ${priorAvg.toLocaleString("en-US")}`
+      : "";
+
+  return {
+    avg,
+    peak,
+    aboveAvgCount,
+    totalWeeks: values.length,
+    priorAvg,
+    unitLabel,
+    noteText: `Period benchmark: ${avg.toLocaleString("en-US")} ${unitLabel} (${aboveAvgCount} of ${values.length} ${values.length === 1 ? "week" : "weeks"} at or above avg · Peak ${peak.toLocaleString("en-US")}${priorPart}).`,
+  };
+}
 
 /**
  * Builds the drill-down route when a user clicks a Product or Retailer bar row
@@ -662,6 +773,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   const [activityView, setActivityView] =
     useState<ActivityStageView>("velocity");
   const [salesView, setSalesView] = useState<SalesStageView>("products");
+  const [showBenchmark, setShowBenchmark] = useState(false);
   const defaultComparePrior = range !== "7d";
   const [comparePriorOverride, setComparePriorOverride] = useState<{
     range: ProgramPerformanceStageProps["range"];
@@ -741,12 +853,27 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     return Number.isFinite(parsed) && parsed >= 2020 ? parsed : null;
   }, [endDate]);
 
+  const weeklySparklines = useMemo(() => {
+    const rows = breakdown?.byWeek ?? [];
+    if (rows.length < 2) {
+      return { sampled: null, activations: null, avg: null } as const;
+    }
+    return {
+      sampled: rows.map((w) => w.consumers),
+      activations: rows.map((w) => w.recaps),
+      avg: rows.map((w) =>
+        w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0,
+      ),
+    } as const;
+  }, [breakdown?.byWeek]);
+
   const kpiTabs = useMemo<FusedKpiTabItem[]>(
     () => [
       {
         key: "sampled",
         label: "Consumers sampled",
         figure: <CountReel value={totalSampled} />,
+        sparkline: weeklySparklines.sampled,
         delta: toUniformBandDelta(
           formatPercentDelta(totalSampled, priorSampled, priorLabel),
           uniformSublabel,
@@ -812,6 +939,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         key: "activations",
         label: "Events run",
         figure: <CountReel value={totalEvents} />,
+        sparkline: weeklySparklines.activations,
         delta: toUniformBandDelta(
           formatPercentDelta(totalEvents, priorEvents, priorLabel),
           uniformSublabel,
@@ -835,6 +963,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         key: "avg",
         label: "Avg / event",
         figure: avgPerEvent != null ? <CountReel value={avgPerEvent} /> : "—",
+        sparkline: weeklySparklines.avg,
         delta: toUniformBandDelta(
           formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
           uniformSublabel,
@@ -847,6 +976,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     [
       tenantId,
       explainYear,
+      weeklySparklines,
       totalSampled,
       totalRecaps,
       priorSampled,
@@ -918,75 +1048,113 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     ],
   );
 
+  const benchmarkSummary = useMemo(
+    () =>
+      computeWeeklyBenchmarkSummary(
+        breakdown?.byWeek,
+        reportMetric,
+        priorBreakdown?.byWeek,
+      ),
+    [breakdown?.byWeek, reportMetric, priorBreakdown?.byWeek],
+  );
+
+  const territoryScopeLabel = scope.active
+    ? scope.summaryLabel?.trim() ||
+      [...scope.states, ...scope.chains].filter(Boolean).join(", ")
+    : null;
+
+  const handleAskSpark = () => {
+    dispatchOpenAskSpark({
+      tenantId,
+      question: buildStageAskSparkQuestion({
+        activeKpi,
+        startDate,
+        endDate,
+        territoryLabel: territoryScopeLabel,
+      }),
+    });
+  };
+
   return (
     <section
       data-program-performance-stage="true"
       aria-label={sectionTitle || "Program performance"}
       className="spark-card w-full overflow-hidden"
     >
-      {sectionTitle || headerControls || purchaseIntent ? (
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6"
-          style={{
-            borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
-          }}
-        >
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
-            {sectionTitle ? (
-              <h2
-                className="display text-base sm:text-lg font-semibold m-0"
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6"
+        style={{
+          borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+        }}
+      >
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
+          {sectionTitle ? (
+            <h2
+              className="display text-base sm:text-lg font-semibold m-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              {sectionTitle}
+            </h2>
+          ) : null}
+          <span
+            className="text-xs font-medium tab-num"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {friendlyDates}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {purchaseIntent ? (
+            <div
+              data-testid="stage-purchase-intent-badge"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs tab-num"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+              title={
+                purchaseIntent.asked
+                  ? `Purchase intent: ${purchaseIntent.rate} (${purchaseIntent.asked} asked)${purchaseIntent.priorText ? ` · ${purchaseIntent.priorText}` : ""}`
+                  : `Purchase intent: ${purchaseIntent.rate}`
+              }
+            >
+              <span style={{ color: "var(--spark-text-secondary)" }}>
+                Purchase intent
+              </span>
+              <span
+                className="font-semibold"
                 style={{ color: "var(--spark-text)" }}
               >
-                {sectionTitle}
-              </h2>
-            ) : null}
-            <span
-              className="text-xs font-medium tab-num"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              {friendlyDates}
-            </span>
-          </div>
-          {purchaseIntent || headerControls ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              {purchaseIntent ? (
-                <div
-                  data-testid="stage-purchase-intent-badge"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs tab-num"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    border: "1px solid var(--spark-hairline, var(--spark-border))",
-                  }}
-                  title={
-                    purchaseIntent.asked
-                      ? `Purchase intent: ${purchaseIntent.rate} (${purchaseIntent.asked} asked)${purchaseIntent.priorText ? ` · ${purchaseIntent.priorText}` : ""}`
-                      : `Purchase intent: ${purchaseIntent.rate}`
-                  }
+                {purchaseIntent.rate}
+              </span>
+              {purchaseIntent.asked ? (
+                <span
+                  className="hidden sm:inline text-[11px]"
+                  style={{ color: "var(--spark-text-meta)" }}
                 >
-                  <span style={{ color: "var(--spark-text-secondary)" }}>
-                    Purchase intent
-                  </span>
-                  <span
-                    className="font-semibold"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    {purchaseIntent.rate}
-                  </span>
-                  {purchaseIntent.asked ? (
-                    <span
-                      className="hidden sm:inline text-[11px]"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      · {purchaseIntent.asked} asked
-                    </span>
-                  ) : null}
-                </div>
+                  · {purchaseIntent.asked} asked
+                </span>
               ) : null}
-              {headerControls}
             </div>
           ) : null}
+          <button
+            type="button"
+            data-testid="stage-ask-spark-btn"
+            onClick={handleAskSpark}
+            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
+            style={{
+              color: "var(--spark-text-secondary)",
+              border: "1px solid var(--spark-hairline, var(--spark-border))",
+              background: "transparent",
+            }}
+            title="Ask Spark about the active KPI and date window"
+          >
+            <MessageSquare size={12.5} strokeWidth={1.9} aria-hidden="true" />
+            <span>Ask Spark</span>
+          </button>
+          {headerControls}
         </div>
-      ) : null}
+      </div>
 
       <FusedKpiHeaderBand
         items={kpiTabs}
@@ -1015,45 +1183,78 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           {isActivityKpi ? (
             <div className="flex flex-wrap items-center gap-2 max-w-full">
               {effectiveActivityView === "velocity" ? (
-                <button
-                  type="button"
-                  data-testid="stage-compare-prior-toggle"
-                  aria-pressed={comparePrior}
-                  onClick={toggleComparePrior}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs whitespace-nowrap cursor-pointer transition-colors ${
-                    comparePrior ? "font-semibold" : "font-medium"
-                  }`}
-                  style={
-                    comparePrior
-                      ? {
-                          background: "var(--spark-surface-2)",
-                          color: "var(--spark-text)",
-                          border: "1px solid var(--spark-border)",
-                        }
-                      : {
-                          background: "transparent",
-                          color: "var(--spark-text-meta)",
-                          border:
-                            "1px solid var(--spark-hairline, var(--spark-border))",
-                        }
-                  }
-                  title={
-                    comparePrior
-                      ? `Hide ${priorLabel} comparison line`
-                      : `Compare weekly trend against ${priorLabel}`
-                  }
-                >
-                  <span
-                    aria-hidden="true"
-                    className="inline-block w-2 h-2 rounded-full"
-                    style={{
-                      background: comparePrior
-                        ? "var(--spark-ok-ink, var(--spark-lime))"
-                        : "rgba(var(--spark-ink-rgb), 0.25)",
-                    }}
-                  />
-                  vs prior
-                </button>
+                <>
+                  <button
+                    type="button"
+                    data-testid="stage-compare-prior-toggle"
+                    aria-pressed={comparePrior}
+                    onClick={toggleComparePrior}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs whitespace-nowrap cursor-pointer transition-colors ${
+                      comparePrior ? "font-semibold" : "font-medium"
+                    }`}
+                    style={
+                      comparePrior
+                        ? {
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text)",
+                            border: "1px solid var(--spark-border)",
+                          }
+                        : {
+                            background: "transparent",
+                            color: "var(--spark-text-meta)",
+                            border:
+                              "1px solid var(--spark-hairline, var(--spark-border))",
+                          }
+                    }
+                    title={
+                      comparePrior
+                        ? `Hide ${priorLabel} comparison line`
+                        : `Compare weekly trend against ${priorLabel}`
+                    }
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-2 h-2 rounded-full"
+                      style={{
+                        background: comparePrior
+                          ? "var(--spark-ok-ink, var(--spark-lime))"
+                          : "rgba(var(--spark-ink-rgb), 0.25)",
+                      }}
+                    />
+                    vs prior
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="stage-benchmark-toggle"
+                    aria-pressed={showBenchmark}
+                    onClick={() => setShowBenchmark((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs whitespace-nowrap cursor-pointer transition-colors ${
+                      showBenchmark ? "font-semibold" : "font-medium"
+                    }`}
+                    style={
+                      showBenchmark
+                        ? {
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text)",
+                            border: "1px solid var(--spark-border)",
+                          }
+                        : {
+                            background: "transparent",
+                            color: "var(--spark-text-meta)",
+                            border:
+                              "1px solid var(--spark-hairline, var(--spark-border))",
+                          }
+                    }
+                    title={
+                      showBenchmark
+                        ? "Hide period weekly average benchmark"
+                        : "Show period weekly average benchmark"
+                    }
+                  >
+                    <Target size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                    Benchmark
+                  </button>
+                </>
               ) : null}
               <div
                 className="pill-group max-w-full overflow-x-auto"
@@ -1102,6 +1303,56 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           )}
         </div>
 
+        {isActivityKpi &&
+        effectiveActivityView === "velocity" &&
+        showBenchmark &&
+        benchmarkSummary ? (
+          <div
+            data-testid="stage-benchmark-summary"
+            className="rounded-lg px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 tab-num"
+            style={{
+              background: "rgba(var(--spark-ink-rgb), 0.025)",
+              border: "1px solid var(--spark-hairline, var(--spark-border))",
+              color: "var(--spark-text-secondary)",
+            }}
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-block w-3 border-t border-dashed"
+                  style={{ borderColor: "var(--spark-text-meta)" }}
+                />
+                <span>
+                  Period avg:{" "}
+                  <strong style={{ color: "var(--spark-text)" }}>
+                    {benchmarkSummary.avg.toLocaleString("en-US")}
+                  </strong>{" "}
+                  {benchmarkSummary.unitLabel}
+                </span>
+              </span>
+              <span>
+                Peak week:{" "}
+                <strong style={{ color: "var(--spark-text)" }}>
+                  {benchmarkSummary.peak.toLocaleString("en-US")}
+                </strong>
+              </span>
+              {benchmarkSummary.priorAvg !== null ? (
+                <span>
+                  Prior avg:{" "}
+                  <strong style={{ color: "var(--spark-text)" }}>
+                    {benchmarkSummary.priorAvg.toLocaleString("en-US")}
+                  </strong>
+                </span>
+              ) : null}
+            </div>
+            <span style={{ color: "var(--spark-text-meta)" }}>
+              {benchmarkSummary.aboveAvgCount} of {benchmarkSummary.totalWeeks}{" "}
+              {benchmarkSummary.totalWeeks === 1 ? "week" : "weeks"} at/above avg
+            </span>
+          </div>
+        ) : null}
+
         {isActivityKpi ? (
           <Suspense fallback={<PanelSkeleton label="Loading chart" />}>
             {effectiveActivityView === "velocity" ? (
@@ -1114,6 +1365,11 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   priorBreakdown={comparePrior ? priorBreakdown : null}
                   priorShortLabel={priorLabel}
                   metric={reportMetric}
+                  note={
+                    showBenchmark && benchmarkSummary
+                      ? benchmarkSummary.noteText
+                      : undefined
+                  }
                   hideRestingHeadline
                   height={256}
                 />
@@ -1124,6 +1380,11 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   endDate={trendWindow.endDate}
                   metric={reportMetric}
                   comparePrior={comparePrior}
+                  note={
+                    showBenchmark && benchmarkSummary
+                      ? benchmarkSummary.noteText
+                      : undefined
+                  }
                   hideRestingHeadline
                   height={256}
                 />

@@ -110,7 +110,7 @@ describe("R12 SKU Scorecard helpers", () => {
   it("builds preset and custom date ranges with invalid fallback to 90d", () => {
     const now = new Date(2026, 10, 29); // Nov 29, 2026
     expect(buildScorecardRange("30", "", "", now)).toEqual({
-      startDate: "2026-10-30",
+      startDate: "2026-10-31",
       endDate: "2026-11-29",
       label: "Last 30 days",
     });

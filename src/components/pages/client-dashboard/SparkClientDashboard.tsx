@@ -57,6 +57,10 @@ import {
   useActiveTerritoryScope,
   useTerritoryStore,
 } from "@/store/territoryStore";
+import {
+  periodToClientHorizon,
+  useReportingPeriodStore,
+} from "@/store/reportingPeriodStore";
 import DashboardProgramSwitch from "@/field/DashboardProgramSwitch";
 import { isTorchTenant } from "@/field/torch";
 import { useDashboardProgram } from "@/field/useDashboardProgram";
@@ -545,14 +549,18 @@ const ClientInner: React.FC = () => {
   };
 
   // Shared Overview date horizon (30d / 90d / YTD) driving ClientProgramSnapshot,
-  // WeekAheadPanel, and ClientFieldProofStrip together.
+  // WeekAheadPanel, and ClientFieldProofStrip together, synced across reporting routes.
   // Intentionally NOT RequestsQuery first:2000 — that pulls products,
   // openShifts, nested location trees this page never renders.
-  const [horizon, setHorizon] = useState<ClientSnapshotHorizon>("30d");
+  const storedPeriod = useReportingPeriodStore((s) => s.period);
+  const [horizon, setHorizon] = useState<ClientSnapshotHorizon>(() =>
+    storedPeriod ? periodToClientHorizon(storedPeriod) : "30d",
+  );
   const [isHorizonPending, startHorizonTransition] = useTransition();
   const [purchaseIntentSummary, setPurchaseIntentSummary] =
     useState<ClientPurchaseIntentSummary | null>(null);
   const handleHorizonChange = useCallback((next: ClientSnapshotHorizon) => {
+    useReportingPeriodStore.getState().setPeriod(next);
     startHorizonTransition(() => {
       setHorizon(next);
     });
@@ -704,7 +712,7 @@ const ClientInner: React.FC = () => {
 
       {/* Tab content */}
       {activeTab === "overview" && (<>
-        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
+        <div className="sticky top-0 z-20 spark-sticky-horizon -mx-2 px-2 py-2 rounded-xl flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
           <div
             className="flex flex-wrap items-center gap-2.5"
             role="region"
@@ -898,7 +906,7 @@ const ClientInner: React.FC = () => {
               ) : null}
             </div>
             {tenantId ? (
-              <div className="client-weekly-slot min-w-0 xl:sticky xl:top-4 self-start empty:hidden">
+              <div className="client-weekly-slot min-w-0 xl:sticky xl:top-16 self-start empty:hidden">
                 <ErrorBoundary fallback={null}>
                   <Suspense fallback={null}>
                     <ClientFieldProofStrip

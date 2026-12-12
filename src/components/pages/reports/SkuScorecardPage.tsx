@@ -14,6 +14,7 @@ import {
   Check,
   Copy,
   Download,
+  MessageSquare,
   MessageSquareQuote,
   Palette,
   Presentation,
@@ -37,6 +38,12 @@ import type { TenantSkuScorecardQuery as TenantSkuScorecardQueryType } from "@ap
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { useBuyerPackStore } from "@/store/buyerPackStore";
+import {
+  normalizeSharedPeriod,
+  periodToScorecardRangeKey,
+  useReportingPeriodStore,
+} from "@/store/reportingPeriodStore";
+import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -117,14 +124,14 @@ const ScorecardSkeleton: React.FC = () => (
 
 const LeaderPill: React.FC = () => (
   <span
-    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold shrink-0"
+    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold shrink-0"
     style={{
       background: "var(--spark-ok-bg)",
       color: "var(--spark-ok-ink)",
       border: "1px solid var(--spark-ok-border)",
     }}
   >
-    <Award size={10.5} strokeWidth={2.2} aria-hidden="true" />
+    <Award size={11} strokeWidth={2.2} aria-hidden="true" />
     <span>Leader</span>
   </span>
 );
@@ -516,7 +523,7 @@ export const SkuComparisonMatrix: React.FC<{
                   </div>
                   {sku.weeklyTrend && sku.weeklyTrend.length >= 2 ? (
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="text-[10px]" style={{ color: "var(--spark-text-meta)" }}>
+                      <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
                         Weekly units ({sku.weeklyTrend.length}w)
                       </span>
                       <SkuWeeklyTrendSvg points={sku.weeklyTrend} width={72} height={18} />
@@ -957,7 +964,7 @@ export const SkuScorecardTable: React.FC<{
         >
           <div className="min-w-0">
             <p
-              className="text-[10.5px] font-semibold uppercase tracking-wider m-0"
+              className="text-[11px] font-semibold uppercase tracking-wider m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Top-Converting SKU
@@ -983,7 +990,7 @@ export const SkuScorecardTable: React.FC<{
 
           <div className="min-w-0">
             <p
-              className="text-[10.5px] font-semibold uppercase tracking-wider m-0"
+              className="text-[11px] font-semibold uppercase tracking-wider m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Top Volume Driver
@@ -1009,7 +1016,7 @@ export const SkuScorecardTable: React.FC<{
 
           <div className="min-w-0">
             <p
-              className="text-[10.5px] font-semibold uppercase tracking-wider m-0"
+              className="text-[11px] font-semibold uppercase tracking-wider m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Biggest Period Mover
@@ -1198,7 +1205,7 @@ export const SkuScorecardTable: React.FC<{
                     <span>{item.demosCount.toLocaleString("en-US")}</span>
                     {item.demosCount > 0 && item.demosCount < 3 ? (
                       <span
-                        className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium"
+                        className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
                         style={{
                           background: "var(--spark-warn-soft, rgba(245,158,11,0.12))",
                           color: "var(--spark-warn-ink, var(--spark-text-meta))",
@@ -1218,7 +1225,7 @@ export const SkuScorecardTable: React.FC<{
                       <span>{item.unitsSold.toLocaleString("en-US")}</span>
                       {item.unitsDeltaPct != null ? (
                         <span
-                          className="text-[10px] font-medium"
+                          className="text-[11px] font-medium"
                           style={{
                             color:
                               item.unitsDeltaPct > 0.5
@@ -1257,7 +1264,7 @@ export const SkuScorecardTable: React.FC<{
                     </div>
                     {item.conversionDeltaPp != null ? (
                       <div
-                        className="text-[10px]"
+                        className="text-[11px]"
                         style={{
                           color:
                             item.conversionDeltaPp > 0.2
@@ -1750,15 +1757,42 @@ const SkuScorecardBody: React.FC<{
   );
 };
 
+function parseScorecardRangeParam(
+  raw: string | null,
+): SkuScorecardRangeKey | null {
+  const clean = (raw || "").trim().toLowerCase();
+  if (clean === "30" || clean === "30d") return "30";
+  if (clean === "90" || clean === "90d") return "90";
+  if (clean === "180" || clean === "180d") return "180";
+  if (clean === "ytd") return "ytd";
+  if (clean === "custom") return "custom";
+  return null;
+}
+
 export default function SkuScorecardPage() {
   const { tenantId, tenantMeta, tenantSlug } = useAuthStore();
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
   const brandName = tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug);
+  const [searchParams] = useSearchParams();
+
+  const initialRangeKey = useMemo<SkuScorecardRangeKey>(() => {
+    const explicitUrlRange = parseScorecardRangeParam(searchParams.get("range"));
+    if (explicitUrlRange) return explicitUrlRange;
+    const storedPeriod = useReportingPeriodStore.getState().period;
+    if (storedPeriod) {
+      return periodToScorecardRangeKey(storedPeriod, "90");
+    }
+    return "90";
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inspect URL ?range= and shared session period once on mount
+  }, []);
 
   const [isPending, startTransition] = useTransition();
-  const [uiRangeKey, setUiRangeKey] = useState<SkuScorecardRangeKey>("90");
-  const [queryRangeKey, setQueryRangeKey] = useState<SkuScorecardRangeKey>("90");
+  const [uiRangeKey, setUiRangeKey] =
+    useState<SkuScorecardRangeKey>(initialRangeKey);
+  const [queryRangeKey, setQueryRangeKey] =
+    useState<SkuScorecardRangeKey>(initialRangeKey);
   const [uiCustomFrom, setUiCustomFrom] = useState("");
   const [queryCustomFrom, setQueryCustomFrom] = useState("");
   const [uiCustomTo, setUiCustomTo] = useState("");
@@ -1769,12 +1803,17 @@ export default function SkuScorecardPage() {
     setExportFn(() => fn);
   }, []);
 
-  const handleRangeKey = useCallback((next: SkuScorecardRangeKey) => {
-    setUiRangeKey(next);
-    startTransition(() => {
-      setQueryRangeKey(next);
-    });
-  }, []);
+  const handleRangeKey = useCallback(
+    (next: SkuScorecardRangeKey) => {
+      setUiRangeKey(next);
+      const norm = normalizeSharedPeriod(next);
+      if (norm) setSharedPeriod(norm);
+      startTransition(() => {
+        setQueryRangeKey(next);
+      });
+    },
+    [setSharedPeriod],
+  );
 
   const handleCustomFrom = useCallback((next: string) => {
     setUiCustomFrom(next);
@@ -1841,6 +1880,21 @@ export default function SkuScorecardPage() {
                       </button>
                     ))}
                   </div>
+                  <SparkGhostButton
+                    data-testid="sku-scorecard-ask-spark-btn"
+                    onClick={() => {
+                      const scopePart = scope.active
+                        ? ` in ${scope.summaryLabel}`
+                        : "";
+                      dispatchOpenAskSpark({
+                        tenantId: String(tenantId),
+                        question: `Analyze our SKU scorecard${scopePart} from ${headerRange.startDate} to ${headerRange.endDate}: which flavors lead conversion and units per demo, and which SKUs have taste or price feedback we should act on?`,
+                      });
+                    }}
+                  >
+                    <MessageSquare size={14} strokeWidth={1.85} aria-hidden="true" />
+                    Ask Spark
+                  </SparkGhostButton>
                   <SparkGhostButton
                     onClick={() => exportFn?.()}
                     disabled={!exportFn}

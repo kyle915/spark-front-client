@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s54",
+    date: "December 12, 2026",
+    title: "Inline KPI Trend Sparklines, Tabbed Deep-Dive Insights, Shared Reporting Period Sync, Sticky Home Controls & 1-Click Ask Spark Chart Analysis",
+    items: [
+      "Program Performance KPI tiles now include crisp inline weekly trend sparklines at a glance plus an optional Benchmark toggle on the active weekly trend chart.",
+      "Home Overview now replaces the long vertical stack inside deeper insights with a compact Performance Drivers bar and a focused 3-tab analytics drawer (Shopper & Shelf Voice, Geo & Markets, and Goals & Timeline), alongside a softly sticky 30d / 90d / YTD horizon bar.",
+      "Your selected reporting period now stays in sync across Home, SKU Scorecard, Shelf & Voice, Buyer Report, and Program Report with exact inclusive date counts, and quiet Ask Spark triggers on key charts open the assistant pre-filled with your active metric, date window, and territory.",
+    ],
+  },
+  {
     id: "2026-12-11s52",
     date: "December 11, 2026",
     title: "Streamlined Home Navigation: Overview & Program Report",

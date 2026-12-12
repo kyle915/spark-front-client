@@ -16,6 +16,55 @@ export interface FusedKpiTabItem {
   untracked?: boolean;
   /** Optional title tooltip on the tab button. */
   title?: string;
+  /** Optional weekly trend points (>= 2 non-all-zero values) rendered inline inside the tile. */
+  sparkline?: readonly number[] | null;
+}
+
+export interface InlineSparklineGeometry {
+  points: string;
+  lastPoint: { x: number; y: number };
+  trendingUp: boolean;
+}
+
+/**
+ * Computes normalized SVG polyline points and final-dot coordinates for an inline
+ * KPI micro-sparkline. Returns null when fewer than 2 finite points exist or every
+ * point is zero so sparse/empty metrics never paint misleading flat lines.
+ */
+export function computeInlineSparklineGeometry(
+  values: readonly number[] | null | undefined,
+  width = 56,
+  height = 18,
+  pad = 2.5,
+): InlineSparklineGeometry | null {
+  if (!values || values.length < 2) return null;
+  const clean = values.filter(
+    (n): n is number => typeof n === "number" && Number.isFinite(n),
+  );
+  if (clean.length < 2 || !clean.some((n) => n !== 0)) return null;
+  if (width <= pad * 2 || height <= pad * 2) return null;
+
+  const min = Math.min(...clean);
+  const max = Math.max(...clean);
+  const span = max - min;
+  const innerW = width - pad * 2;
+  const innerH = height - pad * 2;
+
+  const pts = clean.map((v, idx) => {
+    const x = pad + (idx / (clean.length - 1)) * innerW;
+    const norm = span === 0 ? 0.5 : (v - min) / span;
+    const y = pad + (1 - norm) * innerH;
+    return {
+      x: Math.round(x * 100) / 100,
+      y: Math.round(y * 100) / 100,
+    };
+  });
+
+  return {
+    points: pts.map((p) => `${p.x},${p.y}`).join(" "),
+    lastPoint: pts[pts.length - 1],
+    trendingUp: clean[clean.length - 1] > clean[0],
+  };
 }
 
 export interface MonthlyRatePoint {

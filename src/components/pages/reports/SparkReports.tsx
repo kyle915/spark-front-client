@@ -53,6 +53,11 @@ import type { ProgramReportHeaderQuery as ProgramReportHeaderQueryType } from "@
 import { KpiExplainTrigger } from "@/components/ai/KpiExplanation";
 import { useAuthStore } from "@/store/authStore";
 import {
+  normalizeSharedPeriod,
+  periodToScorecardRangeKey,
+  useReportingPeriodStore,
+} from "@/store/reportingPeriodStore";
+import {
   TerritoryScopeOverrideProvider,
   matchesTerritoryScope,
   territoryFilterArgs,
@@ -633,7 +638,7 @@ const FieldPhotos: React.FC<{
   const hasBest = picked.best.length > 0;
   const showAll = !hasBest || view === "all";
   return (
-    <div className="spark-card p-5 spark-print-keep" id="report-photos">
+    <div className="spark-card p-5 sm:p-6 spark-print-keep" id="report-photos">
       {hasBest ? (
         <div
           className="pill-group mb-3 print:hidden"
@@ -682,6 +687,43 @@ const FieldPhotos: React.FC<{
   );
 };
 
+const ReportChartsGridSkeleton: React.FC = () => (
+  <div
+    className="grid lg:grid-cols-3 gap-5"
+    aria-busy="true"
+    aria-label="Loading request charts"
+  >
+    <div className="lg:col-span-2 spark-card p-5 sm:p-6 space-y-3">
+      <div className="skeleton-block h-4 w-36" />
+      <div className="skeleton-block h-3 w-48" />
+      <div className="skeleton-block h-[220px] sm:h-[240px] w-full rounded-[12px]" />
+    </div>
+    <div className="spark-card p-5 sm:p-6 space-y-3">
+      <div className="skeleton-block h-4 w-32" />
+      <div className="skeleton-block h-3 w-44" />
+      <div className="skeleton-block h-[220px] sm:h-[240px] w-full rounded-[12px]" />
+    </div>
+  </div>
+);
+
+const ReportPhotoGridSkeleton: React.FC = () => (
+  <div
+    className="spark-card p-5 sm:p-6 space-y-4"
+    aria-busy="true"
+    aria-label="Loading field photos"
+  >
+    <div className="skeleton-block h-7 w-44 rounded-full" />
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      {[0, 1, 2, 3].map((i) => (
+        <div
+          key={i}
+          className="skeleton-block aspect-[4/3] w-full rounded-[10px]"
+        />
+      ))}
+    </div>
+  </div>
+);
+
 const ChartCard: React.FC<{
   title: string;
   subtitle: string;
@@ -691,7 +733,7 @@ const ChartCard: React.FC<{
   empty?: boolean;
   children: React.ReactNode;
 }> = ({ title, subtitle, headline, onPlotMouseLeave, tall, empty, children }) => (
-  <div className="spark-card p-5 spark-print-keep">
+  <div className="spark-card p-5 sm:p-6 spark-print-keep">
     <h3 className="spark-title font-semibold mb-1">{title}</h3>
     <p
       className={headline ? "text-xs mb-2.5" : "text-xs mb-3"}
@@ -1248,12 +1290,20 @@ export function ProgramReportBody({
   const { isAdmin: isStaffView } = useSparkRole();
   const environment = useRelayEnvironment();
   const [searchParams, setSearchParams] = useSearchParams();
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
   const explicitUrlRange = useMemo(
     () => parseReportsUrlParams(searchParams.toString()).range,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- inspect initial URL ?range= override once on mount
     [],
   );
   const mappedInitialRange = mapHorizonToReportRangeKey(initialRange);
+  const initialSharedRange = useMemo<RangeKey | null>(() => {
+    if (mappedInitialRange || explicitUrlRange) return null;
+    const storedPeriod = useReportingPeriodStore.getState().period;
+    if (!storedPeriod) return null;
+    return periodToScorecardRangeKey(storedPeriod, "90");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inspect shared session period once on mount
+  }, []);
   const initialUrlPatch = useMemo(
     () => (embedded ? {} : parseReportsUrlParams(searchParams.toString())),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read initial URL params once on mount
@@ -1262,16 +1312,17 @@ export function ProgramReportBody({
   const stickyKey = `@spark.view.reports/${tenantId || "all"}`;
   const [stickyRangeKey, setStickyRangeKey] = useStickyState<RangeKey>(
     `${stickyKey}/range`,
-    initialUrlPatch.range ?? mappedInitialRange ?? "90",
+    initialUrlPatch.range ?? mappedInitialRange ?? initialSharedRange ?? "90",
     (raw) =>
       raw === "30" || raw === "90" || raw === "180" || raw === "ytd" || raw === "custom"
         ? raw
         : null,
   );
-  const [embeddedRangeKey, setEmbeddedRangeKey] = useState<RangeKey | null>(() => {
-    if (!embedded) return null;
+  const [sessionRangeKey, setSessionRangeKey] = useState<RangeKey | null>(() => {
     if (explicitUrlRange) return explicitUrlRange;
-    return mappedInitialRange;
+    if (embedded && mappedInitialRange) return mappedInitialRange;
+    if (initialSharedRange) return initialSharedRange;
+    return null;
   });
   const prevInitialRangeRef = useRef<RangeKey | null>(mappedInitialRange);
   useEffect(() => {
@@ -1279,20 +1330,18 @@ export function ProgramReportBody({
     if (mappedInitialRange && mappedInitialRange !== prevInitialRangeRef.current) {
       prevInitialRangeRef.current = mappedInitialRange;
       if (!explicitUrlRange) {
-        setEmbeddedRangeKey(mappedInitialRange);
+        setSessionRangeKey(mappedInitialRange);
       }
     }
   }, [embedded, mappedInitialRange, explicitUrlRange]);
   const rangeKey: RangeKey =
-    embedded && embeddedRangeKey !== null ? embeddedRangeKey : stickyRangeKey;
+    sessionRangeKey !== null ? sessionRangeKey : stickyRangeKey;
   const setRangeKey = useCallback(
     (next: RangeKey) => {
-      if (embedded) {
-        setEmbeddedRangeKey(next);
-      }
+      setSessionRangeKey(next);
       setStickyRangeKey(next);
     },
-    [embedded, setStickyRangeKey],
+    [setStickyRangeKey],
   );
   const isYmd = (raw: unknown) =>
     typeof raw === "string" && (raw === "" || /^\d{4}-\d{2}-\d{2}$/.test(raw)) ? raw : null;
@@ -2162,6 +2211,8 @@ export function ProgramReportBody({
                                     role="radio"
                                     aria-checked={active}
                                     onClick={() => {
+                                      const norm = normalizeSharedPeriod(key);
+                                      if (norm) setSharedPeriod(norm);
                                       startTransition(() => setRangeKey(key));
                                       if (key !== "custom") setRangePopoverOpen(false);
                                     }}
@@ -2553,6 +2604,8 @@ export function ProgramReportBody({
                   const r = (f.range || "90d").replace(/d$/, "");
                   startTransition(() => {
                     if (r === "30" || r === "90" || r === "180" || r === "ytd" || r === "custom") {
+                      const norm = normalizeSharedPeriod(r);
+                      if (norm) setSharedPeriod(norm);
                       setRangeKey(r);
                       if (r === "custom") {
                         setCustomFrom(f.customStart || "");
@@ -3297,7 +3350,7 @@ export function ProgramReportBody({
           ) : null}
 
           {isBandVisibleInLens("overview", lens) ? (
-            <Suspense fallback={null}>
+            <Suspense fallback={<ReportChartsGridSkeleton />}>
               <RequestChartsRow />
             </Suspense>
           ) : null}
@@ -3311,7 +3364,7 @@ export function ProgramReportBody({
             >
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 {/* Left Breakdown Card: Stores | Retailers | States */}
-                <div className="spark-card p-5 space-y-4 min-w-0">
+                <div className="spark-card p-5 sm:p-6 space-y-4 min-w-0">
                   <div
                     className="spark-hub-tabs"
                     role="tablist"
@@ -3384,7 +3437,7 @@ export function ProgramReportBody({
                 </div>
 
                 {/* Right Breakdown Card: SKUs | Trial-to-Sale Funnel */}
-                <div className="spark-card p-5 space-y-4 min-w-0">
+                <div className="spark-card p-5 sm:p-6 space-y-4 min-w-0">
                   <div
                     className="spark-hub-tabs"
                     role="tablist"
@@ -3601,7 +3654,7 @@ export function ProgramReportBody({
               minHeight={260}
               anchorId="report-photos"
             >
-              <Suspense fallback={<PanelSkeleton label="Loading photos" />}>
+              <Suspense fallback={<ReportPhotoGridSkeleton />}>
                 <FieldPhotos
                   view={photosView}
                   onViewChange={setPhotosView}
@@ -3622,26 +3675,12 @@ export function ProgramReportBody({
             >
               <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
                 <section className="min-w-0">
-                  <Suspense
-                    fallback={
-                      <div
-                        className="min-h-[160px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
-                        aria-hidden="true"
-                      />
-                    }
-                  >
+                  <Suspense fallback={<PanelSkeleton label="Loading competitor mentions" />}>
                     <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
                   </Suspense>
                 </section>
                 <section className="min-w-0">
-                  <Suspense
-                    fallback={
-                      <div
-                        className="min-h-[160px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
-                        aria-hidden="true"
-                      />
-                    }
-                  >
+                  <Suspense fallback={<PanelSkeleton label="Loading regional product demand" />}>
                     <ProductRegions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
                   </Suspense>
                 </section>

@@ -6,16 +6,34 @@ import { useDashboardProgram } from "@/field/useDashboardProgram";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link, Navigate, useNavigate } from "react-router";
-import { X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  MapPin,
+  MessageCircle,
+  MessageSquare,
+  Target,
+  X,
+} from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 import useSparkRole from "@/hooks/useSparkRole";
+import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { EventDashboardTimelineQuery } from "@/api/queries/EventDashboardTimelineQuery";
 import type { EventDashboardTimelineQuery as EventDashboardTimelineQueryType } from "@api/queries/__generated__/EventDashboardTimelineQuery.graphql";
+import { TenantWhatChangedQuery } from "@/api/queries/TenantWhatChangedQuery";
+import type { TenantWhatChangedQuery as TenantWhatChangedQueryType } from "@api/queries/__generated__/TenantWhatChangedQuery.graphql";
 import type { DashboardFilters } from "@/components/filters/FiltersPanel";
 import BelowFold from "@/components/insights/BelowFold";
 import PaceToGoalHero from "@/components/insights/PaceToGoalHero";
-import ExecutiveInsightsStrip from "@/components/insights/ExecutiveInsightsStrip";
+import ExecutiveInsightsStrip, {
+  WhatChangedDriversCard,
+} from "@/components/insights/ExecutiveInsightsStrip";
 import WeeklySummaryCard from "@/components/ai/WeeklySummaryCard";
 import StoreInsightsCards from "@/components/ai/StoreInsightsCards";
 import WhatChangedLine from "@/components/explain/WhatChangedLine";
@@ -94,7 +112,7 @@ export const ActivationBreakdownView: React.FC<{
   return (
     <div
       data-activation-stacked-bar="true"
-      className="spark-card p-6 lg:p-8"
+      className="spark-card p-5 sm:p-6"
       style={{
         opacity: demoted ? 0.68 : 1,
       }}
@@ -328,7 +346,7 @@ function InsightsTimeline({
   );
 
   return (
-    <div className="spark-card p-6 lg:p-8">
+    <div className="spark-card p-5 sm:p-6">
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
         <div className="flex items-center gap-2.5 flex-wrap">
           <h2
@@ -557,6 +575,54 @@ export function computePerformanceDateWindow(
   };
 }
 
+export type InsightsDetailTab = "voice" | "markets" | "goals";
+
+const INSIGHTS_DETAIL_TABS: ReadonlyArray<{
+  key: InsightsDetailTab;
+  label: string;
+  icon: typeof MessageCircle;
+}> = [
+  { key: "voice", label: "Shopper & Shelf Voice", icon: MessageCircle },
+  { key: "markets", label: "Geo & Markets", icon: MapPin },
+  { key: "goals", label: "Goals & Timeline", icon: Target },
+];
+
+/**
+ * Clickable performance-driver chips synced to the active window without
+ * duplicating WhatChangedLine's summary sentence.
+ */
+const MergedDriverChips: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  onSelectState: (code: string) => void;
+  onSelectChain: (chain: string) => void;
+}> = ({ tenantId, startDate, endDate, onSelectState, onSelectChain }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const data = useLazyLoadQuery<TenantWhatChangedQueryType>(
+    TenantWhatChangedQuery,
+    { tenantId, startDate, endDate, ...territoryArgs },
+    { fetchPolicy: "store-or-network" },
+  );
+  return (
+    <WhatChangedDriversCard
+      whatChanged={data.tenantWhatChanged}
+      chromeless
+      hideText
+      onCrossFilterState={onSelectState}
+      onCrossFilterChain={onSelectChain}
+    />
+  );
+};
+
+const GeoAndMetroSkeleton: React.FC = () => (
+  <div className="space-y-6" aria-busy="true" aria-label="Loading geo and metro analytics">
+    <PanelSkeleton label="Loading geographic heatmap" />
+    <PanelSkeleton label="Loading metro breakdown" />
+  </div>
+);
+
 /** Program analytics body — embedded on Dashboard (admin + client). */
 export function InsightsBody({
   embedded = false,
@@ -581,6 +647,7 @@ export function InsightsBody({
   );
   const [selectedState, setSelectedState] = useState<string | null>(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [detailTab, setDetailTab] = useState<InsightsDetailTab>("voice");
   const [copying, setCopying] = useState(false);
   const { program, choose: chooseProgram } = useDashboardProgram(torch);
   const fieldProgram = program === "field";
@@ -780,17 +847,15 @@ export function InsightsBody({
       <>
       {/* Full-width KPI header tabs fused to the active chart stage under one page range,
           followed by the narrative summary paired alongside Next Moves only when populated. */}
-      {tenantId && (
+      {tenantId && !omitStage && (
         <div className="space-y-6 w-full">
-          {!omitStage ? (
-            <ProgramPerformanceStage
-              tenantId={tenantId}
-              startDate={startDate}
-              endDate={endDate}
-              range={stageRange}
-              rangeLabel={rangeLabel}
-            />
-          ) : null}
+          <ProgramPerformanceStage
+            tenantId={tenantId}
+            startDate={startDate}
+            endDate={endDate}
+            range={stageRange}
+            rangeLabel={rangeLabel}
+          />
 
           <div
             className={
@@ -799,7 +864,7 @@ export function InsightsBody({
                 : "space-y-6"
             }
           >
-            <div className="spark-card p-5 lg:p-6 min-w-0">
+            <div className="spark-card p-5 sm:p-6 min-w-0">
               <ExecutiveInsightsStrip
                 tenantId={tenantId}
                 startDate={startDate}
@@ -835,180 +900,388 @@ export function InsightsBody({
 
       {tenantId && !omitNarration && <WeeklySummaryCard tenantId={tenantId} />}
 
-      {/* Pace, markets, year-over-year, AI, geo, and the timeline. Gated on
-          state rather than <details> so none of their queries fire until
-          someone actually asks for the detail. */}
-      {tenantId && (
-        <div>
-          <button
-            type="button"
-            aria-expanded={showDetail}
-            onClick={() => setShowDetail((v) => !v)}
-            className="spark-card w-full px-5 py-4 flex items-center justify-between text-left"
-          >
-            <span>
+      {/* Merged Client Home Overview bar: replaces duplicate ExecutiveInsightsStrip /
+          Callouts / LatestMonthHighlight with a single Performance Drivers & Deep Dive card. */}
+      {tenantId && omitStage ? (
+        <section
+          data-testid="insights-merged-drivers-bar"
+          aria-label="Performance Drivers and Deep Dive"
+          className="spark-data-card space-y-3 min-w-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
               <span
-                className="text-xs font-medium block"
-                style={{
-                  color: "var(--spark-text-meta)",
-                }}
+                className="label-mini block"
+                style={{ color: "var(--spark-text-meta)" }}
               >
-                More detail
+                Performance Drivers &amp; Deep Dive
               </span>
-              <span className="block text-sm font-semibold mt-0.5">
-                What consumers said, competitor mentions, shelf presence, pace to goal, year-over-year, and timeline
-              </span>
-            </span>
+              <p
+                className="text-xs tab-num m-0 mt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {formatFriendlyDateRange(startDate, endDate)}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="insights-ask-spark-btn"
+                onClick={() =>
+                  dispatchOpenAskSpark({
+                    tenantId,
+                    question: `What drove our sampling, conversion, and retailer performance between ${startDate} and ${endDate} (${rangeLabel})? Highlight top winners and any stores or markets needing follow-up.`,
+                  })
+                }
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <MessageSquare size={13} strokeWidth={1.85} aria-hidden="true" />
+                <span>Ask Spark</span>
+              </button>
+              <button
+                type="button"
+                data-testid="insights-detail-toggle"
+                aria-expanded={showDetail}
+                aria-controls="insights-deep-dive-panel"
+                onClick={() => setShowDetail((v) => !v)}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>
+                  {showDetail ? "Hide deep dive" : "Explore deeper analytics"}
+                </span>
+                {showDetail ? (
+                  <ChevronUp size={13.5} strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={13.5} strokeWidth={2} aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <WhatChangedLine
+            tenantId={tenantId}
+            startDate={startDate}
+            endDate={endDate}
+            className="m-0"
+          />
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <MergedDriverChips
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+                onSelectState={(code) => {
+                  setSelectedState(code);
+                  setDetailTab("markets");
+                  setShowDetail(true);
+                }}
+                onSelectChain={(chain) =>
+                  navigate(`/reports?chain=${encodeURIComponent(chain)}`)
+                }
+              />
+            </Suspense>
+          </ErrorBoundary>
+        </section>
+      ) : null}
+
+      {/* Non-merged (Admin Home) deep-dive drawer toggle. Gated on state rather
+          than <details> so none of the deep-dive queries fire until opened. */}
+      {tenantId && !omitStage && (
+        <div className="spark-card px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
             <span
-              className="text-xs font-medium"
-              style={{ color: "var(--spark-text-meta)" }}
+              className="text-xs font-medium block"
+              style={{
+                color: "var(--spark-text-meta)",
+              }}
             >
-              {showDetail ? "Hide" : "Show"}
+              More detail
             </span>
-          </button>
+            <span className="block text-sm font-semibold mt-0.5">
+              Shopper &amp; shelf voice, geo &amp; markets, goals &amp; timeline
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="insights-ask-spark-btn"
+              onClick={() =>
+                dispatchOpenAskSpark({
+                  tenantId,
+                  question: `What drove our sampling, conversion, and retailer performance between ${startDate} and ${endDate} (${rangeLabel})? Highlight top winners and any stores or markets needing follow-up.`,
+                })
+              }
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <MessageSquare size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>Ask Spark</span>
+            </button>
+            <button
+              type="button"
+              data-testid="insights-detail-toggle"
+              aria-expanded={showDetail}
+              aria-controls="insights-deep-dive-panel"
+              onClick={() => setShowDetail((v) => !v)}
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>
+                {showDetail ? "Hide deep dive" : "Explore deeper analytics"}
+              </span>
+              {showDetail ? (
+                <ChevronUp size={13.5} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <ChevronDown size={13.5} strokeWidth={2} aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
       )}
 
       {tenantId && showDetail && (
-        <div className="space-y-6 lg:space-y-8">
-
-          {/* What consumers said in the same dates, grouped into themes.
-              Sits behind More detail, so the grouping is only asked for
-              when someone opens it. */}
-          <div className="spark-card p-5 lg:p-6">
-            <Suspense fallback={null}>
-              <FeedbackThemes
-                tenantId={tenantId}
-                startDate={startDate}
-                endDate={endDate}
-              />
-            </Suspense>
-          </div>
-
-          {/* Read from the same comments: the other brands people named,
-              and which product leads in which state. */}
-          <div className="spark-card p-5 lg:p-6">
-            <Suspense fallback={null}>
-              <CompetitorMentions
-                tenantId={tenantId}
-                startDate={startDate}
-                endDate={endDate}
-              />
-            </Suspense>
-          </div>
-          {/* The same comments month by month: which themes and other
-              brands come up, and whether they are rising or falling. Its own
-              six months, not the range above. */}
-          <div className="spark-card p-5 lg:p-6">
-            <Suspense fallback={null}>
-              <MentionTrends tenantId={tenantId} />
-            </Suspense>
-          </div>
-          <div className="spark-card p-5 lg:p-6">
-            <Suspense fallback={null}>
-              <ProductRegions
-                tenantId={tenantId}
-                startDate={startDate}
-                endDate={endDate}
-              />
-            </Suspense>
-          </div>
-          {/* On shelf, from shelf photos on approved retail recaps. Renders
-              its own card, and nothing when there are no shelf photos. */}
-          <Suspense fallback={null}>
-            <OnShelfSummary tenantId={tenantId} startDate={startDate} endDate={endDate} />
-          </Suspense>
-
-          <PaceToGoalHero tenantId={tenantId} />
-
-          <Suspense fallback={<PanelSkeleton label="Loading 12-month trend" />}>
-            <TenantKpiCharts
-              tenantId={tenantId}
-              lockedYear={kpiYear}
-              hideYearSelect
-              scopeNote={`Calendar ${kpiYear} monthly rollup`}
-            />
-          </Suspense>
-
-          <MarketConcentrationStrip
-            tenantId={tenantId}
-            startDate={startDate}
-            endDate={endDate}
-            rangeLabel={rangeLabel}
-            onStateSelect={(code) => setSelectedState(code)}
-          />
-
-          <Suspense fallback={<PanelSkeleton />}>
-            <TenantKpiComparison
-              tenantId={tenantId}
-              period={comparisonPeriod}
-              scopeNote={`Complete calendar ${comparisonPeriod}s · closest to ${rangeLabel}`}
-            />
-          </Suspense>
-
-          <Suspense fallback={<PanelSkeleton />}>
-            <TenantInsightsPanel
-              tenantId={tenantId}
-              startDate={startDate}
-              endDate={endDate}
-            />
-          </Suspense>
-
-          <Suspense fallback={<PanelSkeleton />}>
-            <ActivationBreakdown
-              tenantId={tenantId}
-              startDate={startDate}
-              endDate={endDate}
-              rangeLabel={rangeLabel}
-            />
-          </Suspense>
-
-          <BelowFold
-            fallback={
-              <div
-                className="spark-card p-6 text-center text-sm"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                Map loads as you scroll…
-              </div>
-            }
+        <div id="insights-deep-dive-panel" className="space-y-6">
+          <div
+            data-testid="insights-detail-tabs"
+            role="tablist"
+            aria-label="Deep dive analytics sections"
+            className="spark-hub-tabs max-w-full overflow-x-auto spark-scroll-fade"
+            onKeyDown={(e) => {
+              const idx = INSIGHTS_DETAIL_TABS.findIndex(
+                (t) => t.key === detailTab,
+              );
+              if (e.key === "ArrowRight") {
+                e.preventDefault();
+                setDetailTab(
+                  INSIGHTS_DETAIL_TABS[(idx + 1) % INSIGHTS_DETAIL_TABS.length]
+                    .key,
+                );
+              } else if (e.key === "ArrowLeft") {
+                e.preventDefault();
+                setDetailTab(
+                  INSIGHTS_DETAIL_TABS[
+                    (idx - 1 + INSIGHTS_DETAIL_TABS.length) %
+                      INSIGHTS_DETAIL_TABS.length
+                  ].key,
+                );
+              } else if (e.key === "Home") {
+                e.preventDefault();
+                setDetailTab(INSIGHTS_DETAIL_TABS[0].key);
+              } else if (e.key === "End") {
+                e.preventDefault();
+                setDetailTab(
+                  INSIGHTS_DETAIL_TABS[INSIGHTS_DETAIL_TABS.length - 1].key,
+                );
+              }
+            }}
           >
-            <div className="space-y-6 lg:space-y-8">
-              <Suspense fallback={<PanelSkeleton />}>
-                <TenantGeoHeatmap
+            {INSIGHTS_DETAIL_TABS.map((tab) => {
+              const active = detailTab === tab.key;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.key}
+                  id={`insights-detail-tab-${tab.key}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls={`insights-detail-panel-${tab.key}`}
+                  onClick={() => setDetailTab(tab.key)}
+                  className={`spark-hub-tab whitespace-nowrap inline-flex items-center gap-1.5 ${active ? "is-active" : ""}`}
+                >
+                  <Icon size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {detailTab === "voice" ? (
+            <div
+              id="insights-detail-panel-voice"
+              role="tabpanel"
+              aria-labelledby="insights-detail-tab-voice"
+              className="space-y-6"
+            >
+              {/* What consumers said in the same dates, grouped into themes. */}
+              <div className="spark-card p-5 sm:p-6">
+                <Suspense
+                  fallback={<PanelSkeleton label="Loading shopper feedback themes" />}
+                >
+                  <FeedbackThemes
+                    tenantId={tenantId}
+                    startDate={startDate}
+                    endDate={endDate}
+                  />
+                </Suspense>
+              </div>
+
+              {/* Other brands named in shopper feedback. */}
+              <div className="spark-card p-5 sm:p-6">
+                <Suspense
+                  fallback={<PanelSkeleton label="Loading competitor mentions" />}
+                >
+                  <CompetitorMentions
+                    tenantId={tenantId}
+                    startDate={startDate}
+                    endDate={endDate}
+                  />
+                </Suspense>
+              </div>
+
+              {/* Month-by-month themes and rival mentions (its own six months). */}
+              <div className="spark-card p-5 sm:p-6">
+                <Suspense
+                  fallback={<PanelSkeleton label="Loading mention trends" />}
+                >
+                  <MentionTrends tenantId={tenantId} />
+                </Suspense>
+              </div>
+
+              <div className="spark-card p-5 sm:p-6">
+                <Suspense
+                  fallback={<PanelSkeleton label="Loading regional product demand" />}
+                >
+                  <ProductRegions
+                    tenantId={tenantId}
+                    startDate={startDate}
+                    endDate={endDate}
+                  />
+                </Suspense>
+              </div>
+
+              {/* On shelf, from shelf photos on approved retail recaps. */}
+              <Suspense
+                fallback={<PanelSkeleton label="Loading shelf presence summary" />}
+              >
+                <OnShelfSummary
+                  tenantId={tenantId}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              </Suspense>
+            </div>
+          ) : null}
+
+          {detailTab === "markets" ? (
+            <div
+              id="insights-detail-panel-markets"
+              role="tabpanel"
+              aria-labelledby="insights-detail-tab-markets"
+              className="space-y-6"
+            >
+              <MarketConcentrationStrip
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+                rangeLabel={rangeLabel}
+                onStateSelect={(code) => setSelectedState(code)}
+              />
+
+              <BelowFold fallback={<GeoAndMetroSkeleton />}>
+                <div className="space-y-6">
+                  <Suspense
+                    fallback={<PanelSkeleton label="Loading geographic heatmap" />}
+                  >
+                    <TenantGeoHeatmap
+                      tenantId={tenantId}
+                      startDate={startDate}
+                      endDate={endDate}
+                      rangeLabel={rangeLabel}
+                      selectedState={selectedState}
+                      onStateSelect={(code) => setSelectedState(code)}
+                      onClearState={() => setSelectedState(null)}
+                    />
+                  </Suspense>
+                  <Suspense
+                    fallback={<PanelSkeleton label="Loading metro breakdown" />}
+                  >
+                    <MetroBreakdownCard tenantId={tenantId} />
+                  </Suspense>
+                </div>
+              </BelowFold>
+
+              <Suspense
+                fallback={<PanelSkeleton label="Loading activation breakdown" />}
+              >
+                <ActivationBreakdown
                   tenantId={tenantId}
                   startDate={startDate}
                   endDate={endDate}
                   rangeLabel={rangeLabel}
+                />
+              </Suspense>
+            </div>
+          ) : null}
+
+          {detailTab === "goals" ? (
+            <div
+              id="insights-detail-panel-goals"
+              role="tabpanel"
+              aria-labelledby="insights-detail-tab-goals"
+              className="space-y-6"
+            >
+              {omitStage ? (
+                <div className="spark-card p-5 sm:p-6 min-w-0">
+                  <ExecutiveInsightsStrip
+                    tenantId={tenantId}
+                    startDate={startDate}
+                    endDate={endDate}
+                    rangeLabel={rangeLabel}
+                    comparisonPeriod={comparisonPeriod}
+                    chromeless
+                    detail={showDetail}
+                  />
+                  <Callouts
+                    tenantId={tenantId}
+                    startDate={startDate}
+                    endDate={endDate}
+                    className="mt-5"
+                  />
+                  <LatestMonthHighlight tenantId={tenantId} className="mt-5" />
+                </div>
+              ) : null}
+
+              <PaceToGoalHero tenantId={tenantId} />
+
+              <Suspense fallback={<PanelSkeleton label="Loading 12-month trend" />}>
+                <TenantKpiCharts
+                  tenantId={tenantId}
+                  lockedYear={kpiYear}
+                  hideYearSelect
+                  scopeNote={`Calendar ${kpiYear} monthly rollup`}
+                />
+              </Suspense>
+
+              <Suspense
+                fallback={<PanelSkeleton label="Loading period comparison" />}
+              >
+                <TenantKpiComparison
+                  tenantId={tenantId}
+                  period={comparisonPeriod}
+                  scopeNote={`Complete calendar ${comparisonPeriod}s · closest to ${rangeLabel}`}
+                />
+              </Suspense>
+
+              <Suspense
+                fallback={<PanelSkeleton label="Loading narrative insights" />}
+              >
+                <TenantInsightsPanel
+                  tenantId={tenantId}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              </Suspense>
+
+              <Suspense fallback={<PanelSkeleton label="Loading timeline" />}>
+                <InsightsTimeline
+                  tenantId={tenantId}
+                  filters={filters}
+                  rangeLabel={rangeLabel}
                   selectedState={selectedState}
-                  onStateSelect={(code) => setSelectedState(code)}
                   onClearState={() => setSelectedState(null)}
                 />
               </Suspense>
-              <Suspense fallback={<PanelSkeleton />}>
-                <MetroBreakdownCard tenantId={tenantId} />
-              </Suspense>
             </div>
-          </BelowFold>
-
-          <Suspense
-            fallback={
-              <div
-                className="spark-card p-6 text-center text-sm"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                Loading timeline…
-              </div>
-            }
-          >
-            <InsightsTimeline
-              tenantId={tenantId}
-              filters={filters}
-              rangeLabel={rangeLabel}
-              selectedState={selectedState}
-              onClearState={() => setSelectedState(null)}
-            />
-          </Suspense>
+          ) : null}
         </div>
       )}
       </>

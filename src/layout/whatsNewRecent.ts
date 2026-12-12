@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s54o",
+    date: "December 12, 2026",
+    title: "Wave 17 Dashboard & Data Experience: Live Admin Ops Freshness Bar, Shared Reporting Period Store, Inline Sparklines, Tabbed Insights & Unified Card Rhythm",
+    staffOnly: true,
+    items: [
+      "Admin Ops Cockpit (`DashboardEvent.tsx` & `CrossTenantOpsTriageStrip.tsx`): added a slim Live Ops Status Strip (`ops-live-freshness-bar`) with relative freshness indicator (`Updated just now` / `Nm ago`), 1-click live Refresh (`opsRefreshKey` / `refreshTick` without page reload), compact jump pills (`Triage`, `Staffing`, `Clock`, `Analytics`), and tighter desktop stack spacing so weekend dispatch stays above the fold.",
+      "Shared Reporting Period & Analytics Polish: added `src/store/reportingPeriodStore.ts` (`sessionStorage`-backed sync across Home, SKU Scorecard, Shelf & Voice, Buyer Report, and Reports Hub), fixed `buildScorecardRange` to inclusive `days - 1` calendar windows, added inline SVG KPI sparklines + weekly `Benchmark` toggle on `ProgramPerformanceStage`, refactored `SparkInsights` `showDetail` into 3 lazy tabs (`Shopper & Shelf Voice`, `Geo & Markets`, `Goals & Timeline`), wired `dispatchOpenAskSpark` chart triggers across Stage, Insights, SKU Scorecard, and Shelf & Voice, standardized `.spark-data-card` & `.spark-sticky-horizon` styling, and lifted residual 10px badges (`LeaderPill`, `AdminAiSpendCard`) to 11px.",
+    ],
+  },
+  {
     id: "2026-12-12s53o",
     date: "December 12, 2026",
     title: "OpenAI GPT-6.3 Astra Primary Default with Claude Hot Failover",
@@ -619,6 +629,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-12s54o",
+  "2026-12-12s54",
   "2026-12-12s53o",
   "2026-12-11s52",
   "2026-12-11s51o",

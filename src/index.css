@@ -713,6 +713,23 @@ textarea::placeholder {
   border-color: rgba(var(--spark-accent-rgb), 0.22);
 }
 
+/* Unified data-card rhythm: inherits .spark-card surface, hairline border, and
+   12px radius with standardized 20px mobile -> 24px (>= 640px) padding. */
+.spark-data-card {
+  background: var(--spark-surface);
+  border: 1px solid var(--spark-hairline, var(--spark-border));
+  border-radius: var(--spark-radius-card, 12px);
+  box-shadow: var(--spark-card-shadow);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  position: relative;
+  padding: 1.25rem;
+}
+@media (min-width: 640px) {
+  .spark-data-card {
+    padding: 1.5rem;
+  }
+}
+
 /* === Shared page chrome (promoted from Plans Apple UX) === */
 .spark-page {
   --spark-page-gap: 1.75rem;
@@ -2790,6 +2807,14 @@ body { background: var(--spark-bg); }
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.08));
+}
+
+/* Sticky Overview horizon bar — subtle frosted surface that stays calm over charts. */
+.spark-sticky-horizon {
+  background: var(--spark-bg);
+  background: color-mix(in srgb, var(--spark-bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 /* Desktop Studio Frame — #0A0B0D obsidian outer shell framing an inset 12px

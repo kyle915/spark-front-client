@@ -56,6 +56,11 @@ import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { useBuyerPackStore } from "@/store/buyerPackStore";
 import { useAlertStore } from "@/store/alertStore";
 import {
+  normalizeSharedPeriod,
+  periodToPilotPeriodKey,
+  useReportingPeriodStore,
+} from "@/store/reportingPeriodStore";
+import {
   filterBuyerReportRows,
   formatBuyerReportActionBrief,
   type BuyerReportQuickFilter,
@@ -1691,11 +1696,16 @@ const VALID_BUYER_RANGES = new Set<PilotRangeKey>([
   "custom",
 ]);
 
-function parseBuyerRangeParam(raw: string | null): PilotRangeKey {
-  if (raw && VALID_BUYER_RANGES.has(raw as PilotRangeKey)) {
-    return raw as PilotRangeKey;
+function parseExplicitBuyerRangeParam(
+  raw: string | null,
+): PilotRangeKey | null {
+  const clean = (raw || "").trim().toLowerCase();
+  if (VALID_BUYER_RANGES.has(clean as PilotRangeKey)) {
+    return clean as PilotRangeKey;
   }
-  return "all";
+  if (clean === "30") return "30d";
+  if (clean === "90") return "90d";
+  return null;
 }
 
 function withBuyerPeriodQuery(
@@ -1727,9 +1737,19 @@ export const BuyerReportPage: React.FC = () => {
     (s) => s.tenantMeta?.requestUrlName || s.tenantSlug || "Active workspace",
   );
   const [searchParams, setSearchParams] = useSearchParams();
-  const [range, setRange] = useState<PilotRangeKey>(() =>
-    parseBuyerRangeParam(searchParams.get("range")),
-  );
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
+  const [range, setRange] = useState<PilotRangeKey>(() => {
+    const explicitUrl =
+      parseExplicitBuyerRangeParam(searchParams.get("range")) ??
+      parseExplicitBuyerRangeParam(searchParams.get("period"));
+    if (explicitUrl) return explicitUrl;
+    const storedPeriod = useReportingPeriodStore.getState().period;
+    if (storedPeriod) {
+      const mapped = periodToPilotPeriodKey(storedPeriod, "90d");
+      return mapped === "180d" ? "90d" : mapped;
+    }
+    return "all";
+  });
   const [customStart, setCustomStart] = useState(
     () => searchParams.get("from") ?? "",
   );
@@ -1908,7 +1928,11 @@ export const BuyerReportPage: React.FC = () => {
           </span>
           <PilotPeriodBar
             range={range}
-            onRangeChange={(next) => startTransition(() => setRange(next))}
+            onRangeChange={(next) => {
+              const norm = normalizeSharedPeriod(next);
+              if (norm) setSharedPeriod(norm);
+              startTransition(() => setRange(next));
+            }}
             customStart={customStart}
             onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
             customEnd={customEnd}
@@ -1959,7 +1983,12 @@ export const BuyerReportPage: React.FC = () => {
         }}
         onApply={(f) => {
           startTransition(() => {
-            if (f.range) setRange(f.range as PilotRangeKey);
+            if (f.range) {
+              const nextRange = f.range as PilotRangeKey;
+              const norm = normalizeSharedPeriod(nextRange);
+              if (norm) setSharedPeriod(norm);
+              setRange(nextRange);
+            }
             setCustomStart(f.customStart ?? "");
             setCustomEnd(f.customEnd ?? "");
             setRetailerFilter(f.retailerFilter ?? "");

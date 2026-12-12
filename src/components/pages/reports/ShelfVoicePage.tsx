@@ -8,7 +8,7 @@ import React, {
   useState,
   useTransition,
 } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import {
@@ -20,6 +20,7 @@ import {
   Download,
   FileText,
   HelpCircle,
+  MessageSquare,
   Search,
   Tag,
   TrendingUp,
@@ -34,6 +35,11 @@ import {
   type ActiveTerritoryScope,
 } from "@/store/territoryStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  normalizeSharedPeriod,
+  periodToPilotPeriodKey,
+  useReportingPeriodStore,
+} from "@/store/reportingPeriodStore";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { useAppearance } from "@/theme/appearance";
 
@@ -678,7 +684,7 @@ const ShelfVoiceBody: React.FC<{
 
       {/* 2. Weekly OSA % & Price-Tag Trend + OSA by Market */}
       {(hub.weeklyTrend?.length ?? 0) > 1 ? (
-        <section className="spark-card p-5 space-y-2">
+        <section className="spark-card p-5 sm:p-6 space-y-2">
           <ChartBlock
             title="Weekly OSA % & price-tag compliance trend"
             height={210}
@@ -724,7 +730,7 @@ const ShelfVoiceBody: React.FC<{
       ) : null}
 
       {marketOsaRows.length > 1 ? (
-        <section className="spark-card p-5 space-y-2">
+        <section className="spark-card p-5 sm:p-6 space-y-2">
           <ChartBlock
             title="On-shelf availability (OSA %) by market"
             height={Math.max(150, Math.min(10, marketOsaRows.length) * 34 + 36)}
@@ -763,7 +769,7 @@ const ShelfVoiceBody: React.FC<{
       ) : null}
 
       {/* 3. Store-by-Store Shelf, Missing Tag & MSRP Drift Table */}
-      <section className="spark-card p-5 space-y-4">
+      <section className="spark-card p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="display text-lg font-bold">
@@ -1259,7 +1265,7 @@ const ShelfVoiceBody: React.FC<{
 
       {/* 4. Before & After Shelf Comparison + Audited Shelf Proof Photos */}
       {beforeAfterPairs.length > 0 ? (
-        <section className="spark-card p-5 space-y-4">
+        <section className="spark-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="display text-lg font-bold">
@@ -1430,7 +1436,7 @@ const ShelfVoiceBody: React.FC<{
       ) : null}
 
       {shelfPhotos.length > 0 ? (
-        <section className="spark-card p-5 space-y-4">
+        <section className="spark-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center gap-2">
               <Camera size={16} style={META} />
@@ -1574,7 +1580,7 @@ const ShelfVoiceBody: React.FC<{
 
       {/* 5. Competitor Voice & Rising Mentions by Market */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-6 spark-card p-5">
+        <div className="lg:col-span-6 spark-card p-5 sm:p-6">
           <CompetitorMentions
             tenantId={tenantId}
             startDate={effectiveStart}
@@ -1582,7 +1588,7 @@ const ShelfVoiceBody: React.FC<{
           />
         </div>
 
-        <div className="lg:col-span-6 spark-card p-5 space-y-4">
+        <div className="lg:col-span-6 spark-card p-5 sm:p-6 space-y-4">
           <div>
             <h2 className="display text-lg font-bold">
               Rising Competitor Mentions by Market
@@ -1669,7 +1675,7 @@ const ShelfVoiceBody: React.FC<{
 
       {/* 6. In-Store Competitor Promo Alerts */}
       {competitorPromos.length > 0 ? (
-        <section className="spark-card p-5 space-y-3">
+        <section className="spark-card p-5 sm:p-6 space-y-3">
           <div>
             <h2 className="display text-lg font-bold tab-num">
               Field-Reported Competitor Promos ({competitorPromos.length})
@@ -1735,19 +1741,51 @@ const ShelfVoiceBody: React.FC<{
   );
 };
 
+function parseShelfRangeParam(raw: string | null): PilotRangeKey | null {
+  const clean = (raw || "").trim().toLowerCase();
+  if (
+    clean === "all" ||
+    clean === "30d" ||
+    clean === "90d" ||
+    clean === "ytd" ||
+    clean === "custom"
+  ) {
+    return clean;
+  }
+  if (clean === "30") return "30d";
+  if (clean === "90") return "90d";
+  return null;
+}
+
 export const ShelfVoicePage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
   const environment = useRelayEnvironment();
+  const [searchParams] = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
   const handleResetToNational = useCallback(() => {
     startTransition(() => setMode("national"));
   }, [setMode]);
 
-  const [uiRange, setUiRange] = useState<PilotRangeKey>("90d");
-  const [queryRange, setQueryRange] = useState<PilotRangeKey>("90d");
+  const initialRange = useMemo<PilotRangeKey>(() => {
+    const explicitUrl =
+      parseShelfRangeParam(searchParams.get("period")) ??
+      parseShelfRangeParam(searchParams.get("range"));
+    if (explicitUrl) return explicitUrl;
+    const storedPeriod = useReportingPeriodStore.getState().period;
+    if (storedPeriod) {
+      const mapped = periodToPilotPeriodKey(storedPeriod, "90d");
+      return mapped === "180d" ? "90d" : mapped;
+    }
+    return "90d";
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inspect URL ?period=/?range= and shared session period once on mount
+  }, []);
+
+  const [uiRange, setUiRange] = useState<PilotRangeKey>(initialRange);
+  const [queryRange, setQueryRange] = useState<PilotRangeKey>(initialRange);
   const [uiCustomStart, setUiCustomStart] = useState("");
   const [queryCustomStart, setQueryCustomStart] = useState("");
   const [uiCustomEnd, setUiCustomEnd] = useState("");
@@ -1758,12 +1796,17 @@ export const ShelfVoicePage: React.FC = () => {
   const [storeQuery, setStoreQuery] = useState("");
   const [headerSnap, setHeaderSnap] = useState<ShelfHeaderSnapshot | null>(null);
 
-  const handleRangeChange = useCallback((next: PilotRangeKey) => {
-    setUiRange(next);
-    startTransition(() => {
-      setQueryRange(next);
-    });
-  }, []);
+  const handleRangeChange = useCallback(
+    (next: PilotRangeKey) => {
+      setUiRange(next);
+      const norm = normalizeSharedPeriod(next);
+      if (norm) setSharedPeriod(norm);
+      startTransition(() => {
+        setQueryRange(next);
+      });
+    },
+    [setSharedPeriod],
+  );
 
   const handleCustomStartChange = useCallback((next: string) => {
     setUiCustomStart(next);
@@ -1862,16 +1905,24 @@ export const ShelfVoicePage: React.FC = () => {
                 />
                 <button
                   type="button"
-                  onClick={() =>
+                  data-testid="shelf-voice-ask-spark-btn"
+                  onClick={() => {
+                    const rangePart =
+                      displayStart && displayEnd
+                        ? ` from ${displayStart} to ${displayEnd}`
+                        : "";
+                    const scopePart = scope.active
+                      ? ` in ${scope.summaryLabel}`
+                      : "";
                     dispatchOpenAskSpark({
                       tenantId: String(tenantId),
-                      question:
-                        "Summarize our on-shelf availability, stores with missing price tags or MSRP drift, and rising competitor mentions by market.",
-                    })
-                  }
+                      question: `Summarize our on-shelf availability, stores with missing price tags or MSRP drift, and rising competitor mentions${scopePart}${rangePart}.`,
+                    });
+                  }}
                   className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  Ask Spark
+                  <MessageSquare size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Ask Spark</span>
                 </button>
                 <Link
                   to="/setup-guide#shelf-voice"

@@ -123,7 +123,7 @@ export function buildScorecardRange(
   }
   const days = Number(key);
   const start = new Date(now);
-  start.setDate(start.getDate() - days);
+  start.setDate(start.getDate() - (days - 1));
   return {
     startDate: ymdLocal(start),
     endDate: ymdLocal(end),

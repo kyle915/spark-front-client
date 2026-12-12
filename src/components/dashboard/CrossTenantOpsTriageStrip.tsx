@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { AlertTriangle, CheckCircle2, Clock, RefreshCw } from "lucide-react";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -252,7 +252,8 @@ async function fetchCrossTenantOpsTriage(
 export const CrossTenantOpsTriageStrip: React.FC<{
   compact?: boolean;
   initialData?: OpsTriagePayload | null;
-}> = ({ compact = false, initialData = null }) => {
+  refreshTick?: number;
+}> = ({ compact = false, initialData = null, refreshTick = 0 }) => {
   const { isClient, isAdmin } = useSparkRole();
   const currentTenantUuid = useAuthStore((s) => s.tenantUuid);
   const navigate = useNavigate();
@@ -261,6 +262,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
   const [data, setData] = useState<OpsTriagePayload | null>(initialData);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const lastRefreshTickRef = useRef(refreshTick);
 
   const load = useCallback(async () => {
     if (isClient || !isAdmin) return;
@@ -276,9 +278,12 @@ export const CrossTenantOpsTriageStrip: React.FC<{
   }, [isClient, isAdmin]);
 
   useEffect(() => {
-    if (isClient || !isAdmin || initialData) return;
+    const tickChanged = refreshTick !== lastRefreshTickRef.current;
+    lastRefreshTickRef.current = refreshTick;
+    if (isClient || !isAdmin) return;
+    if (initialData && !tickChanged) return;
     void load();
-  }, [isClient, isAdmin, initialData, load]);
+  }, [isClient, isAdmin, initialData, load, refreshTick]);
 
   if (isClient || !isAdmin) return null;
   if (!data) return null;
