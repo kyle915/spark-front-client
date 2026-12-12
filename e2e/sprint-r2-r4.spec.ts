@@ -627,8 +627,13 @@ test.describe("R2-Tracker: MasterTracker keyboard navigation, guards & inline qu
     const rows = page.locator("tbody tr:not(.spark-tracker-group-row)");
     await expect(rows).toHaveCount(4);
 
-    // Verify <kbd> navigation hints are visible on the tracker
-    const kbdHints = page.locator("kbd");
+    // Open the quiet "?" keyboard shortcuts toggle and verify <kbd> navigation hints
+    const kbdToggle = page.locator('button[aria-controls="tracker-kbd-shortcuts"]');
+    await expect(kbdToggle).toBeVisible();
+    await kbdToggle.click();
+    const kbdBar = page.locator("#tracker-kbd-shortcuts");
+    await expect(kbdBar).toBeVisible();
+    const kbdHints = kbdBar.locator("kbd");
     expect(await kbdHints.count()).toBeGreaterThanOrEqual(2);
     const hintTexts = (await kbdHints.allTextContents()).join(" ").toLowerCase();
     expect(hintTexts).toMatch(/j/);
