@@ -1,5 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Bookmark, ChevronDown, Plus, X } from "lucide-react";
 import {
+  useLazyLoadQuery,
   useMutation,
   usePreloadedQuery,
   useQueryLoader,
@@ -7,6 +9,7 @@ import {
 } from "react-relay/hooks";
 import { useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
+import ErrorBoundary from "@/components/ErrorBoundary";
 // GooglePlacesInput powers the Address field's autocomplete and, via
 // matchTimezoneOption, derives the venue's timezone from the picked
 // place — mirroring the external /spark-form. This pulls the Google
@@ -15,7 +18,27 @@ import Layout from "@/layout/Layout";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
-import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import {
+  LAYER_PRIORITY,
+  useDismissableLayer,
+  useEscapeClose,
+} from "@/hooks/useEscapeClose";
+import { useWorkspaceEpoch } from "@/api/relay/environment";
+import { MyPreferencesQuery } from "@/api/queries/MyPreferencesQuery";
+import type { MyPreferencesQuery as MyPreferencesQueryType } from "@api/queries/__generated__/MyPreferencesQuery.graphql";
+import { SetMyPreferencesMutation } from "@/api/mutations/SetMyPreferencesMutation";
+import type { SetMyPreferencesMutation as SetMyPreferencesMutationType } from "@api/mutations/__generated__/SetMyPreferencesMutation.graphql";
+import {
+  REQUEST_TEMPLATES_PREFS_KEY,
+  deleteSavedRequestTemplate,
+  mergeSavedRequestTemplates,
+  parseSavedRequestTemplates,
+  readLocalRequestTemplates,
+  upsertSavedRequestTemplate,
+  writeLocalRequestTemplates,
+  type SavedRequestTemplate,
+  type SavedRequestTemplateInput,
+} from "./requestTemplateHelpers";
 import GooglePlacesInput from "@/components/inputs/GooglePlacesInput";
 import {
   ianaFromCoordsAndState,
@@ -255,6 +278,394 @@ const VenueIndexLoader: React.FC<{
       mapQueryRef={mapQueryRef}
       onLoaded={onLoaded}
     />
+  );
+};
+
+/**
+ * Suspense-isolated reader for cross-device saved request templates stored
+ * under `myPreferences.prefs.requestTemplates`. Runs in the background so
+ * localStorage templates render immediately on frame 1 without blocking.
+ */
+const RequestTemplatesRemoteSync: React.FC<{
+  onRemoteLoaded: (templates: SavedRequestTemplate[]) => void;
+}> = ({ onRemoteLoaded }) => {
+  const workspaceEpoch = useWorkspaceEpoch();
+  const data = useLazyLoadQuery<MyPreferencesQueryType>(
+    MyPreferencesQuery,
+    {},
+    { fetchPolicy: "store-or-network", fetchKey: workspaceEpoch },
+  );
+
+  useEffect(() => {
+    onRemoteLoaded(parseSavedRequestTemplates(data?.myPreferences?.prefs));
+  }, [data, onRemoteLoaded]);
+
+  return null;
+};
+
+interface RequestTemplatesBarProps {
+  tenantId: string | null;
+  buildSnapshot: (name: string) => SavedRequestTemplateInput;
+  onApplyTemplate: (template: SavedRequestTemplate) => void;
+}
+
+const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
+  tenantId,
+  buildSnapshot,
+  onApplyTemplate,
+}) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [allTemplates, setAllTemplates] = useState<SavedRequestTemplate[]>(() =>
+    readLocalRequestTemplates(null),
+  );
+  const deletedIdsRef = useRef<Set<string>>(new Set());
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [savingOpen, setSavingOpen] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [commitPrefs, isSavingPrefs] =
+    useMutation<SetMyPreferencesMutationType>(SetMyPreferencesMutation);
+
+  useDismissableLayer(menuOpen, () => setMenuOpen(false), containerRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+
+  useEffect(() => {
+    if (savingOpen) {
+      nameInputRef.current?.focus();
+    }
+  }, [savingOpen]);
+
+  const handleRemoteLoaded = useCallback((remote: SavedRequestTemplate[]) => {
+    setAllTemplates((prev) => {
+      const filteredRemote = remote.filter(
+        (item) => !deletedIdsRef.current.has(item.id),
+      );
+      const merged = mergeSavedRequestTemplates(filteredRemote, prev);
+      writeLocalRequestTemplates(merged);
+      return merged;
+    });
+  }, []);
+
+  const tenantTemplates = useMemo(
+    () => parseSavedRequestTemplates(allTemplates, tenantId),
+    [allTemplates, tenantId],
+  );
+
+  const persistTemplates = useCallback(
+    (nextAll: SavedRequestTemplate[]) => {
+      setAllTemplates(nextAll);
+      writeLocalRequestTemplates(nextAll);
+      commitPrefs({
+        variables: {
+          input: {
+            prefs: {
+              [REQUEST_TEMPLATES_PREFS_KEY]: nextAll,
+            },
+          },
+        },
+        onError: (err) => showAlert(err.message, "error"),
+      });
+    },
+    [commitPrefs, showAlert],
+  );
+
+  const handleSave = () => {
+    const trimmed = draftName.trim();
+    if (!trimmed) {
+      showAlert("Give the template a name first.", "warning");
+      return;
+    }
+    const snapshot = buildSnapshot(trimmed);
+    const nextAll = upsertSavedRequestTemplate(allTemplates, snapshot);
+    if (nextAll[0]?.id) {
+      deletedIdsRef.current.delete(nextAll[0].id);
+    }
+    persistTemplates(nextAll);
+    setDraftName("");
+    setSavingOpen(false);
+    showAlert(`Saved template '${trimmed}'`, "success");
+  };
+
+  const handleDelete = (tpl: SavedRequestTemplate) => {
+    deletedIdsRef.current.add(tpl.id);
+    const nextAll = deleteSavedRequestTemplate(allTemplates, tpl.id);
+    persistTemplates(nextAll);
+    showAlert(`Removed template '${tpl.name}'`, "success");
+  };
+
+  const templateSummary = (tpl: SavedRequestTemplate): string => {
+    const parts: string[] = [];
+    if (tpl.tacticName) parts.push(tpl.tacticName);
+    if (tpl.startTime && tpl.endTime) {
+      parts.push(`${tpl.startTime}–${tpl.endTime}`);
+    }
+    if (tpl.productIds && tpl.productIds.length > 0) {
+      parts.push(
+        `${tpl.productIds.length} ${tpl.productIds.length === 1 ? "SKU" : "SKUs"}`,
+      );
+    }
+    if (typeof tpl.baCount === "number" && tpl.baCount > 0) {
+      parts.push(`${tpl.baCount} ${tpl.baCount === 1 ? "BA" : "BAs"}`);
+    }
+    return parts.join(" · ");
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      data-testid="request-templates-strip"
+      className="relative rounded-[8px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+      style={{
+        background: "var(--spark-surface)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <RequestTemplatesRemoteSync onRemoteLoaded={handleRemoteLoaded} />
+        </Suspense>
+      </ErrorBoundary>
+
+      <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
+        <div className="relative">
+          <button
+            type="button"
+            data-testid="request-templates-trigger"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            className="inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+            style={{
+              background: menuOpen
+                ? "var(--spark-surface-2)"
+                : "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <Bookmark size={12.5} strokeWidth={1.85} aria-hidden />
+            <span>
+              Templates
+              {tenantTemplates.length > 0 ? ` (${tenantTemplates.length})` : ""}
+            </span>
+            <ChevronDown size={12} strokeWidth={1.85} aria-hidden />
+          </button>
+
+          {menuOpen && (
+            <div
+              role="menu"
+              data-testid="request-templates-menu"
+              className="absolute left-0 top-full z-40 mt-1.5 w-[312px] rounded-[8px] p-2"
+              style={{
+                background: "var(--spark-surface)",
+                color: "var(--spark-text)",
+                border: "1px solid var(--spark-border)",
+                boxShadow: "var(--spark-elev-2)",
+              }}
+            >
+              <div className="px-2 pb-1.5 flex items-center justify-between">
+                <span
+                  className="text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Saved templates
+                </span>
+                {tenantTemplates.length > 0 ? (
+                  <span
+                    className="text-[11px] tab-num"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {tenantTemplates.length}
+                  </span>
+                ) : null}
+              </div>
+
+              {tenantTemplates.length === 0 ? (
+                <p
+                  className="text-xs px-2 py-2 m-0 leading-relaxed"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  No saved templates for this client yet. Configure tactic,
+                  SKUs, time window, and notes, then save as a template.
+                </p>
+              ) : (
+                <div className="space-y-0.5 max-h-60 overflow-y-auto">
+                  {tenantTemplates.map((tpl) => {
+                    const summary = templateSummary(tpl);
+                    return (
+                      <div
+                        key={tpl.id}
+                        className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-[8px] spark-row-hover"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onApplyTemplate(tpl);
+                            setMenuOpen(false);
+                          }}
+                          className="text-left flex-1 min-w-0 cursor-pointer bg-transparent border-0 p-0"
+                        >
+                          <span
+                            className="block text-xs font-medium truncate"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {tpl.name}
+                          </span>
+                          {summary ? (
+                            <span
+                              className="block text-[11px] truncate tab-num mt-0.5"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              {summary}
+                            </span>
+                          ) : null}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(tpl)}
+                          title={`Delete template ${tpl.name}`}
+                          aria-label={`Delete template ${tpl.name}`}
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] transition hover:opacity-80 cursor-pointer bg-transparent border-0 p-0"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          <X size={12} strokeWidth={1.9} aria-hidden />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {tenantTemplates.length > 0 ? (
+          <div className="hidden sm:flex items-center gap-1.5 flex-wrap min-w-0">
+            {tenantTemplates.slice(0, 3).map((tpl) => (
+              <span
+                key={tpl.id}
+                className="inline-flex items-center rounded-[8px] text-xs overflow-hidden"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => onApplyTemplate(tpl)}
+                  className="px-2.5 py-1 text-xs font-medium truncate max-w-[160px] cursor-pointer bg-transparent border-0 transition hover:opacity-80"
+                  style={{ color: "var(--spark-text)" }}
+                  title={`Apply template '${tpl.name}' (keeps venue & date)`}
+                >
+                  {tpl.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(tpl)}
+                  title={`Delete template ${tpl.name}`}
+                  aria-label={`Delete template ${tpl.name}`}
+                  className="inline-flex items-center justify-center px-1.5 py-1 cursor-pointer bg-transparent border-0 transition hover:opacity-80"
+                  style={{
+                    color: "var(--spark-text-meta)",
+                    borderLeft: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <X size={11} strokeWidth={1.9} aria-hidden />
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span
+            className="hidden sm:inline text-xs"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Reuse tactic, SKUs, hours &amp; notes without touching venue or date
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0">
+        {savingOpen ? (
+          <div className="flex items-center gap-1.5">
+            <input
+              ref={nameInputRef}
+              type="text"
+              data-testid="request-template-name-input"
+              value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleSave();
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  setSavingOpen(false);
+                }
+              }}
+              placeholder="Template name…"
+              aria-label="Template name"
+              className="rounded-[8px] px-2.5 py-1.5 text-xs outline-none w-[176px] sm:w-[210px]"
+              style={{
+                background: "var(--spark-bg)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            />
+            <button
+              type="button"
+              data-testid="request-template-save-confirm"
+              disabled={isSavingPrefs}
+              onClick={handleSave}
+              className="rounded-[8px] px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-50"
+              style={{
+                background: "var(--spark-lime)",
+                color: "var(--spark-on-accent)",
+                border: "none",
+              }}
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSavingOpen(false);
+                setDraftName("");
+              }}
+              aria-label="Cancel saving template"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] transition hover:opacity-80 cursor-pointer"
+              style={{
+                background: "transparent",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              <X size={12} strokeWidth={1.9} aria-hidden />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            data-testid="request-template-save-toggle"
+            onClick={() => setSavingOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-xs font-medium transition hover:opacity-85 cursor-pointer whitespace-nowrap"
+            style={{
+              background: "transparent",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text-secondary)",
+            }}
+          >
+            <Plus size={12} strokeWidth={2} aria-hidden />
+            <span>Save as template</span>
+          </button>
+        )}
+      </div>
+    </div>
   );
 };
 
@@ -893,6 +1304,169 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       /* ignore */
     }
   };
+
+  // ─── Saved Request Templates ──────────────────────────────────
+  const buildTemplateSnapshot = useCallback(
+    (name: string): SavedRequestTemplateInput => {
+      const pickedDistributor = distributors.find(
+        (d) => String(d.id) === distributorId,
+      );
+      const activeCoBrandIds = multiBrand
+        ? Object.keys(coBrandSelection).filter((id) => id.trim().length > 0)
+        : [];
+      return {
+        name,
+        tenantId: tenantId ?? undefined,
+        tactic: requestTypeId || undefined,
+        tacticName: selectedRequestTypeName || undefined,
+        productIds: Array.from(selectedProducts),
+        startTime: startTime || undefined,
+        endTime: endTime || undefined,
+        baCount,
+        distributor: distributorId || undefined,
+        distributorName:
+          pickedDistributor?.name || distributorQuery.trim() || undefined,
+        notes,
+        ...(coBrandSiblings.length > 0
+          ? {
+              coBrandIds: activeCoBrandIds,
+              coBrandSelection:
+                activeCoBrandIds.length > 0 ? coBrandSelection : undefined,
+            }
+          : {}),
+      };
+    },
+    [
+      baCount,
+      coBrandSelection,
+      coBrandSiblings.length,
+      distributorId,
+      distributorQuery,
+      distributors,
+      endTime,
+      multiBrand,
+      notes,
+      requestTypeId,
+      selectedProducts,
+      selectedRequestTypeName,
+      startTime,
+      tenantId,
+    ],
+  );
+
+  // Applies template configuration while intentionally leaving venue,
+  // address, store number, timezone, and date(s) untouched.
+  const handleApplyTemplate = useCallback(
+    (tpl: SavedRequestTemplate) => {
+      if (tpl.tactic || tpl.tacticName) {
+        const byId = tpl.tactic
+          ? requestTypes.find((rt) => String(rt.id) === tpl.tactic)
+          : undefined;
+        const byName =
+          !byId && tpl.tacticName
+            ? requestTypes.find(
+                (rt) =>
+                  (rt.name ?? "").trim().toLowerCase() ===
+                  tpl.tacticName?.trim().toLowerCase(),
+              )
+            : undefined;
+        const resolvedTactic = byId?.id ?? byName?.id ?? tpl.tactic;
+        if (resolvedTactic) {
+          setRequestTypeId(String(resolvedTactic));
+        }
+      }
+
+      if (tpl.productIds !== undefined) {
+        setSelectedProducts(new Set(tpl.productIds));
+      }
+
+      if (tpl.startTime) {
+        setStartTime(tpl.startTime);
+      }
+      if (tpl.endTime) {
+        setEndTime(tpl.endTime);
+      }
+      if (tpl.startTime || tpl.endTime) {
+        setVisitSlots((prev) =>
+          prev.map((slot) => ({
+            ...slot,
+            startTime: tpl.startTime || slot.startTime,
+            endTime: tpl.endTime || slot.endTime,
+          })),
+        );
+      }
+
+      if (typeof tpl.baCount === "number" && Number.isFinite(tpl.baCount)) {
+        setBaCount(Math.max(1, Math.min(20, Math.round(tpl.baCount))));
+      }
+
+      if (tpl.distributor !== undefined || tpl.distributorName !== undefined) {
+        const byId = tpl.distributor
+          ? distributors.find((d) => String(d.id) === tpl.distributor)
+          : undefined;
+        const nameLookup = (tpl.distributorName ?? tpl.distributor ?? "")
+          .trim()
+          .toLowerCase();
+        const byName =
+          !byId && nameLookup
+            ? distributors.find(
+                (d) => d.name.trim().toLowerCase() === nameLookup,
+              )
+            : undefined;
+        const matched = byId ?? byName;
+        if (matched) {
+          setDistributorId(String(matched.id));
+          setDistributorQuery(matched.name);
+        } else {
+          setDistributorId(tpl.distributor ?? "");
+          setDistributorQuery(tpl.distributorName ?? "");
+        }
+      }
+
+      if (
+        coBrandSiblings.length > 0 &&
+        (tpl.coBrandSelection !== undefined || tpl.coBrandIds !== undefined)
+      ) {
+        const validSiblingIds = new Set(
+          coBrandSiblings.map((b) => String(b.pk)),
+        );
+        if (
+          tpl.coBrandSelection &&
+          Object.keys(tpl.coBrandSelection).length > 0
+        ) {
+          const filtered: CoBrandSelection = {};
+          for (const [k, ids] of Object.entries(tpl.coBrandSelection)) {
+            if (validSiblingIds.has(k)) {
+              filtered[k] = ids;
+            }
+          }
+          const hasAny = Object.keys(filtered).length > 0;
+          setMultiBrand(hasAny);
+          setCoBrandSelection(filtered);
+        } else if (tpl.coBrandIds && tpl.coBrandIds.length > 0) {
+          const filtered: CoBrandSelection = {};
+          for (const id of tpl.coBrandIds) {
+            if (validSiblingIds.has(id)) {
+              filtered[id] = [];
+            }
+          }
+          const hasAny = Object.keys(filtered).length > 0;
+          setMultiBrand(hasAny);
+          setCoBrandSelection(filtered);
+        } else {
+          setMultiBrand(false);
+          setCoBrandSelection({});
+        }
+      }
+
+      if (tpl.notes !== undefined) {
+        setNotes(tpl.notes);
+      }
+
+      showAlert(`Applied template '${tpl.name}'`, "success");
+    },
+    [coBrandSiblings, distributors, requestTypes, showAlert],
+  );
 
   const [activeVenueIdx, setActiveVenueIdx] = useState(0);
   const venueMatches = useMemo(
@@ -1582,6 +2156,14 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       ) : null}
 
       {/* Single / Repeat Form + Live Activation Summary Rail */}
+      {entryMode === "single" ? (
+        <RequestTemplatesBar
+          tenantId={tenantId ?? null}
+          buildSnapshot={buildTemplateSnapshot}
+          onApplyTemplate={handleApplyTemplate}
+        />
+      ) : null}
+
       {entryMode === "single" ? (
       <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
       <div className="spark-card p-6 lg:p-8 space-y-6" style={{ paddingBottom: "6rem" }}>

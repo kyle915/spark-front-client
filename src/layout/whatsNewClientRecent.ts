@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s43",
+    date: "December 11, 2026",
+    title: "2×2 Recap Highlight Collages, Custom Photo Album Notes, Direct Recap Photo Pinning & Saved Request Templates",
+    items: [
+      "Create co-branded 2×2 activation highlight collage graphics (in standard 4:3 or square 1:1 format with your brand logo, store details, and headline metrics) right from Photo Gallery or any Recap, and pin standout shots for your Buyer Deck or assemble a curated album directly inside a recap.",
+      "Sharing a curated photo album from Photo Gallery, Photo Wall, or a Recap now opens a quick composer so you can add a custom album title and buyer intro note before copying the link.",
+      "New Requests now lets you save and reuse named campaign templates (preserving tactic, SKUs, time window, staffing count, distributor, and notes while leaving venue and date blank), and the external express request form adds weekly or biweekly repeat chips plus a \"Next venue (keep SKUs & setup)\" flow and optional device contact memory.",
+    ],
+  },
+  {
     id: "2026-12-11s42",
     date: "December 11, 2026",
     title: "Cleaner Recap & Buyer Pitch Layouts, Streamlined Home & Reports Charts, Polished Light/Dark Depth & Quieter Workspaces",

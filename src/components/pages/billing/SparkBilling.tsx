@@ -1393,7 +1393,10 @@ const BillingLedgerBody: React.FC<{
         status: null,
       },
     },
-    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchKey: refreshKey,
+    },
   );
 
   const allInvoices = useMemo(
@@ -1896,12 +1899,65 @@ type GenerateTarget = {
   endDate?: string;
 };
 
+type BatchDraftProgress = {
+  current: number;
+  total: number;
+  currentBrand: string;
+};
+
+type BatchDraftCreatedItem = {
+  tenantId: string;
+  tenantName: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  total: string;
+  currency: string;
+  shareToken: string | null;
+};
+
+type BatchDraftErrorItem = {
+  tenantId: string;
+  tenantName: string;
+  reason: string;
+};
+
+type BatchDraftSummary = {
+  attempted: number;
+  created: BatchDraftCreatedItem[];
+  errors: BatchDraftErrorItem[];
+};
+
+function isBatchDraftEligible(row: {
+  unbilledEventsCount: number;
+  estimatedRevenue: number;
+}): boolean {
+  return (
+    row.unbilledEventsCount > 0 &&
+    Number.isFinite(row.estimatedRevenue) &&
+    row.estimatedRevenue > 0
+  );
+}
+
 const UnbilledRevenueRollupCard: React.FC<{
   windowPreset: RollupWindowPreset;
   onChangeWindow: (next: RollupWindowPreset) => void;
   refreshKey: number;
   onGenerateForBrand: (target: GenerateTarget) => void;
-}> = ({ windowPreset, onChangeWindow, refreshKey, onGenerateForBrand }) => {
+  onBatchGenerated: () => void;
+  batchSummary: BatchDraftSummary | null;
+  onBatchSummaryChange: (next: BatchDraftSummary | null) => void;
+  onInspectDraftInvoice: (invoiceNumber: string) => void;
+}> = ({
+  windowPreset,
+  onChangeWindow,
+  refreshKey,
+  onGenerateForBrand,
+  onBatchGenerated,
+  batchSummary,
+  onBatchSummaryChange,
+  onInspectDraftInvoice,
+}) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
   const { startDate, endDate } = useMemo(
     () => rollupWindowDates(windowPreset),
     [windowPreset],
@@ -1909,7 +1965,13 @@ const UnbilledRevenueRollupCard: React.FC<{
   const data = useLazyLoadQuery<UnbilledRevenueRollupQueryType>(
     UnbilledRevenueRollupQuery,
     { startDate, endDate },
-    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchKey: refreshKey,
+    },
+  );
+  const [commitBatchGenerate] = useMutation<GenerateDraftInvoiceMutationType>(
+    GenerateDraftInvoiceMutation,
   );
   const rollup = data?.unbilledRevenueRollup;
   const rows = useMemo(() => rollup?.rows ?? [], [rollup]);
@@ -1919,6 +1981,14 @@ const UnbilledRevenueRollupCard: React.FC<{
     "brand" | "shifts" | "window" | "revenue"
   >("revenue");
   const [rollupSortDir, setRollupSortDir] = useState<"asc" | "desc">("desc");
+  const [selectedTenantIds, setSelectedTenantIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [batchConfirmOpen, setBatchConfirmOpen] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<BatchDraftProgress | null>(
+    null,
+  );
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
 
   const rollupTotals = useMemo(() => summarizeUnbilledRollup(rows), [rows]);
 
@@ -1947,12 +2017,172 @@ const UnbilledRevenueRollupCard: React.FC<{
     [visibleRollupRows],
   );
 
+  const eligibleVisibleRows = useMemo(
+    () => visibleRollupRows.filter(isBatchDraftEligible),
+    [visibleRollupRows],
+  );
+
+  const selectedEligibleRows = useMemo(
+    () => eligibleVisibleRows.filter((r) => selectedTenantIds.has(r.tenantId)),
+    [eligibleVisibleRows, selectedTenantIds],
+  );
+
+  const selectedEstimatedTotal = useMemo(
+    () =>
+      selectedEligibleRows.reduce(
+        (sum, r) =>
+          sum + (Number.isFinite(r.estimatedRevenue) ? r.estimatedRevenue : 0),
+        0,
+      ),
+    [selectedEligibleRows],
+  );
+
+  const selectedShiftsTotal = useMemo(
+    () =>
+      selectedEligibleRows.reduce(
+        (sum, r) => sum + Math.max(0, r.unbilledEventsCount),
+        0,
+      ),
+    [selectedEligibleRows],
+  );
+
+  const allEligibleSelected =
+    eligibleVisibleRows.length > 0 &&
+    selectedEligibleRows.length === eligibleVisibleRows.length;
+  const someEligibleSelected =
+    selectedEligibleRows.length > 0 && !allEligibleSelected;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someEligibleSelected;
+    }
+  }, [someEligibleSelected]);
+
+  const toggleSelectRow = (tenantId: string) => {
+    if (batchProgress) return;
+    setSelectedTenantIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(tenantId)) next.delete(tenantId);
+      else next.add(tenantId);
+      return next;
+    });
+  };
+
+  const selectAllEligible = () => {
+    if (batchProgress) return;
+    setSelectedTenantIds(new Set(eligibleVisibleRows.map((r) => r.tenantId)));
+  };
+
+  const toggleSelectAllEligible = () => {
+    if (batchProgress) return;
+    if (allEligibleSelected) {
+      setSelectedTenantIds(new Set());
+    } else {
+      selectAllEligible();
+    }
+  };
+
   const toggleRollupSort = (key: "brand" | "shifts" | "window" | "revenue") => {
     if (rollupSortKey === key) {
       setRollupSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
       setRollupSortKey(key);
       setRollupSortDir(key === "brand" || key === "window" ? "asc" : "desc");
+    }
+  };
+
+  const runBatchDraftGeneration = async () => {
+    if (!rollup || selectedEligibleRows.length === 0 || batchProgress) return;
+    const targets = [...selectedEligibleRows];
+    setBatchConfirmOpen(false);
+    onBatchSummaryChange(null);
+
+    const created: BatchDraftCreatedItem[] = [];
+    const errors: BatchDraftErrorItem[] = [];
+
+    for (let i = 0; i < targets.length; i += 1) {
+      const row = targets[i];
+      setBatchProgress({
+        current: i + 1,
+        total: targets.length,
+        currentBrand: row.tenantName,
+      });
+      const rangeStart = row.earliestDate || rollup.startDate;
+      const rangeEnd = row.latestDate || rollup.endDate;
+
+      await new Promise<void>((resolve) => {
+        commitBatchGenerate({
+          variables: {
+            input: {
+              tenantId: row.tenantId,
+              startDate: rangeStart,
+              endDate: rangeEnd,
+              dueInDays: 30,
+              notes: null,
+            },
+          },
+          onCompleted: (res) => {
+            const payload = res.generateDraftInvoiceFromEvents;
+            if (payload?.success && payload.invoice) {
+              created.push({
+                tenantId: row.tenantId,
+                tenantName: row.tenantName,
+                invoiceId: payload.invoice.id,
+                invoiceNumber: payload.invoice.number,
+                total: payload.invoice.total,
+                currency: payload.invoice.currency || "USD",
+                shareToken: payload.invoice.shareToken || null,
+              });
+            } else {
+              errors.push({
+                tenantId: row.tenantId,
+                tenantName: row.tenantName,
+                reason:
+                  payload?.message ||
+                  "No eligible unbilled shifts found in window.",
+              });
+            }
+            resolve();
+          },
+          onError: (err) => {
+            errors.push({
+              tenantId: row.tenantId,
+              tenantName: row.tenantName,
+              reason: err?.message || "Couldn't generate draft invoice.",
+            });
+            resolve();
+          },
+        });
+      });
+    }
+
+    setBatchProgress(null);
+    onBatchSummaryChange({
+      attempted: targets.length,
+      created,
+      errors,
+    });
+    setSelectedTenantIds(new Set());
+
+    if (created.length > 0 && errors.length === 0) {
+      showAlert(
+        `Generated ${created.length} draft invoice${created.length === 1 ? "" : "s"}.`,
+        "success",
+      );
+    } else if (created.length > 0) {
+      showAlert(
+        `Generated ${created.length} of ${targets.length} draft invoices (${errors.length} failed).`,
+        "warning",
+      );
+    } else {
+      showAlert(
+        `Couldn't generate drafts for the ${errors.length} selected brand${errors.length === 1 ? "" : "s"}.`,
+        "error",
+      );
+    }
+
+    if (created.length > 0) {
+      onBatchGenerated();
     }
   };
 
@@ -2034,6 +2264,45 @@ const UnbilledRevenueRollupCard: React.FC<{
         </button>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {selectedEligibleRows.length > 0 ? (
+            <button
+              type="button"
+              data-testid="billing-batch-generate-drafts"
+              disabled={Boolean(batchProgress)}
+              onClick={() => setBatchConfirmOpen(true)}
+              className="px-3 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+              style={primaryButton}
+            >
+              <FileCheck2 size={12} strokeWidth={1.8} aria-hidden />
+              <span>
+                Generate Drafts for Selected ({selectedEligibleRows.length})
+              </span>
+            </button>
+          ) : null}
+          {hasUnbilled &&
+          eligibleVisibleRows.length >= 2 &&
+          !allEligibleSelected &&
+          !batchProgress ? (
+            <button
+              type="button"
+              data-testid="billing-batch-select-all-ready"
+              onClick={selectAllEligible}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition hover:opacity-85"
+              style={ghostButton}
+            >
+              Select all ready ({eligibleVisibleRows.length})
+            </button>
+          ) : null}
+          {selectedEligibleRows.length > 0 && !batchProgress ? (
+            <button
+              type="button"
+              onClick={() => setSelectedTenantIds(new Set())}
+              className="px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition hover:opacity-85 bg-transparent border-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Clear
+            </button>
+          ) : null}
           {rollupTotals.brandsMissingRateCard > 0 ? (
             <button
               type="button"
@@ -2112,6 +2381,163 @@ const UnbilledRevenueRollupCard: React.FC<{
         </div>
       </div>
 
+      {batchProgress ? (
+        <div
+          data-testid="billing-batch-progress"
+          role="status"
+          aria-live="polite"
+          className="px-4 py-3 border-t space-y-2"
+          style={{
+            borderColor: "var(--spark-hairline, var(--spark-border))",
+            background: "var(--spark-surface-2)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+            <span style={{ color: "var(--spark-text)" }}>
+              Generating {batchProgress.current} of {batchProgress.total}:{" "}
+              {batchProgress.currentBrand}…
+            </span>
+            <span
+              className="mono text-[11px] tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {Math.round((batchProgress.current / batchProgress.total) * 100)}%
+            </span>
+          </div>
+          <div
+            className="h-1.5 w-full rounded-full overflow-hidden"
+            style={{ background: "var(--spark-border)" }}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-200"
+              style={{
+                width: `${Math.min(
+                  100,
+                  Math.round(
+                    (batchProgress.current / batchProgress.total) * 100,
+                  ),
+                )}%`,
+                background: "var(--spark-lime)",
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {batchSummary && !batchProgress ? (
+        <div
+          data-testid="billing-batch-summary"
+          role="status"
+          className="px-4 py-3 border-t space-y-2"
+          style={{
+            borderColor: "var(--spark-hairline, var(--spark-border))",
+            background:
+              batchSummary.errors.length === 0
+                ? "var(--spark-ok-bg)"
+                : "var(--spark-surface-2)",
+          }}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {batchSummary.errors.length === 0 ? (
+                <CheckCircle2
+                  size={15}
+                  className="shrink-0"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                  aria-hidden
+                />
+              ) : (
+                <AlertCircle
+                  size={15}
+                  className="shrink-0"
+                  style={{ color: "var(--spark-warn-badge-ink, var(--spark-gold))" }}
+                  aria-hidden
+                />
+              )}
+              <p
+                className="text-xs font-semibold m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Batch draft run complete: {batchSummary.created.length} of{" "}
+                {batchSummary.attempted} draft
+                {batchSummary.attempted === 1 ? "" : "s"} created
+                {batchSummary.errors.length > 0
+                  ? ` · ${batchSummary.errors.length} failed`
+                  : ""}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onBatchSummaryChange(null)}
+              aria-label="Dismiss batch summary"
+              className="p-1 rounded-md cursor-pointer bg-transparent border-0 hover:opacity-80"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <X size={13} aria-hidden />
+            </button>
+          </div>
+
+          {batchSummary.created.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {batchSummary.created.map((item) => (
+                <span
+                  key={item.invoiceId}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onInspectDraftInvoice(item.invoiceNumber)}
+                    className="font-semibold underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                    style={{ color: "var(--spark-text)" }}
+                    title={`Filter ledger to ${item.invoiceNumber}`}
+                  >
+                    {item.invoiceNumber}
+                  </button>
+                  <span style={{ color: "var(--spark-text-meta)" }}>
+                    {item.tenantName}
+                  </span>
+                  <span className="mono tab-num font-semibold">
+                    {formatMoney(num(item.total), item.currency)}
+                  </span>
+                  {item.shareToken ? (
+                    <a
+                      href={invoiceShareUrl(item.shareToken)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Open ${item.invoiceNumber} invoice link`}
+                      title="Open invoice link"
+                      className="inline-flex items-center hover:opacity-80"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      <ExternalLink size={11} aria-hidden />
+                    </a>
+                  ) : null}
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          {batchSummary.errors.length > 0 ? (
+            <ul className="m-0 pl-4 space-y-1 text-[11px]">
+              {batchSummary.errors.map((errItem) => (
+                <li
+                  key={errItem.tenantId}
+                  style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
+                >
+                  <span className="font-semibold">{errItem.tenantName}:</span>{" "}
+                  {errItem.reason}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
       {expanded && hasUnbilled ? (
         <div
           className="border-t max-h-[300px] overflow-auto"
@@ -2129,8 +2555,28 @@ const UnbilledRevenueRollupCard: React.FC<{
               }}
             >
               <tr style={{ color: "var(--spark-text-meta)" }}>
+                <th className="w-10 py-2 pl-4 pr-1 text-left">
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    data-testid="billing-batch-select-all"
+                    checked={allEligibleSelected}
+                    disabled={
+                      eligibleVisibleRows.length === 0 || Boolean(batchProgress)
+                    }
+                    onChange={toggleSelectAllEligible}
+                    aria-label="Select all ready brands for batch draft invoicing"
+                    title={
+                      eligibleVisibleRows.length === 0
+                        ? "No brands with an active rate card in view"
+                        : "Select all ready brands"
+                    }
+                    className="h-3.5 w-3.5 rounded cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                    style={{ accentColor: "var(--spark-lime)" }}
+                  />
+                </th>
                 <th
-                  className="text-left py-2 px-4 font-semibold"
+                  className="text-left py-2 px-3 font-semibold"
                   aria-sort={
                     rollupSortKey === "brand"
                       ? rollupSortDir === "asc"
@@ -2208,16 +2654,42 @@ const UnbilledRevenueRollupCard: React.FC<{
               {visibleRollupRows.map((row) => {
                 const rangeStart = row.earliestDate || rollup.startDate;
                 const rangeEnd = row.latestDate || rollup.endDate;
+                const eligible = isBatchDraftEligible(row);
+                const checked = eligible && selectedTenantIds.has(row.tenantId);
                 return (
                   <tr
                     key={row.tenantId}
                     style={{
                       borderBottom:
                         "1px solid var(--spark-hairline, var(--spark-border))",
+                      background: checked
+                        ? "rgba(var(--spark-accent-rgb), 0.06)"
+                        : undefined,
                     }}
                   >
+                    <td className="py-2.5 pl-4 pr-1 align-middle">
+                      <input
+                        type="checkbox"
+                        data-testid={`billing-batch-row-checkbox-${row.tenantId}`}
+                        checked={checked}
+                        disabled={!eligible || Boolean(batchProgress)}
+                        onChange={() => toggleSelectRow(row.tenantId)}
+                        aria-label={
+                          eligible
+                            ? `Select ${row.tenantName} for batch draft invoice`
+                            : `${row.tenantName} cannot be batch drafted (rate card needed)`
+                        }
+                        title={
+                          eligible
+                            ? `Select ${row.tenantName}`
+                            : "Rate card needed before generating a draft invoice"
+                        }
+                        className="h-3.5 w-3.5 rounded cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                        style={{ accentColor: "var(--spark-lime)" }}
+                      />
+                    </td>
                     <td
-                      className="py-2.5 px-4 font-semibold"
+                      className="py-2.5 px-3 font-semibold"
                       style={{ color: "var(--spark-text)" }}
                     >
                       {row.tenantName}
@@ -2256,6 +2728,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                     <td className="py-2.5 px-4 text-right">
                       <button
                         type="button"
+                        disabled={Boolean(batchProgress)}
                         onClick={() =>
                           onGenerateForBrand({
                             tenantId: row.tenantId,
@@ -2264,7 +2737,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                             endDate: rangeEnd,
                           })
                         }
-                        className="px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90"
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 disabled:opacity-50"
                         style={primaryButton}
                       >
                         <FileCheck2 size={12.5} strokeWidth={1.65} aria-hidden />
@@ -2283,7 +2756,8 @@ const UnbilledRevenueRollupCard: React.FC<{
               }}
             >
               <tr className="font-semibold">
-                <td className="py-2 px-4">
+                <td className="py-2 pl-4 pr-1" />
+                <td className="py-2 px-3">
                   {visibleTotals.brandCount}{" "}
                   {visibleTotals.brandCount === 1 ? "brand" : "brands"}
                   {visibleTotals.brandsMissingRateCard > 0
@@ -2302,6 +2776,45 @@ const UnbilledRevenueRollupCard: React.FC<{
             </tfoot>
           </table>
         </div>
+      ) : null}
+
+      {batchConfirmOpen && selectedEligibleRows.length > 0 ? (
+        <Suspense fallback={null}>
+          <ConfirmDialog
+            kicker="Month-end batch"
+            title={`Generate ${selectedEligibleRows.length} draft invoice${selectedEligibleRows.length === 1 ? "" : "s"}?`}
+            confirmLabel={`Generate ${selectedEligibleRows.length} draft${selectedEligibleRows.length === 1 ? "" : "s"}`}
+            busy={Boolean(batchProgress)}
+            body={
+              <>
+                Create{" "}
+                <strong style={{ color: "var(--spark-text)" }}>
+                  {selectedEligibleRows.length} draft invoice
+                  {selectedEligibleRows.length === 1 ? "" : "s"}
+                </strong>{" "}
+                covering{" "}
+                <span className="mono tab-num font-semibold">
+                  {selectedShiftsTotal}
+                </span>{" "}
+                completed shift{selectedShiftsTotal === 1 ? "" : "s"} and{" "}
+                <strong
+                  className="mono tab-num"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {formatMoney(selectedEstimatedTotal, "USD")}
+                </strong>{" "}
+                in estimated unbilled revenue. Brands run sequentially using
+                their active rate cards (Net 30); if any single brand fails, the
+                rest still finish.
+              </>
+            }
+            onConfirm={() => void runBatchDraftGeneration()}
+            onCancel={() => {
+              if (batchProgress) return;
+              setBatchConfirmOpen(false);
+            }}
+          />
+        </Suspense>
       ) : null}
     </section>
   );
@@ -2501,6 +3014,9 @@ export default function SparkBilling() {
   const [modalOpen, setModalOpen] = useState(false);
   const [generateTarget, setGenerateTarget] = useState<GenerateTarget | null>(null);
   const [rollupWindow, setRollupWindow] = useState<RollupWindowPreset>("90d");
+  const [batchSummary, setBatchSummary] = useState<BatchDraftSummary | null>(
+    null,
+  );
   const [editing, setEditing] = useState<Invoice | null>(null);
 
   const [meta, setMeta] = useState<{
@@ -2622,6 +3138,13 @@ export default function SparkBilling() {
                 onChangeWindow={setRollupWindow}
                 refreshKey={refreshKey}
                 onGenerateForBrand={(target) => setGenerateTarget(target)}
+                onBatchGenerated={refresh}
+                batchSummary={batchSummary}
+                onBatchSummaryChange={setBatchSummary}
+                onInspectDraftInvoice={(invoiceNumber) => {
+                  setStatus("draft");
+                  setSearchQuery(invoiceNumber);
+                }}
               />
             </Suspense>
           </ErrorBoundary>

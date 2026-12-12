@@ -29,6 +29,7 @@ import {
   type EventPeekDetail,
 } from "@/components/dashboard/eventPeekClient";
 import {
+  AlertTriangle,
   CalendarPlus,
   Check,
   ChevronLeft,
@@ -57,9 +58,15 @@ import {
 import {
   type CalendarCoverRequest,
   type CalendarStaffingShift,
-  type CalendarStaffingWeekData,
-  fetchCalendarStaffingWeek,
 } from "./calendarStaffingClient";
+import {
+  detectDragRescheduleConflicts,
+  fetchCalendarStaffingWeekWithConflicts,
+  wallClockSlotToMs,
+  type CalendarStaffingWeekWithConflicts,
+  type DragRescheduleBaEntry,
+  type DragRescheduleConflictWarning,
+} from "./baConflictHelpers";
 import {
   type CoverageRailPref,
   filterStaffingWeekData,
@@ -884,6 +891,7 @@ const SparkCalendarInner: React.FC<{
   refreshKey: number;
   peekUuid: string | null;
   coverageRailOpen: boolean;
+  staffingData: CalendarStaffingWeekWithConflicts | null;
   onPeekUuidChange: (uuid: string | null) => void;
   onAssignTarget: (target: CalendarAssignTarget) => void;
   onOpenBaProfile: (target: BaProfileTarget) => void;
@@ -898,6 +906,7 @@ const SparkCalendarInner: React.FC<{
   refreshKey,
   peekUuid,
   coverageRailOpen,
+  staffingData,
   onPeekUuidChange,
   onAssignTarget,
   onOpenBaProfile,
@@ -926,6 +935,7 @@ const SparkCalendarInner: React.FC<{
     targetDayYmd: string;
     targetHour?: number;
     bookedCount: number;
+    conflictWarnings: DragRescheduleConflictWarning[];
   } | null>(null);
 
   const { events } = useAllEventPages(
@@ -1134,8 +1144,59 @@ const SparkCalendarInner: React.FC<{
     if (sameDay && sameHour) return;
 
     const bookedCount = signals.get(shift.uuid)?.ambassadorCount ?? 0;
-    if (bookedCount > 0 || shift.opsState === "scheduled") {
-      setPendingDrop({ shift, targetDayYmd, targetHour, bookedCount });
+
+    // Check if dropping onto the target slot collides with or creates <30m
+    // turnaround against any assigned BA's other shifts in the current week.
+    const duration = Math.max(0.5, shift.endHour - shift.startHour);
+    const targetStartHour =
+      targetHour != null ? Math.max(0, Math.min(23, targetHour)) : shift.startHour;
+    const targetEndHour = Math.min(23.75, targetStartHour + duration);
+    const targetSlot = wallClockSlotToMs(
+      targetDayYmd,
+      targetStartHour,
+      targetEndHour,
+    );
+    const assignedBasWithShifts: DragRescheduleBaEntry[] = [];
+    for (const row of staffingData?.baRows ?? []) {
+      if (!row.shifts.some((s) => s.eventUuid === shift.uuid)) continue;
+      assignedBasWithShifts.push({
+        ambassadorUuid: row.ambassadorUuid,
+        ambassadorName: row.name,
+        shifts: row.shifts.map((s) => ({
+          id: s.eventUuid,
+          date: s.date,
+          startTime: s.startLocal ?? s.startTime,
+          endTime: s.endLocal ?? s.endTime,
+          hours: s.hours,
+          store: s.store,
+          eventName: s.eventName,
+          brandName: s.brandName,
+        })),
+      });
+    }
+    const conflictWarnings =
+      targetSlot && assignedBasWithShifts.length > 0
+        ? detectDragRescheduleConflicts(
+            targetSlot.startMs,
+            targetSlot.endMs,
+            shift.market || shift.title,
+            assignedBasWithShifts,
+            shift.uuid,
+          )
+        : [];
+
+    if (
+      bookedCount > 0 ||
+      shift.opsState === "scheduled" ||
+      conflictWarnings.length > 0
+    ) {
+      setPendingDrop({
+        shift,
+        targetDayYmd,
+        targetHour,
+        bookedCount: Math.max(bookedCount, assignedBasWithShifts.length),
+        conflictWarnings,
+      });
       return;
     }
     executeRescheduleDrop(shift, targetDayYmd, targetHour);
@@ -1282,14 +1343,58 @@ const SparkCalendarInner: React.FC<{
         <Suspense fallback={null}>
           <LazySparkConfirm
             tone="default"
-            kicker="Reschedule booked shift"
+            kicker={
+              pendingDrop.conflictWarnings.length > 0
+                ? "Schedule conflict warning"
+                : "Reschedule booked shift"
+            }
             title={`Move "${pendingDrop.shift.title}" to ${pendingDrop.targetDayYmd}?`}
             body={
-              pendingDrop.bookedCount > 0
-                ? `${pendingDrop.bookedCount} booked ${pendingDrop.bookedCount === 1 ? "BA is" : "BAs are"} assigned to this shift. Rescheduling updates the shift date/time for everyone booked.`
-                : "This shift is already scheduled. Confirm to move it to the new slot."
+              <div className="space-y-2.5">
+                <p className="m-0">
+                  {pendingDrop.bookedCount > 0
+                    ? `${pendingDrop.bookedCount} booked ${pendingDrop.bookedCount === 1 ? "BA is" : "BAs are"} assigned to this shift. Rescheduling updates the shift date/time for everyone booked.`
+                    : "This shift is already scheduled. Confirm to move it to the new slot."}
+                </p>
+                {pendingDrop.conflictWarnings.length > 0 ? (
+                  <div
+                    data-testid="calendar-reschedule-conflict-warning"
+                    className="rounded-lg p-2.5 text-xs space-y-1.5"
+                    style={{
+                      background: "var(--spark-warn-bg)",
+                      border: "1px solid var(--spark-warn-border)",
+                      color: "var(--spark-warn-badge-ink)",
+                    }}
+                  >
+                    <p
+                      className="font-semibold m-0 inline-flex items-center gap-1.5"
+                      style={{ color: "var(--spark-orange)" }}
+                    >
+                      <AlertTriangle size={13} strokeWidth={2.2} aria-hidden />
+                      <span>
+                        {pendingDrop.conflictWarnings.some(
+                          (w) => w.kind === "overlap",
+                        )
+                          ? "Double-booking warning"
+                          : "Tight turnaround (<30m) warning"}
+                      </span>
+                    </p>
+                    <ul className="m-0 pl-4 space-y-0.5 list-disc">
+                      {pendingDrop.conflictWarnings.map((w) => (
+                        <li key={`${w.ambassadorUuid}-${w.otherShiftId}`}>
+                          {w.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
             }
-            confirmLabel="Move shift"
+            confirmLabel={
+              pendingDrop.conflictWarnings.length > 0
+                ? "Move anyway"
+                : "Move shift"
+            }
             onCancel={() => setPendingDrop(null)}
             onConfirm={() => {
               const next = pendingDrop;
@@ -1382,7 +1487,7 @@ export default function SparkCalendar() {
     useState<BaProfileTarget | null>(null);
 
   const [staffingData, setStaffingData] =
-    useState<CalendarStaffingWeekData | null>(null);
+    useState<CalendarStaffingWeekWithConflicts | null>(null);
   const [staffingLoading, setStaffingLoading] = useState(false);
   const [coverageRailPref, setCoverageRailPref] = useState<CoverageRailPref>(
     () => readCoverageRailPref(),
@@ -1417,7 +1522,7 @@ export default function SparkCalendar() {
     }
     let active = true;
     setStaffingLoading(true);
-    fetchCalendarStaffingWeek({
+    fetchCalendarStaffingWeekWithConflicts({
       startDate: staffingStartDate,
       endDate: staffingEndDate,
       tenantId: tenantId ? String(tenantId) : null,
@@ -1900,6 +2005,7 @@ export default function SparkCalendar() {
                   refreshKey={refreshKey}
                   peekUuid={peekUuid}
                   coverageRailOpen={coverageRailOpen}
+                  staffingData={staffingData}
                   onPeekUuidChange={setPeekUuid}
                   onAssignTarget={setAssignTarget}
                   onOpenBaProfile={setBaProfileTarget}

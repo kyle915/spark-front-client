@@ -3,9 +3,13 @@ import {
   ArrowLeftRight,
   CalendarPlus,
   Check,
+  CheckSquare,
   Copy,
   Download,
+  LayoutGrid,
+  Link2,
   MoreHorizontal,
+  Pin,
   Share2,
   Star,
   X,
@@ -130,8 +134,34 @@ import { RecapClientSignoffMutation } from "@/api/mutations/RecapClientSignoffMu
 import type { RecapClientSignoffMutation as RecapClientSignoffMutationType } from "@/api/mutations/__generated__/RecapClientSignoffMutation.graphql";
 import { ResolveRecapClientFeedbackMutation } from "@/api/mutations/ResolveRecapClientFeedbackMutation";
 import type { ResolveRecapClientFeedbackMutation as ResolveRecapClientFeedbackMutationType } from "@/api/mutations/__generated__/ResolveRecapClientFeedbackMutation.graphql";
+import { PitchDeckMutationsTogglePinMutation } from "@/api/mutations/PitchDeckMutations";
+import type { PitchDeckMutationsTogglePinMutation as TogglePinType } from "@/api/mutations/__generated__/PitchDeckMutationsTogglePinMutation.graphql";
+import { CreatePhotoAlbumShareLinkMutation } from "@/api/mutations/DataPortabilityMutations";
+import type { DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation as CreateAlbumType } from "@api/mutations/__generated__/DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation.graphql";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { LikeBurst } from "@/motion/LikeBurst";
+import { tenantLogoCandidates } from "@/layout/tenantLogo";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import { photoAlbumPublicUrl } from "@/utils/publicHosts";
+import {
+  copyOrDownloadBrandedCard,
+  downloadBrandedCard,
+  type PhotoCollageAspect,
+  type PhotoCollageCardKpi,
+  type PhotoCollageCardSpec,
+} from "@/shared/copyBrandedCard";
 import PushToPlanButton from "@/field/PushToPlanButton";
 import { recapTypeForRow } from "@/lib/activationBucket";
+
+const RECAP_PINNED_IDS_QUERY = `
+  query RecapPinnedPhotoIds {
+    photoWall(pinnedOnly: true, first: 200, offset: 0) {
+      photos {
+        id
+      }
+    }
+  }
+`;
 
 const RecapQualityPanel = lazy(() => import("./RecapQualityPanel"));
 const RecapReviewChecks = lazy(() => import("./RecapReviewChecks"));
@@ -554,14 +584,40 @@ const SparkRecapInner: React.FC<{
     useMutation<RemoveRecapFileMutationType>(RemoveRecapFileMutation);
   const [commitDelete, isDeleting] =
     useMutation<DeleteRecapMutationType>(DeleteRecapMutation);
+  const [commitPin] = useMutation<TogglePinType>(
+    PitchDeckMutationsTogglePinMutation,
+  );
+  const [commitAlbumShare, sharingAlbum] = useMutation<CreateAlbumType>(
+    CreatePhotoAlbumShareLinkMutation,
+  );
   const { isAdmin, isClient } = useSparkRole();
   // Brand clients see "First L." — never an ambassador's full name.
   const baLabel = useBaLabel();
   const environment = useRelayEnvironment();
-  const { tenantId: authTenantId } = useAuthStore();
+  const {
+    tenantId: authTenantId,
+    tenantMeta: authTenantMeta,
+    tenantSlug: authTenantSlug,
+  } = useAuthStore();
   const [isZipping, setIsZipping] = useState(false);
   const [reassignOpen, setReassignOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [pinnedFileIds, setPinnedFileIds] = useState<Set<string>>(() => new Set());
+  const [pinningFileIds, setPinningFileIds] = useState<Set<string>>(() => new Set());
+  const [photoSelectMode, setPhotoSelectMode] = useState(false);
+  const [selectedPhotoKeys, setSelectedPhotoKeys] = useState<string[]>([]);
+  const [collageAspect, setCollageAspect] = useState<PhotoCollageAspect>("landscape");
+  const [renderingCollage, setRenderingCollage] = useState(false);
+  const [albumComposerOpen, setAlbumComposerOpen] = useState(false);
+  const [albumTitle, setAlbumTitle] = useState("");
+  const [albumNote, setAlbumNote] = useState("");
+  const albumComposerRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    albumComposerOpen,
+    () => setAlbumComposerOpen(false),
+    albumComposerRef,
+    { priority: LAYER_PRIORITY.POPOVER },
+  );
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
   const moreActionsRef = useRef<HTMLDivElement | null>(null);
   useDismissableLayer(
@@ -644,6 +700,103 @@ const SparkRecapInner: React.FC<{
       return defaultUploadCategoryName(fileCategoryOptions);
     });
   }, [fileCategoryOptions]);
+
+  useEffect(() => {
+    if (!recap?.id) {
+      setPinnedFileIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    executeAuthenticatedGraphQL<{
+      photoWall?: { photos?: ReadonlyArray<{ id: string }> } | null;
+    }>(RECAP_PINNED_IDS_QUERY, {}, { operationKind: "query" })
+      .then((res) => {
+        if (cancelled) return;
+        const ids = (res.data?.photoWall?.photos ?? []).map((p) => p.id);
+        setPinnedFileIds(new Set(ids));
+      })
+      .catch(() => {
+        /* non-blocking: optimistic pin toggle still works */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [recap?.id]);
+
+  const handleTogglePinFile = useCallback(
+    (fileId: string) => {
+      if (pinningFileIds.has(fileId)) return;
+      const nextPinned = !pinnedFileIds.has(fileId);
+      setPinnedFileIds((prev) => {
+        const next = new Set(prev);
+        if (nextPinned) next.add(fileId);
+        else next.delete(fileId);
+        return next;
+      });
+      setPinningFileIds((prev) => {
+        const next = new Set(prev);
+        next.add(fileId);
+        return next;
+      });
+      commitPin({
+        variables: { photoId: fileId, pinned: nextPinned },
+        onCompleted: (res) => {
+          setPinningFileIds((prev) => {
+            const next = new Set(prev);
+            next.delete(fileId);
+            return next;
+          });
+          const out = res.togglePhotoWallPin;
+          if (!out?.ok) {
+            setPinnedFileIds((prev) => {
+              const next = new Set(prev);
+              if (nextPinned) next.delete(fileId);
+              else next.add(fileId);
+              return next;
+            });
+            showAlert(
+              out?.error || "Could not update Buyer Deck pin for this photo.",
+              "warning",
+            );
+            return;
+          }
+          setPinnedFileIds((prev) => {
+            const next = new Set(prev);
+            if (out.isPinned) next.add(fileId);
+            else next.delete(fileId);
+            return next;
+          });
+          showAlert(
+            out.isPinned
+              ? "Pinned for Buyer Pitch Decks."
+              : "Removed from pitch-deck pins.",
+            "success",
+          );
+        },
+        onError: () => {
+          setPinningFileIds((prev) => {
+            const next = new Set(prev);
+            next.delete(fileId);
+            return next;
+          });
+          setPinnedFileIds((prev) => {
+            const next = new Set(prev);
+            if (nextPinned) next.delete(fileId);
+            else next.add(fileId);
+            return next;
+          });
+          showAlert("Could not update deck pin.", "error");
+        },
+      });
+    },
+    [commitPin, pinnedFileIds, pinningFileIds, showAlert],
+  );
+
+  const toggleSelectedPhotoKey = useCallback((key: string) => {
+    setSelectedPhotoKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
+  }, []);
 
   const approvalMeta = useMemo(
     () =>
@@ -2515,123 +2668,734 @@ const SparkRecapInner: React.FC<{
       </div>
 
       <div className="spark-card p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="display font-bold">Files · {allFiles.length}</h3>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.16em",
-              color: "var(--recap-muted, #5c6154)",
-            }}
-          >
-            CLICK ANY TILE →
-          </p>
-        </div>
-        {allFiles.length === 0 ? (
-          <div className="spark-chart-empty min-h-[140px]">
-            No files attached yet. Upload above to add photos or receipts.
-          </div>
-        ) : (
-          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-            {allFiles.slice(0, 36).map((p, i) => {
+        {(() => {
+          const recapPhotoItems = allFiles
+            .map((p, i) => {
               const source = recapDisplayUrl(p?.displayUrl || p?.file);
               const kind = recapFileKind(source);
+              if (kind !== "image" && kind !== "heic") return null;
               const url = recapFileUrlFresh(source);
-              const labelByKind: Record<typeof kind, string> = {
-                image: "",
-                heic: "HEIC",
-                pdf: "PDF",
-                video: "VIDEO",
-                other: "FILE",
-              };
-              const fileId = p?.id ? String(p.id) : null;
-              const fileLabel = (p?.file ?? "").split("/").pop() || "this file";
               const rawFile = p?.file ? String(p.file) : "";
-              return (
-                <a
-                  key={p?.uuid ?? i}
-                  href={kind === "video" ? undefined : url}
-                  target={kind === "video" ? undefined : "_blank"}
-                  rel={kind === "video" ? undefined : "noreferrer"}
-                  onClick={
-                    kind === "video"
-                      ? (event) => {
-                          event.preventDefault();
-                          if (!rawFile) return;
-                          setPlayingVideo({
-                            playSrc: recapVideoPlayUrl(rawFile),
-                            fileUrl: recapFileUrl(rawFile),
-                            name: fileLabel,
-                          });
-                        }
-                      : undefined
-                  }
-                  className="block aspect-square rounded-lg overflow-hidden relative group"
-                  style={{
-                    background: "rgba(20, 22, 15, 0.04)",
-                    border: "1px solid var(--spark-border)",
-                  }}
-                >
-                  {isAdmin && fileId && (
+              const fileId = p?.id ? String(p.id) : null;
+              const key = String(p?.uuid ?? fileId ?? i);
+              const category = p?.fileRecapCategory?.name ?? null;
+              const fileLabel = (p?.file ?? "").split("/").pop() || "Field photo";
+              return {
+                key,
+                fileId,
+                url,
+                fallbackUrl: recapFileUrl(rawFile),
+                category,
+                label: category || fileLabel,
+              };
+            })
+            .filter((item): item is NonNullable<typeof item> => Boolean(item));
+          const photoItemByKey = new Map(recapPhotoItems.map((item) => [item.key, item]));
+          const selectedRecapPhotos = selectedPhotoKeys
+            .map((k) => photoItemByKey.get(k))
+            .filter((item): item is NonNullable<typeof item> => Boolean(item));
+          const selectedPhotoKeySet = new Set(selectedRecapPhotos.map((p) => p.key));
+          const selectedAlbumFileIds = selectedRecapPhotos
+            .map((p) => p.fileId)
+            .filter((id): id is string => Boolean(id));
+          const recapBrandName =
+            event?.tenant?.name ||
+            tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
+            "Brand Partner";
+          const recapCollageTitle =
+            recap.name || event?.request?.retailer?.name || event?.name || "Field Activation";
+          const recapCollageSubtitle =
+            [
+              event?.request?.retailer?.name ?? event?.address ?? null,
+              fmtDate(fieldDate) !== "—" ? fmtDate(fieldDate) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined;
+          const normalizedRecapType = recapTypeForRow(recap.recapType, null);
+          const recapCollageKpis: PhotoCollageCardKpi[] = [];
+          if (totalConsumer != null) {
+            recapCollageKpis.push({ label: "Sampled", value: fmtNum(totalConsumer) });
+          }
+          if (productsSold != null) {
+            recapCollageKpis.push({ label: "Sold", value: fmtNum(productsSold) });
+          }
+          if (
+            totalConsumer != null &&
+            totalConsumer > 0 &&
+            productsSold != null &&
+            normalizedRecapType !== "event"
+          ) {
+            recapCollageKpis.push({
+              label: "Conversion",
+              value: `${((productsSold / totalConsumer) * 100).toFixed(1)}%`,
+            });
+          } else if (recapCollageKpis.length < 3 && firstTime != null) {
+            recapCollageKpis.push({ label: "First-time", value: fmtNum(firstTime) });
+          }
+          const resolvedTenantId = String(
+            event?.tenant?.id ?? event?.tenantId ?? authTenantId ?? "",
+          );
+          const defaultRecapAlbumTitle = recapBrandName
+            ? `${recapBrandName} · Curated Photo Album`
+            : "Curated Field Photo Album";
+          const canCollageSelected =
+            selectedRecapPhotos.length >= 2 && selectedRecapPhotos.length <= 4;
+
+          const exportRecapCollage = (
+            photosForCollage: ReadonlyArray<(typeof recapPhotoItems)[number]>,
+            mode: "copy" | "download",
+            aspectOverride?: PhotoCollageAspect,
+          ) => {
+            if (renderingCollage || photosForCollage.length < 2) return;
+            const spec: PhotoCollageCardSpec = {
+              kind: "photo-collage",
+              brandName: recapBrandName,
+              brandLogoUrl: authTenantMeta?.logo ?? null,
+              brandLogoCandidates: tenantLogoCandidates({
+                requestUrlName: authTenantMeta?.requestUrlName,
+                tenantSlug: authTenantSlug,
+                image: authTenantMeta?.logo,
+              }),
+              title: recapCollageTitle,
+              subtitle: recapCollageSubtitle,
+              photos: photosForCollage.slice(0, 4).map((item) => ({
+                url: item.url,
+                fallbackUrl: item.fallbackUrl,
+                caption: item.category || null,
+              })),
+              kpis: recapCollageKpis.length > 0 ? recapCollageKpis : undefined,
+              aspect: aspectOverride ?? collageAspect,
+            };
+            setRenderingCollage(true);
+            const task =
+              mode === "download"
+                ? downloadBrandedCard(spec)
+                : copyOrDownloadBrandedCard(spec);
+            void task
+              .then((res) => {
+                showAlert(
+                  res.outcome === "copied"
+                    ? "2×2 highlight collage copied to clipboard."
+                    : "Downloaded 2×2 highlight collage PNG.",
+                  "success",
+                );
+              })
+              .catch(() => {
+                showAlert("Could not generate highlight collage PNG.", "error");
+              })
+              .finally(() => {
+                setRenderingCollage(false);
+              });
+          };
+
+          const openRecapAlbumComposer = () => {
+            if (selectedAlbumFileIds.length === 0 || !resolvedTenantId) return;
+            setAlbumTitle(defaultRecapAlbumTitle);
+            setAlbumComposerOpen(true);
+          };
+
+          const submitRecapAlbumShare = () => {
+            if (sharingAlbum || selectedAlbumFileIds.length === 0 || !resolvedTenantId) return;
+            const cleanedTitle = (albumTitle.trim() || defaultRecapAlbumTitle).slice(0, 140);
+            const cleanedNote = albumNote.trim().slice(0, 500);
+            commitAlbumShare({
+              variables: {
+                tenantId: resolvedTenantId,
+                title: cleanedTitle,
+                photoIds: selectedAlbumFileIds,
+                note: cleanedNote,
+              },
+              onCompleted: (res) => {
+                const out = res.createPhotoAlbumShareLink;
+                if (!out?.ok || !out.token) {
+                  showAlert(
+                    out?.message || "Could not create photo album share link.",
+                    "error",
+                  );
+                  return;
+                }
+                setAlbumComposerOpen(false);
+                setAlbumNote("");
+                const url = photoAlbumPublicUrl(out.token);
+                void navigator.clipboard
+                  ?.writeText(url)
+                  .then(() => {
+                    showAlert(
+                      `Curated photo album link copied (${out.photoCount} photo${out.photoCount === 1 ? "" : "s"}).`,
+                      "success",
+                    );
+                  })
+                  .catch(() => {
+                    showAlert(`Curated photo album ready: ${url}`, "success");
+                  });
+              },
+              onError: () =>
+                showAlert("Could not create photo album share link.", "error"),
+            });
+          };
+
+          return (
+            <>
+              <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+                <h3 className="display font-bold">Files · {allFiles.length}</h3>
+                <div className="flex items-center gap-2 flex-wrap" data-no-print="">
+                  {recapPhotoItems.length >= 2 ? (
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        removeFile(fileId, fileLabel);
-                      }}
-                      title="Remove this file from the recap"
-                      aria-label="Remove file"
-                      className="absolute top-1 right-1 z-10 w-6 h-6 rounded-full grid place-items-center text-xs font-bold transition opacity-0 group-hover:opacity-100 cursor-pointer"
+                      data-testid="recap-copy-highlight-collage-btn"
+                      disabled={renderingCollage}
+                      onClick={() =>
+                        exportRecapCollage(recapPhotoItems.slice(0, 4), "copy", "landscape")
+                      }
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 disabled:opacity-50 cursor-pointer"
                       style={{
-                        background: "rgba(var(--spark-bg-rgb),0.85)",
-                        color: "var(--spark-orange)",
-                        border: "1px solid rgba(239,90,42,0.5)",
+                        background: "var(--recap-surface, #ffffff)",
+                        color: "var(--recap-text, #14160f)",
+                        border: "1px solid var(--recap-border, #e2e4d8)",
+                      }}
+                      title="Copy a 2×2 co-branded highlight collage PNG using the first 4 recap photos and KPIs"
+                    >
+                      <LayoutGrid size={13.5} strokeWidth={1.9} aria-hidden />
+                      <span>
+                        {renderingCollage ? "Rendering…" : "Copy 2×2 Highlight Card"}
+                      </span>
+                    </button>
+                  ) : null}
+                  {recapPhotoItems.length >= 1 ? (
+                    <button
+                      type="button"
+                      data-testid="recap-select-photos-toggle"
+                      aria-pressed={photoSelectMode}
+                      onClick={() => {
+                        setPhotoSelectMode((prev) => {
+                          if (prev) {
+                            setSelectedPhotoKeys([]);
+                            setAlbumComposerOpen(false);
+                          }
+                          return !prev;
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                      style={
+                        photoSelectMode
+                          ? {
+                              background: "var(--recap-text, #14160f)",
+                              color: "#f6f6f2",
+                              border: "1px solid var(--recap-text, #14160f)",
+                            }
+                          : {
+                              background: "var(--recap-surface, #ffffff)",
+                              color: "var(--recap-text, #14160f)",
+                              border: "1px solid var(--recap-border, #e2e4d8)",
+                            }
+                      }
+                    >
+                      <CheckSquare size={13.5} strokeWidth={1.9} aria-hidden />
+                      <span>{photoSelectMode ? "Done selecting" : "Select photos"}</span>
+                    </button>
+                  ) : (
+                    <p
+                      className="mono text-[10px]"
+                      style={{
+                        letterSpacing: "0.16em",
+                        color: "var(--recap-muted, #5c6154)",
                       }}
                     >
-                      <X size={12} strokeWidth={2.2} aria-hidden />
-                    </button>
+                      CLICK ANY TILE →
+                    </p>
                   )}
-                  {kind === "image" || kind === "heic" ? (
-                    <RecapPhotoImg
-                      displayUrl={url}
-                      rawUrl={recapFileUrl(rawFile)}
-                      width={400}
-                      eager={i < 12}
-                      alt={fileLabel}
-                      className="w-full h-full"
-                    />
-                  ) : (
-                    <div className="w-full h-full grid place-items-center">
-                      <div className="text-center">
+                </div>
+              </div>
+
+              {photoSelectMode || selectedRecapPhotos.length > 0 ? (
+                <div
+                  data-testid="recap-photo-curation-bar"
+                  data-no-print=""
+                  className="mb-4 rounded-xl p-3 space-y-2.5 text-xs"
+                  style={{
+                    background: "#f7f6f0",
+                    border: "1px solid var(--recap-border, #e2e4d8)",
+                    color: "var(--recap-text, #14160f)",
+                  }}
+                >
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className="mono text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                        style={{
+                          background: "#ffffff",
+                          border: "1px solid var(--recap-border, #e2e4d8)",
+                          color: "var(--recap-text, #14160f)",
+                        }}
+                      >
+                        {selectedRecapPhotos.length} selected
+                      </span>
+                      {recapPhotoItems.length >= 2 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedPhotoKeys(recapPhotoItems.slice(0, 4).map((p) => p.key))
+                          }
+                          className="underline text-[11px] font-medium cursor-pointer bg-transparent border-0"
+                          style={{ color: "var(--recap-muted, #5c6154)" }}
+                        >
+                          Select first {Math.min(4, recapPhotoItems.length)}
+                        </button>
+                      ) : null}
+                      {selectedRecapPhotos.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedPhotoKeys([]);
+                            setAlbumComposerOpen(false);
+                          }}
+                          className="underline text-[11px] font-medium cursor-pointer bg-transparent border-0"
+                          style={{ color: "var(--recap-muted, #5c6154)" }}
+                        >
+                          Clear
+                        </button>
+                      ) : null}
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div
+                        className="inline-flex items-center gap-1 rounded-lg p-0.5"
+                        style={{
+                          background: "#ffffff",
+                          border: "1px solid var(--recap-border, #e2e4d8)",
+                        }}
+                      >
+                        <button
+                          type="button"
+                          data-testid="recap-selected-collage-btn"
+                          disabled={renderingCollage || !canCollageSelected}
+                          onClick={() => exportRecapCollage(selectedRecapPhotos, "copy")}
+                          title={
+                            canCollageSelected
+                              ? "Copy 2×2 collage PNG for selected photos"
+                              : "Select 2–4 photos to generate a 2×2 collage PNG"
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md font-semibold cursor-pointer disabled:opacity-45"
+                          style={{ color: "var(--recap-text, #14160f)" }}
+                        >
+                          <LayoutGrid size={13} strokeWidth={1.9} aria-hidden />
+                          <span>{renderingCollage ? "Rendering…" : "2×2 Collage PNG"}</span>
+                        </button>
+                        <div
+                          role="group"
+                          aria-label="Collage aspect ratio"
+                          data-testid="recap-collage-aspect-toggle"
+                          className="inline-flex items-center rounded-md p-0.5"
+                          style={{ background: "#f2f1ea" }}
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={collageAspect === "landscape"}
+                            onClick={() => setCollageAspect("landscape")}
+                            className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                            style={
+                              collageAspect === "landscape"
+                                ? {
+                                    background: "var(--recap-text, #14160f)",
+                                    color: "#f6f6f2",
+                                  }
+                                : { color: "var(--recap-muted, #5c6154)" }
+                            }
+                          >
+                            4:3
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={collageAspect === "square"}
+                            onClick={() => setCollageAspect("square")}
+                            className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                            style={
+                              collageAspect === "square"
+                                ? {
+                                    background: "var(--recap-text, #14160f)",
+                                    color: "#f6f6f2",
+                                  }
+                                : { color: "var(--recap-muted, #5c6154)" }
+                            }
+                          >
+                            1:1
+                          </button>
+                        </div>
+                        {canCollageSelected ? (
+                          <button
+                            type="button"
+                            disabled={renderingCollage}
+                            onClick={() => exportRecapCollage(selectedRecapPhotos, "download")}
+                            title="Download 2×2 collage PNG"
+                            aria-label="Download 2×2 collage PNG"
+                            className="p-1 rounded-md inline-flex items-center justify-center cursor-pointer disabled:opacity-45"
+                            style={{ color: "var(--recap-muted, #5c6154)" }}
+                          >
+                            <Download size={13} strokeWidth={1.9} aria-hidden />
+                          </button>
+                        ) : null}
+                      </div>
+
+                      <button
+                        type="button"
+                        data-testid="recap-share-album-btn"
+                        disabled={
+                          sharingAlbum || selectedAlbumFileIds.length === 0 || !resolvedTenantId
+                        }
+                        aria-expanded={albumComposerOpen}
+                        onClick={() =>
+                          albumComposerOpen
+                            ? setAlbumComposerOpen(false)
+                            : openRecapAlbumComposer()
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer disabled:opacity-45 transition hover:opacity-85"
+                        style={{
+                          background: "var(--recap-text, #14160f)",
+                          color: "#f6f6f2",
+                          border: "1px solid var(--recap-text, #14160f)",
+                        }}
+                      >
+                        <Link2 size={13} strokeWidth={1.9} aria-hidden />
+                        <span>{sharingAlbum ? "Sharing…" : "Share album"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {albumComposerOpen ? (
+                    <div
+                      ref={albumComposerRef}
+                      data-testid="share-album-composer"
+                      role="dialog"
+                      aria-label="Share curated photo album"
+                      className="rounded-xl p-3.5 space-y-2.5"
+                      style={{
+                        background: "#ffffff",
+                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        color: "var(--recap-text, #14160f)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Link2 size={13.5} strokeWidth={2} aria-hidden />
+                          <span className="font-semibold">Share Curated Album</span>
+                          <span
+                            className="mono text-[10.5px] px-1.5 py-0.5 rounded-full tab-num"
+                            style={{
+                              background: "#f2f1ea",
+                              color: "var(--recap-muted, #5c6154)",
+                            }}
+                          >
+                            {selectedAlbumFileIds.length}{" "}
+                            {selectedAlbumFileIds.length === 1 ? "photo" : "photos"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Close album composer"
+                          onClick={() => setAlbumComposerOpen(false)}
+                          className="p-1 rounded-md bg-transparent border-0 cursor-pointer"
+                          style={{ color: "var(--recap-muted, #5c6154)" }}
+                        >
+                          <X size={13.5} />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        <label className="block space-y-1">
+                          <span
+                            className="block font-medium"
+                            style={{ color: "var(--recap-muted, #5c6154)" }}
+                          >
+                            Album title
+                          </span>
+                          <input
+                            type="text"
+                            maxLength={140}
+                            value={albumTitle}
+                            onChange={(e) => setAlbumTitle(e.target.value)}
+                            placeholder={defaultRecapAlbumTitle}
+                            className="w-full px-2.5 py-1.5 rounded-lg text-xs"
+                            style={{
+                              background: "#faf9f5",
+                              border: "1px solid var(--recap-border, #e2e4d8)",
+                              color: "var(--recap-text, #14160f)",
+                            }}
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <span
+                            className="block font-medium"
+                            style={{ color: "var(--recap-muted, #5c6154)" }}
+                          >
+                            Intro note for buyer / broker (optional)
+                          </span>
+                          <textarea
+                            rows={2}
+                            maxLength={500}
+                            value={albumNote}
+                            onChange={(e) => setAlbumNote(e.target.value)}
+                            placeholder="Highlights from this month's top-performing doors…"
+                            className="w-full px-2.5 py-1.5 rounded-lg text-xs resize-none"
+                            style={{
+                              background: "#faf9f5",
+                              border: "1px solid var(--recap-border, #e2e4d8)",
+                              color: "var(--recap-text, #14160f)",
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
                         <span
-                          className="mono"
-                          style={{
-                            fontSize: 12,
-                            letterSpacing: "0.16em",
-                            color: "var(--spark-lime)",
-                          }}
+                          className="text-[11px] tab-num"
+                          style={{ color: "var(--recap-muted, #5c6154)" }}
                         >
-                          {labelByKind[kind]}
+                          {albumNote.length}/500 chars
                         </span>
-                        <p
-                          className="mono mt-1"
-                          style={{
-                            fontSize: 12,
-                            letterSpacing: "0.14em",
-                            color: "var(--recap-muted, #5c6154)",
-                          }}
-                        >
-                          {kind === "video" ? "PLAY" : "OPEN →"}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setAlbumComposerOpen(false)}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
+                            style={{
+                              background: "#ffffff",
+                              color: "var(--recap-text, #14160f)",
+                              border: "1px solid var(--recap-border, #e2e4d8)",
+                            }}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={sharingAlbum || !albumTitle.trim()}
+                            onClick={submitRecapAlbumShare}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            style={{
+                              background: "var(--recap-text, #14160f)",
+                              color: "#f6f6f2",
+                            }}
+                          >
+                            {sharingAlbum ? "Creating link…" : "Create & copy link"}
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  )}
-                </a>
-              );
-            })}
-          </div>
-        )}
+                  ) : null}
+                </div>
+              ) : null}
+
+              {allFiles.length === 0 ? (
+                <div className="spark-chart-empty min-h-[140px]">
+                  No files attached yet. Upload above to add photos or receipts.
+                </div>
+              ) : (
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                  {allFiles.slice(0, 36).map((p, i) => {
+                    const source = recapDisplayUrl(p?.displayUrl || p?.file);
+                    const kind = recapFileKind(source);
+                    const url = recapFileUrlFresh(source);
+                    const labelByKind: Record<typeof kind, string> = {
+                      image: "",
+                      heic: "HEIC",
+                      pdf: "PDF",
+                      video: "VIDEO",
+                      other: "FILE",
+                    };
+                    const fileId = p?.id ? String(p.id) : null;
+                    const fileLabel = (p?.file ?? "").split("/").pop() || "this file";
+                    const rawFile = p?.file ? String(p.file) : "";
+                    const isPhoto = kind === "image" || kind === "heic";
+                    const tileKey = String(p?.uuid ?? fileId ?? i);
+                    const isSelected = selectedPhotoKeySet.has(tileKey);
+                    const isPinned = Boolean(fileId && pinnedFileIds.has(fileId));
+                    const isPinning = Boolean(fileId && pinningFileIds.has(fileId));
+                    return (
+                      <a
+                        key={p?.uuid ?? i}
+                        href={kind === "video" || (photoSelectMode && isPhoto) ? undefined : url}
+                        target={
+                          kind === "video" || (photoSelectMode && isPhoto) ? undefined : "_blank"
+                        }
+                        rel={
+                          kind === "video" || (photoSelectMode && isPhoto)
+                            ? undefined
+                            : "noreferrer"
+                        }
+                        onClick={
+                          photoSelectMode && isPhoto
+                            ? (event) => {
+                                event.preventDefault();
+                                toggleSelectedPhotoKey(tileKey);
+                              }
+                            : kind === "video"
+                              ? (event) => {
+                                  event.preventDefault();
+                                  if (!rawFile) return;
+                                  setPlayingVideo({
+                                    playSrc: recapVideoPlayUrl(rawFile),
+                                    fileUrl: recapFileUrl(rawFile),
+                                    name: fileLabel,
+                                  });
+                                }
+                              : undefined
+                        }
+                        className="block aspect-square rounded-lg overflow-hidden relative group"
+                        style={{
+                          background: "rgba(20, 22, 15, 0.04)",
+                          border: isSelected
+                            ? "2px solid var(--recap-text, #14160f)"
+                            : "1px solid var(--spark-border)",
+                        }}
+                      >
+                        {isPhoto ? (
+                          <button
+                            type="button"
+                            data-testid="recap-photo-select-btn"
+                            aria-pressed={isSelected}
+                            aria-label={
+                              isSelected
+                                ? `Deselect photo ${fileLabel}`
+                                : `Select photo ${fileLabel}`
+                            }
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              toggleSelectedPhotoKey(tileKey);
+                            }}
+                            className={`absolute top-1 left-1 z-10 w-6 h-6 rounded-md grid place-items-center transition cursor-pointer ${
+                              isSelected || photoSelectMode
+                                ? "opacity-100"
+                                : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                            }`}
+                            style={{
+                              background: isSelected
+                                ? "var(--recap-text, #14160f)"
+                                : "rgba(255, 255, 255, 0.92)",
+                              color: isSelected ? "#f6f6f2" : "var(--recap-text, #14160f)",
+                              border: "1px solid rgba(20, 22, 15, 0.24)",
+                            }}
+                          >
+                            {isSelected ? (
+                              <Check size={13} strokeWidth={2.5} aria-hidden />
+                            ) : (
+                              <span
+                                aria-hidden
+                                className="w-3 h-3 rounded-[3px]"
+                                style={{ border: "1.5px solid rgba(20, 22, 15, 0.5)" }}
+                              />
+                            )}
+                          </button>
+                        ) : null}
+
+                        <div className="absolute top-1 right-1 z-10 flex items-center gap-1">
+                          {isPhoto && fileId ? (
+                            <LikeBurst active={isPinned} className="rounded-full">
+                              <button
+                                type="button"
+                                data-testid="recap-photo-pin-btn"
+                                disabled={isPinning}
+                                aria-pressed={isPinned}
+                                aria-label={
+                                  isPinned
+                                    ? `Unpin ${fileLabel} from Buyer Pitch Deck`
+                                    : `Pin ${fileLabel} for Buyer Pitch Deck`
+                                }
+                                title={
+                                  isPinned
+                                    ? "Pinned for Buyer Deck (click to unpin)"
+                                    : "Pin for Buyer Deck"
+                                }
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleTogglePinFile(fileId);
+                                }}
+                                className={`w-6 h-6 rounded-full grid place-items-center transition cursor-pointer disabled:opacity-60 ${
+                                  isPinned
+                                    ? "opacity-100"
+                                    : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"
+                                }`}
+                                style={
+                                  isPinned
+                                    ? {
+                                        background: "var(--spark-lime)",
+                                        color: "var(--spark-on-accent)",
+                                        border: "1px solid var(--spark-lime)",
+                                      }
+                                    : {
+                                        background: "rgba(15, 19, 16, 0.78)",
+                                        color: "#f6f6f2",
+                                        border: "1px solid rgba(255, 255, 255, 0.24)",
+                                      }
+                                }
+                              >
+                                <Pin size={11.5} strokeWidth={2.1} aria-hidden />
+                              </button>
+                            </LikeBurst>
+                          ) : null}
+                          {isAdmin && fileId ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                removeFile(fileId, fileLabel);
+                              }}
+                              title="Remove this file from the recap"
+                              aria-label="Remove file"
+                              className="w-6 h-6 rounded-full grid place-items-center text-xs font-bold transition opacity-0 group-hover:opacity-100 cursor-pointer"
+                              style={{
+                                background: "rgba(var(--spark-bg-rgb),0.85)",
+                                color: "var(--spark-orange)",
+                                border: "1px solid rgba(239,90,42,0.5)",
+                              }}
+                            >
+                              <X size={12} strokeWidth={2.2} aria-hidden />
+                            </button>
+                          ) : null}
+                        </div>
+
+                        {isPhoto ? (
+                          <RecapPhotoImg
+                            displayUrl={url}
+                            rawUrl={recapFileUrl(rawFile)}
+                            width={400}
+                            eager={i < 12}
+                            alt={fileLabel}
+                            className="w-full h-full"
+                          />
+                        ) : (
+                          <div className="w-full h-full grid place-items-center">
+                            <div className="text-center">
+                              <span
+                                className="mono"
+                                style={{
+                                  fontSize: 12,
+                                  letterSpacing: "0.16em",
+                                  color: "var(--spark-lime)",
+                                }}
+                              >
+                                {labelByKind[kind]}
+                              </span>
+                              <p
+                                className="mono mt-1"
+                                style={{
+                                  fontSize: 12,
+                                  letterSpacing: "0.14em",
+                                  color: "var(--recap-muted, #5c6154)",
+                                }}
+                              >
+                                {kind === "video" ? "PLAY" : "OPEN →"}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          );
+        })()}
         {allFiles.length > 36 ? (
           <p
             className="mt-3 mono text-[10px]"

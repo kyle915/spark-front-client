@@ -22,7 +22,7 @@ const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
-import { Check, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
 import IgniteStaffingQueuePanel from "@/components/staffing/IgniteStaffingQueuePanel";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import {
@@ -38,6 +38,7 @@ import {
   type StaffingQuickFilter,
 } from "./staffingPayrollHelpers";
 import { parseMondayOfDateYmd } from "@/components/dashboard/staffingGlanceHelpers";
+import { detectBoardConflictsByAmbassador } from "@/components/pages/calendar/baConflictHelpers";
 
 /**
  * Staffing Board — a week grid of shifts × dates so an admin can see who's
@@ -306,6 +307,7 @@ const Inner: React.FC<{
   }, [filterParam]);
   const [view, setView] = useState<"venue" | "person">("venue");
   const [venueQuery, setVenueQuery] = useState("");
+  const [conflictsOnly, setConflictsOnly] = useState(false);
   const [briefCopied, setBriefCopied] = useState(false);
 
   const data = useLazyLoadQuery<StaffingBoardQueryType>(
@@ -343,10 +345,23 @@ const Inner: React.FC<{
     [brandScopedShifts],
   );
 
+  const boardConflicts = useMemo(
+    () => detectBoardConflictsByAmbassador(brandScopedShifts),
+    [brandScopedShifts],
+  );
+  const effectiveConflictsOnly =
+    conflictsOnly && boardConflicts.totalConflictCount > 0;
+
   const shifts: Shift[] = useMemo(() => {
     const q = venueQuery.trim().toLowerCase();
     return brandScopedShifts.filter((s) => {
       if (!matchesStaffingQuickFilter(s, quickFilter)) return false;
+      if (
+        effectiveConflictsOnly &&
+        !boardConflicts.conflictedEventUuids.has(s.eventUuid)
+      ) {
+        return false;
+      }
       if (q) {
         const assignedNames = s.assigned.map((a) => a.name).join(" ");
         const hay =
@@ -355,13 +370,23 @@ const Inner: React.FC<{
       }
       return true;
     });
-  }, [brandScopedShifts, quickFilter, venueQuery]);
+  }, [
+    brandScopedShifts,
+    quickFilter,
+    effectiveConflictsOnly,
+    boardConflicts.conflictedEventUuids,
+    venueQuery,
+  ]);
   const filtersActive = Boolean(
-    brandFilter || quickFilter !== "all" || venueQuery.trim(),
+    brandFilter ||
+      quickFilter !== "all" ||
+      effectiveConflictsOnly ||
+      venueQuery.trim(),
   );
   const clearFilters = () => {
     setBrandFilter(ALL_CLIENTS);
     setQuickFilter("all");
+    setConflictsOnly(false);
     setVenueQuery("");
   };
 
@@ -694,6 +719,37 @@ const Inner: React.FC<{
               </button>
             );
           })}
+          {boardConflicts.totalConflictCount > 0 ? (
+            <button
+              type="button"
+              data-testid="staffing-conflicts-filter"
+              aria-pressed={effectiveConflictsOnly}
+              onClick={() => setConflictsOnly((v) => !v)}
+              className="text-xs rounded-full px-3 py-1.5 font-semibold tab-num inline-flex items-center gap-1.5 cursor-pointer transition"
+              style={
+                effectiveConflictsOnly
+                  ? {
+                      color: "var(--spark-badge-alert-ink)",
+                      background: "var(--spark-badge-alert-bg)",
+                      border: "1px solid var(--spark-badge-alert-bg)",
+                    }
+                  : {
+                      color: "var(--spark-danger-ink)",
+                      background: "var(--spark-danger-bg)",
+                      border: "1px solid var(--spark-danger-border)",
+                    }
+              }
+              title="Isolate shifts with double-booked BAs or <30m cross-venue turnarounds"
+            >
+              <AlertTriangle size={12} strokeWidth={2.2} aria-hidden />
+              <span>
+                {boardConflicts.totalConflictCount}{" "}
+                {boardConflicts.totalConflictCount === 1
+                  ? "conflict"
+                  : "conflicts"}
+              </span>
+            </button>
+          ) : null}
         </div>
         {filtersActive && (
           <button
@@ -764,6 +820,7 @@ const Inner: React.FC<{
           days={days}
           shifts={shifts}
           showBrand={!brandFilter}
+          conflictsByBa={boardConflicts.byAmbassadorUuid}
           venueOf={(s) => venueLabel(s.store, s.eventName)}
           hoursOf={(s) =>
             [shiftTime(s.startLocal ?? s.startTime), shiftTime(s.endLocal ?? s.endTime)]
@@ -869,6 +926,27 @@ const Inner: React.FC<{
                     >
                       {cellShifts.map((s) => {
                         const isSel = selected.has(s.eventId);
+                        const hasShiftOverlap =
+                          boardConflicts.overlapEventUuids.has(s.eventUuid);
+                        const hasShiftTightGap =
+                          boardConflicts.tightTurnaroundEventUuids.has(s.eventUuid);
+                        const shiftConflictMessages: string[] = [];
+                        const shiftOvertimeBas: string[] = [];
+                        for (const a of s.assigned) {
+                          const baRes = boardConflicts.byAmbassadorUuid.get(
+                            a.ambassadorUuid,
+                          );
+                          if (!baRes) continue;
+                          const details = baRes.byShiftId.get(s.eventUuid) ?? [];
+                          for (const d of details) {
+                            shiftConflictMessages.push(`${a.name}: ${d.summary}`);
+                          }
+                          if (baRes.isOvertime) {
+                            shiftOvertimeBas.push(
+                              `${a.name} (${baRes.totalCombinedWeeklyHours.toFixed(1)}h)`,
+                            );
+                          }
+                        }
                         return (
                           <div
                             key={s.eventUuid}
@@ -882,10 +960,17 @@ const Inner: React.FC<{
                               border: `1px solid ${
                                 isSel
                                   ? "var(--spark-ok-ink)"
-                                  : s.isStaffed
-                                    ? "rgba(var(--spark-accent-rgb),0.2)"
-                                    : "rgba(239,90,42,0.25)"
+                                  : hasShiftOverlap
+                                    ? "var(--spark-danger-border)"
+                                    : s.isStaffed
+                                      ? "rgba(var(--spark-accent-rgb),0.2)"
+                                      : "rgba(239,90,42,0.25)"
                               }`,
+                              borderLeft: hasShiftOverlap
+                                ? "3px solid var(--spark-badge-alert-bg)"
+                                : hasShiftTightGap
+                                  ? "3px solid var(--spark-warn-ink)"
+                                  : undefined,
                             }}
                           >
                             <div className="flex items-center justify-between gap-1 mb-1">
@@ -908,6 +993,54 @@ const Inner: React.FC<{
                                 className="w-3.5 h-3.5 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
                               />
                             </div>
+                            {hasShiftOverlap ||
+                            hasShiftTightGap ||
+                            shiftOvertimeBas.length > 0 ? (
+                              <div className="flex flex-wrap gap-1 mb-1">
+                                {hasShiftOverlap ? (
+                                  <span
+                                    data-testid="staffing-shift-conflict-badge"
+                                    title={shiftConflictMessages.join(" · ")}
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold"
+                                    style={{
+                                      background: "var(--spark-badge-alert-bg)",
+                                      color: "var(--spark-badge-alert-ink)",
+                                    }}
+                                  >
+                                    <AlertTriangle size={9} strokeWidth={2.2} aria-hidden />
+                                    CONFLICT
+                                  </span>
+                                ) : null}
+                                {hasShiftTightGap ? (
+                                  <span
+                                    data-testid="staffing-shift-tight-gap-badge"
+                                    title={shiftConflictMessages.join(" · ")}
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold"
+                                    style={{
+                                      background: "var(--spark-warn-bg)",
+                                      color: "var(--spark-warn-badge-ink)",
+                                      border: "1px solid var(--spark-warn-border)",
+                                    }}
+                                  >
+                                    &lt;30m gap
+                                  </span>
+                                ) : null}
+                                {shiftOvertimeBas.length > 0 ? (
+                                  <span
+                                    data-testid="staffing-shift-ot-badge"
+                                    title={`40h+ OT this week: ${shiftOvertimeBas.join(", ")}`}
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold tab-num"
+                                    style={{
+                                      background: "var(--spark-warn-bg)",
+                                      color: "var(--spark-warn-badge-ink)",
+                                      border: "1px solid var(--spark-warn-border)",
+                                    }}
+                                  >
+                                    40h+ OT
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : null}
                             <div className="flex flex-wrap gap-1 mb-1">
                               {s.assigned.map((a) => {
                                 const certTag =

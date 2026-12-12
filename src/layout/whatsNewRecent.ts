@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s43o",
+    date: "December 11, 2026",
+    title: "Wave 13 Workflows: BA Upcoming Shifts & Live .ics Feed, In-Place Photo Re-Bucketing, Schedule Conflict Guardrails, Batch Draft Invoicing & Inline Payroll Rate Fix",
+    staffOnly: true,
+    items: [
+      "BA Check-In \"My hours & shifts\" now adds an Upcoming shifts tab (`upcomingShifts` in `checkin_history.py`) with per-shift Google Maps Directions, 1-tap Add to Calendar (`.ics`), direct shift check-in links, and a personal live calendar subscription (`calendarFeed` via `SCOPE_BA` in `ical.py`, keeping rates hidden).",
+      "Added 1-tap Move bucket on mobile check-in photo thumbnails (`RecapPhotoStep.tsx` / `RecapForm.tsx`, clearing stale receipt flags on move-out and re-checking on move-in with zero re-upload) plus staff-only Move section (`recategorizeCustomRecapFile` in `RecapCustomView.tsx`) next to delete; also shipped 2×2 Highlight Collages, custom album title/note composers, and direct recap photo curation.",
+      "Added automatic BA double-booking, `<30m` cross-venue tight-turnaround, and `≥40h` overtime guardrails (including batched cross-brand overlap & weekly hours in `calendar_staffing.py`) across `CalendarByBaGrid`, `SparkCalendar` drag-reschedule warnings, and `SparkStaffingBoard`/`StaffingRoster`; added Saved Request Templates (`SparkRequestCreate`), Express Form repeat cadence + Keep Setup (`SparkPublicExpressForm`), multi-select month-end Batch Draft Invoicing (`SparkBilling`), and clickable inline shift rate editing (`setShiftPayrollRate` in `TimesheetShiftRows` & `SparkPayroll`).",
+    ],
+  },
+  {
     id: "2026-12-11s42o",
     date: "December 11, 2026",
     title: "Wave 12 Visual Polish: Mobile Check-In & Recap Ergonomics, Editorial Recaps & Reports, Theme Tokens & Unified Ops Command Bars",
@@ -518,6 +529,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s43o",
+  "2026-12-11s43",
   "2026-12-11s42o",
   "2026-12-11s42",
   "2026-12-11s41o",

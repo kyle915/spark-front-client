@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { AlertTriangle, Clock, Plus, RefreshCw, UserPlus } from "lucide-react";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import { cleanCalendarShiftTitle, ymdOf } from "./calendarGridUtils";
@@ -7,6 +7,14 @@ import type {
   CalendarStaffingShift,
   CalendarStaffingWeekData,
 } from "./calendarStaffingClient";
+import {
+  detectBaScheduleConflicts,
+  type BaScheduleConflictResult,
+  type CalendarBaWeekRowWithConflicts,
+  type CalendarStaffingShiftWithConflicts,
+  type CalendarStaffingWeekWithConflicts,
+  type ShiftConflictDetail,
+} from "./baConflictHelpers";
 import {
   formatLaborCurrency,
   formatShiftTimeWindow,
@@ -17,9 +25,10 @@ import {
 
 export interface CalendarByBaGridProps {
   days: readonly Date[];
-  data: CalendarStaffingWeekData | null;
+  data: CalendarStaffingWeekWithConflicts | CalendarStaffingWeekData | null;
   loading?: boolean;
   filtersActive?: boolean;
+  initialConflictsOnly?: boolean;
   today?: Date;
   onAssignOpenShift: (shift: CalendarStaffingShift) => void;
   onOpenBaProfile: (ambassadorUuid: string, name: string) => void;
@@ -110,22 +119,47 @@ export const OpenShiftPill: React.FC<{
 };
 
 export const BaShiftCard: React.FC<{
-  shift: CalendarStaffingShift;
+  shift: CalendarStaffingShiftWithConflicts;
+  conflicts?: readonly ShiftConflictDetail[];
   onOpenShift: (eventUuid: string, e: React.MouseEvent) => void;
-}> = ({ shift, onOpenShift }) => {
+}> = ({ shift, conflicts = [], onOpenShift }) => {
   const title = cleanCalendarShiftTitle(shift.store || shift.eventName);
-  const stripe = shiftStripeColor(shift);
+  const overlapDetails = conflicts.filter((c) => c.kind === "overlap");
+  const tightDetails = conflicts.filter((c) => c.kind === "tight_turnaround");
+  const hasOverlap =
+    overlapDetails.length > 0 ||
+    ((shift.crossBrandConflictCount ?? 0) > 0 && tightDetails.length === 0);
+  const hasTightGap = tightDetails.length > 0;
+  const conflictSummary =
+    conflicts.map((c) => c.summary).filter(Boolean).join(" · ") ||
+    shift.crossBrandConflictSummary?.trim() ||
+    "";
+  const stripe = hasOverlap
+    ? "var(--spark-badge-alert-bg)"
+    : hasTightGap
+      ? "var(--spark-warn-ink)"
+      : shiftStripeColor(shift);
   const statusTag = !shift.isLiveNow ? shiftStatusMicroTag(shift) : null;
+  const fullTooltip = [
+    formatShiftTimeWindow(shift),
+    title,
+    shift.brandName || "",
+    conflictSummary,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <button
       type="button"
       onClick={(e) => onOpenShift(shift.eventUuid, e)}
-      title={`${formatShiftTimeWindow(shift)} · ${title}${shift.brandName ? ` · ${shift.brandName}` : ""}`}
+      title={fullTooltip}
       className="w-full text-left rounded-md px-2 py-1.5 transition hover:opacity-90 active:scale-[0.99] cursor-pointer"
       style={{
         background: "var(--spark-surface-2)",
         borderLeft: `3px solid ${stripe}`,
-        boxShadow: "inset 0 0 0 1px var(--spark-border)",
+        boxShadow: hasOverlap
+          ? "inset 0 0 0 1px var(--spark-danger-border)"
+          : "inset 0 0 0 1px var(--spark-border)",
         color: "var(--spark-text)",
       }}
     >
@@ -176,6 +210,44 @@ export const BaShiftCard: React.FC<{
           {shift.brandName}
         </p>
       ) : null}
+      {hasOverlap || hasTightGap ? (
+        <div className="flex items-center gap-1 flex-wrap mt-1">
+          {hasOverlap ? (
+            <span
+              data-testid="ba-shift-conflict-badge"
+              title={
+                conflictSummary ||
+                "Double-booked schedule conflict"
+              }
+              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+              style={{
+                background: "var(--spark-badge-alert-bg)",
+                color: "var(--spark-badge-alert-ink)",
+              }}
+            >
+              <AlertTriangle size={9} strokeWidth={2.2} aria-hidden />
+              CONFLICT
+            </span>
+          ) : null}
+          {hasTightGap ? (
+            <span
+              data-testid="ba-shift-tight-gap-badge"
+              title={
+                tightDetails.map((d) => d.summary).join(" · ") ||
+                "Tight turnaround (<30m)"
+              }
+              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+              style={{
+                background: "var(--spark-warn-bg)",
+                color: "var(--spark-warn-badge-ink)",
+                border: "1px solid var(--spark-warn-border)",
+              }}
+            >
+              &lt;30m gap
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </button>
   );
 };
@@ -203,6 +275,7 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
   data,
   loading = false,
   filtersActive = false,
+  initialConflictsOnly = false,
   today,
   onAssignOpenShift,
   onOpenBaProfile,
@@ -212,9 +285,10 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
 }) => {
   const todayDate = useMemo(() => today ?? new Date(), [today]);
   const dayKeys = useMemo(() => days.map(ymdOf), [days]);
+  const [conflictsOnly, setConflictsOnly] = useState(initialConflictsOnly);
 
   const openShiftsByDay = useMemo(() => {
-    const map = new Map<string, CalendarStaffingShift[]>();
+    const map = new Map<string, CalendarStaffingShiftWithConflicts[]>();
     for (const s of data?.openShifts ?? []) {
       const bucket = map.get(s.date);
       if (bucket) bucket.push(s);
@@ -229,6 +303,38 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
       map.set(row.date, row);
     }
     return map;
+  }, [data]);
+
+  const { rowConflicts, conflictCount } = useMemo(() => {
+    const map = new Map<string, BaScheduleConflictResult>();
+    let total = 0;
+    for (const rawRow of (data?.baRows ?? []) as CalendarBaWeekRowWithConflicts[]) {
+      const result = detectBaScheduleConflicts(
+        rawRow.shifts.map((s) => ({
+          id: s.eventUuid,
+          date: s.date,
+          startIso: s.startTime,
+          endIso: s.endTime,
+          startLocal: s.startLocal,
+          endLocal: s.endLocal,
+          hours: s.hours,
+          store: s.store,
+          eventName: s.eventName,
+          brandName: s.brandName,
+          crossBrandConflictCount: s.crossBrandConflictCount,
+          crossBrandConflictSummary: s.crossBrandConflictSummary,
+        })),
+        {
+          visibleWeeklyHours: rawRow.totalHours,
+          crossBrandWeeklyHours: rawRow.crossBrandWeeklyHours,
+          crossBrandConflictCount: rawRow.crossBrandConflictCount,
+          crossBrandConflictSummary: rawRow.crossBrandConflictSummary,
+        },
+      );
+      map.set(rawRow.ambassadorUuid, result);
+      total += result.totalConflictCount;
+    }
+    return { rowConflicts: map, conflictCount: total };
   }, [data]);
 
   const summary = useMemo(
@@ -289,7 +395,11 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
     );
   }
 
-  const baRows = data.baRows;
+  const allBaRows = data.baRows as CalendarBaWeekRowWithConflicts[];
+  const effectiveConflictsOnly = conflictsOnly && conflictCount > 0;
+  const baRows = effectiveConflictsOnly
+    ? allBaRows.filter((row) => rowConflicts.get(row.ambassadorUuid)?.hasConflict)
+    : allBaRows;
 
   return (
     <div
@@ -349,6 +459,38 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
           >
             {summary.openCount} open
           </span>
+          {conflictCount > 0 ? (
+            <button
+              type="button"
+              data-testid="calendar-ba-conflicts-filter"
+              aria-pressed={effectiveConflictsOnly}
+              onClick={() => setConflictsOnly((v) => !v)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num cursor-pointer transition"
+              style={
+                effectiveConflictsOnly
+                  ? {
+                      background: "var(--spark-badge-alert-bg)",
+                      color: "var(--spark-badge-alert-ink)",
+                      border: "1px solid var(--spark-badge-alert-bg)",
+                    }
+                  : {
+                      background: "var(--spark-danger-bg)",
+                      color: "var(--spark-danger-ink)",
+                      border: "1px solid var(--spark-danger-border)",
+                    }
+              }
+              title={
+                effectiveConflictsOnly
+                  ? "Showing conflicted BAs only — click to show all"
+                  : "Isolate BAs with double-bookings or tight turnarounds"
+              }
+            >
+              <AlertTriangle size={11} strokeWidth={2.2} aria-hidden />
+              <span>
+                {conflictCount} {conflictCount === 1 ? "conflict" : "conflicts"}
+              </span>
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -595,6 +737,15 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                     key={row.ambassadorUuid}
                     data-testid={`by-ba-row-${row.ambassadorUuid}`}
                   >
+                    {(() => {
+                      const conflictInfo = rowConflicts.get(row.ambassadorUuid);
+                      const otTooltip =
+                        conflictInfo && conflictInfo.crossBrandWeeklyHours > 0
+                          ? `${formatStaffingHours(conflictInfo.totalCombinedWeeklyHours)} total this week (${formatStaffingHours(conflictInfo.visibleWeeklyHours)} here + ${formatStaffingHours(conflictInfo.crossBrandWeeklyHours)} other brands) — 40h+ OT`
+                          : conflictInfo
+                            ? `${formatStaffingHours(conflictInfo.totalCombinedWeeklyHours)} scheduled this week — 40h+ OT`
+                            : undefined;
+                      return (
                     <th
                       scope="row"
                       className="text-left px-3.5 py-3 align-top"
@@ -631,18 +782,91 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                           >
                             {row.name}
                           </button>
-                          <p
-                            className="text-[11px] m-0 mt-0.5 tab-num"
-                            style={{ color: "var(--spark-text-secondary)" }}
-                            title={
-                              row.hourlyRate > 0
-                                ? `${formatLaborCurrency(row.hourlyRate)}/hr`
-                                : undefined
-                            }
-                          >
-                            {formatStaffingHours(row.totalHours)} ·{" "}
-                            {formatLaborCurrency(row.estimatedPay)}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                            <p
+                              className="text-[11px] m-0 tab-num"
+                              style={{ color: "var(--spark-text-secondary)" }}
+                              title={
+                                row.hourlyRate > 0
+                                  ? `${formatLaborCurrency(row.hourlyRate)}/hr`
+                                  : undefined
+                              }
+                            >
+                              {formatStaffingHours(row.totalHours)} ·{" "}
+                              {formatLaborCurrency(row.estimatedPay)}
+                            </p>
+                            {conflictInfo?.isOvertime ? (
+                              <span
+                                data-testid="ba-overtime-badge"
+                                title={otTooltip}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold tab-num shrink-0"
+                                style={{
+                                  background: "var(--spark-warn-bg)",
+                                  color: "var(--spark-warn-badge-ink)",
+                                  border: "1px solid var(--spark-warn-border)",
+                                }}
+                              >
+                                {formatStaffingHours(
+                                  conflictInfo.totalCombinedWeeklyHours,
+                                )}{" "}
+                                OT
+                              </span>
+                            ) : null}
+                          </div>
+                          {conflictInfo?.hasConflict ? (
+                            <div className="flex items-center gap-1 flex-wrap mt-1">
+                              {conflictInfo.hasOverlap ? (
+                                <span
+                                  data-testid="ba-row-conflict-badge"
+                                  title={
+                                    conflictInfo.summaryTooltip ||
+                                    row.crossBrandConflictSummary ||
+                                    "Double-booked schedule conflict"
+                                  }
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold max-w-full"
+                                  style={{
+                                    background: "var(--spark-badge-alert-bg)",
+                                    color: "var(--spark-badge-alert-ink)",
+                                  }}
+                                >
+                                  <AlertTriangle
+                                    size={10}
+                                    strokeWidth={2.2}
+                                    className="shrink-0"
+                                    aria-hidden
+                                  />
+                                  <span className="truncate">
+                                    {conflictInfo.overlapCount > 1
+                                      ? `${conflictInfo.overlapCount} conflicts`
+                                      : "Conflict"}
+                                  </span>
+                                </span>
+                              ) : null}
+                              {conflictInfo.hasTightTurnaround ? (
+                                <span
+                                  data-testid="ba-row-tight-gap-badge"
+                                  title={
+                                    conflictInfo.summaryTooltip ||
+                                    "Tight turnaround (<30m) between stores"
+                                  }
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold max-w-full"
+                                  style={{
+                                    background: "var(--spark-warn-bg)",
+                                    color: "var(--spark-warn-badge-ink)",
+                                    border: "1px solid var(--spark-warn-border)",
+                                  }}
+                                >
+                                  <Clock
+                                    size={10}
+                                    strokeWidth={2}
+                                    className="shrink-0"
+                                    aria-hidden
+                                  />
+                                  <span className="truncate">&lt;30m gap</span>
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : null}
                           {!row.isComplianceReady ? (
                             <span
                               title={missingTooltip}
@@ -665,9 +889,12 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                         </div>
                       </div>
                     </th>
+                      );
+                    })()}
 
                     {dayKeys.map((dayYmd, idx) => {
                       const cellShifts = shiftsByDay.get(dayYmd) ?? [];
+                      const conflictInfo = rowConflicts.get(row.ambassadorUuid);
                       return (
                         <td
                           key={dayYmd}
@@ -687,6 +914,9 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                                 <BaShiftCard
                                   key={`${row.ambassadorUuid}-${shift.eventUuid}`}
                                   shift={shift}
+                                  conflicts={conflictInfo?.byShiftId.get(
+                                    shift.eventUuid,
+                                  )}
                                   onOpenShift={onOpenShift}
                                 />
                               ))}

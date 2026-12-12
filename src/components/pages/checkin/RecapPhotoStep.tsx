@@ -75,6 +75,9 @@ export function PhotoBucketZone({
   onAdd,
   onRemove,
   onKeep,
+  onMovePhoto,
+  allBuckets,
+  initialMovingPhotoId = null,
   accent,
   collapsible = false,
   blockedPhotoIds,
@@ -85,6 +88,12 @@ export function PhotoBucketZone({
   onAdd: (files: FileList | null, category: string | null) => void;
   onRemove: (id: string) => void;
   onKeep?: (id: string) => void;
+  /** Reassign an uploaded photo to another bucket without re-uploading. */
+  onMovePhoto?: (id: string, targetBucketId: string) => void;
+  /** All photo buckets in this recap template (enables 1-tap Move when >= 2). */
+  allBuckets?: ReadonlyArray<PhotoBucket>;
+  /** Optional initial photo id with move sheet open (primarily for testing). */
+  initialMovingPhotoId?: string | null;
   accent: string;
   /** When true (multi-bucket recaps), satisfied buckets collapse behind a compact toggle. */
   collapsible?: boolean;
@@ -96,6 +105,14 @@ export function PhotoBucketZone({
   const libraryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const [expanded, setExpanded] = useState<boolean | null>(null);
+  const [movingPhotoId, setMovingPhotoId] = useState<string | null>(initialMovingPhotoId);
+  const canMoveBetweenBuckets = Boolean(
+    onMovePhoto && allBuckets && allBuckets.length >= 2,
+  );
+  const activeMovingPhotoId =
+    canMoveBetweenBuckets && movingPhotoId && photos.some((p) => p.id === movingPhotoId)
+      ? movingPhotoId
+      : null;
 
   useEffect(() => {
     if (!registerCameraTrigger) return;
@@ -387,6 +404,19 @@ export function PhotoBucketZone({
               onRemove,
               onKeep,
               blockedPhotoIds,
+              canMove: canMoveBetweenBuckets,
+              movingPhotoId: activeMovingPhotoId,
+              currentBucketId: bucket.id,
+              allBuckets,
+              onToggleMove: (id) => {
+                setExpanded(true);
+                setMovingPhotoId((cur) => (cur === id ? null : id));
+              },
+              onSelectMoveTarget: (id, targetBucketId) => {
+                setMovingPhotoId(null);
+                onMovePhoto?.(id, targetBucketId);
+              },
+              onCancelMove: () => setMovingPhotoId(null),
               onRetake: (id) => {
                 setExpanded(true);
                 onRemove(id);
@@ -538,6 +568,13 @@ function renderPhotoThumbnails({
   onRetake,
   onReplace,
   blockedPhotoIds,
+  canMove = false,
+  movingPhotoId = null,
+  currentBucketId,
+  allBuckets,
+  onToggleMove,
+  onSelectMoveTarget,
+  onCancelMove,
 }: {
   photos: Photo[];
   onRemove: (id: string) => void;
@@ -545,12 +582,23 @@ function renderPhotoThumbnails({
   onRetake?: (id: string) => void;
   onReplace?: (id: string) => void;
   blockedPhotoIds?: ReadonlySet<string>;
+  canMove?: boolean;
+  movingPhotoId?: string | null;
+  currentBucketId?: string;
+  allBuckets?: ReadonlyArray<PhotoBucket>;
+  onToggleMove?: (id: string) => void;
+  onSelectMoveTarget?: (id: string, targetBucketId: string) => void;
+  onCancelMove?: () => void;
 }) {
   if (photos.length === 0) return null;
   const blockedFrame: CSSProperties = {
     border: "2.5px solid #dc2626",
     boxShadow: "0 0 0 2px rgba(220, 38, 38, 0.25)",
   };
+  const movingPhoto =
+    canMove && movingPhotoId
+      ? photos.find((p) => p.id === movingPhotoId) ?? null
+      : null;
   const flaggedPhotos = photos
     .map((photo, index) => ({
       photo,
@@ -665,6 +713,45 @@ function renderPhotoThumbnails({
                         ? "Failed"
                         : "Uploading"}
                 </span>
+                {canMove ? (
+                  <button
+                    type="button"
+                    data-testid="photo-move-bucket-btn"
+                    aria-haspopup="menu"
+                    aria-expanded={movingPhotoId === p.id}
+                    aria-label="Move photo to another group"
+                    onClick={() => onToggleMove?.(p.id)}
+                    style={{
+                      position: "absolute",
+                      top: 6,
+                      left: 6,
+                      minHeight: 26,
+                      padding: "0 8px",
+                      borderRadius: 999,
+                      border:
+                        movingPhotoId === p.id
+                          ? "1px solid #86efac"
+                          : "1px solid rgba(255, 255, 255, 0.32)",
+                      background:
+                        movingPhotoId === p.id
+                          ? "#14532d"
+                          : "rgba(20, 22, 15, 0.82)",
+                      color: "#ffffff",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                      touchAction: "manipulation",
+                      zIndex: 2,
+                      boxShadow: "0 1px 3px rgba(0, 0, 0, 0.3)",
+                    }}
+                  >
+                    Move
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => onRemove(p.id)}
@@ -679,6 +766,124 @@ function renderPhotoThumbnails({
           );
         })}
       </div>
+
+      {movingPhoto && allBuckets && allBuckets.length >= 2 ? (
+        <div
+          data-testid="photo-move-bucket-menu"
+          role="menu"
+          aria-label="Move photo to another group"
+          style={{
+            marginTop: 10,
+            padding: "12px",
+            borderRadius: 12,
+            background: "#ffffff",
+            border: "1.5px solid rgba(28, 25, 23, 0.18)",
+            boxShadow: "0 6px 18px rgba(20, 22, 15, 0.08)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+              {movingPhoto.previewUrl && !movingPhoto.file.type.startsWith("video/") ? (
+                <img
+                  src={movingPhoto.previewUrl}
+                  alt=""
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 8,
+                    objectFit: "cover",
+                    flexShrink: 0,
+                    border: "1px solid rgba(28, 25, 23, 0.14)",
+                  }}
+                />
+              ) : null}
+              <div style={{ minWidth: 0 }}>
+                <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#1c1917", lineHeight: 1.25 }}>
+                  Move photo to another group
+                </p>
+                <p style={{ margin: "2px 0 0", fontSize: 11.5, color: "#57534e", lineHeight: 1.25 }}>
+                  Switches right away — no re-upload needed.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onCancelMove?.()}
+              style={{
+                minHeight: 36,
+                padding: "6px 10px",
+                borderRadius: 999,
+                border: "1px solid rgba(28, 25, 23, 0.16)",
+                background: "#fafaf9",
+                color: "#44403c",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+                touchAction: "manipulation",
+                flexShrink: 0,
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {allBuckets.map((target) => {
+              const isCurrent = target.id === currentBucketId;
+              return (
+                <button
+                  key={target.id}
+                  type="button"
+                  role="menuitem"
+                  data-testid="photo-move-bucket-option"
+                  data-target-bucket-id={target.id}
+                  disabled={isCurrent}
+                  aria-current={isCurrent ? "true" : undefined}
+                  onClick={() => {
+                    if (!isCurrent) onSelectMoveTarget?.(movingPhoto.id, target.id);
+                  }}
+                  style={{
+                    width: "100%",
+                    minHeight: 44,
+                    padding: "9px 12px",
+                    borderRadius: 10,
+                    border: isCurrent
+                      ? "1px solid rgba(22, 101, 52, 0.25)"
+                      : "1px solid rgba(28, 25, 23, 0.14)",
+                    background: isCurrent ? "#f0fdf4" : "#faf7f1",
+                    color: isCurrent ? "#166534" : "#1c1917",
+                    fontSize: 13.5,
+                    fontWeight: 700,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    textAlign: "left",
+                    cursor: isCurrent ? "default" : "pointer",
+                    touchAction: "manipulation",
+                  }}
+                >
+                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {target.name}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: isCurrent ? "#166534" : "#57534e",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {isCurrent ? "Current" : "Move here →"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       {flaggedPhotos.length > 0 ? (
         <div

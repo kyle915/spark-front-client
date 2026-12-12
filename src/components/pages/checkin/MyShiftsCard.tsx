@@ -1,11 +1,29 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  Calendar,
+  CalendarPlus,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Copy,
+  ExternalLink,
+  MapPin,
+} from "lucide-react";
+import { downloadShiftsIcs } from "@/public/jobs/shiftCalendar";
 import { card } from "./checkinStyles";
 import { apiOrigin, fetchWithTimeout, fmtDay, fmtTime } from "./checkinHelpers";
 import {
+  buildUpcomingShiftDirectionsUrl,
   formatHours,
+  formatUpcomingShiftLocation,
+  formatUpcomingShiftTimeRange,
   parseShiftHistory,
   shiftStatusView,
+  upcomingShiftToCalendarData,
+  type ParsedShiftHistory,
   type ShiftHistory,
+  type UpcomingShiftStatus,
 } from "./shiftHistory";
 
 const TONE: Record<"wait" | "ok" | "done", { bg: string; fg: string }> = {
@@ -14,20 +32,94 @@ const TONE: Record<"wait" | "ok" | "done", { bg: string; fg: string }> = {
   done: { bg: "#dcfce7", fg: "#14532d" },
 };
 
+const UPCOMING_STATUS_STYLE: Record<
+  UpcomingShiftStatus,
+  { label: string; bg: string; fg: string }
+> = {
+  confirmed: { label: "Confirmed", bg: "#dcfce7", fg: "#14532d" },
+  assigned: { label: "Assigned", bg: "#e0f2fe", fg: "#0c4a6e" },
+};
+
+const actionPillStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 6,
+  minHeight: 44,
+  padding: "0 12px",
+  borderRadius: 12,
+  border: "1px solid rgba(28, 25, 23, 0.16)",
+  background: "#ffffff",
+  color: "#1c1917",
+  fontSize: 13,
+  fontWeight: 600,
+  textDecoration: "none",
+  cursor: "pointer",
+  flex: "1 1 auto",
+  boxSizing: "border-box",
+};
+
+const feedBtnStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 6,
+  minHeight: 44,
+  padding: "0 12px",
+  borderRadius: 12,
+  border: "1px solid rgba(28, 25, 23, 0.16)",
+  background: "#ffffff",
+  color: "#1c1917",
+  fontSize: 13,
+  fontWeight: 600,
+  textDecoration: "none",
+  cursor: "pointer",
+  flex: "1 1 auto",
+  boxSizing: "border-box",
+};
+
+type ShiftsTab = "upcoming" | "past";
+
+function normalizeInitialHistory(
+  initialHistory: ShiftHistory | null | undefined,
+): ParsedShiftHistory | null {
+  if (!initialHistory) return null;
+  return parseShiftHistory(initialHistory);
+}
+
 /**
  * "My hours & shifts" — collapsed by default so it never gets in the way of
- * clocking in or filing a recap. Opening it loads the BA's recent shifts for
- * this brand: hours worked and whether each one is waiting on review,
- * confirmed, approved for payroll, or paid.
+ * clocking in or filing a recap. Opening it loads the BA's upcoming shifts,
+ * personal live calendar feed, and recent worked hours for this brand
+ * (strictly rate-free — no dollar amounts).
  */
 export const MyShiftsCard: React.FC<{
   code: string;
   token: string | null;
-}> = ({ code, token }) => {
-  const [open, setOpen] = useState(false);
+  initialOpen?: boolean;
+  initialHistory?: ShiftHistory | null;
+  initialTab?: ShiftsTab;
+}> = ({ code, token, initialOpen = false, initialHistory = null, initialTab }) => {
+  const initialParsed = normalizeInitialHistory(initialHistory);
+  const [open, setOpen] = useState(initialOpen);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [history, setHistory] = useState<ShiftHistory | null>(null);
+  const [history, setHistory] = useState<ParsedShiftHistory | null>(initialParsed);
+  const [activeTab, setActiveTab] = useState<ShiftsTab>(() => {
+    if (initialTab) return initialTab;
+    return initialParsed && initialParsed.upcomingShifts.length > 0 ? "upcoming" : "past";
+  });
+  const [userPickedTab, setUserPickedTab] = useState(Boolean(initialTab));
+  const [copiedFeed, setCopiedFeed] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -51,13 +143,17 @@ export const MyShiftsCard: React.FC<{
         );
         return;
       }
-      setHistory(parseShiftHistory(await res.json()));
+      const parsed = parseShiftHistory(await res.json());
+      setHistory(parsed);
+      if (!userPickedTab) {
+        setActiveTab(parsed.upcomingShifts.length > 0 ? "upcoming" : "past");
+      }
     } catch {
       setError("Couldn't load your shifts. Check your signal and try again.");
     } finally {
       setLoading(false);
     }
-  }, [code, token]);
+  }, [code, token, userPickedTab]);
 
   if (!token) return null;
 
@@ -66,6 +162,32 @@ export const MyShiftsCard: React.FC<{
     setOpen(next);
     if (next && !history && !loading) void load();
   };
+
+  const selectTab = (tab: ShiftsTab) => {
+    setUserPickedTab(true);
+    setActiveTab(tab);
+  };
+
+  const handleCopyFeedLink = async (icsUrl: string) => {
+    try {
+      await navigator.clipboard?.writeText(icsUrl);
+      setCopiedFeed(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedFeed(false);
+        copyTimerRef.current = null;
+      }, 2500);
+    } catch {
+      setCopiedFeed(false);
+    }
+  };
+
+  const upcomingShifts = history?.upcomingShifts ?? [];
+  const pastShifts = history?.shifts ?? [];
+  const calendarFeed = history?.calendarFeed ?? null;
+  const normalizedCurrentCode = code.trim().toUpperCase();
 
   return (
     <div style={card}>
@@ -93,11 +215,20 @@ export const MyShiftsCard: React.FC<{
             My hours &amp; shifts
           </span>
           <span style={{ display: "block", fontSize: 13, color: "#44403c", marginTop: 2 }}>
-            See your recent shifts and whether your hours are approved.
+            See upcoming shifts, calendar links, and worked hours.
           </span>
         </span>
-        <span aria-hidden style={{ fontSize: 18, color: "#44403c" }}>
-          {open ? "▴" : "▾"}
+        <span
+          aria-hidden="true"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#44403c",
+            flexShrink: 0,
+          }}
+        >
+          {open ? <ChevronUp size={18} strokeWidth={2.1} /> : <ChevronDown size={18} strokeWidth={2.1} />}
         </span>
       </button>
 
@@ -118,105 +249,441 @@ export const MyShiftsCard: React.FC<{
                   minHeight: 44,
                   padding: "0 16px",
                   borderRadius: 12,
-                  border: "1px solid rgba(0,0,0,0.2)",
-                  background: "#fff",
+                  border: "1px solid rgba(28, 25, 23, 0.2)",
+                  background: "#ffffff",
                   fontSize: 14,
                   fontWeight: 700,
                   color: "#1c1917",
+                  cursor: "pointer",
                 }}
               >
                 Try again
               </button>
             </div>
-          ) : history && history.shifts.length === 0 ? (
-            <p style={{ fontSize: 14, color: "#44403c", margin: 0 }}>
-              No clocked shifts in the last {history.windowDays} days yet.
-            </p>
           ) : history ? (
             <>
-              <p style={{ fontSize: 14, color: "#1c1917", margin: "0 0 10px" }}>
-                <strong>{formatHours(history.totalHours) || "0 min"}</strong> worked in the
-                last {history.windowDays} days
-              </p>
-              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
-                {history.shifts.map((s, i) => {
-                  const view = shiftStatusView(s);
-                  const tone = TONE[view.tone];
-                  return (
-                    <li
-                      key={`${s.eventDate}-${s.clockInAt}-${i}`}
+              {/* Segmented pill switcher: Upcoming (N) | Past & hours (M) */}
+              <div
+                role="tablist"
+                aria-label="Shift views"
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 6,
+                  padding: 4,
+                  borderRadius: 12,
+                  background: "#f5f5f4",
+                  border: "1px solid rgba(28, 25, 23, 0.08)",
+                  marginBottom: 14,
+                }}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  data-testid="my-shifts-tab-upcoming"
+                  aria-selected={activeTab === "upcoming"}
+                  onClick={() => selectTab("upcoming")}
+                  style={{
+                    minHeight: 44,
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    border: "none",
+                    cursor: "pointer",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    background: activeTab === "upcoming" ? "#1c1917" : "transparent",
+                    color: activeTab === "upcoming" ? "#ffffff" : "#44403c",
+                  }}
+                >
+                  <span>Upcoming</span>
+                  <span
+                    className="tab-num"
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: "1px 7px",
+                      borderRadius: 999,
+                      background:
+                        activeTab === "upcoming"
+                          ? "rgba(255, 255, 255, 0.18)"
+                          : "rgba(28, 25, 23, 0.08)",
+                      color: activeTab === "upcoming" ? "#ffffff" : "#1c1917",
+                    }}
+                  >
+                    {upcomingShifts.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  data-testid="my-shifts-tab-past"
+                  aria-selected={activeTab === "past"}
+                  onClick={() => selectTab("past")}
+                  style={{
+                    minHeight: 44,
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    border: "none",
+                    cursor: "pointer",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    background: activeTab === "past" ? "#1c1917" : "transparent",
+                    color: activeTab === "past" ? "#ffffff" : "#44403c",
+                  }}
+                >
+                  <span>Past &amp; hours</span>
+                  <span
+                    className="tab-num"
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: "1px 7px",
+                      borderRadius: 999,
+                      background:
+                        activeTab === "past"
+                          ? "rgba(255, 255, 255, 0.18)"
+                          : "rgba(28, 25, 23, 0.08)",
+                      color: activeTab === "past" ? "#ffffff" : "#1c1917",
+                    }}
+                  >
+                    {pastShifts.length}
+                  </span>
+                </button>
+              </div>
+
+              {activeTab === "upcoming" ? (
+                <div style={{ display: "grid", gap: 12 }}>
+                  {upcomingShifts.length === 0 ? (
+                    <p style={{ fontSize: 14, color: "#44403c", margin: 0 }}>
+                      No upcoming shifts scheduled in the next 60 days.
+                    </p>
+                  ) : (
+                    <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+                      {upcomingShifts.map((shift, idx) => {
+                        const statusStyle = UPCOMING_STATUS_STYLE[shift.status];
+                        const timeRange = formatUpcomingShiftTimeRange(
+                          shift.startTime,
+                          shift.endTime,
+                        );
+                        const placeLine = formatUpcomingShiftLocation(shift);
+                        const directionsUrl = buildUpcomingShiftDirectionsUrl(shift);
+                        const showOpenShift = Boolean(
+                          shift.eventCode &&
+                            shift.eventCode.trim().toUpperCase() !== normalizedCurrentCode,
+                        );
+                        return (
+                          <li
+                            key={`${shift.eventUuid || shift.date}-${idx}`}
+                            data-testid="upcoming-shift-card"
+                            style={{
+                              border: "1px solid rgba(28, 25, 23, 0.1)",
+                              borderRadius: 16,
+                              padding: 14,
+                              background: "#ffffff",
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "flex-start",
+                                gap: 8,
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: 15, fontWeight: 700, color: "#1c1917" }}>
+                                  {fmtDay(shift.date) || shift.date || "Upcoming shift"}
+                                </div>
+                                {timeRange ? (
+                                  <div
+                                    className="tab-num"
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 5,
+                                      fontSize: 13,
+                                      fontWeight: 600,
+                                      color: "#44403c",
+                                      marginTop: 2,
+                                    }}
+                                  >
+                                    <Clock size={13} strokeWidth={2} aria-hidden="true" />
+                                    <span>{timeRange}</span>
+                                  </div>
+                                ) : null}
+                              </div>
+                              <span
+                                style={{
+                                  flexShrink: 0,
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  padding: "4px 10px",
+                                  borderRadius: 999,
+                                  background: statusStyle.bg,
+                                  color: statusStyle.fg,
+                                }}
+                              >
+                                {statusStyle.label}
+                              </span>
+                            </div>
+
+                            <div style={{ marginTop: 8 }}>
+                              <div
+                                style={{
+                                  fontSize: 14,
+                                  fontWeight: 700,
+                                  color: "#1c1917",
+                                  lineHeight: 1.35,
+                                }}
+                              >
+                                {shift.venueName || "Scheduled shift"}
+                              </div>
+                              {placeLine ? (
+                                <div
+                                  style={{
+                                    fontSize: 13,
+                                    color: "#44403c",
+                                    marginTop: 2,
+                                    lineHeight: 1.4,
+                                  }}
+                                >
+                                  {placeLine}
+                                </div>
+                              ) : null}
+                            </div>
+
+                            <div
+                              style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                gap: 8,
+                                marginTop: 12,
+                              }}
+                            >
+                              {directionsUrl ? (
+                                <a
+                                  href={directionsUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  data-testid="upcoming-shift-directions-btn"
+                                  style={actionPillStyle}
+                                >
+                                  <MapPin size={15} strokeWidth={2} aria-hidden="true" />
+                                  <span>Directions</span>
+                                </a>
+                              ) : null}
+
+                              {shift.icsDownloadUrl ? (
+                                <a
+                                  href={shift.icsDownloadUrl}
+                                  download
+                                  rel="noopener noreferrer"
+                                  data-testid="upcoming-shift-ics-btn"
+                                  style={actionPillStyle}
+                                >
+                                  <CalendarPlus size={15} strokeWidth={2} aria-hidden="true" />
+                                  <span>Add to Calendar</span>
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  data-testid="upcoming-shift-ics-btn"
+                                  onClick={() =>
+                                    downloadShiftsIcs([upcomingShiftToCalendarData(shift)])
+                                  }
+                                  style={actionPillStyle}
+                                >
+                                  <CalendarPlus size={15} strokeWidth={2} aria-hidden="true" />
+                                  <span>Add to Calendar</span>
+                                </button>
+                              )}
+
+                              {showOpenShift && shift.eventCode ? (
+                                <a
+                                  href={`/checkin/${encodeURIComponent(shift.eventCode)}`}
+                                  data-testid="upcoming-shift-open-btn"
+                                  style={{
+                                    ...actionPillStyle,
+                                    background: "#1c1917",
+                                    color: "#ffffff",
+                                    border: "1px solid #1c1917",
+                                  }}
+                                >
+                                  <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
+                                  <span>Open shift</span>
+                                </a>
+                              ) : null}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  {calendarFeed ? (
+                    <div
+                      data-testid="ba-calendar-feed-card"
                       style={{
-                        border: "1px solid rgba(0,0,0,0.08)",
-                        borderRadius: 14,
-                        padding: 12,
+                        borderRadius: 12,
+                        border: "1px solid rgba(28, 25, 23, 0.12)",
+                        background: "#faf7f1",
+                        padding: 14,
                       }}
                     >
                       <div
                         style={{
                           display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "flex-start",
+                          alignItems: "center",
                           gap: 8,
+                          color: "#1c1917",
+                          fontSize: 14,
+                          fontWeight: 700,
                         }}
                       >
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 15, fontWeight: 700 }}>
-                            {fmtDay(s.eventDate) || "Shift"}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: 13,
-                              color: "#44403c",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            {s.address || s.name}
-                          </div>
-                        </div>
-                        <span
+                        <Calendar size={16} strokeWidth={2} aria-hidden="true" />
+                        <span>Subscribe to my shifts calendar</span>
+                      </div>
+                      <p style={{ fontSize: 12.5, color: "#44403c", margin: "4px 0 10px", lineHeight: 1.4 }}>
+                        Auto-updates on your phone whenever new shifts are confirmed.
+                      </p>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        <a
+                          href={calendarFeed.webcalUrl}
+                          data-testid="ba-calendar-feed-apple"
+                          style={feedBtnStyle}
+                        >
+                          <Calendar size={14} strokeWidth={2} aria-hidden="true" />
+                          <span>Apple / iPhone</span>
+                        </a>
+                        <a
+                          href={calendarFeed.googleCalendarUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid="ba-calendar-feed-google"
+                          style={feedBtnStyle}
+                        >
+                          <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
+                          <span>Google Calendar</span>
+                        </a>
+                        <button
+                          type="button"
+                          data-testid="ba-calendar-feed-copy"
+                          onClick={() => void handleCopyFeedLink(calendarFeed.icsUrl)}
+                          style={feedBtnStyle}
+                        >
+                          {copiedFeed ? (
+                            <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                          ) : (
+                            <Copy size={14} strokeWidth={2} aria-hidden="true" />
+                          )}
+                          <span>{copiedFeed ? "Copied link" : "Copy feed link"}</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : pastShifts.length === 0 ? (
+                <p style={{ fontSize: 14, color: "#44403c", margin: 0 }}>
+                  No clocked shifts in the last {history.windowDays} days yet.
+                </p>
+              ) : (
+                <>
+                  <p style={{ fontSize: 14, color: "#1c1917", margin: "0 0 10px" }}>
+                    <strong className="tab-num">{formatHours(history.totalHours) || "0 min"}</strong>{" "}
+                    worked in the last <span className="tab-num">{history.windowDays}</span> days
+                  </p>
+                  <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+                    {pastShifts.map((s, i) => {
+                      const view = shiftStatusView(s);
+                      const tone = TONE[view.tone];
+                      return (
+                        <li
+                          key={`${s.eventDate}-${s.clockInAt}-${i}`}
                           style={{
-                            flexShrink: 0,
-                            fontSize: 12,
-                            fontWeight: 700,
-                            padding: "4px 10px",
-                            borderRadius: 999,
-                            background: tone.bg,
-                            color: tone.fg,
+                            border: "1px solid rgba(28, 25, 23, 0.08)",
+                            borderRadius: 16,
+                            padding: 12,
                           }}
                         >
-                          {view.label}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 13, color: "#1c1917", marginTop: 6 }}>
-                        {!s.clockInAt && s.recapFiled ? (
-                          <span style={{ color: "#78350f", fontWeight: 600 }}>
-                            No clock punch · recap filed
-                          </span>
-                        ) : (
-                          <>
-                            {s.clockInAt ? `In ${fmtTime(s.clockInAt)}` : ""}
-                            {s.clockOutAt ? ` · Out ${fmtTime(s.clockOutAt)}` : ""}
-                          </>
-                        )}
-                        {formatHours(s.hours) ? (
-                          <strong>
-                            {" "}
-                            · {formatHours(s.hours)}
-                          </strong>
-                        ) : null}
-                      </div>
-                      <div style={{ fontSize: 13, color: "#44403c", marginTop: 4 }}>
-                        {view.detail}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p style={{ fontSize: 12, color: "#44403c", margin: "10px 0 0" }}>
-                Questions about pay? Reply to your Ignite staffing contact.
-              </p>
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "flex-start",
+                              gap: 8,
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: 15, fontWeight: 700, color: "#1c1917" }}>
+                                {fmtDay(s.eventDate) || "Shift"}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: 13,
+                                  color: "#44403c",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {s.address || s.name}
+                              </div>
+                            </div>
+                            <span
+                              style={{
+                                flexShrink: 0,
+                                fontSize: 12,
+                                fontWeight: 700,
+                                padding: "4px 10px",
+                                borderRadius: 999,
+                                background: tone.bg,
+                                color: tone.fg,
+                              }}
+                            >
+                              {view.label}
+                            </span>
+                          </div>
+                          <div
+                            className="tab-num"
+                            style={{ fontSize: 13, color: "#1c1917", marginTop: 6 }}
+                          >
+                            {!s.clockInAt && s.recapFiled ? (
+                              <span style={{ color: "#78350f", fontWeight: 600 }}>
+                                No clock punch · recap filed
+                              </span>
+                            ) : (
+                              <>
+                                {s.clockInAt ? `In ${fmtTime(s.clockInAt)}` : ""}
+                                {s.clockOutAt ? ` · Out ${fmtTime(s.clockOutAt)}` : ""}
+                              </>
+                            )}
+                            {formatHours(s.hours) ? (
+                              <strong>
+                                {" "}
+                                · {formatHours(s.hours)}
+                              </strong>
+                            ) : null}
+                          </div>
+                          <div style={{ fontSize: 13, color: "#44403c", marginTop: 4 }}>
+                            {view.detail}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p style={{ fontSize: 12, color: "#44403c", margin: "10px 0 0" }}>
+                    Questions about pay? Reply to your Ignite staffing contact.
+                  </p>
+                </>
+              )}
             </>
           ) : null}
         </div>

@@ -58,6 +58,144 @@ import {
   visitSlotsForSubmit,
   type VisitSlot,
 } from "./eventActivationSchedule";
+import {
+  computeRecurringSeriesDates,
+  formatRecurringDatePreview,
+  type ActiveRecurringCadence,
+} from "@/requests/recurringSeriesHelpers";
+
+const EXPRESS_CONTACT_STORAGE_KEY = "@spark.expressContact.v1";
+const EXPRESS_REPEAT_COUNTS = [2, 3, 4, 6] as const;
+
+type ExpressRepeatCadence = "none" | ActiveRecurringCadence;
+type ExpressRepeatCount = (typeof EXPRESS_REPEAT_COUNTS)[number];
+
+interface RememberedExpressContact {
+  name?: string;
+  email?: string;
+  phone?: string;
+  distributorId?: string;
+  distributorName?: string;
+}
+
+interface SubmittedSetupSnapshot {
+  venue: string;
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
+  storeQ: string;
+  pickedStore: { id: string; address: string } | null;
+  storeContact: string;
+  storeManagerName: string;
+  storeManagerPhone: string;
+  timezoneId: string;
+  requestTypeId: string;
+  productIds: string[];
+  productNameById: Record<string, string>;
+  selectedProductTypeId: string | null;
+  baCount: number;
+  startTime: string;
+  endTime: string;
+  notes: string;
+  schedulingStatus: string;
+  multiBrand: boolean | null;
+  coBrandSelection: CoBrandSelection;
+  nonActiveProductRequired: string;
+  casesToBeShipped: string;
+  accountSpendAmount: string;
+  eventAssetsNeeded: string;
+  loadInTime: string;
+  onsitePoc: string;
+  additionalTeamDetails: string;
+  requestorName: string;
+  requestorEmail: string;
+  requestorPhone: string;
+  distributorQ: string;
+  distributorId: string;
+  distributorName: string;
+}
+
+function readRememberedExpressContact(): RememberedExpressContact | null {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(EXPRESS_CONTACT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+    const contact: RememberedExpressContact = {
+      name: typeof parsed.name === "string" ? parsed.name.trim() : "",
+      email: typeof parsed.email === "string" ? parsed.email.trim() : "",
+      phone: typeof parsed.phone === "string" ? parsed.phone.trim() : "",
+      distributorId:
+        typeof parsed.distributorId === "string"
+          ? parsed.distributorId.trim()
+          : "",
+      distributorName:
+        typeof parsed.distributorName === "string"
+          ? parsed.distributorName.trim()
+          : "",
+    };
+    const hasAny = Boolean(
+      contact.name ||
+        contact.email ||
+        contact.phone ||
+        contact.distributorId ||
+        contact.distributorName,
+    );
+    return hasAny ? contact : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeRememberedExpressContact(contact: RememberedExpressContact): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.setItem(
+      EXPRESS_CONTACT_STORAGE_KEY,
+      JSON.stringify({
+        name: (contact.name ?? "").trim(),
+        email: (contact.email ?? "").trim(),
+        phone: (contact.phone ?? "").trim(),
+        distributorId: (contact.distributorId ?? "").trim(),
+        distributorName: (contact.distributorName ?? "").trim(),
+      }),
+    );
+  } catch {
+    /* ignore storage quota / private mode */
+  }
+}
+
+function clearRememberedExpressContact(): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.removeItem(EXPRESS_CONTACT_STORAGE_KEY);
+  } catch {
+    /* ignore private mode */
+  }
+}
+
+function buildExpressRepeatExtraDates(
+  primaryDate: string,
+  cadence: ActiveRecurringCadence,
+  count: ExpressRepeatCount,
+): string[] {
+  const anchor = primaryDate.trim();
+  if (!anchor) return [];
+  const generated = computeRecurringSeriesDates(anchor, cadence, count);
+  if (generated.length <= 1) return [];
+  const seen = new Set<string>([anchor]);
+  const extras: string[] = [];
+  for (const d of generated.slice(1)) {
+    const trimmed = d.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    extras.push(trimmed);
+  }
+  return extras;
+}
 
 /**
  * Spark v2 — public Express request form.
@@ -129,6 +267,8 @@ function ExpressFormBody() {
     pickedStore && address.trim() === pickedStore.address.trim() ? pickedStore.id : "";
   const [date, setDate] = useState("");
   const [extraDates, setExtraDates] = useState<string[]>([]);
+  const [repeatCadence, setRepeatCadence] = useState<ExpressRepeatCadence>("none");
+  const [repeatCount, setRepeatCount] = useState<ExpressRepeatCount>(4);
   const [visitSlots, setVisitSlots] = useState<VisitSlot[]>([
     { date: "", startTime: "12:00", endTime: "16:00" },
   ]);
@@ -147,15 +287,87 @@ function ExpressFormBody() {
   const [coBrandSelection, setCoBrandSelection] = useState<CoBrandSelection>({});
   const coBrandMissing =
     coBrandSiblings.length > 0 ? coBrandBlocker(multiBrand, coBrandSelection) : "";
-  const [requestorEmail, setRequestorEmail] = useState("");
-  const [requestorName, setRequestorName] = useState("");
+
+  // Remembered contact & distributor from `@spark.expressContact.v1` — pre-fills
+  // only fields not already supplied in the URL query string.
+  const initialRememberedContact = useMemo(() => readRememberedExpressContact(), []);
+  const urlRequestorName = (
+    searchParams.get("name") ||
+    searchParams.get("requestorName") ||
+    ""
+  ).trim();
+  const urlRequestorEmail = (
+    searchParams.get("email") ||
+    searchParams.get("requestorEmail") ||
+    ""
+  ).trim();
+  const urlRequestorPhone = (
+    searchParams.get("phone") ||
+    searchParams.get("requestorPhone") ||
+    ""
+  ).trim();
+  const urlDistributorName = (
+    searchParams.get("distributor") ||
+    searchParams.get("distributorName") ||
+    ""
+  ).trim();
+  const urlDistributorId = (searchParams.get("distributorId") || "").trim();
+
+  const [rememberContact, setRememberContact] = useState<boolean>(() =>
+    Boolean(initialRememberedContact),
+  );
+  const [requestorEmail, setRequestorEmail] = useState(
+    () => urlRequestorEmail || initialRememberedContact?.email || "",
+  );
+  const [requestorName, setRequestorName] = useState(
+    () => urlRequestorName || initialRememberedContact?.name || "",
+  );
+  const [requestorPhone, setRequestorPhone] = useState(
+    () => urlRequestorPhone || initialRememberedContact?.phone || "",
+  );
   const [storeContact, setStoreContact] = useState("");
   const [storeManagerName, setStoreManagerName] = useState("");
   const [storeManagerPhone, setStoreManagerPhone] = useState("");
   const [baCount, setBaCount] = useState(1);
-  const [distributorQ, setDistributorQ] = useState("");
-  const [distributorId, setDistributorId] = useState("");
-  const [distributorName, setDistributorName] = useState("");
+  const [distributorQ, setDistributorQ] = useState(
+    () => urlDistributorName || initialRememberedContact?.distributorName || "",
+  );
+  const [distributorId, setDistributorId] = useState(
+    () =>
+      urlDistributorId ||
+      (!urlDistributorName
+        ? (initialRememberedContact?.distributorId ?? "")
+        : ""),
+  );
+  const [distributorName, setDistributorName] = useState(
+    () => urlDistributorName || initialRememberedContact?.distributorName || "",
+  );
+  const rememberMountedRef = useRef(false);
+  useEffect(() => {
+    if (!rememberMountedRef.current) {
+      rememberMountedRef.current = true;
+      return;
+    }
+    if (!rememberContact) {
+      clearRememberedExpressContact();
+      return;
+    }
+    writeRememberedExpressContact({
+      name: requestorName,
+      email: requestorEmail,
+      phone: requestorPhone,
+      distributorId,
+      distributorName: distributorName || distributorQ,
+    });
+  }, [
+    rememberContact,
+    requestorName,
+    requestorEmail,
+    requestorPhone,
+    distributorId,
+    distributorName,
+    distributorQ,
+  ]);
   // Filter the public distributor list by typed query (case-insensitive
   // prefix match). Cap to 8 visible suggestions so the field doesn't
   // dominate the form on a long list.
@@ -194,6 +406,7 @@ function ExpressFormBody() {
     routedTo: string | null;
     requestorName: string;
     approved: boolean;
+    submittedSetup: SubmittedSetupSnapshot;
   } | null>(null);
 
   // On-device draft (localStorage, keyed by tenant slug). A saved draft is
@@ -399,8 +612,43 @@ function ExpressFormBody() {
   }, [products]);
 
   const allDates = useMemo(
-    () => [date, ...extraDates].filter(Boolean),
+    () =>
+      Array.from(
+        new Set([date, ...extraDates].map((d) => d.trim()).filter(Boolean)),
+      ),
     [date, extraDates],
+  );
+
+  const handlePrimaryDateChange = (nextDate: string) => {
+    setDate(nextDate);
+    if (repeatCadence !== "none") {
+      setExtraDates(
+        nextDate.trim()
+          ? buildExpressRepeatExtraDates(nextDate, repeatCadence, repeatCount)
+          : [],
+      );
+    }
+  };
+
+  const applyRepeatCadence = (
+    cadence: ActiveRecurringCadence,
+    count: ExpressRepeatCount = repeatCount,
+  ) => {
+    setRepeatCadence(cadence);
+    setRepeatCount(count);
+    if (date.trim()) {
+      setExtraDates(buildExpressRepeatExtraDates(date, cadence, count));
+    }
+  };
+
+  const clearRepeatCadence = () => {
+    setRepeatCadence("none");
+    setExtraDates([]);
+  };
+
+  const repeatPreviewText = useMemo(
+    () => (allDates.length > 1 ? formatRecurringDatePreview(allDates) : ""),
+    [allDates],
   );
 
   const selectedRequestTypeName = useMemo(
@@ -515,9 +763,13 @@ function ExpressFormBody() {
 
     const submitSlots: VisitSlot[] = multiDateEvent
       ? visitSlotsForSubmit(visitSlots)
-      : [date, ...(legacyBulkDates ? extraDates : [])]
-          .filter(Boolean)
-          .map((d) => ({ date: d, startTime, endTime }));
+      : Array.from(
+          new Set(
+            [date, ...(legacyBulkDates ? extraDates : [])]
+              .map((d) => d.trim())
+              .filter(Boolean),
+          ),
+        ).map((d) => ({ date: d, startTime, endTime }));
     if (multiDateEvent && scheduleIssue) {
       setError(scheduleIssue);
       return;
@@ -525,6 +777,7 @@ function ExpressFormBody() {
 
     const notesPlus = [
       notes,
+      requestorPhone.trim() ? `Requestor phone: ${requestorPhone.trim()}` : null,
       showBaCount ? `BA count: ${baCount}` : null,
       ...torchNonActiveNoteLines(showTorchNonActiveFields, torchNonActiveValues),
       ...(isTorch
@@ -664,11 +917,57 @@ function ExpressFormBody() {
       // so the partial reset below doesn't immediately re-save one.
       if (slug) clearPublicFormDraft(slug);
       setDraftGateOpen(false);
+      if (rememberContact) {
+        writeRememberedExpressContact({
+          name: requestorName,
+          email: requestorEmail,
+          phone: requestorPhone,
+          distributorId,
+          distributorName: distributorName || distributorQ,
+        });
+      }
+      const submittedSetup: SubmittedSetupSnapshot = {
+        venue,
+        address,
+        latitude,
+        longitude,
+        storeQ,
+        pickedStore,
+        storeContact,
+        storeManagerName,
+        storeManagerPhone,
+        timezoneId,
+        requestTypeId,
+        productIds: [...productIds],
+        productNameById: { ...productNameById },
+        selectedProductTypeId,
+        baCount,
+        startTime,
+        endTime,
+        notes,
+        schedulingStatus,
+        multiBrand,
+        coBrandSelection: { ...coBrandSelection },
+        nonActiveProductRequired,
+        casesToBeShipped,
+        accountSpendAmount,
+        eventAssetsNeeded,
+        loadInTime,
+        onsitePoc,
+        additionalTeamDetails,
+        requestorName,
+        requestorEmail,
+        requestorPhone,
+        distributorQ,
+        distributorId,
+        distributorName,
+      };
       setConfirmation({
         count: successes,
         routedTo: lastRouted,
         requestorName: requestorName || requestorEmail.split("@")[0],
         approved: successes > 0 && allApproved,
+        submittedSetup,
       });
       setVenue("");
       setAddress("");
@@ -676,6 +975,7 @@ function ExpressFormBody() {
       setLongitude(null);
       setDate("");
       setExtraDates([]);
+      setRepeatCadence("none");
       setVisitSlots([{ date: "", startTime: "12:00", endTime: "16:00" }]);
       setBaCount(1);
       setProductIds([]);
@@ -997,7 +1297,7 @@ function ExpressFormBody() {
                     <button
                       key={p.label}
                       type="button"
-                      onClick={() => setDate(iso)}
+                      onClick={() => handlePrimaryDateChange(iso)}
                       className="mono text-[10px] font-semibold px-2.5 py-1.5 rounded-lg transition"
                       style={{
                         letterSpacing: "0.14em",
@@ -1018,8 +1318,135 @@ function ExpressFormBody() {
                 });
               })()}
             </div>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => handlePrimaryDateChange(e.target.value)}
+              className={inputCls}
+            />
           </Field>
+          {legacyBulkDates && (
+            <div
+              data-testid="express-repeat-controls"
+              className="rounded-lg px-3 py-2.5 space-y-2"
+              style={{
+                background: "var(--spark-surface-2, #f6f6f2)",
+                border: "1px solid var(--spark-border, #dcddd5)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span
+                  className="mono text-[10px] font-semibold"
+                  style={{
+                    letterSpacing: "0.16em",
+                    color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
+                  }}
+                >
+                  REPEAT CADENCE (OPTIONAL)
+                </span>
+                {(repeatCadence !== "none" || extraDates.length > 0) && (
+                  <button
+                    type="button"
+                    data-testid="express-repeat-clear"
+                    onClick={clearRepeatCadence}
+                    className="text-[11px] font-semibold underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                    style={{
+                      color: "var(--spark-flag-ink, #a8340f)",
+                    }}
+                  >
+                    Clear repeat
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "weekly", label: "Weekly" },
+                    { id: "biweekly", label: "Every 2 weeks" },
+                  ] as const
+                ).map((opt) => {
+                  const active = repeatCadence === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`express-repeat-${opt.id}`}
+                      aria-pressed={active}
+                      onClick={() => applyRepeatCadence(opt.id, repeatCount)}
+                      className="text-xs font-semibold px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                      style={{
+                        background: active
+                          ? "var(--spark-lime, #14160f)"
+                          : "#ffffff",
+                        color: active
+                          ? "var(--spark-on-accent, #ffffff)"
+                          : "var(--spark-text, #14160f)",
+                        border: active
+                          ? "1px solid var(--spark-lime, #14160f)"
+                          : "1px solid var(--spark-border, #dcddd5)",
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+                <div
+                  className="inline-flex items-center gap-1 pl-1.5 ml-0.5"
+                  role="group"
+                  aria-label="Repeat occurrence count"
+                  style={{
+                    borderLeft: "1px solid var(--spark-border, #dcddd5)",
+                  }}
+                >
+                  {EXPRESS_REPEAT_COUNTS.map((n) => {
+                    const active = repeatCadence !== "none" && repeatCount === n;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        data-testid={`express-repeat-count-${n}`}
+                        aria-pressed={active}
+                        onClick={() =>
+                          applyRepeatCadence(
+                            repeatCadence === "none" ? "weekly" : repeatCadence,
+                            n,
+                          )
+                        }
+                        className="mono text-[11px] font-semibold px-2 py-1 rounded-md transition cursor-pointer tab-num"
+                        style={{
+                          background: active
+                            ? "var(--spark-ok-bg, rgba(63, 92, 18, 0.12))"
+                            : "#ffffff",
+                          color: active
+                            ? "var(--spark-ok-ink, #2b4c08)"
+                            : "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
+                          border: active
+                            ? "1px solid var(--spark-ok-border, rgba(63, 92, 18, 0.32))"
+                            : "1px solid var(--spark-border, #dcddd5)",
+                        }}
+                      >
+                        {n}×
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {(repeatPreviewText || (repeatCadence !== "none" && !date)) && (
+                <p
+                  data-testid="express-repeat-preview"
+                  className="text-xs font-medium m-0 tab-num"
+                  style={{
+                    color: repeatPreviewText
+                      ? "var(--spark-ok-ink, #2b4c08)"
+                      : "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
+                  }}
+                >
+                  {repeatPreviewText ||
+                    "Pick a primary date above to populate repeat dates."}
+                </p>
+              )}
+            </div>
+          )}
           {legacyBulkDates && extraDates.map((d, i) => (
             <div key={i} className="flex gap-2">
               <input
@@ -1438,6 +1865,7 @@ function ExpressFormBody() {
                 onChange={(e) => setRequestorName(e.target.value)}
                 className={inputCls}
                 placeholder="Full name"
+                autoComplete="name"
                 required
               />
             </Field>
@@ -1448,10 +1876,21 @@ function ExpressFormBody() {
                 onChange={(e) => setRequestorEmail(e.target.value)}
                 className={inputCls}
                 placeholder="you@distributor.com"
+                autoComplete="email"
                 required
               />
             </Field>
           </div>
+          <Field label="Your Phone (optional)">
+            <input
+              type="tel"
+              value={requestorPhone}
+              onChange={(e) => setRequestorPhone(e.target.value)}
+              className={inputCls}
+              placeholder="(555) 123-4567"
+              autoComplete="tel"
+            />
+          </Field>
           <Field label="Distributor (optional)">
             <div className="relative">
               <input
@@ -1524,6 +1963,24 @@ function ExpressFormBody() {
                 )}
             </div>
           </Field>
+          <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              data-testid="express-remember-contact"
+              checked={rememberContact}
+              onChange={(e) => setRememberContact(e.target.checked)}
+              className="h-4 w-4 rounded cursor-pointer"
+              style={{ accentColor: "var(--spark-lime, #14160f)" }}
+            />
+            <span
+              className="text-xs font-medium"
+              style={{
+                color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
+              }}
+            >
+              Remember my contact &amp; distributor on this device
+            </span>
+          </label>
           <Field label="Notes">
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} rows={3} placeholder="Anything our team should know?" />
           </Field>
@@ -1895,66 +2352,186 @@ function ExpressFormBody() {
                 </p>
               )}
 
-              {/* Two clear next-step paths. Submitting more from the
-                  public link is a common pattern — distributor reps
-                  often have 5–10 venues to schedule in one sitting. */}
-              <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {/* Next-step paths. Submitting more from the public link is a
+                  common pattern — distributor reps often have 5–10 venues to
+                  schedule in one sitting with the same SKUs and shift setup. */}
+              <div className="mt-5 space-y-2">
                 <button
+                  type="button"
+                  data-testid="express-next-venue-keep-setup"
                   onClick={() => {
-                    setDate("");
-                    setExtraDates([]);
-                    setConfirmation(null);
-                  }}
-                  className="px-4 py-2.5 rounded-lg text-sm font-semibold"
-                  style={{
-                    background: "#ffffff",
-                    color: "var(--spark-text, #14160f)",
-                    border: "1px solid var(--spark-border, #dcddd5)",
-                  }}
-                >
-                  + Add another visit (same venue)
-                </button>
-                <button
-                  onClick={() => {
+                    const snap = confirmation.submittedSetup;
+                    // Reset venue, store, address, coords, and dates
                     setVenue("");
                     setAddress("");
                     clearStoreAccount();
                     setLatitude(null);
                     setLongitude(null);
-                    setDate("");
-                    setExtraDates([]);
                     setStoreContact("");
                     setStoreManagerName("");
                     setStoreManagerPhone("");
-                    setProductIds([]);
-                    setSelectedProductTypeId(null);
-                    setBaCount(1);
-                    setNotes("");
-                    setSchedulingStatus("");
-                    setNonActiveProductRequired("");
-                    setCasesToBeShipped("");
+                    setTimezoneId("");
+                    setDate("");
+                    setExtraDates([]);
+                    setRepeatCadence("none");
+                    setVisitSlots([
+                      {
+                        date: "",
+                        startTime: snap.startTime || "12:00",
+                        endTime: snap.endTime || "16:00",
+                      },
+                    ]);
+                    // Preserve SKUs, staffing, time window, notes, scheduling, contact & distributor
+                    setProductIds(snap.productIds);
+                    setProductNameById(snap.productNameById);
+                    setSelectedProductTypeId(snap.selectedProductTypeId);
+                    setBaCount(snap.baCount);
+                    setStartTime(snap.startTime);
+                    setEndTime(snap.endTime);
+                    setRequestTypeId(snap.requestTypeId);
+                    setNotes(snap.notes);
+                    setSchedulingStatus(snap.schedulingStatus);
+                    setMultiBrand(snap.multiBrand);
+                    setCoBrandSelection(snap.coBrandSelection);
+                    setNonActiveProductRequired(snap.nonActiveProductRequired);
+                    setCasesToBeShipped(snap.casesToBeShipped);
+                    setAccountSpendAmount(snap.accountSpendAmount);
+                    setEventAssetsNeeded(snap.eventAssetsNeeded);
+                    setLoadInTime(snap.loadInTime);
+                    setOnsitePoc(snap.onsitePoc);
+                    setAdditionalTeamDetails(snap.additionalTeamDetails);
+                    setRequestorName(snap.requestorName);
+                    setRequestorEmail(snap.requestorEmail);
+                    setRequestorPhone(snap.requestorPhone);
+                    setDistributorQ(snap.distributorQ);
+                    setDistributorId(snap.distributorId);
+                    setDistributorName(snap.distributorName);
+                    setDraftGateOpen(true);
                     setConfirmation(null);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
-                  className="px-4 py-2.5 rounded-lg text-sm font-semibold"
+                  className="w-full px-4 py-2.5 rounded-lg text-sm font-semibold cursor-pointer transition hover:opacity-90"
                   style={{
-                    background: "#ffffff",
-                    color: "var(--spark-text, #14160f)",
+                    background: "var(--spark-lime, #14160f)",
+                    color: "var(--spark-on-accent, #ffffff)",
+                  }}
+                >
+                  + Next venue (keep SKUs &amp; setup)
+                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const snap = confirmation.submittedSetup;
+                      setVenue(snap.venue);
+                      setAddress(snap.address);
+                      setLatitude(snap.latitude);
+                      setLongitude(snap.longitude);
+                      setStoreQ(snap.storeQ);
+                      pickedStoreRef.current = snap.pickedStore?.id ?? null;
+                      setPickedStore(snap.pickedStore);
+                      setStoreContact(snap.storeContact);
+                      setStoreManagerName(snap.storeManagerName);
+                      setStoreManagerPhone(snap.storeManagerPhone);
+                      setTimezoneId(snap.timezoneId);
+                      setDate("");
+                      setExtraDates([]);
+                      setRepeatCadence("none");
+                      setVisitSlots([
+                        {
+                          date: "",
+                          startTime: snap.startTime || "12:00",
+                          endTime: snap.endTime || "16:00",
+                        },
+                      ]);
+                      setProductIds(snap.productIds);
+                      setProductNameById(snap.productNameById);
+                      setSelectedProductTypeId(snap.selectedProductTypeId);
+                      setBaCount(snap.baCount);
+                      setStartTime(snap.startTime);
+                      setEndTime(snap.endTime);
+                      setRequestTypeId(snap.requestTypeId);
+                      setNotes(snap.notes);
+                      setSchedulingStatus(snap.schedulingStatus);
+                      setMultiBrand(snap.multiBrand);
+                      setCoBrandSelection(snap.coBrandSelection);
+                      setNonActiveProductRequired(snap.nonActiveProductRequired);
+                      setCasesToBeShipped(snap.casesToBeShipped);
+                      setDraftGateOpen(true);
+                      setConfirmation(null);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="px-4 py-2.5 rounded-lg text-sm font-semibold cursor-pointer"
+                    style={{
+                      background: "#ffffff",
+                      color: "var(--spark-text, #14160f)",
+                      border: "1px solid var(--spark-border, #dcddd5)",
+                    }}
+                  >
+                    + Add another visit (same venue)
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="express-start-fresh"
+                    onClick={() => {
+                      setVenue("");
+                      setAddress("");
+                      clearStoreAccount();
+                      setLatitude(null);
+                      setLongitude(null);
+                      setTimezoneId("");
+                      setDate("");
+                      setExtraDates([]);
+                      setRepeatCadence("none");
+                      setVisitSlots([
+                        { date: "", startTime: "12:00", endTime: "16:00" },
+                      ]);
+                      setStartTime("12:00");
+                      setEndTime("16:00");
+                      setStoreContact("");
+                      setStoreManagerName("");
+                      setStoreManagerPhone("");
+                      setProductIds([]);
+                      setSelectedProductTypeId(null);
+                      setBaCount(1);
+                      setMultiBrand(null);
+                      setCoBrandSelection({});
+                      setNotes("");
+                      setSchedulingStatus("");
+                      setNonActiveProductRequired("");
+                      setCasesToBeShipped("");
+                      setAccountSpendAmount("");
+                      setEventAssetsNeeded("");
+                      setLoadInTime("");
+                      setOnsitePoc("");
+                      setAdditionalTeamDetails("");
+                      setDraftGateOpen(true);
+                      setConfirmation(null);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="px-4 py-2.5 rounded-lg text-sm font-semibold cursor-pointer"
+                    style={{
+                      background: "#ffffff",
+                      color: "var(--spark-text, #14160f)",
+                      border: "1px solid var(--spark-border, #dcddd5)",
+                    }}
+                  >
+                    Start fresh request
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmation(null)}
+                  className="w-full px-5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                  style={{
+                    background: "var(--spark-surface-2, #f1f1ec)",
+                    color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
                     border: "1px solid var(--spark-border, #dcddd5)",
                   }}
                 >
-                  + Schedule a different venue
+                  Done — close this
                 </button>
               </div>
-              <button
-                onClick={() => setConfirmation(null)}
-                className="mt-2 w-full px-5 py-2.5 rounded-lg text-sm font-semibold"
-                style={{
-                  background: "var(--spark-lime, #14160f)",
-                  color: "var(--spark-on-accent, #ffffff)",
-                }}
-              >
-                Done — close this
-              </button>
             </div>
           </div>
         </SparkOverlay>

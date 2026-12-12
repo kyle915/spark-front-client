@@ -38,6 +38,8 @@ import {
 } from "@/components/pages/photos/photoGallery";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   matchesTerritoryScope,
   useActiveTerritoryScope,
@@ -157,7 +159,9 @@ const PhotoWallBody: React.FC<{
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const tenantId = useAuthStore((s) => s.tenantId);
+  const tenantMeta = useAuthStore((s) => s.tenantMeta);
   const tenantSlug = useAuthStore((s) => s.tenantSlug);
+  const brandName = tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug);
   const vars = {
     startDate,
     endDate,
@@ -188,6 +192,16 @@ const PhotoWallBody: React.FC<{
   );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [albumComposerOpen, setAlbumComposerOpen] = useState(false);
+  const [albumTitle, setAlbumTitle] = useState("");
+  const [albumNote, setAlbumNote] = useState("");
+  const albumComposerRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    albumComposerOpen,
+    () => setAlbumComposerOpen(false),
+    albumComposerRef,
+    { priority: LAYER_PRIORITY.POPOVER },
+  );
   const [zipProgress, setZipProgress] = useState<{
     done: number;
     total: number;
@@ -274,27 +288,35 @@ const PhotoWallBody: React.FC<{
     }
   }, [visiblePhotos, zipProgress, tenantSlug, pinnedOnly, market, retailer, endDate, showAlert]);
 
-  const shareCuratedAlbum = useCallback(() => {
-    if (sharingAlbum || visiblePhotos.length === 0 || !tenantId) return;
+  const albumTargets = useMemo(() => {
     const pinnedInView = visiblePhotos.filter((p) => p.isPinned);
-    const chosen = (pinnedInView.length > 0 ? pinnedInView : visiblePhotos).slice(0, 48);
-    const scopeLabel = [retailer, market, category].filter(Boolean).join(" · ");
-    const title = scopeLabel
-      ? `Curated Field Album · ${scopeLabel}`
-      : pinnedInView.length > 0
-        ? "Pinned Field Proof Album"
-        : "Curated Field Photo Album";
-    const note =
-      pinnedInView.length > 0
-        ? `${chosen.length} pinned proof photo${chosen.length === 1 ? "" : "s"} curated from the Photo Wall.`
-        : `${chosen.length} field activation photo${chosen.length === 1 ? "" : "s"} curated from the Photo Wall.`;
+    return {
+      photos: (pinnedInView.length > 0 ? pinnedInView : visiblePhotos).slice(0, 48),
+      usingPinned: pinnedInView.length > 0,
+    };
+  }, [visiblePhotos]);
+
+  const defaultAlbumTitle = brandName
+    ? `${brandName} · Curated Photo Album`
+    : "Curated Field Photo Album";
+
+  const openAlbumComposer = useCallback(() => {
+    if (visiblePhotos.length === 0 || !tenantId) return;
+    setAlbumTitle(defaultAlbumTitle);
+    setAlbumComposerOpen((prev) => !prev);
+  }, [visiblePhotos.length, tenantId, defaultAlbumTitle]);
+
+  const shareCuratedAlbum = useCallback(() => {
+    if (sharingAlbum || albumTargets.photos.length === 0 || !tenantId) return;
+    const cleanedTitle = (albumTitle.trim() || defaultAlbumTitle).slice(0, 140);
+    const cleanedNote = albumNote.trim().slice(0, 500);
 
     commitAlbumShare({
       variables: {
         tenantId: String(tenantId),
-        title,
-        photoIds: chosen.map((p) => p.id),
-        note,
+        title: cleanedTitle,
+        photoIds: albumTargets.photos.map((p) => p.id),
+        note: cleanedNote,
       },
       onCompleted: (res) => {
         const out = res.createPhotoAlbumShareLink;
@@ -302,6 +324,8 @@ const PhotoWallBody: React.FC<{
           showAlert(out?.message || "Could not create photo album share link.", "error");
           return;
         }
+        setAlbumComposerOpen(false);
+        setAlbumNote("");
         const url = photoAlbumPublicUrl(out.token);
         void navigator.clipboard
           ?.writeText(url)
@@ -319,11 +343,11 @@ const PhotoWallBody: React.FC<{
     });
   }, [
     sharingAlbum,
-    visiblePhotos,
+    albumTargets.photos,
     tenantId,
-    retailer,
-    market,
-    category,
+    albumTitle,
+    defaultAlbumTitle,
+    albumNote,
     commitAlbumShare,
     showAlert,
   ]);
@@ -374,12 +398,12 @@ const PhotoWallBody: React.FC<{
 
   useEffect(() => {
     shareTriggerRef.current = () => {
-      shareCuratedAlbum();
+      openAlbumComposer();
     };
     return () => {
       shareTriggerRef.current = null;
     };
-  }, [shareCuratedAlbum, shareTriggerRef]);
+  }, [openAlbumComposer, shareTriggerRef]);
 
   useEffect(() => {
     onSummary({
@@ -494,6 +518,106 @@ const PhotoWallBody: React.FC<{
 
   return (
     <div className="space-y-4 w-full">
+      {albumComposerOpen ? (
+        <div
+          ref={albumComposerRef}
+          data-testid="share-album-composer"
+          role="dialog"
+          aria-label="Share curated photo album"
+          className="spark-card p-4 space-y-3 text-xs"
+          style={{
+            border: "1px solid var(--spark-border)",
+            boxShadow: "var(--spark-elev-2)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Link2 size={14} strokeWidth={2} style={{ color: "var(--spark-lime)" }} aria-hidden />
+              <span className="font-semibold text-sm" style={{ color: "var(--spark-text)" }}>
+                Share Curated Album
+              </span>
+              <span
+                className="mono text-[11px] px-2 py-0.5 rounded-full tab-num"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                {albumTargets.photos.length}{" "}
+                {albumTargets.usingPinned ? "pinned" : "visible"}{" "}
+                {albumTargets.photos.length === 1 ? "photo" : "photos"}
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-label="Close album composer"
+              onClick={() => setAlbumComposerOpen(false)}
+              className="p-1 rounded-lg bg-transparent border-0 cursor-pointer"
+              style={META}
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <label className="block space-y-1">
+              <span className="block font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+                Album title
+              </span>
+              <input
+                type="text"
+                maxLength={140}
+                value={albumTitle}
+                onChange={(e) => setAlbumTitle(e.target.value)}
+                placeholder={defaultAlbumTitle}
+                className="w-full px-3 py-2 rounded-xl text-xs"
+                style={FIELD_STYLE}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="block font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+                Intro note for buyer / broker{" "}
+                <span style={META}>(optional)</span>
+              </span>
+              <textarea
+                rows={2}
+                maxLength={500}
+                value={albumNote}
+                onChange={(e) => setAlbumNote(e.target.value)}
+                placeholder="Highlights from this month's top-performing doors…"
+                className="w-full px-3 py-2 rounded-xl text-xs resize-none"
+                style={FIELD_STYLE}
+              />
+            </label>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <span className="text-[11px] tab-num" style={META}>
+              {albumNote.length}/500 chars
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAlbumComposerOpen(false)}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
+                style={GHOST_BTN_STYLE}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={sharingAlbum || !albumTitle.trim() || albumTargets.photos.length === 0}
+                onClick={shareCuratedAlbum}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50 transition hover:opacity-90"
+                style={PRIMARY_BTN_STYLE}
+              >
+                {sharingAlbum ? "Creating link…" : "Create & copy link"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {banner && (
         <div
           className="p-3 rounded-xl text-xs font-medium"

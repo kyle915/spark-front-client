@@ -10,11 +10,19 @@ import {
 } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
-import { Check, ChevronLeft, ChevronRight, Columns2, FileDown, Layers, Link2, Maximize2, Pin, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Columns2, Download, FileDown, Layers, LayoutGrid, Link2, Maximize2, Pin, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { SparkIllustration } from "@/shared/SparkIllustration";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
+import { tenantLogoCandidates } from "@/layout/tenantLogo";
+import {
+  copyOrDownloadBrandedCard,
+  downloadBrandedCard,
+  type PhotoCollageAspect,
+  type PhotoCollageCardSpec,
+} from "@/shared/copyBrandedCard";
 
 const PhotoLightbox = lazy(() =>
   import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })),
@@ -941,6 +949,18 @@ const SparkPhotoGallery: React.FC = () => {
   const [zipping, setZipping] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [pinningDeck, setPinningDeck] = useState(false);
+  const [albumComposerOpen, setAlbumComposerOpen] = useState(false);
+  const [albumTitle, setAlbumTitle] = useState("");
+  const [albumNote, setAlbumNote] = useState("");
+  const albumComposerRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    albumComposerOpen,
+    () => setAlbumComposerOpen(false),
+    albumComposerRef,
+    { priority: LAYER_PRIORITY.POPOVER },
+  );
+  const [collageAspect, setCollageAspect] = useState<PhotoCollageAspect>("landscape");
+  const [renderingCollage, setRenderingCollage] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set());
   const [pinningPhotoIds, setPinningPhotoIds] = useState<Set<string>>(() => new Set());
   const [commitAlbumShare, sharingAlbum] = useMutation<CreateAlbumType>(
@@ -1101,14 +1121,26 @@ const SparkPhotoGallery: React.FC = () => {
     }
   };
 
+  const defaultAlbumTitle = brandName
+    ? `${brandName} · Curated Photo Album`
+    : "Curated Field Photo Album";
+
+  const openShareAlbumComposer = () => {
+    if (chosen.length === 0 || !tenantId) return;
+    setAlbumTitle(defaultAlbumTitle);
+    setAlbumComposerOpen(true);
+  };
+
   const handleShareAlbum = () => {
     if (sharingAlbum || chosen.length === 0 || !tenantId) return;
+    const cleanedTitle = (albumTitle.trim() || defaultAlbumTitle).slice(0, 140);
+    const cleanedNote = albumNote.trim().slice(0, 500);
     commitAlbumShare({
       variables: {
         tenantId: String(tenantId),
-        title: brandName ? `${brandName} · Curated Photo Album` : "Curated Field Photo Album",
+        title: cleanedTitle,
         photoIds: chosen.map((p) => p.id),
-        note: "",
+        note: cleanedNote,
       },
       onCompleted: (res) => {
         const out = res.createPhotoAlbumShareLink;
@@ -1116,6 +1148,8 @@ const SparkPhotoGallery: React.FC = () => {
           showAlert(out?.message || "Could not create photo album share link.", "error");
           return;
         }
+        setAlbumComposerOpen(false);
+        setAlbumNote("");
         const url = photoAlbumPublicUrl(out.token);
         void navigator.clipboard
           ?.writeText(url)
@@ -1128,6 +1162,57 @@ const SparkPhotoGallery: React.FC = () => {
       },
       onError: () => showAlert("Could not create photo album share link.", "error"),
     });
+  };
+
+  const canBuildCollage = chosen.length >= 2 && chosen.length <= 4;
+
+  const handleExportCollage = (mode: "copy" | "download") => {
+    if (renderingCollage || !canBuildCollage) return;
+    const subtitleParts = [
+      deckSummary.uniqueStores > 0
+        ? `${deckSummary.uniqueStores} ${deckSummary.uniqueStores === 1 ? "store" : "stores"}`
+        : null,
+      deckSummary.dateWindowLabel || null,
+    ].filter(Boolean);
+    const spec: PhotoCollageCardSpec = {
+      kind: "photo-collage",
+      brandName: brandName || "Brand Partner",
+      brandLogoUrl: tenantMeta?.logo ?? null,
+      brandLogoCandidates: tenantLogoCandidates({
+        requestUrlName: tenantMeta?.requestUrlName,
+        tenantSlug,
+        image: tenantMeta?.logo,
+      }),
+      title: brandName ? `${brandName} · Field Highlights` : "Field Activation Highlights",
+      subtitle: subtitleParts.join(" · ") || undefined,
+      photos: chosen.slice(0, 4).map((p) => ({
+        url: p.url,
+        fallbackUrl: directThumbUrl(p.url, 800),
+        caption: photoCaption(p) || p.category || null,
+      })),
+      aspect: collageAspect,
+    };
+
+    setRenderingCollage(true);
+    const task =
+      mode === "download"
+        ? downloadBrandedCard(spec)
+        : copyOrDownloadBrandedCard(spec);
+    void task
+      .then((res) => {
+        showAlert(
+          res.outcome === "copied"
+            ? "2×2 collage PNG copied to clipboard."
+            : "Downloaded 2×2 collage PNG.",
+          "success",
+        );
+      })
+      .catch(() => {
+        showAlert("Could not generate 2×2 collage PNG.", "error");
+      })
+      .finally(() => {
+        setRenderingCollage(false);
+      });
   };
 
   const handlePinSelectedForDeck = async () => {
@@ -1501,13 +1586,103 @@ const SparkPhotoGallery: React.FC = () => {
                   Build photo deck
                 </button>
 
-                <button
-                  type="button"
-                  disabled={sharingAlbum}
-                  onClick={handleShareAlbum}
-                  className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                <div
+                  data-testid="gallery-collage-controls"
+                  className="inline-flex items-center gap-1 rounded-xl p-0.5"
                   style={{
                     border: "1px solid var(--spark-border)",
+                    background: "var(--spark-surface)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    data-testid="gallery-collage-copy-btn"
+                    disabled={renderingCollage || !canBuildCollage}
+                    onClick={() => handleExportCollage("copy")}
+                    title={
+                      canBuildCollage
+                        ? `Copy ${chosen.length}-photo highlight collage PNG (${collageAspect === "square" ? "1080×1080" : "1200×900"})`
+                        : "Select 2–4 photos to build a 2×2 highlight collage PNG"
+                    }
+                    className="px-2 py-1 rounded-lg inline-flex items-center gap-1 disabled:opacity-45 cursor-pointer transition hover:opacity-85"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <LayoutGrid size={13} strokeWidth={1.9} aria-hidden />
+                    <span>{renderingCollage ? "Rendering…" : "2×2 Collage PNG"}</span>
+                  </button>
+                  {canBuildCollage ? (
+                    <>
+                      <div
+                        role="group"
+                        aria-label="Collage aspect ratio"
+                        className="inline-flex items-center rounded-lg p-0.5"
+                        style={{ background: "var(--spark-surface-2)" }}
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={collageAspect === "landscape"}
+                          onClick={() => setCollageAspect("landscape")}
+                          className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                          style={
+                            collageAspect === "landscape"
+                              ? {
+                                  background: "var(--spark-lime)",
+                                  color: "var(--spark-on-accent)",
+                                }
+                              : { color: "var(--spark-text-meta)" }
+                          }
+                        >
+                          4:3
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={collageAspect === "square"}
+                          onClick={() => setCollageAspect("square")}
+                          className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                          style={
+                            collageAspect === "square"
+                              ? {
+                                  background: "var(--spark-lime)",
+                                  color: "var(--spark-on-accent)",
+                                }
+                              : { color: "var(--spark-text-meta)" }
+                          }
+                        >
+                          1:1
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="gallery-collage-download-btn"
+                        disabled={renderingCollage}
+                        onClick={() => handleExportCollage("download")}
+                        title="Download 2×2 collage PNG"
+                        aria-label="Download 2×2 collage PNG"
+                        className="p-1.5 rounded-lg inline-flex items-center justify-center disabled:opacity-45 cursor-pointer transition hover:opacity-85"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        <Download size={13} strokeWidth={1.9} aria-hidden />
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="gallery-share-album-btn"
+                  disabled={sharingAlbum}
+                  aria-expanded={albumComposerOpen}
+                  onClick={() =>
+                    albumComposerOpen
+                      ? setAlbumComposerOpen(false)
+                      : openShareAlbumComposer()
+                  }
+                  className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                  style={{
+                    border: albumComposerOpen
+                      ? "1px solid var(--spark-lime)"
+                      : "1px solid var(--spark-border)",
+                    background: albumComposerOpen ? "var(--spark-surface-2)" : "transparent",
                     color: "var(--spark-text)",
                   }}
                 >
@@ -1607,7 +1782,10 @@ const SparkPhotoGallery: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => setChosen([])}
+                  onClick={() => {
+                    setChosen([]);
+                    setAlbumComposerOpen(false);
+                  }}
                   className="underline px-1 cursor-pointer"
                   style={{ color: "var(--spark-text-secondary)" }}
                 >
@@ -1615,6 +1793,118 @@ const SparkPhotoGallery: React.FC = () => {
                 </button>
               </div>
             </div>
+
+            {albumComposerOpen ? (
+              <div
+                ref={albumComposerRef}
+                data-testid="share-album-composer"
+                role="dialog"
+                aria-label="Share curated photo album"
+                className="rounded-xl p-3.5 space-y-2.5 text-xs"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  boxShadow: "var(--spark-elev-2)",
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Link2 size={13.5} strokeWidth={2} style={{ color: "var(--spark-lime)" }} aria-hidden />
+                    <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+                      Share Curated Album
+                    </span>
+                    <span
+                      className="mono text-[10.5px] px-1.5 py-0.5 rounded-full tab-num"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        color: "var(--spark-text-meta)",
+                      }}
+                    >
+                      {chosen.length} {chosen.length === 1 ? "photo" : "photos"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close album composer"
+                    onClick={() => setAlbumComposerOpen(false)}
+                    className="p-1 rounded-lg cursor-pointer bg-transparent border-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  <label className="block space-y-1">
+                    <span className="block font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+                      Album title
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={140}
+                      value={albumTitle}
+                      onChange={(e) => setAlbumTitle(e.target.value)}
+                      placeholder={defaultAlbumTitle}
+                      className="w-full px-2.5 py-1.5 rounded-lg text-xs"
+                      style={{
+                        background: "var(--spark-field-bg, var(--spark-surface-2))",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="block font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+                      Intro note for buyer / broker{" "}
+                      <span style={{ color: "var(--spark-text-meta)" }}>(optional)</span>
+                    </span>
+                    <textarea
+                      rows={2}
+                      maxLength={500}
+                      value={albumNote}
+                      onChange={(e) => setAlbumNote(e.target.value)}
+                      placeholder="Highlights from this month's top-performing doors…"
+                      className="w-full px-2.5 py-1.5 rounded-lg text-xs resize-none"
+                      style={{
+                        background: "var(--spark-field-bg, var(--spark-surface-2))",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    />
+                  </label>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <span className="text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                    {albumNote.length}/500 chars
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAlbumComposerOpen(false)}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
+                      style={{
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text-secondary)",
+                        background: "transparent",
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sharingAlbum || !albumTitle.trim()}
+                      onClick={handleShareAlbum}
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50 transition hover:opacity-90"
+                      style={{
+                        background: "var(--spark-lime)",
+                        color: "var(--spark-on-accent)",
+                      }}
+                    >
+                      {sharingAlbum ? "Creating link…" : "Create & copy link"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
 
             {/* Filmstrip Thumbnails with ‹ / › Reorder & × Unpin */}
             <div className="flex items-center gap-2 overflow-x-auto pb-0.5 spark-scroll-fade">

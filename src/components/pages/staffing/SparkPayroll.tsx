@@ -440,10 +440,14 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
   const showAlert = useAlertStore((s) => s.showAlert);
   const { tenantMeta, tenantSlug } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
+  const refreshTimesheet = useCallback(() => setRefreshKey((k) => k + 1), []);
   const data = useLazyLoadQuery<PayrollTimesheetQueryType>(
     PayrollTimesheetQuery,
     { startDate, endDate, tenantId },
-    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
+    {
+      fetchPolicy: refreshKey === 0 ? "store-and-network" : "network-only",
+      fetchKey: refreshKey,
+    },
   );
   const sheet = data?.payrollTimesheet;
   const rows: Row[] = useMemo(() => (sheet?.rows ?? []) as Row[], [sheet?.rows]);
@@ -1251,12 +1255,27 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                       className="px-3 py-2.5 text-[11px]"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
-                      {[
-                        r.shiftsMissingRate > 0 ? `${r.shiftsMissingRate} no rate` : null,
-                        r.estimatedShifts > 0 ? `${r.estimatedShifts} unverified` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {r.shiftsMissingRate > 0 ? (
+                          <button
+                            type="button"
+                            data-testid="payroll-row-missing-rate-btn"
+                            onClick={() => setOpenUuid(r.ambassadorUuid)}
+                            title="Expand shifts to set missing hourly rate inline"
+                            className="inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold cursor-pointer transition hover:opacity-90"
+                            style={{
+                              border: "1px dashed var(--spark-orange)",
+                              color: "var(--spark-orange)",
+                              background: "rgba(239, 90, 42, 0.08)",
+                            }}
+                          >
+                            {r.shiftsMissingRate} no rate
+                          </button>
+                        ) : null}
+                        {r.estimatedShifts > 0 ? (
+                          <span>{r.estimatedShifts} unverified</span>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                   {openUuid === r.ambassadorUuid ? (
@@ -1268,7 +1287,8 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                           tenantId={tenantId}
                           ambassadorUuid={r.ambassadorUuid}
                           hoursShifts={flagsByBa.get(r.ambassadorUuid)}
-                          onChanged={() => setRefreshKey((k) => k + 1)}
+                          onChanged={refreshTimesheet}
+                          onRateSaved={refreshTimesheet}
                         />
                       </td>
                     </tr>

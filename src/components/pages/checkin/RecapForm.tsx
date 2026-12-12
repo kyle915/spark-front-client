@@ -238,6 +238,78 @@ import {
 } from "./payableMileage";
 
 
+export type ReBucketPhotoOutcome = {
+  changed: boolean;
+  photos: Photo[];
+  receiptReads: Record<string, ReceiptReadResult>;
+  movedOutOfReceipt: boolean;
+  movedIntoReceipt: boolean;
+  targetBucket: PhotoBucket | null;
+};
+
+/**
+ * Pure photo re-bucketing transition for multi-bucket check-in recaps.
+ * Reassigns a photo's `category` without re-uploading, drops stale bucket-scoped
+ * advisories, and clears stale receipt OCR / `multipleReceiptsCount` blockers
+ * whenever a photo moves out of an expense/receipt bucket.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function reBucketPhotoState(args: {
+  photos: readonly Photo[];
+  receiptReads: Readonly<Record<string, ReceiptReadResult>>;
+  buckets: readonly PhotoBucket[];
+  photoId: string;
+  targetBucketIdOrName: string;
+}): ReBucketPhotoOutcome {
+  const { photos, receiptReads, buckets, photoId, targetBucketIdOrName } = args;
+  const trimmed = targetBucketIdOrName.trim();
+  const targetBucket =
+    buckets.find((b) => b.id === trimmed) ??
+    buckets.find((b) => b.name.trim().toLowerCase() === trimmed.toLowerCase()) ??
+    null;
+  const current = photos.find((p) => p.id === photoId);
+  if (!targetBucket || !current || current.category === targetBucket.id) {
+    return {
+      changed: false,
+      photos: [...photos],
+      receiptReads: { ...receiptReads },
+      movedOutOfReceipt: false,
+      movedIntoReceipt: false,
+      targetBucket,
+    };
+  }
+  const sourceBucket = buckets.find((b) => b.id === current.category) ?? null;
+  const wasReceipt = isExpenseReceiptBucket(sourceBucket?.name);
+  const isTargetReceipt = isExpenseReceiptBucket(targetBucket.name);
+
+  const nextPhotos = photos.map((ph): Photo => {
+    if (ph.id !== photoId) return ph;
+    const updated: Photo = {
+      ...ph,
+      category: targetBucket.id,
+      check: undefined,
+    };
+    if (!isTargetReceipt) {
+      delete updated.multipleReceiptsCount;
+    }
+    return updated;
+  });
+
+  const nextReceiptReads: Record<string, ReceiptReadResult> = { ...receiptReads };
+  if (!isTargetReceipt && photoId in nextReceiptReads) {
+    delete nextReceiptReads[photoId];
+  }
+
+  return {
+    changed: true,
+    photos: nextPhotos,
+    receiptReads: nextReceiptReads,
+    movedOutOfReceipt: wasReceipt && !isTargetReceipt,
+    movedIntoReceipt: !wasReceipt && isTargetReceipt,
+    targetBucket,
+  };
+}
+
 export default function RecapForm({
   code,
   token,
@@ -1045,7 +1117,18 @@ export default function RecapForm({
           storeName,
           storeNumber,
         });
-        if (!photosRef.current.some((ph) => ph.id === id) || submittedRef.current) return;
+        const latestPhoto = photosRef.current.find((ph) => ph.id === id);
+        if (!latestPhoto || submittedRef.current) return;
+        const latestBucketName =
+          latestPhoto.category != null
+            ? (photoBuckets ?? []).find((b) => b.id === latestPhoto.category)?.name ?? null
+            : null;
+        const stillReceipt =
+          latestPhoto.category != null
+            ? isExpenseReceiptBucket(latestBucketName)
+            : (photoBuckets ?? []).length === 0 &&
+              templateFields.some((f) => isPhotoType(f.type) && isExpenseReceiptBucket(f.name));
+        if (!stillReceipt) return;
         receiptReadsRef.current = { ...receiptReadsRef.current, [id]: result };
         setReceiptReads((prev) => ({ ...prev, [id]: result }));
         const multiCount = multipleReceiptsCountOf(result);
@@ -1493,6 +1576,58 @@ export default function RecapForm({
     shaByPhotoId.current.delete(id);
     shaPending.current.delete(id);
     void deleteDraftPhotoFiles(code, token, [id]);
+  };
+
+  // Reassign an uploaded photo to another bucket in 1 tap (zero re-upload).
+  // Clears stale receipt blockers when moving out of a receipt bucket and kicks
+  // off background receipt OCR when moving into a receipt bucket.
+  const movePhoto = (photoId: string, targetBucketIdOrName: string) => {
+    const outcome = reBucketPhotoState({
+      photos: photosRef.current,
+      receiptReads: receiptReadsRef.current,
+      buckets,
+      photoId,
+      targetBucketIdOrName,
+    });
+    if (!outcome.changed) return;
+    photosRef.current = outcome.photos;
+    setPhotos(outcome.photos);
+    if (!isExpenseReceiptBucket(outcome.targetBucket?.name)) {
+      receiptReadsRef.current = outcome.receiptReads;
+      setReceiptReads(outcome.receiptReads);
+      receiptReadPending.current.delete(photoId);
+      setReceiptReadingIds((prev) => {
+        if (!prev.has(photoId)) return prev;
+        const next = new Set(prev);
+        next.delete(photoId);
+        return next;
+      });
+    }
+    if (photosRestored.current && !submittedRef.current) {
+      writeDraftPhotos(
+        code,
+        token,
+        outcome.photos.filter((p) => !p.unrecoverable).map(draftPhotoOf),
+      );
+    }
+    if (outcome.movedIntoReceipt && !isPhotosOnly) {
+      const moved = outcome.photos.find((ph) => ph.id === photoId);
+      if (
+        moved &&
+        moved.state === "done" &&
+        moved.file.type.startsWith("image/") &&
+        moved.file.size > 0 &&
+        !(photoId in receiptReadsRef.current) &&
+        !receiptReadPending.current.has(photoId)
+      ) {
+        runReceiptRead(
+          photoId,
+          moved.file,
+          shaPending.current.get(photoId) ?? Promise.resolve(),
+          moved.blobName,
+        );
+      }
+    }
   };
 
   // Registry mapping photo bucket / field category keys to their live camera
@@ -3177,6 +3312,8 @@ export default function RecapForm({
                   onAdd={uploadFiles}
                   onRemove={removePhoto}
                   onKeep={keepPhotoCheck}
+                  onMovePhoto={buckets.length >= 2 ? movePhoto : undefined}
+                  allBuckets={buckets.length >= 2 ? buckets : undefined}
                   accent={accent}
                   collapsible={buckets.length > 1}
                   blockedPhotoIds={isReceiptBucket ? blockedReceiptPhotoIds : undefined}

@@ -28,8 +28,25 @@ import { DeleteCustomRecapMutation } from "@/api/mutations/DeleteCustomRecapMuta
 import type { DeleteCustomRecapMutation as DeleteCustomRecapMutationType } from "@/api/mutations/__generated__/DeleteCustomRecapMutation.graphql";
 import { DeleteCustomRecapFileMutation } from "@/api/mutations/DeleteCustomRecapFileMutation";
 import type { DeleteCustomRecapFileMutation as DeleteCustomRecapFileMutationType } from "@/api/mutations/__generated__/DeleteCustomRecapFileMutation.graphql";
-import { SetCustomRecapFileCategoryMutation } from "@/api/mutations/SetCustomRecapFileCategoryMutation";
-import type { SetCustomRecapFileCategoryMutation as SetCustomRecapFileCategoryMutationType } from "@/api/mutations/__generated__/SetCustomRecapFileCategoryMutation.graphql";
+import { RecategorizeCustomRecapFileMutation } from "@/api/mutations/RecategorizeCustomRecapFileMutation";
+import type { RecategorizeCustomRecapFileMutation as RecategorizeCustomRecapFileMutationType } from "@/api/mutations/__generated__/RecategorizeCustomRecapFileMutation.graphql";
+import { PitchDeckMutationsTogglePinMutation } from "@/api/mutations/PitchDeckMutations";
+import type { PitchDeckMutationsTogglePinMutation as TogglePinType } from "@/api/mutations/__generated__/PitchDeckMutationsTogglePinMutation.graphql";
+import { CreatePhotoAlbumShareLinkMutation } from "@/api/mutations/DataPortabilityMutations";
+import type { DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation as CreateAlbumType } from "@api/mutations/__generated__/DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation.graphql";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
+import { LikeBurst } from "@/motion/LikeBurst";
+import { tenantLogoCandidates } from "@/layout/tenantLogo";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import { photoAlbumPublicUrl } from "@/utils/publicHosts";
+import {
+  copyOrDownloadBrandedCard,
+  downloadBrandedCard,
+  type PhotoCollageAspect,
+  type PhotoCollageCardKpi,
+  type PhotoCollageCardSpec,
+} from "@/shared/copyBrandedCard";
 import { GenerateCustomRecapPdfMutation } from "@/api/mutations/GenerateCustomRecapPdfMutation";
 import type { GenerateCustomRecapPdfMutation as GenerateCustomRecapPdfMutationType } from "@/api/mutations/__generated__/GenerateCustomRecapPdfMutation.graphql";
 import { RecapSourceBadge } from "./RecapSourceBadge";
@@ -117,11 +134,17 @@ import { formatInstantDate } from "@/utils/formatInstantDate";
 import { recapApprovalMeta } from "@/recap/recapApprovalMeta";
 import {
   Calendar,
+  Check,
+  CheckSquare,
   ChevronDown,
   Download,
+  FolderInput,
   Goal,
+  LayoutGrid,
+  Link2,
   MapPin,
   Package,
+  Pin,
   Share2,
   ShieldCheck,
   ShoppingCart,
@@ -270,6 +293,145 @@ const FileRecapCategoriesLoader: React.FC<{
   }, [options, onLoaded]);
   return null;
 };
+
+const RECAP_PINNED_IDS_QUERY = `
+  query CustomRecapPinnedPhotoIds {
+    photoWall(pinnedOnly: true, first: 200, offset: 0) {
+      photos {
+        id
+      }
+    }
+  }
+`;
+
+/**
+ * Normalize a CustomRecapFile Relay global ID (e.g. base64 "CustomRecapFile:42")
+ * or colon-prefixed ID to the numeric PK expected by `photoWall`,
+ * `togglePhotoWallPin`, and `createPhotoAlbumShareLink`.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function normalizePhotoWallFileId(
+  rawId: string | null | undefined,
+): string | null {
+  const trimmed = (rawId ?? "").trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) return trimmed;
+  if (trimmed.includes(":")) {
+    const tail = trimmed.slice(trimmed.lastIndexOf(":") + 1);
+    if (/^\d+$/.test(tail)) return tail;
+  }
+  try {
+    if (typeof atob === "function") {
+      const decoded = atob(trimmed);
+      const colonIdx = decoded.lastIndexOf(":");
+      if (colonIdx >= 0) {
+        const tail = decoded.slice(colonIdx + 1).trim();
+        if (/^\d+$/.test(tail)) return tail;
+      }
+    }
+  } catch {
+    /* non-base64 id — fall through */
+  }
+  return trimmed;
+}
+
+/**
+ * Collect ordered, deduplicated photo section/bucket names for staff in-place
+ * re-bucketing on custom recaps: template photo buckets + tenant categories +
+ * any existing categories already present on the recap's files.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildRecategorizeSectionOptions(args: {
+  templateLayout?: unknown;
+  categoryOptions: ReadonlyArray<FileRecapCategoryOption>;
+  existingFileCategoryNames?: ReadonlyArray<string | null | undefined>;
+}): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const push = (raw: unknown) => {
+    if (typeof raw !== "string") return;
+    const clean = raw.trim();
+    if (!clean || clean.toLowerCase() === "uncategorized") return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(clean);
+  };
+
+  let layoutObj: unknown = args.templateLayout;
+  if (typeof layoutObj === "string") {
+    try {
+      layoutObj = JSON.parse(layoutObj);
+    } catch {
+      layoutObj = null;
+    }
+  }
+  if (layoutObj && typeof layoutObj === "object" && !Array.isArray(layoutObj)) {
+    const rec = layoutObj as Record<string, unknown>;
+    const rawBuckets = rec.photoBuckets ?? rec.photo_buckets;
+    if (Array.isArray(rawBuckets)) {
+      for (const entry of rawBuckets) {
+        if (typeof entry === "string") {
+          push(entry);
+        } else if (entry && typeof entry === "object") {
+          const item = entry as Record<string, unknown>;
+          push(item.name ?? item.label);
+        }
+      }
+    }
+  }
+
+  for (const opt of args.categoryOptions) {
+    push(opt.name);
+  }
+  for (const existing of args.existingFileCategoryNames ?? []) {
+    push(existing);
+  }
+  return out;
+}
+
+/**
+ * Build honest KPI pills for a custom recap's 2×2 highlight collage PNG
+ * (Retail + On-Premise show conversion; Event / Event Activation omits conversion).
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildCustomRecapCollageKpis(args: {
+  sampled: number | null | undefined;
+  sold: number | null | undefined;
+  peopleEngaged?: number | null | undefined;
+  recapType?: string | null | undefined;
+  templateName?: string | null | undefined;
+}): PhotoCollageCardKpi[] {
+  const kpis: PhotoCollageCardKpi[] = [];
+  const sampled =
+    typeof args.sampled === "number" && Number.isFinite(args.sampled)
+      ? args.sampled
+      : null;
+  const sold =
+    typeof args.sold === "number" && Number.isFinite(args.sold)
+      ? args.sold
+      : null;
+  const engaged =
+    typeof args.peopleEngaged === "number" && Number.isFinite(args.peopleEngaged)
+      ? args.peopleEngaged
+      : null;
+  if (sampled != null) {
+    kpis.push({ label: "Sampled", value: sampled.toLocaleString() });
+  }
+  if (sold != null) {
+    kpis.push({ label: "Sold", value: sold.toLocaleString() });
+  }
+  const bucket = recapTypeForRow(args.recapType ?? null, args.templateName ?? null);
+  if (sampled != null && sampled > 0 && sold != null && bucket !== "event") {
+    kpis.push({
+      label: "Conversion",
+      value: `${((sold / sampled) * 100).toFixed(1)}%`,
+    });
+  } else if (kpis.length < 3 && engaged != null && engaged !== sampled) {
+    kpis.push({ label: "Engaged", value: engaged.toLocaleString() });
+  }
+  return kpis;
+}
 
 // Custom-field type → control kind. Field-type names are lowercase by
 // convention (text / number / image / longtext / select / multiselect);
@@ -1001,7 +1163,11 @@ const RecapCustomViewInner = ({
     useState(false);
   // The recap's own tenant scopes the BA roster picker and product catalog
   // so an admin switched to another brand still edits this brand's SKUs.
-  const dashboardTenantId = useAuthStore((s) => s.tenantId);
+  const {
+    tenantId: dashboardTenantId,
+    tenantMeta: authTenantMeta,
+    tenantSlug: authTenantSlug,
+  } = useAuthStore();
   const tenantId =
     fileCategoryTenantId !== "0" ? fileCategoryTenantId : dashboardTenantId;
   const [commitUpdateCustomRecap, isSavingValues] =
@@ -1033,10 +1199,41 @@ const RecapCustomViewInner = ({
     useMutation<DeleteCustomRecapFileMutationType>(
       DeleteCustomRecapFileMutation,
     );
-  const [commitSetFileCategory, isSettingCategory] =
-    useMutation<SetCustomRecapFileCategoryMutationType>(
-      SetCustomRecapFileCategoryMutation,
+  const [commitRecategorizeFile, isRecategorizingFile] =
+    useMutation<RecategorizeCustomRecapFileMutationType>(
+      RecategorizeCustomRecapFileMutation,
     );
+  const [commitPin] = useMutation<TogglePinType>(
+    PitchDeckMutationsTogglePinMutation,
+  );
+  const [commitAlbumShare, sharingAlbum] = useMutation<CreateAlbumType>(
+    CreatePhotoAlbumShareLinkMutation,
+  );
+  const [moveMenuFileId, setMoveMenuFileId] = useState<string | null>(null);
+  const [movingFileId, setMovingFileId] = useState<string | null>(null);
+  const moveMenuRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    Boolean(moveMenuFileId),
+    () => setMoveMenuFileId(null),
+    moveMenuRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
+  const [pinnedFileIds, setPinnedFileIds] = useState<Set<string>>(() => new Set());
+  const [pinningFileIds, setPinningFileIds] = useState<Set<string>>(() => new Set());
+  const [photoSelectMode, setPhotoSelectMode] = useState(false);
+  const [selectedPhotoKeys, setSelectedPhotoKeys] = useState<string[]>([]);
+  const [collageAspect, setCollageAspect] = useState<PhotoCollageAspect>("landscape");
+  const [renderingCollage, setRenderingCollage] = useState(false);
+  const [albumComposerOpen, setAlbumComposerOpen] = useState(false);
+  const [albumTitle, setAlbumTitle] = useState("");
+  const [albumNote, setAlbumNote] = useState("");
+  const albumComposerRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    albumComposerOpen,
+    () => setAlbumComposerOpen(false),
+    albumComposerRef,
+    { priority: LAYER_PRIORITY.POPOVER },
+  );
 
   const enterEditMode = useCallback(() => {
     const seed: Record<string, string> = {};
@@ -1742,29 +1939,144 @@ const RecapCustomViewInner = ({
     });
   }, [pendingDeleteFile, commitDeleteFile, showAlert, onRefresh]);
 
-  // Move a file into a different section (FileRecapCategory) so receipts
-  // don't clump in with the sampling photos. Send the category NAME (not
-  // "1"/"2") so a real PK never wins. "" → null = Uncategorized.
-  const handleSetFileCategory = useCallback(
-    (fileId: string, sentinel: string) => {
-      commitSetFileCategory({
+  // Staff in-place re-bucketing: move a photo into another recap section
+  // without deleting or re-uploading the GCS blob.
+  const handleRecategorizeFile = useCallback(
+    (fileId: string, targetName: string) => {
+      const cleanedTarget = targetName.trim();
+      if (!cleanedTarget || movingFileId === fileId) return;
+      setMovingFileId(fileId);
+      commitRecategorizeFile({
         variables: {
-          input: { id: fileId, fileRecapCategoryId: sentinel || null },
+          input: { id: fileId, categoryName: cleanedTarget },
         },
         onCompleted: (res) => {
-          const payload = res.setCustomRecapFileCategory;
+          setMovingFileId(null);
+          const payload = res.recategorizeCustomRecapFile;
           if (payload?.success) {
-            showAlert("File moved.", "success");
+            setMoveMenuFileId(null);
+            showAlert(`Moved photo to ${cleanedTarget}`, "success");
             onRefresh();
           } else {
-            showAlert(payload?.message ?? "Couldn't move file.", "error");
+            showAlert(payload?.message ?? "Couldn't move photo.", "error");
           }
         },
-        onError: (err) =>
-          showAlert(`Couldn't move file: ${err.message}`, "error"),
+        onError: (err) => {
+          setMovingFileId(null);
+          showAlert(`Couldn't move photo: ${err.message}`, "error");
+        },
       });
     },
-    [commitSetFileCategory, onRefresh, showAlert],
+    [commitRecategorizeFile, movingFileId, onRefresh, showAlert],
+  );
+
+  useEffect(() => {
+    if (!recap?.id) {
+      setPinnedFileIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    executeAuthenticatedGraphQL<{
+      photoWall?: { photos?: ReadonlyArray<{ id: string }> } | null;
+    }>(RECAP_PINNED_IDS_QUERY, {}, { operationKind: "query" })
+      .then((res) => {
+        if (cancelled) return;
+        const ids = (res.data?.photoWall?.photos ?? [])
+          .map((p) => normalizePhotoWallFileId(p.id))
+          .filter((id): id is string => Boolean(id));
+        setPinnedFileIds(new Set(ids));
+      })
+      .catch(() => {
+        /* non-blocking: optimistic pin toggle still works */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [recap?.id]);
+
+  const handleTogglePinFile = useCallback(
+    (photoWallId: string) => {
+      if (pinningFileIds.has(photoWallId)) return;
+      const nextPinned = !pinnedFileIds.has(photoWallId);
+      setPinnedFileIds((prev) => {
+        const next = new Set(prev);
+        if (nextPinned) next.add(photoWallId);
+        else next.delete(photoWallId);
+        return next;
+      });
+      setPinningFileIds((prev) => {
+        const next = new Set(prev);
+        next.add(photoWallId);
+        return next;
+      });
+      commitPin({
+        variables: { photoId: photoWallId, pinned: nextPinned },
+        onCompleted: (res) => {
+          setPinningFileIds((prev) => {
+            const next = new Set(prev);
+            next.delete(photoWallId);
+            return next;
+          });
+          const out = res.togglePhotoWallPin;
+          if (!out?.ok) {
+            setPinnedFileIds((prev) => {
+              const next = new Set(prev);
+              if (nextPinned) next.delete(photoWallId);
+              else next.add(photoWallId);
+              return next;
+            });
+            showAlert(
+              out?.error || "Could not update Buyer Deck pin for this photo.",
+              "warning",
+            );
+            return;
+          }
+          setPinnedFileIds((prev) => {
+            const next = new Set(prev);
+            if (out.isPinned) next.add(photoWallId);
+            else next.delete(photoWallId);
+            return next;
+          });
+          showAlert(
+            out.isPinned
+              ? "Pinned for Buyer Pitch Decks."
+              : "Removed from pitch-deck pins.",
+            "success",
+          );
+        },
+        onError: () => {
+          setPinningFileIds((prev) => {
+            const next = new Set(prev);
+            next.delete(photoWallId);
+            return next;
+          });
+          setPinnedFileIds((prev) => {
+            const next = new Set(prev);
+            if (nextPinned) next.delete(photoWallId);
+            else next.add(photoWallId);
+            return next;
+          });
+          showAlert("Could not update deck pin.", "error");
+        },
+      });
+    },
+    [commitPin, pinnedFileIds, pinningFileIds, showAlert],
+  );
+
+  const toggleSelectedPhotoKey = useCallback((key: string) => {
+    setSelectedPhotoKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
+  }, []);
+
+  const recategorizeSectionOptions = useMemo(
+    () =>
+      buildRecategorizeSectionOptions({
+        templateLayout: recap?.customRecapTemplate?.layout,
+        categoryOptions: fileCategoryOptions,
+        existingFileCategoryNames: recapFiles.map((f) => f.fileRecapCategory?.name),
+      }),
+    [recap?.customRecapTemplate?.layout, fileCategoryOptions, recapFiles],
   );
 
   // Delete this custom recap (admin-only on the backend; tenant-scoped).
@@ -3731,308 +4043,1095 @@ const RecapCustomViewInner = ({
                 </button>
               </div>
             )}
-            <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
-              <div className="flex items-center gap-3">
-                <div
-                  className="p-2 rounded-lg"
-                  style={{ background: "rgba(var(--spark-accent-rgb),0.10)" }}
-                >
-                  <ImageIcon className="h-6 w-6" style={lime} />
-                </div>
-                <div>
-                  <h2 className="display text-xl font-bold">
-                    Photos
-                  </h2>
-                  <p className="text-xs mt-0.5" style={muted}>
-                    {recapFiles?.filter(
-                      (f) => f?.fileRecapCategory?.name != null,
-                    ).length ?? 0}{" "}
-                    file(s) across {categories.length} categor
-                    {categories.length === 1 ? "y" : "ies"}
-                  </p>
-                </div>
-              </div>
-              {recap.uuid && !isClient && (
-                <div className="flex items-center gap-2">
-                  {/* Pick the section a new upload lands in, so receipts go
-                      straight into the right tenant section. */}
-                  <select
-                    value={uploadCategory}
-                    onChange={(e) => setUploadCategory(e.target.value)}
-                    title="Section for new uploads"
-                    className="spark-input text-sm rounded-full"
-                  >
-                    {fileCategoryOptions.map((opt) => (
-                      <option key={opt.id} value={opt.name}>
-                        {opt.name}
-                      </option>
-                    ))}
-                    <option value="">Uncategorized</option>
-                  </select>
-                  <Suspense fallback={null}>
-                    <RecapUploader
-                      recapUuid={recap.uuid}
-                      category={
-                        isReceiptLikeCategory(uploadCategory)
-                          ? "receipt"
-                          : "photo"
-                      }
-                      onUploaded={handlePhotoUploaded}
-                    />
-                  </Suspense>
-                </div>
-              )}
-            </div>
+            {(() => {
+              const recapPhotoItems = flatImages.map((f, idx) => {
+                const fileId = f.id ? String(f.id) : null;
+                const photoWallId = normalizePhotoWallFileId(fileId);
+                return {
+                  key: fileId ?? `img-${idx}`,
+                  fileId,
+                  photoWallId,
+                  url: displaySrc(f),
+                  fallbackUrl: rawSrc(f),
+                  category: f.fileRecapCategory?.name ?? null,
+                  label: f.fileRecapCategory?.name || f.name || "Field photo",
+                };
+              });
+              const photoItemByKey = new Map(
+                recapPhotoItems.map((item) => [item.key, item]),
+              );
+              const selectedRecapPhotos = selectedPhotoKeys
+                .map((k) => photoItemByKey.get(k))
+                .filter((item): item is NonNullable<typeof item> => Boolean(item));
+              const selectedPhotoKeySet = new Set(
+                selectedRecapPhotos.map((p) => p.key),
+              );
+              const selectedAlbumFileIds = selectedRecapPhotos
+                .map((p) => p.photoWallId)
+                .filter((id): id is string => Boolean(id));
+              const recapBrandName =
+                tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
+                "Brand Partner";
+              const recapCollageTitle =
+                recap.name ||
+                recap.eventRetailer ||
+                recap.retailer?.name ||
+                recap.eventVenue ||
+                "Field Activation";
+              const formattedDate = formatDate(
+                recap.event?.date ?? recap.eventDate ?? null,
+              );
+              const recapCollageSubtitle =
+                [
+                  place || null,
+                  formattedDate && formattedDate !== "—" && formattedDate !== "-"
+                    ? formattedDate
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || undefined;
+              const recapCollageKpis = buildCustomRecapCollageKpis({
+                sampled: recap.consumersSampled ?? recap.totalEngagements,
+                sold: recap.soldUnits,
+                peopleEngaged: recap.peopleEngaged,
+                recapType: recap.recapType,
+                templateName: recap.customRecapTemplate?.name ?? null,
+              });
+              const resolvedTenantId = String(
+                recap.event?.tenant?.id ??
+                  recap.customRecapTemplate?.tenant?.id ??
+                  tenantId ??
+                  "",
+              );
+              const defaultRecapAlbumTitle = recapBrandName
+                ? `${recapBrandName} · Curated Photo Album`
+                : "Curated Field Photo Album";
+              const canCollageSelected =
+                selectedRecapPhotos.length >= 2 && selectedRecapPhotos.length <= 4;
 
-            {categories.length > 0 ? (
-              <div className="flex flex-col gap-4">
-                {categories.map((category) => {
-                  const files = category.files;
-                  const imageCount = files.filter(isImageFile).length;
-                  const videoCount = files.filter(isVideoFile).length;
-                  const pdfCount = files.filter(isPdfFile).length;
+              const exportRecapCollage = (
+                photosForCollage: ReadonlyArray<(typeof recapPhotoItems)[number]>,
+                mode: "copy" | "download",
+                aspectOverride?: PhotoCollageAspect,
+              ) => {
+                if (renderingCollage || photosForCollage.length < 2) return;
+                const spec: PhotoCollageCardSpec = {
+                  kind: "photo-collage",
+                  brandName: recapBrandName,
+                  brandLogoUrl: authTenantMeta?.logo ?? null,
+                  brandLogoCandidates: tenantLogoCandidates({
+                    requestUrlName: authTenantMeta?.requestUrlName,
+                    tenantSlug: authTenantSlug,
+                    image: authTenantMeta?.logo,
+                  }),
+                  title: recapCollageTitle,
+                  subtitle: recapCollageSubtitle,
+                  photos: photosForCollage.slice(0, 4).map((item) => ({
+                    url: item.url,
+                    fallbackUrl: item.fallbackUrl,
+                    caption: item.category || null,
+                  })),
+                  kpis: recapCollageKpis.length > 0 ? recapCollageKpis : undefined,
+                  aspect: aspectOverride ?? collageAspect,
+                };
+                setRenderingCollage(true);
+                const task =
+                  mode === "download"
+                    ? downloadBrandedCard(spec)
+                    : copyOrDownloadBrandedCard(spec);
+                void task
+                  .then((res) => {
+                    showAlert(
+                      res.outcome === "copied"
+                        ? "2×2 highlight collage copied to clipboard."
+                        : "Downloaded 2×2 highlight collage PNG.",
+                      "success",
+                    );
+                  })
+                  .catch(() => {
+                    showAlert("Could not generate highlight collage PNG.", "error");
+                  })
+                  .finally(() => {
+                    setRenderingCollage(false);
+                  });
+              };
 
-                  return (
-                    <details
-                      key={category.name}
-                      className="group rounded-2xl overflow-hidden"
-                      style={inset}
-                      open
+              const openRecapAlbumComposer = () => {
+                if (selectedAlbumFileIds.length === 0 || !resolvedTenantId) return;
+                setAlbumTitle(defaultRecapAlbumTitle);
+                setAlbumComposerOpen(true);
+              };
+
+              const submitRecapAlbumShare = () => {
+                if (
+                  sharingAlbum ||
+                  selectedAlbumFileIds.length === 0 ||
+                  !resolvedTenantId
+                ) {
+                  return;
+                }
+                const cleanedTitle = (
+                  albumTitle.trim() || defaultRecapAlbumTitle
+                ).slice(0, 140);
+                const cleanedNote = albumNote.trim().slice(0, 500);
+                commitAlbumShare({
+                  variables: {
+                    tenantId: resolvedTenantId,
+                    title: cleanedTitle,
+                    photoIds: selectedAlbumFileIds,
+                    note: cleanedNote,
+                  },
+                  onCompleted: (res) => {
+                    const out = res.createPhotoAlbumShareLink;
+                    if (!out?.ok || !out.token) {
+                      showAlert(
+                        out?.message || "Could not create photo album share link.",
+                        "error",
+                      );
+                      return;
+                    }
+                    setAlbumComposerOpen(false);
+                    setAlbumNote("");
+                    const url = photoAlbumPublicUrl(out.token);
+                    void navigator.clipboard
+                      ?.writeText(url)
+                      .then(() => {
+                        showAlert(
+                          `Curated photo album link copied (${out.photoCount} photo${out.photoCount === 1 ? "" : "s"}).`,
+                          "success",
+                        );
+                      })
+                      .catch(() => {
+                        showAlert(`Curated photo album ready: ${url}`, "success");
+                      });
+                  },
+                  onError: () =>
+                    showAlert("Could not create photo album share link.", "error"),
+                });
+              };
+
+              return (
+                <>
+                  <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="p-2 rounded-lg"
+                        style={{ background: "rgba(var(--spark-accent-rgb),0.10)" }}
+                      >
+                        <ImageIcon className="h-6 w-6" style={lime} />
+                      </div>
+                      <div>
+                        <h2 className="display text-xl font-bold">
+                          Photos
+                        </h2>
+                        <p className="text-xs mt-0.5 tab-num" style={muted}>
+                          {recapFiles?.filter(
+                            (f) => f?.fileRecapCategory?.name != null,
+                          ).length ?? 0}{" "}
+                          file(s) across {categories.length} categor
+                          {categories.length === 1 ? "y" : "ies"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap" data-no-print="">
+                      {recapPhotoItems.length >= 2 ? (
+                        <button
+                          type="button"
+                          data-testid="recap-copy-highlight-collage-btn"
+                          disabled={renderingCollage}
+                          onClick={() =>
+                            exportRecapCollage(
+                              recapPhotoItems.slice(0, 4),
+                              "copy",
+                              "landscape",
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 disabled:opacity-50 cursor-pointer"
+                          style={{
+                            background: "var(--recap-surface, #ffffff)",
+                            color: "var(--recap-text, #14160f)",
+                            border: "1px solid var(--recap-border, #e2e4d8)",
+                          }}
+                          title="Copy a 2×2 co-branded highlight collage PNG using the first 4 recap photos and KPIs"
+                        >
+                          <LayoutGrid size={13.5} strokeWidth={1.9} aria-hidden />
+                          <span>
+                            {renderingCollage ? "Rendering…" : "Copy 2×2 Highlight Card"}
+                          </span>
+                        </button>
+                      ) : null}
+                      {recapPhotoItems.length >= 1 ? (
+                        <button
+                          type="button"
+                          data-testid="recap-select-photos-toggle"
+                          aria-pressed={photoSelectMode}
+                          onClick={() => {
+                            setPhotoSelectMode((prev) => {
+                              if (prev) {
+                                setSelectedPhotoKeys([]);
+                                setAlbumComposerOpen(false);
+                              }
+                              return !prev;
+                            });
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                          style={
+                            photoSelectMode
+                              ? {
+                                  background: "var(--recap-text, #14160f)",
+                                  color: "#f6f6f2",
+                                  border: "1px solid var(--recap-text, #14160f)",
+                                }
+                              : {
+                                  background: "var(--recap-surface, #ffffff)",
+                                  color: "var(--recap-text, #14160f)",
+                                  border: "1px solid var(--recap-border, #e2e4d8)",
+                                }
+                          }
+                        >
+                          <CheckSquare size={13.5} strokeWidth={1.9} aria-hidden />
+                          <span>
+                            {photoSelectMode ? "Done selecting" : "Select photos"}
+                          </span>
+                        </button>
+                      ) : null}
+                      {recap.uuid && !isClient && (
+                        <>
+                          {/* Pick the section a new upload lands in, so receipts go
+                              straight into the right tenant section. */}
+                          <select
+                            value={uploadCategory}
+                            onChange={(e) => setUploadCategory(e.target.value)}
+                            title="Section for new uploads"
+                            className="spark-input text-sm rounded-full"
+                          >
+                            {fileCategoryOptions.map((opt) => (
+                              <option key={opt.id} value={opt.name}>
+                                {opt.name}
+                              </option>
+                            ))}
+                            <option value="">Uncategorized</option>
+                          </select>
+                          <Suspense fallback={null}>
+                            <RecapUploader
+                              recapUuid={recap.uuid}
+                              category={
+                                isReceiptLikeCategory(uploadCategory)
+                                  ? "receipt"
+                                  : "photo"
+                              }
+                              onUploaded={handlePhotoUploaded}
+                            />
+                          </Suspense>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {photoSelectMode || selectedRecapPhotos.length > 0 ? (
+                    <div
+                      data-testid="recap-photo-curation-bar"
+                      data-no-print=""
+                      className="mb-4 rounded-xl p-3 space-y-2.5 text-xs"
+                      style={{
+                        background: "#f7f6f0",
+                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        color: "var(--recap-text, #14160f)",
+                      }}
                     >
-                      <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-4 select-none">
-                        <div
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                          style={{
-                            background: "rgba(var(--spark-accent-rgb),0.10)",
-                            color: "var(--spark-lime)",
-                          }}
-                        >
-                          <FolderOpen className="h-5 w-5" />
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="font-bold">
-                            {category.name}
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className="mono text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                            style={{
+                              background: "#ffffff",
+                              border: "1px solid var(--recap-border, #e2e4d8)",
+                              color: "var(--recap-text, #14160f)",
+                            }}
+                          >
+                            {selectedRecapPhotos.length} selected
                           </span>
-                          <span className="text-[11px] font-medium" style={muted}>
-                            {` · ${imageCount} image${imageCount !== 1 ? "s" : ""}`}
-                            {videoCount > 0
-                              ? ` · ${videoCount} video${videoCount !== 1 ? "s" : ""}`
-                              : ""}
-                            {pdfCount > 0
-                              ? ` · ${pdfCount} PDF${pdfCount !== 1 ? "s" : ""}`
-                              : ""}
-                          </span>
+                          {recapPhotoItems.length >= 2 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedPhotoKeys(
+                                  recapPhotoItems.slice(0, 4).map((p) => p.key),
+                                )
+                              }
+                              className="underline text-[11px] font-medium cursor-pointer bg-transparent border-0"
+                              style={{ color: "var(--recap-muted, #5c6154)" }}
+                            >
+                              Select first {Math.min(4, recapPhotoItems.length)}
+                            </button>
+                          ) : null}
+                          {selectedRecapPhotos.length > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedPhotoKeys([]);
+                                setAlbumComposerOpen(false);
+                              }}
+                              className="underline text-[11px] font-medium cursor-pointer bg-transparent border-0"
+                              style={{ color: "var(--recap-muted, #5c6154)" }}
+                            >
+                              Clear
+                            </button>
+                          ) : null}
                         </div>
-                        {/* Chevron indicator */}
-                        <svg
-                          className="ml-auto h-5 w-5 shrink-0 transition-transform duration-300 group-open:rotate-180"
-                          style={faint}
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          strokeWidth={2}
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M19 9l-7 7-7-7"
-                          />
-                        </svg>
-                      </summary>
 
-                      <div className="p-4" style={{ borderTop: "1px solid var(--spark-border)" }}>
-                        <div
-                          className="grid gap-3"
-                          style={{
-                            gridTemplateColumns: isClient
-                              ? "repeat(auto-fill, minmax(220px, 1fr))"
-                              : "repeat(auto-fill, minmax(160px, 1fr))",
-                            maxHeight: files.length > 20 ? "520px" : undefined,
-                            overflowY: files.length > 20 ? "auto" : undefined,
-                          }}
-                        >
-                          {files.map((file, fileIdx) => {
-                            const isImage = isImageFile(file);
-                            const isVideo = isVideoFile(file);
-                            const isPdf = isPdfFile(file);
-                            const playable = isVideo ? videoSrc(file) : "";
-
-                            return (
-                              <div
-                                key={file.id}
-                                className="group flex flex-col gap-1.5 rounded-xl p-2 cursor-pointer"
-                                style={inset}
-                                onClick={() => {
-                                  if (isVideo) {
-                                    openVideo(file);
-                                    return;
-                                  }
-                                  if (isImage) {
-                                    const idx = flatImages.findIndex(
-                                      (img) => img.id === file.id,
-                                    );
-                                    if (idx >= 0) setPreviewIndex(idx);
-                                  } else {
-                                    window.open(
-                                      recapFileUrl(file.url || "") || "#",
-                                      "_blank",
-                                      "noopener,noreferrer",
-                                    );
-                                  }
-                                }}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <div
+                            className="inline-flex items-center gap-1 rounded-lg p-0.5"
+                            style={{
+                              background: "#ffffff",
+                              border: "1px solid var(--recap-border, #e2e4d8)",
+                            }}
+                          >
+                            <button
+                              type="button"
+                              data-testid="recap-selected-collage-btn"
+                              disabled={renderingCollage || !canCollageSelected}
+                              onClick={() =>
+                                exportRecapCollage(selectedRecapPhotos, "copy")
+                              }
+                              title={
+                                canCollageSelected
+                                  ? "Copy 2×2 collage PNG for selected photos"
+                                  : "Select 2–4 photos to generate a 2×2 collage PNG"
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md font-semibold cursor-pointer disabled:opacity-45"
+                              style={{ color: "var(--recap-text, #14160f)" }}
+                            >
+                              <LayoutGrid size={13} strokeWidth={1.9} aria-hidden />
+                              <span>
+                                {renderingCollage ? "Rendering…" : "2×2 Collage PNG"}
+                              </span>
+                            </button>
+                            <div
+                              role="group"
+                              aria-label="Collage aspect ratio"
+                              data-testid="recap-collage-aspect-toggle"
+                              className="inline-flex items-center rounded-md p-0.5"
+                              style={{ background: "#f2f1ea" }}
+                            >
+                              <button
+                                type="button"
+                                aria-pressed={collageAspect === "landscape"}
+                                onClick={() => setCollageAspect("landscape")}
+                                className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                                style={
+                                  collageAspect === "landscape"
+                                    ? {
+                                        background: "var(--recap-text, #14160f)",
+                                        color: "#f6f6f2",
+                                      }
+                                    : { color: "var(--recap-muted, #5c6154)" }
+                                }
                               >
-                                <div
-                                  className="relative aspect-square w-full overflow-hidden rounded-lg"
-                                  style={{ background: "rgba(20, 22, 15, 0.04)" }}
-                                >
-                                  {/* Per-file delete (admin). Hard-removes
-                                      this file from the recap's Evidences
-                                      gallery — for pulling a misfiled image
-                                      (e.g. a receipt that landed under the
-                                      wrong category). stopPropagation so the
-                                      click doesn't also open the preview /
-                                      a new tab. */}
-                                  {!isClient && (
-                                  <button
-                                    type="button"
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      handleDeleteFile(file.id, file.name);
-                                    }}
-                                    disabled={
-                                      isDeletingFile &&
-                                      deletingFileId === file.id
-                                    }
-                                    title="Remove this file from the recap"
-                                    aria-label="Remove this file from the recap"
-                                    className="absolute right-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full opacity-0 shadow transition focus:opacity-100 group-hover:opacity-100 disabled:opacity-60"
-                                    style={{
-                                      background: "rgba(var(--spark-bg-rgb),0.85)",
-                                      color: "var(--spark-orange)",
-                                      border: "1px solid rgba(239,90,42,0.5)",
-                                    }}
-                                  >
-                                    {isDeletingFile &&
-                                    deletingFileId === file.id ? (
-                                      <span className="text-[10px]">…</span>
-                                    ) : (
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    )}
-                                  </button>
-                                  )}
-                                  {isVideo ? (
-                                    <RecapVideoThumb src={playable} />
-                                  ) : isImage ? (
-                                    <RecapPhotoImg
-                                      displayUrl={displaySrc(file)}
-                                      rawUrl={rawSrc(file)}
-                                      width={400}
-                                      eager={fileIdx < 12}
-                                      alt={file.name || "Evidence"}
-                                      className="h-full w-full"
-                                      imgClassName="transition-transform duration-300 group-hover:scale-105"
-                                    />
-                                  ) : (
-                                    <div
-                                      className="flex h-full w-full flex-col items-center justify-center gap-1"
-                                      style={faint}
-                                    >
-                                      {isPdf ? (
-                                        <FileText className="h-8 w-8" />
-                                      ) : (
-                                        <FolderOpen className="h-8 w-8" />
-                                      )}
-                                      <span className="text-[10px] font-black uppercase tracking-wider">
-                                        {(
-                                          file.fileType?.name || "FILE"
-                                        ).toUpperCase()}
-                                      </span>
-                                    </div>
-                                  )}
-                                  {/* Hover overlay badge */}
-                                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30 rounded-lg">
-                                    <span
-                                      className="rounded-lg px-2 py-1 text-[10px] font-black uppercase tracking-wider shadow"
-                                      style={{
-                                        background: "var(--spark-lime)",
-                                        color: "var(--spark-on-accent)",
-                                      }}
-                                    >
-                                      {isVideo ? "Play" : isImage ? "View" : "Open"}
-                                    </span>
-                                  </div>
-                                </div>
-                                <div className="flex flex-col gap-0.5 px-0.5">
-                                  <span
-                                    className="truncate text-xs font-semibold leading-tight"
-                                    title={file.name || ""}
-                                  >
-                                    {file.name || "Unnamed File"}
-                                  </span>
-                                  <span
-                                    className={`chip ${
-                                      recap.approved ? "chip-lime" : "chip-orange"
-                                    }`}
-                                  >
-                                    {statusLabel}
-                                  </span>
-                                  {/* Move this file to a section so receipts
-                                      don't clump in with sampling photos.
-                                      Sentinels resolve server-side to this
-                                      tenant's own categories; stopPropagation
-                                      keeps the click off the preview opener. */}
-                                  {!isClient && (
-                                  <select
-                                    value=""
-                                    onClick={(e) => e.stopPropagation()}
-                                    onChange={(e) => {
-                                      e.stopPropagation();
-                                      const v = e.target.value;
-                                      if (!v) return;
-                                      handleSetFileCategory(
-                                        file.id,
-                                        v === "__none__" ? "" : v,
-                                      );
-                                    }}
-                                    disabled={isSettingCategory}
-                                    title="Move this file to a section"
-                                    className="spark-input mt-0.5 w-full px-1 py-0.5 text-[10px]"
-                                  >
-                                    <option value="">Move to…</option>
-                                    {fileCategoryOptions.map((opt) => (
-                                      <option key={opt.id} value={opt.name}>
-                                        {opt.name}
-                                      </option>
-                                    ))}
-                                    <option value="__none__">
-                                      Uncategorized
-                                    </option>
-                                  </select>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
+                                4:3
+                              </button>
+                              <button
+                                type="button"
+                                aria-pressed={collageAspect === "square"}
+                                onClick={() => setCollageAspect("square")}
+                                className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                                style={
+                                  collageAspect === "square"
+                                    ? {
+                                        background: "var(--recap-text, #14160f)",
+                                        color: "#f6f6f2",
+                                      }
+                                    : { color: "var(--recap-muted, #5c6154)" }
+                                }
+                              >
+                                1:1
+                              </button>
+                            </div>
+                            {canCollageSelected ? (
+                              <button
+                                type="button"
+                                disabled={renderingCollage}
+                                onClick={() =>
+                                  exportRecapCollage(selectedRecapPhotos, "download")
+                                }
+                                title="Download 2×2 collage PNG"
+                                aria-label="Download 2×2 collage PNG"
+                                className="p-1 rounded-md inline-flex items-center justify-center cursor-pointer disabled:opacity-45"
+                                style={{ color: "var(--recap-muted, #5c6154)" }}
+                              >
+                                <Download size={13} strokeWidth={1.9} aria-hidden />
+                              </button>
+                            ) : null}
+                          </div>
+
+                          <button
+                            type="button"
+                            data-testid="recap-share-album-btn"
+                            disabled={
+                              sharingAlbum ||
+                              selectedAlbumFileIds.length === 0 ||
+                              !resolvedTenantId
+                            }
+                            aria-expanded={albumComposerOpen}
+                            onClick={() =>
+                              albumComposerOpen
+                                ? setAlbumComposerOpen(false)
+                                : openRecapAlbumComposer()
+                            }
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer disabled:opacity-45 transition hover:opacity-85"
+                            style={{
+                              background: "var(--recap-text, #14160f)",
+                              color: "#f6f6f2",
+                              border: "1px solid var(--recap-text, #14160f)",
+                            }}
+                          >
+                            <Link2 size={13} strokeWidth={1.9} aria-hidden />
+                            <span>{sharingAlbum ? "Sharing…" : "Share album"}</span>
+                          </button>
                         </div>
                       </div>
-                    </details>
-                  );
-                })}
-              </div>
-            ) : (
-              <div
-                className="flex flex-col items-center justify-center p-16 rounded-2xl"
-                style={{
-                  border: "1px dashed var(--spark-border)",
-                  background: "rgba(20, 22, 15, 0.02)",
-                }}
-              >
-                <ImageIcon className="h-14 w-14 mb-3" style={faint} />
-                <p className="font-semibold" style={muted}>
-                  No files or evidences attached.
-                </p>
-              </div>
-            )}
+
+                      {albumComposerOpen ? (
+                        <div
+                          ref={albumComposerRef}
+                          data-testid="share-album-composer"
+                          role="dialog"
+                          aria-label="Share curated photo album"
+                          className="rounded-xl p-3.5 space-y-2.5"
+                          style={{
+                            background: "#ffffff",
+                            border: "1px solid var(--recap-border, #e2e4d8)",
+                            color: "var(--recap-text, #14160f)",
+                          }}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Link2 size={13.5} strokeWidth={2} aria-hidden />
+                              <span className="font-semibold">
+                                Share Curated Album
+                              </span>
+                              <span
+                                className="mono text-[10.5px] px-1.5 py-0.5 rounded-full tab-num"
+                                style={{
+                                  background: "#f2f1ea",
+                                  color: "var(--recap-muted, #5c6154)",
+                                }}
+                              >
+                                {selectedAlbumFileIds.length}{" "}
+                                {selectedAlbumFileIds.length === 1
+                                  ? "photo"
+                                  : "photos"}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label="Close album composer"
+                              onClick={() => setAlbumComposerOpen(false)}
+                              className="p-1 rounded-md bg-transparent border-0 cursor-pointer"
+                              style={{ color: "var(--recap-muted, #5c6154)" }}
+                            >
+                              <XIcon size={13.5} />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                            <label className="block space-y-1">
+                              <span
+                                className="block font-medium"
+                                style={{ color: "var(--recap-muted, #5c6154)" }}
+                              >
+                                Album title
+                              </span>
+                              <input
+                                type="text"
+                                maxLength={140}
+                                value={albumTitle}
+                                onChange={(e) => setAlbumTitle(e.target.value)}
+                                placeholder={defaultRecapAlbumTitle}
+                                className="w-full px-2.5 py-1.5 rounded-lg text-xs"
+                                style={{
+                                  background: "#faf9f5",
+                                  border: "1px solid var(--recap-border, #e2e4d8)",
+                                  color: "var(--recap-text, #14160f)",
+                                }}
+                              />
+                            </label>
+                            <label className="block space-y-1">
+                              <span
+                                className="block font-medium"
+                                style={{ color: "var(--recap-muted, #5c6154)" }}
+                              >
+                                Intro note for buyer / broker (optional)
+                              </span>
+                              <textarea
+                                rows={2}
+                                maxLength={500}
+                                value={albumNote}
+                                onChange={(e) => setAlbumNote(e.target.value)}
+                                placeholder="Highlights from this month's top-performing doors…"
+                                className="w-full px-2.5 py-1.5 rounded-lg text-xs resize-none"
+                                style={{
+                                  background: "#faf9f5",
+                                  border: "1px solid var(--recap-border, #e2e4d8)",
+                                  color: "var(--recap-text, #14160f)",
+                                }}
+                              />
+                            </label>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className="text-[11px] tab-num"
+                              style={{ color: "var(--recap-muted, #5c6154)" }}
+                            >
+                              {albumNote.length}/500 chars
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setAlbumComposerOpen(false)}
+                                className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
+                                style={{
+                                  background: "#ffffff",
+                                  color: "var(--recap-text, #14160f)",
+                                  border: "1px solid var(--recap-border, #e2e4d8)",
+                                }}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={sharingAlbum || !albumTitle.trim()}
+                                onClick={submitRecapAlbumShare}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                style={{
+                                  background: "var(--recap-text, #14160f)",
+                                  color: "#f6f6f2",
+                                }}
+                              >
+                                {sharingAlbum ? "Creating link…" : "Create & copy link"}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {categories.length > 0 ? (
+                    <div className="flex flex-col gap-4">
+                      {categories.map((category) => {
+                        const files = category.files;
+                        const imageCount = files.filter(isImageFile).length;
+                        const videoCount = files.filter(isVideoFile).length;
+                        const pdfCount = files.filter(isPdfFile).length;
+
+                        return (
+                          <details
+                            key={category.name}
+                            className="group rounded-2xl"
+                            style={inset}
+                            open
+                          >
+                            <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-4 select-none">
+                              <div
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                                style={{
+                                  background: "rgba(var(--spark-accent-rgb),0.10)",
+                                  color: "var(--spark-lime)",
+                                }}
+                              >
+                                <FolderOpen className="h-5 w-5" />
+                              </div>
+                              <div className="flex flex-col">
+                                <span className="font-bold">
+                                  {category.name}
+                                </span>
+                                <span
+                                  className="text-[11px] font-medium tab-num"
+                                  style={muted}
+                                >
+                                  {` · ${imageCount} image${imageCount !== 1 ? "s" : ""}`}
+                                  {videoCount > 0
+                                    ? ` · ${videoCount} video${videoCount !== 1 ? "s" : ""}`
+                                    : ""}
+                                  {pdfCount > 0
+                                    ? ` · ${pdfCount} PDF${pdfCount !== 1 ? "s" : ""}`
+                                    : ""}
+                                </span>
+                              </div>
+                              {/* Chevron indicator */}
+                              <ChevronDown
+                                className="ml-auto h-5 w-5 shrink-0 transition-transform duration-300 group-open:rotate-180"
+                                style={faint}
+                                aria-hidden="true"
+                              />
+                            </summary>
+
+                            <div
+                              className="p-4"
+                              style={{ borderTop: "1px solid var(--spark-border)" }}
+                            >
+                              <div
+                                className="grid gap-3"
+                                style={{
+                                  gridTemplateColumns: isClient
+                                    ? "repeat(auto-fill, minmax(220px, 1fr))"
+                                    : "repeat(auto-fill, minmax(160px, 1fr))",
+                                  maxHeight: files.length > 20 ? "520px" : undefined,
+                                  overflowY: files.length > 20 ? "auto" : undefined,
+                                }}
+                              >
+                                {files.map((file, fileIdx) => {
+                                  const isImage = isImageFile(file);
+                                  const isVideo = isVideoFile(file);
+                                  const isPdf = isPdfFile(file);
+                                  const playable = isVideo ? videoSrc(file) : "";
+                                  const tileKey = String(file.id);
+                                  const photoWallId = normalizePhotoWallFileId(file.id);
+                                  const fileLabel = file.name || "Evidence";
+                                  const isSelected = selectedPhotoKeySet.has(tileKey);
+                                  const isPinned = Boolean(
+                                    photoWallId && pinnedFileIds.has(photoWallId),
+                                  );
+                                  const isPinning = Boolean(
+                                    photoWallId && pinningFileIds.has(photoWallId),
+                                  );
+                                  const isMoveMenuOpen = moveMenuFileId === file.id;
+                                  const isMovingThisFile =
+                                    isRecategorizingFile && movingFileId === file.id;
+                                  const currentSectionName =
+                                    file.fileRecapCategory?.name ?? category.name;
+
+                                  return (
+                                    <div
+                                      key={file.id}
+                                      className="group/tile flex flex-col gap-1.5 rounded-xl p-2 cursor-pointer"
+                                      style={{
+                                        ...inset,
+                                        ...(isSelected
+                                          ? {
+                                              border:
+                                                "2px solid var(--recap-text, #14160f)",
+                                            }
+                                          : {}),
+                                      }}
+                                      onClick={() => {
+                                        if (photoSelectMode && isImage) {
+                                          toggleSelectedPhotoKey(tileKey);
+                                          return;
+                                        }
+                                        if (isVideo) {
+                                          openVideo(file);
+                                          return;
+                                        }
+                                        if (isImage) {
+                                          const idx = flatImages.findIndex(
+                                            (img) => img.id === file.id,
+                                          );
+                                          if (idx >= 0) setPreviewIndex(idx);
+                                        } else {
+                                          window.open(
+                                            recapFileUrl(file.url || "") || "#",
+                                            "_blank",
+                                            "noopener,noreferrer",
+                                          );
+                                        }
+                                      }}
+                                    >
+                                      <div className="relative aspect-square w-full">
+                                        {isImage ? (
+                                          <button
+                                            type="button"
+                                            data-testid="recap-photo-select-btn"
+                                            aria-pressed={isSelected}
+                                            aria-label={
+                                              isSelected
+                                                ? `Deselect photo ${fileLabel}`
+                                                : `Select photo ${fileLabel}`
+                                            }
+                                            onClick={(event) => {
+                                              event.preventDefault();
+                                              event.stopPropagation();
+                                              toggleSelectedPhotoKey(tileKey);
+                                            }}
+                                            className={`absolute left-1.5 top-1.5 z-20 flex h-6 w-6 items-center justify-center rounded-md transition cursor-pointer ${
+                                              isSelected || photoSelectMode
+                                                ? "opacity-100"
+                                                : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus:opacity-100"
+                                            }`}
+                                            style={{
+                                              background: isSelected
+                                                ? "var(--recap-text, #14160f)"
+                                                : "rgba(255, 255, 255, 0.94)",
+                                              color: isSelected
+                                                ? "#f6f6f2"
+                                                : "var(--recap-text, #14160f)",
+                                              border: "1px solid rgba(20, 22, 15, 0.24)",
+                                            }}
+                                          >
+                                            {isSelected ? (
+                                              <Check
+                                                size={13}
+                                                strokeWidth={2.5}
+                                                aria-hidden
+                                              />
+                                            ) : (
+                                              <span
+                                                aria-hidden
+                                                className="w-3 h-3 rounded-[3px]"
+                                                style={{
+                                                  border:
+                                                    "1.5px solid rgba(20, 22, 15, 0.5)",
+                                                }}
+                                              />
+                                            )}
+                                          </button>
+                                        ) : null}
+
+                                        <div
+                                          className="absolute right-1.5 top-1.5 z-20 flex items-center gap-1"
+                                          data-no-print=""
+                                        >
+                                          {isImage && photoWallId ? (
+                                            <LikeBurst
+                                              active={isPinned}
+                                              className="rounded-full"
+                                            >
+                                              <button
+                                                type="button"
+                                                data-testid="recap-photo-pin-btn"
+                                                disabled={isPinning}
+                                                aria-pressed={isPinned}
+                                                aria-label={
+                                                  isPinned
+                                                    ? `Unpin ${fileLabel} from Buyer Pitch Deck`
+                                                    : `Pin ${fileLabel} for Buyer Pitch Deck`
+                                                }
+                                                title={
+                                                  isPinned
+                                                    ? "Pinned for Buyer Deck (click to unpin)"
+                                                    : "Pin for Buyer Deck"
+                                                }
+                                                onClick={(event) => {
+                                                  event.preventDefault();
+                                                  event.stopPropagation();
+                                                  handleTogglePinFile(photoWallId);
+                                                }}
+                                                className={`flex h-7 w-7 items-center justify-center rounded-full shadow transition cursor-pointer disabled:opacity-60 ${
+                                                  isPinned
+                                                    ? "opacity-100"
+                                                    : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus:opacity-100"
+                                                }`}
+                                                style={
+                                                  isPinned
+                                                    ? {
+                                                        background: "var(--spark-lime)",
+                                                        color:
+                                                          "var(--spark-on-accent)",
+                                                        border:
+                                                          "1px solid var(--spark-lime)",
+                                                      }
+                                                    : {
+                                                        background:
+                                                          "rgba(15, 19, 16, 0.78)",
+                                                        color: "#f6f6f2",
+                                                        border:
+                                                          "1px solid rgba(255, 255, 255, 0.24)",
+                                                      }
+                                                }
+                                              >
+                                                <Pin
+                                                  size={12.5}
+                                                  strokeWidth={2.1}
+                                                  aria-hidden
+                                                />
+                                              </button>
+                                            </LikeBurst>
+                                          ) : null}
+
+                                          {!isClient && (
+                                            <div
+                                              className="relative"
+                                              ref={
+                                                isMoveMenuOpen
+                                                  ? moveMenuRef
+                                                  : undefined
+                                              }
+                                            >
+                                              <button
+                                                type="button"
+                                                data-testid="recap-move-photo-btn"
+                                                aria-label="Move photo to another section"
+                                                aria-haspopup="menu"
+                                                aria-expanded={isMoveMenuOpen}
+                                                disabled={isMovingThisFile}
+                                                title="Move photo to another section"
+                                                onClick={(event) => {
+                                                  event.preventDefault();
+                                                  event.stopPropagation();
+                                                  setMoveMenuFileId((prev) =>
+                                                    prev === file.id
+                                                      ? null
+                                                      : file.id,
+                                                  );
+                                                }}
+                                                className={`flex h-7 w-7 items-center justify-center rounded-full shadow transition cursor-pointer disabled:opacity-60 ${
+                                                  isMoveMenuOpen
+                                                    ? "opacity-100"
+                                                    : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus:opacity-100"
+                                                }`}
+                                                style={{
+                                                  background:
+                                                    "rgba(15, 19, 16, 0.82)",
+                                                  color: "#f6f6f2",
+                                                  border:
+                                                    "1px solid rgba(255, 255, 255, 0.24)",
+                                                }}
+                                              >
+                                                {isMovingThisFile ? (
+                                                  <span className="text-[10px]">
+                                                    …
+                                                  </span>
+                                                ) : (
+                                                  <FolderInput
+                                                    className="h-3.5 w-3.5"
+                                                    aria-hidden
+                                                  />
+                                                )}
+                                              </button>
+
+                                              {isMoveMenuOpen ? (
+                                                <div
+                                                  role="menu"
+                                                  aria-label="Move photo to section"
+                                                  data-testid="recap-move-photo-menu"
+                                                  onClick={(event) =>
+                                                    event.stopPropagation()
+                                                  }
+                                                  className="absolute right-0 top-8 z-30 w-52 rounded-xl p-1.5 text-left"
+                                                  style={{
+                                                    background: "#ffffff",
+                                                    color:
+                                                      "var(--recap-text, #14160f)",
+                                                    border:
+                                                      "1px solid var(--recap-border, #e2e4d8)",
+                                                    boxShadow:
+                                                      "0 12px 30px -10px rgba(20, 22, 15, 0.28)",
+                                                  }}
+                                                >
+                                                  <div
+                                                    className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                                                    style={{
+                                                      color:
+                                                        "var(--recap-muted, #5c6154)",
+                                                    }}
+                                                  >
+                                                    Move to section
+                                                  </div>
+                                                  <div className="flex flex-col gap-0.5 max-h-56 overflow-y-auto">
+                                                    {recategorizeSectionOptions.map(
+                                                      (sectionName) => {
+                                                        const isCurrent =
+                                                          sectionName.toLowerCase() ===
+                                                          currentSectionName
+                                                            .trim()
+                                                            .toLowerCase();
+                                                        return (
+                                                          <button
+                                                            key={sectionName}
+                                                            type="button"
+                                                            role="menuitem"
+                                                            disabled={
+                                                              isCurrent ||
+                                                              isMovingThisFile
+                                                            }
+                                                            onClick={(event) => {
+                                                              event.stopPropagation();
+                                                              if (isCurrent) return;
+                                                              handleRecategorizeFile(
+                                                                file.id,
+                                                                sectionName,
+                                                              );
+                                                            }}
+                                                            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-left transition cursor-pointer disabled:cursor-default"
+                                                            style={
+                                                              isCurrent
+                                                                ? {
+                                                                    background:
+                                                                      "#f2f1ea",
+                                                                    color:
+                                                                      "var(--recap-muted, #5c6154)",
+                                                                  }
+                                                                : {
+                                                                    background:
+                                                                      "transparent",
+                                                                    color:
+                                                                      "var(--recap-text, #14160f)",
+                                                                  }
+                                                            }
+                                                          >
+                                                            <span className="truncate">
+                                                              {sectionName}
+                                                            </span>
+                                                            {isCurrent ? (
+                                                              <span className="inline-flex items-center gap-1 shrink-0 text-[10px] font-semibold">
+                                                                <Check
+                                                                  size={11}
+                                                                  strokeWidth={2.4}
+                                                                  aria-hidden
+                                                                />
+                                                                <span>Current</span>
+                                                              </span>
+                                                            ) : null}
+                                                          </button>
+                                                        );
+                                                      },
+                                                    )}
+                                                  </div>
+                                                </div>
+                                              ) : null}
+                                            </div>
+                                          )}
+
+                                          {/* Per-file delete (admin). Hard-removes
+                                              this file from the recap's Evidences
+                                              gallery — for pulling a misfiled image
+                                              (e.g. a receipt that landed under the
+                                              wrong category). stopPropagation so the
+                                              click doesn't also open the preview /
+                                              a new tab. */}
+                                          {!isClient && (
+                                            <button
+                                              type="button"
+                                              onClick={(event) => {
+                                                event.stopPropagation();
+                                                handleDeleteFile(file.id, file.name);
+                                              }}
+                                              disabled={
+                                                isDeletingFile &&
+                                                deletingFileId === file.id
+                                              }
+                                              title="Remove this file from the recap"
+                                              aria-label="Remove this file from the recap"
+                                              className="flex h-7 w-7 items-center justify-center rounded-full opacity-0 shadow transition focus:opacity-100 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 disabled:opacity-60 cursor-pointer"
+                                              style={{
+                                                background:
+                                                  "rgba(var(--spark-bg-rgb),0.85)",
+                                                color: "var(--spark-orange)",
+                                                border:
+                                                  "1px solid rgba(239,90,42,0.5)",
+                                              }}
+                                            >
+                                              {isDeletingFile &&
+                                              deletingFileId === file.id ? (
+                                                <span className="text-[10px]">…</span>
+                                              ) : (
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                              )}
+                                            </button>
+                                          )}
+                                        </div>
+
+                                        <div
+                                          className="relative h-full w-full overflow-hidden rounded-lg"
+                                          style={{
+                                            background: "rgba(20, 22, 15, 0.04)",
+                                          }}
+                                        >
+                                          {isVideo ? (
+                                            <RecapVideoThumb src={playable} />
+                                          ) : isImage ? (
+                                            <RecapPhotoImg
+                                              displayUrl={displaySrc(file)}
+                                              rawUrl={rawSrc(file)}
+                                              width={400}
+                                              eager={fileIdx < 12}
+                                              alt={fileLabel}
+                                              className="h-full w-full"
+                                              imgClassName="transition-transform duration-300 group-hover/tile:scale-105"
+                                            />
+                                          ) : (
+                                            <div
+                                              className="flex h-full w-full flex-col items-center justify-center gap-1"
+                                              style={faint}
+                                            >
+                                              {isPdf ? (
+                                                <FileText className="h-8 w-8" />
+                                              ) : (
+                                                <FolderOpen className="h-8 w-8" />
+                                              )}
+                                              <span className="text-[10px] font-black uppercase tracking-wider">
+                                                {(
+                                                  file.fileType?.name || "FILE"
+                                                ).toUpperCase()}
+                                              </span>
+                                            </div>
+                                          )}
+                                          {/* Hover overlay badge */}
+                                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 group-hover/tile:opacity-100 transition-opacity bg-black/30 rounded-lg">
+                                            <span
+                                              className="rounded-lg px-2 py-1 text-[10px] font-black uppercase tracking-wider shadow"
+                                              style={{
+                                                background: "var(--spark-lime)",
+                                                color: "var(--spark-on-accent)",
+                                              }}
+                                            >
+                                              {photoSelectMode && isImage
+                                                ? isSelected
+                                                  ? "Selected"
+                                                  : "Select"
+                                                : isVideo
+                                                  ? "Play"
+                                                  : isImage
+                                                    ? "View"
+                                                    : "Open"}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <div className="flex flex-col gap-0.5 px-0.5">
+                                        <span
+                                          className="truncate text-xs font-semibold leading-tight"
+                                          title={file.name || ""}
+                                        >
+                                          {file.name || "Unnamed File"}
+                                        </span>
+                                        <span
+                                          className={`chip ${
+                                            recap.approved
+                                              ? "chip-lime"
+                                              : "chip-orange"
+                                          }`}
+                                        >
+                                          {statusLabel}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </details>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div
+                      className="flex flex-col items-center justify-center p-16 rounded-2xl"
+                      style={{
+                        border: "1px dashed var(--spark-border)",
+                        background: "rgba(20, 22, 15, 0.02)",
+                      }}
+                    >
+                      <ImageIcon className="h-14 w-14 mb-3" style={faint} />
+                      <p className="font-semibold" style={muted}>
+                        No files or evidences attached.
+                      </p>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
           </RecapDetailPanel>
 

@@ -119,6 +119,38 @@ export interface SkuQuadrantCardSpec extends BrandedCardHeader {
   footerNote?: string;
 }
 
+export interface PhotoCollageCardPhoto {
+  url: string;
+  fallbackUrl?: string | null;
+  caption?: string | null;
+}
+
+export interface PhotoCollageCardKpi {
+  label: string;
+  value: string;
+}
+
+export type PhotoCollageAspect = "landscape" | "square";
+
+export interface PhotoCollageCardSpec extends BrandedCardHeader {
+  kind: "photo-collage";
+  brandName: string;
+  accent?: string | null;
+  title: string;
+  subtitle?: string | null;
+  photos: ReadonlyArray<PhotoCollageCardPhoto>;
+  kpis?: ReadonlyArray<PhotoCollageCardKpi>;
+  aspect?: PhotoCollageAspect;
+  footerNote?: string;
+}
+
+export interface CollageSlotRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export type BrandedCardSpec =
   | KpiSnapshotCardSpec
   | WeeklySummaryCardSpec
@@ -126,7 +158,8 @@ export type BrandedCardSpec =
   | FieldPhotoCardSpec
   | DaypartHeatmapCardSpec
   | MsrpStripCardSpec
-  | SkuQuadrantCardSpec;
+  | SkuQuadrantCardSpec
+  | PhotoCollageCardSpec;
 
 export type BrandedCardCopyOutcome = "copied" | "downloaded";
 
@@ -176,7 +209,8 @@ const PALETTE = {
   photoStage: "#14160F",
 } as const;
 
-const DISPLAY_FONT = '"Space Grotesk", system-ui, -apple-system, sans-serif';
+const DISPLAY_FONT = '"Space Grotesk", "Geist", system-ui, -apple-system, sans-serif';
+const SERIF_FONT = '"Newsreader", Georgia, "Times New Roman", serif';
 const MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
 const SPARK_LOGO_PATH = "/legal/spark-logo.png";
 
@@ -192,6 +226,10 @@ export function cardDimensionsFor(spec: BrandedCardSpec): { width: number; heigh
       return { width: 1200, height: 720 };
     case "field-photo":
       return { width: 1200, height: 860 };
+    case "photo-collage":
+      return spec.aspect === "square"
+        ? { width: 1080, height: 1080 }
+        : { width: 1200, height: 900 };
   }
 }
 
@@ -221,7 +259,9 @@ export function buildCardFilename(spec: BrandedCardSpec): string {
               ? slugifySegment(spec.periodLabel) || "msrp-strip"
               : spec.kind === "sku-quadrant"
                 ? slugifySegment(spec.periodLabel) || "sku-quadrant"
-                : slugifySegment(spec.title) || "field-photo";
+                : spec.kind === "photo-collage"
+                  ? `${slugifySegment(spec.title) || "activation-highlights"}-${spec.aspect === "square" ? "square" : "collage"}`
+                  : slugifySegment(spec.title) || "field-photo";
 
   const combined = [brand, subject].filter(Boolean).join("-");
   return `${combined || "spark-program"}-spark-card.png`;
@@ -539,7 +579,10 @@ function drawCardFrameAndHeader(
   fillRoundedRect(ctx, 18, 18, width - 36, height - 36, 22, PALETTE.canvasBg, PALETTE.border, 1.5);
 
   // Top accent hairline bar
-  const accent = spec.accentColor?.trim() || PALETTE.ink;
+  const accent =
+    spec.accentColor?.trim() ||
+    (spec.kind === "photo-collage" ? spec.accent?.trim() : "") ||
+    PALETTE.ink;
   fillRoundedRect(ctx, 52, 46, 42, 4, 2, accent);
 
   // Eyebrow label
@@ -915,6 +958,179 @@ function renderFieldPhoto(
   drawFooter(ctx, width, height, "VERIFIED FIELD PROOF", spec.brandName);
 }
 
+/**
+ * Computes responsive grid rectangles for a 1–4 photo collage inside `box`
+ * with consistent `gutter` spacing:
+ *  - 2 photos: 2-up side-by-side
+ *  - 3 photos: asymmetric 1 large hero (left ~58%) + 2 stacked (right ~42%)
+ *  - 4 photos: balanced 2×2 grid
+ */
+export function computePhotoCollageSlots(
+  count: number,
+  box: CollageSlotRect,
+  gutter = 12,
+): CollageSlotRect[] {
+  const n = Math.min(4, Math.max(0, Math.floor(count)));
+  if (n === 0) return [];
+  if (n === 1) {
+    return [{ x: box.x, y: box.y, w: box.w, h: box.h }];
+  }
+  if (n === 2) {
+    const colW = (box.w - gutter) / 2;
+    return [
+      { x: box.x, y: box.y, w: colW, h: box.h },
+      { x: box.x + colW + gutter, y: box.y, w: colW, h: box.h },
+    ];
+  }
+  if (n === 3) {
+    const leftW = Math.round((box.w - gutter) * 0.58);
+    const rightW = box.w - gutter - leftW;
+    const halfH = (box.h - gutter) / 2;
+    return [
+      { x: box.x, y: box.y, w: leftW, h: box.h },
+      { x: box.x + leftW + gutter, y: box.y, w: rightW, h: halfH },
+      { x: box.x + leftW + gutter, y: box.y + halfH + gutter, w: rightW, h: halfH },
+    ];
+  }
+  const colW = (box.w - gutter) / 2;
+  const rowH = (box.h - gutter) / 2;
+  return [
+    { x: box.x, y: box.y, w: colW, h: rowH },
+    { x: box.x + colW + gutter, y: box.y, w: colW, h: rowH },
+    { x: box.x, y: box.y + rowH + gutter, w: colW, h: rowH },
+    { x: box.x + colW + gutter, y: box.y + rowH + gutter, w: colW, h: rowH },
+  ];
+}
+
+function renderPhotoCollage(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  spec: PhotoCollageCardSpec,
+  photoAssets: ReadonlyArray<LoadedImageAsset | null>,
+): void {
+  const padX = 52;
+  const contentW = width - padX * 2;
+  const isSquare = spec.aspect === "square";
+
+  // Editorial Newsreader title + crisp Geist subtitle header
+  ctx.font = `600 ${isSquare ? 32 : 34}px ${SERIF_FONT}`;
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textBaseline = "top";
+  drawWrappedText(ctx, spec.title || "Activation Highlights", padX, 84, contentW, 40, 1);
+
+  const trimmedSubtitle = spec.subtitle?.trim() || "";
+  if (trimmedSubtitle) {
+    ctx.font = `500 15px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.secondary;
+    drawWrappedText(ctx, trimmedSubtitle, padX, 128, contentW, 20, 1);
+  }
+
+  const kpis = (spec.kpis ?? []).filter((k) => k.label.trim() && k.value.trim()).slice(0, 4);
+  const hasKpis = kpis.length > 0;
+  const footerDividerY = height - 66;
+  const kpiBandH = 72;
+  const kpiGap = 14;
+  const kpiBandY = footerDividerY - kpiGap - kpiBandH;
+
+  const gridY = trimmedSubtitle ? 160 : 138;
+  const gridBottom = hasKpis ? kpiBandY - kpiGap : footerDividerY - 16;
+  const gridH = Math.max(220, gridBottom - gridY);
+
+  const photos = spec.photos.slice(0, 4);
+  const slots = computePhotoCollageSlots(
+    Math.max(1, photos.length),
+    { x: padX, y: gridY, w: contentW, h: gridH },
+    12,
+  );
+
+  slots.forEach((slot, idx) => {
+    const photo = photos[idx];
+    const asset = photoAssets[idx] ?? null;
+
+    ctx.save();
+    drawRoundedRect(ctx, slot.x, slot.y, slot.w, slot.h, 14);
+    ctx.clip();
+    ctx.fillStyle = PALETTE.photoStage;
+    ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+
+    if (asset) {
+      drawImageCover(ctx, asset, slot.x, slot.y, slot.w, slot.h);
+    } else {
+      ctx.fillStyle = "#1B1E16";
+      ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+      ctx.font = `600 12px ${MONO_FONT}`;
+      ctx.fillStyle = "rgba(242, 243, 238, 0.72)";
+      ctx.textBaseline = "middle";
+      const fallbackTag = `FIELD PHOTO ${idx + 1}`;
+      const tagW = ctx.measureText(fallbackTag).width;
+      ctx.fillText(fallbackTag, slot.x + (slot.w - tagW) / 2, slot.y + slot.h / 2 - 10);
+      const fallbackText = photo?.caption?.trim() || spec.title;
+      if (fallbackText) {
+        ctx.font = `600 15px ${DISPLAY_FONT}`;
+        ctx.fillStyle = "#F2F3EE";
+        const line = wrapCanvasLines(ctx, fallbackText, slot.w - 36, 1)[0] || fallbackText;
+        const lineW = ctx.measureText(line).width;
+        ctx.fillText(line, slot.x + (slot.w - lineW) / 2, slot.y + slot.h / 2 + 14);
+      }
+    }
+
+    const caption = photo?.caption?.trim();
+    if (caption && asset) {
+      ctx.font = `500 12px ${DISPLAY_FONT}`;
+      const maxCapW = Math.max(80, slot.w - 36);
+      const clipped = wrapCanvasLines(ctx, caption, maxCapW, 1)[0] || caption;
+      const pillW = Math.min(slot.w - 20, Math.ceil(ctx.measureText(clipped).width + 20));
+      const pillH = 26;
+      const pillX = slot.x + 10;
+      const pillY = slot.y + slot.h - pillH - 10;
+      fillRoundedRect(ctx, pillX, pillY, pillW, pillH, 999, "rgba(20, 22, 15, 0.78)");
+      ctx.fillStyle = "#F6F6F2";
+      ctx.textBaseline = "middle";
+      ctx.fillText(clipped, pillX + 10, pillY + pillH / 2 + 0.5, pillW - 20);
+    }
+    ctx.restore();
+
+    drawRoundedRect(ctx, slot.x, slot.y, slot.w, slot.h, 14);
+    ctx.strokeStyle = PALETTE.borderStrong;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  if (hasKpis) {
+    fillRoundedRect(ctx, padX, kpiBandY, contentW, kpiBandH, 14, PALETTE.surface, PALETTE.border, 1.2);
+    const colW = contentW / kpis.length;
+    kpis.forEach((kpi, idx) => {
+      const colX = padX + idx * colW;
+      if (idx > 0) {
+        ctx.strokeStyle = PALETTE.border;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(colX, kpiBandY + 14);
+        ctx.lineTo(colX, kpiBandY + kpiBandH - 14);
+        ctx.stroke();
+      }
+      ctx.font = `600 11px ${MONO_FONT}`;
+      ctx.fillStyle = PALETTE.meta;
+      ctx.textBaseline = "top";
+      ctx.fillText(kpi.label.toUpperCase(), colX + 20, kpiBandY + 14, colW - 36);
+
+      ctx.font = `700 24px ${DISPLAY_FONT}`;
+      ctx.fillStyle = PALETTE.ink;
+      ctx.textBaseline = "top";
+      ctx.fillText(kpi.value, colX + 20, kpiBandY + 34, colW - 36);
+    });
+  }
+
+  drawFooter(
+    ctx,
+    width,
+    height,
+    spec.footerNote || "IGNITE · SPARK",
+    spec.brandName,
+  );
+}
+
 function defaultCreateCanvas(width: number, height: number): HTMLCanvasElement {
   if (typeof document === "undefined") {
     throw new Error("Canvas rendering requires a browser document");
@@ -941,6 +1157,8 @@ function eyebrowFor(spec: BrandedCardSpec): string {
       return "Retailer Price Dispersion";
     case "sku-quadrant":
       return "SKU Performance Quadrant";
+    case "photo-collage":
+      return "Activation Highlights";
   }
 }
 
@@ -1266,12 +1484,19 @@ export async function renderBrandedCardCanvas(
   await waitForFonts();
 
   const logoUrls = allowExternal ? collectBrandLogoUrls(spec) : [];
-  const [brandAsset, sparkAsset, photoAsset] = await Promise.all([
+  const [brandAsset, sparkAsset, photoAsset, collageAssets] = await Promise.all([
     allowExternal ? resolveFirstImage(logoUrls, loadImage) : Promise.resolve(null),
     loadImage(SPARK_LOGO_PATH, 2500),
     spec.kind === "field-photo" && allowExternal
       ? resolveFirstImage([spec.photoUrl, spec.fallbackPhotoUrl], loadImage)
       : Promise.resolve(null),
+    spec.kind === "photo-collage" && allowExternal
+      ? Promise.all(
+          spec.photos
+            .slice(0, 4)
+            .map((p) => resolveFirstImage([p.url, p.fallbackUrl], loadImage)),
+        )
+      : Promise.resolve<Array<LoadedImageAsset | null>>([]),
   ]);
 
   try {
@@ -1300,6 +1525,8 @@ export async function renderBrandedCardCanvas(
       renderMsrpStrip(ctx, width, height, spec);
     } else if (spec.kind === "sku-quadrant") {
       renderSkuQuadrant(ctx, width, height, spec);
+    } else if (spec.kind === "photo-collage") {
+      renderPhotoCollage(ctx, width, height, spec, collageAssets);
     } else {
       renderFieldPhoto(ctx, width, height, spec, photoAsset);
     }
@@ -1309,6 +1536,9 @@ export async function renderBrandedCardCanvas(
     brandAsset?.cleanup?.();
     sparkAsset?.cleanup?.();
     photoAsset?.cleanup?.();
+    for (const asset of collageAssets) {
+      asset?.cleanup?.();
+    }
   }
 
   return canvas;
@@ -1418,6 +1648,23 @@ export async function copyOrDownloadBrandedCard(
   }
 
   const blob = await pngPromise;
+  downloadBlob(blob, filename);
+  return { outcome: "downloaded", filename };
+}
+
+export const copyBrandedCard = copyOrDownloadBrandedCard;
+
+/**
+ * Renders and downloads a 2× retina PNG directly without attempting a clipboard write.
+ */
+export async function downloadBrandedCard(
+  spec: BrandedCardSpec,
+  deps: Pick<CopyBrandedCardDeps, "renderPng" | "downloadBlob"> = {},
+): Promise<BrandedCardCopyResult> {
+  const filename = buildCardFilename(spec);
+  const renderPng = deps.renderPng ?? ((s) => renderBrandedCardPng(s));
+  const downloadBlob = deps.downloadBlob ?? defaultDownloadPngBlob;
+  const blob = await renderPng(spec);
   downloadBlob(blob, filename);
   return { outcome: "downloaded", filename };
 }
