@@ -267,6 +267,15 @@ describe("Brand Kit Visual Studio client & Training Hub integration", () => {
               capExceeded: false,
               promptCacheRetention: "24h",
               storeDisabled: true,
+              providers: {
+                openaiConfigured: true,
+                anthropicConfigured: true,
+                proseProvider: "anthropic",
+                askSparkProvider: "anthropic",
+                failoverEnabled: true,
+                anthropicModel: "claude-sonnet-5-5",
+                openaiReasoningModel: "gpt-6.2-sol",
+              },
               byFeature: [],
               byModel: [],
               byTenant: [],
@@ -294,6 +303,8 @@ describe("Brand Kit Visual Studio client & Training Hub integration", () => {
     const tel = await fetchAdminAiTelemetry(168);
     expect(tel.windowHours).toBe(168);
     expect(tel.windowSpendUsd).toBe(4.82);
+    expect(tel.providers?.anthropicConfigured).toBe(true);
+    expect(tel.providers?.askSparkProvider).toBe("anthropic");
 
     expect(String(fetchSpy.mock.calls[0][0])).toContain(
       "/api/brand-kit/studio/sku-packshot/revert",

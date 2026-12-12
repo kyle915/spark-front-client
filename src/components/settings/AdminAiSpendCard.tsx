@@ -94,7 +94,7 @@ const AdminAiSpendCard: React.FC = () => {
             )}
           </div>
           <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-            OpenAI text, OCR, photo tagging, and Visual Studio (gpt-image-2.6) spend vs. shared daily budget.
+            OpenAI &amp; Claude prose, Ask Spark, OCR, photo tagging, and Visual Studio spend vs. shared daily budget.
           </p>
         </div>
 
@@ -164,6 +164,54 @@ const AdminAiSpendCard: React.FC = () => {
         </p>
       ) : data ? (
         <>
+          {data.providers ? (
+            <div
+              data-testid="admin-ai-provider-routing"
+              className="flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
+              style={{
+                background: "var(--spark-surface)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <span
+                className="mono text-[11px] uppercase font-semibold"
+                style={{ letterSpacing: "0.08em", color: "var(--spark-text-meta)" }}
+              >
+                Routing
+              </span>
+              <span
+                className={`chip chip-sm ${data.providers.openaiConfigured ? "chip-ok" : "chip-muted"}`}
+              >
+                OpenAI: {data.providers.openaiConfigured ? `Active (${data.providers.openaiReasoningModel || "gpt-6.2-sol"})` : "Unset"}
+              </span>
+              <span
+                className={`chip chip-sm ${data.providers.anthropicConfigured ? "chip-ok" : "chip-muted"}`}
+              >
+                Claude:{" "}
+                {data.providers.anthropicConfigured
+                  ? `Active (${data.providers.anthropicModel || "claude-sonnet-5-5"} · ${
+                      data.providers.proseProvider === "anthropic" &&
+                      data.providers.askSparkProvider === "anthropic"
+                        ? "Prose & Ask Spark"
+                        : data.providers.proseProvider === "anthropic"
+                          ? "Prose"
+                          : data.providers.askSparkProvider === "anthropic"
+                            ? "Ask Spark"
+                            : "Failover"
+                    })`
+                  : "Standby (set ANTHROPIC_API_KEY in Cloud Run)"}
+              </span>
+              <span
+                className="text-[11px] ml-auto"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Cross-provider failover:{" "}
+                <strong style={{ color: "var(--spark-text)" }}>
+                  {data.providers.failoverEnabled ? "On" : "Off"}
+                </strong>
+              </span>
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div
               className="rounded-lg p-2.5"

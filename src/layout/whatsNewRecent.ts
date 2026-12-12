@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s49o",
+    date: "December 11, 2026",
+    title: "Optional Claude Prose, Ask Spark Streaming & Bidirectional OpenAI↔Claude Failover Layer",
+    staffOnly: true,
+    items: [
+      "Added zero-dependency Anthropic Messages API support (`utils/anthropic_text.py`) gated on `ANTHROPIC_API_KEY` (off by default with zero changes when unset). Once `ANTHROPIC_API_KEY` is added in Cloud Run, Claude (`claude-sonnet-5-5` / `claude-haiku-5-5`) automatically handles client-facing executive prose (`generate_summary`, `generate_structured_answer`) and Ask Spark live SSE streaming/tool-chat with ephemeral prompt caching, while OpenAI remains primary for structured JSON extraction, OCR/vision, embeddings, audio, and image generation.",
+      "Wired automatic bidirectional OpenAI↔Claude failover (`AI_CROSS_PROVIDER_FAILOVER`, respecting the shared daily spend cap circuit breaker and Anthropic 529 retries), added Claude model pricing + live `providers` routing metadata in `GET /api/admin/ai-telemetry`, and surfaced a Routing status strip inside Settings' AI Usage & Spend Breakdown card (`AdminAiSpendCard.tsx`).",
+    ],
+  },
+  {
     id: "2026-12-11s48o",
     date: "December 11, 2026",
     title: "Wave 16 Reporting Accuracy, Performance-First Client Home, Actionable Admin Ops Cockpit, Repeat Booking & Client Recap Polish",
@@ -581,6 +591,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s49o",
   "2026-12-11s48o",
   "2026-12-11s48",
   "2026-12-11s47o",

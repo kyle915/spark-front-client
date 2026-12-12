@@ -17,6 +17,18 @@ export interface AdminAiTelemetryRow {
   spendUsd: number;
 }
 
+export interface AdminAiProvidersMeta {
+  openaiConfigured: boolean;
+  anthropicConfigured: boolean;
+  proseProvider: "anthropic" | "openai" | "none" | string;
+  askSparkProvider: "anthropic" | "openai" | "none" | string;
+  failoverEnabled: boolean;
+  anthropicModel?: string;
+  anthropicSmallModel?: string;
+  openaiModel?: string;
+  openaiReasoningModel?: string;
+}
+
 export interface AdminAiTelemetrySnapshot {
   windowHours: number;
   calls: number;
@@ -37,6 +49,7 @@ export interface AdminAiTelemetrySnapshot {
   capExceeded: boolean;
   promptCacheRetention: string;
   storeDisabled: boolean;
+  providers?: AdminAiProvidersMeta;
   byFeature: AdminAiTelemetryRow[];
   byModel: AdminAiTelemetryRow[];
   byTenant: AdminAiTelemetryRow[];
