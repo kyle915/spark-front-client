@@ -51,6 +51,7 @@ import {
   X,
 } from "lucide-react";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
+import { TableHairlineMeter } from "@/components/pages/reports/TableHairlineMeter";
 import { TenantCohortMatrixQuery } from "@/api/queries/CohortAnalyticsQueries";
 import type { CohortAnalyticsQueriesCohortMatrixQuery as CohortMatrixQueryType } from "@api/queries/__generated__/CohortAnalyticsQueriesCohortMatrixQuery.graphql";
 import {
@@ -1004,70 +1005,46 @@ const BuyerReportBody: React.FC<{
                     <td className="py-2.5 pr-3">
                       {r.providers.length > 0 ? r.providers.join(", ") : "—"}
                     </td>
-                    <td className="py-2.5 pr-3 text-right tab-num">
-                      <div className="relative py-1 px-1.5">
-                        {visitsBarPct > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            data-magnitude-bar="visits"
-                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                            style={{
-                              width: `${visitsBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.06)",
-                            }}
-                          />
-                        ) : null}
-                        <span className="relative z-[1]">{r.visitCount}</span>
-                      </div>
+                    <td className="py-2.5 pr-3 text-right whitespace-nowrap tabular-nums tab-num">
+                      <div>{r.visitCount}</div>
+                      <TableHairlineMeter
+                        pct={visitsBarPct}
+                        name="visits"
+                        align="right"
+                      />
                     </td>
-                    <td className="py-2.5 pr-3 text-right tab-num">
-                      <div className="relative py-1 px-1.5">
-                        {observedBarPct > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            data-magnitude-bar="observed"
-                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                            style={{
-                              width: `${observedBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.06)",
-                            }}
-                          />
-                        ) : null}
-                        <span className="relative z-[1]">{r.repObservedUnits}</span>
-                      </div>
+                    <td className="py-2.5 pr-3 text-right whitespace-nowrap tabular-nums tab-num">
+                      <div>{r.repObservedUnits}</div>
+                      <TableHairlineMeter
+                        pct={observedBarPct}
+                        name="observed"
+                        align="right"
+                      />
                     </td>
-                    <td className="py-2.5 pr-3 text-right tab-num">
-                      <div className="relative py-1 px-1.5">
-                        {upvBarPct > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            data-magnitude-bar="units-per-visit"
-                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                            style={{
-                              width: `${upvBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.06)",
-                            }}
-                          />
-                        ) : null}
-                        <div className="relative z-[1] font-semibold">
-                          {upv != null ? upv.toFixed(1) : "—"}
+                    <td className="py-2.5 pr-3 text-right whitespace-nowrap tabular-nums tab-num">
+                      <div className="font-semibold">
+                        {upv != null ? upv.toFixed(1) : "—"}
+                      </div>
+                      {vsMed != null && filteredReportRows.length >= 2 ? (
+                        <div
+                          className="text-xs font-medium"
+                          style={{
+                            color:
+                              vsMed > 0
+                                ? "var(--spark-ok-ink)"
+                                : vsMed < 0
+                                  ? "var(--spark-warn-ink, var(--spark-text-meta))"
+                                  : "var(--spark-text-meta)",
+                          }}
+                        >
+                          {vsMed > 0 ? `+${vsMed}%` : `${vsMed}%`} vs med
                         </div>
-                        {vsMed != null && filteredReportRows.length >= 2 ? (
-                          <div
-                            className="relative z-[1] text-xs font-medium"
-                            style={{
-                              color:
-                                vsMed > 0
-                                  ? "var(--spark-ok-ink)"
-                                  : vsMed < 0
-                                    ? "var(--spark-warn-ink, var(--spark-text-meta))"
-                                    : "var(--spark-text-meta)",
-                            }}
-                          >
-                            {vsMed > 0 ? `+${vsMed}%` : `${vsMed}%`} vs med
-                          </div>
-                        ) : null}
-                      </div>
+                      ) : null}
+                      <TableHairlineMeter
+                        pct={upvBarPct}
+                        name="units-per-visit"
+                        align="right"
+                      />
                     </td>
                     <td className="py-2.5 pr-3 text-right tab-num">
                       {formatHonestMoney(r.supportedBrandCost, {
@@ -1081,28 +1058,20 @@ const BuyerReportBody: React.FC<{
                     >
                       {cpu ?? <span style={META}>—</span>}
                     </td>
-                    <td className="py-2.5 pr-3 text-right tab-num">
-                      <div className="relative py-1 px-1.5">
-                        {registerBarPct > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            data-magnitude-bar="adjusted-pos"
-                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                            style={{
-                              width: `${registerBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.06)",
-                            }}
-                          />
-                        ) : null}
-                        <div className="relative z-[1]">
-                          {r.adjustedRegisterUnits != null
-                            ? `${r.adjustedRegisterUnits} units`
-                            : "—"}
-                        </div>
-                        <div className="relative z-[1] text-xs" style={META}>
-                          {r.posCoverageLabel}
-                        </div>
+                    <td className="py-2.5 pr-3 text-right whitespace-nowrap tabular-nums tab-num">
+                      <div>
+                        {r.adjustedRegisterUnits != null
+                          ? `${r.adjustedRegisterUnits} units`
+                          : "—"}
                       </div>
+                      <div className="text-xs" style={META}>
+                        {r.posCoverageLabel}
+                      </div>
+                      <TableHairlineMeter
+                        pct={registerBarPct}
+                        name="adjusted-pos"
+                        align="right"
+                      />
                     </td>
                     <td className="py-2.5 pr-3 max-w-xs">
                       {r.recommendationSummary ?? (
@@ -2128,60 +2097,32 @@ const BuyerBannerMatrixBody: React.FC<{
                         ) : null}
                       </div>
                     </td>
-                    <td className="py-2.5 px-2 text-right tab-num">
-                      <div className="relative py-0.5 px-1.5">
-                        {visitsBarPct > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            data-magnitude-bar="banner-visits"
-                            className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
-                            style={{
-                              width: `${visitsBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.06)",
-                            }}
-                          />
-                        ) : null}
-                        <span className="relative z-[1]">{r.visits}</span>
-                      </div>
+                    <td className="py-2.5 px-2 text-right whitespace-nowrap tabular-nums tab-num">
+                      <div>{r.visits}</div>
+                      <TableHairlineMeter
+                        pct={visitsBarPct}
+                        name="banner-visits"
+                        align="right"
+                      />
                     </td>
                     <td className="py-2.5 px-2 text-right tab-num" style={META}>
                       {r.uniqueStores}
                     </td>
-                    <td className="py-2.5 px-2 text-right tab-num">
-                      <div className="relative py-0.5 px-1.5">
-                        {consumersBarPct > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            data-magnitude-bar="banner-consumers"
-                            className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
-                            style={{
-                              width: `${consumersBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.06)",
-                            }}
-                          />
-                        ) : null}
-                        <span className="relative z-[1]">
-                          {r.consumers.toLocaleString("en-US")}
-                        </span>
-                      </div>
+                    <td className="py-2.5 px-2 text-right whitespace-nowrap tabular-nums tab-num">
+                      <div>{r.consumers.toLocaleString("en-US")}</div>
+                      <TableHairlineMeter
+                        pct={consumersBarPct}
+                        name="banner-consumers"
+                        align="right"
+                      />
                     </td>
-                    <td className="py-2.5 px-2 text-right tab-num font-semibold">
-                      <div className="relative py-0.5 px-1.5">
-                        {unitsBarPct > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            data-magnitude-bar="banner-units"
-                            className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
-                            style={{
-                              width: `${unitsBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.06)",
-                            }}
-                          />
-                        ) : null}
-                        <span className="relative z-[1]">
-                          {r.unitsSold.toLocaleString("en-US")}
-                        </span>
-                      </div>
+                    <td className="py-2.5 px-2 text-right whitespace-nowrap tabular-nums tab-num font-semibold">
+                      <div>{r.unitsSold.toLocaleString("en-US")}</div>
+                      <TableHairlineMeter
+                        pct={unitsBarPct}
+                        name="banner-units"
+                        align="right"
+                      />
                     </td>
                     <td
                       className="py-2.5 px-2 text-right tab-num font-semibold"

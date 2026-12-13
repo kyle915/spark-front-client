@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
+import { TableHairlineMeter } from "@/components/pages/reports/TableHairlineMeter";
 import { RoiPacingPageQuery } from "@/api/queries/RoiPacingQueries";
 import {
   DeleteDemoBudgetTargetMutation,
@@ -1364,59 +1365,29 @@ const PacingBody: React.FC<{
                         <td className="text-right tab-num py-2 px-2">
                           {row.visitCount}
                         </td>
-                        <td className="text-right tab-num py-2 px-2">
-                          <div className="relative py-1 px-1.5">
-                            {demoBarPct > 0 ? (
-                              <span
-                                aria-hidden="true"
-                                data-magnitude-bar="demo-dollars"
-                                className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                                style={{
-                                  width: `${demoBarPct}%`,
-                                  background: "rgba(var(--spark-ink-rgb), 0.06)",
-                                }}
-                              />
-                            ) : null}
-                            <span className="relative z-[1]">
-                              {money(row.demoDollars)}
-                            </span>
-                          </div>
+                        <td className="text-right whitespace-nowrap tabular-nums tab-num py-2 px-2">
+                          <div>{money(row.demoDollars)}</div>
+                          <TableHairlineMeter
+                            pct={demoBarPct}
+                            name="demo-dollars"
+                            align="right"
+                          />
                         </td>
-                        <td className="text-right tab-num py-2 px-2">
-                          <div className="relative py-1 px-1.5">
-                            {unitsBarPct > 0 ? (
-                              <span
-                                aria-hidden="true"
-                                data-magnitude-bar="units"
-                                className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                                style={{
-                                  width: `${unitsBarPct}%`,
-                                  background: "rgba(var(--spark-ink-rgb), 0.06)",
-                                }}
-                              />
-                            ) : null}
-                            <span className="relative z-[1]">
-                              {row.units ?? "—"}
-                            </span>
-                          </div>
+                        <td className="text-right whitespace-nowrap tabular-nums tab-num py-2 px-2">
+                          <div>{row.units ?? "—"}</div>
+                          <TableHairlineMeter
+                            pct={unitsBarPct}
+                            name="units"
+                            align="right"
+                          />
                         </td>
-                        <td className="text-right tab-num py-2 px-2">
-                          <div className="relative py-1 px-1.5">
-                            {salesBarPct > 0 ? (
-                              <span
-                                aria-hidden="true"
-                                data-magnitude-bar="sales-dollars"
-                                className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                                style={{
-                                  width: `${salesBarPct}%`,
-                                  background: "rgba(var(--spark-ink-rgb), 0.06)",
-                                }}
-                              />
-                            ) : null}
-                            <span className="relative z-[1]">
-                              {money(row.salesDollars)}
-                            </span>
-                          </div>
+                        <td className="text-right whitespace-nowrap tabular-nums tab-num py-2 px-2">
+                          <div>{money(row.salesDollars)}</div>
+                          <TableHairlineMeter
+                            pct={salesBarPct}
+                            name="sales-dollars"
+                            align="right"
+                          />
                         </td>
                         <td className="text-right tab-num py-2 px-2 font-medium">
                           {rate(row.unitsPerDollar)}

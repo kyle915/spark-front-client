@@ -126,7 +126,7 @@ describe("Anti-AI Design & Client/Buyer UX Upgrades", () => {
     const dash = read(
       "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
     );
-    expect(dash).toContain("ClientFieldSignalsLedger");
+    expect(dash).toContain("ClientRecommendedActionsWorkbench");
     expect(dash).toContain('aria-label="Items needing your attention"');
     expect(dash).toContain("<ClientProgramSnapshot");
   });

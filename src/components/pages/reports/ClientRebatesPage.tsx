@@ -51,6 +51,7 @@ import {
   rebateRowReturnMultiple,
 } from "./clientRebatesHelpers";
 import { computeMicroBarPct } from "./tableMagnitudeMath";
+import { TableHairlineMeter } from "./TableHairlineMeter";
 
 type RebateTableSortKey =
   | "name"
@@ -1001,43 +1002,25 @@ const RebatesBody: React.FC<{
                             </button>
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{row.submitted}</td>
-                          <td className="py-2 px-2 text-right tab-num font-semibold">
-                            <div className="relative py-0.5 px-1.5">
-                              {valBarPct > 0 ? (
-                                <span
-                                  aria-hidden="true"
-                                  data-magnitude-bar="validated"
-                                  className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
-                                  style={{
-                                    width: `${valBarPct}%`,
-                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
-                                  }}
-                                />
-                              ) : null}
-                              <span className="relative z-[1]">{row.validated}</span>
-                            </div>
+                          <td className="py-2 px-2 text-right whitespace-nowrap tabular-nums tab-num font-semibold">
+                            <div>{row.validated}</div>
+                            <TableHairlineMeter
+                              pct={valBarPct}
+                              name="validated"
+                              align="right"
+                            />
                           </td>
                           <td className="py-2 px-2 text-right tab-num" style={META}>
                             {appr != null ? `${appr}%` : "—"}
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.rebatePaid)}</td>
-                          <td className="py-2 px-2 text-right tab-num">
-                            <div className="relative py-0.5 px-1.5">
-                              {retailBarPct > 0 ? (
-                                <span
-                                  aria-hidden="true"
-                                  data-magnitude-bar="retail-spend"
-                                  className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
-                                  style={{
-                                    width: `${retailBarPct}%`,
-                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
-                                  }}
-                                />
-                              ) : null}
-                              <span className="relative z-[1]">
-                                {fmtUsd(row.receiptPurchaseTotal)}
-                              </span>
-                            </div>
+                          <td className="py-2 px-2 text-right whitespace-nowrap tabular-nums tab-num">
+                            <div>{fmtUsd(row.receiptPurchaseTotal)}</div>
+                            <TableHairlineMeter
+                              pct={retailBarPct}
+                              name="retail-spend"
+                              align="right"
+                            />
                           </td>
                           <td
                             className="py-2 pl-2 pr-3 text-right tab-num font-semibold whitespace-nowrap"
@@ -1180,43 +1163,25 @@ const RebatesBody: React.FC<{
                             </Link>
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{row.submitted}</td>
-                          <td className="py-2 px-2 text-right tab-num font-semibold">
-                            <div className="relative py-0.5 px-1.5">
-                              {valBarPct > 0 ? (
-                                <span
-                                  aria-hidden="true"
-                                  data-magnitude-bar="validated"
-                                  className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
-                                  style={{
-                                    width: `${valBarPct}%`,
-                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
-                                  }}
-                                />
-                              ) : null}
-                              <span className="relative z-[1]">{row.validated}</span>
-                            </div>
+                          <td className="py-2 px-2 text-right whitespace-nowrap tabular-nums tab-num font-semibold">
+                            <div>{row.validated}</div>
+                            <TableHairlineMeter
+                              pct={valBarPct}
+                              name="validated"
+                              align="right"
+                            />
                           </td>
                           <td className="py-2 px-2 text-right tab-num" style={META}>
                             {appr != null ? `${appr}%` : "—"}
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.rebatePaid)}</td>
-                          <td className="py-2 px-2 text-right tab-num">
-                            <div className="relative py-0.5 px-1.5">
-                              {retailBarPct > 0 ? (
-                                <span
-                                  aria-hidden="true"
-                                  data-magnitude-bar="retail-spend"
-                                  className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
-                                  style={{
-                                    width: `${retailBarPct}%`,
-                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
-                                  }}
-                                />
-                              ) : null}
-                              <span className="relative z-[1]">
-                                {fmtUsd(row.receiptPurchaseTotal)}
-                              </span>
-                            </div>
+                          <td className="py-2 px-2 text-right whitespace-nowrap tabular-nums tab-num">
+                            <div>{fmtUsd(row.receiptPurchaseTotal)}</div>
+                            <TableHairlineMeter
+                              pct={retailBarPct}
+                              name="retail-spend"
+                              align="right"
+                            />
                           </td>
                           <td
                             className="py-2 pl-2 pr-3 text-right tab-num font-semibold whitespace-nowrap"

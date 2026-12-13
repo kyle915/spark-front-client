@@ -1,0 +1,59 @@
+/* ========================================================================
+ * Spark Cockpit Shell Helpers
+ * ------------------------------------------------------------------------
+ * Clean-tech ops pills and fused KPI band utilities for `/today` and
+ * `/insights` parity across dark and light Spark modes.
+ * ====================================================================== */
+
+.spark-ops-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--spark-hairline, var(--spark-border));
+  background: var(--spark-surface-2);
+  color: var(--spark-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.spark-ops-pill:hover {
+  border-color: var(--spark-border);
+  color: var(--spark-text);
+}
+
+.spark-ops-pill.is-ok {
+  background: var(--spark-ok-bg);
+  color: var(--spark-ok-ink);
+  border-color: var(--spark-ok-border);
+}
+
+.spark-ops-pill.is-warn {
+  background: rgba(239, 90, 42, 0.12);
+  color: var(--spark-warn-ink, #ef5a2a);
+  border-color: rgba(239, 90, 42, 0.28);
+}
+
+.spark-today-kpi-band {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--spark-hairline, var(--spark-border));
+  border-radius: var(--spark-radius-card, 12px);
+  background: var(--spark-surface);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 1024px) {
+  .spark-today-kpi-band {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}

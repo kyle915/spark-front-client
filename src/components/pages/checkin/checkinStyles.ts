@@ -197,3 +197,32 @@ export const secondaryBtn: CSSProperties = {
   fontWeight: 600,
   cursor: "pointer",
 };
+
+export const CHECKIN_CLASSES = {
+  shell: "spark-checkin spark-checkin-shell",
+  card: "spark-checkin-card",
+  h2: "spark-checkin-h2",
+  label: "spark-checkin-label",
+  helper: "spark-checkin-helper",
+  input: "spark-checkin-input",
+  err: "spark-checkin-err",
+  primaryBtn: "spark-checkin-btn-primary",
+  secondaryBtn: "spark-checkin-btn-secondary",
+  pillBtn: "spark-checkin-pill-btn",
+} as const;
+
+type CheckinAccentVars = CSSProperties & {
+  "--checkin-btn-bg": string;
+  "--checkin-btn-ink": string;
+};
+
+export function checkinAccentVars(
+  accent: string | null | undefined,
+): CSSProperties {
+  const bg = safeButtonAccent(accent);
+  const vars: CheckinAccentVars = {
+    "--checkin-btn-bg": bg,
+    "--checkin-btn-ink": inkOnAccent(bg),
+  };
+  return vars;
+}

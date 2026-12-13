@@ -30,6 +30,7 @@ import SparkSheet from "@/shared/SparkSheet";
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
+import { TableHairlineMeter } from "@/components/pages/reports/TableHairlineMeter";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuthStore } from "@/store/authStore";
 import { downloadCsvFile, sanitizeCsvFilename } from "@/public/pitch/pitchCsvExport";
@@ -1378,54 +1379,37 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                               {item.notes ? ` · ${item.notes}` : ""}
                             </p>
                           </td>
-                          <td className="p-3 text-right font-bold tab-num text-sm">
-                            <div className="relative py-1 px-1.5">
-                              {onHandBarPct > 0 ? (
-                                <span
-                                  aria-hidden="true"
-                                  data-magnitude-bar="on-hand"
-                                  className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                                  style={{
-                                    width: `${onHandBarPct}%`,
-                                    background: item.isLowStock
-                                      ? "rgba(239, 90, 42, 0.12)"
-                                      : "rgba(var(--spark-ink-rgb), 0.06)",
-                                  }}
-                                />
-                              ) : null}
-                              <div className="relative z-[1]">
-                                {item.quantityOnHand.toLocaleString()} {item.unitType}
-                                <span
-                                  className="block text-[11px] font-normal"
-                                  style={{ color: "var(--spark-text-meta)" }}
-                                >
-                                  Min {item.lowStockThreshold}
-                                </span>
-                              </div>
+                          <td className="p-3 text-right font-bold whitespace-nowrap tabular-nums tab-num text-sm">
+                            <div>
+                              {item.quantityOnHand.toLocaleString()} {item.unitType}
+                              <span
+                                className="block text-[11px] font-normal"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                Min {item.lowStockThreshold}
+                              </span>
                             </div>
+                            <TableHairlineMeter
+                              pct={onHandBarPct}
+                              name="on-hand"
+                              tone={item.isLowStock ? "warn" : "default"}
+                              align="right"
+                            />
                           </td>
                           <td className="p-3 text-right tab-num">
                             {item.upcomingDemosInMarket ?? 0} demos
                           </td>
-                          <td className="p-3 text-right tab-num">
-                            <div className="relative py-1 px-1.5">
-                              {estNeededBarPct > 0 ? (
-                                <span
-                                  aria-hidden="true"
-                                  data-magnitude-bar="est-needed"
-                                  className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                                  style={{
-                                    width: `${estNeededBarPct}%`,
-                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
-                                  }}
-                                />
-                              ) : null}
-                              <span className="relative z-[1]">
-                                {item.estimatedCasesNeeded != null
-                                  ? `${item.estimatedCasesNeeded.toFixed(1)} cases`
-                                  : "—"}
-                              </span>
+                          <td className="p-3 text-right whitespace-nowrap tabular-nums tab-num">
+                            <div>
+                              {item.estimatedCasesNeeded != null
+                                ? `${item.estimatedCasesNeeded.toFixed(1)} cases`
+                                : "—"}
                             </div>
+                            <TableHairlineMeter
+                              pct={estNeededBarPct}
+                              name="est-needed"
+                              align="right"
+                            />
                           </td>
                           <td className="p-3 min-w-[132px]">
                             {(() => {

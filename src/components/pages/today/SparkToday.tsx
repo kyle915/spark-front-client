@@ -35,12 +35,13 @@ import useSidebarCounts from "@/hooks/useSidebarCounts";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import useBaLabel from "@/hooks/useBaLabel";
-import { SparkBentoTile } from "@/shared/SparkStatBlocks";
 import { todayGroundKpis, todayShowsGroundTiles } from "@/shared/sparkStat";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
+import { CountReel } from "@/motion/CountReel";
+import { LeafTabs } from "@/motion/LeafTabs";
 import {
   matchesTerritoryScope,
   useActiveTerritoryScope,
@@ -79,44 +80,73 @@ const prefersReducedMotion = (): boolean =>
 const plural = (n: number, one: string, many: string): string =>
   n === 1 ? one : many;
 
-/** Live queue counts that already exist. Not a new KPI. */
-function TodayQueueLine() {
+const MOBILE_VIEW_OPTIONS = [
+  { key: "map" as const, label: "Map" },
+  { key: "list" as const, label: "List" },
+] as const;
+
+/** Live ops triage queue pills surfaced in the Today header for staff. */
+function TodayOpsQueuePillBar() {
   const counts = useSidebarCounts();
   const { tenantSlug, tenantMeta } = useAuthStore();
   const missingOn = showsMissingRecaps(tenantSlug, tenantMeta?.requestUrlName);
-  const parts: { to: string; text: string }[] = [
+  const parts: { to: string; count: number; label: string }[] = [
     {
       to: "/recaps/list?status=needs_review",
-      text: `${counts.recapsNeedsReview.toLocaleString("en-US")} ${
-        counts.recapsNeedsReview === 1 ? "recap needs review" : "recaps need review"
-      }`,
+      count: counts.recapsNeedsReview,
+      label:
+        counts.recapsNeedsReview === 1
+          ? "recap needs review"
+          : "recaps need review",
     },
   ];
   if (missingOn) {
     parts.push({
       to: "/recaps/missing",
-      text: `${counts.recapsDue.toLocaleString("en-US")} missing ${
-        counts.recapsDue === 1 ? "recap" : "recaps"
-      }`,
+      count: counts.recapsDue,
+      label: counts.recapsDue === 1 ? "missing recap" : "missing recaps",
     });
   }
   parts.push({
     to: "/approvals",
-    text: `${counts.approvals.toLocaleString("en-US")} ${
-      counts.approvals === 1 ? "approval" : "approvals"
-    }`,
+    count: counts.approvals,
+    label: counts.approvals === 1 ? "approval" : "approvals",
   });
   return (
-    <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
-      {parts.map((part, index) => (
-        <span key={part.to}>
-          {index > 0 ? " · " : null}
-          <Link to={part.to} className="underline" style={{ color: "var(--spark-text)" }}>
-            {part.text}
+    <div
+      data-testid="today-ops-queue-pills"
+      role="region"
+      aria-label="Operations triage queues"
+      className="flex flex-wrap items-center gap-1.5"
+    >
+      {parts.map((part) => {
+        const hasAttention = part.count > 0;
+        return (
+          <Link
+            key={part.to}
+            to={part.to}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-spark-hairline bg-spark-surface px-2.5 py-1 text-xs font-medium text-spark-secondary hover:bg-spark-surface-2 hover:text-spark-text no-underline transition-colors"
+          >
+            {hasAttention ? (
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-spark-orange shrink-0"
+                aria-hidden="true"
+              />
+            ) : null}
+            <span
+              className={
+                hasAttention
+                  ? "font-semibold text-spark-text tab-num"
+                  : "tab-num text-spark-meta"
+              }
+            >
+              {part.count.toLocaleString("en-US")}
+            </span>
+            <span>{part.label}</span>
           </Link>
-        </span>
-      ))}
-    </p>
+        );
+      })}
+    </div>
   );
 }
 
@@ -143,48 +173,39 @@ function EventRow({
         <StatusPin status={event.status} size={20} />
       </span>
       <div className="flex-1 min-w-0">
-        <p className="font-semibold text-sm truncate">{event.name}</p>
+        <p className="font-semibold text-sm truncate text-spark-text">{event.name}</p>
         <p
-          className="text-xs mt-0.5 truncate"
-          style={{
-            color:
-              noShow || event.status === "late"
-                ? "var(--spark-orange)"
-                : "var(--spark-text-secondary)",
-          }}
+          className={`text-xs mt-0.5 truncate ${
+            noShow || event.status === "late"
+              ? "text-spark-orange"
+              : "text-spark-secondary"
+          }`}
         >
           {STATUS_META[event.status].label}
           {event.place ? (
-            <span style={{ color: "var(--spark-text-meta)" }}> · {event.place}</span>
+            <span className="text-spark-meta"> · {event.place}</span>
           ) : null}
         </p>
         {event.address ? (
-          <p
-            className="text-xs mt-1 truncate"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
+          <p className="text-xs mt-1 truncate text-spark-meta">
             {event.address}
           </p>
         ) : null}
         {people.map((line, i) => (
           <p
             key={`${i}-${line}`}
-            className="text-xs mt-1 truncate"
-            style={{ color: "var(--spark-text-secondary)" }}
+            className="text-xs mt-1 truncate text-spark-secondary"
           >
             {line}
           </p>
         ))}
       </div>
       <div className="text-right shrink-0">
-        <p className="text-sm font-semibold tabular-nums">
+        <p className="text-sm font-semibold tabular-nums text-spark-text">
           {event.startLabel || "No time"}
         </p>
         {event.endLabel ? (
-          <p
-            className="text-xs mt-0.5 tabular-nums"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
+          <p className="text-xs mt-0.5 tabular-nums text-spark-meta">
             to {event.endLabel}
           </p>
         ) : null}
@@ -195,35 +216,30 @@ function EventRow({
     <li
       ref={rowRef}
       aria-current={selected ? "true" : undefined}
-      style={{
-        borderBottom: "1px solid var(--spark-border)",
-        background: selected ? "rgba(var(--spark-ink-rgb), 0.04)" : undefined,
-        boxShadow: selected ? "inset 3px 0 0 var(--spark-text)" : undefined,
-      }}
+      className={`border-b border-spark-hairline ${
+        selected
+          ? "bg-spark-surface-2 shadow-[inset_3px_0_0_var(--spark-text)]"
+          : ""
+      }`}
     >
       {onMap ? (
         <button
           type="button"
           onClick={() => onShowOnMap(event.uuid)}
           title="Show on the map"
-          className="spark-row-hover block w-full text-left px-4 pt-3 pb-1.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2"
-          style={{ color: "var(--spark-text)", outlineColor: "var(--spark-text)" }}
+          className="spark-row-hover block w-full text-left px-4 pt-3 pb-1.5 cursor-pointer text-spark-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-spark-text"
         >
           {body}
         </button>
       ) : (
         <div className="px-4 pt-3 pb-1.5">{body}</div>
       )}
-      <p
-        className="flex flex-wrap gap-x-3 px-4 pb-3 pl-12 text-xs"
-        style={{ color: "var(--spark-text-meta)" }}
-      >
+      <p className="flex flex-wrap gap-x-3 px-4 pb-3 pl-12 text-xs text-spark-meta">
         {onMap ? null : <span>No map position</span>}
         <Link
           to={`/event/view/${event.uuid}`}
           state={returnState}
-          className="underline"
-          style={{ color: "var(--spark-text-secondary)" }}
+          className="underline text-spark-secondary hover:text-spark-text transition-colors"
         >
           Open event
         </Link>
@@ -536,11 +552,69 @@ const Inner: React.FC<{
     [navigate, returnState],
   );
 
+  const statusFilterOptions = useMemo(
+    () =>
+      [
+        { key: "all" as const, label: "All", count: filterBuckets.all },
+        {
+          key: "on_clock" as const,
+          label: "On the clock",
+          count: filterBuckets.on_clock,
+        },
+        {
+          key: "starting_soon" as const,
+          label: "Starting soon",
+          count: filterBuckets.starting_soon,
+        },
+        {
+          key: "attention" as const,
+          label:
+            filterBuckets.attention > 0 ? (
+              <span className="text-spark-orange font-semibold">
+                Needs attention
+              </span>
+            ) : (
+              "Needs attention"
+            ),
+          count: filterBuckets.attention,
+        },
+      ] as const,
+    [filterBuckets],
+  );
+
+  const groundKpis = useMemo(() => todayGroundKpis(counts), [counts]);
   const tiles = todayShowsGroundTiles(counts) ? (
-    <div className="spark-bento" aria-label="Today on the ground">
-      {todayGroundKpis(counts).map((k) => (
-        <SparkBentoTile key={k.label} {...k} />
-      ))}
+    <div
+      data-testid="today-kpi-band"
+      aria-label="Today on the ground"
+      className={`spark-kpi-band spark-card overflow-hidden grid grid-cols-2 ${
+        groundKpis.length >= 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"
+      } divide-y sm:divide-y-0 sm:divide-x divide-spark-hairline`}
+    >
+      {groundKpis.map((k) => {
+        const isOrange = k.tone === "orange" || Boolean(k.deltaAttention);
+        return (
+          <div key={k.label} className="px-3.5 py-2.5 min-w-0">
+            <p className="spark-kpi-label m-0 truncate">{k.label}</p>
+            <p
+              className={`display text-lg font-semibold tab-num m-0 mt-0.5 leading-tight ${
+                isOrange ? "text-spark-orange" : "text-spark-text"
+              }`}
+            >
+              {typeof k.count === "number" ? (
+                <CountReel value={k.count} />
+              ) : (
+                k.value
+              )}
+            </p>
+            {k.hint ? (
+              <p className="text-xs text-spark-meta m-0 mt-0.5 truncate">
+                {k.hint}
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   ) : null;
 
@@ -604,26 +678,12 @@ const Inner: React.FC<{
             <TodayLowStockSection queryRef={lowStockQueryRef} />
           </Suspense>
         </ErrorBoundary>
-        <p
-          className="spark-card px-4 py-3 text-sm"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
+        <p className="spark-card px-4 py-3 text-sm text-spark-secondary">
           No events on the books today.{" "}
-          <Link
-            to="/upcoming"
-            className="underline"
-            style={{ color: "var(--spark-text)" }}
-          >
+          <Link to="/upcoming" className="underline text-spark-text">
             See upcoming events
           </Link>
         </p>
-        {!isClient ? (
-          <ErrorBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <TodayQueueLine />
-            </Suspense>
-          </ErrorBoundary>
-        ) : null}
       </div>
     );
   }
@@ -652,38 +712,14 @@ const Inner: React.FC<{
       </ErrorBoundary>
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="pill-group flex-wrap" role="group" aria-label="Filter today's shifts by status">
-          {(
-            [
-              { id: "all", label: "All", count: filterBuckets.all },
-              { id: "on_clock", label: "On the clock", count: filterBuckets.on_clock },
-              { id: "starting_soon", label: "Starting soon", count: filterBuckets.starting_soon },
-              { id: "attention", label: "Needs attention", count: filterBuckets.attention },
-            ] as const
-          ).map((pill) => {
-            const isAlert = pill.id === "attention" && pill.count > 0;
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setStatusFilter(pill.id)}
-                className={`pill-btn inline-flex items-center gap-1.5 ${statusFilter === pill.id ? "on" : ""}`}
-                style={isAlert ? { color: "var(--spark-orange)" } : undefined}
-              >
-                <span>{pill.label}</span>
-                <span
-                  className="tab-num"
-                  style={{
-                    opacity: isAlert ? 1 : 0.72,
-                    fontWeight: isAlert ? 700 : undefined,
-                  }}
-                >
-                  {pill.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <LeafTabs
+          size="sm"
+          ariaLabel="Filter today's shifts by status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={statusFilterOptions}
+          className="flex-wrap"
+        />
 
         <div className="flex items-center gap-2 flex-wrap">
           <input
@@ -693,13 +729,7 @@ const Inner: React.FC<{
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search store, market, or BA… (/)"
             aria-label="Search today's events by store, market, or BA"
-            className="px-3 py-1.5 rounded-[8px] text-xs"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              minWidth: 215,
-            }}
+            className="px-3 py-1.5 rounded-[8px] text-xs bg-spark-bg border border-spark-border text-spark-text min-w-[215px] placeholder:text-spark-meta"
           />
           <button
             type="button"
@@ -707,7 +737,11 @@ const Inner: React.FC<{
             disabled={filteredEvents.length === 0}
             className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-[8px] cursor-pointer disabled:opacity-50"
           >
-            {briefCopied ? <Check size={13} /> : <Copy size={13} />}
+            {briefCopied ? (
+              <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+            )}
             {briefCopied ? "Brief copied" : "Copy Today Brief"}
           </button>
           <button
@@ -716,38 +750,24 @@ const Inner: React.FC<{
             disabled={filteredEvents.length === 0}
             className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-[8px] cursor-pointer disabled:opacity-50"
           >
-            <Download size={13} />
+            <Download size={13} strokeWidth={1.75} aria-hidden="true" />
             Export CSV
           </button>
           {showMap ? (
-            <div
-              className="pill-group lg:hidden"
-              role="group"
-              aria-label="Switch between map and list"
-            >
-              <button
-                type="button"
-                onClick={() => setMobileView("map")}
-                className={`pill-btn ${mobileView === "map" ? "on" : ""}`}
-              >
-                Map
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileView("list")}
-                className={`pill-btn ${mobileView === "list" ? "on" : ""}`}
-              >
-                List
-              </button>
-            </div>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Switch between map and list"
+              value={mobileView}
+              onChange={setMobileView}
+              options={MOBILE_VIEW_OPTIONS}
+              className="lg:hidden"
+            />
           ) : null}
         </div>
       </div>
 
       {!showMap && coverage.note ? (
-        <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-          {coverage.note}
-        </p>
+        <p className="text-sm text-spark-meta">{coverage.note}</p>
       ) : null}
       <div
         className={
@@ -758,17 +778,14 @@ const Inner: React.FC<{
       >
         {showMap ? (
           <div
-            className={`spark-card overflow-hidden order-1 flex-col h-[460px] lg:h-[calc(100dvh-250px)] lg:min-h-[580px] lg:max-h-[820px] ${
+            className={`spark-card overflow-hidden order-1 flex-col h-[440px] lg:h-[calc(100dvh-290px)] lg:min-h-[470px] lg:max-h-[680px] ${
               mobileView === "map" ? "flex" : "hidden lg:flex"
             }`}
           >
             <div className="relative flex-1 min-h-0">
               <Suspense
                 fallback={
-                  <div
-                    className="absolute inset-0 grid place-items-center text-xs"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
+                  <div className="absolute inset-0 grid place-items-center text-xs text-spark-meta">
                     Loading map…
                   </div>
                 }
@@ -788,15 +805,10 @@ const Inner: React.FC<{
                 />
               </Suspense>
             </div>
-            <div
-              className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5"
-              style={{ borderTop: "1px solid var(--spark-border)" }}
-            >
+            <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 border-t border-spark-border">
               <MapLegend showPhones={filteredBas.length > 0} />
               {coverage.note ? (
-                <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                  {coverage.note}
-                </p>
+                <p className="text-xs text-spark-meta">{coverage.note}</p>
               ) : null}
             </div>
           </div>
@@ -806,33 +818,26 @@ const Inner: React.FC<{
         <div
           className={`spark-card overflow-hidden flex-col order-2 ${
             showMap
-              ? `${mobileView === "list" ? "flex" : "hidden lg:flex"} min-h-[280px] max-h-[560px] lg:max-h-[calc(100dvh-250px)] lg:h-[calc(100dvh-250px)] lg:min-h-[580px]`
+              ? `${mobileView === "list" ? "flex" : "hidden lg:flex"} min-h-[280px] max-h-[540px] lg:h-[calc(100dvh-290px)] lg:min-h-[470px] lg:max-h-[680px]`
               : "flex"
           }`}
         >
-          <div
-            className="p-4 flex items-start justify-between gap-3"
-            style={{ borderBottom: "1px solid var(--spark-border)" }}
-          >
+          <div className="p-4 flex items-start justify-between gap-3 border-b border-spark-border">
             <div className="min-w-0">
-              <h3 className="font-bold">
+              <h3 className="font-bold text-spark-text">
                 Today
-                <span
-                  className="text-xs font-normal ml-2 tab-num"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
+                <span className="text-xs font-normal ml-2 tab-num text-spark-meta">
                   {filtersActive
                     ? `${filteredEvents.length} of ${events.length} ${plural(events.length, "event", "events")}`
                     : `${events.length} ${plural(events.length, "event", "events")}`}
                 </span>
               </h3>
-              <p className="text-xs mt-1 tab-num" style={{ color: "var(--spark-text-meta)" }}>
+              <p className="text-xs mt-1 tab-num text-spark-meta">
                 {counts.onClock} clocked in · {clockSummary.clockedOut} clocked out ·{" "}
                 <span
-                  style={{
-                    color:
-                      clockSummary.noShows > 0 ? "var(--spark-orange)" : undefined,
-                  }}
+                  className={
+                    clockSummary.noShows > 0 ? "text-spark-orange" : undefined
+                  }
                 >
                   {clockSummary.noShows} {plural(clockSummary.noShows, "no-show", "no-shows")}
                 </span>
@@ -841,18 +846,14 @@ const Inner: React.FC<{
             {!isClient ? (
               <Link
                 to="/live-board"
-                className="text-xs underline shrink-0"
-                style={{ color: "var(--spark-text)" }}
+                className="text-xs underline shrink-0 text-spark-text"
               >
                 On the clock
               </Link>
             ) : null}
           </div>
           {filteredEvents.length === 0 ? (
-            <div
-              className="p-6 text-center text-sm space-y-2"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
+            <div className="p-6 text-center text-sm space-y-2 text-spark-meta">
               <p>No shifts match this filter.</p>
               <button
                 type="button"
@@ -860,8 +861,7 @@ const Inner: React.FC<{
                   setStatusFilter("all");
                   setSearchQuery("");
                 }}
-                className="underline font-semibold text-xs cursor-pointer"
-                style={{ color: "var(--spark-text)" }}
+                className="underline font-semibold text-xs cursor-pointer text-spark-text"
               >
                 Reset filters
               </button>
@@ -970,6 +970,15 @@ export default function SparkToday() {
             isClient
               ? "Live schedule and check-in status across today's activations."
               : "Live bookings and check-ins for today. Punch edits live under On the clock."
+          }
+          action={
+            !isClient ? (
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <TodayOpsQueuePillBar />
+                </Suspense>
+              </ErrorBoundary>
+            ) : undefined
           }
         />
 

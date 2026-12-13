@@ -30,6 +30,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
+import { TableHairlineMeter } from "@/components/pages/reports/TableHairlineMeter";
 import { PlanGateCallout } from "./PlanGateCallout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -743,50 +744,35 @@ const DemoCostsBody: React.FC<{
                         {r.visitCount} ({r.completeVisitCount} ok /{" "}
                         {r.incompleteVisitCount} inc)
                       </td>
-                      <td className="py-2.5 pr-3 tab-num font-semibold">
-                        <div className="relative py-1 px-1.5">
-                          {totalBarPct > 0 ? (
-                            <span
-                              aria-hidden="true"
-                              data-magnitude-bar="total-cost"
-                              className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                              style={{
-                                width: `${totalBarPct}%`,
-                                background: "rgba(var(--spark-ink-rgb), 0.06)",
-                              }}
-                            />
-                          ) : null}
-                          <span className="relative z-[1]">
-                            {r.totalCost != null
-                              ? formatHonestMoney(r.totalCost, {
-                                  isConfirmedZero: true,
-                                })
-                              : `${formatHonestMoney(r.knownTotalCost, { isConfirmedZero: true })} + Unknown`}
-                          </span>
+                      <td className="py-2.5 pr-3 whitespace-nowrap tabular-nums tab-num font-semibold">
+                        <div>
+                          {r.totalCost != null
+                            ? formatHonestMoney(r.totalCost, {
+                                isConfirmedZero: true,
+                              })
+                            : `${formatHonestMoney(r.knownTotalCost, { isConfirmedZero: true })} + Unknown`}
                         </div>
+                        <TableHairlineMeter
+                          pct={totalBarPct}
+                          name="total-cost"
+                          align="left"
+                        />
                       </td>
                       <td
-                        className="py-2.5 pr-3 tab-num font-semibold"
+                        className="py-2.5 pr-3 whitespace-nowrap tabular-nums tab-num font-semibold"
                         style={{ color: "var(--spark-ok-ink)" }}
                       >
-                        <div className="relative py-1 px-1.5">
-                          {supportedBarPct > 0 ? (
-                            <span
-                              aria-hidden="true"
-                              data-magnitude-bar="supported-cost"
-                              className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                              style={{
-                                width: `${supportedBarPct}%`,
-                                background: "rgba(var(--spark-ink-rgb), 0.06)",
-                              }}
-                            />
-                          ) : null}
-                          <span className="relative z-[1]">
-                            {formatHonestMoney(r.supportedCost, {
-                              isConfirmedZero: true,
-                            })}
-                          </span>
+                        <div>
+                          {formatHonestMoney(r.supportedCost, {
+                            isConfirmedZero: true,
+                          })}
                         </div>
+                        <TableHairlineMeter
+                          pct={supportedBarPct}
+                          name="supported-cost"
+                          tone="ok"
+                          align="left"
+                        />
                       </td>
                       <td className="py-2.5 pr-3 tab-num" style={META}>
                         ${r.invoicedCost} / ${r.paidCost}

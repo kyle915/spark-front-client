@@ -1,8 +1,17 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import React, {
+  Suspense,
+  lazy,
+  startTransition,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
+import { fetchQuery } from "relay-runtime";
 import { ArrowRight } from "lucide-react";
 import { ClientLiveActivationsQuery } from "@/api/queries/ClientLiveActivationsQuery";
 import type { ClientLiveActivationsQuery as ClientLiveActivationsQueryType } from "@api/queries/__generated__/ClientLiveActivationsQuery.graphql";
+import { useVisibilityInterval } from "@/hooks/useVisibilityInterval";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -21,8 +30,24 @@ const HappeningTodaySheet = lazy(loadHappeningTodaySheet);
 export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
   tenantId,
 }) => {
+  const environment = useRelayEnvironment();
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const [pollTick, setPollTick] = useState(0);
+
+  useVisibilityInterval(() => {
+    void fetchQuery<ClientLiveActivationsQueryType>(
+      environment,
+      ClientLiveActivationsQuery,
+      { tenantId, ...territoryArgs },
+      { fetchPolicy: "network-only" },
+    )
+      .toPromise()
+      .then(() => {
+        startTransition(() => setPollTick((t) => t + 1));
+      })
+      .catch(() => {});
+  }, 60_000);
 
   const data = useLazyLoadQuery<ClientLiveActivationsQueryType>(
     ClientLiveActivationsQuery,
@@ -32,7 +57,7 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
     },
     {
       fetchPolicy: "store-or-network",
-      fetchKey: `${tenantId}|${scope.states.join(",")}|${scope.chains.join(",")}`,
+      fetchKey: `${tenantId}|${scope.states.join(",")}|${scope.chains.join(",")}|${pollTick}`,
     },
   );
 
@@ -104,44 +129,35 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
         }}
         onClick={() => setSheetOpen(true)}
         data-testid="happening-today-banner"
-        className="spark-card w-full text-left px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-3 cursor-pointer transition hover:opacity-95 active:scale-[0.995]"
-        style={{
-          border: "1px solid var(--spark-ok-border, var(--spark-border))",
-        }}
+        className="spark-card w-full text-left px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-3 cursor-pointer transition hover:opacity-95 active:scale-[0.995] border border-[var(--spark-ok-border,var(--spark-border))]"
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <span className="spark-live-clock-dot" aria-hidden="true" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span
-                className="text-xs font-semibold uppercase tracking-[0.06em]"
-                style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
-              >
+              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--spark-ok-ink,var(--spark-text))]">
                 Happening today
               </span>
               <span
-                className="text-sm font-semibold tab-num"
-                style={{ color: "var(--spark-text)" }}
+                data-testid="happening-today-live-pulse"
+                className="text-[11px] font-medium tab-num text-spark-meta"
               >
+                Live · 60s
+              </span>
+              <span className="text-sm font-semibold tab-num text-spark-text">
                 {breakdown.headline}
               </span>
             </div>
             {breakdown.detail ? (
-              <p
-                className="text-xs tab-num m-0 mt-0.5"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
+              <p className="text-xs tab-num m-0 mt-0.5 text-spark-secondary">
                 {breakdown.detail}
               </p>
             ) : null}
           </div>
         </div>
-        <span
-          className="inline-flex items-center gap-1.5 text-xs font-semibold shrink-0"
-          style={{ color: "var(--spark-text)" }}
-        >
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold shrink-0 text-spark-text">
           <span>View live map &amp; feed</span>
-          <ArrowRight size={13} strokeWidth={2} />
+          <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
         </span>
       </button>
 

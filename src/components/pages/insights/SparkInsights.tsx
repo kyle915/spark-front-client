@@ -1,4 +1,12 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import DashboardProgramSwitch from "@/field/DashboardProgramSwitch";
 import FieldMarketingScorecard from "@/field/FieldMarketingScorecard";
 import { isTorchTenant } from "@/field/torch";
@@ -27,9 +35,13 @@ import {
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
+import { useChannelLensStore } from "@/store/channelLensStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
+import { monthKey } from "@/lib/storeProfile";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { AdminInsightsOverviewQuery } from "@/api/queries/AdminInsightsOverviewQuery";
+import type { AdminInsightsOverviewQuery as AdminInsightsOverviewQueryType } from "@api/queries/__generated__/AdminInsightsOverviewQuery.graphql";
 import { EventDashboardTimelineQuery } from "@/api/queries/EventDashboardTimelineQuery";
 import type { EventDashboardTimelineQuery as EventDashboardTimelineQueryType } from "@api/queries/__generated__/EventDashboardTimelineQuery.graphql";
 import { TenantWhatChangedQuery } from "@/api/queries/TenantWhatChangedQuery";
@@ -47,11 +59,13 @@ import Callouts from "@/components/explain/Callouts";
 import { LatestMonthHighlight } from "@/components/explain/MonthHighlight";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkInfoTip from "@/shared/SparkInfoTip";
-import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { DashboardSkeleton, PanelSkeleton } from "@/layout/PageSkeletons";
 import { CountReel } from "@/motion/CountReel";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { computeStackedMixSegments } from "@/components/insights/pacingAndFunnelMath";
 import { ProgramPerformanceStage } from "@/components/charts/ProgramPerformanceStage";
 import { formatFriendlyDateRange } from "@/components/charts/programPerformanceHelpers";
+import { computePriorDateWindow } from "@/components/pages/reports/programReportHelpers";
 import { cleanEventName, formatTimelineDay, timelineKind } from "@/utils/eventLabel";
 import {
   comparisonPeriodForRange,
@@ -129,31 +143,20 @@ export const ActivationBreakdownView: React.FC<{
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div>
           <h2
-            className="display text-lg lg:text-xl font-bold m-0"
-            style={{
-              letterSpacing: "-0.02em",
-              color: demoted ? "rgba(var(--spark-ink-rgb),0.65)" : undefined,
-            }}
+            className={`display text-lg lg:text-xl font-bold m-0 tracking-[-0.02em] ${
+              demoted ? "text-spark-secondary" : "text-spark-text"
+            }`}
           >
             By activation type
           </h2>
-          <p
-            className="text-xs tab-num m-0 mt-0.5"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
+          <p className="text-xs tab-num m-0 mt-0.5 text-spark-meta">
             Confirmed &amp; completed · {rangeLabel}
             {demoted ? " · mostly quiet" : ""}
           </p>
         </div>
-        <p
-          className="display tab-num text-xl font-semibold m-0"
-          style={{ color: "var(--spark-text)", letterSpacing: "-0.025em" }}
-        >
+        <p className="display tab-num text-xl font-semibold m-0 text-spark-text tracking-[-0.025em]">
           <CountReel value={total} />{" "}
-          <span
-            className="text-xs font-normal"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
+          <span className="text-xs font-normal text-spark-meta">
             {total === 1 ? "activation" : "activations"}
           </span>
         </p>
@@ -161,8 +164,7 @@ export const ActivationBreakdownView: React.FC<{
 
       {/* Single segmented 100% stacked bar (GPU scaleX fills) */}
       <div
-        className="relative h-3.5 w-full rounded-full overflow-hidden"
-        style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+        className="relative h-3.5 w-full rounded-full overflow-hidden bg-spark-surface-2"
         aria-label={`Activation mix across ${total} activations`}
       >
         {(() => {
@@ -210,23 +212,14 @@ export const ActivationBreakdownView: React.FC<{
                 style={{ background: color }}
                 aria-hidden="true"
               />
-              <span
-                className="text-xs font-medium"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
+              <span className="text-xs font-medium text-spark-secondary">
                 {s.label}
               </span>
-              <span
-                className="display tab-num text-sm font-semibold"
-                style={{ color: "var(--spark-text)" }}
-              >
+              <span className="display tab-num text-sm font-semibold text-spark-text">
                 <CountReel value={s.count} />
               </span>
               {total > 0 ? (
-                <span
-                  className="text-xs font-medium tab-num"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
+                <span className="text-xs font-medium tab-num text-spark-meta">
                   {s.sharePct}%
                 </span>
               ) : null}
@@ -362,32 +355,23 @@ function InsightsTimeline({
     <div className="spark-card p-5 sm:p-6">
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h2
-            className="display text-lg lg:text-xl font-bold m-0"
-            style={{ letterSpacing: "-0.02em" }}
-          >
+          <h2 className="display text-lg lg:text-xl font-bold m-0 tracking-[-0.02em]">
             Timeline
           </h2>
           {selectedState ? (
             <span
               data-testid="insights-active-state-pill"
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold tab-num"
-              style={{
-                background: "var(--spark-ok-bg)",
-                color: "var(--spark-ok-ink)",
-                border: "1px solid var(--spark-ok-border)",
-              }}
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold tab-num bg-[var(--spark-ok-bg)] text-[var(--spark-ok-ink)] border border-[var(--spark-ok-border)]"
             >
               <span>State: {selectedState}</span>
               <button
                 type="button"
                 onClick={onClearState}
                 aria-label={`Clear ${selectedState} filter`}
-                className="inline-flex items-center justify-center rounded-full bg-transparent border-0 p-0 cursor-pointer hover:opacity-80"
-                style={{ color: "inherit" }}
+                className="inline-flex items-center justify-center rounded-full bg-transparent border-0 p-0 cursor-pointer text-inherit hover:opacity-80"
                 title="Clear state filter"
               >
-                <X size={12} strokeWidth={2.2} aria-hidden="true" />
+                <X size={12} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </span>
           ) : null}
@@ -397,18 +381,14 @@ function InsightsTimeline({
             <>
               <Link
                 to={`/recaps/list?state=${encodeURIComponent(selectedState)}&status=approved`}
-                className="text-xs font-medium no-underline hover:underline whitespace-nowrap"
-                style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
+                className="text-xs font-medium no-underline hover:underline whitespace-nowrap text-[var(--spark-ok-ink,var(--spark-text))]"
               >
                 View {selectedState} recaps ↗
               </Link>
               <button
                 type="button"
                 onClick={onClearState}
-                className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline"
-                style={{
-                  color: "var(--spark-orange)",
-                }}
+                className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline text-spark-orange"
               >
                 Clear state
               </button>
@@ -417,30 +397,19 @@ function InsightsTimeline({
           <button
             type="button"
             onClick={() => navigate("/requests/list")}
-            className="text-xs font-medium transition hover:underline"
-            style={{
-              color: "var(--spark-text-meta)",
-            }}
+            className="text-xs font-medium transition-colors hover:underline text-spark-meta hover:text-spark-text cursor-pointer"
           >
             All events →
           </button>
         </div>
       </div>
-      <p
-        className="text-xs tab-num mb-4"
-        style={{
-          color: "var(--spark-text-meta)",
-        }}
-      >
+      <p className="text-xs tab-num mb-4 text-spark-meta">
         Showing {rangeLabel}
         {selectedState ? ` · ${selectedState}` : ""}
       </p>
 
       {timelineRows.length === 0 ? (
-        <p
-          className="text-sm py-10 text-center"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
+        <p className="text-sm py-10 text-center text-spark-meta">
           {selectedState
             ? `No events in ${selectedState} in this range.`
             : "No events in this range. Pick a longer range to see more."}
@@ -469,12 +438,12 @@ function InsightsTimeline({
                     ? navigate("/recaps/list")
                     : navigate("/requests/list")
                 }
-                className="flex items-center gap-4 py-3 cursor-pointer"
+                className={`flex items-center gap-4 py-3 cursor-pointer transition-colors hover:bg-spark-surface-2 ${
+                  i < Math.min(timelineRows.length, 10) - 1
+                    ? "border-b border-spark-hairline"
+                    : ""
+                }`}
                 style={{
-                  borderBottom:
-                    i < Math.min(timelineRows.length, 10) - 1
-                      ? "1px solid var(--spark-border)"
-                      : "none",
                   opacity: isPast ? 0.72 : 1,
                 }}
               >
@@ -485,34 +454,25 @@ function InsightsTimeline({
                   }}
                 />
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-sm truncate">
+                  <p className="font-semibold text-sm truncate text-spark-text">
                     {cleanEventName(e.name) || "Untitled"}
                   </p>
-                  <p
-                    className="text-xs mt-0.5 truncate"
-                    style={{
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
+                  <p className="text-xs mt-0.5 truncate text-spark-meta">
                     {e.location ?? ""}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p
-                    className="text-sm"
-                    style={{ color: "var(--spark-text)" }}
-                  >
+                  <p className="text-sm text-spark-text">
                     {dateStr || "—"}
                   </p>
                   <p
-                    className="text-xs"
-                    style={{
-                      color: isToday
-                        ? "var(--spark-lime)"
+                    className={`text-xs ${
+                      isToday
+                        ? "text-spark-lime"
                         : isPast
-                          ? "rgba(var(--spark-ink-rgb),0.45)"
-                          : "var(--spark-sky)",
-                    }}
+                          ? "text-spark-meta"
+                          : "text-[var(--spark-sky)]"
+                    }`}
                   >
                     {e.status || (isToday ? "Today" : isPast ? "Done" : "Upcoming")}
                   </p>
@@ -636,6 +596,71 @@ const GeoAndMetroSkeleton: React.FC = () => (
     <PanelSkeleton label="Loading metro breakdown" />
   </div>
 );
+
+/**
+ * Single composite GraphQL hydrator for Admin Insights above the fold so cold
+ * loads settle in 1 HTTP POST behind 1 <DashboardSkeleton /> before rendering
+ * child `store-or-network` panels synchronously from the Relay store.
+ */
+const AdminInsightsHydrator: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  comparisonPeriod: "month" | "quarter" | "year";
+  includeNarration: boolean;
+  children: ReactNode;
+}> = ({
+  tenantId,
+  startDate,
+  endDate,
+  comparisonPeriod,
+  includeNarration,
+  children,
+}) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const activeChannel = useChannelLensStore((s) => s.lens);
+  const priorWin = useMemo(
+    () => computePriorDateWindow(startDate, endDate),
+    [startDate, endDate],
+  );
+  const highlightMonth = useMemo(() => monthKey(new Date()), []);
+
+  const variables = useMemo(
+    () => ({
+      tenantId,
+      startDate,
+      endDate,
+      priorStartDate: priorWin?.startDate ?? startDate,
+      priorEndDate: priorWin?.endDate ?? endDate,
+      hasPrior: Boolean(priorWin),
+      comparisonPeriod,
+      highlightMonth,
+      includeNarration,
+      ...territoryArgs,
+      ...(activeChannel !== "all" ? { channel: activeChannel } : {}),
+    }),
+    [
+      tenantId,
+      startDate,
+      endDate,
+      priorWin,
+      comparisonPeriod,
+      highlightMonth,
+      includeNarration,
+      territoryArgs,
+      activeChannel,
+    ],
+  );
+
+  useLazyLoadQuery<AdminInsightsOverviewQueryType>(
+    AdminInsightsOverviewQuery,
+    variables,
+    { fetchPolicy: "store-or-network" },
+  );
+
+  return <>{children}</>;
+};
 
 /** Program analytics body — embedded on Dashboard (admin + client). */
 export function InsightsBody({
@@ -767,29 +792,18 @@ export function InsightsBody({
       {programSwitch}
       {fieldProgram ? null : (
       <>
-      <div className="pill-group">
-        {RANGES.map((r) => (
-          <button
-            key={r.key}
-            type="button"
-            onClick={() => handleSelectRange(r.key)}
-            className={`pill-btn ${r.key === range ? "on" : ""}`}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
+      <LeafTabs
+        size="sm"
+        ariaLabel="Reporting date range"
+        value={range}
+        onChange={handleSelectRange}
+        options={RANGES}
+      />
       <button
         type="button"
         onClick={onCopySummary}
         disabled={!tenantId || copying}
-        className="px-3 py-1.5 rounded-[8px] text-sm font-medium"
-        style={{
-          background: "transparent",
-          color: "var(--spark-text-secondary)",
-          border: "1px solid var(--spark-border)",
-          opacity: !tenantId || copying ? 0.5 : 1,
-        }}
+        className="px-3 py-1.5 rounded-[8px] text-xs font-medium bg-transparent text-spark-secondary border border-spark-border hover:bg-spark-surface-2 hover:text-spark-text transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         title="Copy a Slack-friendly summary for this range"
       >
         {copying ? "Copying…" : "Copy summary"}
@@ -797,12 +811,7 @@ export function InsightsBody({
       <button
         type="button"
         onClick={() => navigate("/reports")}
-        className="px-3 py-1.5 rounded-[8px] text-sm font-medium"
-        style={{
-          background: "transparent",
-          color: "var(--spark-text-secondary)",
-          border: "1px solid var(--spark-border)",
-        }}
+        className="px-3 py-1.5 rounded-[8px] text-xs font-medium bg-transparent text-spark-secondary border border-spark-border hover:bg-spark-surface-2 hover:text-spark-text transition-colors cursor-pointer"
       >
         Open reports
       </button>
@@ -813,31 +822,18 @@ export function InsightsBody({
 
   const showingLine =
     fieldProgram ? null : (
-      <p
-        className="text-xs tab-num min-w-0 whitespace-normal inline-flex items-center gap-1.5 flex-wrap"
-        style={{
-          color: "var(--spark-text-meta)",
-        }}
-      >
+      <p className="text-xs tab-num min-w-0 whitespace-normal inline-flex items-center gap-1.5 flex-wrap text-spark-meta m-0">
         <span>{formatFriendlyDateRange(startDate, endDate)}</span>
         {selectedState ? (
-          <span
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-            style={{
-              background: "var(--spark-ok-bg)",
-              color: "var(--spark-ok-ink)",
-              border: "1px solid var(--spark-ok-border)",
-            }}
-          >
+          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-[var(--spark-ok-bg)] text-[var(--spark-ok-ink)] border border-[var(--spark-ok-border)]">
             <span>{selectedState}</span>
             <button
               type="button"
               onClick={() => setSelectedState(null)}
               aria-label={`Clear ${selectedState} filter`}
-              className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
-              style={{ color: "inherit" }}
+              className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer text-inherit"
             >
-              <X size={11} strokeWidth={2.2} aria-hidden="true" />
+              <X size={11} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </span>
         ) : null}
@@ -849,46 +845,97 @@ export function InsightsBody({
     );
 
   const rangePills = fieldProgram ? null : (
-    <div className="pill-group">
-      {RANGES.map((r) => (
-        <button
-          key={r.key}
-          type="button"
-          onClick={() => handleSelectRange(r.key)}
-          className={`pill-btn ${r.key === range ? "on" : ""}`}
-        >
-          {r.label}
-        </button>
-      ))}
-    </div>
+    <LeafTabs
+      size="sm"
+      ariaLabel="Reporting date range"
+      value={range}
+      onChange={handleSelectRange}
+      options={RANGES}
+    />
   );
 
   const stickyRangeBar = (
-    <div className="spark-insights-range sticky z-20 overflow-visible">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="spark-insights-range sticky z-20 overflow-visible !py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {programSwitch}
         {rangePills}
-        {showingLine}
       </div>
+      {showingLine}
     </div>
   );
+
+  const adminStageContent =
+    tenantId && !omitStage ? (
+      <div className="space-y-4 lg:space-y-5 w-full">
+        <ProgramPerformanceStage
+          tenantId={tenantId}
+          startDate={startDate}
+          endDate={endDate}
+          range={stageRange}
+          rangeLabel={rangeLabel}
+        />
+
+        <div
+          className={
+            !omitNarration
+              ? "grid gap-5 grid-cols-1 items-start xl:has-[.insights-store-slot:not(:empty)]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
+              : "space-y-5"
+          }
+        >
+          <div className="spark-card p-5 sm:p-6 min-w-0">
+            <ExecutiveInsightsStrip
+              tenantId={tenantId}
+              startDate={startDate}
+              endDate={endDate}
+              rangeLabel={rangeLabel}
+              comparisonPeriod={comparisonPeriod}
+              chromeless
+              detail={showDetail}
+            />
+            <WhatChangedLine
+              tenantId={tenantId}
+              startDate={startDate}
+              endDate={endDate}
+              className="mt-4"
+            />
+            <Callouts
+              tenantId={tenantId}
+              startDate={startDate}
+              endDate={endDate}
+              className="mt-5"
+            />
+            <LatestMonthHighlight tenantId={tenantId} className="mt-5" />
+          </div>
+
+          {!omitNarration ? (
+            <div className="insights-store-slot min-w-0">
+              <StoreInsightsCards tenantId={tenantId} />
+            </div>
+          ) : null}
+        </div>
+
+        {!omitNarration ? <WeeklySummaryCard tenantId={tenantId} /> : null}
+      </div>
+    ) : null;
 
   return (
     <div
       id="performance"
-      className="space-y-6 lg:space-y-8 w-full"
+      className="space-y-4 lg:space-y-5 w-full"
     >
       {embedded ? (
         omitStage ? null : stickyRangeBar
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           <SparkPageHeader
             eyebrow={fieldProgram ? "Field marketing" : "Program analytics"}
             title="Dashboard"
             support={fieldProgram ? "Monthly scorecard from logged field events." : undefined}
           />
-          <div className="w-full min-w-0">{rangeControls}</div>
-          {showingLine}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 w-full min-w-0">
+            {rangeControls}
+            {showingLine}
+          </div>
         </div>
       )}
 
@@ -898,58 +945,28 @@ export function InsightsBody({
       <>
       {/* Full-width KPI header tabs fused to the active chart stage under one page range,
           followed by the narrative summary paired alongside Next Moves only when populated. */}
-      {tenantId && !omitStage && (
-        <div className="space-y-6 w-full">
-          <ProgramPerformanceStage
-            tenantId={tenantId}
-            startDate={startDate}
-            endDate={endDate}
-            range={stageRange}
-            rangeLabel={rangeLabel}
-          />
+      {tenantId && !omitStage && adminStageContent ? (
+        <ErrorBoundary
+          key={`${tenantId}|${startDate}|${endDate}|${comparisonPeriod}|${omitNarration ? "0" : "1"}`}
+          fallback={adminStageContent}
+        >
+          <Suspense fallback={<DashboardSkeleton />}>
+            <AdminInsightsHydrator
+              tenantId={tenantId}
+              startDate={startDate}
+              endDate={endDate}
+              comparisonPeriod={comparisonPeriod}
+              includeNarration={!omitNarration}
+            >
+              {adminStageContent}
+            </AdminInsightsHydrator>
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
 
-          <div
-            className={
-              !omitNarration
-                ? "grid gap-6 grid-cols-1 items-start xl:has-[.insights-store-slot:not(:empty)]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
-                : "space-y-6"
-            }
-          >
-            <div className="spark-card p-5 sm:p-6 min-w-0">
-              <ExecutiveInsightsStrip
-                tenantId={tenantId}
-                startDate={startDate}
-                endDate={endDate}
-                rangeLabel={rangeLabel}
-                comparisonPeriod={comparisonPeriod}
-                chromeless
-                detail={showDetail}
-              />
-              <WhatChangedLine
-                tenantId={tenantId}
-                startDate={startDate}
-                endDate={endDate}
-                className="mt-4"
-              />
-              <Callouts
-                tenantId={tenantId}
-                startDate={startDate}
-                endDate={endDate}
-                className="mt-5"
-              />
-              <LatestMonthHighlight tenantId={tenantId} className="mt-5" />
-            </div>
-
-            {!omitNarration ? (
-              <div className="insights-store-slot min-w-0">
-                <StoreInsightsCards tenantId={tenantId} />
-              </div>
-            ) : null}
-          </div>
-        </div>
+      {tenantId && omitStage && !omitNarration && (
+        <WeeklySummaryCard tenantId={tenantId} />
       )}
-
-      {tenantId && !omitNarration && <WeeklySummaryCard tenantId={tenantId} />}
 
       {/* Merged Client Home Overview bar: replaces duplicate ExecutiveInsightsStrip /
           Callouts / LatestMonthHighlight with a single Performance Drivers & Deep Dive card. */}
@@ -961,16 +978,10 @@ export function InsightsBody({
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <span
-                className="label-mini block"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
+              <span className="label-mini block text-spark-meta">
                 Performance Drivers &amp; Deep Dive
               </span>
-              <p
-                className="text-xs tab-num m-0 mt-0.5"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
+              <p className="text-xs tab-num m-0 mt-0.5 text-spark-meta">
                 {formatFriendlyDateRange(startDate, endDate)}
               </p>
             </div>
@@ -1042,15 +1053,10 @@ export function InsightsBody({
       {tenantId && !omitStage && (
         <div className="spark-card px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <span
-              className="text-xs font-medium block"
-              style={{
-                color: "var(--spark-text-meta)",
-              }}
-            >
+            <span className="text-xs font-medium block text-spark-meta">
               More detail
             </span>
-            <span className="block text-sm font-semibold mt-0.5">
+            <span className="block text-sm font-semibold mt-0.5 text-spark-text">
               Shopper &amp; shelf voice, geo &amp; markets, goals &amp; timeline, timing &amp; velocity
             </span>
           </div>
@@ -1346,7 +1352,7 @@ export function InsightsBody({
             >
               <ErrorBoundary
                 fallback={
-                  <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                  <p className="text-sm text-spark-meta">
                     Could not load timing &amp; velocity analytics.
                   </p>
                 }

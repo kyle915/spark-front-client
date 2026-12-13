@@ -1,0 +1,18 @@
+/* ========================================================================
+ * Extended Spark Design Tokens (Tailwind v4 @theme inline)
+ * ------------------------------------------------------------------------
+ * Registers light-paper editorial leave-behind tokens (`recap-*`) and
+ * semantic status colors (`spark-ok-*`, `spark-sky`) as first-class
+ * Tailwind v4 utilities (`text-recap-text`, `text-recap-muted`,
+ * `border-recap-border`, `bg-recap-surface`, etc.).
+ * ====================================================================== */
+@theme inline {
+  --color-recap-text: var(--recap-text, #14160f);
+  --color-recap-muted: var(--recap-muted, #5c6154);
+  --color-recap-border: var(--recap-border, #e2e4d8);
+  --color-recap-surface: var(--recap-surface, #ffffff);
+  --color-spark-ok-bg: var(--spark-ok-bg);
+  --color-spark-ok-ink: var(--spark-ok-ink);
+  --color-spark-ok-border: var(--spark-ok-border);
+  --color-spark-sky: var(--spark-sky);
+}

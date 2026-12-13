@@ -32,6 +32,7 @@ import {
   useRef,
   useState,
   useTransition,
+  type ReactNode,
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
@@ -42,6 +43,8 @@ import { DashboardSkeleton, PanelSkeleton } from "@/layout/PageSkeletons";
 import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useSidebarCounts } from "@/hooks/useSidebarCounts";
+import { ClientHomeOverviewQuery } from "@/api/queries/ClientHomeOverviewQuery";
+import type { ClientHomeOverviewQuery as ClientHomeOverviewQueryType } from "@api/queries/__generated__/ClientHomeOverviewQuery.graphql";
 import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQuery";
 import type { TenantRequestsRollupQuery as TenantRequestsRollupQueryType } from "@api/queries/__generated__/TenantRequestsRollupQuery.graphql";
 import {
@@ -61,6 +64,8 @@ import {
   useActiveTerritoryScope,
   useTerritoryStore,
 } from "@/store/territoryStore";
+import { useChannelLensStore } from "@/store/channelLensStore";
+import { computePriorDateWindow } from "@/components/pages/reports/programReportHelpers";
 import {
   periodToClientHorizon,
   useReportingPeriodStore,
@@ -88,6 +93,7 @@ import {
   SNAPSHOT_HORIZON_OPTIONS,
   type ClientAheadHorizon,
   type ClientSnapshotHorizon,
+  type SnapshotHorizonWindow,
 } from "./clientSnapshotHelpers";
 
 const loadInsightsModule = () =>
@@ -103,11 +109,8 @@ const BrandOnboardingProgressCard = lazy(
   () => import("./BrandOnboardingProgressCard"),
 );
 const HappeningTodayBanner = lazy(() => import("./HappeningTodayBanner"));
-const ClientFieldSignalsLedger = lazy(
-  () => import("./ClientFieldSignalsLedger"),
-);
-const StoreInsightsCards = lazy(
-  () => import("@/components/ai/StoreInsightsCards"),
+const ClientRecommendedActionsWorkbench = lazy(
+  () => import("./ClientRecommendedActionsWorkbench"),
 );
 
 const InsightsBody = lazy(() =>
@@ -346,24 +349,14 @@ const WeekAheadPanel: React.FC<{
           <button
             type="button"
             onClick={() => navigate("/requests/create")}
-            className="text-xs font-semibold px-2.5 py-1 rounded-[8px] transition cursor-pointer hover:opacity-90"
-            style={{
-              background: "var(--spark-surface-2)",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
+            className="text-xs font-semibold px-2.5 py-1 rounded-[8px] transition cursor-pointer hover:opacity-90 bg-spark-surface-2 text-spark-text border border-spark-border"
           >
             Request activation
           </button>
           <button
             type="button"
             onClick={() => navigate(`/requests/list?when=${trackerWhen}`)}
-            className="text-xs font-medium px-2.5 py-1 rounded-[8px] transition cursor-pointer hover:opacity-80"
-            style={{
-              color: "var(--spark-text-secondary)",
-              border: "1px solid var(--spark-hairline, var(--spark-border))",
-              background: "transparent",
-            }}
+            className="text-xs font-medium px-2.5 py-1 rounded-[8px] transition cursor-pointer hover:opacity-80 text-spark-secondary border border-spark-hairline bg-transparent"
           >
             Open tracker
           </button>
@@ -376,7 +369,7 @@ const WeekAheadPanel: React.FC<{
     <div
       className={
         hasTopRetailers
-          ? "spark-card overflow-hidden grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--spark-hairline,var(--spark-border))] items-stretch"
+          ? "spark-card overflow-hidden grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-spark-hairline items-stretch"
           : "spark-card overflow-hidden"
       }
     >
@@ -390,12 +383,7 @@ const WeekAheadPanel: React.FC<{
           <button
             type="button"
             onClick={() => navigate(`/requests/list?when=${trackerWhen}`)}
-            className="text-xs font-medium px-2.5 py-1.5 rounded-[8px] transition cursor-pointer"
-            style={{
-              color: "var(--spark-text-secondary)",
-              border: "1px solid var(--spark-border)",
-              background: "transparent",
-            }}
+            className="text-xs font-medium px-2.5 py-1.5 rounded-[8px] transition cursor-pointer hover:bg-spark-surface-2 text-spark-secondary border border-spark-border bg-transparent"
           >
             Open tracker
           </button>
@@ -428,39 +416,32 @@ const WeekAheadPanel: React.FC<{
                 }}
                 aria-label={`${b.count} event${b.count === 1 ? "" : "s"} · ${b.label} (${b.startDate} to ${b.endDate}). View in Master Tracker`}
                 title={`${b.count} event${b.count === 1 ? "" : "s"} — view in Master Tracker`}
-                className="flex flex-col items-stretch gap-2 rounded-md text-left transition hover:opacity-80 focus-visible:outline-2"
-                style={{ background: "transparent", border: "none", cursor: "pointer", padding: 0 }}
+                className="flex flex-col items-stretch gap-2 rounded-md text-left transition hover:opacity-80 focus-visible:outline-2 bg-transparent border-0 cursor-pointer p-0"
               >
                 <div
-                  className="flex items-end justify-center"
-                  style={{ height: 56 }}
+                  className="flex items-end justify-center h-[56px]"
                   title={`${b.count} event${b.count === 1 ? "" : "s"}`}
                 >
                   <div
-                    style={{
-                      width: "min(44px, 60%)",
-                      height: barHeight,
-                      borderRadius: 4,
-                      background:
-                        b.count > 0
-                          ? "rgba(var(--spark-ink-rgb),0.82)"
-                          : "rgba(var(--spark-ink-rgb),0.12)",
-                    }}
+                    className={`w-[min(44px,60%)] rounded-[4px] ${
+                      b.count > 0
+                        ? "bg-[rgba(var(--spark-ink-rgb),0.82)]"
+                        : "bg-[rgba(var(--spark-ink-rgb),0.12)]"
+                    }`}
+                    style={{ height: barHeight }}
                   />
                 </div>
                 <div className="text-center">
                   <p
-                    className="tab-num text-sm font-bold"
-                    style={{
-                      color:
-                        b.count > 0
-                          ? "var(--spark-text)"
-                          : "rgba(var(--spark-ink-rgb),0.35)",
-                    }}
+                    className={`tab-num text-sm font-bold ${
+                      b.count > 0
+                        ? "text-spark-text"
+                        : "text-[rgba(var(--spark-ink-rgb),0.35)]"
+                    }`}
                   >
                     {b.count}
                   </p>
-                  <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                  <p className="text-xs text-spark-meta">
                     {b.label}
                   </p>
                 </div>
@@ -478,10 +459,7 @@ const WeekAheadPanel: React.FC<{
             <p className="spark-kpi-label m-0">
               Top retailers · next {horizonDays} days
             </p>
-            <span
-              className="text-xs font-medium"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
+            <span className="text-xs font-medium text-spark-meta">
               Events
             </span>
           </div>
@@ -501,11 +479,7 @@ const WeekAheadPanel: React.FC<{
                     }
                     aria-label={`${row.name}: ${row.count} ${row.count === 1 ? "event" : "events"}. Filter My Requests`}
                     title={`View ${row.name} requests for the next ${horizonDays} days`}
-                    className="relative w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-[8px] overflow-hidden min-w-0 text-left transition hover:opacity-85 active:scale-[0.995] cursor-pointer focus-visible:outline-2"
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                    }}
+                    className="relative w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-[8px] overflow-hidden min-w-0 text-left transition hover:opacity-85 active:scale-[0.995] cursor-pointer focus-visible:outline-2 bg-transparent border-0"
                   >
                     {fillPct > 0 ? (
                       <span
@@ -518,22 +492,16 @@ const WeekAheadPanel: React.FC<{
                       />
                     ) : null}
                     <span
-                      className="relative z-10 text-sm font-medium truncate min-w-0"
-                      style={{
-                        color: row.quiet
-                          ? "var(--spark-text-meta)"
-                          : "var(--spark-text)",
-                      }}
+                      className={`relative z-10 text-sm font-medium truncate min-w-0 ${
+                        row.quiet ? "text-spark-meta" : "text-spark-text"
+                      }`}
                     >
                       {row.name}
                     </span>
                     <span
-                      className="relative z-10 tab-num text-xs font-semibold shrink-0 whitespace-nowrap"
-                      style={{
-                        color: row.quiet
-                          ? "var(--spark-text-meta)"
-                          : "var(--spark-text-secondary)",
-                      }}
+                      className={`relative z-10 tab-num text-xs font-semibold shrink-0 whitespace-nowrap ${
+                        row.quiet ? "text-spark-meta" : "text-spark-secondary"
+                      }`}
                     >
                       {row.count.toLocaleString()}
                     </span>
@@ -546,6 +514,118 @@ const WeekAheadPanel: React.FC<{
       ) : null}
     </div>
   );
+};
+
+const ClientOverviewHydrator: React.FC<{
+  tenantId: string;
+  horizonWindow: SnapshotHorizonWindow;
+  dateWindow: { startDate: string; endDate: string };
+  isClient: boolean;
+  children: ReactNode;
+}> = ({ tenantId, horizonWindow, dateWindow, isClient, children }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const activeChannel = useChannelLensStore((s) => s.lens);
+  const priorWin = useMemo(
+    () => computePriorDateWindow(horizonWindow.startDate, horizonWindow.endDate),
+    [horizonWindow.startDate, horizonWindow.endDate],
+  );
+
+  const currentFilters = useMemo(
+    () => ({
+      tenantId,
+      distributorIds: [] as string[],
+      rmmAsignedId: null,
+      quarter: null,
+      startDate: horizonWindow.startDate,
+      endDate: horizonWindow.endDate,
+      ...(isClient ? { clientView: true } : {}),
+      ...territoryArgs,
+    }),
+    [
+      tenantId,
+      horizonWindow.startDate,
+      horizonWindow.endDate,
+      isClient,
+      territoryArgs,
+    ],
+  );
+
+  const priorFilters = useMemo(
+    () => ({
+      tenantId,
+      distributorIds: [] as string[],
+      rmmAsignedId: null,
+      quarter: null,
+      startDate: horizonWindow.priorStart,
+      endDate: horizonWindow.priorEnd,
+      ...(isClient ? { clientView: true } : {}),
+      ...territoryArgs,
+    }),
+    [
+      tenantId,
+      horizonWindow.priorStart,
+      horizonWindow.priorEnd,
+      isClient,
+      territoryArgs,
+    ],
+  );
+
+  const photoFilters = useMemo(
+    () => ({
+      tenantId,
+      startDate: horizonWindow.startDate,
+      endDate: horizonWindow.endDate,
+      approved: true,
+      ...territoryArgs,
+    }),
+    [tenantId, horizonWindow.startDate, horizonWindow.endDate, territoryArgs],
+  );
+
+  const variables = useMemo(
+    () =>
+      ({
+        tenantId,
+        rollupTenantId: tenantId || null,
+        startDate: horizonWindow.startDate,
+        endDate: horizonWindow.endDate,
+        priorStartDate: priorWin?.startDate ?? horizonWindow.startDate,
+        priorEndDate: priorWin?.endDate ?? horizonWindow.endDate,
+        hasPrior: Boolean(priorWin),
+        ...territoryArgs,
+        ...(activeChannel !== "all" ? { channel: activeChannel } : {}),
+        currentFilters,
+        priorFilters,
+        photoFirst: 10,
+        photoFilters,
+        pacingStartDate: null,
+        pacingEndDate: null,
+        activationPlanId: null,
+        aheadStartDate: dateWindow.startDate,
+        aheadEndDate: dateWindow.endDate,
+      }) as ClientHomeOverviewQueryType["variables"],
+    [
+      tenantId,
+      horizonWindow.startDate,
+      horizonWindow.endDate,
+      priorWin,
+      territoryArgs,
+      activeChannel,
+      currentFilters,
+      priorFilters,
+      photoFilters,
+      dateWindow.startDate,
+      dateWindow.endDate,
+    ],
+  );
+
+  useLazyLoadQuery<ClientHomeOverviewQueryType>(
+    ClientHomeOverviewQuery,
+    variables,
+    { fetchPolicy: "store-or-network" },
+  );
+
+  return <>{children}</>;
 };
 
 const ClientInner: React.FC = () => {
@@ -781,12 +861,7 @@ const ClientInner: React.FC = () => {
 
   return (
     <div className="space-y-4 w-full spark-fade-in spark-scale">
-      <div
-        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2"
-        style={{
-          borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
-        }}
-      >
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2 border-b border-spark-hairline">
         <SparkPageHeader
           eyebrow={isClient ? undefined : brandLabel || "Your program"}
           title="Home"
@@ -851,415 +926,394 @@ const ClientInner: React.FC = () => {
       ) : null}
 
       {/* Tab content */}
-      {activeTab === "overview" && (<>
-        <div className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div
-            className="flex flex-wrap items-center gap-2.5"
-            role="region"
-            aria-label="Overview date horizon"
-          >
-            <LeafTabs
-              ariaLabel="Program date horizon"
-              value={horizon}
-              onChange={handleHorizonChange}
-              options={SNAPSHOT_HORIZON_OPTIONS}
-            />
-            <span
-              className="text-xs font-medium tab-num"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              {horizonComparisonShortLabel(horizon)}
-              {horizonWindow.priorRangeDisplay ? (
-                <span className="hidden sm:inline">
-                  {" "}
-                  ({horizonWindow.priorRangeDisplay})
-                </span>
-              ) : null}
-            </span>
-          </div>
-
-          {counts.approvals > 0 ||
-          counts.recapsDue > 0 ||
-          counts.alertsUnread > 0 ? (
-            <div
-              role="region"
-              aria-label="Items needing your attention"
-              className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm"
-            >
-              {counts.approvals > 0 ? (
-                <button
-                  type="button"
-                  onPointerEnter={() => {
-                    void loadSparkSheet().catch(() => {});
-                    void loadClientApprovalsModule().catch(() => {});
-                  }}
-                  onFocus={() => {
-                    void loadSparkSheet().catch(() => {});
-                    void loadClientApprovalsModule().catch(() => {});
-                  }}
-                  onClick={() => setApprovalsOpen(true)}
-                  className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-[var(--spark-surface-2)] active:scale-[0.98]"
+      {activeTab === "overview" &&
+        (() => {
+          const overviewContent = (
+            <>
+              <div className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <div
+                  className="flex flex-wrap items-center gap-2.5"
+                  role="region"
+                  aria-label="Overview date horizon"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="w-1.5 h-1.5 rounded-full shrink-0"
-                    style={{ background: "var(--spark-orange)" }}
+                  <LeafTabs
+                    ariaLabel="Program date horizon"
+                    value={horizon}
+                    onChange={handleHorizonChange}
+                    options={SNAPSHOT_HORIZON_OPTIONS}
                   />
-                  <span
-                    className="font-semibold tab-num"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <CountReel value={counts.approvals} />
+                  <span className="text-xs font-medium tab-num text-spark-meta">
+                    {horizonComparisonShortLabel(horizon)}
+                    {horizonWindow.priorRangeDisplay ? (
+                      <span className="hidden sm:inline">
+                        {" "}
+                        ({horizonWindow.priorRangeDisplay})
+                      </span>
+                    ) : null}
                   </span>
-                  <span style={{ color: "var(--spark-text-secondary)" }}>
-                    approval{counts.approvals === 1 ? "" : "s"} waiting
-                  </span>
-                  <span
-                    className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    Review
-                  </span>
-                </button>
-              ) : null}
-              {counts.approvals > 0 &&
-              (counts.recapsDue > 0 || counts.alertsUnread > 0) ? (
-                <span
-                  aria-hidden="true"
-                  className="h-3.5 w-px shrink-0"
-                  style={{
-                    background: "var(--spark-hairline, var(--spark-border))",
-                  }}
-                />
-              ) : null}
-              {/* recapsDue is server-side (missing_recap_events): past/wrapped
-                  only — upcoming scheduled activations are excluded. */}
-              {counts.recapsDue > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => navigate("/recaps/list")}
-                  className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-[var(--spark-surface-2)] active:scale-[0.98]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="w-1.5 h-1.5 rounded-full shrink-0"
-                    style={{ background: "var(--spark-orange)" }}
-                  />
-                  <span
-                    className="font-semibold tab-num"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <CountReel value={counts.recapsDue} />
-                  </span>
-                  <span style={{ color: "var(--spark-text-secondary)" }}>
-                    recap{counts.recapsDue === 1 ? "" : "s"} due
-                  </span>
-                  <span
-                    className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    Open
-                  </span>
-                </button>
-              ) : null}
-              {counts.recapsDue > 0 && counts.alertsUnread > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="h-3.5 w-px shrink-0"
-                  style={{
-                    background: "var(--spark-hairline, var(--spark-border))",
-                  }}
-                />
-              ) : null}
-              {counts.alertsUnread > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => navigate("/inbox")}
-                  className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-[var(--spark-surface-2)] active:scale-[0.98]"
-                >
-                  <span
-                    className="font-semibold tab-num"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <CountReel value={counts.alertsUnread} />
-                  </span>
-                  <span style={{ color: "var(--spark-text-secondary)" }}>
-                    unread in inbox
-                  </span>
-                  <span
-                    className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    Open
-                  </span>
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-
-        <div
-          className={`space-y-4 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
-        >
-          {/* 2. Performance Metrics & Interactive Chart right at the top (zero scroll on laptop/mobile) */}
-          {tenantId ? (
-            <ProgramPerformanceStage
-              tenantId={tenantId}
-              startDate={horizonWindow.startDate}
-              endDate={horizonWindow.endDate}
-              range={horizon}
-              rangeLabel={horizonWindow.heading}
-              sectionTitle="Program performance"
-              purchaseIntent={activePurchaseIntent}
-              headerControls={
-                <button
-                  type="button"
-                  onClick={() => switchTab("program-report")}
-                  className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80"
-                  style={{
-                    color: "var(--spark-text-secondary)",
-                    border: "1px solid var(--spark-border)",
-                    background: "transparent",
-                  }}
-                >
-                  <span>Program report</span>
-                  <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
-                </button>
-              }
-            />
-          ) : null}
-
-          {/* 3. Executive Takeaway beside Recent Field Photography (2-column desktop layout) */}
-          <div
-            data-testid="client-home-executive-takeaway-band"
-            className="grid grid-cols-1 gap-4 items-start lg:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]"
-          >
-            <div className="min-w-0">
-              {tenantId ? (
-                <div className="spark-card overflow-hidden">
-                  <Suspense fallback={<PanelSkeleton label="Loading executive takeaway" />}>
-                    <ClientProgramSnapshot
-                      tenantId={tenantId}
-                      horizon={horizon}
-                      onHorizonChange={handleHorizonChange}
-                      embeddedInCard
-                      hideDuplicateKpis
-                      onPurchaseIntentChange={handlePurchaseIntentChange}
-                    />
-                  </Suspense>
-                  <WeeklySummaryCard
-                    tenantId={tenantId}
-                    forClient
-                    embeddedInCard
-                  />
                 </div>
-              ) : null}
-            </div>
-            {tenantId ? (
-              <div className="client-weekly-slot min-w-0 xl:sticky xl:top-16 self-start empty:hidden">
-                <ErrorBoundary fallback={null}>
-                  <Suspense
-                    fallback={
-                      <section
-                        aria-busy="true"
-                        aria-label="Loading recent field proof"
-                        className="spark-card p-4 sm:p-5"
-                      >
-                        <div className="flex items-baseline justify-between gap-3 mb-3.5">
-                          <div className="skeleton-block h-4 w-32 rounded" />
-                          <div className="skeleton-block h-3 w-20 rounded" />
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          {[0, 1, 2, 3].map((idx) => (
-                            <div key={idx} className="space-y-1.5">
-                              <div className="skeleton-block w-full aspect-[4/3] rounded-[8px]" />
-                              <div className="skeleton-block h-3 w-3/4 rounded" />
-                            </div>
-                          ))}
-                        </div>
-                      </section>
-                    }
-                  >
-                    <ClientFieldProofStrip
-                      tenantId={tenantId}
-                      startDate={horizonWindow.startDate}
-                      endDate={horizonWindow.endDate}
-                      horizon={horizon}
-                      layout="grid2x2"
-                    />
-                  </Suspense>
-                </ErrorBoundary>
-              </div>
-            ) : null}
-          </div>
 
-          {/* 4. Recommended Actions: live shifts, OOS/reorder/competitor signals & store insights */}
-          {tenantId ? (
-            <section
-              data-testid="client-home-recommended-actions"
-              aria-label="Recommended actions and field signals"
-              className="space-y-3.5"
-            >
-              <div className="client-alert-slot-live empty:hidden">
-                <ErrorBoundary fallback={null}>
-                  <Suspense fallback={null}>
-                    <HappeningTodayBanner tenantId={tenantId} />
-                  </Suspense>
-                </ErrorBoundary>
+                {counts.approvals > 0 ||
+                counts.recapsDue > 0 ||
+                counts.alertsUnread > 0 ? (
+                  <div
+                    role="region"
+                    aria-label="Items needing your attention"
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm"
+                  >
+                    {counts.approvals > 0 ? (
+                      <button
+                        type="button"
+                        onPointerEnter={() => {
+                          void loadSparkSheet().catch(() => {});
+                          void loadClientApprovalsModule().catch(() => {});
+                        }}
+                        onFocus={() => {
+                          void loadSparkSheet().catch(() => {});
+                          void loadClientApprovalsModule().catch(() => {});
+                        }}
+                        onClick={() => setApprovalsOpen(true)}
+                        className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-1.5 h-1.5 rounded-full shrink-0 bg-spark-orange"
+                        />
+                        <span className="font-semibold tab-num text-spark-text">
+                          <CountReel value={counts.approvals} />
+                        </span>
+                        <span className="text-spark-secondary">
+                          approval{counts.approvals === 1 ? "" : "s"} waiting
+                        </span>
+                        <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
+                          Review
+                        </span>
+                      </button>
+                    ) : null}
+                    {counts.approvals > 0 &&
+                    (counts.recapsDue > 0 || counts.alertsUnread > 0) ? (
+                      <span
+                        aria-hidden="true"
+                        className="h-3.5 w-px shrink-0 bg-spark-hairline"
+                      />
+                    ) : null}
+                    {/* recapsDue is server-side (missing_recap_events): past/wrapped
+                        only — upcoming scheduled activations are excluded. */}
+                    {counts.recapsDue > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate("/recaps/list")}
+                        className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-1.5 h-1.5 rounded-full shrink-0 bg-spark-orange"
+                        />
+                        <span className="font-semibold tab-num text-spark-text">
+                          <CountReel value={counts.recapsDue} />
+                        </span>
+                        <span className="text-spark-secondary">
+                          recap{counts.recapsDue === 1 ? "" : "s"} due
+                        </span>
+                        <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
+                          Open
+                        </span>
+                      </button>
+                    ) : null}
+                    {counts.recapsDue > 0 && counts.alertsUnread > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className="h-3.5 w-px shrink-0 bg-spark-hairline"
+                      />
+                    ) : null}
+                    {counts.alertsUnread > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate("/inbox")}
+                        className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
+                      >
+                        <span className="font-semibold tab-num text-spark-text">
+                          <CountReel value={counts.alertsUnread} />
+                        </span>
+                        <span className="text-spark-secondary">
+                          unread in inbox
+                        </span>
+                        <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
+                          Open
+                        </span>
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
-              <ErrorBoundary fallback={null}>
-                <Suspense fallback={null}>
-                  <ClientFieldSignalsLedger
+
+              <div
+                className={`space-y-4 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
+              >
+                {/* 2. Performance Metrics & Interactive Chart right at the top (zero scroll on laptop/mobile) */}
+                {tenantId ? (
+                  <ProgramPerformanceStage
                     tenantId={tenantId}
-                    brandName={brandLabel}
                     startDate={horizonWindow.startDate}
                     endDate={horizonWindow.endDate}
+                    range={horizon}
+                    rangeLabel={horizonWindow.heading}
+                    sectionTitle="Program performance"
+                    purchaseIntent={activePurchaseIntent}
+                    headerControls={
+                      <button
+                        type="button"
+                        onClick={() => switchTab("program-report")}
+                        className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 text-spark-secondary border border-spark-border bg-transparent"
+                      >
+                        <span>Program report</span>
+                        <ArrowRight
+                          size={12.5}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    }
                   />
-                </Suspense>
-              </ErrorBoundary>
-              <Suspense fallback={null}>
-                <StoreInsightsCards tenantId={tenantId} forClient />
-              </Suspense>
-            </section>
-          ) : null}
+                ) : null}
 
-          {/* 5. Upcoming Activations & Program Pacing */}
-          <section
-            data-testid="client-home-upcoming-and-pacing"
-            aria-label="Upcoming activations and program pacing"
-            className="space-y-3.5"
-          >
-            {program === "field" ? null : (
-              <Suspense fallback={<PanelSkeleton label="Loading the month ahead" />}>
-                <WeekAheadPanel
-                  tenantId={tenantId ?? null}
-                  horizonDays={horizonDays}
-                  dateWindow={dateWindow}
-                  torch={torch}
-                />
-              </Suspense>
-            )}
-            {tenantId ? (
-              <div className="empty:hidden">
-                <ErrorBoundary fallback={null}>
-                  <Suspense fallback={null}>
-                    <ProgramPacingBar tenantId={tenantId} />
-                  </Suspense>
-                </ErrorBoundary>
-              </div>
-            ) : null}
-          </section>
-
-          {/* 6. Merged Performance Insights & Expandable Detail (collapsed by default so Home stays focused) */}
-          {tenantId ? (
-            <section
-              id="client-performance"
-              data-testid="client-home-performance-detail"
-              aria-label="Performance insights and breakdown"
-              className="space-y-4"
-            >
-              <div
-                data-testid="client-home-deeper-insights-disclosure"
-                className="spark-card px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <h2
-                    className="text-sm font-semibold m-0"
-                    style={{ color: "var(--spark-text)", letterSpacing: "-0.01em" }}
-                  >
-                    Deeper performance breakdown
-                  </h2>
-                  <p
-                    className="text-xs mt-0.5 m-0"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    Goal pace, regional velocity, and store-level drivers synced to{" "}
-                    {horizonWindow.heading.toLowerCase()}.
-                  </p>
+                {/* 3. Executive Takeaway beside Recent Field Photography (2-column desktop layout) */}
+                <div
+                  data-testid="client-home-executive-takeaway-band"
+                  className="grid grid-cols-1 gap-4 items-start lg:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]"
+                >
+                  <div className="min-w-0">
+                    {tenantId ? (
+                      <div className="spark-card overflow-hidden">
+                        <Suspense
+                          fallback={
+                            <PanelSkeleton label="Loading executive takeaway" />
+                          }
+                        >
+                          <ClientProgramSnapshot
+                            tenantId={tenantId}
+                            horizon={horizon}
+                            onHorizonChange={handleHorizonChange}
+                            embeddedInCard
+                            hideDuplicateKpis
+                            onPurchaseIntentChange={handlePurchaseIntentChange}
+                          />
+                        </Suspense>
+                        <WeeklySummaryCard
+                          tenantId={tenantId}
+                          forClient
+                          embeddedInCard
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                  {tenantId ? (
+                    <div className="client-weekly-slot min-w-0 xl:sticky xl:top-16 self-start empty:hidden">
+                      <ErrorBoundary fallback={null}>
+                        <Suspense
+                          fallback={
+                            <section
+                              aria-busy="true"
+                              aria-label="Loading recent field proof"
+                              className="spark-card p-4 sm:p-5"
+                            >
+                              <div className="flex items-baseline justify-between gap-3 mb-3.5">
+                                <div className="skeleton-block h-4 w-32 rounded" />
+                                <div className="skeleton-block h-3 w-20 rounded" />
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {[0, 1, 2, 3].map((idx) => (
+                                  <div key={idx} className="space-y-1.5">
+                                    <div className="skeleton-block w-full aspect-[4/3] rounded-[8px]" />
+                                    <div className="skeleton-block h-3 w-3/4 rounded" />
+                                  </div>
+                                ))}
+                              </div>
+                            </section>
+                          }
+                        >
+                          <ClientFieldProofStrip
+                            tenantId={tenantId}
+                            startDate={horizonWindow.startDate}
+                            endDate={horizonWindow.endDate}
+                            horizon={horizon}
+                            layout="grid2x2"
+                          />
+                        </Suspense>
+                      </ErrorBoundary>
+                    </div>
+                  ) : null}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    aria-expanded={deeperInsightsOpen}
-                    aria-controls="client-deeper-insights-panel"
-                    onPointerEnter={() => {
-                      void loadInsightsModule().catch(() => {});
-                    }}
-                    onFocus={() => {
-                      void loadInsightsModule().catch(() => {});
-                    }}
-                    onClick={() => setDeeperInsightsOpen((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-85"
-                    style={{
-                      background: "var(--spark-surface-2)",
-                      color: "var(--spark-text)",
-                      border: "1px solid var(--spark-border)",
-                    }}
-                  >
-                    <span>
-                      {deeperInsightsOpen
-                        ? "Collapse inline insights"
-                        : "Expand inline insights"}
-                    </span>
-                    <ChevronDown
-                      size={13}
-                      strokeWidth={2}
-                      className={`transition-transform duration-150 ${deeperInsightsOpen ? "rotate-180" : ""}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    onPointerEnter={() => warmHubTab("program-report")}
-                    onFocus={() => warmHubTab("program-report")}
-                    onClick={() => switchTab("program-report")}
-                    className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80"
-                    style={{
-                      background: "transparent",
-                      color: "var(--spark-text-secondary)",
-                      border: "1px solid var(--spark-hairline, var(--spark-border))",
-                    }}
-                  >
-                    <span>Open full Program Report →</span>
-                  </button>
-                </div>
-              </div>
 
-              {deeperInsightsOpen ? (
-                <div id="client-deeper-insights-panel">
-                  <ErrorBoundary fallback={null}>
+                {/* 4. Recommended Actions: live shifts, OOS/reorder/competitor signals & store insights */}
+                {tenantId ? (
+                  <section
+                    data-testid="client-home-recommended-actions"
+                    aria-label="Recommended actions and field signals"
+                    className="space-y-3.5"
+                  >
+                    <div className="client-alert-slot-live empty:hidden">
+                      <ErrorBoundary fallback={null}>
+                        <Suspense fallback={null}>
+                          <HappeningTodayBanner tenantId={tenantId} />
+                        </Suspense>
+                      </ErrorBoundary>
+                    </div>
+                    <ErrorBoundary fallback={null}>
+                      <Suspense fallback={null}>
+                        <ClientRecommendedActionsWorkbench
+                          tenantId={tenantId}
+                          brandName={brandLabel}
+                          startDate={horizonWindow.startDate}
+                          endDate={horizonWindow.endDate}
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
+                  </section>
+                ) : null}
+
+                {/* 5. Upcoming Activations & Program Pacing */}
+                <section
+                  data-testid="client-home-upcoming-and-pacing"
+                  aria-label="Upcoming activations and program pacing"
+                  className="space-y-3.5"
+                >
+                  {program === "field" ? null : (
                     <Suspense
-                      fallback={<PanelSkeleton label="Loading performance insights" />}
+                      fallback={<PanelSkeleton label="Loading the month ahead" />}
                     >
-                      <InsightsBody
-                        embedded
-                        omitNarration
-                        omitStage
-                        omitTakeawayText
-                        initialRange={horizon}
+                      <WeekAheadPanel
+                        tenantId={tenantId ?? null}
+                        horizonDays={horizonDays}
+                        dateWindow={dateWindow}
+                        torch={torch}
+                      />
+                    </Suspense>
+                  )}
+                  {tenantId ? (
+                    <div className="empty:hidden">
+                      <ErrorBoundary fallback={null}>
+                        <Suspense fallback={null}>
+                          <ProgramPacingBar tenantId={tenantId} />
+                        </Suspense>
+                      </ErrorBoundary>
+                    </div>
+                  ) : null}
+                </section>
+
+                {/* 6. Merged Performance Insights & Expandable Detail (collapsed by default so Home stays focused) */}
+                {tenantId ? (
+                  <section
+                    id="client-performance"
+                    data-testid="client-home-performance-detail"
+                    aria-label="Performance insights and breakdown"
+                    className="space-y-4"
+                  >
+                    <div
+                      data-testid="client-home-deeper-insights-disclosure"
+                      className="spark-card px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <h2 className="text-sm font-semibold m-0 text-spark-text tracking-[-0.01em]">
+                          Deeper performance breakdown
+                        </h2>
+                        <p className="text-xs mt-0.5 m-0 text-spark-meta">
+                          Goal pace, regional velocity, and store-level drivers
+                          synced to {horizonWindow.heading.toLowerCase()}.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          aria-expanded={deeperInsightsOpen}
+                          aria-controls="client-deeper-insights-panel"
+                          onPointerEnter={() => {
+                            void loadInsightsModule().catch(() => {});
+                          }}
+                          onFocus={() => {
+                            void loadInsightsModule().catch(() => {});
+                          }}
+                          onClick={() => setDeeperInsightsOpen((prev) => !prev)}
+                          className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-85 bg-spark-surface-2 text-spark-text border border-spark-border"
+                        >
+                          <span>
+                            {deeperInsightsOpen
+                              ? "Collapse inline insights"
+                              : "Expand inline insights"}
+                          </span>
+                          <ChevronDown
+                            size={13}
+                            strokeWidth={1.75}
+                            className={`transition-transform duration-150 ${deeperInsightsOpen ? "rotate-180" : ""}`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onPointerEnter={() => warmHubTab("program-report")}
+                          onFocus={() => warmHubTab("program-report")}
+                          onClick={() => switchTab("program-report")}
+                          className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 bg-transparent text-spark-secondary border border-spark-hairline"
+                        >
+                          <span>Open full Program Report →</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {deeperInsightsOpen ? (
+                      <div id="client-deeper-insights-panel">
+                        <ErrorBoundary fallback={null}>
+                          <Suspense
+                            fallback={
+                              <PanelSkeleton label="Loading performance insights" />
+                            }
+                          >
+                            <InsightsBody
+                              embedded
+                              omitNarration
+                              omitStage
+                              omitTakeawayText
+                              initialRange={horizon}
+                            />
+                          </Suspense>
+                        </ErrorBoundary>
+                      </div>
+                    ) : null}
+                  </section>
+                ) : null}
+
+                {/* 7. Compact Onboarding Strip (auto-collapsed once brand has active reporting) */}
+                {hasLiveProgram ? (
+                  <ErrorBoundary fallback={null}>
+                    <Suspense fallback={null}>
+                      <BrandOnboardingProgressCard
+                        tenantId={tenantId ? String(tenantId) : null}
+                        brandName={brandLabel}
+                        hasLiveProgram={hasLiveProgram}
                       />
                     </Suspense>
                   </ErrorBoundary>
-                </div>
-              ) : null}
-            </section>
-          ) : null}
+                ) : null}
+              </div>
+            </>
+          );
 
-          {/* 7. Compact Onboarding Strip (auto-collapsed once brand has active reporting) */}
-          {hasLiveProgram ? (
-            <ErrorBoundary fallback={null}>
-              <Suspense fallback={null}>
-                <BrandOnboardingProgressCard
-                  tenantId={tenantId ? String(tenantId) : null}
-                  brandName={brandLabel}
-                  hasLiveProgram={hasLiveProgram}
-                />
+          if (!tenantId) return overviewContent;
+          return (
+            <ErrorBoundary key={tenantId} fallback={overviewContent}>
+              <Suspense fallback={<DashboardSkeleton />}>
+                <ClientOverviewHydrator
+                  tenantId={tenantId}
+                  horizonWindow={horizonWindow}
+                  dateWindow={dateWindow}
+                  isClient={isClient}
+                >
+                  {overviewContent}
+                </ClientOverviewHydrator>
               </Suspense>
             </ErrorBoundary>
-          ) : null}
-        </div>
-
-      </>)}
+          );
+        })()}
 
       {activeTab === "program-report" && (
         <section id="client-program-report" className="space-y-4">

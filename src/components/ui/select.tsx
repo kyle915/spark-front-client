@@ -15,7 +15,7 @@ export function Select({
   placeholder = "Select an option",
   options,
   onChange,
-  className = "select select-bordered",
+  className = "select select-bordered bg-spark-surface text-spark-text border-spark-border",
 }: SelectProps) {
   const handleChange = (event: ChangeEvent<HTMLSelectElement>) => {
     onChange?.(event.target.value);

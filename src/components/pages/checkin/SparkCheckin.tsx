@@ -51,15 +51,11 @@ import type {
   Context,
 } from "./checkinTypes";
 import {
-  card,
-  errText,
-  helperText,
+  CHECKIN_CLASSES,
+  checkinAccentVars,
   inkAccentOnLight,
   inkOnAccent,
-  primaryBtn,
   safeButtonAccent,
-  secondaryBtn,
-  wrap,
 } from "./checkinStyles";
 import {
   readOpenRecap,
@@ -686,7 +682,7 @@ export default function SparkCheckin() {
 
   if (loadErr) {
     return (
-      <Shell framed brand={ctx?.brand}>
+      <Shell framed brand={ctx?.brand} accent={accent}>
         <p
           className="text-xs uppercase tracking-[0.22em] text-stone-500 mb-2"
         >
@@ -709,7 +705,7 @@ export default function SparkCheckin() {
   }
   if (!ctx) {
     return (
-      <Shell framed>
+      <Shell framed accent={accent}>
         <div
           aria-busy="true"
           aria-label="Loading check-in"
@@ -817,7 +813,7 @@ export default function SparkCheckin() {
     readSkipClockSession(code, token);
 
   return (
-    <Shell brand={ctx.brand}>
+    <Shell brand={ctx.brand} accent={accent}>
       <div style={{ width: "100%", maxWidth: 560 }}>
         {hidePriorEvent ? null : <Header ctx={ctx} />}
         {hidePriorEvent ? null : (
@@ -966,8 +962,8 @@ export default function SparkCheckin() {
         {!ctx.photosOnly && prepItemCount > 0 ? (
           <section
             aria-label="Shift prep and resources"
+            className={CHECKIN_CLASSES.card}
             style={{
-              ...card,
               marginTop: 12,
               padding: 0,
               overflow: "hidden",
@@ -1147,7 +1143,7 @@ function Header({ ctx }: { ctx: Context }) {
       return (
         <div style={{ marginBottom: 12 }}>
           <h1 style={{ fontSize: 22, fontWeight: 800, margin: "2px 0 2px", lineHeight: 1.15 }}>File a recap</h1>
-          <div style={{ color: "#44403c", fontSize: 13, opacity: 1 }}>
+          <div className={CHECKIN_CLASSES.helper}>
             {recapOnlyIntro({ hasPrograms: (ctx.eventTypes?.length ?? 0) > 1 })}
           </div>
         </div>
@@ -1156,7 +1152,7 @@ function Header({ ctx }: { ctx: Context }) {
     return (
       <div style={{ marginBottom: 12 }}>
         <h1 style={{ fontSize: 22, fontWeight: 800, margin: "2px 0 2px", lineHeight: 1.15 }}>Start your shift</h1>
-        <div style={{ color: "#44403c", fontSize: 13, opacity: 1 }}>
+        <div className={CHECKIN_CLASSES.helper}>
           {ctx.timesheetOnly
             ? TIMESHEET_INTRO
             : ctx.photosOnly
@@ -1186,13 +1182,13 @@ function Header({ ctx }: { ctx: Context }) {
   return (
     <div style={{ marginBottom: 12 }}>
       <h1 style={{ fontSize: 22, fontWeight: 800, margin: "2px 0 2px", lineHeight: 1.15 }}>{ev.name}</h1>
-      <div style={{ color: "#44403c", fontSize: 13, opacity: 1 }}>
+      <div className={CHECKIN_CLASSES.helper}>
         {when}
         {when && window_ ? " · " : ""}
         {window_}
       </div>
       {ev.address ? (
-        <div style={{ color: "#44403c", fontSize: 13, opacity: 1, marginTop: 2 }}>
+        <div className={CHECKIN_CLASSES.helper} style={{ marginTop: 2 }}>
           <MapAddressLink address={ev.address} />
         </div>
       ) : null}
@@ -1646,7 +1642,11 @@ function CheckedInFlow({
       )
     : null;
   const switchNotice = switchBlockedMsg ? (
-    <p role="alert" style={{ ...errText, color: "#92400e", fontSize: 14, lineHeight: 1.4 }}>
+    <p
+      role="alert"
+      className={CHECKIN_CLASSES.err}
+      style={{ color: "#92400e", fontSize: 14, lineHeight: 1.4 }}
+    >
       {switchBlockedMsg}
     </p>
   ) : null;
@@ -2421,8 +2421,10 @@ function CheckedInFlow({
 
   if (showRecap && programSwitching) {
     return (
-      <div style={card}>
-        <p style={{ ...helperText, margin: 0 }}>Switching your program…</p>
+      <div className={CHECKIN_CLASSES.card}>
+        <p className={CHECKIN_CLASSES.helper} style={{ margin: 0 }}>
+          Switching your program…
+        </p>
       </div>
     );
   }
@@ -2433,8 +2435,8 @@ function CheckedInFlow({
         {syncPillNode}
         <Suspense
           fallback={
-            <div style={card}>
-              <p style={{ ...helperText, margin: 0 }}>
+            <div className={CHECKIN_CLASSES.card}>
+              <p className={CHECKIN_CLASSES.helper} style={{ margin: 0 }}>
                 {photosOnly ? "Opening photos…" : "Opening recap form…"}
               </p>
             </div>
@@ -2503,7 +2505,7 @@ function CheckedInFlow({
     });
     const finishLabel = finishPriorRecapLabel(ctx.event?.date);
     return (
-      <div style={card}>
+      <div className={CHECKIN_CLASSES.card}>
         <div
           style={{
             color: "#44403c",
@@ -2517,8 +2519,8 @@ function CheckedInFlow({
         </div>
         <button
           type="button"
+          className={CHECKIN_CLASSES.primaryBtn}
           style={{
-            ...primaryBtn(accent),
             width: "100%",
             flex: "none",
             marginTop: 14,
@@ -2534,13 +2536,13 @@ function CheckedInFlow({
         {offerFinish ? (
           <button
             type="button"
+            className={CHECKIN_CLASSES.secondaryBtn}
             style={{
-              ...secondaryBtn,
               width: "100%",
               flex: "none",
               marginTop: 10,
-              minHeight: 40,
-              padding: "8px 12px",
+              minHeight: 44,
+              padding: "10px 14px",
               fontSize: 14,
             }}
             disabled={clearing}
@@ -2552,10 +2554,8 @@ function CheckedInFlow({
         {!photosOnly ? (
           <>
             <p
+              className={CHECKIN_CLASSES.helper}
               style={{
-                color: "#44403c",
-                fontSize: 13,
-                opacity: 1,
                 margin: "16px 0 8px",
                 textAlign: "center",
               }}
@@ -2564,16 +2564,13 @@ function CheckedInFlow({
             </p>
             <button
               type="button"
+              className={CHECKIN_CLASSES.secondaryBtn}
               style={{
-                ...secondaryBtn,
                 width: "100%",
                 flex: "none",
                 minHeight: 56,
-                padding: "14px 16px",
-                fontSize: 15,
                 fontWeight: 700,
                 lineHeight: 1.35,
-                background: "#fff",
                 whiteSpace: "normal",
               }}
               disabled={clearing || busy !== ""}
@@ -2587,7 +2584,7 @@ function CheckedInFlow({
             </button>
           </>
         ) : null}
-        {msg ? <p style={errText}>{msg}</p> : null}
+        {msg ? <p className={CHECKIN_CLASSES.err}>{msg}</p> : null}
         {switchNotice}
       </div>
     );
@@ -2649,17 +2646,17 @@ function CheckedInFlow({
   const swipeInk = inkOnAccent(swipeAccent);
 
   const renderShiftActions = (compact: boolean) => {
-    const fit = (base: CSSProperties): CSSProperties =>
-      compact
-        ? { ...base, flex: 1, minHeight: 44, padding: "10px 12px", fontSize: 14 }
-        : base;
+    const compactStyle: CSSProperties | undefined = compact
+      ? { minHeight: 44, padding: "10px 12px", fontSize: 14 }
+      : undefined;
     if (ts) {
       return (
         <>
           {effectiveClock === "not_started" && !pastDay ? (
             compact ? (
               <ActionMorphButton
-                style={fit(primaryBtn(accent))}
+                className={CHECKIN_CLASSES.primaryBtn}
+                style={compactStyle}
                 disabled={busy !== ""}
                 onClick={() => clock("in")}
                 phase={inPhase}
@@ -2684,7 +2681,13 @@ function CheckedInFlow({
           ) : null}
           {effectiveClock === "clocked_in" ? (
             compact ? (
-              <button style={fit(primaryBtn(accent))} disabled={busy !== ""} onClick={() => clock("out")}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.primaryBtn}
+                style={compactStyle}
+                disabled={busy !== ""}
+                onClick={() => clock("out")}
+              >
                 {busy === "out" ? "Clocking out…" : "Clock out"}
               </button>
             ) : (
@@ -2707,14 +2710,20 @@ function CheckedInFlow({
       return (
         <>
           {effectiveClock === "not_started" && !leftover && pastDay ? (
-            <button style={fit(primaryBtn(accent))} onClick={() => openRecap(false)}>
+            <button
+              type="button"
+              className={CHECKIN_CLASSES.primaryBtn}
+              style={compactStyle}
+              onClick={() => openRecap(false)}
+            >
               Add photos
             </button>
           ) : null}
           {effectiveClock === "not_started" && !leftover && !pastDay ? (
             compact ? (
               <ActionMorphButton
-                style={fit(primaryBtn(accent))}
+                className={CHECKIN_CLASSES.primaryBtn}
+                style={compactStyle}
                 disabled={busy !== ""}
                 onClick={() => clock("in")}
                 phase={inPhase}
@@ -2739,10 +2748,21 @@ function CheckedInFlow({
           ) : null}
           {effectiveClock === "clocked_in" && !hasRecap ? (
             <>
-              <button style={fit(primaryBtn(accent))} onClick={() => openRecap(false)}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.primaryBtn}
+                style={compactStyle}
+                onClick={() => openRecap(false)}
+              >
                 {ownQueuedRecap ? "Edit saved photos" : "Add photos"}
               </button>
-              <button style={fit(secondaryBtn)} disabled={busy !== ""} onClick={() => clock("out")}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.secondaryBtn}
+                style={compactStyle}
+                disabled={busy !== ""}
+                onClick={() => clock("out")}
+              >
                 {busy === "out" ? "Clocking out…" : "Clock out"}
               </button>
             </>
@@ -2750,7 +2770,13 @@ function CheckedInFlow({
           {effectiveClock === "clocked_in" && hasRecap ? (
             <>
               {compact ? (
-                <button style={fit(primaryBtn(accent))} disabled={busy !== ""} onClick={() => clock("out")}>
+                <button
+                  type="button"
+                  className={CHECKIN_CLASSES.primaryBtn}
+                  style={compactStyle}
+                  disabled={busy !== ""}
+                  onClick={() => clock("out")}
+                >
                   {busy === "out" ? "Clocking out…" : "Clock out"}
                 </button>
               ) : (
@@ -2765,18 +2791,34 @@ function CheckedInFlow({
                   onConfirm={() => clock("out")}
                 />
               )}
-              <button style={fit(secondaryBtn)} onClick={() => openRecap(false)}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.secondaryBtn}
+                style={compactStyle}
+                onClick={() => openRecap(false)}
+              >
                 Add more photos
               </button>
             </>
           ) : null}
           {effectiveClock === "clocked_out" && !hasRecap ? (
             <>
-              <button style={fit(primaryBtn(accent))} onClick={() => openRecap(false)}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.primaryBtn}
+                style={compactStyle}
+                onClick={() => openRecap(false)}
+              >
                 Add photos
               </button>
               {ctx.mode === "tenant" && !leftover && !pastDay ? (
-                <button style={fit(secondaryBtn)} disabled={busy !== ""} onClick={() => clock("in")}>
+                <button
+                  type="button"
+                  className={CHECKIN_CLASSES.secondaryBtn}
+                  style={compactStyle}
+                  disabled={busy !== ""}
+                  onClick={() => clock("in")}
+                >
                   {busy === "in" ? "Clocking in…" : "Clock in"}
                 </button>
               ) : null}
@@ -2789,7 +2831,12 @@ function CheckedInFlow({
       <>
           {effectiveClock === "not_started" && !leftover && (pastDay || skipClockToday) ? (
             <>
-              <button style={fit(primaryBtn(accent))} onClick={() => openRecap(false)}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.primaryBtn}
+                style={compactStyle}
+                onClick={() => openRecap(false)}
+              >
                 {ownQueuedRecap
                   ? "Edit saved recap"
                   : draftWaiting
@@ -2797,7 +2844,13 @@ function CheckedInFlow({
                     : "File recap"}
               </button>
               {!pastDay && skipClockToday ? (
-                <button style={fit(secondaryBtn)} disabled={busy !== ""} onClick={() => clock("in")}>
+                <button
+                  type="button"
+                  className={CHECKIN_CLASSES.secondaryBtn}
+                  style={compactStyle}
+                  disabled={busy !== ""}
+                  onClick={() => clock("in")}
+                >
                   {busy === "in" ? "Clocking in…" : "Clock in"}
                 </button>
               ) : null}
@@ -2806,7 +2859,8 @@ function CheckedInFlow({
           {effectiveClock === "not_started" && !leftover && !pastDay && !skipClockToday ? (
             compact ? (
               <ActionMorphButton
-                style={fit(primaryBtn(accent))}
+                className={CHECKIN_CLASSES.primaryBtn}
+                style={compactStyle}
                 disabled={busy !== ""}
                 onClick={() => clock("in")}
                 phase={inPhase}
@@ -2838,14 +2892,25 @@ function CheckedInFlow({
               Never gate ending a shift on another action succeeding. */}
           {effectiveClock === "clocked_in" && !hasRecap ? (
             <>
-              <button style={fit(primaryBtn(accent))} onClick={() => openRecap(false)}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.primaryBtn}
+                style={compactStyle}
+                onClick={() => openRecap(false)}
+              >
                 {ownQueuedRecap
                   ? "Edit saved recap"
                   : draftWaiting
                     ? "Continue your recap"
                     : "File recap"}
               </button>
-              <button style={fit(secondaryBtn)} disabled={busy !== ""} onClick={() => clock("out")}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.secondaryBtn}
+                style={compactStyle}
+                disabled={busy !== ""}
+                onClick={() => clock("out")}
+              >
                 {busy === "out" ? "Clocking out…" : "Clock out"}
               </button>
             </>
@@ -2854,7 +2919,13 @@ function CheckedInFlow({
           {effectiveClock === "clocked_in" && hasRecap ? (
             <>
               {compact ? (
-                <button style={fit(primaryBtn(accent))} disabled={busy !== ""} onClick={() => clock("out")}>
+                <button
+                  type="button"
+                  className={CHECKIN_CLASSES.primaryBtn}
+                  style={compactStyle}
+                  disabled={busy !== ""}
+                  onClick={() => clock("out")}
+                >
                   {busy === "out" ? "Clocking out…" : "Clock out"}
                 </button>
               ) : (
@@ -2869,15 +2940,30 @@ function CheckedInFlow({
                   onConfirm={() => clock("out")}
                 />
               )}
-              <button style={fit(secondaryBtn)} onClick={() => openRecap(false)}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.secondaryBtn}
+                style={compactStyle}
+                onClick={() => openRecap(false)}
+              >
                 Edit recap
               </button>
               {secondShiftOk ? (
-                <button style={fit(secondaryBtn)} onClick={() => openRecap(true)}>
+                <button
+                  type="button"
+                  className={CHECKIN_CLASSES.secondaryBtn}
+                  style={compactStyle}
+                  onClick={() => openRecap(true)}
+                >
                   File {SECOND_SHIFT_LABEL.toLowerCase()}
                 </button>
               ) : ctx.mode === "tenant" ? (
-                <button style={fit(secondaryBtn)} onClick={() => openRecap(true)}>
+                <button
+                  type="button"
+                  className={CHECKIN_CLASSES.secondaryBtn}
+                  style={compactStyle}
+                  onClick={() => openRecap(true)}
+                >
                   File another
                 </button>
               ) : null}
@@ -2892,11 +2978,22 @@ function CheckedInFlow({
           {effectiveClock === "clocked_out" && !hasRecap ? (
             <>
               {ctx.mode === "tenant" && !ctx.recapOnly && !leftover && !pastDay ? (
-                <button style={fit(primaryBtn(accent))} disabled={busy !== ""} onClick={() => clock("in")}>
+                <button
+                  type="button"
+                  className={CHECKIN_CLASSES.primaryBtn}
+                  style={compactStyle}
+                  disabled={busy !== ""}
+                  onClick={() => clock("in")}
+                >
                   {busy === "in" ? "Clocking in…" : "Clock in"}
                 </button>
               ) : null}
-              <button style={fit(secondaryBtn)} onClick={() => openRecap(false)}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.secondaryBtn}
+                style={compactStyle}
+                onClick={() => openRecap(false)}
+              >
                 {draftWaiting ? "Continue your recap" : "File recap"}
               </button>
             </>
@@ -2917,7 +3014,7 @@ function CheckedInFlow({
       }}
     >
       {syncPillNode}
-      <div style={card}>
+      <div className={CHECKIN_CLASSES.card}>
         {effectiveClock === "clocked_in" && clockInAt ? (
           <div>
             <div
@@ -3044,7 +3141,7 @@ function CheckedInFlow({
               </div>
             </div>
             {effectiveClock === "clocked_in" ? (
-              <div style={{ color: "#44403c", fontSize: 13, marginTop: 2 }}>
+              <div className={CHECKIN_CLASSES.helper} style={{ marginTop: 2 }}>
                 {queuedClock
                   ? "Saved on this phone. It will send when you're back online."
                   : ts
@@ -3059,7 +3156,7 @@ function CheckedInFlow({
               </div>
             ) : null}
             {effectiveClock === "not_started" && !pastDay ? (
-              <div style={{ color: "#44403c", fontSize: 13, marginTop: 2 }}>
+              <div className={CHECKIN_CLASSES.helper} style={{ marginTop: 2 }}>
                 {skipClockToday
                   ? "File your recap below — your lead adds the hours, or tap Clock in if your shift is starting now."
                   : "Tap Clock in when you arrive. Your hours start then."}
@@ -3077,25 +3174,16 @@ function CheckedInFlow({
                 !ctx.recapOnly &&
                 !photosOnly &&
                 !leftover ? (
-                  <button
-                    type="button"
-                    data-testid="checkin-preclock-change-store"
-                    onClick={() => requestStartAnother()}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      padding: 0,
-                      marginLeft: 8,
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      color: "#1c1917",
-                      textDecoration: "underline",
-                      textUnderlineOffset: 3,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {ts ? "Wrong location? Change it" : "Wrong store? Change it"}
-                  </button>
+                  <div style={{ marginTop: 8 }}>
+                    <button
+                      type="button"
+                      data-testid="checkin-preclock-change-store"
+                      className={CHECKIN_CLASSES.pillBtn}
+                      onClick={() => requestStartAnother()}
+                    >
+                      {ts ? "Wrong location? Change it" : "Wrong store? Change it"}
+                    </button>
+                  </div>
                 ) : null}
               </div>
             ) : null}
@@ -3194,7 +3282,11 @@ function CheckedInFlow({
               style={{
                 background: "none",
                 border: "none",
-                padding: "4px 6px",
+                minHeight: 44,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "10px 12px",
                 fontSize: 13,
                 fontWeight: 600,
                 color: "#44403c",
@@ -3227,21 +3319,13 @@ function CheckedInFlow({
             </div>
             <button
               type="button"
+              className={CHECKIN_CLASSES.pillBtn}
               onClick={() => setShowLocationGuide(true)}
               style={{
                 marginTop: 8,
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                minHeight: 44,
-                background: "#ffffff",
-                border: "1px solid rgba(154, 52, 18, 0.38)",
+                borderColor: "rgba(154, 52, 18, 0.38)",
                 color: "#9a3412",
-                borderRadius: 10,
-                padding: "10px 14px",
-                fontSize: 13,
                 fontWeight: 700,
-                cursor: "pointer",
               }}
             >
               How to allow location →
@@ -3271,17 +3355,14 @@ function CheckedInFlow({
             <div style={{ marginTop: 8 }}>
               <button
                 type="button"
+                className={CHECKIN_CLASSES.pillBtn}
                 onClick={() => {
                   clearLostPunch(code);
                   setLostPunch(null);
                 }}
                 style={{
-                  background: "transparent",
-                  border: "1px solid #b91c1c",
+                  borderColor: "#b91c1c",
                   color: "#7f1d1d",
-                  borderRadius: 8,
-                  padding: "6px 10px",
-                  fontSize: 13,
                 }}
               >
                 Got it
@@ -3290,22 +3371,22 @@ function CheckedInFlow({
           </div>
         ) : null}
         {queuedClock ? (
-          <p style={{ ...errText, color: "#92400e" }}>
+          <p className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }}>
             {offlineClockBanner(queuedClock.clockedInAt)}
           </p>
         ) : null}
         {queuedClockOut ? (
-          <p style={{ ...errText, color: "#92400e" }}>
+          <p className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }}>
             {offlineClockOutBanner(queuedClockOut.clockedOutAt)}
           </p>
         ) : null}
         {queuedMileage ? (
-          <p style={{ ...errText, color: "#92400e" }}>
+          <p className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }}>
             {offlineMileageBanner()}
           </p>
         ) : null}
         {queuedRecap && !queuedRecap.rejected ? (
-          <div style={{ ...errText, color: "#92400e" }} role="status">
+          <div className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }} role="status">
             {offlineRecapBanner(queuedRecap.submittedAt)}
             <Suspense fallback={null}>
               <ShiftReceiptCard
@@ -3332,19 +3413,15 @@ function CheckedInFlow({
             <div style={{ marginTop: 8 }}>
               <button
                 type="button"
+                className={CHECKIN_CLASSES.pillBtn}
                 disabled={sendingQueuedRecap}
                 onClick={() => {
                   setSendingQueuedRecap(true);
                   void tryFlushRecap().finally(() => setSendingQueuedRecap(false));
                 }}
                 style={{
-                  background: "transparent",
-                  border: "1px solid #92400e",
+                  borderColor: "#92400e",
                   color: "#92400e",
-                  borderRadius: 8,
-                  padding: "6px 10px",
-                  fontSize: 13,
-                  fontWeight: 600,
                 }}
               >
                 {sendingQueuedRecap ? "Sending…" : "Send now"}
@@ -3371,18 +3448,14 @@ function CheckedInFlow({
             <div style={{ marginTop: 8 }}>
               <button
                 type="button"
+                className={CHECKIN_CLASSES.pillBtn}
                 onClick={() => {
                   clearPartialPhotoWarning(code);
                   setPartialPhotoWarning(null);
                 }}
                 style={{
-                  background: "transparent",
-                  border: "1px solid #b45309",
+                  borderColor: "#b45309",
                   color: "#78350f",
-                  borderRadius: 8,
-                  padding: "6px 10px",
-                  fontSize: 13,
-                  fontWeight: 600,
                 }}
               >
                 Got it
@@ -3408,17 +3481,14 @@ function CheckedInFlow({
             <div style={{ marginTop: 8 }}>
               <button
                 type="button"
+                className={CHECKIN_CLASSES.pillBtn}
                 onClick={() => {
                   // Lifts the hold; the fresh row re-runs the flush effect.
                   setQueuedRecap(clearRecapRejection(code));
                 }}
                 style={{
-                  background: "transparent",
-                  border: "1px solid #b91c1c",
+                  borderColor: "#b91c1c",
                   color: "#7f1d1d",
-                  borderRadius: 8,
-                  padding: "6px 10px",
-                  fontSize: 13,
                 }}
               >
                 Try again
@@ -3427,7 +3497,7 @@ function CheckedInFlow({
           </div>
         ) : null}
         {msg && !queuedClock && !queuedClockOut && !queuedMileage && !queuedRecap ? (
-          <p style={errText}>{msg}</p>
+          <p className={CHECKIN_CLASSES.err}>{msg}</p>
         ) : null}
       </div>
 
@@ -3464,15 +3534,15 @@ function CheckedInFlow({
         photosOnly ? (
           <div>
             <button
+              type="button"
+              className={CHECKIN_CLASSES.secondaryBtn}
               style={{
-                ...secondaryBtn,
                 width: "100%",
                 flex: "none",
                 minHeight: 56,
                 padding: "16px 18px",
                 fontSize: 16,
                 fontWeight: 700,
-                background: "#fff",
               }}
               onClick={() => requestStartAnother()}
             >
@@ -3481,19 +3551,19 @@ function CheckedInFlow({
           </div>
         ) : (
           <div>
-            <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 8px", textAlign: "center" }}>
+            <p className={CHECKIN_CLASSES.helper} style={{ margin: "0 0 8px", textAlign: "center" }}>
               {CHECK_IN_ANOTHER_GIG_HINT}
             </p>
             <button
+              type="button"
+              className={CHECKIN_CLASSES.secondaryBtn}
               style={{
-                ...secondaryBtn,
                 width: "100%",
                 flex: "none",
                 minHeight: 56,
                 padding: "16px 18px",
                 fontSize: 16,
                 fontWeight: 700,
-                background: "#fff",
               }}
               onClick={() => requestStartAnother()}
             >
@@ -3533,11 +3603,16 @@ function CheckedInFlow({
           above instead of this link. */}
       {ctx.mode === "tenant" && !leftover && (clockState === "clocked_in" || clockState === "not_started") ? (
         <button
+          type="button"
           onClick={() => requestStartAnother()}
           style={{
             background: "none",
             border: "none",
-            padding: "8px 4px",
+            minHeight: 44,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "10px 12px",
             fontSize: 15,
             fontWeight: 700,
             lineHeight: 1.35,
@@ -3581,12 +3656,12 @@ function CheckedInFlow({
       ) : null}
 
       {effectiveClock === "not_started" ? (
-        <p style={{ color: "#44403c", fontSize: 13, opacity: 1, textAlign: "center" }}>
+        <p className={CHECKIN_CLASSES.helper} style={{ textAlign: "center" }}>
           {pastDay ? PAST_DAY_NO_CLOCK : "Clock in when you arrive to start your shift."}
         </p>
       ) : null}
       {effectiveClock === "clocked_in" && !hasRecap && !ts ? (
-        <p style={{ color: "#44403c", fontSize: 13, opacity: 1, textAlign: "center" }}>
+        <p className={CHECKIN_CLASSES.helper} style={{ textAlign: "center" }}>
           {photosOnly
             ? "Add your shift photos before or right after clocking out."
             : draftWaiting
@@ -3595,7 +3670,7 @@ function CheckedInFlow({
         </p>
       ) : null}
       {effectiveClock === "clocked_in" && hasRecap ? (
-        <p style={{ color: "#44403c", fontSize: 13, opacity: 1, textAlign: "center" }}>
+        <p className={CHECKIN_CLASSES.helper} style={{ textAlign: "center" }}>
           Next: clock out to finish your shift.
         </p>
       ) : null}
@@ -3723,6 +3798,7 @@ function CheckedInFlow({
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <button
                 type="button"
+                className={CHECKIN_CLASSES.primaryBtn}
                 disabled={busy === "in"}
                 onClick={() =>
                   void clock("in", {
@@ -3732,10 +3808,8 @@ function CheckedInFlow({
                   })
                 }
                 style={{
-                  ...primaryBtn(accent),
                   width: "100%",
                   minHeight: 46,
-                  opacity: busy === "in" ? 0.65 : 1,
                 }}
               >
                 {busy === "in" ? "Clocking in…" : "Confirm & Clock In Anyway"}
@@ -3744,6 +3818,7 @@ function CheckedInFlow({
                 <button
                   type="button"
                   data-testid="geofence-change-store-btn"
+                  className={CHECKIN_CLASSES.secondaryBtn}
                   disabled={busy === "in"}
                   onClick={() => {
                     const promptCoords = geofencePrompt?.coords;
@@ -3755,7 +3830,6 @@ function CheckedInFlow({
                     }
                   }}
                   style={{
-                    ...secondaryBtn,
                     width: "100%",
                     minHeight: 44,
                     fontWeight: 700,
@@ -3768,10 +3842,10 @@ function CheckedInFlow({
               ) : null}
               <button
                 type="button"
+                className={CHECKIN_CLASSES.secondaryBtn}
                 disabled={busy === "in"}
                 onClick={() => setGeofencePrompt(null)}
                 style={{
-                  ...secondaryBtn,
                   width: "100%",
                   minHeight: 44,
                 }}
@@ -3820,13 +3894,19 @@ function Shell({
   children,
   framed = false,
   brand,
+  accent,
 }: {
   children: ReactNode;
   framed?: boolean;
   brand?: Context["brand"] | null;
+  accent?: string | null;
 }) {
   return (
-    <div className="spark-checkin" data-spark-mode="light" style={wrap}>
+    <div
+      className={CHECKIN_CLASSES.shell}
+      data-spark-mode="light"
+      style={checkinAccentVars(accent ?? brand?.primaryColor)}
+    >
       <div style={{ width: "100%", maxWidth: 560 }}>
         <header
           style={{

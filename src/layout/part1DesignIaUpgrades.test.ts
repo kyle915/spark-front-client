@@ -155,7 +155,7 @@ describe("Part 1 — Design, Look/Feel & IA Craft", () => {
     expect(clientDash).toContain("hasLiveProgram={hasLiveProgram}");
     expect(clientDash).not.toContain("hover:bg-base-300/40");
     expect(welcomeBanner).toContain("if (!isClient || dismissed || hasLiveProgram) return null;");
-    expect(insights).toContain("space-y-6 lg:space-y-8 w-full");
+    expect(insights).toContain("space-y-4 lg:space-y-5 w-full");
     expect(insights).not.toContain("max-w-[1600px]");
   });
 

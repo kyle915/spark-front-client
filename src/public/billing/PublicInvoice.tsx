@@ -247,7 +247,8 @@ const PublicInvoice: React.FC = () => {
 
   if (loading) {
     return (
-      <RecapDocument page status="Invoice">
+      <div data-public-leavebehind="invoice">
+        <RecapDocument page status="Invoice">
         <main
           className="recap-doc-body space-y-6"
           aria-busy="true"
@@ -289,6 +290,7 @@ const PublicInvoice: React.FC = () => {
           </div>
         </main>
       </RecapDocument>
+      </div>
     );
   }
 
@@ -354,12 +356,16 @@ const PublicInvoice: React.FC = () => {
   };
 
   return (
-    <RecapDocument
-      page
-      brandName={invoice.clientName}
-      status={badge.label}
-      actions={
-        <div className="no-print print:hidden flex items-center gap-2 flex-wrap">
+    <div data-public-leavebehind="invoice">
+      <RecapDocument
+        page
+        brandName={invoice.clientName}
+        status={badge.label}
+        actions={
+          <div
+            data-no-print="true"
+            className="no-print print:hidden spark-leavebehind-toolbar flex items-center gap-2 flex-wrap"
+          >
           <button
             type="button"
             data-testid="public-invoice-copy-link-btn"
@@ -451,7 +457,7 @@ const PublicInvoice: React.FC = () => {
           }}
         >
           {/* Header */}
-          <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div className="flex items-start justify-between gap-4 flex-wrap spark-print-keep-together">
             <div>
               <p
                 className="mono text-[10px] font-semibold"
@@ -563,7 +569,7 @@ const PublicInvoice: React.FC = () => {
           </div>
 
           {/* Totals */}
-          <div className="mt-5 flex justify-end">
+          <div className="mt-5 flex justify-end spark-print-keep-together">
             <div className="w-full sm:w-72 space-y-2">
               <TotalRow
                 label="Subtotal"
@@ -589,7 +595,7 @@ const PublicInvoice: React.FC = () => {
           {/* Notes */}
           {invoice.notes && (
             <div
-              className="mt-7 pt-5"
+              className="mt-7 pt-5 spark-print-keep-together"
               style={{ borderTop: `1px solid ${BORDER}` }}
             >
               <p
@@ -616,6 +622,7 @@ const PublicInvoice: React.FC = () => {
         </footer>
       </main>
     </RecapDocument>
+    </div>
   );
 };
 

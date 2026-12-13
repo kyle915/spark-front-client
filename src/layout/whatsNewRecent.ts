@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s64o",
+    date: "December 13, 2026",
+    title: "Wave 26 Clean-Tech Polish (All 8 Upgrades): Composite Dashboard Queries, Unified Actions Workbench, Admin Cockpit Parity, Table Meter Sweep, Modular CSS/Print & BA Check-In Cohesion",
+    staffOnly: true,
+    items: [
+      "Composite Dashboard Queries & Unified Actions Workbench (`ClientHomeOverviewQuery.ts`, `AdminInsightsOverviewQuery.ts`, `SparkClientDashboard.tsx`, `SparkInsights.tsx`, `ClientRecommendedActionsWorkbench.tsx`, `recommendedActionsTriage.ts`, `HappeningTodayBanner.tsx`): consolidated Client Home (7 root slices) and Admin Insights (10 root slices) into single-POST Relay store hydrators behind 1 `<DashboardSkeleton />`, fused `StoreInsightsCards` and `ClientFieldSignalsLedger` into a 5-tab workbench (`All · Rebook · OOS Fix · Reorder · Buyer Activity`) with `+ Wave`, `Draft RMM email`, and localStorage `Done / Snooze 7d` triage, and wired 60s visibility-aware `HappeningTodayBanner` polling.",
+      "Admin Cockpit Parity & Sub-Report Table Hairline Meter Sweep (`SparkToday.tsx`, `SparkInsights.tsx`, `ExecutiveInsightsStrip.tsx`, `TableHairlineMeter.tsx`, `BuyerReportPage.tsx`, `DemoCostsPage.tsx`, `RetailerPosPage.tsx`, `RoiPacingPage.tsx`, `ClientRebatesPage.tsx`, `SparkInventory.tsx`): replaced raw `TodayQueueLine` prose links and stacked bento cards with `TodayOpsQueuePillBar`, compact hairline `.spark-kpi-band`, `<LeafTabs>` status/range controls, and above-the-fold `900px` split map/queue heights; replaced all 19 remaining behind-text `data-magnitude-bar` boxes with GPU `scaleX(...)` 2px bottom hairline meters and `whitespace-nowrap tabular-nums`.",
+      "UI Primitives, Modular CSS, Archival Print & BA Check-In Cohesion (`ui/card.tsx`, `ui/dialog.tsx`, `ui/badge.tsx`, `ui/input.tsx`, `ui/select.tsx`, `ui/table.tsx`, `src/styles/{tokens,shell,recap-doc,print}.css`, `src/index.css`, `PublicCampaignReport.tsx`, `PublicPitch.tsx`, `PublicStoreDossier.tsx`, `PublicInvoice.tsx`, `checkinPolish.css`, `checkinStyles.ts`, `SparkCheckin.tsx`): repaired `ui/card` undefined shadcn classes and `ui/dialog` unwired close button, split modular `@import` partials with archival `@media print` rules across all public leave-behinds, swept 200+ static inline styles in `SparkClientDashboard`, `SparkInsights`, and `PublicPitch` onto Tailwind v4 `@theme inline` tokens, and unified 61 inline BA check-in style blocks onto high-contrast `.spark-checkin-*` CSS classes with >=44px touch targets.",
+    ],
+  },
+  {
     id: "2026-12-13s63o",
     date: "December 13, 2026",
     title: "Wave 25 Clean-Tech Sweep (All 12 Upgrades): Domain-Partitioned Cache Stamps, Slim Home Resolvers, Fold & KPI Fixes, Zero @heroicons/react & Secondary Route Polish",
@@ -725,6 +736,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-13s64o",
+  "2026-12-13s64",
   "2026-12-13s63o",
   "2026-12-13s63",
   "2026-12-13s62o",

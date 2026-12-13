@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s64",
+    date: "December 13, 2026",
+    title: "Faster Single-Load Dashboards, Unified Recommended Actions Workbench, Cleaner Financial Report Tables & Print-Ready Buyer Leave-Behinds",
+    items: [
+      "Home dashboards now load performance charts, weekly takeaways, field photography, pacing, and upcoming activations together in one combined request—cutting initial page pop-in and making switching back to Home feel instant.",
+      "Recommended Next Actions combines your store rebook opportunities, program alerts, out-of-stock flags, reorder leads, and shared buyer deck activity into one filterable workbench with 1-click Wave booking, RMM email drafts, and Done / Snooze 7-day triage.",
+      "Happening Today automatically refreshes live weekend activations every 60 seconds while your tab is open, and Buyer Report, Demo Costs, Retailer POS, ROI Pacing, Rebates, and Inventory tables now use clean hairline meters under right-aligned figures.",
+      "Shared campaign reports, buyer pitch decks, store dossiers, and invoices now format cleanly for browser Print / Save PDF with hidden action toolbars and intact KPI and photo bands.",
+    ],
+  },
+  {
     id: "2026-12-13s63",
     date: "December 13, 2026",
     title: "Faster Client Home Above the Fold, Sharper KPI & Ask Spark Formatting, Cleaner Billing/Plans/Sample Stock Tables & Polished Shared Recaps",

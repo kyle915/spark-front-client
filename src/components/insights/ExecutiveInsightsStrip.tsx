@@ -65,24 +65,25 @@ const Tile: React.FC<{
   hint?: string;
   chip?: { label: string; attention: boolean } | null;
   accent?: "good" | "orange" | "neutral";
-}> = ({ eyebrow, label, value, hint, chip, accent = "neutral" }) => (
+  banded?: boolean;
+}> = ({
+  eyebrow,
+  label,
+  value,
+  hint,
+  chip,
+  accent = "neutral",
+  banded = false,
+}) => (
   <div
-    className="spark-kpi-lockup"
-    style={{
-      border: "1px solid var(--spark-hairline, var(--spark-border))",
-      borderRadius: 12,
-      padding: "10px 14px",
-    }}
+    className={
+      banded
+        ? "spark-kpi-lockup px-3.5 py-2.5 min-w-0"
+        : "spark-kpi-lockup rounded-xl border border-spark-hairline px-3.5 py-2.5 min-w-0"
+    }
   >
-    <p className="spark-kpi-label" style={{ fontSize: "0.7rem" }}>
-      {eyebrow}
-    </p>
-    <p
-      className="spark-kpi-label mt-0.5"
-      style={{ color: "var(--spark-text-secondary)" }}
-    >
-      {label}
-    </p>
+    <p className="spark-kpi-label text-[11px]">{eyebrow}</p>
+    <p className="spark-kpi-label mt-0.5 text-spark-secondary">{label}</p>
     <div className="flex items-baseline gap-2 mt-1 flex-wrap">
       <p
         className={`spark-kpi-value${accent === "orange" ? " is-orange" : ""}`}
@@ -99,10 +100,7 @@ const Tile: React.FC<{
       ) : null}
     </div>
     {hint ? (
-      <p
-        className="spark-stat-hint mt-1.5"
-        style={{ fontSize: "0.75rem", letterSpacing: "-0.005em" }}
-      >
+      <p className="spark-stat-hint mt-1.5 text-xs tracking-[-0.005em]">
         {hint}
       </p>
     ) : null}
@@ -336,16 +334,8 @@ export const ExecutiveInsightsSkeleton: React.FC<{ chromeless?: boolean }> = ({
     aria-label="Loading program pulse"
     className={
       chromeless
-        ? "min-h-[84px] rounded-xl p-4 animate-pulse"
+        ? "min-h-[84px] rounded-xl p-4 animate-pulse border border-spark-hairline bg-spark-surface-2"
         : "spark-card spark-data-card rounded-xl min-h-[84px] animate-pulse"
-    }
-    style={
-      chromeless
-        ? {
-            border: "1px solid var(--spark-hairline, var(--spark-border))",
-            background: "var(--spark-surface-2)",
-          }
-        : undefined
     }
   >
     <div
@@ -846,8 +836,15 @@ const PulseCard: React.FC<{
       </p>
 
       {detail && (
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div
+        className={
+          chromeless
+            ? "grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-spark-hairline overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-spark-hairline"
+            : "grid grid-cols-1 sm:grid-cols-3 gap-3"
+        }
+      >
         <Tile
+          banded={chromeless}
           eyebrow="Retail + on-prem"
           label="Conversion"
           value={convPct}
@@ -876,6 +873,7 @@ const PulseCard: React.FC<{
           accent={convAccent}
         />
         <Tile
+          banded={chromeless}
           eyebrow={trial ? trial.label : comparisonPeriod}
           label="Trial quality"
           value={trial ? `${trial.pct}%` : "—"}
@@ -894,6 +892,7 @@ const PulseCard: React.FC<{
           accent="neutral"
         />
         <Tile
+          banded={chromeless}
           eyebrow="This week in field"
           label="Scheduled → approved"
           value={`${fmt(cadence?.scheduledNext7 ?? 0)} · ${fmt(cadence?.approvedRecapsLast7 ?? 0)}`}

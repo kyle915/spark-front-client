@@ -412,6 +412,560 @@ export async function installSprintR2Mocks(
       });
     };
 
+    // ── Wave 26 composite dashboard queries (must precede substring fallbacks) ──
+    if (operationName === "ClientHomeOverviewQuery") {
+      const today = opsTodayYmd();
+      const statesFilter = Array.isArray(variables.states)
+        ? (variables.states as string[]).map((s) => s.toUpperCase())
+        : [];
+      const chainsFilter = Array.isArray(variables.chains)
+        ? (variables.chains as string[])
+        : [];
+      const scoped = statesFilter.length > 0 || chainsFilter.length > 0;
+
+      const totalMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.consumers, 0);
+      const recapsMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.recaps, 0);
+      const currentBreakdown =
+        state.chartMode === "empty"
+          ? {
+              total: 0,
+              recaps: 0,
+              events: 0,
+              storeCount: 0,
+              stateCount: 0,
+              byWeek: [],
+              byStore: [],
+              byState: [],
+            }
+          : state.chartMode === "single"
+            ? {
+                total: 145,
+                recaps: 2,
+                events: 2,
+                storeCount: 1,
+                stateCount: 1,
+                byWeek: [{ weekStart: mondayWeeksAgo(1), consumers: 145, recaps: 2 }],
+                byStore: [
+                  {
+                    label: "Whole Foods #104 — Austin, TX",
+                    kind: "named",
+                    consumers: 145,
+                    recaps: 2,
+                  },
+                ],
+                byState: [{ label: "TX", kind: "state", consumers: 145, recaps: 2 }],
+              }
+            : {
+                total: totalMulti,
+                recaps: recapsMulti,
+                events: recapsMulti,
+                storeCount: 3,
+                stateCount: 3,
+                byWeek: R2_WEEKLY_BUCKETS.map((b) => ({
+                  weekStart: mondayWeeksAgo(b.weeksAgo),
+                  consumers: b.consumers,
+                  recaps: b.recaps,
+                })),
+                byStore: [
+                  {
+                    label: "Whole Foods #104 — Austin, TX",
+                    kind: "named",
+                    consumers: 480,
+                    recaps: 7,
+                  },
+                  {
+                    label: "Sprouts #218 — Denver, CO",
+                    kind: "named",
+                    consumers: 350,
+                    recaps: 6,
+                  },
+                  {
+                    label: "Publix #412 — Tampa, FL",
+                    kind: "named",
+                    consumers: 270,
+                    recaps: 5,
+                  },
+                ],
+                byState: [
+                  { label: "TX", kind: "state", consumers: 480, recaps: 7 },
+                  { label: "CO", kind: "state", consumers: 350, recaps: 6 },
+                  { label: "FL", kind: "state", consumers: 270, recaps: 5 },
+                ],
+              };
+
+      const priorBreakdown =
+        state.chartMode === "empty"
+          ? {
+              total: 0,
+              recaps: 0,
+              events: 0,
+              storeCount: 0,
+              stateCount: 0,
+              byWeek: [],
+              byStore: [],
+              byState: [],
+            }
+          : state.chartMode === "single"
+            ? {
+                total: 108,
+                recaps: 2,
+                events: 2,
+                storeCount: 1,
+                stateCount: 1,
+                byWeek: [{ weekStart: mondayWeeksAgo(14), consumers: 108, recaps: 2 }],
+                byStore: [],
+                byState: [],
+              }
+            : {
+                total: 960,
+                recaps: 15,
+                events: 15,
+                storeCount: 3,
+                stateCount: 3,
+                byWeek: [],
+                byStore: [],
+                byState: [],
+              };
+
+      const tenantConversionKpis =
+        state.chartMode === "empty"
+          ? {
+              sold: 0,
+              engagements: 0,
+              pct: null,
+              previousSold: 0,
+              previousEngagements: 0,
+              previousPct: null,
+              drySold: 0,
+              dryEngagements: 0,
+              dryRecaps: 0,
+              unpairedDryRecaps: 0,
+              recaps: 0,
+              previousRecaps: 0,
+              sparseNote: null,
+              currentLabel: "This period",
+              previousLabel: "prior window",
+            }
+          : {
+              sold: 492,
+              engagements: 1290,
+              pct: 38.1,
+              previousSold: 380,
+              previousEngagements: 1090,
+              previousPct: 34.9,
+              drySold: 0,
+              dryEngagements: 0,
+              dryRecaps: 0,
+              unpairedDryRecaps: 0,
+              recaps: 18,
+              previousRecaps: 14,
+              sparseNote: null,
+              currentLabel: "This period",
+              previousLabel: "prior window",
+            };
+
+      const pacingBlock =
+        state.pacingMode === "no-plan"
+          ? {
+              programPacing: {
+                completed: 0,
+                scheduled: 0,
+                target: 0,
+                remaining: 0,
+                pacePct: 0,
+                planName: null,
+                startDate: null,
+                endDate: null,
+              },
+              activationPlans: [],
+            }
+          : (() => {
+              const completed =
+                state.pacingMode === "fully-committed"
+                  ? 80
+                  : state.pacingMode === "boundary-84"
+                    ? 64
+                    : scoped
+                      ? 24
+                      : 74;
+              const scheduled =
+                state.pacingMode === "fully-committed"
+                  ? 25
+                  : state.pacingMode === "boundary-84"
+                    ? 20
+                    : scoped
+                      ? 6
+                      : 18;
+              const target = 100;
+              const remaining = Math.max(0, target - completed - scheduled);
+              return {
+                programPacing: {
+                  completed,
+                  scheduled,
+                  target,
+                  remaining,
+                  pacePct: Number(((completed / target) * 100).toFixed(1)),
+                  planName: "Q4 Retail Wave",
+                  startDate: "2026-10-01",
+                  endDate: "2026-12-31",
+                },
+                activationPlans: [
+                  {
+                    id: "QWN0aXZhdGlvblBsYW46MQ==",
+                    uuid: "plan-q4-1",
+                    name: "Q4 Retail Wave",
+                    startDate: "2026-10-01",
+                    endDate: "2026-12-31",
+                    targetCount: 100,
+                    requestCount: completed + scheduled,
+                  },
+                ],
+              };
+            })();
+
+      const photoEdges =
+        state.fieldProofMode === "populated"
+          ? [
+              {
+                id: "Q3VzdG9tUmVjYXA6NzAx",
+                uuid: "field-proof-1",
+                eventDate: "2026-11-28",
+                eventRetailer: "Whole Foods #104",
+                eventState: "TX",
+                customRecapFiles: [
+                  {
+                    url: "https://storage.googleapis.com/spark-e2e-assets/field/wfm-104.jpg",
+                    displayUrl:
+                      "https://storage.googleapis.com/spark-e2e-assets/field/wfm-104.jpg",
+                    fileType: { name: "image" },
+                    fileRecapCategory: { name: "Setup" },
+                  },
+                ],
+              },
+              {
+                id: "Q3VzdG9tUmVjYXA6NzAy",
+                uuid: "field-proof-2",
+                eventDate: "2026-11-27",
+                eventRetailer: "Publix #412",
+                eventState: "FL",
+                customRecapFiles: [
+                  {
+                    url: "https://storage.googleapis.com/spark-e2e-assets/field/publix-412.jpg",
+                    displayUrl:
+                      "https://storage.googleapis.com/spark-e2e-assets/field/publix-412.jpg",
+                    fileType: { name: "image" },
+                    fileRecapCategory: { name: "Sampling" },
+                  },
+                ],
+              },
+            ]
+              .filter(
+                (n) =>
+                  statesFilter.length === 0 || statesFilter.includes(n.eventState),
+              )
+              .map((node) => ({ node }))
+          : [];
+
+      await fulfill({
+        currentBreakdown,
+        priorBreakdown,
+        tenantConversionKpis,
+        tenantChannelSplit: {
+          hasMultipleChannels: false,
+          retailRecaps: currentBreakdown.recaps,
+          onpremRecaps: 0,
+          fieldRecaps: 0,
+          totalRecaps: currentBreakdown.recaps,
+          storeEvents: currentBreakdown.events,
+          storeSampled: currentBreakdown.total,
+          storeUnitsSold: tenantConversionKpis.sold,
+          storeConversionBase: tenantConversionKpis.engagements,
+          storeConversionPct: tenantConversionKpis.pct,
+          storeDoorsHit: currentBreakdown.storeCount,
+          retailEvents: currentBreakdown.events,
+          retailSampled: currentBreakdown.total,
+          retailUnitsSold: tenantConversionKpis.sold,
+          retailConversionPct: tenantConversionKpis.pct,
+          retailDoorsHit: currentBreakdown.storeCount,
+          onpremEvents: 0,
+          onpremSampled: 0,
+          onpremUnitsSold: 0,
+          onpremConversionPct: null,
+          onpremAccountSpend: 0,
+          onpremAccountsHit: 0,
+          fieldEvents: 0,
+          fieldSampled: 0,
+          fieldPeopleEngaged: 0,
+          fieldHours: 0,
+          fieldSamplesPerHour: null,
+          fieldAvgPerEvent: null,
+          fieldPurchaseIntentPct: null,
+          fieldVenuesHit: 0,
+        },
+        currentDashboard: {
+          metrics: {
+            totalEvents: currentBreakdown.events,
+            consumersSampled: currentBreakdown.total,
+            purchaseIntent: 74.2,
+            purchaseIntentBase: 900,
+          },
+        },
+        priorDashboard: {
+          metrics: {
+            totalEvents: priorBreakdown.events,
+            consumersSampled: priorBreakdown.total,
+            purchaseIntent: 69.5,
+            purchaseIntentBase: 900,
+          },
+        },
+        tenantWeeklySummary: {
+          weekStart: "2026-11-15",
+          weekEnd: "2026-11-21",
+          isDraft: false,
+          reviewedAt: "2026-11-22T10:00:00Z",
+          text: "18 retail demos ran across Austin and Denver last week with 39% conversion and strong repeat velocity on Citrus Spark 12oz.",
+        },
+        customRecaps: { edges: photoEdges },
+        clientSignalCounts: {
+          oosCount: 1,
+          leadsCount: 1,
+          deckActivityCount: 1,
+        },
+        ...pacingBlock,
+        tenantRequestsRollup: {
+          totalCount: 6,
+          byDay: [
+            { date: mondayWeeksAgo(2), count: 2 },
+            { date: mondayWeeksAgo(1), count: 2 },
+            { date: today, count: 2 },
+          ],
+          byRequestType: [
+            { name: "Retail Demo", count: 4 },
+            { name: "Sampling Event", count: 2 },
+          ],
+          topRetailers: [
+            { name: "Whole Foods Market", count: 3 },
+            { name: "Sprouts Farmers Market", count: 2 },
+          ],
+        },
+      });
+      return;
+    }
+
+    if (operationName === "AdminInsightsOverviewQuery") {
+      const totalMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.consumers, 0);
+      const recapsMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.recaps, 0);
+      await fulfill({
+        currentBreakdown: {
+          total: state.chartMode === "empty" ? 0 : totalMulti,
+          recaps: state.chartMode === "empty" ? 0 : recapsMulti,
+          events: state.chartMode === "empty" ? 0 : recapsMulti,
+          storeCount: state.chartMode === "empty" ? 0 : 3,
+          stateCount: state.chartMode === "empty" ? 0 : 3,
+          byWeek:
+            state.chartMode === "empty"
+              ? []
+              : R2_WEEKLY_BUCKETS.map((b) => ({
+                  weekStart: mondayWeeksAgo(b.weeksAgo),
+                  consumers: b.consumers,
+                  recaps: b.recaps,
+                })),
+          byStore:
+            state.chartMode === "empty"
+              ? []
+              : [
+                  {
+                    label: "Whole Foods #104 — Austin, TX",
+                    kind: "named",
+                    consumers: 480,
+                    recaps: 7,
+                  },
+                  {
+                    label: "Sprouts #218 — Denver, CO",
+                    kind: "named",
+                    consumers: 350,
+                    recaps: 6,
+                  },
+                ],
+          byState:
+            state.chartMode === "empty"
+              ? []
+              : [
+                  { label: "TX", kind: "state", consumers: 480, recaps: 7 },
+                  { label: "CO", kind: "state", consumers: 350, recaps: 6 },
+                ],
+        },
+        priorBreakdown: {
+          total: state.chartMode === "empty" ? 0 : 960,
+          recaps: state.chartMode === "empty" ? 0 : 15,
+          events: state.chartMode === "empty" ? 0 : 15,
+          storeCount: state.chartMode === "empty" ? 0 : 3,
+          stateCount: state.chartMode === "empty" ? 0 : 3,
+          byWeek: [],
+          byStore: [],
+          byState: [],
+        },
+        tenantConversionKpis: {
+          sold: state.chartMode === "empty" ? 0 : 492,
+          engagements: state.chartMode === "empty" ? 0 : 1290,
+          pct: state.chartMode === "empty" ? null : 38.1,
+          previousSold: state.chartMode === "empty" ? 0 : 380,
+          previousEngagements: state.chartMode === "empty" ? 0 : 1090,
+          previousPct: state.chartMode === "empty" ? null : 34.9,
+          drySold: 0,
+          dryEngagements: 0,
+          dryRecaps: 0,
+          unpairedDryRecaps: 0,
+          recaps: state.chartMode === "empty" ? 0 : 18,
+          previousRecaps: state.chartMode === "empty" ? 0 : 14,
+          sparseNote: null,
+          currentLabel: "This period",
+          previousLabel: "prior window",
+        },
+        tenantChannelSplit: {
+          hasMultipleChannels: false,
+          retailRecaps: state.chartMode === "empty" ? 0 : 18,
+          onpremRecaps: 0,
+          fieldRecaps: 0,
+          totalRecaps: state.chartMode === "empty" ? 0 : 18,
+          storeEvents: state.chartMode === "empty" ? 0 : 18,
+          storeSampled: state.chartMode === "empty" ? 0 : totalMulti,
+          storeUnitsSold: state.chartMode === "empty" ? 0 : 492,
+          storeConversionBase: state.chartMode === "empty" ? 0 : 1290,
+          storeConversionPct: state.chartMode === "empty" ? null : 38.1,
+          storeDoorsHit: state.chartMode === "empty" ? 0 : 3,
+          retailEvents: state.chartMode === "empty" ? 0 : 18,
+          retailSampled: state.chartMode === "empty" ? 0 : totalMulti,
+          retailUnitsSold: state.chartMode === "empty" ? 0 : 492,
+          retailConversionPct: state.chartMode === "empty" ? null : 38.1,
+          retailDoorsHit: state.chartMode === "empty" ? 0 : 3,
+          onpremEvents: 0,
+          onpremSampled: 0,
+          onpremUnitsSold: 0,
+          onpremConversionPct: null,
+          onpremAccountSpend: 0,
+          onpremAccountsHit: 0,
+          fieldEvents: 0,
+          fieldSampled: 0,
+          fieldPeopleEngaged: 0,
+          fieldHours: 0,
+          fieldSamplesPerHour: null,
+          fieldAvgPerEvent: null,
+          fieldPurchaseIntentPct: null,
+          fieldVenuesHit: 0,
+        },
+        tenantActivationBreakdown: {
+          startDate: "2026-11-01",
+          endDate: "2026-11-30",
+          buckets: [
+            { key: "retail", label: "Retail", count: 18 },
+            { key: "onprem", label: "On-Premise", count: 4 },
+            { key: "event", label: "Event", count: 3 },
+          ],
+        },
+        tenantFieldCadence: {
+          scheduledNext7: 9,
+          approvedRecapsLast7: 14,
+          scheduleStart: "2026-12-01",
+          scheduleEnd: "2026-12-07",
+          approvedStart: "2026-11-24",
+          approvedEnd: "2026-11-30",
+        },
+        tenantKpiComparison: {
+          period: "month",
+          currentLabel: "This month",
+          previousLabel: "Last month",
+          sparseNote: null,
+          current: {
+            events: 18,
+            recaps: 18,
+            consumersReached: 1290,
+            samplesDistributed: 1420,
+            productsSold: 492,
+            cansSold: 492,
+            packsSold: 0,
+            totalEngagements: 1290,
+            firstTimeConsumers: 820,
+            brandAwareConsumers: 470,
+            willingToPurchase: 940,
+            program: {
+              recaps: 18,
+              demos: 18,
+              consumersSampled: 1290,
+              unitsSold: 492,
+              cansSold: 492,
+              packsSold: 0,
+              conversionPct: 38.1,
+              dryDemos: 0,
+              dryPeopleEngaged: 0,
+              firstTimeConsumers: 820,
+              firstTimeBase: 1290,
+              brandAwareConsumers: 470,
+              willingToPurchase: 940,
+            },
+          },
+          previous: {
+            events: 14,
+            recaps: 14,
+            consumersReached: 980,
+            samplesDistributed: 1080,
+            productsSold: 380,
+            cansSold: 380,
+            packsSold: 0,
+            totalEngagements: 980,
+            firstTimeConsumers: 610,
+            brandAwareConsumers: 370,
+            willingToPurchase: 710,
+            program: {
+              recaps: 14,
+              demos: 14,
+              consumersSampled: 980,
+              unitsSold: 380,
+              cansSold: 380,
+              packsSold: 0,
+              conversionPct: 34.9,
+              dryDemos: 0,
+              dryPeopleEngaged: 0,
+              firstTimeConsumers: 610,
+              firstTimeBase: 980,
+              brandAwareConsumers: 370,
+              willingToPurchase: 710,
+            },
+          },
+        },
+        tenantSkuPulse: {
+          mode: "samples",
+          totalSamples: 1420,
+          items: [
+            { product: "Citrus Spark 12oz", samples: 840 },
+            { product: "Berry Reserve 12oz", samples: 580 },
+          ],
+        },
+        tenantWhatChanged: {
+          text: "Consumers sampled rose 32% against the prior window.",
+          source: "deterministic",
+          previousStartDate: "2026-10-01",
+          previousEndDate: "2026-10-30",
+          conversionDeltaPts: 3.2,
+          drivers: [],
+        },
+        tenantCallouts: [],
+        monthHighlight: null,
+        tenantStoreInsights: {
+          recommendations: [],
+          alerts: [],
+        },
+        tenantWeeklySummary: {
+          weekStart: "2026-11-15",
+          weekEnd: "2026-11-21",
+          isDraft: false,
+          reviewedAt: "2026-11-22T10:00:00Z",
+          text: "18 retail demos ran across Austin and Denver last week with 38% conversion.",
+        },
+      });
+      return;
+    }
+
     // ── Consolidated Client Home snapshot & performance stage queries ───────
     if (
       operationName === "ClientProgramSnapshotQuery" ||

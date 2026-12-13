@@ -416,6 +416,7 @@ function StoreBuyerNextStepCard({
   return (
     <section
       aria-label="Buyer next steps"
+      data-no-print="true"
       className="no-print print:hidden rounded-2xl p-5 sm:p-6 space-y-4"
       style={{
         background: "#ffffff",
@@ -702,7 +703,7 @@ export function StoreProofTriptych({
     <section
       aria-label="In-store proof highlights"
       data-testid="store-dossier-proof-triptych"
-      className="space-y-2.5"
+      className="space-y-2.5 spark-print-keep-together"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
         <span
@@ -879,7 +880,8 @@ export const PublicStoreDossier: React.FC = () => {
 
   if (loading) {
     return (
-      <RecapDocument page>
+      <div data-public-leavebehind="store-dossier">
+        <RecapDocument page>
         <main
           className="recap-doc-body space-y-6"
           aria-busy="true"
@@ -919,6 +921,7 @@ export const PublicStoreDossier: React.FC = () => {
           </div>
         </main>
       </RecapDocument>
+      </div>
     );
   }
 
@@ -960,14 +963,17 @@ export const PublicStoreDossier: React.FC = () => {
   };
 
   return (
-    <>
+    <div data-public-leavebehind="store-dossier">
       <RecapDocument
         page
         brandName={brandName}
         brandLogoUrl={brandLogoUrl}
         status="Store dossier"
         actions={
-          <div className="no-print print:hidden flex flex-wrap items-center justify-end gap-2 shrink-0">
+          <div
+            data-no-print="true"
+            className="no-print print:hidden spark-leavebehind-toolbar flex flex-wrap items-center justify-end gap-2 shrink-0"
+          >
             <button
               type="button"
               data-testid="dossier-copy-link-btn"
@@ -1146,7 +1152,7 @@ export const PublicStoreDossier: React.FC = () => {
             />
           ) : null}
 
-          <section aria-label="Store totals">
+          <section aria-label="Store totals" className="spark-print-keep-together">
             <RecapKpiStrip
               items={[
                 {
@@ -1178,7 +1184,7 @@ export const PublicStoreDossier: React.FC = () => {
             store.benchmark.chainAvgConversion != null) ? (
             <section
               aria-label="Store conversion benchmarks"
-              className="rounded-2xl p-4 flex flex-wrap items-center gap-2 text-xs tab-num"
+              className="rounded-2xl p-4 flex flex-wrap items-center gap-2 text-xs tab-num spark-print-keep-together"
               style={paperCardStyle}
             >
               {store.benchmark.chainName &&
@@ -1215,7 +1221,7 @@ export const PublicStoreDossier: React.FC = () => {
 
           {store.shelfBeforeAfter?.beforePhotoUrl &&
           store.shelfBeforeAfter?.afterPhotoUrl ? (
-            <section className="rounded-2xl p-5 space-y-3" style={paperCardStyle}>
+            <section className="rounded-2xl p-5 space-y-3 spark-print-keep-together" style={paperCardStyle}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
                   Before / After Shelf Progression
@@ -1241,7 +1247,7 @@ export const PublicStoreDossier: React.FC = () => {
           ) : null}
 
           {store.shelfAudit && store.shelfAudit.auditedVisits > 0 ? (
-            <section className="rounded-2xl p-5 space-y-3" style={paperCardStyle}>
+            <section className="rounded-2xl p-5 space-y-3 spark-print-keep-together" style={paperCardStyle}>
               <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
                 Shelf Audit &amp; Pricing
               </h2>
@@ -1277,7 +1283,7 @@ export const PublicStoreDossier: React.FC = () => {
           ) : null}
 
           {store.posHalo?.available && (store.posHalo.weeks?.length ?? 0) > 0 ? (
-            <section className="rounded-2xl p-5 space-y-3" style={paperCardStyle}>
+            <section className="rounded-2xl p-5 space-y-3 spark-print-keep-together" style={paperCardStyle}>
               <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
                 2–4 Week POS Halo
               </h2>
@@ -1485,7 +1491,7 @@ export const PublicStoreDossier: React.FC = () => {
           {allPhotos.length > 0 ? (
             <section
               aria-label="In-store proof photos"
-              className="rounded-2xl p-5 space-y-3"
+              className="rounded-2xl p-5 space-y-3 spark-print-keep-together"
               style={paperCardStyle}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1799,7 +1805,7 @@ export const PublicStoreDossier: React.FC = () => {
           loop
         />
       ) : null}
-    </>
+    </div>
   );
 };
 

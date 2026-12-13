@@ -1,0 +1,149 @@
+/* ========================================================================
+ * Unified Archival Print Stylesheet
+ * ------------------------------------------------------------------------
+ * Covers `.recap-doc`, `.recap-doc-page`, `[data-public-leavebehind]`,
+ * `.spark-app-shell`, and `.spark-studio-frame`. Strips interactive chrome,
+ * resets sticky/scroll clipping, protects visual bands from page splits,
+ * and ensures dark campaign report shells print on clean editorial white
+ * paper with crisp `#14160f` ink and subtle `#d8dad0` hairlines.
+ * ====================================================================== */
+@media print {
+  @page {
+    size: letter;
+    margin: 0.45in;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #14160f !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide app navigation, non-document headers, interactive toolbars, and
+     explicitly tagged no-print elements. Keep `.recap-doc-header` so brand
+     co-branding and Spark marks print cleanly. */
+  .spark-sidebar,
+  nav.spark-sidebar,
+  header:not(.recap-doc-header),
+  .no-print,
+  [data-no-print],
+  [data-no-print="true"],
+  .recap-sticky-ops,
+  .spark-leavebehind-toolbar,
+  button:not(.recap-doc-header button),
+  .spark-map-print-hide,
+  .spark-map-print-hide * {
+    display: none !important;
+  }
+
+  /* Reset scroll/sticky clipping and studio-frame bezels across shells */
+  .recap-doc-header,
+  .spark-app-shell,
+  .spark-studio-frame,
+  [data-public-leavebehind] {
+    position: static !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+  }
+
+  .spark-app-shell,
+  .spark-studio-frame {
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .recap-doc,
+  .recap-doc-page,
+  [data-public-leavebehind] {
+    background: #ffffff !important;
+    color: #14160f !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .recap-doc-header {
+    background: #ffffff !important;
+    color: #14160f !important;
+    border-bottom: 1px solid #d8dad0 !important;
+    display: flex !important;
+  }
+
+  /* Invert dark campaign report shells to ink-friendly white paper */
+  [data-public-leavebehind="campaign-report"],
+  [data-public-leavebehind="campaign-report"] .recap-doc,
+  [data-public-leavebehind="campaign-report"] .recap-doc-page,
+  [data-public-leavebehind="campaign-report"] main,
+  [data-public-leavebehind="campaign-report"] section,
+  [data-public-leavebehind="campaign-report"] article,
+  [data-public-leavebehind="campaign-report"] .spark-card {
+    background: #ffffff !important;
+    color: #14160f !important;
+    border-color: #d8dad0 !important;
+    box-shadow: none !important;
+  }
+
+  [data-public-leavebehind="campaign-report"] * {
+    color: #14160f !important;
+    border-color: #d8dad0 !important;
+    text-shadow: none !important;
+  }
+
+  /* Cards lose dark surfaces and drop shadows for crisp paper output */
+  .spark-card {
+    background: #ffffff !important;
+    border: 1px solid #d8dad0 !important;
+    box-shadow: none !important;
+  }
+
+  /* Prevent mid-card, mid-KPI, mid-photo, and mid-row page splits */
+  .spark-card,
+  .recap-kpi-strip,
+  .spark-kpi-band,
+  .editorial-photo-frame,
+  .spark-print-keep-together,
+  .spark-print-keep,
+  figure,
+  blockquote,
+  table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* High-contrast archival ink hierarchy */
+  body * {
+    color: #14160f !important;
+    text-shadow: none !important;
+  }
+
+  .mono,
+  [class*="label-mini"],
+  .spark-stat-label,
+  .spark-stat-hint,
+  .spark-idx,
+  .text-recap-muted {
+    color: #5c6154 !important;
+  }
+
+  /* Status chips print as crisp outline badges */
+  .chip {
+    background: transparent !important;
+    border: 1px solid #8a8e80 !important;
+    color: #14160f !important;
+    box-shadow: none !important;
+  }
+
+  /* Let primary document containers fill printable page width */
+  main,
+  .max-w-4xl,
+  .max-w-3xl {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+}

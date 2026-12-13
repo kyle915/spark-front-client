@@ -1,0 +1,19 @@
+/* ========================================================================
+ * Editorial Leave-Behind Helpers (.recap-doc)
+ * ------------------------------------------------------------------------
+ * High-contrast light-paper toolbar and pagination-safe wrappers for
+ * public campaign reports, buyer pitch decks, store dossiers, and invoices.
+ * ====================================================================== */
+
+.spark-leavebehind-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--recap-text, #14160f);
+}
+
+.spark-print-keep-together {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}

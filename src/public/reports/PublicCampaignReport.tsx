@@ -97,25 +97,27 @@ const Shell: React.FC<{
   status,
   actions,
 }) => (
-  <TenantBrandedRecap className="min-h-dvh">
-    <RecapDocument
-      page
-      brandName={brandName}
-      brandLogoUrl={brandLogoUrl}
-      brandLogoPlate={brandLogoPlate}
-      status={status}
-      actions={actions}
-    >
-      <main
-        className="recap-doc-body"
-        style={{
-          paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))",
-        }}
+  <div data-public-leavebehind="campaign-report" className="min-h-dvh">
+    <TenantBrandedRecap className="min-h-dvh">
+      <RecapDocument
+        page
+        brandName={brandName}
+        brandLogoUrl={brandLogoUrl}
+        brandLogoPlate={brandLogoPlate}
+        status={status}
+        actions={actions}
       >
-        {children}
-      </main>
-    </RecapDocument>
-  </TenantBrandedRecap>
+        <main
+          className="recap-doc-body"
+          style={{
+            paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))",
+          }}
+        >
+          {children}
+        </main>
+      </RecapDocument>
+    </TenantBrandedRecap>
+  </div>
 );
 
 type ReportSectionKey =
@@ -498,6 +500,7 @@ const PublicCampaignReport: React.FC = () => {
   const renderJumpPills = (className: string) => (
     <nav
       aria-label="Report sections"
+      data-no-print="true"
       className={`no-print print:hidden items-center gap-1 ${className}`}
     >
       {jumpSections.map((sec) => {
@@ -534,7 +537,8 @@ const PublicCampaignReport: React.FC = () => {
         <div
           role="region"
           aria-label="Campaign report summary bar"
-          className="flex items-center gap-2 flex-wrap"
+          data-no-print="true"
+          className="no-print print:hidden spark-leavebehind-toolbar flex items-center gap-2 flex-wrap"
         >
           {jumpSections.length > 1
             ? renderJumpPills("hidden xl:inline-flex mr-1")

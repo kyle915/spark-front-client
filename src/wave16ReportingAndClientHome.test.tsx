@@ -485,8 +485,7 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       const idxProof = overviewBlock.indexOf("<ClientFieldProofStrip");
       const idxActions = overviewBlock.indexOf('data-testid="client-home-recommended-actions"');
       const idxHappening = overviewBlock.indexOf("<HappeningTodayBanner");
-      const idxSignals = overviewBlock.indexOf("<ClientFieldSignalsLedger");
-      const idxStoreInsights = overviewBlock.indexOf("<StoreInsightsCards");
+      const idxWorkbench = overviewBlock.indexOf("<ClientRecommendedActionsWorkbench");
       const idxUpcoming = overviewBlock.indexOf('data-testid="client-home-upcoming-and-pacing"');
       const idxWeekAhead = overviewBlock.indexOf("<WeekAheadPanel");
       const idxPacing = overviewBlock.indexOf("<ProgramPacingBar");
@@ -501,13 +500,12 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       expect(idxSnapshot).toBeGreaterThan(idxTakeaway);
       expect(idxWeekly).toBeGreaterThan(idxSnapshot);
       expect(idxProof).toBeGreaterThan(idxWeekly);
-      // 4. Recommended Actions (HappeningToday + SignalsLedger + StoreInsights)
+      // 4. Recommended Actions (HappeningToday + unified ClientRecommendedActionsWorkbench)
       expect(idxActions).toBeGreaterThan(idxProof);
       expect(idxHappening).toBeGreaterThan(idxActions);
-      expect(idxSignals).toBeGreaterThan(idxHappening);
-      expect(idxStoreInsights).toBeGreaterThan(idxSignals);
+      expect(idxWorkbench).toBeGreaterThan(idxHappening);
       // 5. Upcoming Activations & Program Pacing
-      expect(idxUpcoming).toBeGreaterThan(idxStoreInsights);
+      expect(idxUpcoming).toBeGreaterThan(idxWorkbench);
       expect(idxWeekAhead).toBeGreaterThan(idxUpcoming);
       expect(idxPacing).toBeGreaterThan(idxWeekAhead);
       // 6. Compact Onboarding Strip at the bottom once brand has live reporting

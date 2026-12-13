@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
+import { TableHairlineMeter } from "@/components/pages/reports/TableHairlineMeter";
 import {
   computePosHaloMultiple,
   computePosLiftPct,
@@ -1812,43 +1813,27 @@ const PosBody: React.FC<{
                       {sw.sharedStoreWeek ? " (deduped)" : ""}
                     </td>
                     <td className="py-2.5 pr-3 text-right tab-num">{sw.repObservedUnits}</td>
-                    <td className="py-2.5 pr-3 text-right tab-num">
-                      <div className="relative py-1 px-1.5">
-                        {rawPosBarPct > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            data-magnitude-bar="register-units"
-                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                            style={{
-                              width: `${rawPosBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.06)",
-                            }}
-                          />
-                        ) : null}
-                        <span className="relative z-[1]">
-                          {sw.registerUnits != null ? sw.registerUnits : "Missing"}
-                        </span>
+                    <td className="py-2.5 pr-3 text-right whitespace-nowrap tabular-nums tab-num">
+                      <div>
+                        {sw.registerUnits != null ? sw.registerUnits : "Missing"}
                       </div>
+                      <TableHairlineMeter
+                        pct={rawPosBarPct}
+                        name="register-units"
+                        align="right"
+                      />
                     </td>
-                    <td className="py-2.5 pr-3 text-right tab-num font-semibold">
-                      <div className="relative py-1 px-1.5">
-                        {adjPosBarPct > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            data-magnitude-bar="adjusted-pos"
-                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                            style={{
-                              width: `${adjPosBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.06)",
-                            }}
-                          />
-                        ) : null}
-                        <span className="relative z-[1]">
-                          {sw.adjustedRegisterUnits != null
-                            ? sw.adjustedRegisterUnits
-                            : "Missing"}
-                        </span>
+                    <td className="py-2.5 pr-3 text-right whitespace-nowrap tabular-nums tab-num font-semibold">
+                      <div>
+                        {sw.adjustedRegisterUnits != null
+                          ? sw.adjustedRegisterUnits
+                          : "Missing"}
                       </div>
+                      <TableHairlineMeter
+                        pct={adjPosBarPct}
+                        name="adjusted-pos"
+                        align="right"
+                      />
                     </td>
                     <td className="py-2.5 pr-3 text-right tab-num font-semibold">
                       {halo != null ? (
