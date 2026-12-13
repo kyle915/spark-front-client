@@ -909,7 +909,7 @@ test.describe("R2-CmdK: CommandPalette (⌘K) executable action verbs & boundari
       .poll(() => page.evaluate(() => navigator.clipboard.readText()), {
         timeout: 3_000,
       })
-      .toContain(`/spark-form/${TENANT_A.requestUrlName}`);
+      .toContain(`/spark-form/${encodeURIComponent(TENANT_A.requestUrlName)}`);
     await expect(
       page.getByText(/Copied public request link\./i),
     ).toBeVisible();

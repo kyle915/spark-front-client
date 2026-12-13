@@ -25,19 +25,25 @@ const AUTHENTICATED_ROUTES: readonly AuthenticatedRouteCase[] = [
     path: "/",
     readyText: "Where to go next",
     afterReady: async (page) => {
-      // Verify the Rebook / Hold / Restock check buttons are rendered, then
-      // also open the Rebook action drawer so its form controls & toggle pills
-      // are audited for WCAG AA contrast and mobile fit.
+      // Verify Rebook is upfront and Hold / Restock check open cleanly via the
+      // compact overflow menu, then open the Rebook action drawer so its form
+      // controls & toggle pills are audited for WCAG AA contrast and mobile fit.
       const rebookBtn = page
         .getByRole("button", { name: "Rebook", exact: true })
         .first();
       await expect(rebookBtn).toBeVisible();
+      const moreActions = page
+        .locator('summary[aria-label="More store actions"]')
+        .first();
+      await expect(moreActions).toBeVisible();
+      await moreActions.click();
       await expect(
         page.getByRole("button", { name: "Hold", exact: true }).first(),
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Restock check", exact: true }).first(),
       ).toBeVisible();
+      await moreActions.click();
       await rebookBtn.click();
       await expect(
         page.getByRole("button", { name: /Confirm Rebook visit/i }),
