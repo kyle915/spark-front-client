@@ -523,7 +523,7 @@ export const StoreRow = memo(function StoreRow({
                   e.stopPropagation();
                   onSchedule(store);
                 }}
-                className={`items-center px-1.5 py-0.5 rounded-[6px] text-[11px] font-medium transition-colors cursor-pointer hover:bg-[var(--spark-surface-2)] ${
+                className={`items-center px-1.5 py-0.5 rounded-[6px] text-xs font-medium transition-colors cursor-pointer hover:bg-[var(--spark-surface-2)] ${
                   selected
                     ? "inline-flex"
                     : "hidden group-hover:inline-flex group-focus-within:inline-flex"
@@ -544,7 +544,7 @@ export const StoreRow = memo(function StoreRow({
                   onOpenProfile(store);
                 }}
                 title="Open store details"
-                className="px-1.5 py-0.5 rounded-[6px] text-[11px] font-medium transition-colors cursor-pointer hover:bg-[var(--spark-surface-2)] hover:underline"
+                className="px-1.5 py-0.5 rounded-[6px] text-xs font-medium transition-colors cursor-pointer hover:bg-[var(--spark-surface-2)] hover:underline"
                 style={{
                   color: "var(--spark-text-secondary)",
                   background: "transparent",
@@ -569,7 +569,7 @@ export const StoreRow = memo(function StoreRow({
                 {channelTag ? (
                   <span
                     data-testid="store-row-channel-tag"
-                    className="inline-flex items-center rounded-full px-1.5 py-[1px] text-[10.5px] font-medium leading-tight whitespace-nowrap"
+                    className="inline-flex items-center rounded-full px-1.5 py-[1px] text-xs font-medium leading-tight whitespace-nowrap"
                     style={
                       storeChannel === "onprem"
                         ? {
@@ -591,7 +591,7 @@ export const StoreRow = memo(function StoreRow({
                 {hasFieldSignal ? (
                   <span
                     data-testid="store-row-signal-badge"
-                    className="inline-flex items-center rounded-full px-1.5 py-[1px] text-[10.5px] font-semibold leading-tight"
+                    className="inline-flex items-center rounded-full px-1.5 py-[1px] text-xs font-semibold leading-tight"
                     style={{
                       color: "var(--spark-flag-ink)",
                       background: "rgba(239, 90, 42, 0.12)",
@@ -604,7 +604,7 @@ export const StoreRow = memo(function StoreRow({
                 {showOverdueBadge ? (
                   <span
                     data-testid="store-row-overdue-badge"
-                    className="inline-flex items-center rounded-full px-1.5 py-[1px] text-[10.5px] font-semibold leading-tight tab-num"
+                    className="inline-flex items-center rounded-full px-1.5 py-[1px] text-xs font-semibold leading-tight tab-num"
                     style={{
                       color: "var(--spark-warn-ink)",
                       background: "var(--spark-warn-bg)",
@@ -2187,7 +2187,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   void handleAskAiSearch(search);
                 }
               }}
-              placeholder="Search store, city, or ask AI (e.g. 'unvisited WI & MN')…"
+              placeholder="Search store, city, or ask AI…"
               aria-label="Search stores by name, city, address, or natural language"
               className="spark-filter-search w-full sm:w-auto sm:min-w-[230px] sm:max-w-[320px]"
             />
@@ -2260,7 +2260,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 <span>Filters</span>
                 {secondaryFilterCount > 0 ? (
                   <span
-                    className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-bold tab-num"
+                    className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-xs font-bold tab-num"
                     style={{
                       background: "var(--spark-text)",
                       color: "var(--spark-surface)",
@@ -2434,7 +2434,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 type="button"
                 aria-pressed={channelFilter === opt.key}
                 onClick={() => setChannelFilter(opt.key)}
-                className={`pill-btn !py-1 !px-2.5 !text-[11.5px] whitespace-nowrap cursor-pointer ${
+                className={`pill-btn !py-1 !px-2.5 !text-xs whitespace-nowrap cursor-pointer ${
                   channelFilter === opt.key ? "on" : ""
                 }`}
               >
@@ -2584,7 +2584,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         </div>
         {placedFiltered.length > 1 ? (
           <span
-            className="hidden sm:inline text-[11px]"
+            className="hidden sm:inline text-xs"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Tip: press <kbd className="mono">[</kbd> <kbd className="mono">]</kbd> to step pins
@@ -2791,7 +2791,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 <button
                   type="button"
                   onClick={() => setPinColorMode("status")}
-                  className={`pill-btn !py-0.5 !px-2 !text-[11px] ${
+                  className={`pill-btn !py-0.5 !px-2 !text-xs ${
                     pinColorMode === "status" ? "on" : ""
                   }`}
                 >
@@ -2800,7 +2800,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 <button
                   type="button"
                   onClick={() => setPinColorMode("health")}
-                  className={`pill-btn !py-0.5 !px-2 !text-[11px] ${
+                  className={`pill-btn !py-0.5 !px-2 !text-xs ${
                     pinColorMode === "health" ? "on" : ""
                   }`}
                 >
@@ -2844,7 +2844,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     type="button"
                     onClick={clearMapAreaFilter}
                     title="Clear map area filter"
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-semibold cursor-pointer shrink-0"
                     style={{
                       background: "var(--spark-surface-2)",
                       color: "var(--spark-text)",
@@ -2866,7 +2866,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                       setListSortKey(e.target.value as AccountMapListSortKey)
                     }
                     aria-label="Sort store list"
-                    className="spark-input spark-focus-ring rounded-[7px] text-[11px] font-medium px-2 py-0.5 cursor-pointer"
+                    className="spark-input spark-focus-ring rounded-[7px] text-xs font-medium px-2 py-0.5 cursor-pointer"
                     style={{ minHeight: 26, maxWidth: 102 }}
                   >
                     <option value="default">Sort: Default</option>
@@ -2913,7 +2913,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                           });
                       }}
                       title="Copy territory coverage and priority rebook brief"
-                      className="px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
+                      className="px-1.5 py-0.5 rounded-[5px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
                       style={{ color: "var(--spark-text-secondary)" }}
                     >
                       <Copy size={11} aria-hidden="true" />
@@ -2937,7 +2937,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         }}
                         onClick={() => setBuyerPackOpen(true)}
                         title="Build a Buyer Deck scoped to this filtered banner or territory"
-                        className="px-1.5 py-0.5 rounded-[5px] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
+                        className="px-1.5 py-0.5 rounded-[5px] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
                         style={{ color: "var(--spark-text)" }}
                       >
                         <FileText size={11} aria-hidden="true" />
@@ -2950,7 +2950,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         downloadAccountMapCsv(sortedListStores, scopedStoreSignals)
                       }
                       title={`Export ${sortedListStores.length.toLocaleString("en-US")} filtered stores as CSV`}
-                      className="px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
+                      className="px-1.5 py-0.5 rounded-[5px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
                       style={{ color: "var(--spark-text-secondary)" }}
                     >
                       <Download size={11} aria-hidden="true" />
@@ -2963,7 +2963,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
 
             {coverageSummary.totalStores > 0 ? (
               <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-[11px] tab-num">
+                <div className="flex items-center justify-between gap-2 text-xs tab-num">
                   <span className="truncate" style={{ color: "var(--spark-text-meta)" }}>
                     {listShown.neverVisited.toLocaleString("en-US")} never visited ·{" "}
                     {listShown.sampled.toLocaleString("en-US")} sampled ·{" "}
@@ -3139,7 +3139,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               <span className="text-xs font-semibold">
                 Banner coverage &amp; whitespace
               </span>
-              <span className="text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+              <span className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
                 · {bannerCoverage.length} top {bannerCoverage.length === 1 ? "banner" : "banners"}
                 {selectedRetailerLabel ? ` · Filtering ${selectedRetailerLabel}` : ""}
               </span>
@@ -3160,7 +3160,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               className="px-4 pb-4 pt-2 space-y-2.5"
               style={{ borderTop: "1px solid var(--spark-border)" }}
             >
-              <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+              <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
                 Click any banner to filter map &amp; unvisited doors
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
@@ -3194,7 +3194,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                           {b.label}
                         </p>
                         <p
-                          className="text-[11px] tab-num mt-0.5 m-0"
+                          className="text-xs tab-num mt-0.5 m-0"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {b.activated}/{b.total} doors · {pct}%
@@ -3220,7 +3220,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         }}
                       >
                         <span
-                          className="text-[10.5px]"
+                          className="text-xs"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {active ? "Filtering" : "Banner"}
@@ -3234,7 +3234,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                               autoGenerate: true,
                             });
                           }}
-                          className="px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer bg-transparent border-0 hover:bg-[var(--spark-surface-2)] hover:underline"
+                          className="px-1.5 py-0.5 rounded-[5px] text-xs font-medium transition-colors cursor-pointer bg-transparent border-0 hover:bg-[var(--spark-surface-2)] hover:underline"
                           style={{ color: "var(--spark-text-secondary)" }}
                           title={`Build Buyer Pitch Pack for ${b.label}`}
                         >
@@ -3386,6 +3386,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             onWaveCreated={handleWaveCreated}
             initialSchedule={waveInitialSchedule}
             initialPlanId={wavePlanId}
+            initialStoreSignals={
+              signalsSettledForTenant === (tenantId || "")
+                ? storeSignals
+                : undefined
+            }
           />
         </Suspense>
       ) : null}

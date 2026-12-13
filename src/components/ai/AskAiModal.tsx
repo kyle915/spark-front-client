@@ -31,6 +31,7 @@ import type { BrandChatQuery as BrandChatQueryType } from "@api/queries/__genera
 import { ClearBrandChatMutation } from "@/api/mutations/BrandChatMutations";
 import type { BrandChatMutationsClearMutation } from "@api/mutations/__generated__/BrandChatMutationsClearMutation.graphql";
 import useSparkRole from "@/hooks/useSparkRole";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import AiMarkdown from "./LazyAiMarkdown";
 import { autolinkEntitiesInMarkdown } from "./aiMarkdownEntityLinks";
 import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame";
@@ -338,29 +339,9 @@ export const AskAiModal: React.FC<{
     el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
   }, [question]);
 
-  useEffect(() => {
-    if (!threadsOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (
-        threadsMenuRef.current &&
-        !threadsMenuRef.current.contains(e.target as Node)
-      ) {
-        setThreadsOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setThreadsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [threadsOpen]);
+  useDismissableLayer(threadsOpen, () => setThreadsOpen(false), threadsMenuRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
 
   useEffect(() => {
     mountedRef.current = true;
@@ -399,7 +380,7 @@ export const AskAiModal: React.FC<{
       environment,
       BrandChatQuery,
       { tenantId, conversationId: null },
-      { fetchPolicy: "network-only" },
+      { fetchPolicy: "store-or-network" },
     )
       .toPromise()
       .then((data) => {
@@ -1348,10 +1329,9 @@ export const AskAiModal: React.FC<{
         }}
       >
         <div
-          className="flex items-end gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 transition"
+          className="flex items-end gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 border border-[var(--spark-border)] focus-within:border-[var(--spark-text)] transition"
           style={{
             background: "var(--spark-surface-2)",
-            border: "1px solid var(--spark-border)",
           }}
         >
           <textarea
@@ -1368,7 +1348,7 @@ export const AskAiModal: React.FC<{
             disabled={isBusy}
             placeholder={copy.placeholder}
             aria-label="Ask Spark"
-            className="flex-1 min-w-0 max-h-36 resize-none bg-transparent py-1 text-[13.5px] leading-snug outline-none disabled:opacity-60"
+            className="spark-no-inner-focus-ring flex-1 min-w-0 max-h-36 resize-none bg-transparent py-1 text-[13.5px] leading-snug outline-none disabled:opacity-60"
             style={{ color: "var(--spark-text)" }}
           />
           {isBusy ? (

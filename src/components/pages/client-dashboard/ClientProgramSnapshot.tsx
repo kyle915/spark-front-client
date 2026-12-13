@@ -513,7 +513,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
             startDate={startDate}
             endDate={endDate}
           />
-          {intent ? (
+          {intent && !(hideDuplicateKpis && !includeKpiSnapshot && onPurchaseIntentChange) ? (
             <div
               className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-2 border-t"
               style={{

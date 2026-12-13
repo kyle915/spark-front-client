@@ -191,7 +191,7 @@ describe("Wave 18 — High-Agency Studio Polish & Visual Audit Fixes", () => {
       expect(html).toContain('data-testid="custom-explain-only"');
       expect(html).not.toContain('data-testid="fused-kpi-info-trigger"');
       expect(html).toContain("opacity-65 group-hover/kpi:opacity-100");
-      expect(html).toContain("truncate");
+      expect(html).toContain("line-clamp-2");
     });
   });
 

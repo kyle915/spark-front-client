@@ -262,7 +262,6 @@ describe("Wave 3 UI/UX & Craft Upgrades", () => {
       ),
       "utf8",
     );
-    expect(clientDashSrc).toContain("has-hub-indicator");
-    expect(clientDashSrc).toContain("spark-hub-indicator");
+    expect(clientDashSrc).toContain("<LeafTabs");
   });
 });

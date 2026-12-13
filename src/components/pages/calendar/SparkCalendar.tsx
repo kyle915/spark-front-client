@@ -233,7 +233,7 @@ const OpsStateBadge: React.FC<{ state: ShiftOpsState }> = ({ state }) => {
   if (state === "live") {
     return (
       <span
-        className="inline-flex items-center gap-1 px-1 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full mono text-[11.5px] leading-none font-semibold shrink-0"
         style={{
           background: "var(--spark-ok-bg, rgba(var(--spark-accent-rgb), 0.14))",
           color: "var(--spark-ok-ink)",
@@ -247,7 +247,7 @@ const OpsStateBadge: React.FC<{ state: ShiftOpsState }> = ({ state }) => {
   if (state === "unstaffed") {
     return (
       <span
-        className="inline-flex items-center px-1 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+        className="inline-flex items-center px-1.5 py-0.5 rounded-full mono text-[11.5px] leading-none font-semibold shrink-0"
         style={{
           background: "rgba(239, 90, 42, 0.14)",
           color: "var(--spark-orange)",
@@ -260,7 +260,7 @@ const OpsStateBadge: React.FC<{ state: ShiftOpsState }> = ({ state }) => {
   if (state === "recap_filed") {
     return (
       <span
-        className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full mono text-[11.5px] leading-none font-semibold shrink-0"
         style={{
           background: "rgba(var(--spark-ink-rgb), 0.06)",
           color: "var(--spark-ok-ink, var(--spark-text-secondary))",
@@ -405,9 +405,8 @@ const TimeGrid: React.FC<{
                   }}
                 >
                   <span
-                    className="mono"
+                    className="mono text-xs"
                     style={{
-                      fontSize: 10,
                       letterSpacing: "0.04em",
                       color: "var(--spark-text-meta)",
                       position: "relative",
@@ -491,7 +490,7 @@ const TimeGrid: React.FC<{
                       >
                         <span
                           aria-hidden
-                          className="pointer-events-none opacity-0 group-hover/slot:opacity-100 group-focus-visible/slot:opacity-100 transition-opacity duration-150 block mx-1 mt-1 px-2 py-1 rounded-md mono text-[10px] font-semibold truncate"
+                          className="pointer-events-none opacity-0 group-hover/slot:opacity-100 group-focus-visible/slot:opacity-100 transition-opacity duration-150 block mx-1 mt-1 px-2 py-1 rounded-md mono text-xs font-semibold truncate"
                           style={{
                             border: "1px dashed rgba(var(--spark-ink-rgb), 0.28)",
                             background: "rgba(var(--spark-ink-rgb), 0.04)",
@@ -577,14 +576,13 @@ const TimeGrid: React.FC<{
                         }}
                         onDragEnd={() => setDragOverKey(null)}
                         onClick={(e) => onOpenShift(s.uuid, e)}
+                        className="bg-[var(--spark-surface)] hover:bg-[var(--spark-surface-2)] focus-visible:bg-[var(--spark-surface-2)] shadow-[inset_0_0_0_1px_var(--spark-border)] hover:shadow-[var(--spark-elev-1),inset_0_0_0_1px_var(--spark-border)] focus-visible:shadow-[var(--spark-elev-1),inset_0_0_0_1px_var(--spark-border)] z-[1] hover:z-[5] focus-visible:z-[5] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--spark-text)] transition-[background-color,box-shadow] duration-150"
                         style={{
                           position: "absolute",
                           top: top + 2,
                           left: `calc(${leftPct}% + ${gutter}px)`,
                           width: `calc(${widthPct}% - ${gutter * 2}px - ${colGap}px)`,
                           height: heightRaw,
-                          background: "var(--spark-surface)",
-                          boxShadow: `inset 0 0 0 1px var(--spark-border)`,
                           borderLeft:
                             s.opsState === "unstaffed"
                               ? "3px dashed var(--spark-orange)"
@@ -596,35 +594,20 @@ const TimeGrid: React.FC<{
                           cursor: canDrag ? "grab" : "pointer",
                           opacity: reschedulingUuid === s.uuid ? 0.55 : 1,
                           overflow: "hidden",
-                          zIndex: 1,
                           display: "flex",
                           flexDirection: "column",
                           alignItems: "stretch",
                           justifyContent: "flex-start",
                           gap: 1,
                           minWidth: 0,
-                          transition: "background-color 140ms ease, box-shadow 140ms ease",
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = "var(--spark-surface-2)";
-                          e.currentTarget.style.boxShadow =
-                            "var(--spark-elev-1), inset 0 0 0 1px var(--spark-border)";
-                          e.currentTarget.style.zIndex = "5";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = "var(--spark-surface)";
-                          e.currentTarget.style.boxShadow =
-                            "inset 0 0 0 1px var(--spark-border)";
-                          e.currentTarget.style.zIndex = "1";
                         }}
                         title={`${chipTitle} (click to quick-peek, ⌘-click for full page)`}
                       >
                         <div className="flex items-center justify-between gap-1 min-w-0">
                           <span
-                            className="mono"
+                            className="mono text-[11.5px]"
                             style={{
-                              fontSize: 9,
-                              letterSpacing: "0.06em",
+                              letterSpacing: "0.04em",
                               lineHeight: 1.25,
                               color,
                               overflow: "hidden",
@@ -658,8 +641,8 @@ const TimeGrid: React.FC<{
                         </span>
                         {showMarket && (
                           <span
+                            className="text-[11.5px]"
                             style={{
-                              fontSize: 10,
                               lineHeight: 1.25,
                               color: "var(--spark-text-meta)",
                               overflow: "hidden",
@@ -836,33 +819,21 @@ const MonthGrid: React.FC<{
                         onDragEnd={() => setDragOverYmd(null)}
                         onClick={(e) => onOpenShift(s.uuid, e)}
                         title={`${s.startLabel} ${s.title}${s.market ? " · " + s.market : ""}${canDrag ? " (drag onto another day to reschedule)" : ""}`}
-                        className="w-full text-left px-1.5 py-1 rounded text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
+                        className="w-full text-left px-1.5 py-1 rounded text-xs flex items-center gap-1 bg-[var(--spark-surface)] hover:bg-[var(--spark-surface-2)] focus-visible:bg-[var(--spark-surface-2)] shadow-[inset_0_0_0_1px_var(--spark-border)] hover:shadow-[var(--spark-elev-1),inset_0_0_0_1px_var(--spark-border)] focus-visible:shadow-[var(--spark-elev-1),inset_0_0_0_1px_var(--spark-border)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--spark-text)] transition-[background-color,box-shadow] duration-150 cursor-pointer"
                         style={{
-                          background: "var(--spark-surface)",
                           borderLeft:
                             s.opsState === "unstaffed"
                               ? "3px dashed var(--spark-orange)"
                               : `3px solid ${KIND_COLOR[s.kind]}`,
-                          boxShadow: "inset 0 0 0 1px var(--spark-border)",
                           color: "var(--spark-text)",
                           opacity: reschedulingUuid === s.uuid ? 0.55 : 1,
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = "var(--spark-surface-2)";
-                          e.currentTarget.style.boxShadow =
-                            "var(--spark-elev-1), inset 0 0 0 1px var(--spark-border)";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = "var(--spark-surface)";
-                          e.currentTarget.style.boxShadow =
-                            "inset 0 0 0 1px var(--spark-border)";
                         }}
                       >
                         {s.opsState === "live" ? (
                           <span className="spark-live-clock-dot shrink-0" aria-hidden />
                         ) : null}
                         <span
-                          className="mono text-[9px] shrink-0"
+                          className="mono text-[11.5px] shrink-0"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {s.startLabel}
@@ -884,7 +855,7 @@ const MonthGrid: React.FC<{
                       <button
                         type="button"
                         onClick={() => onSelectDay(day)}
-                        className="mono text-[10px] hover:underline px-1 cursor-pointer"
+                        className="mono text-xs hover:underline px-1 cursor-pointer"
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
                         +{hiddenCount} more
@@ -1359,7 +1330,7 @@ const SparkCalendarInner: React.FC<{
                         </p>
                         {s.market ? (
                           <p
-                            className="text-[11px] mt-0.5 m-0 truncate"
+                            className="text-xs mt-0.5 m-0 truncate"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {s.market}
@@ -1368,7 +1339,7 @@ const SparkCalendarInner: React.FC<{
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         <span
-                          className="text-[11px] font-medium tab-num"
+                          className="text-xs font-medium tab-num"
                           style={{ color: "var(--spark-text-secondary)" }}
                         >
                           {s.startLabel}–{s.endLabel}
@@ -1871,7 +1842,7 @@ export default function SparkCalendar() {
         ) : null}
       </div>
       <span
-        className="mono text-[11px] tab-num shrink-0"
+        className="mono text-xs tab-num shrink-0"
         style={{ color: "var(--spark-text-meta)" }}
       >
         {exportRows.length} {exportRows.length === 1 ? "shift" : "shifts"}
@@ -1958,7 +1929,7 @@ export default function SparkCalendar() {
                 <span>Coverage</span>
                 {openCoverCount > 0 ? (
                   <span
-                    className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold tab-num"
+                    className="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-bold tab-num"
                     style={
                       urgentCoverCount > 0
                         ? {

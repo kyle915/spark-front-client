@@ -159,34 +159,38 @@ export const ActivationBreakdownView: React.FC<{
         </p>
       </div>
 
-      {/* Single segmented 100% stacked bar */}
+      {/* Single segmented 100% stacked bar (GPU scaleX fills) */}
       <div
-        className="h-3.5 w-full rounded-full overflow-hidden flex gap-[2px]"
+        className="relative h-3.5 w-full rounded-full overflow-hidden"
         style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
         aria-label={`Activation mix across ${total} activations`}
       >
-        {segments.map((s) => {
-          const color = s.active
-            ? (BUCKET_COLORS[s.key] ?? BUCKET_COLORS.other)
-            : MUTED_BUCKET;
-          if (!s.active || s.sharePct <= 0) return null;
-          return (
-            <div
-              key={s.key}
-              role="progressbar"
-              aria-valuenow={s.sharePct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={`${s.label} ${s.sharePct}%`}
-              title={`${s.label}: ${s.count.toLocaleString("en-US")} (${s.sharePct}%)`}
-              className="h-full transition-[width] duration-300 first:rounded-l-full last:rounded-r-full"
-              style={{
-                width: `${s.sharePct}%`,
-                background: color,
-              }}
-            />
-          );
-        })}
+        {(() => {
+          const activeSegments = segments.filter((s) => s.active && s.sharePct > 0);
+          let offsetPct = 0;
+          return activeSegments.map((s, idx) => {
+            const color = BUCKET_COLORS[s.key] ?? BUCKET_COLORS.other;
+            const leftPct = offsetPct;
+            offsetPct += s.sharePct;
+            return (
+              <div
+                key={s.key}
+                role="progressbar"
+                aria-valuenow={s.sharePct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={`${s.label} ${s.sharePct}%`}
+                title={`${s.label}: ${s.count.toLocaleString("en-US")} (${s.sharePct}%)`}
+                className="absolute inset-y-0 w-full origin-left transition-transform duration-300"
+                style={{
+                  left: idx > 0 ? `calc(${leftPct}% + 2px)` : `${leftPct}%`,
+                  transform: `scaleX(${Math.max(0, Math.min(1, s.sharePct / 100))})`,
+                  background: color,
+                }}
+              />
+            );
+          });
+        })()}
       </div>
 
       {/* Dot-keyed legend with aligned tabular counts and % share */}

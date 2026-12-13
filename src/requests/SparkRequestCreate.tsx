@@ -498,6 +498,7 @@ const DoorAndStockContextCard: React.FC<{
   stateCode: string;
   selectedProductIds: ReadonlySet<string>;
   selectedProductNames: ReadonlyArray<string>;
+  active?: boolean;
 }> = ({
   tenantId,
   venue,
@@ -505,6 +506,7 @@ const DoorAndStockContextCard: React.FC<{
   stateCode,
   selectedProductIds,
   selectedProductNames,
+  active = true,
 }) => {
   const [signals, setSignals] = useState<ReadonlyArray<StoreSignalRow>>([]);
   const [stockItems, setStockItems] = useState<ReadonlyArray<InventoryStockRow>>([]);
@@ -540,16 +542,20 @@ const DoorAndStockContextCard: React.FC<{
 
   return (
     <>
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <DoorSignalsContextReader tenantId={tenantId} onLoaded={handleSignals} />
-        </Suspense>
-      </ErrorBoundary>
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <InventoryStockContextReader tenantId={tenantId} onLoaded={handleStock} />
-        </Suspense>
-      </ErrorBoundary>
+      {active ? (
+        <>
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <DoorSignalsContextReader tenantId={tenantId} onLoaded={handleSignals} />
+            </Suspense>
+          </ErrorBoundary>
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <InventoryStockContextReader tenantId={tenantId} onLoaded={handleStock} />
+            </Suspense>
+          </ErrorBoundary>
+        </>
+      ) : null}
 
       {matchedSignal || lowStockItems.length > 0 ? (
         <div
@@ -1463,6 +1469,16 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
   }, [isTorch, products, selectedProducts]);
   // Form is now always flat (no "Add detail" expander).
   const [venueFocused, setVenueFocused] = useState(false);
+  // Defer heavy venue type-ahead + door/inventory workspace queries until the
+  // user engages the venue/address inputs or arrives with a URL prefill.
+  const [venueContextActive, setVenueContextActive] = useState<boolean>(() =>
+    Boolean(
+      (searchParams.get("venue") ?? "").trim() ||
+        (searchParams.get("address") ?? "").trim() ||
+        (searchParams.get("retailer") ?? "").trim() ||
+        (searchParams.get("state") ?? "").trim(),
+    ),
+  );
   // Bulk mode — add multiple dates at the same venue in one shot.
   // Other tenants share one start/end across those dates. Wook, FAMUS,
   // and Alcohol Armor Event Activation uses visitSlots instead.
@@ -1677,6 +1693,12 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       if (!meaningful) return;
       if (typeof draft.venue === "string") setVenue(draft.venue);
       if (typeof draft.address === "string") setAddress(draft.address);
+      if (
+        (typeof draft.venue === "string" && draft.venue.trim().length > 0) ||
+        (typeof draft.address === "string" && draft.address.trim().length > 0)
+      ) {
+        setVenueContextActive(true);
+      }
       if (typeof draft.date === "string") setDate(draft.date);
       if (typeof draft.startTime === "string") setStartTime(draft.startTime);
       if (typeof draft.endTime === "string") setEndTime(draft.endTime);
@@ -2437,15 +2459,17 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       onSubmit={onSubmit}
       className="space-y-6 max-w-5xl mx-auto px-1 sm:px-0"
     >
-      {/* Repeat-venue suggestions load in the background — their own
-          Suspense boundary keeps the heavy request scan off the critical
-          path so the form paints immediately. */}
-      <Suspense fallback={null}>
-        <VenueIndexLoader
-          tenantId={tenantId ?? null}
-          onLoaded={handleVenueIndexLoaded}
-        />
-      </Suspense>
+      {/* Repeat-venue suggestions defer until the venue/address input is
+          engaged or prefilled via URL — keeping 5 heavy workspace queries
+          off empty initial mount. */}
+      {venueContextActive ? (
+        <Suspense fallback={null}>
+          <VenueIndexLoader
+            tenantId={tenantId ?? null}
+            onLoaded={handleVenueIndexLoaded}
+          />
+        </Suspense>
+      ) : null}
 
       {/* Studio Header + Mode Switch */}
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -2664,9 +2688,13 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               value={venue}
               onChange={(e) => {
                 setVenue(e.target.value);
+                if (!venueContextActive) setVenueContextActive(true);
                 if (!venueFocused) setVenueFocused(true);
               }}
-              onFocus={() => setVenueFocused(true)}
+              onFocus={() => {
+                setVenueFocused(true);
+                if (!venueContextActive) setVenueContextActive(true);
+              }}
               onBlur={() =>
                 // Delay so click on a suggestion lands first
                 setTimeout(() => setVenueFocused(false), 150)
@@ -2822,9 +2850,14 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             <label className="label-mini block mb-1.5">Address *</label>
             <GooglePlacesInput
               value={address}
-              onChange={(val) => { setAddress(val); setResolvedCoords([]); }}
+              onChange={(val) => {
+                setAddress(val);
+                setResolvedCoords([]);
+                if (val.trim() && !venueContextActive) setVenueContextActive(true);
+              }}
               onResolved={(p) => {
                 setAddress(p.formattedAddress);
+                if (!venueContextActive) setVenueContextActive(true);
                 // Capture lat/lng from Places so we skip geocode() at submit.
                 if (
                   Number.isFinite(p.lat) &&
@@ -3862,7 +3895,9 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             </div>
           ) : null}
 
-          {tenantId && (venue.trim() || address.trim() || qpState) ? (
+          {venueContextActive &&
+          tenantId &&
+          (venue.trim() || address.trim() || qpState) ? (
             <DoorAndStockContextCard
               tenantId={tenantId}
               venue={venue}
@@ -3870,6 +3905,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               stateCode={qpState}
               selectedProductIds={selectedProducts}
               selectedProductNames={selectedProductNames}
+              active={venueContextActive}
             />
           ) : null}
         </div>

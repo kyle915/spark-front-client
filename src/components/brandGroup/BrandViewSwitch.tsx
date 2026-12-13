@@ -2,7 +2,13 @@ import { Suspense, useEffect } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { BrandCompareGateQuery } from "@/api/queries/BrandCompareGateQuery";
 import type { BrandCompareGateQuery as BrandCompareGateQueryType } from "@api/queries/__generated__/BrandCompareGateQuery.graphql";
+import { LeafTabs } from "@/motion/LeafTabs";
 import type { BrandView } from "./useBrandView";
+
+const BRAND_VIEW_OPTIONS = [
+  { key: "brand" as const, label: "This brand" },
+  { key: "compare" as const, label: "Portfolio Portal" },
+] as const;
 
 function SwitchInner({
   tenantId,
@@ -24,37 +30,14 @@ function SwitchInner({
   }, [allowed, view, onChange]);
   if (!allowed) return null;
   return (
-    <div
-      role="tablist"
-      aria-label="Brand view"
-      className="inline-flex p-1 rounded-xl print:hidden"
-      style={{ border: "1px solid var(--spark-border)" }}
-    >
-      {(
-        [
-          { key: "brand", label: "This brand" },
-          { key: "compare", label: "Portfolio Portal" },
-        ] as { key: BrandView; label: string }[]
-      ).map((t) => {
-        const active = view === t.key;
-        return (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(t.key)}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer"
-            style={{
-              background: active ? "var(--spark-selected-bg)" : "transparent",
-              color: active ? "var(--spark-selected-ink)" : "var(--spark-text-secondary)",
-            }}
-          >
-            {t.label}
-          </button>
-        );
-      })}
-    </div>
+    <LeafTabs
+      ariaLabel="Brand view"
+      size="sm"
+      value={view}
+      onChange={onChange}
+      options={BRAND_VIEW_OPTIONS}
+      className="print:hidden"
+    />
   );
 }
 

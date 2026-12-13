@@ -9,9 +9,7 @@ import FormDatePicker from "@/shared/FormDatePicker";
 import EditableLocationMap from "@/shared/EditableLocationMap";
 import FormCheckbox from "@/shared/FormCheckbox";
 import FormTextarea from "@/shared/FormTextarea";
-import { ArrowLeftIcon, PencilIcon } from "@heroicons/react/24/solid";
-import { XCircleIcon } from "@heroicons/react/24/outline";
-import { SaveIcon } from "lucide-react";
+import { ArrowLeft, Pencil, SaveIcon, XCircle } from "lucide-react";
 import type { Path, PathValue } from "react-hook-form";
 import {
   resolveTimezoneIdByCityAndDate,
@@ -1191,7 +1189,7 @@ export default function RequestForm({
                 to="/requests/list"
                 className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
               >
-                <ArrowLeftIcon className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                 Back to list
               </Link>
 
@@ -1201,7 +1199,7 @@ export default function RequestForm({
                   className="btn btn-sm btn-outline"
                   to="/requests/list"
                 >
-                  <XCircleIcon className="w-4 h-4" />
+                  <XCircle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                   Cancel
                 </Link>
                 <button
@@ -1219,7 +1217,7 @@ export default function RequestForm({
             <div>
               <div className="flex items-center gap-2">
                 <span className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-                  <PencilIcon className="w-6 h-6" />
+                  <Pencil className="w-6 h-6" strokeWidth={1.85} aria-hidden="true" />
                   <h1>
                     {mode === "edit"
                       ? (defaultValues?.name ?? "Edit Request")
@@ -1927,7 +1925,7 @@ export default function RequestForm({
                 className="btn btn-sm btn-outline"
                 to="/requests/list"
               >
-                <XCircleIcon className="w-4 h-4" />
+                <XCircle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                 Cancel
               </Link>
               <button

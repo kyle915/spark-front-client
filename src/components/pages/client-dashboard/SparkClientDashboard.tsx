@@ -28,7 +28,6 @@ import {
   Suspense,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -41,6 +40,7 @@ import SparkEmptyState from "@/shared/SparkEmptyState";
 import Layout from "@/layout/Layout";
 import { DashboardSkeleton, PanelSkeleton } from "@/layout/PageSkeletons";
 import { useAuthStore } from "@/store/authStore";
+import useSparkRole from "@/hooks/useSparkRole";
 import { useSidebarCounts } from "@/hooks/useSidebarCounts";
 import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQuery";
 import type { TenantRequestsRollupQuery as TenantRequestsRollupQueryType } from "@api/queries/__generated__/TenantRequestsRollupQuery.graphql";
@@ -131,6 +131,11 @@ const ClientApprovalsBody = lazy(() =>
 type TabKey = ClientDashboardTabKey;
 
 const readTabFromHash = (): TabKey => readClientDashboardTabFromHash();
+
+const CLIENT_HOME_TABS: readonly { key: TabKey; label: string }[] = [
+  { key: "overview", label: "Overview" },
+  { key: "program-report", label: "Program Report" },
+];
 
 type DayBucket = {
   key: string; // YYYY-MM-DD
@@ -371,12 +376,12 @@ const WeekAheadPanel: React.FC<{
     <div
       className={
         hasTopRetailers
-          ? "grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch"
-          : undefined
+          ? "spark-card overflow-hidden grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--spark-hairline,var(--spark-border))] items-stretch"
+          : "spark-card overflow-hidden"
       }
     >
       {/* Schedule-ahead bars */}
-      <div className="spark-card spark-stat-band flex flex-col justify-between">
+      <div className="spark-stat-band flex flex-col justify-between">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <p className="spark-kpi-label m-0">
             Coming up in the next {horizonDays} days ·{" "}
@@ -455,7 +460,7 @@ const WeekAheadPanel: React.FC<{
                   >
                     {b.count}
                   </p>
-                  <p className="text-[12px]" style={{ color: "var(--spark-text-meta)" }}>
+                  <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                     {b.label}
                   </p>
                 </div>
@@ -465,16 +470,16 @@ const WeekAheadPanel: React.FC<{
         </div>
       </div>
 
-      {/* Top retailers — paired beside Schedule-ahead on desktop with Seline-style
-          proportional surface-2 bar fills and right-aligned tabular counts. */}
+      {/* Top retailers — fused beside Schedule-ahead on desktop with Seline-style
+          GPU-composited proportional surface-2 bar fills and right-aligned tabular counts. */}
       {hasTopRetailers ? (
-        <div className="spark-card spark-stat-band flex flex-col justify-between">
+        <div className="spark-stat-band flex flex-col justify-between">
           <div className="flex items-baseline justify-between gap-2 mb-3">
             <p className="spark-kpi-label m-0">
               Top retailers · next {horizonDays} days
             </p>
             <span
-              className="text-[11px] font-medium"
+              className="text-xs font-medium"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Events
@@ -505,9 +510,9 @@ const WeekAheadPanel: React.FC<{
                     {fillPct > 0 ? (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-y-0 left-0 rounded-[8px] pointer-events-none transition-[width] duration-300"
+                        className="absolute inset-0 rounded-[8px] pointer-events-none origin-left transition-transform duration-300"
                         style={{
-                          width: `${fillPct}%`,
+                          transform: `scaleX(${Math.max(0, Math.min(1, fillPct / 100))})`,
                           background: "var(--spark-surface-2)",
                         }}
                       />
@@ -545,6 +550,7 @@ const WeekAheadPanel: React.FC<{
 
 const ClientInner: React.FC = () => {
   const navigate = useNavigate();
+  const { isClient } = useSparkRole();
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const { program, choose } = useDashboardProgram(torch);
@@ -553,7 +559,7 @@ const ClientInner: React.FC = () => {
   const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const { view: brandView, choose: chooseBrandView } = useBrandView();
 
-  // Active tab — Overview / Performance / Program Report. Persists in the URL hash; legacy
+  // Active tab — Overview / Program Report. Persists in the URL hash; legacy
   // #approvals / #map deep-links redirect cleanly to their dedicated routes.
   const [activeTab, setActiveTab] = useState<TabKey>(readTabFromHash);
   const [deeperInsightsOpen, setDeeperInsightsOpen] = useState(false);
@@ -562,40 +568,6 @@ const ClientInner: React.FC = () => {
   useEffect(() => {
     if (approvalsOpen) setApprovalsMounted(true);
   }, [approvalsOpen]);
-  const tabListRef = useRef<HTMLDivElement | null>(null);
-  const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [tabIndicator, setTabIndicator] = useState<{
-    left: number;
-    width: number;
-    visible: boolean;
-  }>({ left: 0, width: 0, visible: false });
-
-  const measureTabIndicator = useCallback(() => {
-    const el = tabButtonRefs.current[activeTab];
-    if (!el || el.offsetWidth <= 0) {
-      setTabIndicator((prev) =>
-        prev.visible ? { ...prev, visible: false } : prev,
-      );
-      return;
-    }
-    setTabIndicator({
-      left: el.offsetLeft,
-      width: el.offsetWidth,
-      visible: true,
-    });
-  }, [activeTab]);
-
-  useLayoutEffect(() => {
-    measureTabIndicator();
-  }, [measureTabIndicator, brandView]);
-
-  useEffect(() => {
-    const el = tabListRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measureTabIndicator);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [measureTabIndicator]);
 
   useEffect(() => {
     const legacy = resolveClientDashboardLegacyHash(window.location.hash);
@@ -808,18 +780,18 @@ const ClientInner: React.FC = () => {
     });
 
   return (
-    <div className="space-y-5 w-full spark-fade-in spark-scale">
+    <div className="space-y-4 w-full spark-fade-in spark-scale">
       <div
-        className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-2.5"
+        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2"
         style={{
           borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
         }}
       >
         <SparkPageHeader
-          eyebrow={brandLabel || "Your program"}
+          eyebrow={isClient ? undefined : brandLabel || "Your program"}
           title="Home"
         />
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {scope.active ? (
             <TerritoryScopeBadge
               scope={scope}
@@ -836,46 +808,17 @@ const ClientInner: React.FC = () => {
           ) : null}
           {brandView !== "compare" ? (
             <div
-              ref={tabListRef}
-              role="tablist"
-              aria-label="Dashboard views"
-              className={`spark-hub-tabs !border-b-0 ${tabIndicator.visible ? "has-hub-indicator " : ""}max-w-full overflow-x-auto spark-scroll-fade`}
+              className="max-w-full overflow-x-auto spark-scroll-fade"
+              onPointerEnter={() => warmHubTab("program-report")}
+              onFocus={() => warmHubTab("program-report")}
             >
-              {tabIndicator.visible ? (
-                <span
-                  aria-hidden="true"
-                  className="spark-hub-indicator"
-                  style={{
-                    width: tabIndicator.width,
-                    transform: `translateX(${tabIndicator.left}px)`,
-                  }}
-                />
-              ) : null}
-              {(
-                [
-                  { key: "overview", label: "Overview" },
-                  { key: "program-report", label: "Program Report" },
-                ] as { key: TabKey; label: string }[]
-              ).map((t) => {
-                const active = activeTab === t.key;
-                return (
-                  <button
-                    key={t.key}
-                    ref={(node) => {
-                      tabButtonRefs.current[t.key] = node;
-                    }}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onPointerEnter={() => warmHubTab(t.key)}
-                    onFocus={() => warmHubTab(t.key)}
-                    onClick={() => switchTab(t.key)}
-                    className={`spark-hub-tab whitespace-nowrap ${active ? "is-active" : ""}`}
-                  >
-                    {t.label}
-                  </button>
-                );
-              })}
+              <LeafTabs
+                ariaLabel="Dashboard views"
+                size="sm"
+                value={activeTab}
+                onChange={switchTab}
+                options={CLIENT_HOME_TABS}
+              />
             </div>
           ) : null}
         </div>
@@ -909,7 +852,7 @@ const ClientInner: React.FC = () => {
 
       {/* Tab content */}
       {activeTab === "overview" && (<>
-        <div className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
+        <div className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div
             className="flex flex-wrap items-center gap-2.5"
             role="region"
@@ -941,7 +884,7 @@ const ClientInner: React.FC = () => {
             <div
               role="region"
               aria-label="Items needing your attention"
-              className="flex flex-wrap items-center gap-x-5 gap-y-2 py-0.5 text-sm"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm"
             >
               {counts.approvals > 0 ? (
                 <button
@@ -955,8 +898,13 @@ const ClientInner: React.FC = () => {
                     void loadClientApprovalsModule().catch(() => {});
                   }}
                   onClick={() => setApprovalsOpen(true)}
-                  className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
+                  className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-[var(--spark-surface-2)] active:scale-[0.98]"
                 >
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ background: "var(--spark-orange)" }}
+                  />
                   <span
                     className="font-semibold tab-num"
                     style={{ color: "var(--spark-text)" }}
@@ -967,7 +915,7 @@ const ClientInner: React.FC = () => {
                     approval{counts.approvals === 1 ? "" : "s"} waiting
                   </span>
                   <span
-                    className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
+                    className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
                     style={{ color: "var(--spark-text)" }}
                   >
                     Review
@@ -990,8 +938,13 @@ const ClientInner: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate("/recaps/list")}
-                  className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
+                  className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-[var(--spark-surface-2)] active:scale-[0.98]"
                 >
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ background: "var(--spark-orange)" }}
+                  />
                   <span
                     className="font-semibold tab-num"
                     style={{ color: "var(--spark-text)" }}
@@ -1002,7 +955,7 @@ const ClientInner: React.FC = () => {
                     recap{counts.recapsDue === 1 ? "" : "s"} due
                   </span>
                   <span
-                    className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
+                    className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
                     style={{ color: "var(--spark-text)" }}
                   >
                     Open
@@ -1022,7 +975,7 @@ const ClientInner: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate("/inbox")}
-                  className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
+                  className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-[var(--spark-surface-2)] active:scale-[0.98]"
                 >
                   <span
                     className="font-semibold tab-num"
@@ -1034,7 +987,7 @@ const ClientInner: React.FC = () => {
                     unread in inbox
                   </span>
                   <span
-                    className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
+                    className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
                     style={{ color: "var(--spark-text)" }}
                   >
                     Open
@@ -1105,7 +1058,28 @@ const ClientInner: React.FC = () => {
             {tenantId ? (
               <div className="client-weekly-slot min-w-0 xl:sticky xl:top-16 self-start empty:hidden">
                 <ErrorBoundary fallback={null}>
-                  <Suspense fallback={null}>
+                  <Suspense
+                    fallback={
+                      <section
+                        aria-busy="true"
+                        aria-label="Loading recent field proof"
+                        className="spark-card p-4 sm:p-5"
+                      >
+                        <div className="flex items-baseline justify-between gap-3 mb-3.5">
+                          <div className="skeleton-block h-4 w-32 rounded" />
+                          <div className="skeleton-block h-3 w-20 rounded" />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {[0, 1, 2, 3].map((idx) => (
+                            <div key={idx} className="space-y-1.5">
+                              <div className="skeleton-block w-full aspect-[4/3] rounded-[8px]" />
+                              <div className="skeleton-block h-3 w-3/4 rounded" />
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    }
+                  >
                     <ClientFieldProofStrip
                       tenantId={tenantId}
                       startDate={horizonWindow.startDate}

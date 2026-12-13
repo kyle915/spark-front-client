@@ -125,10 +125,10 @@ export default function AskSparkPopoverFrame({
             borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
           }}
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
               <span
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+                className="inline-flex h-7 w-7 mt-0.5 shrink-0 items-center justify-center rounded-lg"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
@@ -172,7 +172,8 @@ export default function AskSparkPopoverFrame({
                 </div>
                 {subtitle ? (
                   <p
-                    className="text-[11.5px] leading-snug truncate mt-0.5"
+                    title={subtitle}
+                    className="text-xs leading-snug line-clamp-2 mt-0.5"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {subtitle}

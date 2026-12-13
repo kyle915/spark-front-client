@@ -8,12 +8,15 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import {
+  CalendarDays,
   CalendarRange,
   ChevronDown,
   Download,
   LayoutGrid,
   List,
+  Package,
   Plus,
+  Store,
   Users,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
@@ -57,7 +60,6 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import SparkFilterBar from "@/shared/SparkFilterBar";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import {
@@ -91,13 +93,67 @@ const HEALTH_RANK: Record<string, number> = {
   done: 4,
 };
 
+const CHANNEL_ALIAS_MAP: Record<string, PlanChannelKey> = {
+  retail: "retail",
+  retail_sampling: "retail",
+  "retail sampling": "retail",
+  retail_demo: "retail",
+  "retail demo": "retail",
+  "in-store": "retail",
+  in_store: "retail",
+  "in store": "retail",
+  on_premise: "retail",
+  "on-premise": "retail",
+  "on premise": "retail",
+  event: "event_activation",
+  events: "event_activation",
+  event_activation: "event_activation",
+  "event activation": "event_activation",
+  field_event: "event_activation",
+  "field event": "event_activation",
+  field_sampling: "field_sampling",
+  "field sampling": "field_sampling",
+  guerilla: "field_sampling",
+  guerrilla: "field_sampling",
+  product_seeding: "product_seeding",
+  "product seeding": "product_seeding",
+  case_drop: "product_seeding",
+  "case drop": "product_seeding",
+  case_drops: "product_seeding",
+  "case drops": "product_seeding",
+};
+
+// Channel overview cards render crisp Lucide icons instead of 3D SparkIllustration
+// trays; filtered empty states still pass meta.illustration to SparkEmptyState.
+const CHANNEL_OVERVIEW_ICON: Record<
+  PlanChannelKey,
+  React.FC<{ size?: number; strokeWidth?: number; "aria-hidden"?: boolean }>
+> = {
+  retail: Store,
+  event_activation: CalendarDays,
+  field_sampling: Users,
+  product_seeding: Package,
+};
+
+function normalizePlanChannelAlias(raw?: string | null): PlanChannelKey | null {
+  const key = (raw ?? "").trim().toLowerCase();
+  if (!key) return null;
+  if (isPlanChannelKey(key)) return key;
+  return CHANNEL_ALIAS_MAP[key] ?? null;
+}
+
 function planChannelKeys(plan: PlanRow): PlanChannelKey[] {
   const set = new Set<PlanChannelKey>();
   for (const ch of plan.activationTypes ?? []) {
-    if (isPlanChannelKey(ch)) set.add(ch);
+    const normalized = normalizePlanChannelAlias(ch);
+    if (normalized) set.add(normalized);
   }
   for (const c of plan.outcomes?.channelCounts ?? []) {
-    if (isPlanChannelKey(c.channel)) set.add(c.channel);
+    const normalized = normalizePlanChannelAlias(c.channel);
+    if (normalized) set.add(normalized);
+  }
+  if (set.size === 0) {
+    return ["retail"];
   }
   return PLAN_CHANNEL_ORDER.filter((ch) => set.has(ch));
 }
@@ -226,7 +282,7 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
             <div className="flex flex-wrap items-center gap-1.5 mb-2">
               {stageKey !== "active" ? (
                 <span
-                  className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                  className="text-xs font-semibold px-2 py-0.5 rounded-full"
                   style={{ background: stageMeta.bg, color: stageMeta.color }}
                 >
                   {stageMeta.label}
@@ -237,7 +293,7 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
                 return (
                   <span
                     key={ch}
-                    className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                    className="text-xs font-semibold px-2 py-0.5 rounded-full"
                     style={{ background: meta.badgeBg, color: meta.badgeText }}
                   >
                     {meta.shortLabel}
@@ -246,7 +302,7 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
               })}
               {pendingCount > 0 ? (
                 <span
-                  className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                  className="text-xs font-semibold px-2 py-0.5 rounded-full"
                   style={{
                     background: "rgba(200, 80, 26, 0.14)",
                     color: "var(--spark-orange, #c8501a)",
@@ -257,13 +313,13 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
               ) : null}
               {staffing?.needsBas && staffing.basPerActivation ? (
                 <span
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                  className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
                   style={{
                     background: "rgba(0, 121, 92, 0.1)",
                     color: "var(--spark-ok-ink, #00795c)",
                   }}
                 >
-                  <Users size={10} strokeWidth={2.2} aria-hidden="true" />
+                  <Users size={11} strokeWidth={2.1} aria-hidden="true" />
                   {staffing.basPerActivation} BA
                   {staffing.basPerActivation === 1 ? "" : "s"} / stop
                 </span>
@@ -271,7 +327,7 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
                 !staffing.needsBas &&
                 channels.some((c) => c !== "product_seeding") ? (
                 <span
-                  className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
+                  className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full"
                   style={{
                     background: "rgba(var(--spark-ink-rgb), 0.06)",
                     color: "var(--plan-muted)",
@@ -518,10 +574,13 @@ const PortfolioInner: React.FC<{
   }, [plans]);
 
   const portfolioKpis = useMemo<FusedKpiTabItem[]>(() => {
-    const verifiedPct =
+    const rawVerifiedPct =
       rollup.planned > 0
         ? Math.round((rollup.verified / rollup.planned) * 100)
         : 0;
+    const verifiedPct = Math.min(100, rawVerifiedPct);
+    const hasWalkupOverages =
+      rollup.planned > 0 && rollup.verified > rollup.planned;
     return [
       {
         key: "plans",
@@ -535,7 +594,9 @@ const PortfolioInner: React.FC<{
         figure: rollup.verified.toLocaleString("en-US"),
         note:
           rollup.planned > 0
-            ? `${verifiedPct}% of ${rollup.planned} planned`
+            ? hasWalkupOverages
+              ? `${verifiedPct}% of ${rollup.planned} planned · incl. walk-ups`
+              : `${verifiedPct}% of ${rollup.planned} planned`
             : "Awaiting stops",
       },
       {
@@ -686,13 +747,16 @@ const PortfolioInner: React.FC<{
         <div className="p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2 mb-3">
             <span
-              className="text-xs font-semibold uppercase tracking-wider"
+              className="text-xs font-semibold"
               style={{ color: "var(--plan-faint)" }}
             >
               Portfolio execution pipeline
             </span>
             <span className="text-xs tab-num" style={{ color: "var(--plan-muted)" }}>
               {rollup.verified} of {rollup.planned} verified
+              {rollup.planned > 0 && rollup.verified > rollup.planned
+                ? " · incl. walk-ups"
+                : ""}
             </span>
           </div>
           <ActivationPlanPipelineStrip pipeline={rollup} />
@@ -708,6 +772,7 @@ const PortfolioInner: React.FC<{
       >
         {PLAN_CHANNEL_ORDER.map((ch) => {
           const meta = PLAN_CHANNELS[ch];
+          const ChannelIcon = CHANNEL_OVERVIEW_ICON[ch];
           const count = channelPlanCounts[ch];
           const active = channelFilter === ch;
           return (
@@ -727,17 +792,25 @@ const PortfolioInner: React.FC<{
                 color: "var(--spark-text)",
               }}
             >
-              <SparkIllustration
-                kind={meta.illustration}
-                size="xs"
-                className="shrink-0"
-              />
+              <span
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: active
+                    ? "var(--spark-text)"
+                    : "var(--spark-text-secondary)",
+                }}
+                aria-hidden="true"
+              >
+                <ChannelIcon size={20} strokeWidth={1.75} aria-hidden />
+              </span>
               <div className="min-w-0">
                 <p className="text-xs font-semibold truncate m-0">
                   {meta.shortLabel}
                 </p>
                 <p
-                  className="text-[11px] tab-num mt-0.5 m-0"
+                  className="text-xs tab-num mt-0.5 m-0"
                   style={{ color: "var(--plan-muted)" }}
                 >
                   {count} {count === 1 ? "plan" : "plans"}
@@ -843,27 +916,29 @@ const PortfolioInner: React.FC<{
       </SparkFilterBar>
 
       {filtered.length === 0 ? (
-        <SparkEmptyState
-          illustration={
-            channelFilter !== "all"
-              ? PLAN_CHANNELS[channelFilter].illustration
-              : "calendar"
-          }
-          illustrationSize="sm"
-          title="No plans match these filters"
-          body="Clear your search or channel filter to view all campaign plans."
-          action={
-            <SparkGhostButton
-              onClick={() => {
-                setSearch("");
-                setChannelFilter("all");
-                setWindowFilter("all");
-              }}
-            >
-              Reset filters
-            </SparkGhostButton>
-          }
-        />
+        (() => {
+          const meta =
+            channelFilter !== "all" ? PLAN_CHANNELS[channelFilter] : null;
+          return (
+            <SparkEmptyState
+              illustration={meta ? meta.illustration : "calendar"}
+              illustrationSize="sm"
+              title="No plans match these filters"
+              body="Clear your search or channel filter to view all campaign plans."
+              action={
+                <SparkGhostButton
+                  onClick={() => {
+                    setSearch("");
+                    setChannelFilter("all");
+                    setWindowFilter("all");
+                  }}
+                >
+                  Reset filters
+                </SparkGhostButton>
+              }
+            />
+          );
+        })()
       ) : viewMode === "cards" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {filtered.map((plan) => (
@@ -876,7 +951,7 @@ const PortfolioInner: React.FC<{
             <table className="w-full text-left">
               <thead className="spark-sticky-thead">
                 <tr
-                  className="text-[11px] uppercase tracking-wider"
+                  className="text-xs"
                   style={{
                     color: "var(--plan-faint)",
                     borderBottom: "1px solid var(--spark-border)",
@@ -903,6 +978,13 @@ const PortfolioInner: React.FC<{
                   );
                   const stageKey = normalizeStageKey(plan.stage);
                   const outcomes = plan.outcomes;
+                  const rowVerifiedPct = Math.min(
+                    100,
+                    Math.round(planVerifiedRate(plan.pipeline) * 100),
+                  );
+                  const rowHasWalkups =
+                    plan.pipeline.planned > 0 &&
+                    plan.pipeline.verified > plan.pipeline.planned;
                   return (
                     <tr
                       key={plan.id}
@@ -917,7 +999,7 @@ const PortfolioInner: React.FC<{
                         </Link>
                         {stageKey !== "active" ? (
                           <span
-                            className="ml-2 text-[11px] font-medium"
+                            className="ml-2 text-xs font-medium"
                             style={{ color: PLAN_STAGES[stageKey].color }}
                           >
                             {PLAN_STAGES[stageKey].label}
@@ -930,7 +1012,7 @@ const PortfolioInner: React.FC<{
                             channels.map((ch) => (
                               <span
                                 key={ch}
-                                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                                className="text-xs font-medium px-2 py-0.5 rounded-full"
                                 style={{
                                   background: PLAN_CHANNELS[ch].badgeBg,
                                   color: PLAN_CHANNELS[ch].badgeText,
@@ -980,7 +1062,11 @@ const PortfolioInner: React.FC<{
                           className="block text-xs font-normal"
                           style={{ color: "var(--plan-faint)" }}
                         >
-                          {Math.round(planStaffedRate(plan.pipeline) * 100)}%
+                          {Math.min(
+                            100,
+                            Math.round(planStaffedRate(plan.pipeline) * 100),
+                          )}
+                          %
                         </span>
                       </td>
                       <td className="px-3 py-3.5 text-right tab-num font-semibold">
@@ -989,7 +1075,8 @@ const PortfolioInner: React.FC<{
                           className="block text-xs font-normal"
                           style={{ color: "var(--plan-faint)" }}
                         >
-                          {Math.round(planVerifiedRate(plan.pipeline) * 100)}%
+                          {rowVerifiedPct}%
+                          {rowHasWalkups ? " · incl. walk-ups" : ""}
                         </span>
                       </td>
                       <td

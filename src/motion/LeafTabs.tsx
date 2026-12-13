@@ -4,6 +4,7 @@ export interface LeafTabOption<T extends string> {
   key: T;
   label: React.ReactNode;
   title?: string;
+  count?: number | null;
 }
 
 /**
@@ -16,12 +17,14 @@ export function LeafTabs<T extends string>({
   value,
   onChange,
   ariaLabel,
+  size = "md",
   className = "",
 }: {
   options: readonly LeafTabOption<T>[];
   value: T;
   onChange: (next: T) => void;
   ariaLabel?: string;
+  size?: "sm" | "md";
   className?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -57,6 +60,23 @@ export function LeafTabs<T extends string>({
     return () => ro.disconnect();
   }, [measure]);
 
+  const handleKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    idx: number,
+  ) => {
+    if (options.length < 2) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const delta = e.key === "ArrowRight" ? 1 : -1;
+      const next = options[(idx + delta + options.length) % options.length];
+      if (!next) return;
+      onChange(next.key);
+      buttonRefs.current[next.key]?.focus();
+    }
+  };
+
+  const sizeBtnClass = size === "sm" ? "!px-2.5 !py-1 !text-xs" : "";
+
   return (
     <div
       ref={containerRef}
@@ -73,8 +93,9 @@ export function LeafTabs<T extends string>({
           opacity: indicator.visible ? 1 : 0,
         }}
       />
-      {options.map((opt) => {
+      {options.map((opt, idx) => {
         const active = opt.key === value;
+        const showCount = typeof opt.count === "number" && Number.isFinite(opt.count);
         return (
           <button
             key={opt.key}
@@ -86,9 +107,23 @@ export function LeafTabs<T extends string>({
             aria-selected={active}
             title={opt.title}
             onClick={() => onChange(opt.key)}
-            className={`pill-btn spark-leaf-tab-btn whitespace-nowrap ${active ? "on" : ""}`}
+            onKeyDown={(e) => handleKeyDown(e, idx)}
+            className={`pill-btn spark-leaf-tab-btn whitespace-nowrap inline-flex items-center gap-1.5 ${sizeBtnClass} ${active ? "on" : ""}`.trim()}
           >
-            {opt.label}
+            <span>{opt.label}</span>
+            {showCount ? (
+              <span
+                className="text-xs tab-num px-1.5 py-0.5 rounded-full leading-none"
+                style={{
+                  background: active
+                    ? "rgba(var(--spark-ink-rgb), 0.1)"
+                    : "rgba(var(--spark-ink-rgb), 0.06)",
+                  color: active ? "var(--spark-text)" : "var(--spark-text-meta)",
+                }}
+              >
+                {opt.count}
+              </span>
+            ) : null}
           </button>
         );
       })}

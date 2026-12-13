@@ -1,16 +1,17 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
-  ArrowLeftIcon,
-  PencilSquareIcon,
-  MapPinIcon,
-  CalendarIcon,
-  ClockIcon,
-  BuildingOfficeIcon,
-  UsersIcon,
-  TagIcon,
-  CheckCircleIcon,
-} from "@heroicons/react/24/outline";
+  ArrowLeft,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  SquarePen,
+  Tag,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import type { RequestUuidQuery$data } from "@api/queries/__generated__/RequestUuidQuery.graphql";
 import LocationMap from "@shared/LocationMap";
 import { useAuthStore } from "@/store/authStore";
@@ -19,7 +20,7 @@ import { formatDate, formatTime } from "@utils/index";
 type InfoItemProps = {
   label: string;
   value: React.ReactNode;
-  Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  Icon: LucideIcon;
 };
 
 function InfoItem({ label, value, Icon }: InfoItemProps) {
@@ -27,7 +28,7 @@ function InfoItem({ label, value, Icon }: InfoItemProps) {
     <div className="space-y-1">
       <p className="text-xs uppercase opacity-60">{label}</p>
       <p className="font-medium flex items-start gap-2">
-        <Icon className="w-4 h-4 opacity-60 shrink-0 mt-0.5" />
+        <Icon className="w-4 h-4 opacity-60 shrink-0 mt-0.5" strokeWidth={1.85} aria-hidden="true" />
         <span className="break-words whitespace-normal">{value}</span>
       </p>
     </div>
@@ -167,7 +168,7 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
             to={backTo ?? "/requests/list"}
             className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
           >
-            <ArrowLeftIcon className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
             Back to list
           </Link>
         </div>
@@ -198,7 +199,7 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
               to={`/request/edit/${request.uuid}`}
               className="btn btn-sm btn-ghost gap-2 border border-base-content/20"
             >
-              <PencilSquareIcon className="w-4 h-4" />
+              <SquarePen className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
               Edit
             </Link>
 
@@ -218,7 +219,7 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                 }
                 `}
               >
-                <CheckCircleIcon className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                 {request.status?.name ?? "Unknown"}
               </span>
 
@@ -236,14 +237,14 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
         <div className="rounded-2xl bg-base-300/50 border border-base-100/20 px-6 py-4 text-sm space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <div className="flex items-center gap-2">
-              <CalendarIcon className="w-4 h-4 opacity-60" />
+              <Calendar className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
               <span className="font-medium">
                 {formatDate(request.date ?? null)}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <ClockIcon className="w-4 h-4 opacity-60" />
+              <Clock className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
               <span className="font-medium">
                 {formatTime(request.startTime ?? null)} –{" "}
                 {formatTime(request.endTime ?? null)}
@@ -251,14 +252,14 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
             </div>
 
             <div className="flex items-center gap-2">
-              <BuildingOfficeIcon className="w-4 h-4 opacity-60" />
+              <Building2 className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
               <span className="font-medium">
                 {request.retailer?.name ?? "Unknown"}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <MapPinIcon className="w-4 h-4 opacity-60" />
+              <MapPin className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
               <span className="font-medium">{request.address ?? "—"}</span>
             </div>
           </div>
@@ -273,7 +274,7 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                 />
               ) : (
                 <div className="w-7 h-7 rounded-full bg-base-100 flex items-center justify-center">
-                  <UsersIcon className="w-4 h-4 opacity-60" />
+                  <Users className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
                 </div>
               )}
               <span className="text-base-content/60 whitespace-nowrap">
@@ -293,7 +294,7 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                 />
               ) : (
                 <div className="w-7 h-7 rounded-full bg-base-100 flex items-center justify-center">
-                  <UsersIcon className="w-4 h-4 opacity-60" />
+                  <Users className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
                 </div>
               )}
               <span className="text-base-content/60 whitespace-nowrap">
@@ -308,7 +309,7 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
               <span className="text-base-content/60 whitespace-nowrap">
                 {request.rmmAsigned ? (
                   <>
-                    <UsersIcon className="w-4 h-4 opacity-60" />
+                    <Users className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
                     Assigned RMM:{" "}
                     <span className="font-medium text-base-content">
                       {rmmAssignedLabel}
@@ -335,14 +336,14 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                 <InfoItem
                   label="Distributor"
                   value={request.distributor?.name ?? "Unknown"}
-                  Icon={UsersIcon}
+                  Icon={Users}
                 />
 
                 {isCarblissTenant && (
                   <InfoItem
                     label="Billing Entity"
                     value={billingEntityName ?? "—"}
-                    Icon={BuildingOfficeIcon}
+                    Icon={Building2}
                   />
                 )}
 
@@ -353,19 +354,19 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                       ? `${request.timezone.name} (${request.timezone.code})`
                       : "No timezone"
                   }
-                  Icon={ClockIcon}
+                  Icon={Clock}
                 />
 
                 <InfoItem
                   label="Created by"
                   value={createdByLabel}
-                  Icon={UsersIcon}
+                  Icon={Users}
                 />
 
                 <InfoItem
                   label="Requestor email"
                   value={request.requestorEmail ?? "—"}
-                  Icon={UsersIcon}
+                  Icon={Users}
                 />
               </div>
             </div>
@@ -382,12 +383,12 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                     <InfoItem
                       label="Is National"
                       value="Yes"
-                      Icon={MapPinIcon}
+                      Icon={MapPin}
                     />
                     <InfoItem
                       label="Retailer"
                       value={retailerDisplayName}
-                      Icon={MapPinIcon}
+                      Icon={MapPin}
                     />
                   </>
                 ) : (
@@ -395,18 +396,18 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                     <InfoItem
                       label="Retailer State"
                       value={request.retailer?.location?.state?.name ?? "—"}
-                      Icon={MapPinIcon}
+                      Icon={MapPin}
                     />
                     <InfoItem
                       label="Retailer Location"
                       value={request.retailer?.location?.name ?? "—"}
-                      Icon={MapPinIcon}
+                      Icon={MapPin}
                     />
 
                     <InfoItem
                       label="Retailer Zip"
                       value={request.retailer?.location?.zip ?? "—"}
-                      Icon={MapPinIcon}
+                      Icon={MapPin}
                     />
                   </>
                 )}
@@ -415,19 +416,19 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                   <InfoItem
                     label="Distributor State"
                     value={request.distributor?.location?.state?.name ?? "—"}
-                    Icon={MapPinIcon}
+                    Icon={MapPin}
                   />
                 </div>
                 <InfoItem
                   label="Distributor Location"
                   value={request.distributor?.location?.name ?? "—"}
-                  Icon={MapPinIcon}
+                  Icon={MapPin}
                 />
 
                 <InfoItem
                   label="Distributor Zip"
                   value={request.distributor?.location?.zip ?? "—"}
-                  Icon={MapPinIcon}
+                  Icon={MapPin}
                 />
               </div>
             </div>
@@ -447,7 +448,7 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                 <InfoItem
                   label="Request Date"
                   value={formatLocalDate(request.date ?? null)}
-                  Icon={CalendarIcon}
+                  Icon={Calendar}
                 />
 
                 <InfoItem
@@ -455,7 +456,7 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                   value={`${formatLocalTime(request.startTime ?? null)} – ${formatLocalTime(
                     request.endTime ?? null,
                   )}`}
-                  Icon={ClockIcon}
+                  Icon={Clock}
                 />
               </div>
             </div>
@@ -470,12 +471,12 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                 <InfoItem
                   label="Request Type"
                   value={request.requestType?.name ?? "Unknown"}
-                  Icon={TagIcon}
+                  Icon={Tag}
                 />
                 <InfoItem
                   label="Status"
                   value={request.status?.name ?? "Unknown"}
-                  Icon={CheckCircleIcon}
+                  Icon={CheckCircle2}
                 />
               </div>
             </div>

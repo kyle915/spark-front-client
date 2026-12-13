@@ -450,7 +450,7 @@ function StoreCardBody({
             }}
           />
           {intel && (intel.openNow != null || intel.rating != null) ? (
-            <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2 text-[11px] font-semibold">
+            <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2 text-xs font-semibold">
               {intel.openNow != null ? (
                 <span
                   className="px-2 py-0.5 rounded-full"
@@ -494,7 +494,7 @@ function StoreCardBody({
               {store.name}
             </h4>
             <p
-              className="text-[11.5px] truncate mt-0.5"
+              className="text-xs truncate mt-0.5"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {store.address || store.market || "Store location"}
@@ -520,7 +520,7 @@ function StoreCardBody({
                   <ChevronLeft size={13} strokeWidth={2} />
                 </button>
                 <span
-                  className="px-1.5 text-[10.5px] font-medium tab-num select-none"
+                  className="px-1.5 text-xs font-medium tab-num select-none"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {pinIndex >= 0 ? pinIndex + 1 : 1}/{totalPins}
@@ -554,7 +554,7 @@ function StoreCardBody({
 
         {isClosedPermanently || isClosedTemporarily ? (
           <div
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
             style={{
               background: "rgba(220, 38, 38, 0.1)",
               border: "1px solid rgba(220, 38, 38, 0.28)",
@@ -579,7 +579,7 @@ function StoreCardBody({
               {store.planned ? " · Planned" : ""}
             </span>
           </span>
-          <span className="text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+          <span className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
             {lastVisit
               ? `Last demo ${lastVisit}`
               : store.source === "list"
@@ -597,7 +597,7 @@ function StoreCardBody({
           }}
         >
           <div className="px-2.5 py-2">
-            <dt className="text-[10px] uppercase tracking-wider" style={{ color: "var(--spark-text-meta)" }}>
+            <dt className="text-xs uppercase tracking-wider" style={{ color: "var(--spark-text-meta)" }}>
               Visits
             </dt>
             <dd className="m-0 mt-0.5 text-xs font-bold tab-num">
@@ -608,7 +608,7 @@ function StoreCardBody({
             className="px-2.5 py-2"
             style={{ borderLeft: "1px solid var(--spark-border)" }}
           >
-            <dt className="text-[10px] uppercase tracking-wider" style={{ color: "var(--spark-text-meta)" }}>
+            <dt className="text-xs uppercase tracking-wider" style={{ color: "var(--spark-text-meta)" }}>
               Sampled
             </dt>
             <dd className="m-0 mt-0.5 text-xs font-bold tab-num">{sampledValue}</dd>
@@ -617,7 +617,7 @@ function StoreCardBody({
             className="px-2.5 py-2"
             style={{ borderLeft: "1px solid var(--spark-border)" }}
           >
-            <dt className="text-[10px] uppercase tracking-wider" style={{ color: "var(--spark-text-meta)" }}>
+            <dt className="text-xs uppercase tracking-wider" style={{ color: "var(--spark-text-meta)" }}>
               Conv.
             </dt>
             <dd className="m-0 mt-0.5 text-xs font-bold tab-num">{conversionValue}</dd>
@@ -627,7 +627,7 @@ function StoreCardBody({
         {/* AI Recap Brief / Hours when available */}
         {!compact && intel?.aiBrief ? (
           <p
-            className="px-2.5 py-2 rounded-lg text-[11.5px] leading-relaxed m-0"
+            className="px-2.5 py-2 rounded-lg text-xs leading-relaxed m-0"
             style={{
               background: "var(--spark-surface-2)",
               border: "1px solid var(--spark-border)",
@@ -682,7 +682,7 @@ function StoreCardBody({
 
         {/* Footer utility links */}
         <div
-          className="flex items-center justify-between gap-2 pt-1 text-[11px] flex-wrap"
+          className="flex items-center justify-between gap-2 pt-1 text-xs flex-wrap"
           style={{ color: "var(--spark-text-meta)" }}
         >
           <div className="inline-flex items-center gap-3">
@@ -768,7 +768,7 @@ function ProspectCardBody({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p
-            className="text-[10.5px] font-semibold uppercase tracking-wider"
+            className="text-xs font-semibold uppercase tracking-wider"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Unpitched door · {prospect.primaryType}
@@ -793,7 +793,7 @@ function ProspectCardBody({
       </div>
 
       {prospect.address ? (
-        <p className="text-[11.5px] m-0" style={{ color: "var(--spark-text-secondary)" }}>
+        <p className="text-xs m-0" style={{ color: "var(--spark-text-secondary)" }}>
           {prospect.address}
         </p>
       ) : null}
@@ -838,7 +838,7 @@ function ProspectCardBody({
             href={prospect.googleMapsUri}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[11px] hover:underline ml-auto"
+            className="inline-flex items-center gap-1 text-xs hover:underline ml-auto"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             Maps

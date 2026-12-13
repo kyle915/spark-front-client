@@ -11,6 +11,7 @@ import { KpiDeltaBadge } from "@/motion/StudioKpiCard";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   computeInlineSparklineGeometry,
+  fusedKpiCellBorderClass,
   fusedKpiGridClass,
   type FusedKpiTabItem,
 } from "./fusedKpiTabs";
@@ -135,7 +136,7 @@ const KpiInfoPopover: React.FC<{
       }
     >
       <p
-        className="text-[11px] font-semibold uppercase tracking-wide m-0 mb-1"
+        className="text-xs font-semibold uppercase tracking-wide m-0 mb-1"
         style={{ color: "var(--spark-text-meta)" }}
       >
         {label}
@@ -241,6 +242,16 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 }) => {
   if (items.length === 0) return null;
   const interactive = typeof onSelect === "function";
+  const anyHasTrendRow = items.some(
+    (it) =>
+      Boolean(it.delta) ||
+      (!it.untracked &&
+        computeInlineSparklineGeometry(
+          it.sparkline,
+          SPARKLINE_WIDTH,
+          SPARKLINE_HEIGHT,
+        ) !== null),
+  );
 
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (!interactive || items.length < 2) return;
@@ -319,8 +330,11 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
               </div>
             </div>
 
-            {item.delta || hasSparkline ? (
-              <div className="w-full mt-2 flex items-center justify-between gap-2 min-h-[20px]">
+            {anyHasTrendRow ? (
+              <div
+                className="w-full mt-2 flex items-center justify-between gap-2 min-h-[20px]"
+                aria-hidden={!item.delta && !hasSparkline ? true : undefined}
+              >
                 <div className="min-w-0">
                   {item.delta ? (
                     <KpiDeltaBadge
@@ -338,7 +352,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 
             {item.note ? (
               <p
-                className="text-[11px] tab-num m-0 mt-1.5 leading-snug w-full truncate"
+                className="text-xs tab-num m-0 mt-1.5 leading-snug w-full line-clamp-2"
                 style={{ color: "var(--spark-text-meta)" }}
                 title={typeof item.note === "string" ? item.note : undefined}
               >
@@ -369,31 +383,17 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 
         const cellStyle: React.CSSProperties = {
           background: isActive ? "var(--spark-surface-2)" : "transparent",
-          borderLeft:
-            idx > 0
-              ? "1px solid var(--spark-hairline, var(--spark-border))"
-              : undefined,
-          borderTop:
-            idx >= 2
-              ? "1px solid var(--spark-hairline, var(--spark-border))"
-              : undefined,
+          borderColor: "var(--spark-hairline, var(--spark-border))",
         };
 
-        const resetTopBorderClass =
-          idx < 2
-            ? ""
-            : items.length >= 5
-              ? "lg:!border-t-0"
-              : items.length === 4
-                ? "lg:!border-t-0"
-                : "sm:!border-t-0";
+        const cellBorderClass = fusedKpiCellBorderClass(idx, items.length);
 
         if (interactive) {
           return (
             <div
               key={item.key}
               role="none"
-              className={`group/kpi relative flex flex-col min-w-0 ${resetTopBorderClass}`}
+              className={`group/kpi relative flex flex-col min-w-0 ${cellBorderClass}`.trim()}
               style={cellStyle}
             >
               <button
@@ -416,7 +416,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
           <div
             key={item.key}
             title={item.title}
-            className={`group/kpi relative flex flex-col items-start text-left px-3.5 py-3 sm:px-4 sm:py-3.5 min-w-0 ${resetTopBorderClass}`}
+            className={`group/kpi relative flex flex-col items-start text-left px-3.5 py-3 sm:px-4 sm:py-3.5 min-w-0 ${cellBorderClass}`.trim()}
             style={cellStyle}
           >
             {cellInner}

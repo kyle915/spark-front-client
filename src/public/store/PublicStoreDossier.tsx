@@ -425,7 +425,7 @@ function StoreBuyerNextStepCard({
     >
       <div className="space-y-1">
           <p
-            className="text-[11px] font-semibold uppercase tracking-[0.08em] m-0"
+            className="text-xs font-semibold uppercase tracking-[0.08em] m-0"
             style={{ color: muted }}
           >
             Next step for retail buyers
@@ -706,7 +706,7 @@ export function StoreProofTriptych({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
         <span
-          className="mono text-[10px] font-semibold uppercase tracking-[0.16em]"
+          className="mono text-xs font-semibold uppercase tracking-[0.12em]"
           style={{ color: muted }}
         >
           In-store proof · {storeName}
@@ -742,7 +742,7 @@ export function StoreProofTriptych({
               />
               {caption ? (
                 <span
-                  className="block px-3 py-1.5 text-[11px] truncate"
+                  className="block px-3 py-1.5 text-xs truncate"
                   style={{
                     background: "#ffffff",
                     color: muted,
@@ -1335,7 +1335,7 @@ export const PublicStoreDossier: React.FC = () => {
                 <table className="w-full text-xs sm:text-sm border-collapse">
                   <thead>
                     <tr
-                      className="text-[11px] uppercase tracking-wider"
+                      className="text-xs uppercase tracking-wider"
                       style={{ color: muted, borderBottom: `1px solid ${border}` }}
                     >
                       <th
@@ -1549,7 +1549,7 @@ export const PublicStoreDossier: React.FC = () => {
                       </div>
                       {caption ? (
                         <span
-                          className="block px-2 py-1 text-[11px] truncate"
+                          className="block px-2 py-1 text-xs truncate"
                           style={{
                             background: "#ffffff",
                             color: muted,
@@ -1593,7 +1593,7 @@ export const PublicStoreDossier: React.FC = () => {
                 <table className="w-full text-xs sm:text-sm border-collapse">
                   <thead>
                     <tr
-                      className="text-[11px] uppercase tracking-wider"
+                      className="text-xs uppercase tracking-wider"
                       style={{ color: muted, borderBottom: `1px solid ${border}` }}
                     >
                       <th

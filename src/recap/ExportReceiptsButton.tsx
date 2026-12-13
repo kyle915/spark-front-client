@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ReceiptPercentIcon } from "@heroicons/react/24/outline";
+import { Receipt } from "lucide-react";
 import { useMutation } from "react-relay/hooks";
 import { ExportExpenseReceiptsMutation } from "@/api/mutations/ExportExpenseReceiptsMutation";
 import type { ExportExpenseReceiptsMutation as ExportExpenseReceiptsMutationType } from "@api/mutations/__generated__/ExportExpenseReceiptsMutation.graphql";
@@ -134,7 +134,7 @@ export const ExportReceiptsButton: React.FC<Props> = ({
         className="px-4 py-2 rounded-xl text-sm font-semibold transition inline-flex items-center gap-1.5"
         style={buttonStyle}
       >
-        <ReceiptPercentIcon className="w-4 h-4" />
+        <Receipt className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
         Receipts export
       </button>
 

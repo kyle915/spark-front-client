@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s63o",
+    date: "December 13, 2026",
+    title: "Wave 25 Clean-Tech Sweep (All 12 Upgrades): Domain-Partitioned Cache Stamps, Slim Home Resolvers, Fold & KPI Fixes, Zero @heroicons/react & Secondary Route Polish",
+    staffOnly: true,
+    items: [
+      "Backend Speed & Slim Resolvers (`recaps/report_cache.py`, `recaps/tenant_overview.py`, `brand_insights/photo_wall.py`, `brand_insights/pitch_schema.py`, `recaps/store_signals.py`, `recaps/store_signals_schema.py`, `recaps/queries.py`, `events/admin_payloads.py`, `brand_insights/roi_pacing.py`, zero DB migrations): partitioned `_STAMP_SQL` into `core_recaps` (10 tables), `shelf_readings` (13 tables), and `all` domains; deduplicated `tenant_channel_split` `consumer_rows` / `conversion_window_totals` calls (and fixed `Attendance` / `CustomRecap` SQL compilation edge cases); added `pinnedPhotoRefs`/`pinnedPhotoIds` and pre-limit `pinned_only` filtering; added date/state/chain/limit filters on `accountMapStoreSignals` plus single-query `clientSignalCounts`; selection-gated `custom_field_value` prefetches in `custom_recaps`; replaced Python recap streaming in `compute_account_map_coverage` with SQL distinct aggregations; and short-circuited `_load_ntb_maps_for_window` when no NTB fields exist.",
+      "Client Home Fold, Waterfalls, KPI Band & Density (`SparkClientDashboard.tsx`, `ProgramPerformanceStage.tsx`, `FusedKpiHeaderBand.tsx`, `ClientFieldSignalsLedger.tsx`, `ClientFieldProofStrip.tsx`, `ClientProgramSnapshot.tsx`, `BrandOnboardingProgressCard.tsx`, `StoreInsightsCards.tsx`, `PageSkeletons.tsx`, `SparkThumb.tsx`): reclaimed ~130px above the fold, lifted `!hasLiveProgram` onboarding above empty KPIs, added layout-matched `2×2` photo & shimmer skeletons, fixed `FusedKpiHeaderBand` mid-word `truncate` & `sm:grid-cols-3` borders, replaced 3 hidden signal probes and 600-row photo wall pins with `ClientSignalCountsQuery` + `PinnedPhotoRefsQuery`, folded `StoreInsightsCards` secondary buttons into `<details>` menus, and fused `WeekAheadPanel`.",
+      "Connected Flows, Public Leave-Behinds, Design System & Zero `@heroicons/react` (`LazyAiMarkdown.tsx`, `BrandChatPanel.tsx`, `SparkBilling.tsx`, `routeTitles.ts`, `ActionMorphButton.tsx`, `ApprovalStoreTriagePane.tsx`, `LocationMap.tsx`, `ClientSampleStockPage.tsx`, `PlansList.tsx`, `PlanDetail.tsx`, `recapFieldLabel.ts`, `ShareRecapModal.tsx`, `StoreSheet.tsx`, `publicHosts.ts`, `shortEntityCode.ts`, `popover.tsx`, `LeafTabs.tsx`, `index.css`, `SparkReports.tsx`, `SparkRequestCreate.tsx`, `SparkUpcomingEvents.tsx`, `WaveScheduleSheet.tsx`, `SparkCalendar.tsx`, `CommandPalette.tsx`, `SparkSidebar.tsx`, `SparkMobileDock.tsx`): eliminated Ask Spark raw `**` fallback flash and double composer focus ring; fixed Billing `" + "System" + "` crumb, search padding collision, magnitude highlight boxes, and `VIEW INVOICE ↗`; fixed `ActionMorphButton` 2-line `Approve` wrap and `ApprovalStoreTriagePane` map overflow/null-island coords; fixed Sample Stock wrapping, Plans channel mapping & `>100%` ratios + >200-stop pagination; mapped `liked`/`asked`/`passed` slugs and cleaned `ShareRecapModal` + `StoreSheet` skeletons + `R--901` short codes + `encodeURIComponent` URLs; retired `@heroicons/react` across all 21 remaining source files and `package.json`; fixed Dark-mode `ui/popover.tsx`; bridged Spark tokens into Tailwind v4 `@theme inline` with GPU `scaleX` progress bars; and swept `<12px` text and overfetching across Reports, RequestCreate, Upcoming, Account Map, Calendar, and CommandPalette.",
+    ],
+  },
+  {
     id: "2026-12-13s62o",
     date: "December 13, 2026",
     title: "Wave 24 Field Events vs. In-Store & On-Premise Channel Split Across Backend Rollups, Performance Stage, Recaps, Account Map, Buyer Packs & Ask Spark",
@@ -714,6 +725,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-13s63o",
+  "2026-12-13s63",
   "2026-12-13s62o",
   "2026-12-13s62",
   "2026-12-13s61o",

@@ -841,133 +841,109 @@ const ChannelComparisonStrip: React.FC<{
     <div
       data-testid="channel-comparison-strip"
       aria-label="Channel performance comparison"
-      className="px-5 py-3.5 sm:px-6"
+      className="px-4 py-2 sm:px-5"
       style={{
         borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
         background: "rgba(var(--spark-ink-rgb), 0.015)",
       }}
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--spark-hairline,var(--spark-border))]">
         <button
           type="button"
           data-testid="channel-lane-store"
           onClick={() => onSelectLens("store")}
-          className="spark-card group w-full text-left px-4 py-3 cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
-          style={{
-            border: "1px solid var(--spark-hairline, var(--spark-border))",
-          }}
+          className="group w-full text-left py-1.5 md:pr-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 cursor-pointer bg-transparent border-0 rounded-[6px] transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
           title="Focus on In-Store & On-Premise metrics"
         >
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+            <span className="inline-flex items-center gap-1.5 shrink-0">
               <Store
-                size={13.5}
+                size={13}
                 strokeWidth={1.9}
                 className="shrink-0"
                 style={{ color: "var(--spark-text-secondary)" }}
                 aria-hidden="true"
               />
               <span
-                className="text-xs font-semibold truncate"
+                className="text-xs font-semibold whitespace-nowrap"
                 style={{ color: "var(--spark-text)" }}
               >
                 In-Store &amp; On-Premise
               </span>
               <span
-                className="text-[11px] tab-num shrink-0"
+                className="text-xs tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                {storeRecaps.toLocaleString("en-US")}{" "}
-                {storeRecaps === 1 ? "recap" : "recaps"}
+                ({storeRecaps.toLocaleString("en-US")})
               </span>
-            </div>
-            <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              <span>Focus</span>
-              <ArrowRight size={11.5} strokeWidth={2} aria-hidden="true" />
             </span>
+            <dl className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tab-num">
+              {storeMetrics.map((m) => (
+                <div key={m.label} className="inline-flex items-baseline gap-1 min-w-0">
+                  <dt style={{ color: "var(--spark-text-meta)" }}>{m.label}</dt>
+                  <dd className="m-0 font-semibold" style={{ color: "var(--spark-text)" }}>
+                    {m.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <dl className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-2 tab-num">
-            {storeMetrics.map((m) => (
-              <div key={m.label} className="min-w-0">
-                <dt
-                  className="text-[10.5px] font-medium leading-tight"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {m.label}
-                </dt>
-                <dd
-                  className="m-0 mt-0.5 text-sm font-semibold leading-tight"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  {m.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <span
+            className="inline-flex items-center gap-1 text-xs font-medium shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            <span>Focus</span>
+            <ArrowRight size={11.5} strokeWidth={2} aria-hidden="true" />
+          </span>
         </button>
 
         <button
           type="button"
           data-testid="channel-lane-field"
           onClick={() => onSelectLens("field")}
-          className="spark-card group w-full text-left px-4 py-3 cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
-          style={{
-            border: "1px solid var(--spark-hairline, var(--spark-border))",
-          }}
+          className="group w-full text-left py-1.5 md:pl-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 cursor-pointer bg-transparent border-0 rounded-[6px] transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
           title="Focus on Field Events metrics"
         >
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+            <span className="inline-flex items-center gap-1.5 shrink-0">
               <Compass
-                size={13.5}
+                size={13}
                 strokeWidth={1.9}
                 className="shrink-0"
                 style={{ color: "var(--spark-text-secondary)" }}
                 aria-hidden="true"
               />
               <span
-                className="text-xs font-semibold truncate"
+                className="text-xs font-semibold whitespace-nowrap"
                 style={{ color: "var(--spark-text)" }}
               >
                 Field Events
               </span>
               <span
-                className="text-[11px] tab-num shrink-0"
+                className="text-xs tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                {split.fieldRecaps.toLocaleString("en-US")}{" "}
-                {split.fieldRecaps === 1 ? "recap" : "recaps"}
+                ({split.fieldRecaps.toLocaleString("en-US")})
               </span>
-            </div>
-            <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              <span>Focus</span>
-              <ArrowRight size={11.5} strokeWidth={2} aria-hidden="true" />
             </span>
+            <dl className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tab-num">
+              {fieldMetrics.map((m) => (
+                <div key={m.label} className="inline-flex items-baseline gap-1 min-w-0">
+                  <dt style={{ color: "var(--spark-text-meta)" }}>{m.label}</dt>
+                  <dd className="m-0 font-semibold" style={{ color: "var(--spark-text)" }}>
+                    {m.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <dl className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-2 tab-num">
-            {fieldMetrics.map((m) => (
-              <div key={m.label} className="min-w-0">
-                <dt
-                  className="text-[10.5px] font-medium leading-tight"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {m.label}
-                </dt>
-                <dd
-                  className="m-0 mt-0.5 text-sm font-semibold leading-tight"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  {m.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <span
+            className="inline-flex items-center gap-1 text-xs font-medium shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            <span>Focus</span>
+            <ArrowRight size={11.5} strokeWidth={2} aria-hidden="true" />
+          </span>
         </button>
       </div>
     </div>
@@ -1459,8 +1435,8 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         note: conversionBase.exclusionNote ? (
           <span
             data-testid="conversion-eligible-base-note"
-            title={conversionBase.exclusionNote}
-            className="block"
+            title={`${conversionBase.tileNote} · ${conversionBase.exclusionNote}`}
+            className="block leading-tight space-y-0.5"
           >
             <span className="block">{conversionBase.tileNote}</span>
             <span className="block opacity-85">{conversionBase.exclusionNote}</span>
@@ -1633,12 +1609,12 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
       className="spark-card w-full overflow-hidden"
     >
       <div
-        className="px-5 py-3 sm:px-6"
+        className="px-4 py-2.5 sm:px-5"
         style={{
           borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
         }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
             {sectionTitle ? (
               <h2
@@ -1655,7 +1631,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               {friendlyDates}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {purchaseIntent ? (
               <div
                 data-testid="stage-purchase-intent-badge"
@@ -1681,7 +1657,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                 </span>
                 {purchaseIntent.asked ? (
                   <span
-                    className="hidden sm:inline text-[11px]"
+                    className="hidden sm:inline text-xs"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     ·{" "}
@@ -1714,14 +1690,14 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         {showChannelLensBar ? (
           <div
             data-testid="program-channel-lens-bar"
-            className="flex flex-wrap items-center justify-between gap-2 pt-2.5 mt-2.5"
+            className="flex flex-wrap items-center justify-between gap-2 pt-2 mt-2 max-w-full overflow-x-auto spark-scroll-fade"
             style={{
               borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
             }}
           >
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
               <div
-                className="pill-group max-w-full overflow-x-auto"
+                className="pill-group max-w-full overflow-x-auto spark-scroll-fade"
                 role="tablist"
                 aria-label="Program channel lens"
               >
@@ -1744,7 +1720,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                       data-testid={`channel-lens-pill-${opt.key}`}
                       aria-selected={isSelected}
                       onClick={() => setLens(opt.key)}
-                      className={`pill-btn whitespace-nowrap inline-flex items-center gap-1.5 ${isSelected ? "on" : ""}`}
+                      className={`pill-btn whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${isSelected ? "on" : ""}`}
                     >
                       <span>{opt.label}</span>
                       {opt.count != null ? (
@@ -1760,7 +1736,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               {showStoreSubPills && channelSplit ? (
                 <div
                   data-testid="program-channel-store-subpills"
-                  className="inline-flex items-center gap-1 flex-wrap"
+                  className="inline-flex items-center gap-1 max-w-full overflow-x-auto spark-scroll-fade"
                   role="tablist"
                   aria-label="In-Store and On-Premise split"
                 >
@@ -1790,7 +1766,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                         data-testid={`channel-subpill-${sub.key}`}
                         aria-selected={active}
                         onClick={() => setLens(sub.key)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                           active ? "font-semibold" : "font-medium"
                         }`}
                         style={
@@ -1824,7 +1800,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                 type="button"
                 data-testid="channel-lens-reset-btn"
                 onClick={() => setLens("all")}
-                className="text-[11px] font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-4 whitespace-nowrap"
+                className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-4 whitespace-nowrap shrink-0"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 All channels
@@ -1845,7 +1821,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         <ChannelComparisonStrip split={channelSplit} onSelectLens={setLens} />
       ) : null}
 
-      <div className="p-5 lg:p-6 space-y-5">
+      <div className="p-4 lg:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h3

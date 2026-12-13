@@ -82,6 +82,7 @@ import {
 import { useTerritoryStore } from "@/store/territoryStore";
 import { setAppearance, useAppearance } from "@/theme/appearance";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import { checkinUrl, sparkFormUrl } from "@/utils/publicHosts";
 import {
   JUMP_GROUP_LABEL,
@@ -547,6 +548,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     open ? readLocalSavedViewEntries(tenantId) : [],
   );
   useEffect(() => {
+    if (!tenantId || !user?.uuid) {
+      remoteSavedViewsCache.clear();
+    }
+  }, [tenantId, user?.uuid]);
+  useEffect(() => {
     if (!open) return;
     const localEntries = readLocalSavedViewEntries(tenantId);
     const cacheKey = `${tenantId ? String(tenantId) : "none"}:${user?.uuid ?? "anon"}`;
@@ -690,6 +696,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             label: r.name || "Recap",
             hint: [
               "Recap",
+              formatShortEntityCode("R", r.uuid),
               r.approved ? "APPROVED" : "DRAFT",
               formatShortDate(r.eventDate),
             ]
@@ -1191,12 +1198,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       }
     }
 
-    const recapCodeMatch = query.trim().match(/^r-?(\d{2,})$/i);
+    const recapCodeMatch = query.trim().match(/^r-?(?=\w*\d)([a-z0-9]{2,})$/i);
     if (recapCodeMatch) {
-      const normalizedCode = `R-${recapCodeMatch[1]}`;
+      const rawCode = recapCodeMatch[1];
+      const normalizedCode = formatShortEntityCode("R", rawCode, rawCode.length);
       recordScore(95);
       out.push({
-        id: `action-jump-recap-code-${recapCodeMatch[1]}`,
+        id: `action-jump-recap-code-${rawCode.toLowerCase()}`,
         label: `Open recap ${normalizedCode}`,
         hint: "Action · Filter Recaps list directly to this recap code",
         to: "",
@@ -1523,7 +1531,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     missingRecapsOn,
   ]);
 
-  const { grouped, filtered } = useMemo(() => {
+  const { grouped, filtered, indexById } = useMemo(() => {
     const trimmed = query.trim();
     const q = trimmed.toLowerCase();
     const visible = ENTRIES.filter(
@@ -1634,9 +1642,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       });
     }
 
+    const flatFiltered = groups.flatMap((g) => g.items);
+    const indexMap = new Map<string, number>();
+    flatFiltered.forEach((item, idx) => {
+      if (!indexMap.has(item.id)) indexMap.set(item.id, idx);
+    });
+
     return {
       grouped: groups,
-      filtered: groups.flatMap((g) => g.items),
+      filtered: flatFiltered,
+      indexById: indexMap,
     };
   }, [
     query,
@@ -1847,7 +1862,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           }}
         />
         <div
-          className="max-h-[60vh] overflow-y-auto py-2 hide-scroll space-y-2.5"
+          role="listbox"
+          aria-label="Command results"
+          className="max-h-[60dvh] overflow-y-auto py-2 hide-scroll space-y-2.5"
           style={{ scrollbarWidth: "none" }}
         >
           {filtered.length === 0 && !searching && (
@@ -1868,9 +1885,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             </p>
           )}
           {grouped.map((group) => (
-            <div key={group.id} className="px-1.5">
+            <div key={group.id} role="group" aria-label={group.label} className="px-1.5">
               <p
-                className="px-2.5 pt-1 pb-1 text-[11px] font-medium select-none"
+                className="px-2.5 pt-1 pb-1 text-xs font-medium select-none"
                 style={{
                   color: "var(--spark-text-meta)",
                   fontFamily: "var(--spark-font-sans, var(--font-body))",
@@ -1880,7 +1897,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               </p>
               <div className="space-y-0.5">
                 {group.items.map((entry) => {
-                  const i = filtered.indexOf(entry);
+                  const i = indexById.get(entry.id) ?? -1;
                   const on = i === active;
                   const Icon = entry.Icon;
                   return (
@@ -1894,6 +1911,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           }
                         }}
                         type="button"
+                        role="option"
+                        aria-selected={on}
                         data-active={on ? "true" : "false"}
                         onMouseEnter={() => {
                           keyboardNavRef.current = false;
@@ -1962,7 +1981,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         </div>
                         {on && (
                           <kbd
-                            className="mono text-[11px] shrink-0 px-1.5 py-0.5 rounded-[6px]"
+                            className="mono text-xs shrink-0 px-1.5 py-0.5 rounded-[6px]"
                             style={{
                               border: "1px solid var(--spark-border)",
                               background: "var(--spark-surface)",
@@ -1991,31 +2010,31 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         >
           <div className="flex items-center gap-3 flex-wrap">
             <span className="inline-flex items-center gap-1">
-              <kbd className="mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
+              <kbd className="mono text-xs px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
                 ↑↓
               </kbd>
               <span>Navigate</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
+              <kbd className="mono text-xs px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
                 ↵
               </kbd>
               <span>Select</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
+              <kbd className="mono text-xs px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
                 ⌘C
               </kbd>
               <span>Copy link</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
+              <kbd className="mono text-xs px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
                 Esc
               </kbd>
               <span>Close</span>
             </span>
           </div>
-          <kbd className="mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
+          <kbd className="mono text-xs px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
             ⌘K
           </kbd>
         </div>

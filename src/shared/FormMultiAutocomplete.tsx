@@ -7,8 +7,7 @@ import type {
 } from "react-hook-form";
 
 import { useState, useRef } from "react";
-import { XMarkIcon, ChevronDownIcon } from "@heroicons/react/24/outline";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, ChevronDown, X } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 
 type SelectOption = {
@@ -129,7 +128,7 @@ const FormMultiAutocomplete = <T extends FieldValues>({
                   }}
                   className="hover:text-base-100 transition-colors"
                 >
-                  <XMarkIcon className="w-3 h-3" />
+                  <X className="w-3 h-3" strokeWidth={1.85} aria-hidden="true" />
                 </button>
               )}
             </span>
@@ -168,15 +167,17 @@ const FormMultiAutocomplete = <T extends FieldValues>({
               }}
               className="p-1 hover:bg-base-200 rounded-full text-base-content/50 hover:text-base-content transition-colors"
             >
-              <XMarkIcon className="w-4 h-4" />
+              <X className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
             </button>
           )}
 
           <div className="pointer-events-none pr-1">
-            <ChevronDownIcon
+            <ChevronDown
               className={`w-5 h-5 transition-transform ${
                 isOpen ? "rotate-180" : ""
               } ${disabled ? "opacity-50" : "opacity-70"}`}
+              strokeWidth={1.85}
+              aria-hidden="true"
             />
           </div>
         </div>

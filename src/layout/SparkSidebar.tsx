@@ -30,6 +30,7 @@ import type { SidebarWorkspaceCapabilitiesQuery as SidebarWorkspaceCapabilitiesQ
 import { ComplianceDocumentsSummaryQuery } from "@/api/queries/ComplianceDocumentsQueries";
 import type { ComplianceDocumentsQueriesSummaryQuery as ComplianceSummaryQueryType } from "@api/queries/__generated__/ComplianceDocumentsQueriesSummaryQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -993,22 +994,7 @@ const NavRow: React.FC<{
 };
 
 const onStub = (label: string) => {
-  const id = "spark-stub-toast";
-  document.getElementById(id)?.remove();
-  const el = document.createElement("div");
-  el.id = id;
-  el.className = "spark-toast fixed bottom-6 left-6 z-50 px-4 py-3 max-w-xs";
-  el.style.cssText = "border-color: var(--spark-border);";
-  const kicker = document.createElement("p");
-  kicker.style.cssText =
-    "font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.16em;color:var(--spark-lime);margin-bottom:0.25rem;";
-  kicker.textContent = "COMING SOON";
-  const body = document.createElement("p");
-  body.style.cssText = "font-size:0.875rem;color:var(--spark-text);";
-  body.textContent = `${label} ships in a later phase.`;
-  el.append(kicker, body);
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2400);
+  useAlertStore.getState().showAlert(`${label} ships in a later phase.`, "info");
 };
 
 // Inner component reads the counts query (suspending), then applies them
@@ -1059,6 +1045,12 @@ const SidebarNav: React.FC<{
         chip = {
           text: String(counts.recapsNeedsReview),
           tone: "gold",
+        };
+      if (it.to === "/recaps/list" && isClient && counts.recapsDue > 0)
+        chip = {
+          text: String(counts.recapsDue),
+          label: `${counts.recapsDue} recaps due`,
+          tone: "orange",
         };
       if (it.to === "/recaps/missing" && counts.recapsDue > 0)
         chip = {
@@ -1438,7 +1430,7 @@ export const SparkSidebar: React.FC = () => {
       <aside
         className={[
           "spark-sidebar shrink-0 flex flex-col h-dvh min-h-0 w-64",
-          collapsed ? "md:w-16 is-collapsed md:w-[4.5rem]" : "md:w-64",
+          collapsed ? "is-collapsed md:w-[4.5rem]" : "md:w-64",
           "fixed inset-y-0 left-0 z-50 backdrop-blur-md md:backdrop-blur-none transition-[width,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:sticky md:top-0 md:bottom-auto md:translate-x-0 md:z-40",
           open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
         ].join(" ")}

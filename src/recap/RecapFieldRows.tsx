@@ -168,6 +168,21 @@ export function RecapShareFieldSections({
                     sectionName: section.name,
                   });
                   if (compact) {
+                    if (hideLabel) {
+                      return (
+                        <div
+                          key={f.name}
+                          className="px-4 py-3 tabular-nums font-semibold text-base leading-snug break-words"
+                          style={{
+                            color: "var(--recap-text, #14160f)",
+                            borderColor:
+                              "var(--recap-border, var(--spark-border, #e2e4d8))",
+                          }}
+                        >
+                          {formatRecapProductName(f.value || "—")}
+                        </div>
+                      );
+                    }
                     return (
                       <RecapFieldRow key={f.name} label={f.name}>
                         {formatRecapProductName(f.value || "—")}

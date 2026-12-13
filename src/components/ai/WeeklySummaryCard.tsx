@@ -350,7 +350,7 @@ const Body: React.FC<{
           </h2>
           {isArchiveView ? (
             <span
-              className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+              className="px-2 py-0.5 rounded-full text-xs font-semibold"
               style={{
                 background: "var(--spark-surface-2)",
                 border: "1px solid var(--spark-border)",

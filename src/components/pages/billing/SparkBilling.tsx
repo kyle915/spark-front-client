@@ -12,6 +12,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   AlertCircle,
   ArrowUpDown,
+  ArrowUpRight,
   Ban,
   Check,
   CheckCircle2,
@@ -209,7 +210,6 @@ const statusBadgeStyle = (
 };
 
 const inputStyle: React.CSSProperties = {
-  padding: "0.625rem 0.85rem",
   background: "var(--spark-field-bg, var(--spark-bg))",
   border: "1px solid var(--spark-border)",
   color: "var(--spark-text)",
@@ -307,7 +307,7 @@ const LineItemEditor: React.FC<{
 
       {/* Desktop column headers */}
       <div
-        className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_80px_110px_110px_32px] gap-2 px-1 pb-1.5 text-[11px] font-medium"
+        className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_80px_110px_110px_32px] gap-2 px-1 pb-1.5 text-xs font-medium"
         style={{ color: "var(--spark-text-meta)" }}
       >
         <span>Description</span>
@@ -331,7 +331,7 @@ const LineItemEditor: React.FC<{
             <div className="space-y-1 sm:space-y-0 sm:contents">
               <div className="flex items-center justify-between sm:hidden">
                 <span
-                  className="text-[11px] font-medium"
+                  className="text-xs font-medium"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Item {idx + 1}
@@ -340,7 +340,7 @@ const LineItemEditor: React.FC<{
                   type="button"
                   onClick={() => remove(l.key)}
                   aria-label="Remove line item"
-                  className="inline-flex items-center gap-1 text-[11px] font-medium bg-transparent border-0 p-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium bg-transparent border-0 p-0 cursor-pointer"
                   style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
                 >
                   <Trash2 size={12} aria-hidden />
@@ -353,7 +353,7 @@ const LineItemEditor: React.FC<{
                 onChange={(e) => update(l.key, { description: e.target.value })}
                 placeholder="e.g. Field activation — 4 events"
                 aria-label="Line item description"
-                className="w-full rounded-xl text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm"
                 style={inputStyle}
               />
             </div>
@@ -362,7 +362,7 @@ const LineItemEditor: React.FC<{
             <div className="grid grid-cols-2 gap-2 sm:contents">
               <label className="block space-y-1 sm:space-y-0">
                 <span
-                  className="block text-[11px] font-medium sm:hidden"
+                  className="block text-xs font-medium sm:hidden"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Qty
@@ -376,14 +376,14 @@ const LineItemEditor: React.FC<{
                   onChange={(e) => update(l.key, { quantity: e.target.value })}
                   placeholder="1"
                   aria-label="Quantity"
-                  className="w-full rounded-xl text-sm text-right tab-num"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-sm text-right tab-num"
                   style={inputStyle}
                 />
               </label>
 
               <label className="block space-y-1 sm:space-y-0">
                 <span
-                  className="block text-[11px] font-medium sm:hidden"
+                  className="block text-xs font-medium sm:hidden"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Unit price
@@ -397,7 +397,7 @@ const LineItemEditor: React.FC<{
                   onChange={(e) => update(l.key, { unitPrice: e.target.value })}
                   placeholder="0.00"
                   aria-label="Unit price"
-                  className="w-full rounded-xl text-sm text-right tab-num"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-sm text-right tab-num"
                   style={inputStyle}
                 />
               </label>
@@ -406,7 +406,7 @@ const LineItemEditor: React.FC<{
             {/* Line amount (stacked right-aligned bar on mobile, column 4 on desktop) */}
             <div className="flex items-center justify-between pt-1 sm:pt-0 sm:block sm:text-right border-t sm:border-0" style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}>
               <span
-                className="text-[11px] font-medium sm:hidden"
+                className="text-xs font-medium sm:hidden"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Line amount
@@ -644,7 +644,7 @@ const InvoiceFormModal: React.FC<{
                 type="date"
                 value={issueDate}
                 onChange={(e) => setIssueDate(e.target.value)}
-                className="w-full rounded-xl text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm"
                 style={inputStyle}
               />
             </Field>
@@ -653,7 +653,7 @@ const InvoiceFormModal: React.FC<{
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full rounded-xl text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm"
                 style={inputStyle}
               />
             </Field>
@@ -666,7 +666,7 @@ const InvoiceFormModal: React.FC<{
                 value={taxRate}
                 onChange={(e) => setTaxRate(e.target.value)}
                 placeholder="0"
-                className="w-full rounded-xl text-sm tab-num"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm tab-num"
                 style={inputStyle}
               />
             </Field>
@@ -685,7 +685,7 @@ const InvoiceFormModal: React.FC<{
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
               placeholder="Payment terms, PO number, thank-you note — shown on the invoice."
-              className="w-full rounded-xl text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl text-sm"
               style={inputStyle}
             />
           </Field>
@@ -925,69 +925,75 @@ const InvoiceRow: React.FC<{
           </div>
         </div>
 
-        {/* Right: amount + AR balance exposure bars + contextual action + ... overflow menu */}
+        {/* Right: amount + AR balance hairline meters + contextual action + ... overflow menu */}
         <div className="flex items-center gap-2.5 sm:gap-3 ml-auto shrink-0">
           <div className="flex items-center gap-3">
             <div className="text-right min-w-[96px]">
               <p
-                className="text-[11px] font-medium m-0 leading-none mb-1"
+                className="text-xs font-medium m-0 leading-none mb-1"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Amount
               </p>
-              <div className="relative py-0.5 px-1.5 rounded-sm">
+              <p
+                className="display text-base sm:text-lg font-bold tabular-nums m-0 leading-tight"
+                style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+              >
+                {total}
+              </p>
+              <div
+                className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
+                style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                aria-hidden="true"
+              >
                 {amountBarPct > 0 ? (
-                  <span
-                    aria-hidden="true"
+                  <div
                     data-magnitude-bar="invoice-amount"
-                    className="pointer-events-none absolute inset-y-0 left-0 rounded-sm"
+                    className="h-full rounded-full ml-auto"
                     style={{
                       width: `${amountBarPct}%`,
-                      background: "rgba(var(--spark-ink-rgb), 0.06)",
+                      background: "rgba(var(--spark-ink-rgb), 0.42)",
                     }}
                   />
                 ) : null}
-                <p
-                  className="relative z-[1] display text-base sm:text-lg font-bold tabular-nums m-0 leading-tight"
-                  style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
-                >
-                  {total}
-                </p>
               </div>
             </div>
             <div className="hidden sm:block text-right min-w-[96px]">
               <p
-                className="text-[11px] font-medium m-0 leading-none mb-1"
+                className="text-xs font-medium m-0 leading-none mb-1"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Balance
               </p>
-              <div className="relative py-0.5 px-1.5 rounded-sm">
+              <p
+                className="mono text-xs sm:text-sm font-semibold tabular-nums m-0 leading-tight"
+                style={{
+                  color: overdue
+                    ? "var(--spark-flag-ink, #be123c)"
+                    : balanceValue > 0
+                      ? "var(--spark-text)"
+                      : "var(--spark-text-meta)",
+                }}
+              >
+                {balance}
+              </p>
+              <div
+                className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
+                style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                aria-hidden="true"
+              >
                 {balanceBarPct > 0 ? (
-                  <span
-                    aria-hidden="true"
+                  <div
                     data-magnitude-bar="invoice-balance"
-                    className="pointer-events-none absolute inset-y-0 left-0 rounded-sm"
+                    className="h-full rounded-full ml-auto"
                     style={{
                       width: `${balanceBarPct}%`,
                       background: overdue
-                        ? "rgba(225, 29, 72, 0.14)"
-                        : "rgba(31, 127, 192, 0.12)",
+                        ? "var(--spark-flag-ink, #be123c)"
+                        : "var(--spark-sky, #0369a1)",
                     }}
                   />
                 ) : null}
-                <p
-                  className="relative z-[1] mono text-xs sm:text-sm font-semibold tabular-nums m-0 leading-tight"
-                  style={{
-                    color: overdue
-                      ? "var(--spark-flag-ink, #be123c)"
-                      : balanceValue > 0
-                        ? "var(--spark-text)"
-                        : "var(--spark-text-meta)",
-                  }}
-                >
-                  {balance}
-                </p>
               </div>
             </div>
           </div>
@@ -997,14 +1003,10 @@ const InvoiceRow: React.FC<{
               href={invoiceShareUrl(invoice.shareToken)}
               target="_blank"
               rel="noreferrer"
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85 whitespace-nowrap"
-              style={{
-                background: "var(--spark-ok-bg)",
-                color: "var(--spark-ok-ink)",
-                border: "1px solid var(--spark-ok-border)",
-              }}
+              className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold inline-flex items-center gap-1 rounded-lg no-underline whitespace-nowrap"
             >
-              VIEW INVOICE ↗
+              <span>View invoice</span>
+              <ArrowUpRight size={13} strokeWidth={1.9} aria-hidden="true" />
             </a>
           ) : status === "draft" ? (
             <button

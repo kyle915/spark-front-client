@@ -481,7 +481,7 @@ export const EfficiencyTable: React.FC<{
                                 autoGenerate: true,
                               })
                             }
-                            className="spark-btn-ghost !py-0.5 !px-2 !text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
+                            className="spark-btn-ghost !py-0.5 !px-2 !text-xs whitespace-nowrap shrink-0 cursor-pointer"
                             title={`Build Buyer Pitch Pack for ${extractRetailerBannerName(displayLabel)}`}
                           >
                             Build Buyer Pack
@@ -498,7 +498,7 @@ export const EfficiencyTable: React.FC<{
                       {isLowSample ? (
                         <span
                           data-testid="efficiency-low-sample-badge"
-                          className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                          className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                           style={{
                             background: "var(--spark-surface-2)",
                             color: "var(--spark-text-meta)",

@@ -5,7 +5,7 @@ import type {
   Path,
   RegisterOptions,
 } from "react-hook-form";
-import { ChevronDownIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { ChevronDown, X } from "lucide-react";
 import "cally";
 import { extractDatePart } from "@/utils";
 
@@ -150,14 +150,16 @@ export default function FormDatePicker<T extends FieldValues>({
                   className="rounded-md p-1 transition-colors spark-row-hover"
                   style={{ color: "var(--spark-text-meta, rgba(255,255,255,0.5))" }}
                 >
-                  <XMarkIcon className="w-4 h-4" />
+                  <X className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                 </button>
               )}
               <div className="pointer-events-none pr-1">
-                <ChevronDownIcon
+                <ChevronDown
                   className={`w-5 h-5 transition-transform ${
                     disabled ? "opacity-50" : "opacity-70"
                   }`}
+                  strokeWidth={1.85}
+                  aria-hidden="true"
                 />
               </div>
             </div>

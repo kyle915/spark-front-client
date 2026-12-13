@@ -4,14 +4,19 @@
  * Without this the crumb was the last URL segment ("list", "missing",
  * "live board") and every tab was titled "Spark by Ignite".
  */
-type RouteTitle = { parent: string; title: string; clientTitle?: string };
+type RouteTitle = {
+  parent: string;
+  title: string;
+  clientParent?: string;
+  clientTitle?: string;
+};
 
 const ROUTE_TITLES: Record<string, RouteTitle> = {
   "/": { parent: "Spark", title: "Dashboard" },
   "/insights": { parent: "Spark", title: "Dashboard" },
   "/client-dashboard": { parent: "Spark", title: "Dashboard" },
   "/today": { parent: "Today", title: "Today" },
-  "/upcoming": { parent: "Today", title: "Upcoming" },
+  "/upcoming": { parent: "Schedule", title: "Upcoming", clientTitle: "Schedule" },
   "/ai-connector": { parent: "Workspace", title: "AI connector" },
   "/help/ai-connector": { parent: "Workspace", title: "AI connector" },
   "/live-board": { parent: "Today", title: "On the Clock" },
@@ -93,7 +98,12 @@ const ROUTE_TITLES: Record<string, RouteTitle> = {
   "/customize-theme": { parent: "System", title: "Brand Theme" },
   "/legal-acceptances": { parent: "System", title: "Legal Acceptances" },
   "/inventory": { parent: "Operations", title: "Inventory & Kits" },
-  "/billing": { parent: "System", title: "Billing" },
+  "/billing": {
+    parent: "System",
+    title: "Billing",
+    clientParent: "Brand & Account",
+    clientTitle: "Billing & Invoices",
+  },
   "/help": { parent: "System", title: "Help" },
   "/help-knowledge": { parent: "Chat", title: "Help Knowledge & Gaps" },
   "/setup-guide": { parent: "Workspace", title: "Setup Guide" },
@@ -113,7 +123,7 @@ export function routeTitleFor(
   const hit = ROUTE_TITLES[clean];
   if (!hit) return null;
   return {
-    parent: hit.parent,
+    parent: opts.isClient && hit.clientParent ? hit.clientParent : hit.parent,
     title: opts.isClient && hit.clientTitle ? hit.clientTitle : hit.title,
   };
 }

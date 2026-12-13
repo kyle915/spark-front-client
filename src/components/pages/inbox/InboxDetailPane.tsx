@@ -779,7 +779,10 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <input
-              autoFocus
+              autoFocus={
+                typeof window !== "undefined" &&
+                Boolean(window.matchMedia?.("(pointer: fine)")?.matches)
+              }
               type="text"
               value={declineReason}
               onChange={(e) => onDeclineReasonChange?.(e.target.value)}
@@ -1119,11 +1122,11 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                             />
                           ) : (
                             <span
-                              className="spark-avatar shrink-0"
+                              className="spark-avatar text-xs shrink-0"
                               style={{
-                                width: 24,
-                                height: 24,
-                                fontSize: "0.65rem",
+                                width: 26,
+                                height: 26,
+                                fontSize: "0.75rem",
                                 borderRadius: 6,
                               }}
                             >
@@ -1139,7 +1142,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                             </span>
                             {!isClient && ba.rating != null && ba.rating > 0 ? (
                               <span
-                                className="block text-[11px] tab-num"
+                                className="block text-xs tab-num"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
                                 {ba.rating.toFixed(1)} rating
@@ -1148,7 +1151,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                           </span>
                         </span>
                         <span
-                          className="text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0"
+                          className="text-xs font-semibold px-2 py-0.5 rounded-full shrink-0"
                           style={badgeStyle}
                         >
                           {stateLabel}
@@ -1176,7 +1179,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                   </span>
                   {openShifts > 0 ? (
                     <span
-                      className="text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                      className="text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
                       style={{
                         background: "var(--spark-warn-badge-bg)",
                         color: "var(--spark-warn-badge-ink)",
@@ -1187,7 +1190,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                   ) : null}
                   {enrichment?.baCount && enrichment.baCount > 1 ? (
                     <span
-                      className="text-[11px] tab-num"
+                      className="text-xs tab-num"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       ({enrichment.baCount} requested)
@@ -1231,7 +1234,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
             </h3>
             {loadingDetail ? (
               <span
-                className="text-[11px]"
+                className="text-xs"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Refreshing details…
@@ -1262,7 +1265,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                     ) : null}
                   </span>
                   <span
-                    className="text-[11px] tab-num shrink-0"
+                    className="text-xs tab-num shrink-0"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {formatRelativeAgo(entry.createdAt)}
@@ -1284,7 +1287,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                   : `Request submitted by ${item.requester}`}
               </span>
               <span
-                className="text-[11px] tab-num shrink-0"
+                className="text-xs tab-num shrink-0"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {formatRelativeAgo(item.whenIso) || "—"}
@@ -1296,7 +1299,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
 
       {/* Quiet keyboard triage footer */}
       <div
-        className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] mono shrink-0"
+        className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs mono shrink-0"
         style={{
           borderTop: "1px solid var(--spark-border)",
           background: "var(--spark-surface-2)",

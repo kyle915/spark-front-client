@@ -40,10 +40,16 @@ export const TerritoryControl: React.FC = () => {
     setOpen(false);
   };
 
+  const isActiveTerritory = hasSaved && territory.mode === "territory";
+
   return (
     <div
       ref={containerRef}
-      className="relative hidden sm:inline-flex items-center gap-1.5 shrink-0"
+      className={
+        isActiveTerritory
+          ? "relative inline-flex items-center gap-1.5 shrink-0"
+          : "relative hidden sm:inline-flex items-center gap-1.5 shrink-0"
+      }
     >
       {!hasSaved ? (
         <button
@@ -65,7 +71,34 @@ export const TerritoryControl: React.FC = () => {
           <span>Pin territory</span>
         </button>
       ) : (
-        <div className="inline-flex items-center gap-1">
+        <>
+          {isActiveTerritory ? (
+            <button
+              type="button"
+              data-testid="territory-mobile-active-badge"
+              aria-expanded={open}
+              aria-haspopup="dialog"
+              aria-label={`Active territory filter: ${summaryLabel || "My Territory"}`}
+              title={`My Territory · ${summaryLabel}`}
+              onMouseEnter={warmPicker}
+              onFocus={warmPicker}
+              onClick={() => setOpen((v) => !v)}
+              className="spark-focus-ring sm:hidden inline-flex items-center gap-1.5 h-8 px-2 rounded-[8px] text-xs font-semibold max-w-[132px] transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+                color: "var(--spark-text)",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ background: "var(--spark-lime)" }}
+              />
+              <span className="truncate">{summaryLabel || "Territory"}</span>
+            </button>
+          ) : null}
+          <div className="hidden sm:inline-flex items-center gap-1">
           <div
             role="group"
             aria-label="Territory view scope"
@@ -154,6 +187,7 @@ export const TerritoryControl: React.FC = () => {
             <SlidersHorizontal size={13} strokeWidth={1.85} aria-hidden="true" />
           </button>
         </div>
+        </>
       )}
 
       {open ? (

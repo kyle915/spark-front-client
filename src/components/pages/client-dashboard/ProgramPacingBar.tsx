@@ -518,25 +518,27 @@ export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
         aria-valuemin={0}
         aria-valuemax={metrics.target}
         aria-valuenow={Math.min(metrics.target, metrics.committed)}
-        className="h-2.5 w-full rounded-full overflow-hidden flex"
+        className="relative h-2.5 w-full rounded-full overflow-hidden"
         style={{ background: "rgba(var(--spark-ink-rgb), 0.09)" }}
       >
-        {metrics.completedBarPct > 0 ? (
+        {metrics.scheduledBarPct > 0 ? (
           <div
+            className="absolute inset-0 origin-left"
             style={{
-              width: `${metrics.completedBarPct}%`,
-              background: "var(--spark-lime)",
-              transition: "width 280ms cubic-bezier(0.16, 1, 0.3, 1)",
+              transform: `scaleX(${Math.max(0, Math.min(1, (metrics.completedBarPct + metrics.scheduledBarPct) / 100))})`,
+              backgroundImage:
+                "repeating-linear-gradient(135deg, rgba(var(--spark-ink-rgb), 0.44) 0 5px, rgba(var(--spark-ink-rgb), 0.16) 5px 10px)",
+              transition: "transform 280ms cubic-bezier(0.16, 1, 0.3, 1)",
             }}
           />
         ) : null}
-        {metrics.scheduledBarPct > 0 ? (
+        {metrics.completedBarPct > 0 ? (
           <div
+            className="absolute inset-0 origin-left"
             style={{
-              width: `${metrics.scheduledBarPct}%`,
-              backgroundImage:
-                "repeating-linear-gradient(135deg, rgba(var(--spark-ink-rgb), 0.44) 0 5px, rgba(var(--spark-ink-rgb), 0.16) 5px 10px)",
-              transition: "width 280ms cubic-bezier(0.16, 1, 0.3, 1)",
+              transform: `scaleX(${Math.max(0, Math.min(1, metrics.completedBarPct / 100))})`,
+              background: "var(--spark-lime)",
+              transition: "transform 280ms cubic-bezier(0.16, 1, 0.3, 1)",
             }}
           />
         ) : null}

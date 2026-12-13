@@ -1,7 +1,7 @@
 import SparkOverlay from "@/shared/SparkOverlay";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ArrowPathIcon, PencilIcon } from "@heroicons/react/24/solid";
+import { Pencil, RefreshCw } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useMutation } from "react-relay/hooks";
 
@@ -359,8 +359,10 @@ const GoalsList = () => {
                 onClick={() => void fetchGoals()}
                 disabled={loading}
               >
-                <ArrowPathIcon
+                <RefreshCw
                   className={loading ? "w-3.5 h-3.5 animate-spin" : "w-3.5 h-3.5"}
+                  strokeWidth={1.85}
+                  aria-hidden="true"
                 />
                 Reload
               </button>
@@ -404,7 +406,7 @@ const GoalsList = () => {
                 className="btn btn-xs btn-ghost"
                 onClick={() => openEditModal(row)}
               >
-                <PencilIcon className="w-4 h-4" />
+                <Pencil className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
               </button>
             ),
           }}

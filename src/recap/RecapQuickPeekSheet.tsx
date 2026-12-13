@@ -62,6 +62,7 @@ import { prefetchQuickPeekPhotos, useQuickPeekPhotos } from "./useQuickPeekPhoto
 import { useRecapGeofenceMismatch } from "./useRecapGeofenceMismatch";
 import GeofenceBadge from "@/components/staffing/GeofenceBadge";
 import { formatEventDateLong } from "@/utils/eventLabel";
+import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import RecapPhotoImg from "./RecapPhotoImg";
 import {
   answerWord,
@@ -266,7 +267,7 @@ export function RecapQuickPeekSheet({
 
   useEffect(() => {
     if (!open || !recap?.uuid || !tenantId) return;
-    const code = `R-${recap.uuid.slice(-4).toUpperCase()}`;
+    const code = formatShortEntityCode("R", recap.uuid);
     rememberWorkspaceJumpRecent(String(tenantId), {
       id: `${recap.kind === "custom" ? "crecap" : "recap"}-${recap.uuid}`,
       label: recap.name || `Recap ${code}`,
@@ -721,7 +722,7 @@ export function RecapQuickPeekSheet({
     { ...recap, requestType: null },
     "—",
   );
-  const shortCode = `R-${recap.uuid.slice(-4).toUpperCase()}`;
+  const shortCode = formatShortEntityCode("R", recap.uuid);
   const hasRetailer = Boolean(recap.retailerName && recap.retailerName !== "—");
   const secondaryMetrics = [
     recap.cansSold != null ? `${recap.cansSold.toLocaleString()} cans` : null,

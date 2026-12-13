@@ -558,7 +558,7 @@ describe("TenantKpiCharts, CommentInsights, OnShelfSummary & SparkInsights QoL u
     expect(html).toContain("12%");
     expect(html).toContain('role="progressbar"');
     expect(html).toContain('aria-valuenow="64"');
-    expect(html).toContain("width:64%");
+    expect(html).toContain("scaleX(0.64)");
   });
 });
 

@@ -57,7 +57,7 @@ function withPath(origin: string, path: string): string {
 }
 
 export function checkinUrl(code: string): string {
-  return withPath(clientOrigin(), `/checkin/${code}`);
+  return withPath(clientOrigin(), `/checkin/${encodeURIComponent(code.trim())}`);
 }
 
 export function providerSubmitUrl(code: string): string {
@@ -69,7 +69,7 @@ export function jobBoardUrl(token: string): string {
 }
 
 export function sparkFormUrl(slug: string): string {
-  return withPath(clientOrigin(), `/spark-form/${slug}`);
+  return withPath(clientOrigin(), `/spark-form/${encodeURIComponent(slug.trim())}`);
 }
 
 export type PublicFormLink = {

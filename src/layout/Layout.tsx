@@ -147,7 +147,7 @@ function LayoutChromeInner({ children }: LayoutProps) {
   }, [location.pathname]);
 
   return (
-    <div className="spark-app-shell flex min-h-[100dvh] md:h-[100dvh] md:overflow-hidden text-base-content spark-mesh">
+    <div className="spark-app-shell spark-scale flex min-h-[100dvh] md:h-[100dvh] md:overflow-hidden text-base-content spark-mesh">
       <UpdateBanner />
       <CommandPaletteHost />
       <StoreSheetHost />
@@ -157,7 +157,7 @@ function LayoutChromeInner({ children }: LayoutProps) {
         <button
           type="button"
           aria-label="Close navigation"
-          className="fixed inset-0 z-40 bg-black/50 md:hidden"
+          className="spark-overlay-scrim !z-40 !p-0 md:!hidden"
           onClick={() => setOpen(false)}
         />
       ) : null}

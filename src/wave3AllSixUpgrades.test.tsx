@@ -107,7 +107,8 @@ describe("Wave 3 All-Six Spark Upgrades", () => {
     expect(storeSheet).toContain('data-testid="store-sheet-book-repeat-btn"');
     expect(storeSheet).toContain("storeDossierPublicUrl");
     expect(storeSheet).toContain("buildRepeatDemoHref");
-    expect(storeSheet).toContain("Open full page ↗");
+    expect(storeSheet).toContain("Open full page");
+    expect(storeSheet).toContain("ArrowUpRight");
     expect(storeSheet).not.toContain("Sparkles");
   });
 

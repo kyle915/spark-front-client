@@ -8,6 +8,12 @@
 
 const TASING = /\btasing\b/gi;
 
+const FEEDBACK_SLUG_LABELS: Record<string, string> = {
+  liked: "What shoppers loved",
+  asked: "Shopper questions",
+  passed: "Objections noted",
+};
+
 function isShouting(raw: string): boolean {
   const letters = raw.replace(/[^A-Za-z]/g, "");
   if (letters.length < 8) return false;
@@ -24,7 +30,10 @@ function sentenceCase(raw: string): string {
 
 export function formatRecapFieldLabel(raw: string | null | undefined): string {
   if (!raw) return "";
-  const fixed = raw.trim().replace(TASING, "tasting");
+  const trimmed = raw.trim();
+  const mapped = FEEDBACK_SLUG_LABELS[trimmed.toLowerCase()];
+  if (mapped) return mapped;
+  const fixed = trimmed.replace(TASING, "tasting");
   return isShouting(fixed) ? sentenceCase(fixed) : fixed;
 }
 
@@ -56,7 +65,7 @@ export function formatRecapProductName(raw: string | null | undefined): string {
 
 export function recapLabelsMatch(a: string, b: string): boolean {
   return (
-    formatRecapFieldLabel(a).toLowerCase() ===
-    formatRecapFieldLabel(b).toLowerCase()
+    formatRecapFieldLabel(a).replace(/\s+/g, " ").toLowerCase() ===
+    formatRecapFieldLabel(b).replace(/\s+/g, " ").toLowerCase()
   );
 }

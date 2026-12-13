@@ -682,7 +682,7 @@ export function PitchSlideFilmstrip({
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2 min-w-0">
           <span
-            className="mono text-[11px] font-semibold tab-num shrink-0"
+            className="mono text-xs font-semibold tab-num shrink-0"
             style={{ color: primaryText }}
           >
             {clamped + 1} / {slides.length}
@@ -698,7 +698,7 @@ export function PitchSlideFilmstrip({
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
           <span
-            className="hidden sm:inline mono text-[10px]"
+            className="hidden sm:inline mono text-xs"
             style={{ color: secondaryText }}
           >
             Use ← → keys
@@ -707,7 +707,7 @@ export function PitchSlideFilmstrip({
             <button
               type="button"
               onClick={onTogglePresent}
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
               style={{
                 background: presenting
                   ? isDarkStage
@@ -798,13 +798,13 @@ export function PitchSlideFilmstrip({
                   />
                   <div className="flex items-baseline justify-between gap-1.5">
                     <span
-                      className="text-[11px] font-semibold truncate"
+                      className="text-xs font-semibold truncate"
                       style={{ color: active ? ink : muted }}
                     >
                       {s.label}
                     </span>
                     <span
-                      className="mono text-[10px] tab-num shrink-0"
+                      className="mono text-xs tab-num shrink-0"
                       style={{ color: active ? ink : muted }}
                     >
                       {String(idx + 1).padStart(2, "0")}
@@ -1264,7 +1264,7 @@ const PublicPitch: React.FC = () => {
                 className="mx-auto mb-2"
               />
               <p
-                className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-center"
+                className="mono text-xs font-semibold uppercase tracking-[0.18em] text-center"
                 style={{ color: muted }}
               >
                 {brandDisplayName || "Brand"} · Private Client Dossier
@@ -1845,7 +1845,7 @@ const PublicPitch: React.FC = () => {
                   <div className="lg:col-span-7 space-y-4">
                     <div className="space-y-2.5">
                       <p
-                        className="mono text-[11px] font-semibold uppercase tracking-widest"
+                        className="mono text-xs font-semibold uppercase tracking-widest"
                         style={{ color: muted }}
                       >
                         {brandDisplayName || "Brand"} · Retail Buyer QBR
@@ -1915,7 +1915,7 @@ const PublicPitch: React.FC = () => {
                   <div className="lg:col-span-7 space-y-4">
                     <div className="space-y-2.5">
                       <p
-                        className="mono text-[11px] font-semibold uppercase tracking-widest"
+                        className="mono text-xs font-semibold uppercase tracking-widest"
                         style={{ color: muted }}
                       >
                         {brandDisplayName || "Brand"} · Retail Buyer QBR
@@ -1978,7 +1978,7 @@ const PublicPitch: React.FC = () => {
                           style={{ background: accentHex }}
                         />
                         <span
-                          className="mono text-[10px] font-semibold uppercase tracking-[0.18em]"
+                          className="mono text-xs font-semibold uppercase tracking-[0.18em]"
                           style={{ color: muted }}
                         >
                           Field Proof Dossier
@@ -1993,7 +1993,7 @@ const PublicPitch: React.FC = () => {
                           {brandDisplayName || data.title || "Brand Dossier"}
                         </p>
                         <p
-                          className="mono text-[10px] uppercase tracking-[0.16em]"
+                          className="mono text-xs uppercase tracking-[0.16em]"
                           style={{ color: muted }}
                         >
                           {[data.retailerFilter || "Retail Buyer QBR", data.marketFilter]
@@ -2003,7 +2003,7 @@ const PublicPitch: React.FC = () => {
                       </div>
 
                       <div
-                        className="pt-3 flex items-center justify-between gap-2 text-[11px] mono tab-num"
+                        className="pt-3 flex items-center justify-between gap-2 text-xs mono tab-num"
                         style={{
                           borderTop: `1px solid ${border}`,
                           color: muted,
@@ -2052,7 +2052,7 @@ const PublicPitch: React.FC = () => {
                     }}
                   >
                     <p
-                      className="mono text-[10px] font-semibold uppercase tracking-wider"
+                      className="mono text-xs font-semibold uppercase tracking-wider"
                       style={{ color: muted }}
                     >
                       {stat.label}
@@ -2072,7 +2072,7 @@ const PublicPitch: React.FC = () => {
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <p
-                    className="mono text-[10px] font-semibold uppercase tracking-widest"
+                    className="mono text-xs font-semibold uppercase tracking-widest"
                     style={{ color: muted }}
                   >
                     {brandDisplayName || "Brand"} · {slide.label}
@@ -2332,7 +2332,7 @@ const PublicPitch: React.FC = () => {
                   </div>
                   <div className="lg:col-span-5 space-y-3">
                     <p
-                      className="mono text-[10px] font-semibold uppercase tracking-wider"
+                      className="mono text-xs font-semibold uppercase tracking-wider"
                       style={{ color: muted }}
                     >
                       Active states & markets
@@ -2454,7 +2454,7 @@ const PublicPitch: React.FC = () => {
                           }}
                         >
                           <p
-                            className="mono text-[10px] font-semibold uppercase tracking-wider"
+                            className="mono text-xs font-semibold uppercase tracking-wider"
                             style={{ color: muted }}
                           >
                             {m.label}
@@ -2498,7 +2498,7 @@ const PublicPitch: React.FC = () => {
                               >
                                 {isDemoOrPost && w.liftPct != null ? (
                                   <span
-                                    className="text-[11px] font-semibold px-1.5 py-0.5 rounded tab-num"
+                                    className="text-xs font-semibold px-1.5 py-0.5 rounded tab-num"
                                     style={{
                                       background:
                                         w.liftPct >= 0 ? okBg : "#f3f4ef",
@@ -2508,7 +2508,7 @@ const PublicPitch: React.FC = () => {
                                     {fmtPitchPct(w.liftPct, true)}
                                   </span>
                                 ) : (
-                                  <span className="text-[11px]" style={{ color: muted }}>
+                                  <span className="text-xs" style={{ color: muted }}>
                                     Base
                                   </span>
                                 )}
@@ -2528,7 +2528,7 @@ const PublicPitch: React.FC = () => {
                                   }}
                                 />
                                 <span
-                                  className="text-[11px] font-medium text-center leading-tight"
+                                  className="text-xs font-medium text-center leading-tight"
                                   style={{ color: ink }}
                                 >
                                   {w.label}
@@ -2655,7 +2655,7 @@ const PublicPitch: React.FC = () => {
                       >
                         <div className="flex items-baseline justify-between gap-2">
                           <p
-                            className="mono text-[10px] font-semibold uppercase tracking-wider"
+                            className="mono text-xs font-semibold uppercase tracking-wider"
                             style={{ color: muted }}
                           >
                             {meter.label}
@@ -2719,7 +2719,7 @@ const PublicPitch: React.FC = () => {
                         }}
                       >
                         <p
-                          className="mono text-[10px] font-semibold uppercase tracking-wider"
+                          className="mono text-xs font-semibold uppercase tracking-wider"
                           style={{ color: muted }}
                         >
                           {cell.label}
@@ -2747,7 +2747,7 @@ const PublicPitch: React.FC = () => {
                       }}
                     >
                       <p
-                        className="mono text-[10px] font-semibold uppercase tracking-wider"
+                        className="mono text-xs font-semibold uppercase tracking-wider"
                         style={{ color: okInk }}
                       >
                         Cooler / Endcap vs. Main Aisle
@@ -2777,7 +2777,7 @@ const PublicPitch: React.FC = () => {
                       }}
                     >
                       <p
-                        className="mono text-[10px] font-semibold uppercase tracking-wider"
+                        className="mono text-xs font-semibold uppercase tracking-wider"
                         style={{ color: muted }}
                       >
                         Promo-Tag Velocity Lift
@@ -2807,7 +2807,7 @@ const PublicPitch: React.FC = () => {
                       }}
                     >
                       <p
-                        className="mono text-[10px] font-semibold uppercase tracking-wider"
+                        className="mono text-xs font-semibold uppercase tracking-wider"
                         style={{ color: muted }}
                       >
                         Optimal Price &amp; Shelf Facings
@@ -2853,7 +2853,7 @@ const PublicPitch: React.FC = () => {
                           <table className="w-full text-xs sm:text-sm border-collapse">
                             <thead>
                               <tr
-                                className="text-left text-[11px] uppercase tracking-wider"
+                                className="text-left text-xs uppercase tracking-wider"
                                 style={{
                                   background: "#f8f8f4",
                                   color: muted,
@@ -3007,7 +3007,7 @@ const PublicPitch: React.FC = () => {
                                     key={`${cand.storeName}-${cIdx}`}
                                     type="button"
                                     onClick={() => setMerchPairIdx(cIdx)}
-                                    className="px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer"
+                                    className="px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer"
                                     style={
                                       cIdx === safeIdx
                                         ? {
@@ -3050,7 +3050,7 @@ const PublicPitch: React.FC = () => {
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                      className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"
                       style={{
                         background: "#f4f5ef",
                         color: ink,
@@ -3059,7 +3059,7 @@ const PublicPitch: React.FC = () => {
                     >
                       {data.brand.shelfConceptFormat || "16:9 Retailer Lookbook Plate"}
                     </span>
-                    <span className="mono text-[11px]" style={{ color: muted }}>
+                    <span className="mono text-xs" style={{ color: muted }}>
                       Proposed retail placement
                     </span>
                   </div>
@@ -3116,7 +3116,7 @@ const PublicPitch: React.FC = () => {
                           {String(row.storeLabel || "Store")}
                         </p>
                         <span
-                          className="text-[11px] font-medium px-2 py-0.5 rounded-md shrink-0 tab-num"
+                          className="text-xs font-medium px-2 py-0.5 rounded-md shrink-0 tab-num"
                           style={{
                             background: "#ffffff",
                             color: muted,
@@ -3435,7 +3435,7 @@ const PublicPitch: React.FC = () => {
                           }}
                         >
                           <p
-                            className="mono text-[10px] font-semibold uppercase tracking-wider"
+                            className="mono text-xs font-semibold uppercase tracking-wider"
                             style={{
                               color: q.section === "liked" ? okInk : muted,
                             }}
@@ -3598,14 +3598,14 @@ const PublicPitch: React.FC = () => {
                                 </p>
                                 {p.caption ? (
                                   <p
-                                    className="text-[11px] leading-snug"
+                                    className="text-xs leading-snug"
                                     style={{ color: ink }}
                                   >
                                     {p.caption}
                                   </p>
                                 ) : null}
                                 <p
-                                  className="text-[11px] tab-num"
+                                  className="text-xs tab-num"
                                   style={{ color: muted }}
                                 >
                                   {[p.market, p.eventDate]
@@ -3865,13 +3865,13 @@ const PublicPitch: React.FC = () => {
                   aria-hidden="true"
                 />
                 <span
-                  className="mono text-[11px] font-semibold uppercase tracking-wider"
+                  className="mono text-xs font-semibold uppercase tracking-wider"
                   style={{ color: muted }}
                 >
                   Instant Buyer Q&amp;A
                 </span>
               </div>
-              <span className="text-[11px]" style={{ color: muted }}>
+              <span className="text-xs" style={{ color: muted }}>
                 Computed directly from verified deck numbers
               </span>
             </div>
@@ -3920,7 +3920,7 @@ const PublicPitch: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p
-                      className="mono text-[11px] font-semibold uppercase tracking-wider m-0"
+                      className="mono text-xs font-semibold uppercase tracking-wider m-0"
                       style={{ color: okInk }}
                     >
                       {activeBuyerQa.question} · {activeBuyerQa.headline}
@@ -4105,11 +4105,11 @@ const PublicPitch: React.FC = () => {
                                 <span className="text-xs font-bold" style={{ color: ink }}>
                                   {st.state}
                                 </span>
-                                <span className="text-[11px] tab-num" style={{ color: muted }}>
+                                <span className="text-xs tab-num" style={{ color: muted }}>
                                   {fmtPitchNum(st.stores)} {st.stores === 1 ? "door" : "doors"}
                                 </span>
                               </div>
-                              <p className="text-[11px] tab-num m-0 mt-0.5" style={{ color: muted }}>
+                              <p className="text-xs tab-num m-0 mt-0.5" style={{ color: muted }}>
                                 {fmtPitchNum(st.visits)} demos · {fmtPitchNum(st.registerUnits ?? st.repUnits)} u
                               </p>
                             </div>
@@ -4123,7 +4123,7 @@ const PublicPitch: React.FC = () => {
                         <table className="w-full text-xs border-collapse">
                           <thead>
                             <tr
-                              className="text-left text-[11px] uppercase tracking-wider"
+                              className="text-left text-xs uppercase tracking-wider"
                               style={{
                                 background: "#f8f8f4",
                                 color: muted,
@@ -4315,7 +4315,7 @@ const PublicPitch: React.FC = () => {
                               }}
                             >
                               <p
-                                className="mono text-[10px] font-semibold uppercase tracking-wider m-0"
+                                className="mono text-xs font-semibold uppercase tracking-wider m-0"
                                 style={{ color: cell.accent ? okInk : muted }}
                               >
                                 {cell.label}
@@ -4329,7 +4329,7 @@ const PublicPitch: React.FC = () => {
                             </div>
                           ))}
                         </div>
-                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px] tab-num">
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-xs tab-num">
                           {data.posHalo.weeks.slice(0, 6).map((w) => (
                             <div
                               key={w.offset}
@@ -4426,7 +4426,7 @@ const PublicPitch: React.FC = () => {
                             className="rounded-lg px-2.5 py-2"
                             style={{ background: "#ffffff", border: `1px solid ${border}` }}
                           >
-                            <div className="text-[10px] uppercase" style={{ color: muted }}>Facings</div>
+                            <div className="text-xs uppercase" style={{ color: muted }}>Facings</div>
                             <div className="font-bold mt-0.5" style={{ color: ink }}>
                               {data.shelfCompliance.avgFacings != null
                                 ? String(data.shelfCompliance.avgFacings)
@@ -4437,7 +4437,7 @@ const PublicPitch: React.FC = () => {
                             className="rounded-lg px-2.5 py-2"
                             style={{ background: "#ffffff", border: `1px solid ${border}` }}
                           >
-                            <div className="text-[10px] uppercase" style={{ color: muted }}>Median price</div>
+                            <div className="text-xs uppercase" style={{ color: muted }}>Median price</div>
                             <div className="font-bold mt-0.5" style={{ color: ink }}>
                               {data.shelfCompliance.medianPrice
                                 ? `$${data.shelfCompliance.medianPrice}`
@@ -4448,7 +4448,7 @@ const PublicPitch: React.FC = () => {
                             className="rounded-lg px-2.5 py-2"
                             style={{ background: "#ffffff", border: `1px solid ${border}` }}
                           >
-                            <div className="text-[10px] uppercase" style={{ color: muted }}>OOS gaps</div>
+                            <div className="text-xs uppercase" style={{ color: muted }}>OOS gaps</div>
                             <div className="font-bold mt-0.5" style={{ color: ink }}>
                               {fmtPitchNum(data.shelfCompliance.oosGapsFlagged)}
                             </div>
@@ -4485,7 +4485,7 @@ const PublicPitch: React.FC = () => {
                     <table className="w-full text-sm border-collapse">
                       <thead>
                         <tr
-                          className="text-left text-[11px] uppercase tracking-wider"
+                          className="text-left text-xs uppercase tracking-wider"
                           style={{
                             background: "#f8f8f4",
                             color: muted,
@@ -4670,7 +4670,7 @@ const PublicPitch: React.FC = () => {
                         className="rounded-lg p-3.5"
                         style={{ background: okBg, border: `1px solid ${okBorder}` }}
                       >
-                        <p className="text-[11px] font-semibold uppercase tracking-wider m-0" style={{ color: okInk }}>
+                        <p className="text-xs font-semibold uppercase tracking-wider m-0" style={{ color: okInk }}>
                           Cooler / Endcap Multiplier
                         </p>
                         <p className="text-xl font-bold tab-num m-0 mt-1" style={{ color: okInk }}>
@@ -4683,7 +4683,7 @@ const PublicPitch: React.FC = () => {
                         className="rounded-lg p-3.5"
                         style={{ background: "#fafaf6", border: `1px solid ${border}` }}
                       >
-                        <p className="text-[11px] font-semibold uppercase tracking-wider m-0" style={{ color: muted }}>
+                        <p className="text-xs font-semibold uppercase tracking-wider m-0" style={{ color: muted }}>
                           Promo-Tag Lift
                         </p>
                         <p className="text-xl font-bold tab-num m-0 mt-1" style={{ color: ink }}>
@@ -4696,7 +4696,7 @@ const PublicPitch: React.FC = () => {
                         className="rounded-lg p-3.5"
                         style={{ background: "#fafaf6", border: `1px solid ${border}` }}
                       >
-                        <p className="text-[11px] font-semibold uppercase tracking-wider m-0" style={{ color: muted }}>
+                        <p className="text-xs font-semibold uppercase tracking-wider m-0" style={{ color: muted }}>
                           Top Converting Price Tier
                         </p>
                         <p className="text-xl font-bold tab-num m-0 mt-1" style={{ color: ink }}>
@@ -4713,7 +4713,7 @@ const PublicPitch: React.FC = () => {
                       <table className="w-full text-sm border-collapse">
                         <thead>
                           <tr
-                            className="text-left text-[11px] uppercase tracking-wider"
+                            className="text-left text-xs uppercase tracking-wider"
                             style={{
                               background: "#f8f8f4",
                               color: muted,
@@ -4859,7 +4859,7 @@ const PublicPitch: React.FC = () => {
                     <table className="w-full text-sm border-collapse">
                       <thead>
                         <tr
-                          className="text-left text-[11px] uppercase tracking-wider"
+                          className="text-left text-xs uppercase tracking-wider"
                           style={{
                             background: "#f8f8f4",
                             color: muted,
@@ -5085,7 +5085,7 @@ const PublicPitch: React.FC = () => {
                               type="button"
                               aria-pressed={doorViewMode === "cards"}
                               onClick={() => setDoorViewMode("cards")}
-                              className="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition"
+                              className="px-2 py-0.5 rounded text-xs font-semibold cursor-pointer transition"
                               style={{
                                 background:
                                   doorViewMode === "cards" ? "#ffffff" : "transparent",
@@ -5098,7 +5098,7 @@ const PublicPitch: React.FC = () => {
                               type="button"
                               aria-pressed={doorViewMode === "table"}
                               onClick={() => setDoorViewMode("table")}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold cursor-pointer transition"
                               style={{
                                 background:
                                   doorViewMode === "table" ? "#ffffff" : "transparent",
@@ -5123,7 +5123,7 @@ const PublicPitch: React.FC = () => {
                           <table className="w-full text-xs border-collapse">
                             <thead>
                               <tr
-                                className="text-left text-[11px] uppercase tracking-wider"
+                                className="text-left text-xs uppercase tracking-wider"
                                 style={{
                                   background: "#f8f8f4",
                                   color: muted,
@@ -5173,7 +5173,7 @@ const PublicPitch: React.FC = () => {
                                       {row.storeLabel || "Store"}
                                     </p>
                                     {row.market ? (
-                                      <p className="text-[11px] m-0" style={{ color: muted }}>
+                                      <p className="text-xs m-0" style={{ color: muted }}>
                                         {row.market}
                                       </p>
                                     ) : null}
@@ -5288,7 +5288,7 @@ const PublicPitch: React.FC = () => {
                                   units
                                 </p>
                                 {row.highlight ? (
-                                  <p className="text-[11px]" style={{ color: okInk }}>
+                                  <p className="text-xs" style={{ color: okInk }}>
                                     {row.highlight}
                                   </p>
                                 ) : null}
@@ -5449,7 +5449,7 @@ const PublicPitch: React.FC = () => {
                                 “{q.quote}”
                               </p>
                               <p
-                                className="text-[11px] mt-1 font-medium"
+                                className="text-xs mt-1 font-medium"
                                 style={{ color: muted }}
                               >
                                 {q.label || sectionLabel(q.section)}
@@ -5472,7 +5472,7 @@ const PublicPitch: React.FC = () => {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div>
                       <p
-                        className="mono text-[11px] uppercase tracking-wider font-semibold"
+                        className="mono text-xs uppercase tracking-wider font-semibold"
                         style={{ color: muted }}
                       >
                         Fixture &amp; Merchandising Concept
@@ -5712,7 +5712,7 @@ const PublicPitch: React.FC = () => {
                                 {p.store || p.retailer || "Verified retail door"}
                               </p>
                               <p
-                                className="text-[11px] tab-num truncate"
+                                className="text-xs tab-num truncate"
                                 style={{ color: muted }}
                               >
                                 {[p.market, p.eventDate]
@@ -5842,7 +5842,7 @@ const PublicPitch: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span
-                      className="hidden md:inline mono text-[10px] mr-1"
+                      className="hidden md:inline mono text-xs mr-1"
                       style={{ color: "rgba(244, 245, 239, 0.56)" }}
                     >
                       ← / → · Esc

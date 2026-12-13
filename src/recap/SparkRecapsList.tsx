@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer, useEscapeClose } from "@/hooks/useEscapeClose";
 import { formatRecapDisplayDate } from "@/utils/eventLabel";
+import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import {
   useLazyLoadQuery,
   useMutation,
@@ -463,7 +464,7 @@ const mapLegacyRecap = (n: LegacyRecapNode): Recap => {
     ambassadorId: n.ambassador?.id ? String(n.ambassador.id) : null,
     requestUuid: requestUuid ? String(requestUuid) : null,
     requestShortId: requestUuid
-      ? `R-${String(requestUuid).slice(-4).toUpperCase()}`
+      ? formatShortEntityCode("R", String(requestUuid))
       : null,
     requestType,
     recapType: recapTypeForRow(n.recapType, requestType),
@@ -929,7 +930,7 @@ export const RecapCard: React.FC<{
             color: "var(--spark-text-meta)",
           }}
         >
-          R-{recap.uuid.slice(-4).toUpperCase()}
+          {formatShortEntityCode("R", recap.uuid)}
         </span>
       </div>
       <div className="mt-1 flex items-center justify-between gap-1.5 flex-wrap">

@@ -1,26 +1,27 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router";
 import {
-  ArrowLeftIcon,
-  PencilSquareIcon,
-  MapPinIcon,
-  CalendarIcon,
-  ClockIcon,
-  BuildingOfficeIcon,
-  UsersIcon,
-  TagIcon,
-  CheckCircleIcon,
-  ClipboardDocumentIcon,
-} from "@heroicons/react/24/outline";
+  ArrowLeft,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  Clipboard,
+  Clock,
+  MapPin,
+  MapPinHouseIcon,
+  SquarePen,
+  Tag,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import type { EventUuidQuery$data } from "@/api/queries/__generated__/EventUuidQuery.graphql";
 import LocationMap from "@/shared/LocationMap";
 import { formatDate, formatLocalDateTime, formatTime } from "@/utils";
-import { MapPinHouseIcon } from "lucide-react";
 
 type InfoItemProps = {
   label: string;
   value: React.ReactNode;
-  Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  Icon: LucideIcon;
 };
 
 function InfoItem({ label, value, Icon }: InfoItemProps) {
@@ -28,7 +29,7 @@ function InfoItem({ label, value, Icon }: InfoItemProps) {
     <div className="space-y-1">
       <p className="text-xs uppercase opacity-60">{label}</p>
       <p className="font-medium flex items-center gap-2">
-        <Icon className="w-4 h-4 opacity-60" />
+        <Icon className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
         <span className="truncate">{value}</span>
       </p>
     </div>
@@ -98,7 +99,7 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
             to={backTo ?? "/events/list"}
             className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
           >
-            <ArrowLeftIcon className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
             Back to list
           </Link>
         </div>
@@ -129,7 +130,7 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
               to={`/event/edit/${uuid}`}
               className="btn btn-sm btn-ghost gap-2 border border-base-content/20"
             >
-              <PencilSquareIcon className="w-4 h-4" />
+              <SquarePen className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
               Edit
             </Link>
 
@@ -149,7 +150,7 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                   }
                 `}
               >
-                <CheckCircleIcon className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                 {status?.name ?? "Unknown"}
               </span>
 
@@ -172,26 +173,26 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
         {/* ================= QUICK INFO ================= */}
         <div className="flex flex-wrap items-center gap-6 rounded-2xl bg-base-300/50 border border-base-100/20 px-6 py-4 text-sm">
           <div className="flex items-center gap-2">
-            <CalendarIcon className="w-4 h-4 opacity-60" />
+            <Calendar className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
             <span className="font-medium">{formatDate(startTime ?? null)}</span>
           </div>
 
           <div className="flex items-center gap-2">
-            <ClockIcon className="w-4 h-4 opacity-60" />
+            <Clock className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
             <span className="font-medium">
               {formatTime(startTime ?? null)} – {formatTime(endTime ?? null)}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <BuildingOfficeIcon className="w-4 h-4 opacity-60" />
+            <Building2 className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
             <span className="font-medium">
               {request?.retailer?.name ?? "Unknown"}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <MapPinIcon className="w-4 h-4 opacity-60" />
+            <MapPin className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
             <span className="font-medium">{address ?? "—"}</span>
           </div>
         </div>
@@ -207,7 +208,7 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                 <div>
                   <p className="text-xs uppercase opacity-60">Account Name</p>
                   <p className="font-medium flex items-center gap-2">
-                    <BuildingOfficeIcon className="w-4 h-4 opacity-60" />
+                    <Building2 className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
                     {request?.retailer?.name ?? "Unknown"}
                   </p>
                 </div>
@@ -215,7 +216,7 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                 <div>
                   <p className="text-xs uppercase opacity-60">Distributor</p>
                   <p className="font-medium flex items-center gap-2">
-                    <UsersIcon className="w-4 h-4 opacity-60" />
+                    <Users className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
                     {request?.distributor?.name ?? "Unknown"}
                   </p>
                 </div>
@@ -223,7 +224,7 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                 <div>
                   <p className="text-xs uppercase opacity-60">Address</p>
                   <p className="font-medium flex items-center gap-2">
-                    <MapPinIcon className="w-4 h-4 opacity-60" />
+                    <MapPin className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
                     {address ?? "—"}
                   </p>
                 </div>
@@ -245,13 +246,13 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                 <InfoItem
                   label="Event Type"
                   value={eventType?.name ?? "Unknown"}
-                  Icon={TagIcon}
+                  Icon={Tag}
                 />
 
                 <InfoItem
                   label="Status"
                   value={status?.name ?? "Unknown"}
-                  Icon={CheckCircleIcon}
+                  Icon={CheckCircle2}
                 />
 
                 <InfoItem
@@ -263,13 +264,13 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                 <InfoItem
                   label="Associated Request"
                   value={request?.name ?? "—"}
-                  Icon={ClipboardDocumentIcon}
+                  Icon={Clipboard}
                 />
 
                 <InfoItem
                   label="Request Type"
                   value={request?.requestType?.name ?? "—"}
-                  Icon={TagIcon}
+                  Icon={Tag}
                 />
               </div>
             </div>
@@ -302,13 +303,13 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                 <InfoItem
                   label="Event Start Time"
                   value={formatEventLocalTime(event.startTime ?? null)}
-                  Icon={CalendarIcon}
+                  Icon={Calendar}
                 />
 
                 <InfoItem
                   label="Event End Time"
                   value={formatEventLocalTime(event.endTime ?? null)}
-                  Icon={CalendarIcon}
+                  Icon={Calendar}
                 />
               </div>
             </div>
@@ -335,7 +336,7 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                             className="w-full h-full object-cover rounded-lg"
                           />
                         ) : (
-                          <TagIcon className="w-6 h-6 opacity-40" />
+                          <Tag className="w-6 h-6 opacity-40" strokeWidth={1.85} aria-hidden="true" />
                         )}
                       </div>
 
@@ -373,12 +374,12 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                     <InfoItem
                       label="Is National"
                       value="Yes"
-                      Icon={MapPinIcon}
+                      Icon={MapPin}
                     />
                     <InfoItem
                       label="Retailer"
                       value={retailerDisplayName}
-                      Icon={BuildingOfficeIcon}
+                      Icon={Building2}
                     />
                   </>
                 ) : (
@@ -386,19 +387,19 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                     <InfoItem
                       label="Retailer"
                       value={retailerDisplayName}
-                      Icon={BuildingOfficeIcon}
+                      Icon={Building2}
                     />
 
                     <InfoItem
                       label="Retailer Location"
                       value={request?.retailer?.location?.name ?? "—"}
-                      Icon={MapPinIcon}
+                      Icon={MapPin}
                     />
 
                     <InfoItem
                       label="Retailer State"
                       value={request?.retailer?.location?.state?.name ?? "—"}
-                      Icon={MapPinIcon}
+                      Icon={MapPin}
                     />
                   </>
                 )}
@@ -408,19 +409,19 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                 <InfoItem
                   label="Distributor"
                   value={request?.distributor?.name ?? "—"}
-                  Icon={UsersIcon}
+                  Icon={Users}
                 />
 
                 <InfoItem
                   label="Distributor Location"
                   value={request?.distributor?.location?.name ?? "—"}
-                  Icon={MapPinIcon}
+                  Icon={MapPin}
                 />
 
                 <InfoItem
                   label="Address"
                   value={address ?? "—"}
-                  Icon={MapPinIcon}
+                  Icon={MapPin}
                 />
               </div>
             </div>

@@ -65,6 +65,7 @@ import {
   staffingReadinessLabel,
   summarizeUpcomingReadiness,
 } from "./upcomingBriefHelpers";
+import { ACTIVE_STATUS_SLUGS } from "@/requests/masterTrackerFilters";
 
 const RequestQuickPeekSheet = lazy(
   () => import("@/requests/RequestQuickPeekSheet"),
@@ -409,9 +410,10 @@ const Inner: React.FC<{
 
   const requestsVars = useMemo(
     () => ({
-      first: 500,
+      first: 150,
       filters: {
         ...(tenantId ? { tenantId } : {}),
+        statusSlugs: [...ACTIVE_STATUS_SLUGS],
         startDate: addDaysIso(today, -1),
         endDate: addDaysIso(end, 1),
         ...territoryArgs,
@@ -772,7 +774,7 @@ const Inner: React.FC<{
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="text-[11px] font-medium"
+                      className="text-xs font-medium"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {stat.label}
@@ -835,16 +837,16 @@ const Inner: React.FC<{
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2.5 flex-1 sm:flex-none justify-end min-w-[200px]">
+        <div className="flex items-center gap-2.5 flex-1 sm:flex-none justify-end min-w-[220px]">
           {orderedRows.length > 0 ? (
             <span
-              className="hidden xl:inline mono text-[11px] shrink-0"
+              className="hidden xl:inline mono text-xs shrink-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               J / K quick-peek
             </span>
           ) : null}
-          <div className="relative flex-1 sm:flex-none min-w-[200px]">
+          <div className="relative flex-1 sm:flex-none min-w-[220px] sm:min-w-[240px]">
             <Search
               size={13}
               aria-hidden="true"
@@ -855,7 +857,7 @@ const Inner: React.FC<{
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search venue, market, SKU…"
+              placeholder="Search venue, market, or SKU…"
               aria-label="Filter upcoming shifts"
               className="w-full rounded-lg pl-8 pr-3 py-1.5 text-xs"
               style={{
@@ -980,7 +982,7 @@ const Inner: React.FC<{
                       ))}
                       <th
                         scope="col"
-                        className="text-right px-3 py-2.5 font-semibold"
+                        className="text-right px-3 py-2.5 font-semibold min-w-[108px]"
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
                         Actions
@@ -1107,8 +1109,8 @@ const Inner: React.FC<{
                               </span>
                             ) : null}
                           </td>
-                          <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
+                          <td className="px-3 py-2.5 text-right whitespace-nowrap min-w-[108px]">
+                            <div className="inline-flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => handleOpenPeek(row)}
@@ -1152,7 +1154,7 @@ const Inner: React.FC<{
                                 <button
                                   type="button"
                                   onClick={() => setRescheduleRow(row)}
-                                  className="px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer hover:opacity-80"
+                                  className="px-2 py-1 rounded-lg text-xs font-medium cursor-pointer hover:opacity-80"
                                   style={{
                                     border: "1px solid var(--spark-border)",
                                     color: "var(--spark-text-secondary)",

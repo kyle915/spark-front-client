@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 import type { Column } from "@/types/columnsTypes";
-import { ArrowPathIcon } from "@heroicons/react/24/solid";
+import { RefreshCw } from "lucide-react";
 
 interface RelayPageInfo {
   hasNextPage: boolean;
@@ -251,8 +251,10 @@ export default function DataTableRelay<T>({
             onClick={onRefresh}
             disabled={isRefreshing}
           >
-            <ArrowPathIcon
+            <RefreshCw
               className={isRefreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"}
+              strokeWidth={1.85}
+              aria-hidden="true"
             />
             {isRefreshing ? "Reloading..." : "Reload"}
           </button>

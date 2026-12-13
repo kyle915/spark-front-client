@@ -1,11 +1,10 @@
 import useStickyState from "@/hooks/useStickyState";
-import { pickFieldPhoto } from "@/utils/fieldPhoto";
-import { ReportsFieldPhotosQuery } from "@/api/queries/ReportsFieldPhotosQuery";
 import { ReportsBestPhotosQuery } from "@/api/queries/ReportsBestPhotosQuery";
 import type { ReportsBestPhotosQuery as ReportsBestPhotosQueryType } from "@api/queries/__generated__/ReportsBestPhotosQuery.graphql";
+import { TenantPhotoGalleryQuery } from "@/api/queries/TenantPhotoGalleryQuery";
+import type { TenantPhotoGalleryQuery as TenantPhotoGalleryQueryType } from "@api/queries/__generated__/TenantPhotoGalleryQuery.graphql";
 import { bestPhotoCaption, onePhotoPerStop, type FieldPhotoView } from "./fieldPhotos";
 import { conversionFigure } from "./conversionTile";
-import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@api/queries/__generated__/ReportsFieldPhotosQuery.graphql";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { thumbUrl } from "@/utils/thumb";
 import Layout from "@/layout/Layout";
@@ -531,61 +530,75 @@ const ActivationMixChart: React.FC = () => {
 const fmtNum = (v: number | null | undefined) =>
   typeof v === "number" ? v.toLocaleString() : "—";
 
-const AllFieldPhotosLoader: React.FC<{
-  tenantId: string | null;
+const AllFieldPhotosQueryBody: React.FC<{
+  tenantId: string;
   startDate: string;
   endDate: string;
   extra: ReadonlyArray<{ url: string; caption: string }>;
 }> = ({ tenantId, startDate, endDate, extra }) => {
   const scope = useActiveTerritoryScope();
-  const data = useLazyLoadQuery<ReportsFieldPhotosQueryType>(
-    ReportsFieldPhotosQuery,
+  const singleState =
+    scope.active && scope.states.length === 1 ? scope.states[0] : null;
+  const data = useLazyLoadQuery<TenantPhotoGalleryQueryType>(
+    TenantPhotoGalleryQuery,
     {
-      first: 60,
-      filters: {
-        tenantId: tenantId || null,
-        startDate,
-        endDate,
-        approved: true,
-      },
+      tenantId,
+      startDate,
+      endDate,
+      state: singleState,
+      picksOnly: false,
+      first: 36,
+      offset: 0,
     },
     { fetchPolicy: "store-or-network" },
   );
   const photos = useMemo(
     () =>
-      (data?.customRecaps?.edges ?? [])
-        .map((e) => e?.node)
-        .filter((n): n is NonNullable<typeof n> => Boolean(n))
-        .filter((n) =>
+      (data?.tenantPhotoGallery?.photos ?? [])
+        .filter((p) =>
           !scope.active
             ? true
             : matchesTerritoryScope(scope, {
-                stateCode: n.eventState,
-                retailer: n.eventRetailer,
+                stateCode: p.state,
+                retailer: p.store,
               }),
         )
-        .map((n) => ({ n, src: pickFieldPhoto(n.customRecapFiles) }))
-        .filter((x): x is { n: typeof x.n; src: string } => Boolean(x.src))
         .slice(0, 24)
-        .map(({ n, src }) => {
-          const day = n.eventDate
-            ? new Date(`${String(n.eventDate).slice(0, 10)}T12:00:00`).toLocaleDateString(
-                undefined,
-                { month: "short", day: "numeric" },
-              )
-            : "";
-          const where = [n.eventRetailer, n.eventState].filter(Boolean).join(", ");
-          return {
-            url: thumbUrl(src, 800) || src,
-            caption: [where, day].filter(Boolean).join(" · "),
-          };
-        }),
+        .map((p) => ({
+          url: thumbUrl(p.url, 800) || p.url,
+          caption: bestPhotoCaption({
+            caption: p.caption,
+            store: p.store,
+            state: p.state,
+            eventDate: p.eventDate,
+          }),
+        })),
     [data, scope],
   );
   const dedupedExtra = extra.filter((frame) => !photos.some((photo) => photo.url === frame.url));
   const allPhotos = [...photos, ...dedupedExtra];
   if (allPhotos.length === 0) return null;
   return <CampaignPhotoHighlights photos={allPhotos} />;
+};
+
+const AllFieldPhotosLoader: React.FC<{
+  tenantId: string | null;
+  startDate: string;
+  endDate: string;
+  extra: ReadonlyArray<{ url: string; caption: string }>;
+}> = ({ tenantId, startDate, endDate, extra }) => {
+  if (!tenantId) {
+    if (extra.length === 0) return null;
+    return <CampaignPhotoHighlights photos={[...extra]} />;
+  }
+  return (
+    <AllFieldPhotosQueryBody
+      tenantId={tenantId}
+      startDate={startDate}
+      endDate={endDate}
+      extra={extra}
+    />
+  );
 };
 
 const FieldPhotos: React.FC<{
@@ -1047,7 +1060,7 @@ const ConsumersSummary: React.FC<{
             className="!w-auto inline-flex"
           >
             <span
-              className="text-[11px] underline underline-offset-2"
+              className="text-xs underline underline-offset-2"
               style={{ color: "var(--spark-text-meta)" }}
             >
               How counted
@@ -1158,7 +1171,7 @@ const PeriodUnitsSoldHeadline: React.FC<{
           className="!w-auto inline-flex"
         >
           <span
-            className="text-[11px] underline underline-offset-2"
+            className="text-xs underline underline-offset-2"
             style={{ color: "var(--spark-text-meta)" }}
           >
             How counted
@@ -1354,6 +1367,61 @@ const SHARE_READINESS_STAFF_QUERY = `
   }
 `;
 
+const SHARE_READINESS_CLIENT_NO_BREAKDOWN_QUERY = `
+  query SparkReportsShareReadinessClientPhotosOnly(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantPhotoGallery(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+      first: 1
+      offset: 0
+      picksOnly: false
+    ) {
+      total
+    }
+  }
+`;
+
+const SHARE_READINESS_STAFF_NO_BREAKDOWN_QUERY = `
+  query SparkReportsShareReadinessStaffNoBreakdown(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantPhotoGallery(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+      first: 1
+      offset: 0
+      picksOnly: false
+    ) {
+      total
+    }
+    tenantProgramHealth(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+    ) {
+      filed
+      approved
+      missing
+    }
+  }
+`;
+
 interface ShareReadinessResult {
   tenantPhotoGallery?: { total?: number | null } | null;
   tenantConsumerBreakdown?: { recaps?: number | null } | null;
@@ -1373,6 +1441,7 @@ const ShareReadinessGuardrail: React.FC<{
   chains?: string[];
   isClient: boolean;
   fallbackDemosCount: number | null;
+  preloadedBreakdown?: { recaps: number } | null;
   canWidenTo90d: boolean;
   onWidenTo90d: () => void;
   onNavigateAway: () => void;
@@ -1385,10 +1454,15 @@ const ShareReadinessGuardrail: React.FC<{
   chains,
   isClient,
   fallbackDemosCount,
+  preloadedBreakdown,
   canWidenTo90d,
   onWidenTo90d,
   onNavigateAway,
 }) => {
+  const preloadedRecaps =
+    preloadedBreakdown && typeof preloadedBreakdown.recaps === "number"
+      ? preloadedBreakdown.recaps
+      : null;
   const [state, setState] = useState<{
     loading: boolean;
     demoCount: number | null;
@@ -1397,7 +1471,7 @@ const ShareReadinessGuardrail: React.FC<{
     missingRecaps: number;
   }>({
     loading: false,
-    demoCount: fallbackDemosCount,
+    demoCount: preloadedRecaps ?? fallbackDemosCount,
     photoCount: null,
     unapprovedRecaps: 0,
     missingRecaps: 0,
@@ -1412,10 +1486,18 @@ const ShareReadinessGuardrail: React.FC<{
     setState((prev) => ({
       ...prev,
       loading: true,
-      demoCount: fallbackDemosCount,
+      demoCount: preloadedRecaps ?? fallbackDemosCount,
     }));
+    const skipBreakdown = preloadedRecaps !== null;
+    const query = isClient
+      ? skipBreakdown
+        ? SHARE_READINESS_CLIENT_NO_BREAKDOWN_QUERY
+        : SHARE_READINESS_CLIENT_QUERY
+      : skipBreakdown
+        ? SHARE_READINESS_STAFF_NO_BREAKDOWN_QUERY
+        : SHARE_READINESS_STAFF_QUERY;
     executeAuthenticatedGraphQL<ShareReadinessResult>(
-      isClient ? SHARE_READINESS_CLIENT_QUERY : SHARE_READINESS_STAFF_QUERY,
+      query,
       {
         tenantId,
         startDate,
@@ -1439,7 +1521,11 @@ const ShareReadinessGuardrail: React.FC<{
         setState({
           loading: false,
           demoCount:
-            typeof bdRecaps === "number" ? bdRecaps : fallbackDemosCount,
+            preloadedRecaps !== null
+              ? preloadedRecaps
+              : typeof bdRecaps === "number"
+                ? bdRecaps
+                : fallbackDemosCount,
           photoCount: typeof galleryTotal === "number" ? galleryTotal : null,
           unapprovedRecaps: unapproved,
           missingRecaps: missing,
@@ -1450,7 +1536,7 @@ const ShareReadinessGuardrail: React.FC<{
         setState((prev) => ({
           ...prev,
           loading: false,
-          demoCount: fallbackDemosCount,
+          demoCount: preloadedRecaps ?? fallbackDemosCount,
         }));
       });
     return () => {
@@ -1465,6 +1551,7 @@ const ShareReadinessGuardrail: React.FC<{
     chainsKey,
     isClient,
     fallbackDemosCount,
+    preloadedRecaps,
     states,
     chains,
   ]);
@@ -2463,7 +2550,7 @@ export function ProgramReportBody({
                     <span className="tab-num">{range.label}</span>
                     {comparePrior ? (
                       <span
-                        className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+                        className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-semibold"
                         style={{
                           background: "var(--spark-lime)",
                           color: "var(--spark-on-accent)",
@@ -2506,7 +2593,7 @@ export function ProgramReportBody({
                         <div className="space-y-3">
                           <div className="space-y-1">
                             <p
-                              className="text-[11px] font-semibold uppercase tracking-[0.08em] px-2 m-0"
+                              className="text-xs font-semibold uppercase tracking-[0.08em] px-2 m-0"
                               style={{ color: "var(--spark-text-meta)" }}
                             >
                               Period
@@ -2633,7 +2720,7 @@ export function ProgramReportBody({
                                   month_grid: "w-full border-collapse",
                                   weekdays: "grid grid-cols-7 mb-1",
                                   weekday:
-                                    "text-center text-[10.5px] font-medium py-0.5 opacity-60",
+                                    "text-center text-xs font-medium py-0.5 opacity-60",
                                   week: "grid grid-cols-7",
                                   day: "p-0 text-center",
                                   day_button:
@@ -2687,7 +2774,7 @@ export function ProgramReportBody({
                               />
                             </Suspense>
                             <div
-                              className="flex items-center justify-between gap-2 pt-2 border-t text-[11px] tab-num"
+                              className="flex items-center justify-between gap-2 pt-2 border-t text-xs tab-num"
                               style={{
                                 borderColor:
                                   "var(--spark-hairline, var(--spark-border))",
@@ -2706,7 +2793,7 @@ export function ProgramReportBody({
                                       setCustomTo("");
                                     });
                                   }}
-                                  className="text-[11px] font-semibold cursor-pointer bg-transparent border-0 p-0 hover:underline"
+                                  className="text-xs font-semibold cursor-pointer bg-transparent border-0 p-0 hover:underline"
                                   style={{ color: "var(--spark-text-meta)" }}
                                 >
                                   Clear
@@ -2715,7 +2802,7 @@ export function ProgramReportBody({
                             </div>
                             {customIncomplete ? (
                               <p
-                                className="text-[11px] m-0"
+                                className="text-xs m-0"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
                                 Pick both dates — showing 90 days until then.
@@ -2837,7 +2924,7 @@ export function ProgramReportBody({
                               />
                             ) : hiddenByLens && sec.band ? (
                               <span
-                                className="text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0"
+                                className="text-xs font-medium px-1.5 py-0.5 rounded shrink-0"
                                 style={{
                                   background: "var(--spark-surface-2)",
                                   color: "var(--spark-text-meta)",
@@ -2878,7 +2965,7 @@ export function ProgramReportBody({
               >
                 {crossChain ? (
                   <span
-                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -2899,7 +2986,7 @@ export function ProgramReportBody({
                 ) : null}
                 {crossState ? (
                   <span
-                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -3241,7 +3328,7 @@ export function ProgramReportBody({
                         className="!w-auto inline-flex"
                       >
                         <span
-                          className="text-[11px] underline underline-offset-2"
+                          className="text-xs underline underline-offset-2"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           How counted
@@ -3704,32 +3791,34 @@ export function ProgramReportBody({
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 {/* Left Breakdown Card: Stores | Retailers | States */}
                 <div className="spark-card p-5 sm:p-6 space-y-4 min-w-0">
-                  <div
-                    className="spark-hub-tabs"
-                    role="tablist"
-                    aria-label="Account and geography breakdown"
-                  >
-                    {(
-                      [
-                        ["stores", "Stores"],
-                        ["retailers", "Retailers"],
-                        ["states", "States"],
-                      ] as [AccountBreakdownTab, string][]
-                    ).map(([key, lbl]) => {
-                      const active = accountTab === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => setAccountTab(key)}
-                          className={`spark-hub-tab ${active ? "is-active" : ""}`}
-                        >
-                          {lbl}
-                        </button>
-                      );
-                    })}
+                  <div className="max-w-full overflow-x-auto spark-scroll-fade">
+                    <div
+                      className="spark-hub-tabs"
+                      role="tablist"
+                      aria-label="Account and geography breakdown"
+                    >
+                      {(
+                        [
+                          ["stores", "Stores"],
+                          ["retailers", "Retailers"],
+                          ["states", "States"],
+                        ] as [AccountBreakdownTab, string][]
+                      ).map(([key, lbl]) => {
+                        const active = accountTab === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setAccountTab(key)}
+                            className={`spark-hub-tab whitespace-nowrap shrink-0 ${active ? "is-active" : ""}`}
+                          >
+                            {lbl}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <Suspense
@@ -3777,31 +3866,33 @@ export function ProgramReportBody({
 
                 {/* Right Breakdown Card: SKUs | Trial-to-Sale Funnel */}
                 <div className="spark-card p-5 sm:p-6 space-y-4 min-w-0">
-                  <div
-                    className="spark-hub-tabs"
-                    role="tablist"
-                    aria-label="Product and funnel breakdown"
-                  >
-                    {(
-                      [
-                        ["skus", "SKUs"],
-                        ["funnel", "Trial-to-Sale Funnel"],
-                      ] as [ProductBreakdownTab, string][]
-                    ).map(([key, lbl]) => {
-                      const active = productTab === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => setProductTab(key)}
-                          className={`spark-hub-tab ${active ? "is-active" : ""}`}
-                        >
-                          {lbl}
-                        </button>
-                      );
-                    })}
+                  <div className="max-w-full overflow-x-auto spark-scroll-fade">
+                    <div
+                      className="spark-hub-tabs"
+                      role="tablist"
+                      aria-label="Product and funnel breakdown"
+                    >
+                      {(
+                        [
+                          ["skus", "SKUs"],
+                          ["funnel", "Trial-to-Sale Funnel"],
+                        ] as [ProductBreakdownTab, string][]
+                      ).map(([key, lbl]) => {
+                        const active = productTab === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setProductTab(key)}
+                            className={`spark-hub-tab whitespace-nowrap shrink-0 ${active ? "is-active" : ""}`}
+                          >
+                            {lbl}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {productTab === "skus" ? (
@@ -4081,6 +4172,7 @@ export function ProgramReportBody({
                   fallbackDemosCount={
                     loadedConsumers?.recaps ?? m.totalEvents ?? null
                   }
+                  preloadedBreakdown={loadedConsumers}
                   canWidenTo90d={rangeKey !== "90"}
                   onWidenTo90d={() => {
                     setSharedPeriod("90d");

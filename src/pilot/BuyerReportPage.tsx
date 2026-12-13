@@ -253,7 +253,7 @@ export const BuyerReportKeyTakeaways: React.FC<{
       }}
     >
       <div className="min-w-0">
-        <p className="text-[10.5px] font-semibold uppercase tracking-wider m-0" style={META}>
+        <p className="text-xs font-semibold uppercase tracking-wider m-0" style={META}>
           Top Velocity Door
         </p>
         <p
@@ -265,7 +265,7 @@ export const BuyerReportKeyTakeaways: React.FC<{
             ? `${summary.topStore.row.storeLabel} · ${summary.topStore.upv.toFixed(1)} u/visit`
             : "—"}
         </p>
-        <p className="text-[11px] m-0 mt-0.5 truncate" style={META}>
+        <p className="text-xs m-0 mt-0.5 truncate" style={META}>
           {summary.topBanner
             ? `Top banner: ${summary.topBanner.label} (${(
                 summary.topBanner.units / summary.topBanner.visits
@@ -277,7 +277,7 @@ export const BuyerReportKeyTakeaways: React.FC<{
       </div>
 
       <div className="min-w-0">
-        <p className="text-[10.5px] font-semibold uppercase tracking-wider m-0" style={META}>
+        <p className="text-xs font-semibold uppercase tracking-wider m-0" style={META}>
           Average Units / Visit
         </p>
         <p
@@ -286,7 +286,7 @@ export const BuyerReportKeyTakeaways: React.FC<{
         >
           {avgUnitsPerVisit != null ? `${avgUnitsPerVisit.toFixed(1)} u/visit` : "—"}
         </p>
-        <p className="text-[11px] m-0 mt-0.5" style={META}>
+        <p className="text-xs m-0 mt-0.5" style={META}>
           Across {rows.length} {rows.length === 1 ? "door" : "doors"}
           {medianUnitsPerVisit != null
             ? ` · Median ${medianUnitsPerVisit.toFixed(1)} u/visit`
@@ -295,7 +295,7 @@ export const BuyerReportKeyTakeaways: React.FC<{
       </div>
 
       <div className="min-w-0">
-        <p className="text-[10.5px] font-semibold uppercase tracking-wider m-0" style={META}>
+        <p className="text-xs font-semibold uppercase tracking-wider m-0" style={META}>
           Standout Opportunity
         </p>
         <p
@@ -306,7 +306,7 @@ export const BuyerReportKeyTakeaways: React.FC<{
           {summary.opportunityHeadline}
         </p>
         <p
-          className="text-[11px] m-0 mt-0.5 truncate"
+          className="text-xs m-0 mt-0.5 truncate"
           style={META}
           title={summary.opportunityDetail}
         >
@@ -681,7 +681,7 @@ const BuyerReportBody: React.FC<{
               <span>Schedule digest</span>
               {liveDigestEnabled ? (
                 <span
-                  className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                  className="px-1.5 py-0.5 rounded text-xs font-semibold"
                   style={OK_BANNER_STYLE}
                 >
                   Mon
@@ -838,7 +838,7 @@ const BuyerReportBody: React.FC<{
                     type="button"
                     aria-pressed={active}
                     onClick={() => setQuickFilter(key)}
-                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold tab-num cursor-pointer transition"
+                    className="px-2.5 py-1 rounded-full text-xs font-semibold tab-num cursor-pointer transition"
                     style={
                       active
                         ? {
@@ -1054,7 +1054,7 @@ const BuyerReportBody: React.FC<{
                         </div>
                         {vsMed != null && filteredReportRows.length >= 2 ? (
                           <div
-                            className="relative z-[1] text-[10px] font-medium"
+                            className="relative z-[1] text-xs font-medium"
                             style={{
                               color:
                                 vsMed > 0
@@ -1099,7 +1099,7 @@ const BuyerReportBody: React.FC<{
                             ? `${r.adjustedRegisterUnits} units`
                             : "—"}
                         </div>
-                        <div className="relative z-[1] text-[11px]" style={META}>
+                        <div className="relative z-[1] text-xs" style={META}>
                           {r.posCoverageLabel}
                         </div>
                       </div>
@@ -1113,7 +1113,7 @@ const BuyerReportBody: React.FC<{
                       {r.currentActionType ? (
                         <div>
                           <span
-                            className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
+                            className="px-2 py-0.5 rounded-md text-xs font-semibold"
                             style={OK_BANNER_STYLE}
                           >
                             {storeActionLabel(
@@ -1121,7 +1121,7 @@ const BuyerReportBody: React.FC<{
                             )}{" "}
                             · {r.currentActionStatus}
                           </span>
-                          <div className="text-[11px] mt-0.5" style={META}>
+                          <div className="text-xs mt-0.5" style={META}>
                             {r.currentActionProvider ??
                               r.currentActionOwner ??
                               ""}
@@ -1162,7 +1162,7 @@ const BuyerReportBody: React.FC<{
                                   },
                                 });
                               }}
-                              className="px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                              className="px-2 py-1 rounded-md text-xs font-bold cursor-pointer disabled:opacity-50"
                               style={PRIMARY_BTN_STYLE}
                             >
                               Rebook
@@ -1170,7 +1170,7 @@ const BuyerReportBody: React.FC<{
                           ) : null}
                           <Link
                             to={`/requests/create?venue=${encodeURIComponent(r.storeLabel)}`}
-                            className="px-2 py-1 rounded-md text-[11px] font-semibold no-underline hover:opacity-80"
+                            className="px-2 py-1 rounded-md text-xs font-semibold no-underline hover:opacity-80"
                             style={FIELD_STYLE}
                           >
                             Schedule demo
@@ -1229,7 +1229,7 @@ const BuyerReportBody: React.FC<{
                       ? `${tableTotals.adjPosSum.toLocaleString("en-US")} units`
                       : "—"}
                   </td>
-                  <td colSpan={2} className="py-2.5 text-right text-[11px]" style={META}>
+                  <td colSpan={2} className="py-2.5 text-right text-xs" style={META}>
                     {medianUnitsPerVisit != null
                       ? `Median: ${medianUnitsPerVisit.toFixed(1)} u/visit`
                       : ""}
@@ -1288,7 +1288,7 @@ const BuyerReportBody: React.FC<{
                     {act.linkedRequestUuid ? (
                       <Link
                         to={`/request/view/${act.linkedRequestUuid}`}
-                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold no-underline"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold no-underline"
                         style={OK_BANNER_STYLE}
                       >
                         Linked request ↗
@@ -1296,7 +1296,7 @@ const BuyerReportBody: React.FC<{
                     ) : act.actionType === "rebook" ? (
                       <Link
                         to={`/requests/create?venue=${encodeURIComponent(act.storeLabel)}`}
-                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold no-underline"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold no-underline"
                         style={FIELD_STYLE}
                       >
                         Schedule demo →
@@ -2107,7 +2107,7 @@ const BuyerBannerMatrixBody: React.FC<{
                         {isLowSample ? (
                           <span
                             data-testid="banner-matrix-low-sample-badge"
-                            className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium tab-num"
+                            className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium tab-num"
                             style={{
                               background: "var(--spark-surface-2)",
                               color: "var(--spark-text-meta)",
@@ -2120,7 +2120,7 @@ const BuyerBannerMatrixBody: React.FC<{
                         ) : null}
                         {isCurrentlyFiltered ? (
                           <span
-                            className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                            className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold"
                             style={OK_BANNER_STYLE}
                           >
                             Active
@@ -2225,7 +2225,7 @@ const BuyerBannerMatrixBody: React.FC<{
                           <span>${r.avgShelfPrice.toFixed(2)}</span>
                           {r.priceVariancePct != null &&
                           Math.abs(r.priceVariancePct) >= 1 ? (
-                            <span className="ml-1 text-[11px]" style={META}>
+                            <span className="ml-1 text-xs" style={META}>
                               ({r.priceVariancePct > 0 ? "+" : ""}
                               {r.priceVariancePct}%)
                             </span>
@@ -2271,7 +2271,7 @@ const BuyerBannerMatrixBody: React.FC<{
                         type="button"
                         data-testid="banner-matrix-filter-stores-btn"
                         onClick={() => onSelectBanner(r.label)}
-                        className="spark-btn-ghost !py-1 !px-2 !text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="spark-btn-ghost !py-1 !px-2 !text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <span>Filter stores</span>
                         <ArrowRight size={11} aria-hidden="true" />
@@ -2671,7 +2671,7 @@ export const BuyerReportPage: React.FC = () => {
           <span
             data-testid="buyer-report-channel-scope"
             title="Field events & festivals are excluded so per-door retail velocity stays accurate"
-            className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap"
+            className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap"
             style={{
               background: "var(--spark-surface-2)",
               border: "1px solid var(--spark-border)",
@@ -2756,7 +2756,7 @@ export const BuyerReportPage: React.FC = () => {
               {activeMoreFiltersCount > 0 ? (
                 <span
                   data-testid="buyer-more-filters-badge"
-                  className="px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none tab-num"
+                  className="px-1.5 py-0.5 rounded-full text-xs font-bold leading-none tab-num"
                   style={{
                     background: "var(--spark-lime)",
                     color: "var(--spark-on-accent)",
@@ -2797,7 +2797,7 @@ export const BuyerReportPage: React.FC = () => {
                           setNeedsActionOnly(false);
                         });
                       }}
-                      className="text-[11px] font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
+                      className="text-xs font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
                       style={META}
                     >
                       Clear all

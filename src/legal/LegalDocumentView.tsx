@@ -139,7 +139,7 @@ export default function LegalDocumentView({ doc }: { doc: LegalDocument }) {
   const multiPart = doc.parts.length > 1;
 
   return (
-    <div className="min-h-screen bg-base-200 text-base-content">
+    <div className="min-h-[100dvh] bg-base-200 text-base-content">
       <div className="mx-auto max-w-3xl px-4 py-8 sm:py-10 space-y-6">
         {/* Header */}
         <header className="rounded-2xl border border-base-300 bg-base-100 p-5 sm:p-8 space-y-5">

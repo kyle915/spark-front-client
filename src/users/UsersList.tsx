@@ -22,12 +22,11 @@ import type { UpdateUserMutation as UpdateUserMutationType } from "@/api/mutatio
 import { ChangeUserPasswordMutation } from "@/api/mutations/ChangeUserPasswordMutation";
 import type { ChangeUserPasswordMutation as ChangeUserPasswordMutationType } from "@/api/mutations/__generated__/ChangeUserPasswordMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
-import { PencilIcon, UserGroupIcon } from "@heroicons/react/24/outline";
 import { fetchQuery, graphql } from "react-relay";
 import type { GraphQLTaggedNode } from "react-relay";
 import environment from "@api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
-import { Funnel, FunnelXIcon, KeyIcon } from "lucide-react";
+import { Funnel, FunnelXIcon, KeyIcon, Pencil, Users } from "lucide-react";
 import FormInputPassword from "@/shared/FormInputPassword";
 
 const PAGE_SIZE = 10;
@@ -88,7 +87,7 @@ const UsersTableContent = ({
               className="btn btn-xs btn-ghost"
               onClick={() => onEditUser(row)}
             >
-              <PencilIcon className="w-5 h-5" />
+              <Pencil className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
             </button>
 
             <button
@@ -510,7 +509,7 @@ const UsersList = () => {
       <div className="mb-4 flex flex-col gap-2">
         <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
           <div className="p-2 rounded-xl bg-primary/10 text-primary">
-            <UserGroupIcon className="w-8 h-8" />
+            <Users className="w-8 h-8" strokeWidth={1.85} aria-hidden="true" />
           </div>
           <h1>All Users</h1>
         </div>

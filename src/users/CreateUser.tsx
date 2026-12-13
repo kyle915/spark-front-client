@@ -11,9 +11,7 @@ import { fetchQuery, graphql } from "react-relay";
 import type { GraphQLTaggedNode } from "react-relay";
 import environment from "@api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
-import { ArrowLeftIcon, PencilIcon } from "@heroicons/react/24/solid";
-import { XCircleIcon } from "@heroicons/react/24/outline";
-import { SaveIcon } from "lucide-react";
+import { ArrowLeft, Pencil, SaveIcon, XCircle } from "lucide-react";
 
 type RoleOption = "CLIENT" | "AMBASSADOR" | "SPARK";
 
@@ -213,12 +211,12 @@ const CreateUser = () => {
                   to="/users/list"
                   className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
                 >
-                  <ArrowLeftIcon className="w-4 h-4" />
+                  <ArrowLeft className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                   Back to list
                 </Link>
               </div>
               <div className="flex items-center gap-2.5">
-                <PencilIcon className="w-5 h-5 opacity-70" />
+                <Pencil className="w-5 h-5 opacity-70" strokeWidth={1.85} aria-hidden="true" />
                 <h1 className="display text-2xl font-bold tracking-tight m-0">
                   Create User
                 </h1>
@@ -341,7 +339,7 @@ const CreateUser = () => {
                   className="btn btn-sm btn-outline"
                   to="/users/list"
                 >
-                  <XCircleIcon className="w-4 h-4" />
+                  <XCircle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                   Cancel
                 </Link>
               </div>

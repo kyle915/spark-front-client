@@ -105,3 +105,34 @@ export function fusedKpiGridClass(count: number): string {
   if (count === 4) return "grid-cols-2 lg:grid-cols-4";
   return "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5";
 }
+
+/**
+ * Responsive hairline divider + mobile orphan-span classes for each cell inside
+ * `FusedKpiHeaderBand`, matching `fusedKpiGridClass(count)` across mobile, tablet,
+ * and desktop breakpoints so wrapped rows never inherit stray left/top borders.
+ */
+export function fusedKpiCellBorderClass(idx: number, count: number): string {
+  if (idx === 0) return "";
+  if (count <= 1) return "border-t";
+  if (count === 2 || count === 3) {
+    return "border-t sm:border-t-0 sm:border-l";
+  }
+  if (count === 4) {
+    if (idx === 1) return "border-l";
+    if (idx === 2) return "border-t lg:border-t-0 border-l-0 lg:border-l";
+    return "border-t lg:border-t-0 border-l";
+  }
+  // 5+ tiles: grid-cols-2 sm:grid-cols-3 lg:grid-cols-5
+  if (idx === 1) return "border-l";
+  if (idx === 2) return "border-t sm:border-t-0 border-l-0 sm:border-l";
+  if (idx === 3) return "border-t lg:border-t-0 border-l sm:border-l-0 lg:border-l";
+  if (idx === 4) {
+    return count === 5
+      ? "col-span-2 sm:col-span-1 border-t lg:border-t-0 border-l-0 sm:border-l"
+      : "border-t lg:border-t-0 border-l-0 sm:border-l";
+  }
+  const baseLeft = idx % 2 === 1 ? "border-l" : "border-l-0";
+  const smLeft = idx % 3 === 0 ? "sm:border-l-0" : "sm:border-l";
+  const lgLeft = idx % 5 === 0 ? "lg:border-l-0" : "lg:border-l";
+  return `border-t ${baseLeft} ${smLeft} ${lgLeft}`;
+}

@@ -60,7 +60,8 @@ describe("Phase 2 Frontend — Client Loop, Billing, and Field PWA Hardening", (
     expect(billing).toContain("useSparkRole");
     expect(billing).toContain("CLIENT_STATUS_TABS");
     expect(billing).toContain("!readOnly");
-    expect(billing).toContain("VIEW INVOICE ↗");
+    expect(billing).toContain("View invoice");
+    expect(billing).toContain("ArrowUpRight");
   });
 
   it("renders both Upload photo (library) and Take photo (camera) buttons in PhotoBucketZone", () => {

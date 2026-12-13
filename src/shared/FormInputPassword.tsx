@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Controller } from "react-hook-form";
 import type { Control, FieldValues, RegisterOptions, Path } from "react-hook-form";
-import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
+import { Eye, EyeOff } from "lucide-react";
 
 interface FormInputPasswordProps<T extends FieldValues> {
     name: Path<T>;
@@ -54,9 +54,9 @@ const FormInputPassword = <T extends FieldValues>({
                             aria-label={showPassword ? "Hide password" : "Show password"}
                         >
                             {showPassword ? (
-                                <EyeSlashIcon className="w-4 h-4" />
+                                <EyeOff className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                             ) : (
-                                <EyeIcon className="w-4 h-4" />
+                                <Eye className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                             )}
                         </button>
                     </div>

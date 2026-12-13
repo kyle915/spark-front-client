@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from "react";
-import { DocumentArrowUpIcon } from "@heroicons/react/24/outline";
+import { FileUp } from "lucide-react";
 import useSparkRole from "@/hooks/useSparkRole";
 
 const ImportConnecteamPdfModal = lazy(
@@ -66,7 +66,7 @@ export const ImportConnecteamButton: React.FC<Props> = ({
         className="px-4 py-2 rounded-xl text-sm font-semibold transition inline-flex items-center gap-2"
         style={variant === "ghost" ? ghostStyle : primaryStyle}
       >
-        <DocumentArrowUpIcon className="h-4 w-4" aria-hidden="true" />
+        <FileUp className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
         {label}
       </button>
       {open && (

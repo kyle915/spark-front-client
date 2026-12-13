@@ -29,12 +29,10 @@ import type { RmmClientsQuery as RmmClientsQueryType } from "@/api/queries/__gen
 import type { PreloadedQuery } from "react-relay";
 import type { CustomRecapRow } from "@/types/columnsTypes";
 import { createCustomRecapColumns } from "@/utils/columns";
-import { ArrowPathIcon } from "@heroicons/react/24/solid";
-import { EyeIcon } from "@heroicons/react/24/outline";
 
 import { Link, useSearchParams } from "react-router";
 import { useAuthStore } from "@/store/authStore";
-import { FilterIcon, FunnelXIcon } from "lucide-react";
+import { Eye, FilterIcon, FunnelXIcon, RefreshCw } from "lucide-react";
 import { useForm } from "react-hook-form";
 import FormInputText from "@/shared/FormInputText";
 import FormAutocomplete from "@/shared/FormAutocomplete";
@@ -119,7 +117,7 @@ const CustomRecapsTableContent = ({
               })()}
               className="btn btn-xs btn-outline"
             >
-              <EyeIcon className="w-5 h-5" />
+              <Eye className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
               View
             </Link>
           </div>
@@ -423,7 +421,7 @@ const RecapCustomList = () => {
                 className="btn btn-outline btn-sm"
                 onClick={() => refreshRef.current?.()}
               >
-                <ArrowPathIcon className="w-4 h-4 text-primary" />
+                <RefreshCw className="w-4 h-4 text-primary" strokeWidth={1.85} aria-hidden="true" />
                 Refresh
               </button>
 

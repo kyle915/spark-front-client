@@ -908,9 +908,9 @@ const PublicRecap: React.FC = () => {
                     )}
                     <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
                       <p
-                        className="mono text-[11px] m-0"
+                        className="mono text-xs m-0"
                         style={{
-                          letterSpacing: "0.14em",
+                          letterSpacing: "0.12em",
                           color: "var(--recap-muted, #5c6154)",
                         }}
                       >
@@ -936,9 +936,9 @@ const PublicRecap: React.FC = () => {
                 {videos.length > 0 ? (
                   <section aria-label="Recap videos" className="space-y-2">
                     <p
-                      className="mono text-[11px]"
+                      className="mono text-xs"
                       style={{
-                        letterSpacing: "0.14em",
+                        letterSpacing: "0.12em",
                         color: "var(--recap-muted, #5c6154)",
                       }}
                     >
@@ -1037,184 +1037,188 @@ const PublicRecap: React.FC = () => {
             </div>
           </div>
         </div>,
-        <div
-          role="region"
-          aria-label="Recap summary bar"
-          className="no-print print:hidden flex items-center gap-2 flex-wrap"
-        >
-          {(() => {
-            const topSkuNames = extractTopRecapSkuNames(recap);
-            const repeatHref = buildRepeatDemoHref({
-              isAuthenticated: false,
-              requestUrlName: recap.brand?.requestUrlName,
-              tenantSlug: recap.brand?.tenantSlug,
-              storeName: recap.venue || recap.retailer || displayTitle,
-              address: recap.address,
-              skuNames: topSkuNames,
-              sourceLabel: recap.date || "shared recap",
-            });
-            return repeatHref ? (
-              <div className="inline-flex flex-col items-start gap-0.5">
-                <a
-                  href={repeatHref}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85 whitespace-nowrap"
-                  style={{
-                    background: "#ffffff",
-                    border: "1px solid var(--recap-border, #e2e4d8)",
-                    color: "var(--recap-text, #14160f)",
-                  }}
-                  title="Request a follow-up demo at this store pre-filled with store and SKU details"
-                >
-                  <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
-                  <span>Book Repeat Demo</span>
-                </a>
-                <span
-                  data-testid="public-recap-repeat-hint"
-                  className="text-[11px] leading-tight pl-0.5"
-                  style={{ color: "var(--recap-muted, #5c6154)" }}
-                >
-                  Sign in to prefill venue &amp; SKUs
-                </span>
-              </div>
-            ) : (
-              <CopyMorphButton
-                text={shareUrl}
-                label="Share"
-                copiedLabel="Copied"
-                iconSize={14}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap"
-                style={{
-                  background: "#ffffff",
-                  border: "1px solid var(--recap-border, #e2e4d8)",
-                  color: "var(--recap-text, #14160f)",
-                }}
-              />
-            );
-          })()}
-          <DownloadRingButton
-            busy={pdfBusy}
-            idleLabel="Download PDF"
-            busyLabel="Opening PDF…"
-            doneLabel="PDF opened"
-            onClick={triggerPdfDownload}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
-            style={recapBrandBtn()}
-            title="Download branded PDF matching this recap"
-          />
-          <div ref={moreContainerRef} className="relative">
-            <button
-              type="button"
-              aria-label="More options"
-              aria-haspopup="menu"
-              aria-expanded={moreOpen}
-              onClick={() => setMoreOpen((v) => !v)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-              style={{
-                border: "1px solid var(--recap-border, #e2e4d8)",
-                background: "#ffffff",
-                color: "var(--recap-text, #14160f)",
-              }}
+        (() => {
+          const topSkuNames = extractTopRecapSkuNames(recap);
+          const repeatHref = buildRepeatDemoHref({
+            isAuthenticated: false,
+            requestUrlName: recap.brand?.requestUrlName,
+            tenantSlug: recap.brand?.tenantSlug,
+            storeName: recap.venue || recap.retailer || displayTitle,
+            address: recap.address,
+            skuNames: topSkuNames,
+            sourceLabel: recap.date || "shared recap",
+          });
+          return (
+            <div
+              role="region"
+              aria-label="Recap summary bar"
+              className="no-print print:hidden flex flex-col items-start sm:items-end gap-1 max-w-full"
             >
-              <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden />
-              <span className="hidden sm:inline">More</span>
-            </button>
-            {moreOpen ? (
-              <div
-                role="menu"
-                aria-label="Recap actions"
-                className="absolute right-0 mt-1.5 w-52 rounded-xl p-1.5 z-30 space-y-0.5"
-                style={{
-                  background: "#ffffff",
-                  border: "1px solid var(--recap-border, #e2e4d8)",
-                  boxShadow: "0 12px 28px rgba(20, 22, 15, 0.1)",
-                }}
-              >
-                <div role="none">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                {repeatHref ? (
+                  <a
+                    href={repeatHref}
+                    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85 whitespace-nowrap"
+                    style={{
+                      background: "#ffffff",
+                      border: "1px solid var(--recap-border, #e2e4d8)",
+                      color: "var(--recap-text, #14160f)",
+                    }}
+                    title="Request a follow-up demo at this store pre-filled with store and SKU details"
+                  >
+                    <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
+                    <span>Book Repeat Demo</span>
+                  </a>
+                ) : (
                   <CopyMorphButton
                     text={shareUrl}
                     label="Share"
                     copiedLabel="Copied"
                     iconSize={14}
-                    className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
+                    className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap"
                     style={{
-                      background: "transparent",
-                      border: "none",
+                      background: "#ffffff",
+                      border: "1px solid var(--recap-border, #e2e4d8)",
                       color: "var(--recap-text, #14160f)",
                     }}
-                    title="Copy public link to this recap"
                   />
-                </div>
-                <div role="none">
-                  <CopyMorphButton
-                    text={recapBriefText}
-                    label="Copy Recap Brief"
-                    copiedLabel="Brief copied"
-                    iconSize={14}
-                    className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      color: "var(--recap-text, #14160f)",
-                    }}
-                    title="Copy a plain-text summary of this recap"
-                  />
-                </div>
-                <div
-                  role="separator"
-                  className="my-1"
-                  style={{ borderTop: "1px solid var(--recap-border, #e2e4d8)" }}
+                )}
+                <DownloadRingButton
+                  busy={pdfBusy}
+                  idleLabel="Download PDF"
+                  busyLabel="Opening PDF…"
+                  doneLabel="PDF opened"
+                  onClick={triggerPdfDownload}
+                  className="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  style={recapBrandBtn()}
+                  title="Download branded PDF matching this recap"
                 />
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    handleExportRecapCsv();
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
-                  style={{ color: "var(--recap-text, #14160f)" }}
-                  title="Export recap metrics, SKUs, and field responses as CSV"
-                >
-                  <FileSpreadsheet size={14} strokeWidth={1.85} aria-hidden />
-                  <span>Export CSV</span>
-                </button>
-                {photos.length > 0 ? (
+                <div ref={moreContainerRef} className="relative">
                   <button
                     type="button"
-                    role="menuitem"
-                    disabled={zipBusy}
-                    onClick={() => {
-                      setMoreOpen(false);
-                      void handleDownloadPhotosZip();
+                    aria-label="More options"
+                    aria-haspopup="menu"
+                    aria-expanded={moreOpen}
+                    onClick={() => setMoreOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                    style={{
+                      border: "1px solid var(--recap-border, #e2e4d8)",
+                      background: "#ffffff",
+                      color: "var(--recap-text, #14160f)",
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-60"
-                    style={{ color: "var(--recap-text, #14160f)" }}
-                    title="Download all recap photos as a single ZIP archive"
                   >
-                    <Images size={14} strokeWidth={1.85} aria-hidden />
-                    <span>
-                      {zipBusy ? "Zipping…" : `Photos (.zip) · ${photos.length}`}
-                    </span>
+                    <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden />
+                    <span className="hidden sm:inline">More</span>
                   </button>
-                ) : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    window.print();
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
-                  style={{ color: "var(--recap-text, #14160f)" }}
-                  title="Print a clean 1-page buyer summary"
-                >
-                  <Printer size={14} strokeWidth={1.85} aria-hidden />
-                  <span>Print 1-Pager</span>
-                </button>
+                  {moreOpen ? (
+                    <div
+                      role="menu"
+                      aria-label="Recap actions"
+                      className="absolute right-0 mt-1.5 w-52 rounded-xl p-1.5 z-30 space-y-0.5"
+                      style={{
+                        background: "#ffffff",
+                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        boxShadow: "0 12px 28px rgba(20, 22, 15, 0.1)",
+                      }}
+                    >
+                      <div role="none">
+                        <CopyMorphButton
+                          text={shareUrl}
+                          label="Share"
+                          copiedLabel="Copied"
+                          iconSize={14}
+                          className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "var(--recap-text, #14160f)",
+                          }}
+                          title="Copy public link to this recap"
+                        />
+                      </div>
+                      <div role="none">
+                        <CopyMorphButton
+                          text={recapBriefText}
+                          label="Copy Recap Brief"
+                          copiedLabel="Brief copied"
+                          iconSize={14}
+                          className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "var(--recap-text, #14160f)",
+                          }}
+                          title="Copy a plain-text summary of this recap"
+                        />
+                      </div>
+                      <div
+                        role="separator"
+                        className="my-1"
+                        style={{ borderTop: "1px solid var(--recap-border, #e2e4d8)" }}
+                      />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          handleExportRecapCsv();
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                        style={{ color: "var(--recap-text, #14160f)" }}
+                        title="Export recap metrics, SKUs, and field responses as CSV"
+                      >
+                        <FileSpreadsheet size={14} strokeWidth={1.85} aria-hidden />
+                        <span>Export CSV</span>
+                      </button>
+                      {photos.length > 0 ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={zipBusy}
+                          onClick={() => {
+                            setMoreOpen(false);
+                            void handleDownloadPhotosZip();
+                          }}
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-60"
+                          style={{ color: "var(--recap-text, #14160f)" }}
+                          title="Download all recap photos as a single ZIP archive"
+                        >
+                          <Images size={14} strokeWidth={1.85} aria-hidden />
+                          <span>
+                            {zipBusy ? "Zipping…" : `Photos (.zip) · ${photos.length}`}
+                          </span>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          window.print();
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                        style={{ color: "var(--recap-text, #14160f)" }}
+                        title="Print a clean 1-page buyer summary"
+                      >
+                        <Printer size={14} strokeWidth={1.85} aria-hidden />
+                        <span>Print 1-Pager</span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               </div>
-            ) : null}
-          </div>
-        </div>,
+              {repeatHref ? (
+                <span
+                  data-testid="public-recap-repeat-hint"
+                  className="hidden sm:inline text-xs leading-tight"
+                  style={{ color: "var(--recap-muted, #5c6154)" }}
+                >
+                  Sign in to prefill venue &amp; SKUs
+                </span>
+              ) : null}
+            </div>
+          );
+        })(),
       )}
 
       {showSignoffDock ? (

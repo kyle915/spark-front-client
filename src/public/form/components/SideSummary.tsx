@@ -1,12 +1,12 @@
 import {
-  CalendarIcon,
-  UserIcon,
-  MapPinIcon,
-  CubeIcon,
-  ClipboardDocumentListIcon,
-  ExclamationTriangleIcon,
-  CheckCircleIcon,
-} from "@heroicons/react/24/outline";
+  AlertTriangle,
+  Box,
+  Calendar,
+  CheckCircle2,
+  ClipboardList,
+  MapPin,
+  User,
+} from "lucide-react";
 import { dateFormat } from "../utils/toDate";
 import type { SparkFormData } from "../schema/schema";
 
@@ -99,7 +99,7 @@ export default function SideSummary({
       {/* HEADER */}
       <div className="space-y-1">
         <h2 className="font-bold text-xl flex items-center gap-2">
-          <ClipboardDocumentListIcon className="w-5 h-5 text-primary" />
+          <ClipboardList className="w-5 h-5 text-primary" strokeWidth={1.85} aria-hidden="true" />
           Request Overview
         </h2>
         <p className="text-xs opacity-70">
@@ -110,7 +110,7 @@ export default function SideSummary({
       {/* DATE + TIME */}
       <section className="space-y-3">
         <h3 className="text-sm font-semibold opacity-70 flex items-center gap-2">
-          <CalendarIcon className="w-4 h-4 text-primary" />
+          <Calendar className="w-4 h-4 text-primary" strokeWidth={1.85} aria-hidden="true" />
           Visit Info
         </h3>
 
@@ -147,7 +147,7 @@ export default function SideSummary({
       {/* CLIENT / DISTRIBUTOR / RETAILER */}
       <section>
         <h3 className="text-sm font-semibold opacity-70 flex items-center gap-2">
-          <UserIcon className="w-4 h-4 text-primary" />
+          <User className="w-4 h-4 text-primary" strokeWidth={1.85} aria-hidden="true" />
           Distributor | Retailer Details
         </h3>
 
@@ -206,7 +206,7 @@ export default function SideSummary({
       {/* PRODUCTS */}
       <section>
         <h3 className="text-sm font-semibold opacity-70 flex items-center gap-2">
-          <CubeIcon className="w-4 h-4 text-primary" />
+          <Box className="w-4 h-4 text-primary" strokeWidth={1.85} aria-hidden="true" />
           Products
         </h3>
 
@@ -229,7 +229,7 @@ export default function SideSummary({
       {/* LOCATION */}
       <section>
         <h3 className="text-sm font-semibold opacity-70 flex items-center gap-2">
-          <MapPinIcon className="w-4 h-4 text-primary" />
+          <MapPin className="w-4 h-4 text-primary" strokeWidth={1.85} aria-hidden="true" />
           Location
         </h3>
 
@@ -268,9 +268,9 @@ export default function SideSummary({
               className="flex items-center gap-2 border-b border-base-300/30 pb-1"
             >
               {s.done ? (
-                <CheckCircleIcon className="w-4 h-4 text-green-500" />
+                <CheckCircle2 className="w-4 h-4 text-green-500" strokeWidth={1.85} aria-hidden="true" />
               ) : (
-                <ExclamationTriangleIcon className="w-4 h-4 text-yellow-500" />
+                <AlertTriangle className="w-4 h-4 text-yellow-500" strokeWidth={1.85} aria-hidden="true" />
               )}
               <span className={s.done ? "text-green-600" : "opacity-70"}>
                 {s.title}
@@ -291,7 +291,7 @@ export default function SideSummary({
           }}
         >
           <h4 className="font-semibold flex items-center gap-1">
-            <ExclamationTriangleIcon className="w-4 h-4" />
+            <AlertTriangle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
             Missing Information
           </h4>
           <ul className="list-disc list-inside space-y-1">

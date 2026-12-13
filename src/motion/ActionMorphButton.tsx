@@ -46,7 +46,9 @@ export function ActionMorphButton({
           <CheckGlyph />
         </span>
       ) : null}
-      <span>{label}</span>
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        {label}
+      </span>
     </button>
   );
 }

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import LinkedSheetChip from "@/components/inputs/LinkedSheetChip";
 import { useAlertStore } from "@/store/alertStore";
 import { recapConversionPercent } from "@/shared/sparkStat";
+import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import ExportReceiptsButton from "./ExportReceiptsButton";
 import ImportConnecteamButton from "./ImportConnecteamButton";
 import type { Recap } from "./SparkRecapsList";
@@ -76,7 +77,7 @@ export default function RecapsOpsPopover({
       const conv = conversionStr(r, "");
       lines.push(
         [
-          `R-${r.uuid.slice(-4).toUpperCase()}`,
+          formatShortEntityCode("R", r.uuid),
           r.name,
           r.retailerName,
           r.stateCode ?? "",
@@ -148,7 +149,7 @@ export default function RecapsOpsPopover({
       const conv = conversionStr(r, "");
       rows.push(
         [
-          `R-${r.uuid.slice(-4).toUpperCase()}`,
+          formatShortEntityCode("R", r.uuid),
           r.name,
           r.retailerName,
           r.stateCode ?? "",

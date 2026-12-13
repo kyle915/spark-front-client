@@ -17,7 +17,7 @@ describe("collapsible 64px sidebar rail and hub consolidation", () => {
 
   it("supports the 64px desktop icon rail (`md:w-16`) while preserving mobile w-64 drawer", () => {
     expect(sidebar).toContain("w-64");
-    expect(sidebar).toContain("md:w-16 is-collapsed");
+    expect(sidebar).toContain("is-collapsed md:w-[4.5rem]");
     expect(sidebar).toContain('src="/legal/spark-logo.png"');
     expect(sidebar).toContain('alt="Spark by Ignite"');
     expect(sidebar).toContain("Collapse sidebar ([)");

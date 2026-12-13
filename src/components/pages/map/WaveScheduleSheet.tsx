@@ -58,6 +58,8 @@ interface WaveScheduleSheetProps {
   onWaveCreated: (summary: WaveCreatedSummary) => void;
   initialSchedule?: WaveInitialSchedule | null;
   initialPlanId?: string | null;
+  /** Pre-loaded Account Map store signals so opening Wave Planner skips redundant scanning. */
+  initialStoreSignals?: ReadonlyArray<SignalStoreInput> | null;
 }
 
 interface WavePlanOption {
@@ -167,6 +169,68 @@ const WAVE_SMART_SIGNALS_QUERY = `
   }
 `;
 
+const WAVE_SMART_SIGNALS_NO_STORE_SIGNALS_QUERY = `
+  query WaveSheetSmartSignalsWithoutStoreSignals($tenantId: ID!) {
+    tenantFieldEfficiency(tenantId: $tenantId) {
+      heatmap {
+        weekday
+        daypart
+        recaps
+        sampled
+        sold
+        hours
+        unitsPerHour
+        conversionPct
+        avgUnitsPerVisit
+      }
+    }
+    tenantProgramDashboardInsights(tenantId: $tenantId) {
+      skuQuadrant {
+        items {
+          productId
+          productName
+          quadrant
+          conversionPct
+          unitsSold
+        }
+      }
+      storeActionMatrix {
+        rows {
+          storeKey
+          storeName
+          bucket
+          oosCount
+          inStockPct
+          reason
+        }
+      }
+    }
+    inventoryWorkspace(tenantId: $tenantId) {
+      lowStockCount
+      totalCasesOnHand
+      stockItems {
+        productName
+        skuLabel
+        quantityOnHand
+        unitsPerCase
+        unitType
+        estimatedWeeksOfSupply
+        isLowStock
+        market
+        storageAddress
+      }
+    }
+    demoBudgetPacingAndLeaderboard(tenantId: $tenantId) {
+      targetAmount
+      spentAmount
+      committedAmount
+      projectedAmount
+      paceStatus
+      paceNote
+    }
+  }
+`;
+
 const META = { color: "var(--spark-text-meta)" } as const;
 const LABEL = "block text-xs font-semibold uppercase tracking-wider mb-1.5";
 
@@ -187,6 +251,7 @@ const WaveScheduleSheetBody: React.FC<{
   onWaveCreated: (summary: WaveCreatedSummary) => void;
   initialSchedule?: WaveInitialSchedule | null;
   initialPlanId?: string | null;
+  initialStoreSignals?: ReadonlyArray<SignalStoreInput> | null;
   onBusyChange?: (busy: boolean) => void;
 }> = ({
   tenantId,
@@ -195,6 +260,7 @@ const WaveScheduleSheetBody: React.FC<{
   onWaveCreated,
   initialSchedule,
   initialPlanId,
+  initialStoreSignals,
   onBusyChange,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -254,7 +320,10 @@ const WaveScheduleSheetBody: React.FC<{
   const [heatmapCells, setHeatmapCells] = useState<HeatmapCellInput[]>([]);
   const [quadrantSkus, setQuadrantSkus] = useState<QuadrantSkuInput[]>([]);
   const [matrixRows, setMatrixRows] = useState<MatrixStoreInput[]>([]);
-  const [signalRows, setSignalRows] = useState<SignalStoreInput[]>([]);
+  const hasInitialStoreSignals = initialStoreSignals != null;
+  const [signalRows, setSignalRows] = useState<SignalStoreInput[]>(() =>
+    initialStoreSignals ? [...initialStoreSignals] : [],
+  );
   const [inventoryStockItems, setInventoryStockItems] = useState<
     WaveInventoryStockItem[]
   >([]);
@@ -288,6 +357,12 @@ const WaveScheduleSheetBody: React.FC<{
   }, [tenantId]);
 
   useEffect(() => {
+    if (initialStoreSignals != null) {
+      setSignalRows([...initialStoreSignals]);
+    }
+  }, [initialStoreSignals]);
+
+  useEffect(() => {
     let active = true;
     executeAuthenticatedGraphQL<{
       tenantFieldEfficiency?: { heatmap?: HeatmapCellInput[] | null } | null;
@@ -302,7 +377,13 @@ const WaveScheduleSheetBody: React.FC<{
         stockItems?: WaveInventoryStockItem[] | null;
       } | null;
       demoBudgetPacingAndLeaderboard?: WaveBudgetPacing | null;
-    }>(WAVE_SMART_SIGNALS_QUERY, { tenantId }, { operationKind: "query" })
+    }>(
+      hasInitialStoreSignals
+        ? WAVE_SMART_SIGNALS_NO_STORE_SIGNALS_QUERY
+        : WAVE_SMART_SIGNALS_QUERY,
+      { tenantId },
+      { operationKind: "query" },
+    )
       .then((res) => {
         if (!active) return;
         setHeatmapCells(res.data?.tenantFieldEfficiency?.heatmap ?? []);
@@ -312,7 +393,9 @@ const WaveScheduleSheetBody: React.FC<{
         setMatrixRows(
           res.data?.tenantProgramDashboardInsights?.storeActionMatrix?.rows ?? [],
         );
-        setSignalRows(res.data?.accountMapStoreSignals ?? []);
+        if (!hasInitialStoreSignals) {
+          setSignalRows(res.data?.accountMapStoreSignals ?? []);
+        }
         setInventoryStockItems(
           res.data?.inventoryWorkspace?.stockItems ?? [],
         );
@@ -323,14 +406,16 @@ const WaveScheduleSheetBody: React.FC<{
         setHeatmapCells([]);
         setQuadrantSkus([]);
         setMatrixRows([]);
-        setSignalRows([]);
+        if (!hasInitialStoreSignals) {
+          setSignalRows([]);
+        }
         setInventoryStockItems([]);
         setBudgetPacing(null);
       });
     return () => {
       active = false;
     };
-  }, [tenantId]);
+  }, [tenantId, hasInitialStoreSignals]);
   const [dateMode, setDateMode] = useState<WaveDateMode>("window");
   const [singleDate, setSingleDate] = useState<string>(initialDates.singleDate);
   const [windowStart, setWindowStart] = useState<string>(
@@ -1594,6 +1679,7 @@ export const WaveScheduleSheet: React.FC<WaveScheduleSheetProps> = ({
   onWaveCreated,
   initialSchedule,
   initialPlanId,
+  initialStoreSignals,
 }) => {
   const [busy, setBusy] = useState(false);
 
@@ -1628,6 +1714,7 @@ export const WaveScheduleSheet: React.FC<WaveScheduleSheetProps> = ({
             onWaveCreated={onWaveCreated}
             initialSchedule={initialSchedule}
             initialPlanId={initialPlanId}
+            initialStoreSignals={initialStoreSignals}
             onBusyChange={setBusy}
           />
         </Suspense>

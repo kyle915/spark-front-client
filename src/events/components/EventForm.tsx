@@ -21,9 +21,7 @@ import FormAddressSearch from "@shared/FormAddressSearch";
 import FormCheckbox from "@shared/FormCheckbox";
 import FormTextarea from "@shared/FormTextarea";
 
-import { ArrowLeftIcon, XCircleIcon } from "@heroicons/react/24/outline";
-import { PencilIcon } from "@heroicons/react/24/solid";
-import { SaveIcon } from "lucide-react";
+import { ArrowLeft, Pencil, SaveIcon, XCircle } from "lucide-react";
 
 import { LocationsQuery } from "@api/queries/LocationsQuery";
 import type { LocationsQuery as LocationsQueryType } from "@api/queries/__generated__/LocationsQuery.graphql";
@@ -1006,7 +1004,7 @@ export default function EventForm({
                 onClick={() => navigate(-1)}
                 className="inline-flex items-center cursor-pointer gap-2 text-sm opacity-70 hover:opacity-100 transition"
               >
-                <ArrowLeftIcon className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                 Back
               </button>
 
@@ -1016,7 +1014,7 @@ export default function EventForm({
                   className="btn btn-sm btn-outline"
                   onClick={() => navigate(-1)}
                 >
-                  <XCircleIcon className="w-4 h-4" />
+                  <XCircle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                   Cancel
                 </button>
                 <button
@@ -1033,7 +1031,7 @@ export default function EventForm({
             <div>
               <div className="flex items-center gap-2">
                 <span className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-                  <PencilIcon className="w-6 h-6" />
+                  <Pencil className="w-6 h-6" strokeWidth={1.85} aria-hidden="true" />
                   <h1>
                     {mode === "edit"
                       ? (defaultValues?.name ?? "Edit Event")
@@ -1549,7 +1547,7 @@ export default function EventForm({
               className="btn btn-sm btn-outline"
               to="/events/list"
             >
-              <XCircleIcon className="w-4 h-4" />
+              <XCircle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
               Cancel
             </Link>
             <button

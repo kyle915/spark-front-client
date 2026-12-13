@@ -83,7 +83,7 @@ describe("Wave 12 — Light/Dark Surface & Shadow Tokens, Chrome Polish & Quiet 
   it("Item #5d: aligns SparkSidebar collapsed width to 4.5rem and mounts .spark-sidebar-glyph mark", () => {
     const sidebar = read("src/layout/SparkSidebar.tsx");
     expect(sidebar).toContain("md:w-[4.5rem]");
-    expect(sidebar).toContain("md:w-16 is-collapsed");
+    expect(sidebar).toContain("is-collapsed md:w-[4.5rem]");
     expect(sidebar).toContain('className="spark-sidebar-glyph"');
   });
 

@@ -1066,6 +1066,30 @@ export async function installSprintR2Mocks(
     }
 
     if (
+      operationName === "ClientSignalCountsQuery" ||
+      queryText.includes("clientSignalCounts(")
+    ) {
+      await fulfill({
+        clientSignalCounts: {
+          oosCount: 1,
+          leadsCount: 1,
+          deckActivityCount: 1,
+        },
+      });
+      return;
+    }
+
+    if (
+      operationName === "PinnedPhotoRefsQuery" ||
+      queryText.includes("pinnedPhotoRefs(")
+    ) {
+      await fulfill({
+        pinnedPhotoRefs: [],
+      });
+      return;
+    }
+
+    if (
       operationName === "TenantRecapFieldTotalsQuery" ||
       queryText.includes("tenantRecapFieldTotals(")
     ) {

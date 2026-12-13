@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s63",
+    date: "December 13, 2026",
+    title: "Faster Client Home Above the Fold, Sharper KPI & Ask Spark Formatting, Cleaner Billing/Plans/Sample Stock Tables & Polished Shared Recaps",
+    items: [
+      "Client Home now brings your primary performance chart and setup checklist cleanly above the fold on laptops, keeps the mobile Channel Lens smoothly scrollable without clipping labels, prevents width jumps while field photos load, and loads faster on initial visit with fewer background requests.",
+      "Headline KPI strips now wrap eligibility disclaimers cleanly across two lines instead of clipping mid-word, align borders evenly across mobile and tablet grids, and pair with calmer store recommendations (keeping Rebook and Schedule demo upfront with secondary options tucked into a compact menu).",
+      "Ask Spark renders formatted answers immediately with zero raw markdown flicker and a single crisp focus frame around the message composer; Billing now displays the Brand & Account / Billing & Invoices breadcrumb, unobstructed search typing, clean right-aligned currency columns, and sentence-case View invoice controls.",
+      "Inbox, Approvals, Sample Stock, and Activation Plans fix wrapped Approve buttons, clipped store map cards, awkward mid-date table wraps, and unguarded plan progress ratios—while shared buyer recaps replace raw feedback keys with clear headings and clean up store preview drawers and short reference codes.",
+    ],
+  },
+  {
     id: "2026-12-13s62",
     date: "December 13, 2026",
     title: "Separate Views for Field Events vs. In-Store & On-Premise Samplings Across Performance, Recaps, Account Map & Ask Spark",

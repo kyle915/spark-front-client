@@ -1,12 +1,12 @@
 import { useState, useRef } from "react";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
-  CalendarIcon,
-  ChevronDownIcon,
-  XMarkIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from "@heroicons/react/24/outline";
+  Calendar,
+  ChevronDown,
+  X,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import {
   format,
   startOfMonth,
@@ -194,7 +194,7 @@ export function DateRangePicker({
           onClick={() => setIsOpen((o) => !o)}
           className="w-full min-h-11 input input-bordered rounded-full px-4 pr-12 flex items-center gap-2 text-sm text-left"
         >
-          <CalendarIcon className="h-4 w-4 text-base-content/50 shrink-0" />
+          <Calendar className="h-4 w-4 text-base-content/50 shrink-0" strokeWidth={1.85} aria-hidden="true" />
           <span
             className={
               value?.from ? "text-base-content" : "text-base-content/40"
@@ -212,12 +212,14 @@ export function DateRangePicker({
               onClick={clearRange}
               className="p-1 hover:bg-base-200 rounded-full text-base-content/50 hover:text-base-content transition-colors"
             >
-              <XMarkIcon className="w-4 h-4" />
+              <X className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
             </button>
           )}
           <div className="pointer-events-none pr-1">
-            <ChevronDownIcon
+            <ChevronDown
               className={`w-5 h-5 transition-transform opacity-70 ${isOpen ? "rotate-180" : ""}`}
+              strokeWidth={1.85}
+              aria-hidden="true"
             />
           </div>
         </div>
@@ -232,7 +234,7 @@ export function DateRangePicker({
                 onClick={prevMonth}
                 className="p-2 rounded-full hover:bg-base-200 text-base-content/60 hover:text-base-content transition-colors"
               >
-                <ChevronLeftIcon className="w-5 h-5" />
+                <ChevronLeft className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
               </button>
 
               <span className="text-sm font-semibold text-base-content/50 tracking-widest uppercase">
@@ -244,7 +246,7 @@ export function DateRangePicker({
                 onClick={nextMonth}
                 className="p-2 rounded-full hover:bg-base-200 text-base-content/60 hover:text-base-content transition-colors"
               >
-                <ChevronRightIcon className="w-5 h-5" />
+                <ChevronRight className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
               </button>
             </div>
 

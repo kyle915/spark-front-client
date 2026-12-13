@@ -1,6 +1,6 @@
 import React, { Suspense, useState } from "react";
 import { Link } from "react-router";
-import { ArrowUpRight, Calendar } from "lucide-react";
+import { ArrowUpRight, Calendar, MoreHorizontal } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { TenantStoreInsightsQuery } from "@/api/queries/TenantStoreInsightsQuery";
 import { PilotMutationsCreateStoreActionMutation } from "@/api/mutations/PilotMutationsCreateStoreActionMutation";
@@ -70,7 +70,7 @@ const InsightCategoryBadge: React.FC<{ code: string }> = ({ code }) => {
     code === "rebate_budget_cap";
   return (
     <span
-      className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold mr-1.5 mb-1"
+      className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold mr-1.5 mb-1"
       style={
         isWarning
           ? {
@@ -437,22 +437,6 @@ const RecommendationRow: React.FC<{
               >
                 Rebook
               </button>
-              <button
-                type="button"
-                onClick={() => setOpenAction("hold")}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold transition active:scale-[0.98]"
-                style={SECONDARY_BTN_STYLE}
-              >
-                Hold
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpenAction("restock")}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold transition active:scale-[0.98]"
-                style={SECONDARY_BTN_STYLE}
-              >
-                Restock check
-              </button>
               <Link
                 to={`/requests/create?venue=${encodeURIComponent(item.subject)}`}
                 className="px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-80"
@@ -463,24 +447,64 @@ const RecommendationRow: React.FC<{
               >
                 Schedule demo →
               </Link>
-              {extractRetailerBannerName(item.subject) ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    useBuyerPackStore.getState().openBuyerPack({
-                      retailer: extractRetailerBannerName(item.subject),
-                      startDate: item.periodStart ?? undefined,
-                      endDate: item.periodEnd ?? undefined,
-                      autoGenerate: true,
-                    })
-                  }
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-80 cursor-pointer"
-                  style={SECONDARY_BTN_STYLE}
-                  title={`Build a 1-click Buyer Pitch Pack for ${extractRetailerBannerName(item.subject)}`}
+              <details className="relative">
+                <summary
+                  className="spark-btn-ghost !py-1.5 !px-2 list-none cursor-pointer inline-flex items-center justify-center [&::-webkit-details-marker]:hidden"
+                  aria-label="More store actions"
                 >
-                  Build Buyer Pack
-                </button>
-              ) : null}
+                  <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden="true" />
+                </summary>
+                <div
+                  className="spark-popover absolute right-0 mt-1.5 z-30 min-w-[176px] rounded-xl p-1 flex flex-col gap-0.5"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                    boxShadow: "var(--spark-elev-2)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.closest("details")?.removeAttribute("open");
+                      setOpenAction("hold");
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)]"
+                    style={TEXT}
+                  >
+                    Hold
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.closest("details")?.removeAttribute("open");
+                      setOpenAction("restock");
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)]"
+                    style={TEXT}
+                  >
+                    Restock check
+                  </button>
+                  {extractRetailerBannerName(item.subject) ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.currentTarget.closest("details")?.removeAttribute("open");
+                        useBuyerPackStore.getState().openBuyerPack({
+                          retailer: extractRetailerBannerName(item.subject),
+                          startDate: item.periodStart ?? undefined,
+                          endDate: item.periodEnd ?? undefined,
+                          autoGenerate: true,
+                        });
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)]"
+                      style={TEXT}
+                      title={`Build a 1-click Buyer Pitch Pack for ${extractRetailerBannerName(item.subject)}`}
+                    >
+                      Build Buyer Pack
+                    </button>
+                  ) : null}
+                </div>
+              </details>
             </>
           )}
         </div>
@@ -655,6 +679,57 @@ export const AlertsCard: React.FC<{ items: readonly AlertItem[] }> = ({
   items,
 }) => {
   if (!items.length) return null;
+  if (items.length <= 2) {
+    return (
+      <section
+        aria-label="Program alerts"
+        className="rounded-lg border px-3.5 py-2.5 space-y-2"
+        style={{
+          background: "var(--spark-surface)",
+          borderColor: "var(--spark-border)",
+        }}
+      >
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h2
+            className="text-xs font-semibold uppercase tracking-wide m-0"
+            style={META}
+          >
+            Alerts
+          </h2>
+          <span className="text-xs" style={META}>
+            From approved recaps
+          </span>
+        </div>
+        <ul className="m-0 p-0 list-none space-y-1.5">
+          {items.map((item, i) => (
+            <li
+              key={item.id}
+              className={i > 0 ? "pt-1.5 border-t" : undefined}
+              style={i > 0 ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+            >
+              <div className="flex flex-wrap items-center gap-1">
+                <InsightCategoryBadge code={item.code} />
+                <SubjectStoreChip
+                  subject={item.subject}
+                  kind={item.kind}
+                  scopeKey={item.scopeKey}
+                />
+              </div>
+              <p className="text-xs sm:text-sm leading-snug m-0" style={TEXT}>
+                {item.text}
+              </p>
+              {item.isDraft ? (
+                <p className="text-xs mt-0.5 mb-0" style={META}>
+                  Draft
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {items.some((i) => i.isDraft) ? <DraftNote /> : null}
+      </section>
+    );
+  }
   return (
     <section className="spark-card spark-data-card rounded-xl">
       <div className="flex items-baseline justify-between mb-4 flex-wrap gap-x-4 gap-y-1">

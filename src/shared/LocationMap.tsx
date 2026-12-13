@@ -40,6 +40,7 @@ interface Props {
   address?: string | null;
   zoom?: number;
   apiKey?: string;
+  heightClassName?: string;
 }
 
 const PanToMarker: FC<{ lat: number; lng: number; minZoom?: number }> = ({
@@ -84,6 +85,7 @@ const LocationMap: FC<Props> = ({
   address,
   zoom = 13,
   apiKey,
+  heightClassName = "h-64",
 }) => {
   const mapStyle = useSparkMapStyle();
   const authFailed = useMapsAuthFailure();
@@ -132,20 +134,24 @@ const LocationMap: FC<Props> = ({
 
   if (!resolvedApiKey || hasAuthFailure) {
     return (
-      <div className="spark-map-print-hide relative rounded-2xl overflow-hidden border border-base-100/20">
+      <div
+        className={`spark-map-print-hide relative w-full ${heightClassName} rounded-2xl overflow-hidden border border-base-100/20`}
+      >
         <SparkMapFallback
           label={activeLabel}
           address={activeAddress}
           coordinates={markerPosition}
           authFailed={hasAuthFailure}
-          className="h-64 w-full"
+          className="h-full w-full"
         />
       </div>
     );
   }
 
   return (
-    <div className="spark-map-print-hide relative h-64 w-full rounded-2xl overflow-hidden border border-base-100/20">
+    <div
+      className={`spark-map-print-hide relative w-full ${heightClassName} rounded-2xl overflow-hidden border border-base-100/20`}
+    >
       <SparkMapProvider apiKey={resolvedApiKey}>
         <GMap
           defaultCenter={markerPosition}

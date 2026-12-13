@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { useMutation } from "react-relay/hooks";
 import { ShareRecapByEmailMutation } from "@/api/mutations/ShareRecapByEmailMutation";
 import type { ShareRecapByEmailMutation as ShareRecapByEmailMutationType } from "@/api/mutations/__generated__/ShareRecapByEmailMutation.graphql";
@@ -115,10 +116,10 @@ export default function ShareRecapModal({
     <div className="space-y-5">
       <div>
         <p
-          className="mono text-[10px] mb-2"
+          className="mono text-xs mb-2"
           style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-lime)",
+            letterSpacing: "0.1em",
+            color: "var(--spark-text)",
           }}
         >
           PUBLIC LINK
@@ -154,7 +155,7 @@ export default function ShareRecapModal({
           />
         </div>
         <p
-          className="text-[11px] mt-2"
+          className="text-xs mt-2"
           style={{ color: "var(--spark-text-meta)" }}
         >
           Anyone with the link can view the recap — no login needed.
@@ -165,10 +166,10 @@ export default function ShareRecapModal({
 
       <div>
         <p
-          className="mono text-[10px] mb-2"
+          className="mono text-xs mb-2"
           style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-lime)",
+            letterSpacing: "0.1em",
+            color: "var(--spark-text)",
           }}
         >
           EMAIL IT
@@ -211,7 +212,7 @@ export default function ShareRecapModal({
             style={{
               background: "rgba(var(--spark-accent-rgb),0.08)",
               border: "1px solid rgba(var(--spark-accent-rgb),0.3)",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             ✓ Sent to {sentTo} recipient{sentTo === 1 ? "" : "s"} — the email
@@ -248,10 +249,6 @@ export default function ShareRecapModal({
               minHeight: 44,
               background: "var(--spark-lime)",
               color: "var(--spark-on-accent)",
-              boxShadow:
-                recipientsRaw.trim().length > 0
-                  ? "0 0 16px rgba(var(--spark-accent-rgb),0.35)"
-                  : "none",
             }}
           />
         )}
@@ -295,21 +292,37 @@ export default function ShareRecapModal({
         aria-label="Share recap"
       >
         <div
-          className="p-5"
+          className="p-5 flex items-start justify-between gap-3"
           style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.08)" }}
         >
-          <p
-            className="mono text-[10px] mb-1"
+          <div className="min-w-0">
+            <p
+              className="mono text-xs mb-1"
+              style={{
+                letterSpacing: "0.1em",
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              SHARE RECAP
+            </p>
+            <h2 className="display text-xl font-bold truncate">
+              {recapName || "Activation recap"}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSending}
+            aria-label="Close share dialog"
+            className="w-8 h-8 rounded-lg grid place-items-center shrink-0 transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] disabled:opacity-50 cursor-pointer"
             style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
+              color: "var(--spark-text-secondary)",
+              border: "1px solid var(--spark-border)",
+              background: "transparent",
             }}
           >
-            SHARE RECAP
-          </p>
-          <h2 className="display text-xl font-bold truncate">
-            {recapName || "Activation recap"}
-          </h2>
+            <X size={16} strokeWidth={1.85} aria-hidden="true" />
+          </button>
         </div>
         <div className="p-5">{body}</div>
       </div>

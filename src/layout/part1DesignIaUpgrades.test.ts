@@ -150,7 +150,7 @@ describe("Part 1 — Design, Look/Feel & IA Craft", () => {
     );
     const insights = read("src/components/pages/insights/SparkInsights.tsx");
 
-    expect(clientDash).toContain("space-y-5 w-full");
+    expect(clientDash).toContain("space-y-4 w-full");
     expect(clientDash).not.toContain("max-w-[1600px]");
     expect(clientDash).toContain("hasLiveProgram={hasLiveProgram}");
     expect(clientDash).not.toContain("hover:bg-base-300/40");

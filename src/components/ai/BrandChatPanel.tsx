@@ -27,6 +27,7 @@ import type { BrandChatMutationsAskMutation } from "@api/mutations/__generated__
 import type { BrandChatMutationsClearMutation } from "@api/mutations/__generated__/BrandChatMutationsClearMutation.graphql";
 import type { BrandChatMutationsReportUnhelpfulMutation } from "@api/mutations/__generated__/BrandChatMutationsReportUnhelpfulMutation.graphql";
 import type { JumpOrigin } from "@/motion/opsMotion";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import AiMarkdown from "./LazyAiMarkdown";
 import { autolinkEntitiesInMarkdown } from "./aiMarkdownEntityLinks";
 import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame";
@@ -431,26 +432,9 @@ export default function BrandChatPanel({
   }, [question]);
 
   // Dismiss past-threads menu on outside click or Escape.
-  useEffect(() => {
-    if (!threadsOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (
-        threadsMenuRef.current &&
-        !threadsMenuRef.current.contains(e.target as Node)
-      ) {
-        setThreadsOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setThreadsOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [threadsOpen]);
+  useDismissableLayer(threadsOpen, () => setThreadsOpen(false), threadsMenuRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
 
   const upsertSessionEntry = useCallback(
     (convId: string | null | undefined, promptText: string, createdAt: string) => {
@@ -507,7 +491,7 @@ export default function BrandChatPanel({
       environment,
       BrandChatQuery,
       { tenantId, conversationId: null },
-      { fetchPolicy: "network-only" },
+      { fetchPolicy: loadAttempt > 0 ? "network-only" : "store-or-network" },
     )
       .toPromise()
       .then((data) => {
@@ -1077,7 +1061,7 @@ export default function BrandChatPanel({
       open={open}
       title="Ask Spark"
       contextLabel={pageLabel}
-      subtitle={`Grounded in ${brand}'s approved program data`}
+      subtitle={`Grounded in ${brand}'s approved data`}
       headerExtra={headerActions}
       onClose={onClose}
     >
@@ -1312,10 +1296,9 @@ export default function BrandChatPanel({
         }}
       >
         <div
-          className="flex items-end gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 transition"
+          className="flex items-end gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 border border-[var(--spark-border)] focus-within:border-[var(--spark-text)] transition"
           style={{
             background: "var(--spark-surface-2)",
-            border: "1px solid var(--spark-border)",
           }}
         >
           <textarea
@@ -1337,7 +1320,7 @@ export default function BrandChatPanel({
                 : "Ask about stores, conversion, POS, or next wave… (Shift+Enter for new line)"
             }
             aria-label="Ask Spark"
-            className="flex-1 min-w-0 max-h-36 resize-none bg-transparent py-1 text-[13.5px] leading-snug outline-none disabled:opacity-60"
+            className="spark-no-inner-focus-ring flex-1 min-w-0 max-h-36 resize-none bg-transparent py-1 text-[13.5px] leading-snug outline-none disabled:opacity-60"
             style={{ color: "var(--spark-text)" }}
           />
           {pending ? (

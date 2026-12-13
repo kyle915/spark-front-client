@@ -228,7 +228,7 @@ function AccessManager({ tenantId }: { tenantId: string }) {
     BrandGroupAccessQuery,
     { tenantId },
     {
-      fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only",
+      fetchPolicy: fetchKey === 0 ? "store-or-network" : "network-only",
       fetchKey,
     },
   );
@@ -352,7 +352,7 @@ export function BrandComparePanel({
     [period, customStart, customEnd],
   );
 
-  const fetchPortfolio = useCallback(async () => {
+  const fetchPortfolio = useCallback(async (force = false) => {
     setLoading(true);
     setError(null);
     try {
@@ -366,7 +366,7 @@ export function BrandComparePanel({
           endDate: range.endDate,
           coActivationsOnly: coOnly,
         },
-        { operationKind: "query", bypassCache: true },
+        { operationKind: "query", ...(force ? { bypassCache: true } : {}) },
       );
       if (res.errors?.length) {
         throw new Error(res.errors[0].message || "Couldn't load portfolio data.");
@@ -381,7 +381,7 @@ export function BrandComparePanel({
   }, [tenantId, range.startDate, range.endDate, coOnly]);
 
   useEffect(() => {
-    void fetchPortfolio();
+    void fetchPortfolio(false);
   }, [fetchPortfolio]);
 
   const enrichedBrands = useMemo(
@@ -778,7 +778,7 @@ export function BrandComparePanel({
           <p className="m-0">{error}</p>
           <button
             type="button"
-            onClick={() => void fetchPortfolio()}
+            onClick={() => void fetchPortfolio(true)}
             className="spark-btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
             style={FIELD}
           >

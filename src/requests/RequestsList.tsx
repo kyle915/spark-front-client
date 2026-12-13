@@ -39,14 +39,16 @@ import type { LocationsQuery as LocationsQueryType } from "@api/queries/__genera
 
 //Icons
 import {
-  EyeIcon,
-  CheckCircleIcon,
-  PencilIcon,
-  XCircleIcon,
-  CalendarDaysIcon,
-  ClipboardDocumentListIcon,
-} from "@heroicons/react/24/outline";
-import { ChevronDown, Funnel, FunnelXIcon } from "lucide-react";
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardList,
+  Eye,
+  Funnel,
+  FunnelXIcon,
+  Pencil,
+  XCircle,
+} from "lucide-react";
 import FormAutocomplete from "@/shared/FormAutocomplete";
 import type { DeclineRequestMutation as DeclineRequestMutationType } from "@api/mutations/__generated__/DeclineRequestMutation.graphql";
 import type { ApproveRequestMutation as ApproveRequestMutationType } from "@api/mutations/__generated__/ApproveRequestMutation.graphql";
@@ -314,7 +316,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
             className="btn btn-xs btn-ghost"
             onClick={() => handleViewRequest(request)}
           >
-            <EyeIcon className="w-5 h-5" />
+            <Eye className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
           </button>
 
           <button
@@ -322,7 +324,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
             className="btn btn-xs btn-ghost"
             onClick={() => handleEditRequest(request)}
           >
-            <PencilIcon className="w-5 h-5" />
+            <Pencil className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
           </button>
 
           <button
@@ -346,7 +348,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
             }
             disabled={!canCreateEvent || isApproveInFlight}
           >
-            <CalendarDaysIcon className="w-5 h-5" />
+            <CalendarDays className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
           </button>
 
           <button
@@ -356,7 +358,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
             onClick={() => handleApproveRequest(request)}
             disabled={isApproved}
           >
-            <CheckCircleIcon className="w-5 h-5" />
+            <CheckCircle2 className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
           </button>
 
           <button
@@ -366,7 +368,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
             onClick={() => handleDeclineClick(request)}
             disabled={isDeclined || isDeclineInFlight}
           >
-            <XCircleIcon className="w-5 h-5" />
+            <XCircle className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
           </button>
         </div>
       );
@@ -773,9 +775,9 @@ const RequestsList = ({ fixedFilters }: RequestsListProps) => {
           <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
             <div className="p-2 rounded-xl bg-primary/10 text-primary">
               {fixedFilters?.edited ? (
-                <PencilIcon className="w-8 h-8" />
+                <Pencil className="w-8 h-8" strokeWidth={1.85} aria-hidden="true" />
               ) : (
-                <ClipboardDocumentListIcon className="w-8 h-8" />
+                <ClipboardList className="w-8 h-8" strokeWidth={1.85} aria-hidden="true" />
               )}
             </div>
             <h1>{fixedFilters?.edited ? "Edited Requests" : "All Requests"}</h1>
@@ -787,7 +789,7 @@ const RequestsList = ({ fixedFilters }: RequestsListProps) => {
             onClick={() => navigate("/event/create")}
             className="btn btn-primary btn-sm gap-2"
           >
-            <CalendarDaysIcon className="w-4 h-4" />
+            <CalendarDays className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
             Create Event
           </button>
         </div>

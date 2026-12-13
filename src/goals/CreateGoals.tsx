@@ -2,7 +2,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link } from "react-router";
-import { ArrowLeftIcon } from "@heroicons/react/24/solid";
+import { ArrowLeft } from "lucide-react";
 
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -148,7 +148,7 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
           className="inline-flex items-center gap-1.5 text-xs font-medium transition hover:opacity-100"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          <ArrowLeftIcon className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.85} aria-hidden="true" />
           Back to Goals
         </Link>
       </div>

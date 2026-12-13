@@ -257,15 +257,7 @@ export function SharedDeckEngagementStrip({
   return (
     <section
       aria-label="Shared deck engagement"
-      className={embedded ? "space-y-3" : "rounded-2xl p-4 sm:p-5 space-y-3"}
-      style={
-        embedded
-          ? undefined
-          : {
-              background: "var(--spark-surface)",
-              border: "1px solid var(--spark-border)",
-            }
-      }
+      className={embedded ? "space-y-3" : "spark-card p-4 sm:p-5 space-y-3"}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -352,7 +344,7 @@ export function SharedDeckEngagementStrip({
             >
               Inbound buyer inquiries
             </span>
-            <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
               Convert buyer interest directly into a demo wave
             </span>
           </div>
@@ -376,13 +368,13 @@ export function SharedDeckEngagementStrip({
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
                         style={statusStyle}
                       >
                         {buyerInquiryStatusLabel(statusVal)}
                       </span>
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
                         style={{
                           background: "var(--spark-ok-bg)",
                           color: "var(--spark-ok-ink)",
@@ -400,7 +392,7 @@ export function SharedDeckEngagementStrip({
                       </span>
                       {inq.storesCount ? (
                         <span
-                          className="text-[11px] font-medium tab-num"
+                          className="text-xs font-medium tab-num"
                           style={{ color: "var(--spark-text-secondary)" }}
                         >
                           ({inq.storesCount} doors)
@@ -408,7 +400,7 @@ export function SharedDeckEngagementStrip({
                       ) : null}
                       {rel ? (
                         <span
-                          className="text-[11px] tab-num"
+                          className="text-xs tab-num"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           · {rel}
@@ -424,7 +416,7 @@ export function SharedDeckEngagementStrip({
                       </p>
                     ) : null}
                     <p
-                      className="text-[11px] m-0"
+                      className="text-xs m-0"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {[inq.buyerEmail, inq.deckTitle].filter(Boolean).join(" · ")}
@@ -443,7 +435,7 @@ export function SharedDeckEngagementStrip({
                           inq.statusNote,
                         )
                       }
-                      className="rounded-lg px-2 py-1 text-[11.5px] font-medium cursor-pointer disabled:opacity-60"
+                      className="rounded-lg px-2 py-1 text-xs font-medium cursor-pointer disabled:opacity-60"
                       style={{
                         background: "var(--spark-surface-2)",
                         border: "1px solid var(--spark-border)",
@@ -459,27 +451,27 @@ export function SharedDeckEngagementStrip({
                     {inq.buyerEmail ? (
                       <a
                         href={`mailto:${encodeURIComponent(inq.buyerEmail)}?subject=${encodeURIComponent(`Re: ${inq.deckTitle || "Sampling Expansion"}`)}`}
-                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium no-underline transition hover:opacity-85"
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium no-underline transition hover:opacity-85"
                         style={{
                           background: "var(--spark-surface-2)",
                           border: "1px solid var(--spark-border)",
                           color: "var(--spark-text-secondary)",
                         }}
                       >
-                        <Mail size={11.5} />
+                        <Mail size={12} />
                         <span>Reply</span>
                       </a>
                     ) : null}
                     <Link
                       to={waveUrl}
-                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-semibold no-underline transition hover:opacity-90"
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold no-underline transition hover:opacity-90"
                       style={{
                         background: "var(--spark-text)",
                         color: "var(--spark-surface)",
                         border: "1px solid var(--spark-text)",
                       }}
                     >
-                      <CalendarPlus size={11.5} />
+                      <CalendarPlus size={12} />
                       <span>Plan Expansion Wave</span>
                     </Link>
                   </div>
@@ -509,7 +501,7 @@ export function SharedDeckEngagementStrip({
                     {item.title}
                   </span>
                   <span
-                    className="text-[11px] font-semibold tab-num px-1.5 py-0.5 rounded-md shrink-0"
+                    className="text-xs font-semibold tab-num px-1.5 py-0.5 rounded-md shrink-0"
                     style={{
                       background: "var(--spark-surface-2)",
                       color: "var(--spark-text-secondary)",
@@ -521,7 +513,7 @@ export function SharedDeckEngagementStrip({
                   </span>
                   {item.inquiries > 0 ? (
                     <span
-                      className="text-[11px] font-semibold tab-num px-1.5 py-0.5 rounded-md shrink-0"
+                      className="text-xs font-semibold tab-num px-1.5 py-0.5 rounded-md shrink-0"
                       style={{
                         background: "var(--spark-ok-bg)",
                         color: "var(--spark-ok-ink)",
@@ -534,7 +526,7 @@ export function SharedDeckEngagementStrip({
                   ) : null}
                 </div>
                 <p
-                  className="text-[11.5px] m-0 mt-0.5 truncate"
+                  className="text-xs m-0 mt-0.5 truncate"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {[item.subtitle, lastRel ? `Last viewed ${lastRel}` : null]
@@ -547,7 +539,7 @@ export function SharedDeckEngagementStrip({
                 <button
                   type="button"
                   onClick={() => void handleCopy(item)}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition hover:opacity-85 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition hover:opacity-85 cursor-pointer"
                   style={{
                     background: "var(--spark-surface-2)",
                     border: "1px solid var(--spark-border)",
@@ -565,7 +557,7 @@ export function SharedDeckEngagementStrip({
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium no-underline transition hover:opacity-85"
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium no-underline transition hover:opacity-85"
                   style={{
                     background: "transparent",
                     border: "1px solid var(--spark-border)",
@@ -573,7 +565,7 @@ export function SharedDeckEngagementStrip({
                   }}
                 >
                   <span>Open</span>
-                  <ExternalLink size={11.5} strokeWidth={1.85} />
+                  <ExternalLink size={12} strokeWidth={1.85} />
                 </a>
               </div>
             </li>

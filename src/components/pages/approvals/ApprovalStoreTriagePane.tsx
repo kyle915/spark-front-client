@@ -70,16 +70,23 @@ function hasCoords(
   coords: readonly (number | string | null | undefined)[] | null | undefined,
 ): coords is readonly [number | string, number | string] {
   if (!coords || coords.length < 2) return false;
+  if (
+    coords[0] == null ||
+    coords[1] == null ||
+    coords[0] === "" ||
+    coords[1] === ""
+  ) {
+    return false;
+  }
   const lat = Number(coords[0]);
   const lng = Number(coords[1]);
   return (
     Number.isFinite(lat) &&
     Number.isFinite(lng) &&
-    !(lat === 0 && lng === 0) &&
-    lat >= -90 &&
-    lat <= 90 &&
-    lng >= -180 &&
-    lng <= 180
+    lat !== 0 &&
+    lng !== 0 &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180
   );
 }
 
@@ -164,7 +171,7 @@ const MapCard: React.FC<{
       </div>
 
       {hasCoords(coordinates) ? (
-        <div className="h-[200px] w-full relative">
+        <div className="h-[200px] w-full relative overflow-hidden">
           <Suspense
             fallback={
               <div className="skeleton-block w-full h-full" aria-label="Loading map" />
@@ -175,6 +182,7 @@ const MapCard: React.FC<{
               label={venue}
               address={address || undefined}
               zoom={14}
+              heightClassName="h-full"
             />
           </Suspense>
         </div>
@@ -325,7 +333,7 @@ const ResolvedStoreProfilePanel: React.FC<{
                     autoGenerate: true,
                   })
                 }
-                className="spark-btn-ghost text-[11px] px-2.5 py-1 rounded-lg cursor-pointer"
+                className="spark-btn-ghost text-xs px-2.5 py-1 rounded-lg cursor-pointer"
               >
                 Buyer Pack
               </button>
@@ -333,7 +341,7 @@ const ResolvedStoreProfilePanel: React.FC<{
             {fullProfileHref ? (
               <Link
                 to={fullProfileHref}
-                className="spark-btn-ghost text-[11px] px-2.5 py-1 rounded-lg no-underline inline-flex items-center gap-1"
+                className="spark-btn-ghost text-xs px-2.5 py-1 rounded-lg no-underline inline-flex items-center gap-1"
               >
                 Full store
                 <ArrowUpRight size={11} />
@@ -379,7 +387,7 @@ const ResolvedStoreProfilePanel: React.FC<{
                 border: RULE,
               }}
             >
-              <dt className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+              <dt className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                 {stat.label}
               </dt>
               <dd
@@ -389,7 +397,7 @@ const ResolvedStoreProfilePanel: React.FC<{
                 {stat.value}
               </dd>
               <dd
-                className="m-0 text-[11px] truncate"
+                className="m-0 text-xs truncate"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {stat.note}
@@ -409,13 +417,13 @@ const ResolvedStoreProfilePanel: React.FC<{
 
         {store.products.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
               Top SKUs:
             </span>
             {store.products.slice(0, 3).map((p) => (
               <span
                 key={p.label}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] tab-num"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs tab-num"
                 style={{
                   background: "rgba(var(--spark-ink-rgb), 0.04)",
                   border: RULE,
@@ -448,7 +456,7 @@ const ResolvedStoreProfilePanel: React.FC<{
               <Camera size={13.5} style={{ color: "var(--spark-text-secondary)" }} />
               Recent shelf &amp; table photos
             </span>
-            <span className="text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+            <span className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
               {store.photos.length} on file
             </span>
           </div>
@@ -486,7 +494,7 @@ const ResolvedStoreProfilePanel: React.FC<{
           <h3 className="text-xs font-semibold m-0" style={{ color: "var(--spark-text)" }}>
             Past recap history
           </h3>
-          <span className="text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+          <span className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
             {store.visitTotal} {store.visitTotal === 1 ? "visit" : "visits"}
           </span>
         </div>
@@ -529,7 +537,7 @@ const ResolvedStoreProfilePanel: React.FC<{
                       ) : null}
                     </p>
                     <p
-                      className="text-[11px] tab-num mt-0.5 m-0 truncate"
+                      className="text-xs tab-num mt-0.5 m-0 truncate"
                       style={{ color: "var(--spark-text-secondary)" }}
                     >
                       {metrics.length > 0
@@ -547,7 +555,7 @@ const ResolvedStoreProfilePanel: React.FC<{
                     </Link>
                   ) : (
                     <span
-                      className="text-[11px] shrink-0"
+                      className="text-xs shrink-0"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {visitStatusLabel(v.status, false)}
@@ -652,7 +660,7 @@ export const ApprovalStoreTriagePane: React.FC<{
       <div className="p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span
-            className="text-[11px] font-semibold tab-num"
+            className="text-xs font-semibold tab-num"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {item.codeLabel ? `${item.codeLabel} · ` : ""}
@@ -764,7 +772,7 @@ export const ApprovalStoreTriagePane: React.FC<{
             {item.products.map((prod) => (
               <span
                 key={prod}
-                className="px-2 py-0.5 rounded-full text-[11px]"
+                className="px-2 py-0.5 rounded-full text-xs"
                 style={{
                   background: "rgba(var(--spark-ink-rgb), 0.05)",
                   color: "var(--spark-text-secondary)",

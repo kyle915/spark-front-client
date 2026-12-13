@@ -63,7 +63,7 @@ export const SparkMobileDock: React.FC = () => {
   return (
     <nav
       aria-label="Mobile quick navigation"
-      className="md:hidden print:hidden fixed bottom-0 inset-x-0 z-30"
+      className="spark-scale md:hidden print:hidden fixed bottom-0 inset-x-0 z-30"
       style={{
         background: "color-mix(in srgb, var(--spark-surface) 92%, transparent)",
         backdropFilter: "blur(14px)",
@@ -110,7 +110,7 @@ export const SparkMobileDock: React.FC = () => {
                     tenantId: tenantId ? String(tenantId) : undefined,
                   });
                 }}
-                className="relative flex flex-col items-center justify-center gap-1 text-[10.5px] font-medium leading-none transition cursor-pointer"
+                className="relative flex flex-col items-center justify-center gap-1 text-xs font-medium leading-none transition cursor-pointer"
                 style={{ color }}
               >
                 <Icon size={18} strokeWidth={1.8} />
@@ -128,7 +128,7 @@ export const SparkMobileDock: React.FC = () => {
               onTouchStart={() => warmDockPath(item.to)}
               onFocus={() => warmDockPath(item.to)}
               onClick={() => setOpen(false)}
-              className={`relative flex flex-col items-center justify-center gap-1 text-[10.5px] leading-none no-underline transition ${
+              className={`relative flex flex-col items-center justify-center gap-1 text-xs leading-none no-underline transition ${
                 on ? "font-semibold" : "font-medium"
               }`}
               style={{ color }}

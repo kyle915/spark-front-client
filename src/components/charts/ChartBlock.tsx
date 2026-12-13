@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Check,
   Download,
   ImageDown,
   Maximize2,
@@ -381,14 +382,21 @@ export default function ChartBlock({
           <button
             type="button"
             onClick={() => void copyTable()}
-            className="px-2 py-1 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer"
+            className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
             style={{
               border: "1px solid var(--spark-border)",
               color: "var(--spark-text-secondary)",
               background: "transparent",
             }}
           >
-            {copied ? "✓ Copied" : "Copy rows"}
+            {copied ? (
+              <>
+                <Check size={13} strokeWidth={2} aria-hidden="true" />
+                <span>Copied</span>
+              </>
+            ) : (
+              "Copy rows"
+            )}
           </button>
           <button
             type="button"

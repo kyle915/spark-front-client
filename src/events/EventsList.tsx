@@ -47,17 +47,18 @@ import type { DeclineEventMutation as DeclineEventMutationType } from "@api/muta
 import environment from "@api/relay/environment";
 
 //Icons
-import { EyeIcon, PencilIcon } from "@heroicons/react/24/outline";
-import { XCircleIcon } from "@heroicons/react/24/solid";
 import {
   Archive,
+  CalendarDays,
   CheckCircleIcon,
+  ChevronDown,
+  Eye,
   FilterIcon,
   FunnelXIcon,
   PauseCircleIcon,
-  ChevronDown,
+  Pencil,
+  XCircle,
 } from "lucide-react";
-import { CalendarDaysIcon } from "@heroicons/react/24/solid";
 import { useAlertStore } from "@/store/alertStore";
 import ConfirmationModal from "@/shared/ConfirmationModal";
 import { toEventStatusFilterEnum } from "@/events/eventStatusFilter";
@@ -396,14 +397,14 @@ const EventsListInner = ({
             className="btn btn-xs btn-ghost"
             onClick={() => handleViewEvent(dataEvent)}
           >
-            <EyeIcon className="w-5 h-5" />
+            <Eye className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
           </button>
           <button
             type="button"
             className="btn btn-xs btn-ghost"
             onClick={() => handleEditEvent(dataEvent)}
           >
-            <PencilIcon className="w-5 h-5" />
+            <Pencil className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
           </button>
           {isArchivedView ? null : (
             <>
@@ -425,7 +426,7 @@ const EventsListInner = ({
                 disabled={isDeclined || isDeclining}
                 aria-label="Decline event"
               >
-                <XCircleIcon className="w-5 h-5" />
+                <XCircle className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -755,11 +756,11 @@ const EventsList = ({ fixedFilters }: EventsListProps) => {
         <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
           <div className="p-2 rounded-xl bg-primary/10 text-primary">
             {isEditedView ? (
-              <PencilIcon className="w-8 h-8" />
+              <Pencil className="w-8 h-8" strokeWidth={1.85} aria-hidden="true" />
             ) : isArchivedView ? (
               <Archive className="w-8 h-8" />
             ) : (
-              <CalendarDaysIcon className="w-8 h-8" />
+              <CalendarDays className="w-8 h-8" strokeWidth={1.85} aria-hidden="true" />
             )}
           </div>
           <h1>{pageTitle}</h1>

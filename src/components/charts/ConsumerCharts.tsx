@@ -581,10 +581,21 @@ export const WeeklyPlot: React.FC<{
 
           const avgText = `Avg ${count(Math.round(avg))}`;
           ctx.font = "600 10.5px 'JetBrains Mono', ui-monospace, monospace";
+          const avgW = Math.ceil(ctx.measureText(avgText).width);
+          const padX = 5;
+          const badgeH = 16;
+          const badgeX = chartArea.right - avgW - padX * 2 - 2;
+          const badgeY = Math.max(chartArea.top + 2, avgY - badgeH - 6);
+          ctx.save();
+          ctx.fillStyle = chartSurface();
+          ctx.beginPath();
+          ctx.roundRect(badgeX, badgeY, avgW + padX * 2, badgeH, 4);
+          ctx.fill();
           ctx.fillStyle = chartQuiet();
           ctx.textAlign = "right";
-          ctx.textBaseline = "bottom";
-          ctx.fillText(avgText, chartArea.right - 4, avgY - 3);
+          ctx.textBaseline = "middle";
+          ctx.fillText(avgText, chartArea.right - padX - 2, badgeY + badgeH / 2);
+          ctx.restore();
         }
 
         if (showPeakCallout) {

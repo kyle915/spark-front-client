@@ -372,7 +372,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 }}
               >
                 <span
-                  className="block text-[10px] font-semibold uppercase tracking-wide"
+                  className="block text-xs font-semibold uppercase tracking-wide"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Target MSRP
@@ -537,7 +537,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                         <button
                           type="button"
                           onClick={() => setTab("studio", sku.id)}
-                          className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                          className="mt-2 inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
                           style={{ color: "var(--spark-text-secondary)" }}
                         >
                           <Aperture size={11} strokeWidth={1.65} />

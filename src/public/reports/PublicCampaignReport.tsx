@@ -570,7 +570,7 @@ const PublicCampaignReport: React.FC = () => {
                 type="button"
                 data-testid="public-report-activations-csv-btn"
                 onClick={handleDownloadActivationsCsv}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer"
                 style={{
                   border: "1px solid var(--recap-border, #e2e4d8)",
                   background: "transparent",
@@ -588,7 +588,7 @@ const PublicCampaignReport: React.FC = () => {
                 type="button"
                 disabled={Boolean(zipProgress)}
                 onClick={() => void handleDownloadPhotosZip()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-60"
                 style={{
                   border: "1px solid var(--recap-border, #e2e4d8)",
                   background: "transparent",
@@ -614,7 +614,7 @@ const PublicCampaignReport: React.FC = () => {
               aria-haspopup="menu"
               aria-expanded={mobileExportOpen}
               onClick={() => setMobileExportOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
               style={{
                 border: "1px solid var(--recap-border, #e2e4d8)",
                 background: "#ffffff",
@@ -737,7 +737,7 @@ const PublicCampaignReport: React.FC = () => {
             href={pdfUrl}
             target="_blank"
             rel="noreferrer"
-            className="group inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-95 active:scale-[0.98]"
+            className="group inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-95 active:scale-[0.98]"
             style={{
               background: "#14160f",
               color: "#f6f6f2",
@@ -748,7 +748,7 @@ const PublicCampaignReport: React.FC = () => {
           >
             <span>Download PDF</span>
             <span
-              className="inline-flex items-center justify-center w-6 h-6 rounded-full transition-transform duration-200 group-hover:translate-y-0.5"
+              className="inline-flex items-center justify-center w-6 h-6 rounded-md transition-transform duration-200 group-hover:translate-y-0.5"
               style={{ background: "rgba(255, 255, 255, 0.14)" }}
               aria-hidden
             >
@@ -759,7 +759,7 @@ const PublicCampaignReport: React.FC = () => {
       }
     >
       {jumpSections.length > 1
-        ? renderJumpPills("flex xl:hidden sticky top-14 z-20 overflow-x-auto py-2.5 -mt-1 mb-2 bg-[#f6f6f2]/95")
+        ? renderJumpPills("flex xl:hidden sticky top-14 z-20 overflow-x-auto py-2.5 -mt-1 mb-2 bg-[#f6f6f2]/95 backdrop-blur-sm")
         : null}
       <div ref={reportBodyRef}>
         <CampaignReportView report={report} />

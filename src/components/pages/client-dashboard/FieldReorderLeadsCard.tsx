@@ -6,9 +6,13 @@ import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import { AccountMapStoreSignalsQuery } from "@/api/queries/AccountMapStoreSignalsQuery";
 import type { AccountMapStoreSignalsQuery as AccountMapStoreSignalsQueryType } from "@api/queries/__generated__/AccountMapStoreSignalsQuery.graphql";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkThumb from "@/shared/SparkThumb";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
-import { useActiveTerritoryScope } from "@/store/territoryStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { formatEventDate } from "@/utils/eventLabel";
 import { thumbSources } from "@/utils/thumb";
 import {
@@ -59,11 +63,17 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
   const [filter, setFilter] = useState<FieldLeadFilterKey>("all");
   const [expanded, setExpanded] = useState(false);
   const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
 
   const data = useLazyLoadQuery<AccountMapStoreSignalsQueryType>(
     AccountMapStoreSignalsQuery,
-    { tenantId },
+    {
+      tenantId,
+      startDate: startDate || null,
+      endDate: endDate || null,
+      ...territoryArgs,
+    },
     { fetchPolicy: "store-or-network" },
   );
 
@@ -139,7 +149,7 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
   }
 
   const visibleRows = expanded ? filteredRows : filteredRows.slice(0, 5);
-  const allPills: Array<{ key: FieldLeadFilterKey; label: string; count: number }> = [
+  const allPills: Array<LeafTabOption<FieldLeadFilterKey> & { count: number }> = [
     { key: "all", label: "All leads", count: scopedAll.length },
     { key: "reorder", label: "Reorder leads", count: reorderCount },
     { key: "stockout", label: "Stockout risks", count: stockoutCount },
@@ -162,7 +172,7 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
               Reorder &amp; promo leads
             </h2>
             <span
-              className="px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+              className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
               style={{
                 background: "var(--spark-surface-2)",
                 border: "1px solid var(--spark-border)",
@@ -180,41 +190,15 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div
-            className="inline-flex items-center gap-1 flex-wrap"
-            role="tablist"
-            aria-label="Filter store signals"
-          >
-            {pills.map((pill) => {
-              const active = filter === pill.key;
-              return (
-                <button
-                  key={pill.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setFilter(pill.key)}
-                  className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition"
-                  style={
-                    active
-                      ? {
-                          background: "var(--spark-text)",
-                          color: "var(--spark-bg, #FAF9F5)",
-                          border: "1px solid var(--spark-text)",
-                        }
-                      : {
-                          background: "var(--spark-surface-2)",
-                          color: "var(--spark-text-secondary)",
-                          border: "1px solid var(--spark-border)",
-                        }
-                  }
-                >
-                  {pill.label}{" "}
-                  <span className="tab-num opacity-80">({pill.count})</span>
-                </button>
-              );
-            })}
+        <div className="flex items-center gap-2 flex-wrap max-w-full">
+          <div className="max-w-full overflow-x-auto spark-scroll-fade">
+            <LeafTabs
+              ariaLabel="Filter store signals"
+              size="sm"
+              value={filter}
+              onChange={setFilter}
+              options={pills}
+            />
           </div>
           <Link
             to="/account-map"
@@ -301,7 +285,7 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
                     ) : null}
                     {row.distributorName ? (
                       <span
-                        className="px-2 py-0.5 rounded text-[11px] font-medium"
+                        className="px-2 py-0.5 rounded text-xs font-medium"
                         style={{
                           background: "var(--spark-surface-2)",
                           color: "var(--spark-text-secondary)",

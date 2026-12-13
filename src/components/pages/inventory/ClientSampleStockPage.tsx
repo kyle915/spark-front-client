@@ -83,9 +83,8 @@ const SampleStockBody: React.FC<{
   const [restockItem, setRestockItem] = useState<RestockTargetStockItem | null>(
     null,
   );
-  const [selectedUuid, setSelectedUuid] = useState<string>(
-    () => stockItems[0]?.uuid ?? "",
-  );
+  const [selectedUuid, setSelectedUuid] = useState<string>("");
+  const activeUuid = selectedUuid || stockItems[0]?.uuid || "";
   const [qtyDelta, setQtyDelta] = useState("10");
   const [trackingNumber, setTrackingNumber] = useState("");
   const [note, setNote] = useState("");
@@ -164,8 +163,8 @@ const SampleStockBody: React.FC<{
     sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none";
 
   const selectedItem = useMemo(
-    () => stockItems.find((i) => i.uuid === selectedUuid) ?? stockItems[0] ?? null,
-    [stockItems, selectedUuid],
+    () => stockItems.find((i) => i.uuid === activeUuid) ?? stockItems[0] ?? null,
+    [stockItems, activeUuid],
   );
 
   const filtersActive =
@@ -178,7 +177,7 @@ const SampleStockBody: React.FC<{
 
   const handleLogShipment = (e: React.FormEvent) => {
     e.preventDefault();
-    const targetUuid = selectedUuid || stockItems[0]?.uuid;
+    const targetUuid = activeUuid;
     const qty = Number.parseInt(qtyDelta, 10);
     if (!targetUuid || !Number.isFinite(qty) || qty <= 0) {
       showAlert("Enter a positive shipment quantity.", "warning");
@@ -230,7 +229,7 @@ const SampleStockBody: React.FC<{
             <p className="display text-2xl font-bold tab-num mt-1 m-0">
               {ws.totalCasesOnHand.toLocaleString("en-US")}
             </p>
-            <p className="text-[11px] mt-1 m-0" style={META}>
+            <p className="text-xs mt-1 m-0" style={META}>
               Across {markets.length} {markets.length === 1 ? "market" : "markets"}
             </p>
           </div>
@@ -248,7 +247,7 @@ const SampleStockBody: React.FC<{
             >
               {ws.lowStockCount}
             </p>
-            <p className="text-[11px] mt-1 m-0" style={META}>
+            <p className="text-xs mt-1 m-0" style={META}>
               {ws.lowStockCount > 0 ? "Markets below threshold" : "All markets stocked"}
             </p>
           </div>
@@ -260,7 +259,7 @@ const SampleStockBody: React.FC<{
             <p className="display text-2xl font-bold tab-num mt-1 m-0">
               {totalUpcomingDemos.toLocaleString("en-US")}
             </p>
-            <p className="text-[11px] mt-1 m-0" style={META}>
+            <p className="text-xs mt-1 m-0" style={META}>
               Used to project weeks of supply
             </p>
           </div>
@@ -272,7 +271,7 @@ const SampleStockBody: React.FC<{
             <p className="display text-2xl font-bold tab-num mt-1 m-0">
               {ws.activeBaKits}
             </p>
-            <p className="text-[11px] mt-1 m-0" style={META}>
+            <p className="text-xs mt-1 m-0" style={META}>
               Deployed demo tables &amp; gear
             </p>
           </div>
@@ -445,7 +444,7 @@ const SampleStockBody: React.FC<{
           <table className="w-full text-xs">
             <thead className="spark-sticky-thead">
               <tr
-                className="text-[11px]"
+                className="text-xs"
                 style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}
               >
                 <th
@@ -477,7 +476,7 @@ const SampleStockBody: React.FC<{
                   </span>
                 </th>
                 <th
-                  className="text-right py-2 px-2"
+                  className="text-right py-2 px-2 whitespace-nowrap"
                   aria-sort={ariaSortFor("on_hand")}
                 >
                   <button
@@ -489,7 +488,7 @@ const SampleStockBody: React.FC<{
                   </button>
                 </th>
                 <th
-                  className="text-right py-2 px-2"
+                  className="text-right py-2 px-2 whitespace-nowrap"
                   aria-sort={ariaSortFor("upcoming_demos")}
                 >
                   <button
@@ -501,7 +500,7 @@ const SampleStockBody: React.FC<{
                   </button>
                 </th>
                 <th
-                  className="text-right py-2 px-2"
+                  className="text-right py-2 px-2 whitespace-nowrap"
                   aria-sort={ariaSortFor("est_needed")}
                 >
                   <button
@@ -513,7 +512,7 @@ const SampleStockBody: React.FC<{
                   </button>
                 </th>
                 <th
-                  className="text-right py-2 px-2"
+                  className="text-right py-2 px-2 whitespace-nowrap"
                   aria-sort={ariaSortFor("runway")}
                 >
                   <button
@@ -524,8 +523,8 @@ const SampleStockBody: React.FC<{
                     Weeks of supply{sortArrow("runway")}
                   </button>
                 </th>
-                <th className="text-right py-2 px-2">Est. runout</th>
-                <th className="text-right py-2 pl-2">Action</th>
+                <th className="text-right py-2 px-2 whitespace-nowrap">Est. runout</th>
+                <th className="text-right py-2 pl-2 whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -553,7 +552,7 @@ const SampleStockBody: React.FC<{
                       <span>{item.skuLabel || item.productName || "Sample stock"}</span>
                       {item.isLowStock ? (
                         <span
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold"
                           style={{
                             background: "rgba(239, 90, 42, 0.12)",
                             color: "var(--spark-flag-ink, #a8340f)",
@@ -566,48 +565,56 @@ const SampleStockBody: React.FC<{
                       ) : null}
                     </div>
                   </td>
-                  <td className="py-2.5 px-2 text-right tab-num font-semibold">
-                    <div className="relative py-1 px-1.5">
-                      {onHandBarPct > 0 ? (
-                        <span
-                          aria-hidden="true"
-                          data-magnitude-bar="on-hand"
-                          className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                          style={{
-                            width: `${onHandBarPct}%`,
-                            background: item.isLowStock
-                              ? "rgba(239, 90, 42, 0.12)"
-                              : "rgba(var(--spark-ink-rgb), 0.06)",
-                          }}
-                        />
-                      ) : null}
-                      <span className="relative z-[1]">
+                  <td className="py-2.5 px-2 text-right tab-num font-semibold whitespace-nowrap">
+                    <div className="inline-flex flex-col items-end min-w-[76px]">
+                      <span>
                         {item.quantityOnHand} {item.unitType}
                       </span>
+                      <div
+                        className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
+                        style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                        aria-hidden="true"
+                      >
+                        {onHandBarPct > 0 ? (
+                          <div
+                            data-magnitude-bar="on-hand"
+                            className="h-full rounded-full ml-auto"
+                            style={{
+                              width: `${onHandBarPct}%`,
+                              background: item.isLowStock
+                                ? "var(--spark-flag-ink, #a8340f)"
+                                : "rgba(var(--spark-ink-rgb), 0.42)",
+                            }}
+                          />
+                        ) : null}
+                      </div>
                     </div>
                   </td>
-                  <td className="py-2.5 px-2 text-right tab-num">
-                    <div className="relative py-1 px-1.5">
-                      {upcomingBarPct > 0 ? (
-                        <span
-                          aria-hidden="true"
-                          data-magnitude-bar="upcoming-demos"
-                          className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
-                          style={{
-                            width: `${upcomingBarPct}%`,
-                            background: "rgba(var(--spark-ink-rgb), 0.06)",
-                          }}
-                        />
-                      ) : null}
-                      <span className="relative z-[1]">
-                        {item.upcomingDemosInMarket} demos
-                      </span>
+                  <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
+                    <div className="inline-flex flex-col items-end min-w-[76px]">
+                      <span>{item.upcomingDemosInMarket} demos</span>
+                      <div
+                        className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
+                        style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                        aria-hidden="true"
+                      >
+                        {upcomingBarPct > 0 ? (
+                          <div
+                            data-magnitude-bar="upcoming-demos"
+                            className="h-full rounded-full ml-auto"
+                            style={{
+                              width: `${upcomingBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.42)",
+                            }}
+                          />
+                        ) : null}
+                      </div>
                     </div>
                   </td>
-                  <td className="py-2.5 px-2 text-right tab-num">
+                  <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
                     {item.estimatedCasesNeeded != null ? `${item.estimatedCasesNeeded} cs` : "—"}
                   </td>
-                  <td className="py-2.5 px-2 text-right tab-num font-semibold">
+                  <td className="py-2.5 px-2 text-right tab-num font-semibold whitespace-nowrap">
                     {(() => {
                       const runway = computeRunwayBarMeta(
                         item.estimatedWeeksOfSupply,
@@ -642,15 +649,15 @@ const SampleStockBody: React.FC<{
                       );
                     })()}
                   </td>
-                  <td className="py-2.5 px-2 text-right tab-num" style={META}>
+                  <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap" style={META}>
                     {item.projectedRunoutDate || "—"}
                   </td>
-                  <td className="py-2.5 pl-2 text-right">
-                    <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                  <td className="py-2.5 pl-2 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center justify-end gap-1.5 flex-nowrap">
                       {item.isLowStock ? (
                         <Link
                           to={upcomingHref}
-                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold underline underline-offset-2 whitespace-nowrap"
+                          className="inline-flex items-center gap-0.5 text-xs font-semibold underline underline-offset-2 whitespace-nowrap"
                           style={{ color: "var(--spark-flag-ink, #a8340f)" }}
                         >
                           <span>View upcoming shifts</span>
@@ -660,7 +667,7 @@ const SampleStockBody: React.FC<{
                       <button
                         type="button"
                         onClick={() => setRestockItem(item)}
-                        className="rounded-lg px-2 py-1 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition hover:opacity-90"
+                        className="rounded-lg px-2 py-1 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition hover:opacity-90"
                         style={
                           item.isLowStock ||
                           (item.estimatedWeeksOfSupply != null &&
@@ -679,7 +686,7 @@ const SampleStockBody: React.FC<{
                       <button
                         type="button"
                         onClick={() => openShipmentDrawer(item.uuid)}
-                        className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+                        className="spark-btn-ghost !py-1 !px-2 !text-xs whitespace-nowrap cursor-pointer"
                       >
                         Log shipment
                       </button>
@@ -702,23 +709,23 @@ const SampleStockBody: React.FC<{
                   {stockTotals.rowCount === 1 ? "" : "s"} ({stockTotals.marketCount}{" "}
                   {stockTotals.marketCount === 1 ? "market" : "markets"})
                 </td>
-                <td className="py-2.5 px-2 text-right tab-num">
+                <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
                   {stockTotals.totalOnHand.toLocaleString()}
                 </td>
-                <td className="py-2.5 px-2 text-right tab-num">
+                <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
                   {stockTotals.totalUpcomingDemos.toLocaleString()} demos
                 </td>
-                <td className="py-2.5 px-2 text-right tab-num">
+                <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
                   {stockTotals.totalEstimatedNeeded != null
                     ? `${stockTotals.totalEstimatedNeeded} cs`
                     : "—"}
                 </td>
-                <td className="py-2.5 px-2 text-right tab-num">
+                <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
                   {stockTotals.medianWeeksOfSupply != null
                     ? `${stockTotals.medianWeeksOfSupply}w med`
                     : "—"}
                 </td>
-                <td className="py-2.5 px-2 text-right text-[11px] font-normal" style={META}>
+                <td className="py-2.5 px-2 text-right text-xs font-normal whitespace-nowrap" style={META}>
                   {stockTotals.lowStockCount > 0
                     ? `${stockTotals.lowStockCount} low`
                     : "All healthy"}
@@ -785,7 +792,7 @@ const SampleStockBody: React.FC<{
             <label className="block space-y-1">
               <span style={META}>Market &amp; SKU</span>
               <select
-                value={selectedUuid || stockItems[0]?.uuid || ""}
+                value={activeUuid}
                 onChange={(e) => setSelectedUuid(e.target.value)}
                 className="w-full rounded-lg px-3 py-2"
                 style={FIELD_STYLE}
@@ -850,7 +857,7 @@ const SampleStockBody: React.FC<{
             <table className="w-full text-xs">
               <thead className="spark-sticky-thead">
                 <tr
-                  className="text-[11px]"
+                  className="text-xs"
                   style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}
                 >
                   <th className="text-left py-2 pr-3">Date</th>

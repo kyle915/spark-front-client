@@ -244,7 +244,7 @@ export const SparkTopbar: React.FC = () => {
           <div className="min-w-0 max-w-[132px] sm:max-w-none overflow-hidden">
             <TenantLogo
               variant="header"
-              tone="dark"
+              tone={appearance === "dark" ? "dark" : "light"}
               name={clientName || tenantMeta?.requestUrlName}
               requestUrlName={tenantMeta?.requestUrlName}
               tenantSlug={tenantSlug}
@@ -340,7 +340,7 @@ export const SparkTopbar: React.FC = () => {
             <Search size={13} strokeWidth={1.85} aria-hidden="true" />
             <span className="hidden sm:inline">Jump</span>
             <span
-              className="hidden lg:inline ml-1 mono-code text-[10px] px-1.5 py-0.5 rounded-[5px]"
+              className="hidden lg:inline ml-1 mono-code text-xs px-1.5 py-0.5 rounded-[5px]"
               style={{
                 background: "var(--spark-surface-2)",
                 color: "var(--spark-text-meta)",
@@ -380,7 +380,7 @@ export const SparkTopbar: React.FC = () => {
                 <SparkEmblem size={13} />
                 <span className="leading-none">Ask Spark</span>
                 <span
-                  className="hidden lg:inline ml-0.5 mono-code text-[10px] px-1.5 py-0.5 rounded-[5px]"
+                  className="hidden lg:inline ml-0.5 mono-code text-xs px-1.5 py-0.5 rounded-[5px]"
                   style={{
                     background: "var(--spark-surface-2)",
                     color: "var(--spark-text-meta)",
@@ -540,7 +540,7 @@ export const SparkTopbar: React.FC = () => {
                   </span>
                   {unseenNews ? (
                     <span
-                      className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                      className="text-xs font-semibold px-1.5 py-0.5 rounded-full shrink-0"
                       style={{
                         background: "var(--spark-orange)",
                         color: "var(--spark-badge-alert-ink, #ffffff)",

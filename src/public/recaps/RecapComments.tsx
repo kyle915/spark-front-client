@@ -42,8 +42,8 @@ export function RecapComments({
   return (
     <section aria-label="Comments and questions" className="spark-card p-5">
       <p
-        className="mono text-[10px]"
-        style={{ letterSpacing: "0.18em", color: "var(--recap-brand, var(--spark-lime))" }}
+        className="mono text-xs"
+        style={{ letterSpacing: "0.12em", color: "var(--recap-brand, var(--spark-lime))" }}
       >
         COMMENTS &amp; QUESTIONS
       </p>
@@ -64,7 +64,7 @@ export function RecapComments({
                 {c.body}
               </p>
               {c.createdAt ? (
-                <p className="mono text-[10px] mt-1" style={{ color: "var(--recap-faint, #7a7f70)" }}>
+                <p className="mono text-xs mt-1" style={{ color: "var(--recap-faint, #7a7f70)" }}>
                   {new Date(c.createdAt).toLocaleString()}
                 </p>
               ) : null}

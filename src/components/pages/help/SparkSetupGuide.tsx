@@ -119,7 +119,7 @@ const CopyCodeBlock: React.FC<{
               window.setTimeout(() => setCopied(false), 1600);
             });
           }}
-          className="px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+          className="px-2 py-0.5 rounded-md text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
           style={FIELD}
         >
           <Copy size={11} />
@@ -127,7 +127,7 @@ const CopyCodeBlock: React.FC<{
         </button>
       </div>
       <pre
-        className="p-3 text-[11px] leading-relaxed overflow-x-auto m-0 mono"
+        className="p-3 text-xs leading-relaxed overflow-x-auto m-0 mono"
         style={{ background: "#14160f", color: "#f2f3ee" }}
       >
         <code>{code}</code>
@@ -215,18 +215,18 @@ const TrackCard: React.FC<{
 
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="mono text-[10px] uppercase tracking-wider" style={META}>
+              <span className="mono text-xs uppercase tracking-wider" style={META}>
                 {track.eyebrow}
               </span>
               <span
-                className="inline-flex items-center gap-1 text-[11px] tab-num"
+                className="inline-flex items-center gap-1 text-xs tab-num"
                 style={META}
               >
                 <Clock size={11} /> {track.estimatedMinutes} min
               </span>
               {liveBadge ? (
                 <span
-                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold inline-flex items-center gap-1"
+                  className="px-2 py-0.5 rounded-full text-xs font-semibold inline-flex items-center gap-1"
                   style={OK_PILL}
                 >
                   <CheckCircle2 size={10} />
@@ -572,7 +572,7 @@ export const SparkSetupGuide: React.FC = () => {
                       }
                 }
               >
-                <span className="mono text-[10px]">{i + 1}.</span>
+                <span className="mono text-xs">{i + 1}.</span>
                 <span>{t.title}</span>
               </a>
             ))}

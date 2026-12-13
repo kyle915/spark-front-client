@@ -183,6 +183,10 @@ const joinWhere = (venue: string | null, city: string | null, st: string | null)
   return parts.length ? parts.join(" · ") : "—";
 };
 
+const hasFinePointer = (): boolean =>
+  typeof window !== "undefined" &&
+  Boolean(window.matchMedia?.("(pointer: fine)")?.matches);
+
 /* ─────────────────── row ─────────────────── */
 
 const ApprovalRow: React.FC<{
@@ -349,7 +353,7 @@ const ApprovalRow: React.FC<{
         </button>
       ) : (
         <div
-          className="w-16 h-16 rounded-lg shrink-0 flex items-center justify-center text-[11px] text-center px-1"
+          className="w-16 h-16 rounded-lg shrink-0 flex items-center justify-center text-xs text-center px-1"
           style={{
             background: "rgba(var(--spark-ink-rgb),0.04)",
             border: "1px dashed rgba(var(--spark-ink-rgb),0.18)",
@@ -364,7 +368,7 @@ const ApprovalRow: React.FC<{
           <span className="text-sm font-semibold truncate">{row.name}</span>
           {row.typeLabel && (
             <span
-              className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+              className="text-xs font-medium px-2 py-0.5 rounded-full"
               style={{
                 color: "var(--spark-text-secondary)",
                 background: "rgba(var(--spark-ink-rgb),0.05)",
@@ -544,8 +548,8 @@ const ApprovalRow: React.FC<{
             >
               Request changes or leave feedback for Ignite Ops
             </label>
-            <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
-              Press <kbd className="mono text-[10px]">1</kbd>–<kbd className="mono text-[10px]">5</kbd> for quick notes
+            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              Press <kbd className="mono text-xs">1</kbd>–<kbd className="mono text-xs">5</kbd> for quick notes
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick recap feedback reasons">
@@ -572,7 +576,7 @@ const ApprovalRow: React.FC<{
                   }}
                 >
                   <kbd
-                    className="mono text-[10px] px-1 rounded"
+                    className="mono text-xs px-1 rounded"
                     style={{
                       background: "var(--spark-surface)",
                       border: "1px solid var(--spark-border)",
@@ -588,7 +592,7 @@ const ApprovalRow: React.FC<{
           </div>
           <textarea
             id={`client-feedback-${row.kind}-${row.id}`}
-            autoFocus
+            autoFocus={hasFinePointer()}
             rows={2}
             value={feedbackNote}
             onChange={(e) => {
@@ -1341,23 +1345,83 @@ const ClientApprovalsMerged: React.FC<{
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
       <div className="min-w-0">
       <div
-        className="flex items-center justify-between gap-2 flex-wrap mb-3 px-3 py-2 rounded-xl text-xs"
-        style={{
-          border: "1px solid var(--spark-border)",
-          background: "var(--spark-surface)",
-          color: "var(--spark-text-secondary)",
-        }}
+        className="spark-card mb-3 px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-xs"
+        style={{ color: "var(--spark-text-secondary)" }}
       >
-        <span className="tabular-nums font-medium">
-          {recapSummary.count} pending · {recapSummary.withPhotos} with photos
-          {recapSummary.sampled > 0
-            ? ` · ${recapSummary.sampled.toLocaleString()} sampled`
-            : ""}
-          {recapSummary.sold > 0
-            ? ` · ${recapSummary.sold.toLocaleString()} sold`
-            : ""}
-        </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          {visibleRows.length > 1 ? (
+            <div className="pill-group" role="group" aria-label="Filter pending recaps by photos">
+              {(
+                [
+                  { id: "all", label: `All (${visibleRows.length})` },
+                  { id: "with_photos", label: `With photos (${photoCounts.withPhotos})` },
+                  { id: "missing_photos", label: `No photos (${photoCounts.missingPhotos})` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPhotoFilter(opt.id)}
+                  className={`pill-btn !py-1 !px-2.5 !text-xs ${photoFilter === opt.id ? "on" : ""}`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="tabular-nums font-medium">
+              {recapSummary.count} pending · {recapSummary.withPhotos} with photos
+            </span>
+          )}
+          {recapSummary.sampled > 0 || recapSummary.sold > 0 ? (
+            <span className="tabular-nums" style={{ color: "var(--spark-text-meta)" }}>
+              {[
+                recapSummary.sampled > 0
+                  ? `${recapSummary.sampled.toLocaleString()} sampled`
+                  : null,
+                recapSummary.sold > 0
+                  ? `${recapSummary.sold.toLocaleString()} sold`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap ml-auto">
+          {visibleRows.length > 1 ? (
+            <>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter store, market, or program…"
+                aria-label="Filter pending recaps"
+                className="rounded-lg px-2.5 py-1 text-xs min-w-[175px]"
+                style={{
+                  background: "var(--spark-field-bg, var(--spark-bg))",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+              <select
+                aria-label="Sort pending recaps"
+                value={recapSort}
+                onChange={(e) => setRecapSort(e.target.value as RecapSortKey)}
+                className="rounded-lg px-2 py-1 text-xs cursor-pointer"
+                style={{
+                  background: "var(--spark-field-bg, var(--spark-bg))",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <option value="newest">Sort: Newest</option>
+                <option value="oldest">Sort: Oldest</option>
+                <option value="most_sold">Sort: Most Sold</option>
+                <option value="most_sampled">Sort: Most Sampled</option>
+              </select>
+            </>
+          ) : null}
           <button
             type="button"
             onClick={() => void copyRecapsBrief()}
@@ -1386,63 +1450,6 @@ const ClientApprovalsMerged: React.FC<{
           </button>
         </div>
       </div>
-      {visibleRows.length > 1 && (
-        <div className="flex items-center justify-between gap-2.5 flex-wrap mb-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="pill-group">
-              {(
-                [
-                  { id: "all", label: `All (${visibleRows.length})` },
-                  { id: "with_photos", label: `With photos (${photoCounts.withPhotos})` },
-                  { id: "missing_photos", label: `No photos (${photoCounts.missingPhotos})` },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setPhotoFilter(opt.id)}
-                  className={`pill-btn ${photoFilter === opt.id ? "on" : ""}`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <div className="pill-group" role="group" aria-label="Sort pending recaps">
-              {(
-                [
-                  ["newest", "Newest"],
-                  ["oldest", "Oldest"],
-                  ["most_sold", "Most Sold"],
-                  ["most_sampled", "Most Sampled"],
-                ] as ReadonlyArray<[RecapSortKey, string]>
-              ).map(([k, lbl]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setRecapSort(k)}
-                  className={`pill-btn ${recapSort === k ? "on" : ""}`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-          </div>
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter by store, market, or program…"
-            aria-label="Filter pending recaps"
-            className="rounded-xl px-3 py-1.5 text-sm"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              minWidth: 220,
-            }}
-          />
-        </div>
-      )}
       {bulkNote ? (
         <p
           role="alert"
@@ -1499,7 +1506,7 @@ const ClientApprovalsMerged: React.FC<{
                     allWithPhotosSelected ? new Set() : new Set(filteredWithPhotosKeys),
                   );
                 }}
-                className="px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer"
+                className="px-2 py-0.5 rounded-md text-xs font-semibold cursor-pointer"
                 style={{
                   color: "var(--spark-text)",
                   border: "1px solid var(--spark-border)",
@@ -2058,7 +2065,7 @@ const RequestApprovalRow: React.FC<{
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span
-              className="mono text-[11px] tab-num"
+              className="mono text-xs tab-num"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {row.reqLabel}
@@ -2208,8 +2215,8 @@ const RequestApprovalRow: React.FC<{
             >
               Reason for declining {row.reqLabel} (optional — emailed to the requestor)
             </label>
-            <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
-              Press <kbd className="mono text-[10px]">1</kbd>–<kbd className="mono text-[10px]">5</kbd> for quick reasons
+            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              Press <kbd className="mono text-xs">1</kbd>–<kbd className="mono text-xs">5</kbd> for quick reasons
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick decline reasons">
@@ -2236,7 +2243,7 @@ const RequestApprovalRow: React.FC<{
                   }}
                 >
                   <kbd
-                    className="mono text-[10px] px-1 rounded"
+                    className="mono text-xs px-1 rounded"
                     style={{
                       background: "var(--spark-surface)",
                       border: "1px solid var(--spark-border)",
@@ -2252,7 +2259,7 @@ const RequestApprovalRow: React.FC<{
           </div>
           <textarea
             id={`client-decline-${row.id}`}
-            autoFocus
+            autoFocus={hasFinePointer()}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Reason (optional — emailed to the requestor)"
@@ -2925,19 +2932,58 @@ const ClientRequestApprovalsInner: React.FC<{
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
       <div className="space-y-3 min-w-0">
-      <div
-        className="flex items-center justify-between gap-2 flex-wrap px-3 py-2 rounded-xl text-xs"
-        style={{
-          border: "1px solid var(--spark-border)",
-          background: "var(--spark-surface)",
-          color: "var(--spark-text-secondary)",
-        }}
-      >
-        <span className="tabular-nums font-medium">
-          {filteredRequests.length} shown · {horizonCounts.next7d} in next 7d ·{" "}
-          {horizonCounts.waiting72h} waiting 72h+
-        </span>
-        <div className="flex items-center gap-1.5">
+      <div className="spark-card px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+        <div className="pill-group" role="group" aria-label="Filter pending requests by urgency">
+          {(
+            [
+              ["all", `All (${visible.length})`],
+              ["next7d", `Next 7d (${horizonCounts.next7d})`],
+              ["waiting72h", `Waiting 72h+ (${horizonCounts.waiting72h})`],
+            ] as ReadonlyArray<[ClientRequestHorizonFilter, string]>
+          ).map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setReqHorizon(k)}
+              className={`pill-btn !py-1 !px-2.5 !text-xs ${reqHorizon === k ? "on" : ""}`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap ml-auto">
+          {visible.length > 1 ? (
+            <input
+              type="search"
+              value={reqSearch}
+              onChange={(e) => setReqSearch(e.target.value)}
+              placeholder="Filter store, REQ-#, or requester…"
+              aria-label="Filter pending requests"
+              className="rounded-lg px-2.5 py-1 text-xs min-w-[180px]"
+              style={{
+                background: "var(--spark-field-bg, var(--spark-bg))",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            />
+          ) : null}
+          <select
+            aria-label="Sort pending requests"
+            value={reqSort}
+            onChange={(e) => setReqSort(e.target.value as ClientRequestSortKey)}
+            className="rounded-lg px-2 py-1 text-xs cursor-pointer"
+            style={{
+              background: "var(--spark-field-bg, var(--spark-bg))",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <option value="newest">Sort: Newest</option>
+            <option value="soonest">Sort: Soonest Event</option>
+            <option value="waiting">Sort: Longest Waiting</option>
+            <option value="venue">Sort: Venue A–Z</option>
+          </select>
           <button
             type="button"
             onClick={() => void copyRequestsBrief()}
@@ -2967,68 +3013,15 @@ const ClientRequestApprovalsInner: React.FC<{
         </div>
       </div>
 
-      <div className="flex items-center gap-2 flex-wrap">
-        <div className="pill-group" role="group" aria-label="Filter pending requests by urgency">
-          {(
-            [
-              ["all", `All (${visible.length})`],
-              ["next7d", `Next 7d (${horizonCounts.next7d})`],
-              ["waiting72h", `Waiting 72h+ (${horizonCounts.waiting72h})`],
-            ] as ReadonlyArray<[ClientRequestHorizonFilter, string]>
-          ).map(([k, lbl]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setReqHorizon(k)}
-              className={`pill-btn ${reqHorizon === k ? "on" : ""}`}
-            >
-              {lbl}
-            </button>
-          ))}
-        </div>
-        <div className="pill-group" role="group" aria-label="Sort pending requests">
-          {(
-            [
-              ["newest", "Newest"],
-              ["soonest", "Soonest Event"],
-              ["waiting", "Longest Waiting"],
-              ["venue", "Venue A–Z"],
-            ] as ReadonlyArray<[ClientRequestSortKey, string]>
-          ).map(([k, lbl]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setReqSort(k)}
-              className={`pill-btn ${reqSort === k ? "on" : ""}`}
-            >
-              {lbl}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        {visible.length > 1 ? (
-          <input
-            type="search"
-            value={reqSearch}
-            onChange={(e) => setReqSearch(e.target.value)}
-            placeholder="Filter by store, market, REQ-#, or requester…"
-            aria-label="Filter pending requests"
-            className="rounded-xl px-3 py-1.5 text-sm flex-1 min-w-[220px]"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
-          />
-        ) : null}
-        {reqBulkNote ? (
-          <span role="alert" className="text-xs font-medium" style={{ color: "var(--spark-orange)" }}>
-            {reqBulkNote}
-          </span>
-        ) : null}
-      </div>
+      {reqBulkNote ? (
+        <p
+          role="alert"
+          className="text-xs font-medium m-0"
+          style={{ color: "var(--spark-orange)" }}
+        >
+          {reqBulkNote}
+        </p>
+      ) : null}
       {filteredRequests.length === 0 ? (
         <div
           className="spark-card p-6 text-center text-sm"
@@ -3162,7 +3155,7 @@ const ClientRequestApprovalsInner: React.FC<{
                     key={preset.key}
                     type="button"
                     onClick={() => setReqBulkDeclineReason(preset.text)}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium cursor-pointer"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium cursor-pointer"
                     style={{
                       background:
                         reqBulkDeclineReason.trim() === preset.text
@@ -3175,14 +3168,14 @@ const ClientRequestApprovalsInner: React.FC<{
                       color: "var(--spark-text-secondary)",
                     }}
                   >
-                    <kbd className="mono text-[9.5px]">{preset.key}</kbd>
+                    <kbd className="mono text-xs">{preset.key}</kbd>
                     <span>{preset.label}</span>
                   </button>
                 ))}
               </div>
               <input
                 type="text"
-                autoFocus
+                autoFocus={hasFinePointer()}
                 value={reqBulkDeclineReason}
                 onChange={(e) => setReqBulkDeclineReason(e.target.value)}
                 placeholder="Shared decline note (optional)…"

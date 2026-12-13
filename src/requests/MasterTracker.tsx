@@ -1366,7 +1366,7 @@ const TrackerTable: React.FC<{
                         {r.dateLabel}
                         {r.timeLabel ? (
                           <span
-                            className="mono block text-[11px] mt-0.5 tracking-[0.08em]"
+                            className="mono block text-xs mt-0.5 tracking-[0.08em]"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             Requested {r.timeLabel}
@@ -1387,7 +1387,7 @@ const TrackerTable: React.FC<{
                       {r.type && r.type !== "—" ? ` · ${r.type}` : ""}
                     </span>
                     <span
-                      className="mono block text-[11px] mt-1"
+                      className="mono block text-xs mt-1"
                       style={{
                         letterSpacing: "0.12em",
                         color: "var(--spark-orange)",
@@ -1409,7 +1409,7 @@ const TrackerTable: React.FC<{
                             fallbackTitle: r.venue,
                           });
                         }}
-                        className="mono text-[11px] underline underline-offset-2 cursor-pointer"
+                        className="mono text-xs underline underline-offset-2 cursor-pointer"
                         style={{
                           letterSpacing: "0.1em",
                           color: "var(--spark-text-secondary)",
@@ -1458,7 +1458,7 @@ const TrackerTable: React.FC<{
             ) : null}
           </div>
           {focusedIndex >= 0 ? (
-            <span className="mono text-[11px] tab-num">
+            <span className="mono text-xs tab-num">
               Row {focusedIndex + 1} of {rows.length}
             </span>
           ) : null}
@@ -1766,7 +1766,7 @@ const TrackerTable: React.FC<{
                       )}
                       {r.planName ? (
                         <span
-                          className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium truncate max-w-[160px] spark-tracker-cell-muted"
+                          className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium truncate max-w-[160px] spark-tracker-cell-muted"
                           style={{
                             background: "var(--spark-surface-2)",
                             border: "1px solid var(--spark-border)",
@@ -1778,7 +1778,7 @@ const TrackerTable: React.FC<{
                       ) : null}
                       {r.schedulingStatus === "needs_scheduling" ? (
                         <span
-                          className="chip chip-orange chip-sm !text-[11px]"
+                          className="chip chip-orange chip-sm !text-xs"
                           style={{ display: "inline-flex" }}
                           title="Ignite still needs to schedule this with the account"
                         >
@@ -1787,7 +1787,7 @@ const TrackerTable: React.FC<{
                       ) : null}
                       {r.openShiftsOpen > 0 ? (
                         <span
-                          className="chip chip-orange chip-sm !text-[11px]"
+                          className="chip chip-orange chip-sm !text-xs"
                           style={{ display: "inline-flex" }}
                           title={r.openShiftsTooltip || "A booked shift was dropped and is open to claim"}
                         >
@@ -1796,7 +1796,7 @@ const TrackerTable: React.FC<{
                       ) : null}
                     </div>
                     <div
-                      className="flex items-center gap-1.5 text-[11px] mt-0.5 spark-tracker-cell-muted max-w-[460px]"
+                      className="flex items-center gap-1.5 text-xs mt-0.5 spark-tracker-cell-muted max-w-[460px]"
                       title={
                         [
                           r.market && r.market !== "—" ? r.market : "",
@@ -1826,7 +1826,7 @@ const TrackerTable: React.FC<{
                       ) : null}
                       <span aria-hidden="true" className="opacity-50">·</span>
                       <span
-                        className="inline-flex items-center gap-1 mono text-[11px] shrink-0 tracking-wide"
+                        className="inline-flex items-center gap-1 mono text-xs shrink-0 tracking-wide"
                         style={{ fontVariantNumeric: "tabular-nums" }}
                         title="Request number — search the tracker by this (e.g. REQ-925)"
                       >
@@ -1915,7 +1915,7 @@ const TrackerTable: React.FC<{
                         Recap due
                       </span>
                     ) : (
-                      <span className="mono text-[11px] tracking-[0.14em] spark-tracker-cell-muted">
+                      <span className="mono text-xs tracking-[0.14em] spark-tracker-cell-muted">
                         —
                       </span>
                     )}
@@ -2815,7 +2815,7 @@ const MasterTrackerInner: React.FC<{
       {hasMore && (
         <div ref={loadMoreRef} className="py-3 text-center">
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.16em", color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))" }}
           >
             {loadingMore ? "Loading more…" : "Scroll for more"}
@@ -3947,7 +3947,7 @@ export default function MasterTracker() {
               ) : (
                   <kbd
                     aria-hidden
-                    className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono absolute right-2"
+                    className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-xs font-mono absolute right-2"
                   style={{
                     color: "var(--spark-text-meta)",
                     border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -4008,7 +4008,7 @@ export default function MasterTracker() {
                 aria-expanded={kbdHintsOpen}
                 aria-controls="tracker-kbd-shortcuts"
                 title="Keyboard shortcuts"
-                className="hidden md:inline-flex items-center justify-center rounded-[8px] mono text-[11px] font-semibold cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)]"
+                className="hidden md:inline-flex items-center justify-center rounded-[8px] mono text-xs font-semibold cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)]"
                 style={{
                   width: 26,
                   height: 26,
@@ -4028,54 +4028,60 @@ export default function MasterTracker() {
             </>
           }
         >
-          {STATUS_FILTERS.map((f) => {
-            const n = trackerStatusCount(f.key, counts, total);
-            const active = f.key === activeStatus;
-            const isPendingFilter = f.key === "pending";
-            return (
-              <button
-                key={f.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => updateStatusFilter(f.key)}
-                className={
-                  isPendingFilter && active
-                    ? "chip chip-orange tab-num cursor-pointer"
-                    : "chip chip-muted tab-num cursor-pointer"
-                }
-                style={
-                  active
-                    ? isPendingFilter
-                      ? {
-                          borderColor: "var(--spark-orange)",
-                          color: "var(--spark-orange)",
-                          background: "color-mix(in srgb, var(--spark-orange) 12%, transparent)",
-                        }
+          <div
+            className="inline-flex items-center gap-1.5 max-w-full overflow-x-auto spark-scroll-fade py-0.5"
+            role="group"
+            aria-label="Status filters"
+          >
+            {STATUS_FILTERS.map((f) => {
+              const n = trackerStatusCount(f.key, counts, total);
+              const active = f.key === activeStatus;
+              const isPendingFilter = f.key === "pending";
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => updateStatusFilter(f.key)}
+                  className={
+                    isPendingFilter && active
+                      ? "chip chip-orange !text-xs whitespace-nowrap shrink-0 tab-num cursor-pointer"
+                      : "chip chip-muted !text-xs whitespace-nowrap shrink-0 tab-num cursor-pointer"
+                  }
+                  style={
+                    active
+                      ? isPendingFilter
+                        ? {
+                            borderColor: "var(--spark-orange)",
+                            color: "var(--spark-orange)",
+                            background: "color-mix(in srgb, var(--spark-orange) 12%, transparent)",
+                          }
+                        : {
+                            borderColor: "var(--spark-text)",
+                            color: "var(--spark-text)",
+                            background: "var(--spark-selected-bg)",
+                          }
                       : {
-                          borderColor: "var(--spark-text)",
-                          color: "var(--spark-text)",
-                          background: "var(--spark-selected-bg)",
+                          borderColor: "var(--spark-border)",
+                          color: "var(--spark-text-secondary)",
+                          background: "transparent",
                         }
-                    : {
-                        borderColor: "var(--spark-border)",
-                        color: "var(--spark-text-secondary)",
-                        background: "transparent",
-                      }
-                }
-              >
-                {f.dotColor ? (
-                  <span
-                    aria-hidden="true"
-                    className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
-                    style={{ background: f.dotColor }}
-                  />
-                ) : null}
-                <span>
-                  {f.label} · {n}
-                </span>
-              </button>
-            );
-          })}
+                  }
+                >
+                  {f.dotColor ? (
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ background: f.dotColor }}
+                    />
+                  ) : null}
+                  <span>
+                    {f.label} · {n}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </SparkFilterBar>
 
         {/* Single compact row of inline popover filter triggers (HubSpot + Deputy pattern). */}
@@ -4264,7 +4270,7 @@ export default function MasterTracker() {
             }}
           >
             <p
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{
                 letterSpacing: "0.14em",
                 color: "var(--spark-ok-ink)",
@@ -4275,7 +4281,7 @@ export default function MasterTracker() {
             <div className="flex gap-2">
               <Link
                 to={torchProgram ? "/field-marketing" : "/plans"}
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
@@ -4286,7 +4292,7 @@ export default function MasterTracker() {
               <button
                 type="button"
                 onClick={clearPlanFilter}
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
@@ -4350,7 +4356,7 @@ export default function MasterTracker() {
           >
             <div className="spark-tracker-slice-metrics">
               <span
-                className="mono text-[11px] uppercase tracking-[0.14em]"
+                className="mono text-xs uppercase tracking-[0.14em]"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Slice · {sliceScopeText}
@@ -4665,7 +4671,7 @@ export default function MasterTracker() {
               }}
             >
               <span
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{ letterSpacing: "0.16em", color: "var(--spark-text-secondary)" }}
               >
                 LOADING BAs…

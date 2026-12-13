@@ -7,11 +7,14 @@ import {
   useState,
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
+import { fetchQuery } from "relay-runtime";
 import { Link, useNavigate } from "react-router";
 import { Eye, Maximize2, Pin, Share2 } from "lucide-react";
 import { ReportsFieldPhotosQuery } from "@/api/queries/ReportsFieldPhotosQuery";
 import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@api/queries/__generated__/ReportsFieldPhotosQuery.graphql";
-import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { PinnedPhotoRefsQuery } from "@/api/queries/PinnedPhotoRefsQuery";
+import type { PinnedPhotoRefsQuery as PinnedPhotoRefsQueryType } from "@api/queries/__generated__/PinnedPhotoRefsQuery.graphql";
+import environment, { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkThumb from "@/shared/SparkThumb";
 import type { PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
@@ -59,19 +62,6 @@ type ProofFrame = {
   categoryLabel: string;
   fileCount: number;
 };
-
-const PHOTO_WALL_PINS_QUERY = `
-  query ClientProofWallPins($startDate: String, $endDate: String) {
-    photoWall(startDate: $startDate, endDate: $endDate, pinnedOnly: false, first: 48, offset: 0) {
-      photos {
-        id
-        url
-        recapUuid
-        isPinned
-      }
-    }
-  }
-`;
 
 const TOGGLE_PIN_MUTATION = `
   mutation ClientProofTogglePin($photoId: String!, $pinned: Boolean) {
@@ -138,7 +128,7 @@ export function ClientFieldProofStrip({
   const photoData = useLazyLoadQuery<ReportsFieldPhotosQueryType>(
     ReportsFieldPhotosQuery,
     {
-      first: 32,
+      first: 10,
       filters: {
         tenantId,
         startDate,
@@ -221,33 +211,26 @@ export function ClientFieldProofStrip({
     setPeekIndex(null);
   }, [startDate, endDate]);
 
-  // Match frames against Photo Wall IDs so Pin to Deck syncs server-side when permitted.
+  // Single indexed lookup of pinned Photo Wall refs so Pin to Deck badges sync without hydrating 600 rows.
   useEffect(() => {
     if (frames.length === 0) return;
     let cancelled = false;
-    executeAuthenticatedGraphQL<{
-      photoWall?: {
-        photos?: ReadonlyArray<{
-          id: string;
-          url: string;
-          recapUuid?: string | null;
-          isPinned: boolean;
-        }>;
-      } | null;
-    }>(
-      PHOTO_WALL_PINS_QUERY,
-      { startDate, endDate },
-      { operationKind: "query" },
+    fetchQuery<PinnedPhotoRefsQueryType>(
+      environment,
+      PinnedPhotoRefsQuery,
+      { tenantId },
+      { fetchPolicy: "store-or-network" },
     )
+      .toPromise()
       .then((res) => {
         if (cancelled) return;
         const next: Record<string, { photoId: string; isPinned: boolean }> = {};
-        for (const p of res.data?.photoWall?.photos ?? []) {
+        for (const p of res?.pinnedPhotoRefs ?? []) {
           if (p.recapUuid && !next[p.recapUuid]) {
-            next[p.recapUuid] = { photoId: p.id, isPinned: p.isPinned };
+            next[p.recapUuid] = { photoId: p.photoId, isPinned: true };
           }
           if (p.url) {
-            next[p.url] = { photoId: p.id, isPinned: p.isPinned };
+            next[p.url] = { photoId: p.photoId, isPinned: true };
           }
         }
         setWallMap(next);
@@ -258,7 +241,7 @@ export function ClientFieldProofStrip({
     return () => {
       cancelled = true;
     };
-  }, [frames.length, startDate, endDate, tenantId]);
+  }, [frames.length, tenantId]);
 
   const isFramePinned = useCallback(
     (frame: ProofFrame): boolean => {
@@ -475,21 +458,43 @@ export function ClientFieldProofStrip({
                       className="transition-transform duration-300 ease-out group-hover:scale-[1.025]"
                     />
                   </button>
+                </div>
 
-                  {isGrid ? (
+                {isGrid ? (
+                  <div className="flex flex-col gap-1.5 min-w-0 px-0.5">
+                    <button
+                      type="button"
+                      onPointerEnter={() => {
+                        void loadRecapQuickPeekSheet().catch(() => {});
+                      }}
+                      onFocus={() => {
+                        void loadRecapQuickPeekSheet().catch(() => {});
+                      }}
+                      onClick={() => setPeekIndex(idx)}
+                      className="flex items-baseline justify-between gap-2 min-w-0 w-full text-left bg-transparent border-0 p-0 cursor-pointer"
+                      title={`Quick peek recap · ${frame.storeLabel}`}
+                    >
+                      <span
+                        className="text-xs font-medium truncate min-w-0 hover:underline"
+                        style={{
+                          color: "var(--spark-text)",
+                          textUnderlineOffset: "3px",
+                        }}
+                      >
+                        {frame.storeLabel}
+                      </span>
+                      <span
+                        className="text-xs tab-num shrink-0 whitespace-nowrap"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {frame.dateLabel || "Approved"}
+                      </span>
+                    </button>
+
                     <div
                       role="group"
                       aria-label={`Actions for ${frame.storeLabel}`}
-                      className={`absolute top-2 right-2 z-10 inline-flex items-center gap-0.5 rounded-full p-0.5 transition-opacity duration-150 ${
-                        pinned
-                          ? "opacity-100"
-                          : "opacity-100 [@media(hover:hover)]:opacity-[0.001] [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100"
-                      }`}
-                      style={{
-                        background: "rgba(15, 19, 16, 0.76)",
-                        border: "1px solid rgba(255, 255, 255, 0.18)",
-                        backdropFilter: "blur(6px)",
-                      }}
+                      className="flex items-center gap-1.5"
                     >
                       <LikeBurst active={pinned}>
                         <button
@@ -505,24 +510,23 @@ export function ClientFieldProofStrip({
                               ? "Pinned to Buyer Pitch Deck (click to unpin)"
                               : "Pin photo to Buyer Pitch Deck"
                           }
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void togglePinFrame(frame);
-                          }}
-                          className="w-6 h-6 rounded-full inline-flex items-center justify-center border-0 cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
+                          onClick={() => void togglePinFrame(frame)}
+                          className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
                           style={
                             pinned
                               ? {
                                   background: "var(--spark-lime)",
                                   color: "var(--spark-on-accent)",
+                                  border: "1px solid var(--spark-lime)",
                                 }
                               : {
-                                  background: "transparent",
-                                  color: "#f6f6f2",
+                                  background: "var(--spark-surface-2)",
+                                  color: "var(--spark-text-secondary)",
+                                  border: "1px solid var(--spark-border)",
                                 }
                           }
                         >
-                          <Pin size={11.5} strokeWidth={2.1} aria-hidden />
+                          <Pin size={13} strokeWidth={2} aria-hidden />
                         </button>
                       </LikeBurst>
                       <button
@@ -533,63 +537,34 @@ export function ClientFieldProofStrip({
                         onFocus={() => {
                           void loadPhotoLightbox().catch(() => {});
                         }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setLightboxIndex(idx);
-                        }}
+                        onClick={() => setLightboxIndex(idx)}
                         aria-label={`Enlarge photo from ${frame.storeLabel}`}
                         title="Open full-screen photo lightbox"
-                        className="w-6 h-6 rounded-full inline-flex items-center justify-center border-0 bg-transparent cursor-pointer transition hover:bg-white/15 active:scale-[0.96]"
-                        style={{ color: "#f6f6f2" }}
+                        className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text-secondary)",
+                          border: "1px solid var(--spark-border)",
+                        }}
                       >
-                        <Maximize2 size={11.5} strokeWidth={2} aria-hidden />
+                        <Maximize2 size={13} strokeWidth={2} aria-hidden />
                       </button>
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void shareFrameRecap(frame, idx);
-                        }}
+                        onClick={() => void shareFrameRecap(frame, idx)}
                         aria-label={`Copy share link for ${frame.storeLabel}`}
                         title="Copy public recap share link"
-                        className="w-6 h-6 rounded-full inline-flex items-center justify-center border-0 bg-transparent cursor-pointer transition hover:bg-white/15 active:scale-[0.96]"
-                        style={{ color: "#f6f6f2" }}
+                        className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text-secondary)",
+                          border: "1px solid var(--spark-border)",
+                        }}
                       >
-                        <Share2 size={11.5} strokeWidth={2} aria-hidden />
+                        <Share2 size={13} strokeWidth={2} aria-hidden />
                       </button>
                     </div>
-                  ) : null}
-                </div>
-
-                {isGrid ? (
-                  <button
-                    type="button"
-                    onPointerEnter={() => {
-                      void loadRecapQuickPeekSheet().catch(() => {});
-                    }}
-                    onFocus={() => {
-                      void loadRecapQuickPeekSheet().catch(() => {});
-                    }}
-                    onClick={() => setPeekIndex(idx)}
-                    className="flex items-baseline justify-between gap-2 min-w-0 w-full px-0.5 text-left bg-transparent border-0 p-0 cursor-pointer"
-                    title={`Quick peek recap · ${frame.storeLabel}`}
-                  >
-                    <span
-                      className="text-[12.5px] font-medium truncate min-w-0 hover:underline"
-                      style={{
-                        color: "var(--spark-text)",
-                        textUnderlineOffset: "3px",
-                      }}
-                    >
-                      {frame.storeLabel}
-                    </span>
-                    <span
-                      className="text-[11px] tab-num shrink-0 whitespace-nowrap"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      {frame.dateLabel || "Approved"}
-                    </span>
-                  </button>
+                  </div>
                 ) : (
                   <div className="flex flex-col gap-2 min-w-0 px-0.5">
                     <button
@@ -632,14 +607,14 @@ export function ClientFieldProofStrip({
                         }}
                         onClick={() => setPeekIndex(idx)}
                         title="Quick peek recap KPIs & multi-photo filmstrip"
-                        className="px-2.5 py-1.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
+                        className="h-8 px-2.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
                         style={{
                           background: "var(--spark-surface-2)",
                           color: "var(--spark-text)",
                           border: "1px solid var(--spark-border)",
                         }}
                       >
-                        <Eye size={11.5} strokeWidth={1.9} aria-hidden />
+                        <Eye size={12.5} strokeWidth={1.9} aria-hidden />
                         <span>Quick peek</span>
                       </button>
 
@@ -648,14 +623,14 @@ export function ClientFieldProofStrip({
                         onClick={() => setLightboxIndex(idx)}
                         aria-label={`Enlarge photo from ${frame.storeLabel}`}
                         title="Open full-screen photo lightbox"
-                        className="px-2 py-1.5 rounded-md text-[11px] font-semibold inline-flex items-center justify-center cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
+                        className="w-8 h-8 rounded-[8px] text-xs font-semibold inline-flex items-center justify-center cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
                         style={{
                           background: "var(--spark-surface-2)",
                           color: "var(--spark-text)",
                           border: "1px solid var(--spark-border)",
                         }}
                       >
-                        <Maximize2 size={11.5} strokeWidth={1.9} aria-hidden />
+                        <Maximize2 size={13} strokeWidth={1.9} aria-hidden />
                       </button>
 
                       <LikeBurst active={pinned}>
@@ -668,7 +643,7 @@ export function ClientFieldProofStrip({
                               ? "Pinned to Buyer Pitch Deck (click to unpin)"
                               : "Pin photo to Buyer Pitch Deck"
                           }
-                          className="px-2.5 py-1.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
+                          className="h-8 px-2.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
                           style={
                             pinned
                               ? {
@@ -683,14 +658,14 @@ export function ClientFieldProofStrip({
                                 }
                           }
                         >
-                          <Pin size={11.5} strokeWidth={2} aria-hidden />
+                          <Pin size={12.5} strokeWidth={2} aria-hidden />
                           <span>{pinned ? "Pinned" : "Pin"}</span>
                         </button>
                       </LikeBurst>
 
                       <CopyBrandedCardButton
                         variant="compact"
-                        className="!px-2.5 !py-1.5"
+                        className="!h-8 !px-2.5"
                         card={{
                           kind: "field-photo",
                           photoUrl: frame.original,

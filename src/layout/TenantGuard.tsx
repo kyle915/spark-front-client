@@ -187,7 +187,7 @@ export default function TenantRoute({ component }: TenantRouteProps) {
   if (noTenants) {
     return (
       <div
-        className="min-h-screen flex flex-col items-center justify-center gap-4 p-6"
+        className="min-h-[100dvh] flex flex-col items-center justify-center gap-4 p-6"
         style={{ background: "var(--spark-bg, #0a0d09)" }}
       >
         <p

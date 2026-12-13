@@ -86,9 +86,15 @@ export function SparkThumb({
 
   return (
     <div
-      className="relative w-full h-full"
+      className="relative w-full h-full overflow-hidden"
       style={{ background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))" }}
     >
+      {!loaded && !instant ? (
+        <div
+          aria-hidden="true"
+          className="skeleton-block absolute inset-0 w-full h-full rounded-none"
+        />
+      ) : null}
       <img
         ref={(el) => {
           imgRef.current = el;

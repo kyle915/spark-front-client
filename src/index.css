@@ -9,6 +9,19 @@
   --radius-3xl: 12px;
 }
 
+@theme inline {
+  --color-spark-bg: var(--spark-bg);
+  --color-spark-surface: var(--spark-surface);
+  --color-spark-surface-2: var(--spark-surface-2);
+  --color-spark-text: var(--spark-text);
+  --color-spark-secondary: var(--spark-text-secondary);
+  --color-spark-meta: var(--spark-text-meta);
+  --color-spark-border: var(--spark-border);
+  --color-spark-hairline: var(--spark-hairline);
+  --color-spark-lime: var(--spark-lime);
+  --color-spark-orange: var(--spark-orange);
+}
+
 /* Spark v2 fonts are self-hosted via index.html → /fonts/fonts.css */
 
 /* ========================================================================
@@ -2863,7 +2876,7 @@ body { background: var(--spark-bg); }
 }
 @media (max-width: 767px) {
   .spark-sticky-horizon {
-    top: 3rem;
+    top: var(--spark-topbar-h, 3.25rem);
   }
 }
 
@@ -3362,11 +3375,14 @@ body { background: var(--spark-bg); }
 .nav-item:focus-visible,
 .btn-square:focus-visible,
 .btn-ghost:focus-visible,
-button.outline-none:focus-visible,
-a.outline-none:focus-visible,
-[class~="outline-none"]:focus-visible {
+button.outline-none:not(.spark-no-inner-focus-ring):focus-visible,
+a.outline-none:not(.spark-no-inner-focus-ring):focus-visible,
+[class~="outline-none"]:not(.spark-no-inner-focus-ring):focus-visible {
   outline: 2px solid var(--spark-focus-ring);
   outline-offset: var(--spark-focus-offset);
+}
+.spark-no-inner-focus-ring:focus-visible {
+  outline: none !important;
 }
 .recap-doc :focus-visible {
   outline-color: var(--recap-heading, #3f5c12);

@@ -18,6 +18,7 @@ function PopoverContent({
   className,
   align = "end",
   sideOffset = 2,
+  style,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
@@ -26,9 +27,16 @@ function PopoverContent({
         data-slot="popover-content"
         align={align}
         sideOffset={sideOffset}
+        style={{
+          background: "var(--spark-surface)",
+          borderColor: "var(--spark-border)",
+          color: "var(--spark-text)",
+          boxShadow: "var(--spark-elev-2, 0 12px 32px rgba(0,0,0,0.18))",
+          ...style,
+        }}
         className={cn(
-          "z-50 w-[fit-content] max-w-[calc(100vw-2rem)] origin-[var(--radix-popover-content-transform-origin)] " +
-            "rounded-xl border bg-white dark:bg-gray-800 shadow-xl p-4 text-gray-900 dark:text-gray-50 " +
+          "spark-scale z-50 w-[fit-content] max-w-[calc(100vw-2rem)] origin-[var(--radix-popover-content-transform-origin)] " +
+            "rounded-xl border p-4 " +
             "data-[state=open]:animate-in data-[state=closed]:animate-out " +
             "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 " +
             "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 " +

@@ -9,6 +9,8 @@
 import React, {
   Suspense,
   lazy,
+  startTransition,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -21,6 +23,7 @@ import {
   useRelayEnvironment,
 } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import {
   ArrowUpDown,
   BarChart3,
@@ -155,6 +158,123 @@ type PlanRequestNode = NonNullable<
     NonNullable<PlanRequestsQueryType["response"]["requests"]>["edges"]
   >[number]
 >["node"];
+
+const PLAN_STOPS_PAGE_SIZE = 200;
+const PLAN_STOPS_AUTO_EXTRA_PAGES = 10;
+const PLAN_OWNERS_MAX_PAGES = 10;
+
+const PLAN_REQUESTS_CURSOR_PROBE_GQL = `
+  query PlanRequestsCursorProbe($first: Int, $filters: RequestFiltersInput) {
+    requests(first: $first, filters: $filters) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`;
+
+const PLAN_REQUESTS_PAGE_GQL = `
+  query PlanRequestsCursorPage(
+    $first: Int
+    $after: String
+    $filters: RequestFiltersInput
+  ) {
+    requests(first: $first, after: $after, filters: $filters) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          id
+          uuid
+          name
+          date
+          startTime
+          endTime
+          address
+          coordinates
+          casesToBeShipped
+          onsitePoc
+          baCount
+          loadInTime
+          eventAssetsNeeded
+          additionalTeamDetails
+          notes
+          caseDropProofToken
+          carrierTrackingUrl
+          caseDropDeliveryProof {
+            confirmedAt
+            recipientName
+            note
+            photoUrl
+          }
+          retailerName
+          productNames
+          schedulingStatus
+          recapEventUuid
+          timezone {
+            code
+          }
+          status {
+            id
+            name
+            slug
+          }
+          retailer {
+            id
+            name
+          }
+          location {
+            id
+            name
+          }
+          state {
+            id
+            code
+          }
+          requestType {
+            id
+            name
+          }
+          event {
+            id
+            date
+            assignedAmbassadorsCount
+            confirmedAmbassadorsCount
+          }
+          recapsFiledCount
+        }
+      }
+    }
+  }
+`;
+
+type PlanRequestsCursorProbePayload = {
+  requests?: {
+    totalCount?: number | null;
+    pageInfo?: {
+      hasNextPage?: boolean | null;
+      endCursor?: string | null;
+    } | null;
+  } | null;
+};
+
+type PlanRequestsCursorPagePayload = {
+  requests?: {
+    totalCount?: number | null;
+    pageInfo?: {
+      hasNextPage?: boolean | null;
+      endCursor?: string | null;
+    } | null;
+    edges?: ReadonlyArray<{
+      readonly node?: NonNullable<PlanRequestNode> | null;
+    } | null> | null;
+  } | null;
+};
 
 type DetailTab = "schedule" | "results";
 type ScheduleViewMode = "roster" | "calendar" | "map";
@@ -698,7 +818,7 @@ const PlanScheduleSection: React.FC<{
   const data = useLazyLoadQuery<PlanRequestsQueryType>(
     PlanRequestsQuery,
     {
-      first: 200,
+      first: PLAN_STOPS_PAGE_SIZE,
       filters: {
         tenantId,
         activationPlanId: planId,
@@ -711,13 +831,162 @@ const PlanScheduleSection: React.FC<{
     },
   );
 
-  const rows = useMemo(
+  const initialRows = useMemo(
     () =>
       data.requests?.edges
         ?.map((e) => e?.node)
         .filter((n): n is NonNullable<typeof n> => Boolean(n)) ?? [],
     [data.requests?.edges],
   );
+
+  const [extraRows, setExtraRows] = useState<NonNullable<PlanRequestNode>[]>(
+    [],
+  );
+  const [loadingMoreStops, setLoadingMoreStops] = useState(false);
+  const [hasMoreStops, setHasMoreStops] = useState(false);
+  const [nextStopsCursor, setNextStopsCursor] = useState<string | null>(null);
+  const [totalStopsCount, setTotalStopsCount] = useState<number | null>(null);
+
+  // Follow cursor pages automatically whenever a national plan exceeds the
+  // 200-row initial page cap so Roster, Calendar, Map & exports stay complete.
+  useEffect(() => {
+    let cancelled = false;
+    setExtraRows([]);
+    setHasMoreStops(false);
+    setNextStopsCursor(null);
+    setTotalStopsCount(null);
+
+    if (initialRows.length < PLAN_STOPS_PAGE_SIZE) {
+      setLoadingMoreStops(false);
+      return;
+    }
+
+    setLoadingMoreStops(true);
+    const filters = {
+      tenantId,
+      activationPlanId: planId,
+      dateSort: "asc",
+    };
+
+    (async () => {
+      const probe =
+        await executeAuthenticatedGraphQL<PlanRequestsCursorProbePayload>(
+          PLAN_REQUESTS_CURSOR_PROBE_GQL,
+          { first: PLAN_STOPS_PAGE_SIZE, filters },
+        );
+      if (cancelled) return;
+      const probeConn = probe.data?.requests;
+      if (typeof probeConn?.totalCount === "number") {
+        setTotalStopsCount(probeConn.totalCount);
+      }
+      let cursor = probeConn?.pageInfo?.hasNextPage
+        ? probeConn.pageInfo.endCursor ?? null
+        : null;
+      let more = Boolean(cursor);
+      const accumulated: NonNullable<PlanRequestNode>[] = [];
+
+      for (let page = 0; cursor && page < PLAN_STOPS_AUTO_EXTRA_PAGES; page += 1) {
+        const res =
+          await executeAuthenticatedGraphQL<PlanRequestsCursorPagePayload>(
+            PLAN_REQUESTS_PAGE_GQL,
+            { first: PLAN_STOPS_PAGE_SIZE, after: cursor, filters },
+          );
+        if (cancelled) return;
+        const conn = res.data?.requests;
+        if (typeof conn?.totalCount === "number") {
+          setTotalStopsCount(conn.totalCount);
+        }
+        const pageNodes =
+          conn?.edges
+            ?.map((e) => e?.node)
+            .filter((n): n is NonNullable<PlanRequestNode> => Boolean(n)) ?? [];
+        accumulated.push(...pageNodes);
+        const pageInfo = conn?.pageInfo;
+        cursor =
+          pageNodes.length > 0 && pageInfo?.hasNextPage && pageInfo.endCursor
+            ? pageInfo.endCursor
+            : null;
+        more = Boolean(cursor);
+        if ((page + 1) % 3 === 0 || !more) {
+          const snapshot = [...accumulated];
+          startTransition(() => {
+            setExtraRows(snapshot);
+          });
+        }
+      }
+
+      if (!cancelled) {
+        const finalRows = [...accumulated];
+        startTransition(() => {
+          setExtraRows(finalRows);
+          setHasMoreStops(more);
+          setNextStopsCursor(cursor);
+          setLoadingMoreStops(false);
+        });
+      }
+    })().catch(() => {
+      if (!cancelled) {
+        setLoadingMoreStops(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [planId, tenantId, refreshKey, initialRows.length]);
+
+  const loadMoreStops = useCallback(async () => {
+    if (!nextStopsCursor || loadingMoreStops) return;
+    setLoadingMoreStops(true);
+    try {
+      const res =
+        await executeAuthenticatedGraphQL<PlanRequestsCursorPagePayload>(
+          PLAN_REQUESTS_PAGE_GQL,
+          {
+            first: PLAN_STOPS_PAGE_SIZE,
+            after: nextStopsCursor,
+            filters: {
+              tenantId,
+              activationPlanId: planId,
+              dateSort: "asc",
+            },
+          },
+        );
+      const conn = res.data?.requests;
+      if (typeof conn?.totalCount === "number") {
+        setTotalStopsCount(conn.totalCount);
+      }
+      const pageNodes =
+        conn?.edges
+          ?.map((e) => e?.node)
+          .filter((n): n is NonNullable<PlanRequestNode> => Boolean(n)) ?? [];
+      const pageInfo = conn?.pageInfo;
+      const nextCur =
+        pageNodes.length > 0 && pageInfo?.hasNextPage && pageInfo.endCursor
+          ? pageInfo.endCursor
+          : null;
+      startTransition(() => {
+        setExtraRows((prev) => [...prev, ...pageNodes]);
+        setNextStopsCursor(nextCur);
+        setHasMoreStops(Boolean(nextCur));
+        setLoadingMoreStops(false);
+      });
+    } catch {
+      setLoadingMoreStops(false);
+    }
+  }, [nextStopsCursor, loadingMoreStops, tenantId, planId]);
+
+  const rows = useMemo(() => {
+    if (extraRows.length === 0) return initialRows;
+    const seen = new Set<string>();
+    const merged: NonNullable<PlanRequestNode>[] = [];
+    for (const r of [...initialRows, ...extraRows]) {
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      merged.push(r);
+    }
+    return merged;
+  }, [initialRows, extraRows]);
 
   const statusSig = rows
     .map((r) => `${r.id}:${(r.status?.slug ?? "").toLowerCase()}`)
@@ -2065,6 +2334,28 @@ const PlanScheduleSection: React.FC<{
         </div>
       )}
 
+      {loadingMoreStops || hasMoreStops ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          <span className="tab-num">
+            {loadingMoreStops
+              ? `Loading remaining plan stops… (${rows.length.toLocaleString("en-US")}${totalStopsCount ? ` of ${totalStopsCount.toLocaleString("en-US")}` : ""} loaded)`
+              : `Showing ${rows.length.toLocaleString("en-US")}${totalStopsCount ? ` of ${totalStopsCount.toLocaleString("en-US")}` : ""} stops`}
+          </span>
+          {hasMoreStops && !loadingMoreStops ? (
+            <SparkGhostButton onClick={() => void loadMoreStops()}>
+              Load more stops
+            </SparkGhostButton>
+          ) : null}
+        </div>
+      ) : null}
+
       {staffingEditRow !== null || staffingSheetMounted ? (
         <Suspense fallback={null}>
           <SparkSheet
@@ -2494,7 +2785,7 @@ const AttachUnplannedPanel: React.FC<{
   const data = useLazyLoadQuery<PlanRequestsQueryType>(
     PlanRequestsQuery,
     {
-      first: 50,
+      first: 100,
       q: q.trim() || null,
       filters: {
         tenantId,
@@ -2714,36 +3005,54 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
   }, [moreMenuOpen]);
 
   // Lazily load Spark owners when an admin opens the Edit Plan drawer
+  // (follows cursor pages so orgs with >200 staff never silently drop owners).
   useEffect(() => {
     if (!editSheetOpen || !isAdmin || !tenantId || ownerOptions.length > 0) {
       return;
     }
     let cancelled = false;
-    fetchQuery<UsersQueryType>(
-      environment,
-      UsersQuery,
-      { filters: { tenantId, role: "SPARK" }, first: 200 },
-      { fetchPolicy: "store-or-network" },
-    )
-      .toPromise()
-      .then((resp) => {
+    (async () => {
+      const byId = new Map<string, { id: string; label: string }>();
+      let after: string | null = null;
+      for (let page = 0; page < PLAN_OWNERS_MAX_PAGES; page += 1) {
+        const resp: UsersQueryType["response"] | undefined =
+          await fetchQuery<UsersQueryType>(
+            environment,
+            UsersQuery,
+            { filters: { tenantId, role: "SPARK" }, first: 200, after },
+            { fetchPolicy: page === 0 ? "store-or-network" : "network-only" },
+          ).toPromise();
         if (cancelled) return;
-        const opts = (resp?.users?.edges ?? [])
-          .map((e) => e?.node)
-          .filter((n): n is NonNullable<typeof n> => Boolean(n))
-          .map((u) => ({
+        const edges = resp?.users?.edges ?? [];
+        for (const edge of edges) {
+          const u = edge?.node;
+          if (!u || byId.has(u.id)) continue;
+          byId.set(u.id, {
             id: u.id,
             label:
               [u.firstName, u.lastName].filter(Boolean).join(" ") ||
               u.email ||
               "User",
-          }))
-          .sort((a, b) => a.label.localeCompare(b.label));
+          });
+        }
+        const pageInfo:
+          | { readonly hasNextPage?: boolean | null; readonly endCursor?: string | null }
+          | null
+          | undefined = resp?.users?.pageInfo;
+        if (!pageInfo?.hasNextPage || !pageInfo.endCursor || edges.length === 0) {
+          break;
+        }
+        after = pageInfo.endCursor;
+      }
+      if (!cancelled) {
+        const opts = [...byId.values()].sort((a, b) =>
+          a.label.localeCompare(b.label),
+        );
         setOwnerOptions(opts);
-      })
-      .catch(() => {
-        // Owner dropdown is optional
-      });
+      }
+    })().catch(() => {
+      // Owner dropdown is optional
+    });
     return () => {
       cancelled = true;
     };

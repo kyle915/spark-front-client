@@ -238,19 +238,19 @@ export const RecentActivityStream: React.FC<{
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="spark-card px-3 py-2 flex items-center justify-between gap-2.5 flex-wrap">
         <div className="pill-group" role="group" aria-label="Filter recent activity">
           <button
             type="button"
             onClick={() => setFilterMode("all")}
-            className={`pill-btn ${filterMode === "all" ? "on" : ""}`}
+            className={`pill-btn !py-1 !px-2.5 !text-xs ${filterMode === "all" ? "on" : ""}`}
           >
             All activity ({rows.length})
           </button>
           <button
             type="button"
             onClick={() => setFilterMode("unread")}
-            className={`pill-btn ${filterMode === "unread" ? "on" : ""}`}
+            className={`pill-btn !py-1 !px-2.5 !text-xs ${filterMode === "unread" ? "on" : ""}`}
           >
             Unread ({unreadCount})
           </button>
@@ -397,7 +397,7 @@ export const RecentActivityStream: React.FC<{
                               e.stopPropagation();
                               markAlertKeysRead([r.key]);
                             }}
-                            className="text-[11px] font-medium hover:underline cursor-pointer"
+                            className="text-xs font-medium hover:underline cursor-pointer"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             Mark read
@@ -654,7 +654,7 @@ export const ClientFeedbackStream: React.FC<{
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="spark-card px-3 py-2 flex items-center justify-between gap-2.5 flex-wrap">
         <div className="pill-group" role="group" aria-label="Filter client feedback">
           {(
             [
@@ -668,21 +668,21 @@ export const ClientFeedbackStream: React.FC<{
               key={id}
               type="button"
               onClick={() => setFilter(id)}
-              className={`pill-btn ${filter === id ? "on" : ""}`}
+              className={`pill-btn !py-1 !px-2.5 !text-xs ${filter === id ? "on" : ""}`}
             >
               {label}
             </button>
           ))}
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+          <span className="text-xs hidden sm:inline" style={{ color: "var(--spark-text-meta)" }}>
             Recap sign-offs and Ignite Ops resolution replies
           </span>
           {visible.length > 0 ? (
             <button
               type="button"
               onClick={exportFeedbackCsv}
-              className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+              className="spark-btn-ghost !text-xs !px-2.5 !py-1 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download size={12} />
               Export Feedback CSV

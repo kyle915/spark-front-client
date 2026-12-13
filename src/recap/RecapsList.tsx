@@ -36,18 +36,17 @@ import type { GenerateRecapPdfMutation as GenerateRecapPdfMutationType } from "@
 import type { PreloadedQuery } from "react-relay";
 import type { RecapRow } from "@/types/columnsTypes";
 import { createRecapColumns } from "@/utils/columns";
-import { ArrowPathIcon, CameraIcon } from "@heroicons/react/24/solid";
-import {
-  // CheckCircleIcon,
-  EyeIcon,
-  ArrowDownTrayIcon,
-  // PencilIcon,
-  // XCircleIcon,
-} from "@heroicons/react/24/outline";
 
 import { Link, useSearchParams } from "react-router";
 import { useAuthStore } from "@/store/authStore";
-import { Funnel, FunnelXIcon } from "lucide-react";
+import {
+  Camera,
+  Download,
+  Eye,
+  Funnel,
+  FunnelXIcon,
+  RefreshCw,
+} from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
 import { useForm } from "react-hook-form";
 import FormInputText from "@/shared/FormInputText";
@@ -141,7 +140,7 @@ RecapsTableContentProps) => {
               })()}
               className="btn btn-xs btn-outline"
             >
-              <EyeIcon className="w-5 h-5" />
+              <Eye className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
               View
             </Link>
 
@@ -156,7 +155,7 @@ RecapsTableContentProps) => {
                 <span className="loading loading-spinner loading-xs" />
               ) : (
                 <>
-                  <ArrowDownTrayIcon className="w-5 h-5" />
+                  <Download className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
                   Export PDF
                 </>
               )}
@@ -577,7 +576,7 @@ const RecapList = () => {
       <div className="mb-4 flex flex-col gap-2">
         <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
           <div className="p-2 rounded-xl bg-primary/10 text-primary">
-            <CameraIcon className="w-6 h-6" />
+            <Camera className="w-6 h-6" strokeWidth={1.85} aria-hidden="true" />
           </div>
           <h1>Recaps</h1>
         </div>
@@ -608,7 +607,7 @@ const RecapList = () => {
                   className="btn btn-outline btn-sm"
                   onClick={() => refreshRef.current?.()}
                 >
-                  <ArrowPathIcon className="w-4 h-4" />
+                  <RefreshCw className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                   Refresh
                 </button>
 

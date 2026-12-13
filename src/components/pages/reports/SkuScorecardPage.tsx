@@ -135,7 +135,7 @@ const ScorecardSkeleton: React.FC = () => (
 
 const LeaderPill: React.FC = () => (
   <span
-    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold shrink-0"
+    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] sm:text-xs font-semibold shrink-0"
     style={{
       background: "var(--spark-ok-bg)",
       color: "var(--spark-ok-ink)",
@@ -276,7 +276,7 @@ export const SkuComparisonMatrix: React.FC<{
                 >
                   <div className="flex items-start gap-2.5">
                     <div
-                      className="w-10 h-10 rounded-lg overflow-hidden shrink-0 flex items-center justify-center text-[11px] font-bold"
+                      className="w-10 h-10 rounded-lg overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold"
                       style={{
                         background: "var(--spark-surface)",
                         border: "1px solid var(--spark-border)",
@@ -311,7 +311,7 @@ export const SkuComparisonMatrix: React.FC<{
                           </span>
                         ) : null}
                         <span
-                          className="text-[11px] font-normal tab-num"
+                          className="text-xs font-normal tab-num"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {sku.demosCount} demos
@@ -434,7 +434,7 @@ export const SkuComparisonMatrix: React.FC<{
                   </div>
                   {sampledBase > 0 ? (
                     <div
-                      className="text-[11px] font-normal mt-0.5"
+                      className="text-xs font-normal mt-0.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       of {sampledBase.toLocaleString("en-US")} sampled
@@ -444,7 +444,7 @@ export const SkuComparisonMatrix: React.FC<{
                     <div className="mt-1">
                       <span
                         data-testid="sku-low-sample-badge"
-                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                        className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                         style={{
                           background: "var(--spark-surface-2)",
                           color: "var(--spark-text-meta)",
@@ -510,7 +510,7 @@ export const SkuComparisonMatrix: React.FC<{
                   </div>
                   {firstTimeBase > 0 ? (
                     <div
-                      className="text-[11px] font-normal mt-0.5"
+                      className="text-xs font-normal mt-0.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       n={firstTimeBase.toLocaleString("en-US")}
@@ -520,7 +520,7 @@ export const SkuComparisonMatrix: React.FC<{
                     <div className="mt-1">
                       <span
                         data-testid="sku-low-sample-badge"
-                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                        className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                         style={{
                           background: "var(--spark-surface-2)",
                           color: "var(--spark-text-meta)",
@@ -590,7 +590,7 @@ export const SkuComparisonMatrix: React.FC<{
                   </div>
                   {sku.weeklyTrend && sku.weeklyTrend.length >= 2 ? (
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                      <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                         Weekly units ({sku.weeklyTrend.length}w)
                       </span>
                       <SkuWeeklyTrendSvg points={sku.weeklyTrend} width={72} height={18} />
@@ -795,7 +795,7 @@ export const SkuComparisonMatrix: React.FC<{
                         </p>
                         {q.retailerName || q.state || q.eventDate ? (
                           <footer
-                            className="text-[11px]"
+                            className="text-xs"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {[q.retailerName, q.state, q.eventDate]
@@ -1031,7 +1031,7 @@ export const SkuScorecardTable: React.FC<{
         >
           <div className="min-w-0">
             <p
-              className="text-[11px] font-semibold uppercase tracking-wider m-0"
+              className="text-xs font-semibold uppercase tracking-wider m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Top-Converting SKU
@@ -1046,7 +1046,7 @@ export const SkuScorecardTable: React.FC<{
                 : "—"}
             </p>
             <p
-              className="text-[11px] m-0 mt-0.5 truncate"
+              className="text-xs m-0 mt-0.5 truncate"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {keyTakeaways.topConverter
@@ -1057,7 +1057,7 @@ export const SkuScorecardTable: React.FC<{
 
           <div className="min-w-0">
             <p
-              className="text-[11px] font-semibold uppercase tracking-wider m-0"
+              className="text-xs font-semibold uppercase tracking-wider m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Top Volume Driver
@@ -1072,7 +1072,7 @@ export const SkuScorecardTable: React.FC<{
                 : "—"}
             </p>
             <p
-              className="text-[11px] m-0 mt-0.5 truncate"
+              className="text-xs m-0 mt-0.5 truncate"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {keyTakeaways.volumeSharePct != null
@@ -1083,7 +1083,7 @@ export const SkuScorecardTable: React.FC<{
 
           <div className="min-w-0">
             <p
-              className="text-[11px] font-semibold uppercase tracking-wider m-0"
+              className="text-xs font-semibold uppercase tracking-wider m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Biggest Period Mover
@@ -1096,7 +1096,7 @@ export const SkuScorecardTable: React.FC<{
               {keyTakeaways.moverHeadline}
             </p>
             <p
-              className="text-[11px] m-0 mt-0.5 truncate"
+              className="text-xs m-0 mt-0.5 truncate"
               style={{ color: "var(--spark-text-meta)" }}
               title={keyTakeaways.moverDetail}
             >
@@ -1287,7 +1287,7 @@ export const SkuScorecardTable: React.FC<{
                       <span>{item.unitsSold.toLocaleString("en-US")}</span>
                       {item.unitsDeltaPct != null ? (
                         <span
-                          className="text-[11px] font-medium"
+                          className="text-xs font-medium"
                           style={{
                             color:
                               item.unitsDeltaPct > 0.5
@@ -1326,7 +1326,7 @@ export const SkuScorecardTable: React.FC<{
                     </div>
                     {item.conversionDeltaPp != null ? (
                       <div
-                        className="text-[11px]"
+                        className="text-xs"
                         style={{
                           color:
                             item.conversionDeltaPp > 0.2
@@ -1342,7 +1342,7 @@ export const SkuScorecardTable: React.FC<{
                     ) : null}
                     {sampledBase > 0 ? (
                       <div
-                        className="text-[11px] font-normal mt-0.5"
+                        className="text-xs font-normal mt-0.5"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         of {sampledBase.toLocaleString("en-US")} sampled
@@ -1352,7 +1352,7 @@ export const SkuScorecardTable: React.FC<{
                       <div className="mt-1">
                         <span
                           data-testid="sku-low-sample-badge"
-                          className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                          className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                           style={{
                             background: "var(--spark-surface-2)",
                             color: "var(--spark-text-meta)",
@@ -1376,7 +1376,7 @@ export const SkuScorecardTable: React.FC<{
                     </div>
                     {firstTimeBase > 0 ? (
                       <div
-                        className="text-[11px] font-normal mt-0.5"
+                        className="text-xs font-normal mt-0.5"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         n={firstTimeBase.toLocaleString("en-US")}
@@ -1386,7 +1386,7 @@ export const SkuScorecardTable: React.FC<{
                       <div className="mt-1">
                         <span
                           data-testid="sku-low-sample-badge"
-                          className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                          className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                           style={{
                             background: "var(--spark-surface-2)",
                             color: "var(--spark-text-meta)",
@@ -1719,7 +1719,7 @@ const SkuScorecardBody: React.FC<{
           </p>
           {scorecard.unattributedUnitsSold > 0 ? (
             <p
-              className="text-[11px] tab-num mt-1"
+              className="text-xs tab-num mt-1"
               style={{ color: "var(--spark-text-meta)" }}
               title="Multi-SKU demos without per-SKU sold counts are excluded from SKU attribution rather than split artificially."
             >

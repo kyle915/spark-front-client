@@ -6,8 +6,22 @@ import { graphql } from "react-relay";
  * primary map pin rendering stays skinny and rolling deploys degrade gracefully.
  */
 export const AccountMapStoreSignalsQuery = graphql`
-  query AccountMapStoreSignalsQuery($tenantId: ID) {
-    accountMapStoreSignals(tenantId: $tenantId) {
+  query AccountMapStoreSignalsQuery(
+    $tenantId: ID
+    $startDate: String
+    $endDate: String
+    $states: [String!]
+    $chains: [String!]
+    $limit: Int
+  ) {
+    accountMapStoreSignals(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+      limit: $limit
+    ) {
       recapUuid
       storeKey
       storeName

@@ -2386,6 +2386,28 @@ function buildGraphqlData(
   }
 
   if (
+    op === "ClientSignalCountsQuery" ||
+    queryText.includes("clientSignalCounts(")
+  ) {
+    return {
+      clientSignalCounts: {
+        oosCount: 1,
+        leadsCount: 1,
+        deckActivityCount: 1,
+      },
+    };
+  }
+
+  if (
+    op === "PinnedPhotoRefsQuery" ||
+    queryText.includes("pinnedPhotoRefs(")
+  ) {
+    return {
+      pinnedPhotoRefs: [],
+    };
+  }
+
+  if (
     op === "AccountMapStoreSignalsQuery" ||
     queryText.includes("accountMapStoreSignals(")
   ) {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { ArrowUpRight, CheckCheck, Clock, X } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { LeafTabs } from "@/motion/LeafTabs";
 import {
   isActionNeededNotification,
   postNotificationGql,
@@ -323,7 +324,7 @@ export default function NotificationBellPopover({
               </span>
               {unreadCount > 0 && (
                 <span
-                  className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold tab-num"
+                  className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-semibold tab-num"
                   style={{
                     background: "var(--spark-surface-2)",
                     color: "var(--spark-orange)",
@@ -341,7 +342,7 @@ export default function NotificationBellPopover({
                 data-testid="notif-mark-all-read"
                 disabled={markingAllRead || (unreadCount === 0 && announcements.length === 0)}
                 onClick={() => void markAllRead()}
-                className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
+                className="inline-flex items-center gap-1 text-xs font-medium hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
                 style={{ color: "var(--spark-text-secondary)" }}
               >
                 <CheckCheck size={12} strokeWidth={2} aria-hidden="true" />
@@ -351,7 +352,7 @@ export default function NotificationBellPopover({
                 <button
                   type="button"
                   onClick={() => void clear()}
-                  className="text-[11px] font-medium hover:underline cursor-pointer"
+                  className="text-xs font-medium hover:underline cursor-pointer"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Clear all
@@ -360,7 +361,7 @@ export default function NotificationBellPopover({
               <button
                 type="button"
                 onClick={() => void load()}
-                className="text-[11px] font-medium hover:underline cursor-pointer"
+                className="text-xs font-medium hover:underline cursor-pointer"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Refresh
@@ -384,45 +385,34 @@ export default function NotificationBellPopover({
           </div>
 
           {/* Segmented triage tabs */}
-          <div
-            data-testid="notif-filter-tabs"
-            className="pill-group w-full"
-            role="tablist"
-            aria-label="Filter notifications"
-          >
-            {(
-              [
-                { id: "all", label: "All", count: null },
-                { id: "unread", label: "Unread", count: unreadCount },
-                { id: "action", label: "Action needed", count: actionCount },
-              ] as const
-            ).map((tab) => {
-              const active = filter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setFilter(tab.id)}
-                  className={`pill-btn flex-1 text-center text-[11.5px] py-1 px-2 ${active ? "on" : ""}`}
-                >
-                  <span>{tab.label}</span>
-                  {tab.count != null && tab.count > 0 ? (
-                    <span className="ml-1 tab-num opacity-75">
-                      ({tab.count})
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
+          <div data-testid="notif-filter-tabs">
+            <LeafTabs<FilterTab>
+              ariaLabel="Filter notifications"
+              size="sm"
+              value={filter}
+              onChange={setFilter}
+              className="w-full"
+              options={[
+                { key: "all", label: "All" },
+                {
+                  key: "unread",
+                  label: "Unread",
+                  count: unreadCount > 0 ? unreadCount : null,
+                },
+                {
+                  key: "action",
+                  label: "Action needed",
+                  count: actionCount > 0 ? actionCount : null,
+                },
+              ]}
+            />
           </div>
         </div>
 
-        <div className="max-h-[62dvh] sm:max-h-[60vh] overflow-y-auto spark-scroll-thin">
+        <div className="max-h-[62dvh] sm:max-h-[60dvh] overflow-y-auto spark-scroll-thin">
           {err && (
             <p
-              className="px-4 py-3 text-[11.5px]"
+              className="px-4 py-3 text-xs"
               style={{ color: "var(--spark-orange)" }}
             >
               {err}
@@ -433,7 +423,7 @@ export default function NotificationBellPopover({
           {showPending && (
             <div className="px-3 pt-3">
               <p
-                className="text-[11px] font-medium px-1 mb-1.5"
+                className="text-xs font-medium px-1 mb-1.5"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Shift extensions awaiting approval
@@ -584,7 +574,7 @@ export default function NotificationBellPopover({
           {showAnnouncements && (
             <div className="px-3 pt-3">
               <p
-                className="text-[11px] font-medium px-1 mb-1.5"
+                className="text-xs font-medium px-1 mb-1.5"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Workspace announcements
@@ -613,7 +603,7 @@ export default function NotificationBellPopover({
                     </p>
                   ) : null}
                   <p
-                    className="text-[10.5px] mt-1"
+                    className="text-xs mt-1"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {a.publishedAt ? ago(a.publishedAt) : "Published"}
@@ -628,7 +618,7 @@ export default function NotificationBellPopover({
           <div className="px-3 py-3">
             {(showPending || showAnnouncements) && visibleFeed.length > 0 && (
               <p
-                className="text-[11px] font-medium px-1 mb-1.5"
+                className="text-xs font-medium px-1 mb-1.5"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Recent
@@ -734,7 +724,7 @@ export default function NotificationBellPopover({
                             </p>
                           ) : null}
                           <p
-                            className="text-[10.5px] mt-1 tab-num"
+                            className="text-xs mt-1 tab-num"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {ago(n.createdAt)}

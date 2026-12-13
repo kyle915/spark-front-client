@@ -134,23 +134,9 @@ const ShelfMetricExplainer: React.FC<{
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLSpanElement | null>(null);
 
-  useEffect(() => {
-    if (!open || typeof document === "undefined") return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  useDismissableLayer(open, () => setOpen(false), wrapRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
 
   return (
     <span ref={wrapRef} className="relative inline-flex items-center">
@@ -191,7 +177,7 @@ const ShelfMetricExplainer: React.FC<{
           <p className="m-0">{summary}</p>
           {formula ? (
             <p
-              className="mono text-[11px] m-0 mt-1.5 pt-1.5"
+              className="mono text-xs m-0 mt-1.5 pt-1.5"
               style={{
                 color: "var(--spark-text-meta)",
                 borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -763,7 +749,7 @@ const ShelfVoiceBody: React.FC<{
           <p className="display text-3xl font-bold tab-num" style={TEXT}>
             {hub.medianPrice ? `$${hub.medianPrice}` : "—"}
           </p>
-          <p className="text-[11px] tab-num" style={META}>
+          <p className="text-xs tab-num" style={META}>
             {hub.minPrice && hub.maxPrice
               ? `Range $${hub.minPrice}–$${hub.maxPrice} (${hub.pricedVisitsCount} reads)`
               : "No legible shelf prices read in window"}
@@ -1434,7 +1420,7 @@ const ShelfVoiceBody: React.FC<{
                         >
                           {store.storeName}
                         </button>
-                        <div className="text-[11px] tab-num" style={META}>
+                        <div className="text-xs tab-num" style={META}>
                           {store.market} · {store.visitCount}{" "}
                           {store.visitCount === 1 ? "visit" : "visits"}
                         </div>
@@ -1442,13 +1428,13 @@ const ShelfVoiceBody: React.FC<{
                       <td className="py-2.5 pr-3">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span
-                            className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap"
+                            className="inline-flex px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap"
                             style={statusBadge.style}
                           >
                             {statusBadge.label}
                           </span>
                           {store.latestDate ? (
-                            <span className="text-[11px] tab-num" style={META}>
+                            <span className="text-xs tab-num" style={META}>
                               {store.latestDate}
                             </span>
                           ) : null}
@@ -1462,7 +1448,7 @@ const ShelfVoiceBody: React.FC<{
                           {store.osaRatePct != null ? `${store.osaRatePct}%` : "—"}
                         </div>
                         {knownVisits > 0 ? (
-                          <div className="text-[11px] font-normal mt-0.5" style={META}>
+                          <div className="text-xs font-normal mt-0.5" style={META}>
                             ({store.onShelfVisits}/{knownVisits} clear)
                           </div>
                         ) : null}
@@ -1470,7 +1456,7 @@ const ShelfVoiceBody: React.FC<{
                           <div className="mt-0.5">
                             <span
                               data-testid="shelf-low-sample-badge"
-                              className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                              className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                               style={MUTED_PILL}
                               title="Small sample (fewer than 3 audited visits)"
                             >
@@ -1502,7 +1488,7 @@ const ShelfVoiceBody: React.FC<{
                       <td className="py-2.5 pr-3 text-right tab-num">
                         {drift ? (
                           <span
-                            className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                            className="px-1.5 py-0.5 rounded text-xs font-semibold"
                             style={drift.isDrift ? WARN_PILL : OK_PILL}
                           >
                             {drift.deltaPct > 0 ? "+" : ""}
@@ -1515,7 +1501,7 @@ const ShelfVoiceBody: React.FC<{
                       <td className="py-2.5 pr-3 text-right tab-num">
                         {store.missingTagVisits > 0 ? (
                           <span
-                            className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
+                            className="px-2 py-0.5 rounded-md text-xs font-semibold"
                             style={WARN_PILL}
                           >
                             {store.missingTagVisits} missing
@@ -1528,7 +1514,7 @@ const ShelfVoiceBody: React.FC<{
                         <div className="inline-flex items-center justify-end gap-1 flex-wrap">
                           {store.oosGapVisits > 0 ? (
                             <span
-                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                              className="px-2 py-0.5 rounded-md text-xs font-semibold"
                               style={WARN_PILL}
                             >
                               OOS gap ({store.oosGapVisits})
@@ -1536,7 +1522,7 @@ const ShelfVoiceBody: React.FC<{
                           ) : null}
                           {store.stockoutSignal ? (
                             <span
-                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                              className="px-2 py-0.5 rounded-md text-xs font-semibold"
                               style={WARN_PILL}
                               title={store.stockoutSignal}
                             >
@@ -1545,7 +1531,7 @@ const ShelfVoiceBody: React.FC<{
                           ) : null}
                           {store.competitorPromo ? (
                             <span
-                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                              className="px-2 py-0.5 rounded-md text-xs font-semibold"
                               style={MUTED_PILL}
                               title={store.competitorPromo}
                             >
@@ -1554,7 +1540,7 @@ const ShelfVoiceBody: React.FC<{
                           ) : null}
                           {store.hasBeforeAfter ? (
                             <span
-                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                              className="px-2 py-0.5 rounded-md text-xs font-semibold"
                               style={OK_PILL}
                             >
                               Before/After
@@ -1562,7 +1548,7 @@ const ShelfVoiceBody: React.FC<{
                           ) : null}
                           {shelfLevelLabel(store.shelfLevel) ? (
                             <span
-                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                              className="px-2 py-0.5 rounded-md text-xs font-semibold"
                               style={MUTED_PILL}
                             >
                               {shelfLevelLabel(store.shelfLevel)}
@@ -1571,7 +1557,7 @@ const ShelfVoiceBody: React.FC<{
                           {(store.adjacentCompetitors ?? []).slice(0, 2).map((comp) => (
                             <span
                               key={comp}
-                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                              className="px-2 py-0.5 rounded-md text-xs font-semibold"
                               style={MUTED_PILL}
                               title={`Spotted adjacent on shelf: ${comp}`}
                             >
@@ -1705,7 +1691,7 @@ const ShelfVoiceBody: React.FC<{
                     >
                       {pair.storeName}
                     </button>
-                    <p className="text-[11px] tab-num" style={META}>
+                    <p className="text-xs tab-num" style={META}>
                       {pair.market} · {pair.photoCount} audited shelf photos
                     </p>
                   </div>
@@ -1713,7 +1699,7 @@ const ShelfVoiceBody: React.FC<{
                     {pair.beforePhoto.facings != null &&
                     pair.afterPhoto.facings != null ? (
                       <span
-                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold tab-num"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                         style={
                           pair.afterPhoto.facings >= pair.beforePhoto.facings
                             ? OK_PILL
@@ -1728,7 +1714,7 @@ const ShelfVoiceBody: React.FC<{
                       <button
                         type="button"
                         onClick={() => openPhotoInLightbox(pair.afterPhoto.fileId)}
-                        className="spark-btn-ghost !py-0.5 !px-2 !text-[11px] cursor-pointer"
+                        className="spark-btn-ghost !py-0.5 !px-2 !text-xs cursor-pointer"
                       >
                         Zoom
                       </button>
@@ -1777,7 +1763,7 @@ const ShelfVoiceBody: React.FC<{
                               />
                             </div>
                             <span
-                              className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[10px] font-semibold"
+                              className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-xs font-semibold"
                               style={{
                                 background: "rgba(20, 22, 15, 0.8)",
                                 color: "#ffffff",
@@ -1786,7 +1772,7 @@ const ShelfVoiceBody: React.FC<{
                               {tag} · {photo.eventDate}
                             </span>
                           </div>
-                          <div className="p-2 flex flex-wrap items-center gap-1.5 text-[11px] tab-num">
+                          <div className="p-2 flex flex-wrap items-center gap-1.5 text-xs tab-num">
                             <span
                               className="px-1.5 py-0.5 rounded font-semibold"
                               style={badge.style}
@@ -1876,14 +1862,14 @@ const ShelfVoiceBody: React.FC<{
                       />
                     </div>
                     <span
-                      className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                      className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-xs font-semibold"
                       style={badge.style}
                     >
                       {badge.label}
                     </span>
                     {p.price ? (
                       <span
-                        className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[11px] font-semibold tab-num"
+                        className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                         style={{
                           background: "rgba(20, 22, 15, 0.82)",
                           color: "#ffffff",
@@ -1909,16 +1895,16 @@ const ShelfVoiceBody: React.FC<{
                     >
                       {p.storeName}
                     </button>
-                    <p className="text-[11px] tab-num line-clamp-1" style={META}>
+                    <p className="text-xs tab-num line-clamp-1" style={META}>
                       {p.market} · {p.eventDate}
                     </p>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] tab-num">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs tab-num">
                       {p.facings != null ? (
                         <span style={SECONDARY}>{p.facings} facings</span>
                       ) : null}
                       {p.priceTagVisible === "no" ? (
                         <span
-                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          className="px-1.5 py-0.5 rounded text-xs font-semibold"
                           style={WARN_PILL}
                         >
                           No tag
@@ -1926,7 +1912,7 @@ const ShelfVoiceBody: React.FC<{
                       ) : null}
                       {p.outOfStockGap === "yes" ? (
                         <span
-                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          className="px-1.5 py-0.5 rounded text-xs font-semibold"
                           style={WARN_PILL}
                         >
                           OOS gap
@@ -1934,7 +1920,7 @@ const ShelfVoiceBody: React.FC<{
                       ) : null}
                       {shelfLevelLabel(p.shelfLevel) ? (
                         <span
-                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          className="px-1.5 py-0.5 rounded text-xs font-semibold"
                           style={MUTED_PILL}
                         >
                           {shelfLevelLabel(p.shelfLevel)}
@@ -1943,7 +1929,7 @@ const ShelfVoiceBody: React.FC<{
                       {(p.adjacentCompetitors ?? []).slice(0, 2).map((comp) => (
                         <span
                           key={comp}
-                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          className="px-1.5 py-0.5 rounded text-xs font-semibold"
                           style={MUTED_PILL}
                         >
                           {comp}
@@ -2010,7 +1996,7 @@ const ShelfVoiceBody: React.FC<{
                           {cm.mentionCount === 1 ? "recap" : "recaps"}
                         </span>
                         <span
-                          className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                          className="px-2 py-0.5 rounded-md text-xs font-semibold"
                           style={{
                             background: badge.bg,
                             color: badge.color,
@@ -2040,7 +2026,7 @@ const ShelfVoiceBody: React.FC<{
                             fallbackTitle: cm.sampleStoreName,
                           })
                         }
-                        className="text-[11px] font-medium underline underline-offset-2 cursor-pointer"
+                        className="text-xs font-medium underline underline-offset-2 cursor-pointer"
                         style={META}
                       >
                         Example door: {cm.sampleStoreName} →
@@ -2090,13 +2076,13 @@ const ShelfVoiceBody: React.FC<{
                     {cp.storeName}
                   </button>
                   <span
-                    className="px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0"
+                    className="px-2 py-0.5 rounded-md text-xs font-semibold shrink-0"
                     style={WARN_PILL}
                   >
                     {cp.competitorBrand}
                   </span>
                 </div>
-                <p className="text-[11px] tab-num" style={META}>
+                <p className="text-xs tab-num" style={META}>
                   {cp.market} · {cp.eventDate}
                 </p>
                 <p className="text-xs leading-snug" style={SECONDARY}>

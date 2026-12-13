@@ -105,7 +105,7 @@ export const BrandOnboardingProgressView: React.FC<
             onClick={onToggleExpanded}
             aria-expanded={false}
             data-testid="brand-onboarding-expand-btn"
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium cursor-pointer transition spark-row-hover"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium cursor-pointer transition spark-row-hover"
             style={{
               color: "var(--spark-text-secondary)",
               background: "transparent",
@@ -150,7 +150,7 @@ export const BrandOnboardingProgressView: React.FC<
           />
           <div className="min-w-0 space-y-0.5">
             <p
-              className="mono text-[10px] uppercase tracking-[0.16em] m-0"
+              className="mono text-xs uppercase tracking-[0.12em] m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               WORKSPACE SETUP · {summary.doneCount} OF {summary.totalCount} COMPLETE
@@ -208,9 +208,9 @@ export const BrandOnboardingProgressView: React.FC<
         aria-valuenow={summary.doneCount}
       >
         <div
-          className="h-full rounded-full transition-all duration-300"
+          className="h-full w-full rounded-full origin-left transition-transform duration-300"
           style={{
-            width: `${summary.pct}%`,
+            transform: `scaleX(${Math.max(0, Math.min(1, summary.pct / 100))})`,
             background: "var(--spark-ok-ink)",
           }}
         />
@@ -228,7 +228,7 @@ export const BrandOnboardingProgressView: React.FC<
             <Link
               key={step.id}
               to="/setup-guide#brand-onboarding"
-              className="px-2.5 py-0.5 rounded-full text-[11px] font-medium no-underline transition"
+              className="px-2.5 py-0.5 rounded-full text-xs font-medium no-underline transition"
               style={{
                 background: "var(--spark-surface-2)",
                 color: "var(--spark-text-secondary)",
@@ -252,6 +252,7 @@ export const BrandOnboardingProgressCard: React.FC<{
 }> = ({ tenantId, brandName, hasLiveProgram = false }) => {
   const tenantMeta = useAuthStore((s) => s.tenantMeta);
   const tenantSlug = useAuthStore((s) => s.tenantSlug);
+  const workspaceRole = useAuthStore((s) => s.workspaceRole);
   const id = tenantId ? String(tenantId) : "";
 
   const [dismissed, setDismissed] = useState<boolean>(() =>
@@ -259,11 +260,13 @@ export const BrandOnboardingProgressCard: React.FC<{
   );
   const [expanded, setExpanded] = useState<boolean>(false);
   const [snapshot, setSnapshot] = useState<BrandOnboardingSnapshot | null>(null);
+  const [loadingSnapshot, setLoadingSnapshot] = useState<boolean>(false);
 
   useEffect(() => {
     setDismissed(id ? readDismissed(id) : true);
     setExpanded(false);
     setSnapshot(null);
+    setLoadingSnapshot(false);
   }, [id]);
 
   useEffect(() => {
@@ -272,7 +275,11 @@ export const BrandOnboardingProgressCard: React.FC<{
 
   useEffect(() => {
     if (!id || dismissed) return;
+    // Skip the 3 onboarding GraphQL queries on active workspaces while collapsed;
+    // hydrate on demand when the user expands the bar or on zero-signal workspaces.
+    if (hasLiveProgram && !expanded) return;
     let cancelled = false;
+    setLoadingSnapshot(true);
     fetchBrandOnboardingSnapshot(id, {
       isIgniteAdmin: false,
       fallbackLogoUrl: tenantMeta?.logo ?? null,
@@ -283,19 +290,130 @@ export const BrandOnboardingProgressCard: React.FC<{
       })
       .catch(() => {
         if (!cancelled) setSnapshot(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSnapshot(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [id, dismissed, brandName, tenantMeta?.logo, tenantMeta?.requestUrlName, tenantSlug]);
+  }, [
+    id,
+    dismissed,
+    hasLiveProgram,
+    expanded,
+    brandName,
+    tenantMeta?.logo,
+    tenantMeta?.requestUrlName,
+    tenantSlug,
+  ]);
 
   const summary = useMemo(
     () => (snapshot ? computeBrandOnboardingSummary(snapshot) : null),
     [snapshot],
   );
 
+  const handleDismiss = () => {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(brandOnboardingDismissKey(id), "1");
+    } catch {
+      /* ignore storage errors */
+    }
+  };
+
+  if (!id || dismissed) {
+    return null;
+  }
+
+  // Deferred collapsed pill on live workspaces — avoids firing 3 setup queries on Home mount.
+  if (hasLiveProgram && !expanded && !snapshot) {
+    if (workspaceRole && workspaceRole.toLowerCase() !== "brand_admin") {
+      return null;
+    }
+    return (
+      <section
+        aria-label="Brand workspace onboarding progress"
+        data-testid="brand-onboarding-compact-bar"
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-full px-3.5 py-1.5 text-xs"
+        style={{
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-hairline, var(--spark-border))",
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+          <span
+            className="w-1.5 h-1.5 rounded-full shrink-0"
+            style={{ background: "var(--spark-ok-ink)" }}
+            aria-hidden="true"
+          />
+          <span
+            className="font-semibold"
+            style={{ color: "var(--spark-text)" }}
+          >
+            Workspace setup
+          </span>
+          <span aria-hidden="true" style={{ color: "var(--spark-text-meta)" }}>
+            ·
+          </span>
+          <Link
+            to="/setup-guide"
+            className="font-medium truncate no-underline hover:underline underline-offset-4 transition"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            Review brand kit, SKUs &amp; team →
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            aria-expanded={false}
+            data-testid="brand-onboarding-expand-btn"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium cursor-pointer transition spark-row-hover"
+            style={{
+              color: "var(--spark-text-secondary)",
+              background: "transparent",
+              border: "none",
+            }}
+          >
+            <span>Expand</span>
+            <ChevronDown size={12.5} strokeWidth={2} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label="Dismiss setup progress card"
+            title="Dismiss"
+            className="rounded-full p-1 cursor-pointer transition spark-row-hover"
+            style={{
+              color: "var(--spark-text-meta)",
+              background: "transparent",
+              border: "none",
+            }}
+          >
+            <X size={13.5} strokeWidth={1.85} />
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (loadingSnapshot && !snapshot && expanded) {
+    return (
+      <section
+        aria-busy="true"
+        aria-label="Loading workspace setup progress"
+        className="spark-card p-4 sm:p-5 space-y-2.5"
+      >
+        <div className="skeleton-block h-4 w-48 rounded" />
+        <div className="skeleton-block h-1.5 w-full rounded-full" />
+      </section>
+    );
+  }
+
   if (
-    !id ||
     !snapshot ||
     !summary ||
     !shouldShowClientOnboardingCard({
@@ -307,15 +425,6 @@ export const BrandOnboardingProgressCard: React.FC<{
   ) {
     return null;
   }
-
-  const handleDismiss = () => {
-    setDismissed(true);
-    try {
-      window.localStorage.setItem(brandOnboardingDismissKey(id), "1");
-    } catch {
-      /* ignore storage errors */
-    }
-  };
 
   return (
     <BrandOnboardingProgressView
