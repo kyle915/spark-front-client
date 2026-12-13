@@ -260,7 +260,8 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       />
 
       <div
-        className="flex flex-wrap items-center gap-2 pb-1"
+        className="spark-hub-tabs border-b max-w-full overflow-x-auto spark-scroll-fade"
+        style={{ borderColor: "var(--spark-border)" }}
         role="tablist"
         aria-label="Brand Kit sections"
       >
@@ -273,23 +274,12 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               role="tab"
               aria-selected={active}
               onClick={() => setTab(t.id)}
-              className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer transition"
-              style={
-                active
-                  ? {
-                      background: "var(--spark-lime)",
-                      color: "var(--spark-on-accent)",
-                      border: "1px solid var(--spark-lime)",
-                    }
-                  : {
-                      background: "var(--spark-surface-2)",
-                      color: "var(--spark-text-secondary)",
-                      border: "1px solid var(--spark-border)",
-                    }
-              }
+              className={`spark-hub-tab inline-flex items-center gap-1.5 whitespace-nowrap ${
+                active ? "is-active" : ""
+              }`}
             >
               {t.icon}
-              {t.label}
+              <span>{t.label}</span>
             </button>
           );
         })}

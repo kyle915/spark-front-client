@@ -21,7 +21,6 @@ import { territoryFilterArgs, useActiveTerritoryScope } from "@/store/territoryS
 import ErrorBoundary from "@/components/ErrorBoundary";
 
 const META = { color: "var(--spark-text-meta)" } as const;
-const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const FIELD_STYLE = {
   border: "1px solid var(--spark-border)",
   background: "var(--spark-field-bg, var(--spark-surface))",
@@ -398,7 +397,7 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           </p>
         ) : null}
 
-        <div className="space-y-2">
+        <div className="divide-y divide-[var(--spark-border)]">
           {cfg.datasets.map((ds) => {
             const fullUrl = biToken
               ? `${origin}${ds.urlPath}?token=${encodeURIComponent(biToken)}`
@@ -407,8 +406,7 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             return (
               <div
                 key={ds.key}
-                className="rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs"
-                style={{ background: "var(--spark-surface-2)", ...BORDER }}
+                className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
               >
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold m-0">{ds.label}</p>
@@ -466,8 +464,24 @@ export const DataSyncPanel: React.FC = () => {
     >
       <Suspense
         fallback={
-          <div className="spark-card p-5 text-sm" style={META}>
-            Loading Google Sheets Sync &amp; BI CSV feeds…
+          <div
+            aria-busy="true"
+            aria-label="Loading data sync settings"
+            className="space-y-5"
+          >
+            <div className="spark-card p-5 space-y-3">
+              <div className="skeleton-block h-5 w-56 rounded" />
+              <div className="skeleton-block h-3.5 w-96 max-w-full rounded" />
+              <div className="skeleton-block h-9 w-full rounded-lg" />
+              <div className="skeleton-block h-9 w-full rounded-lg" />
+            </div>
+            <div className="spark-card p-5 flex items-center justify-between gap-3 flex-wrap">
+              <div className="space-y-2 flex-1 min-w-[200px]">
+                <div className="skeleton-block h-5 w-48 rounded" />
+                <div className="skeleton-block h-3.5 w-80 max-w-full rounded" />
+              </div>
+              <div className="skeleton-block h-9 w-44 rounded-lg shrink-0" />
+            </div>
           </div>
         }
       >

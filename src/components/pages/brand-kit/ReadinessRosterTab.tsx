@@ -2,6 +2,8 @@ import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "rea
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   Download,
   Mail,
@@ -11,6 +13,7 @@ import {
 } from "lucide-react";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
 import { BrandReadinessRosterQuery } from "@/api/queries/BrandTrainingStudioQueries";
@@ -252,44 +255,76 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
   };
 
   const totalShiftsShown = visibleRows.reduce((s, r) => s + r.upcomingShiftCount, 0);
+  const actionCount = useMemo(
+    () =>
+      roster.rows.filter(
+        (r) => !r.certified || r.missingCredentials.length > 0,
+      ).length,
+    [roster.rows],
+  );
 
   return (
     <div className="space-y-5">
-      {/* KPI summary strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {[
-          { label: "Upcoming BAs", value: roster.totalUpcomingBas },
-          { label: "Certified", value: roster.certifiedBas },
-          { label: "Re-cert needed", value: roster.needsRecertBas },
-          { label: "Uncertified", value: roster.uncertifiedBas },
-          { label: "Missing creds", value: roster.missingCredBas },
-        ].map((kpi) => (
-          <div key={kpi.label} className="spark-card p-4">
-            <div className="text-[11px] uppercase tracking-wide" style={{ color: "var(--spark-text-meta)" }}>
-              {kpi.label}
-            </div>
-            <div className="text-2xl font-bold mt-1 tab-num">{kpi.value}</div>
-          </div>
-        ))}
+      {/* Consolidated KPI header band */}
+      <div className="spark-card overflow-hidden">
+        <FusedKpiHeaderBand
+          ariaLabel="Ambassador readiness summary"
+          className="!border-b-0"
+          items={[
+            {
+              key: "upcoming",
+              label: "Upcoming BAs",
+              figure: roster.totalUpcomingBas,
+            },
+            {
+              key: "certified",
+              label: "Certified",
+              figure: roster.certifiedBas,
+            },
+            {
+              key: "recert",
+              label: "Re-cert needed",
+              figure: roster.needsRecertBas,
+            },
+            {
+              key: "uncertified",
+              label: "Uncertified",
+              figure: roster.uncertifiedBas,
+            },
+            {
+              key: "missing-creds",
+              label: "Missing creds",
+              figure: roster.missingCredBas,
+            },
+          ]}
+        />
       </div>
 
       {/* Filters & actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setFilter("all")}
-            className={`chip chip-sm cursor-pointer ${filter === "all" ? "chip-lime" : "chip-muted"}`}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="group"
+            aria-label="Filter readiness status"
+            className="pill-group"
           >
-            All upcoming ({roster.rows.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("action")}
-            className={`chip chip-sm cursor-pointer ${filter === "action" ? "chip-orange" : "chip-muted"}`}
-          >
-            Needs action ({roster.rows.filter((r) => !r.certified || r.missingCredentials.length > 0).length})
-          </button>
+            <button
+              type="button"
+              aria-pressed={filter === "all"}
+              onClick={() => setFilter("all")}
+              className={`pill-btn tab-num ${filter === "all" ? "on" : ""}`}
+            >
+              All upcoming ({roster.rows.length})
+            </button>
+            <button
+              type="button"
+              aria-pressed={filter === "action"}
+              onClick={() => setFilter("action")}
+              className={`pill-btn tab-num ${filter === "action" ? "on" : ""}`}
+            >
+              Needs action ({actionCount})
+            </button>
+          </div>
           <input
             ref={searchInputRef}
             type="search"
@@ -297,21 +332,27 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search ambassador or venue… (/)"
             aria-label="Search readiness roster"
-            className="spark-input text-xs px-3 py-1.5 rounded-xl w-56"
+            className="spark-input text-xs px-3 py-1.5 rounded-lg w-56"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span style={{ color: "var(--spark-text-meta)" }}>Window:</span>
-          {[14, 30, 60].map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => setDaysAhead(d)}
-              className={`chip chip-sm cursor-pointer ${daysAhead === d ? "chip-lime" : "chip-muted"}`}
-            >
-              Next {d}d
-            </button>
-          ))}
+          <div
+            role="group"
+            aria-label="Upcoming window"
+            className="pill-group"
+          >
+            {[14, 30, 60].map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={daysAhead === d}
+                onClick={() => setDaysAhead(d)}
+                className={`pill-btn tab-num ${daysAhead === d ? "on" : ""}`}
+              >
+                Next {d}d
+              </button>
+            ))}
+          </div>
           {isAdmin && nudgeableUncertified.length > 0 ? (
             <SparkGhostButton
               disabled={bulkNudging}
@@ -377,7 +418,13 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
                     style={{ color: "inherit" }}
                   >
                     Ambassador
-                    {sort.key === "name" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                    {sort.key === "name" ? (
+                      sort.dir === "asc" ? (
+                        <ArrowUp size={12} strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <ArrowDown size={12} strokeWidth={2.2} aria-hidden="true" />
+                      )
+                    ) : null}
                   </button>
                 </th>
                 <th
@@ -397,7 +444,13 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
                     style={{ color: "inherit" }}
                   >
                     Readiness
-                    {sort.key === "status" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                    {sort.key === "status" ? (
+                      sort.dir === "asc" ? (
+                        <ArrowUp size={12} strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <ArrowDown size={12} strokeWidth={2.2} aria-hidden="true" />
+                      )
+                    ) : null}
                   </button>
                 </th>
                 <th
@@ -417,7 +470,13 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
                     style={{ color: "inherit" }}
                   >
                     Next shift
-                    {sort.key === "nextShiftDate" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                    {sort.key === "nextShiftDate" ? (
+                      sort.dir === "asc" ? (
+                        <ArrowUp size={12} strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <ArrowDown size={12} strokeWidth={2.2} aria-hidden="true" />
+                      )
+                    ) : null}
                   </button>
                 </th>
                 <th
@@ -437,7 +496,13 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
                     style={{ color: "inherit" }}
                   >
                     Shifts
-                    {sort.key === "upcomingShiftCount" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                    {sort.key === "upcomingShiftCount" ? (
+                      sort.dir === "asc" ? (
+                        <ArrowUp size={12} strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <ArrowDown size={12} strokeWidth={2.2} aria-hidden="true" />
+                      )
+                    ) : null}
                   </button>
                 </th>
                 {isAdmin ? (

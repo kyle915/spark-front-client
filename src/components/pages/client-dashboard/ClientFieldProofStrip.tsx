@@ -423,7 +423,7 @@ export function ClientFieldProofStrip({
           </h2>
           <div className="flex items-center gap-3.5 text-xs font-medium">
             <Link
-              to="/photo-wall"
+              to="/photos"
               className="no-underline hover:underline"
               style={{ color: "var(--spark-text-secondary)" }}
             >

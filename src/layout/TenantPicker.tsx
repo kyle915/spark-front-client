@@ -450,7 +450,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
           background: isHighlighted
             ? "var(--spark-surface-2)"
             : active
-              ? "var(--spark-selection-bg, rgba(var(--spark-ink-rgb), 0.06))"
+              ? "var(--spark-selected-bg, rgba(var(--spark-ink-rgb), 0.12))"
               : "transparent",
           color: active ? "var(--spark-text)" : "var(--spark-text-secondary)",
           outline: isHighlighted

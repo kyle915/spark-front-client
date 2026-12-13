@@ -73,7 +73,7 @@ const LazyBrandComparePanel = lazy(
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { ProgramPerformanceStage } from "@/components/charts/ProgramPerformanceStage";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import {
   computeSnapshotHorizon,
   horizonComparisonShortLabel,
@@ -519,6 +519,7 @@ const ClientInner: React.FC = () => {
   // Active tab — Overview / Performance / Program Report. Persists in the URL hash; legacy
   // #approvals / #map deep-links redirect cleanly to their dedicated routes.
   const [activeTab, setActiveTab] = useState<TabKey>(readTabFromHash);
+  const [deeperInsightsOpen, setDeeperInsightsOpen] = useState(false);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const [approvalsMounted, setApprovalsMounted] = useState(false);
   useEffect(() => {
@@ -985,7 +986,7 @@ const ClientInner: React.FC = () => {
           {/* 3. Executive Takeaway beside Recent Field Photography (2-column desktop layout) */}
           <div
             data-testid="client-home-executive-takeaway-band"
-            className="grid grid-cols-1 gap-4 items-start xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]"
+            className="grid grid-cols-1 gap-4 items-start lg:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]"
           >
             <div className="min-w-0">
               {tenantId ? (
@@ -1082,7 +1083,7 @@ const ClientInner: React.FC = () => {
             ) : null}
           </section>
 
-          {/* 6. Merged Performance Insights & Expandable Detail (synced to Overview horizon) */}
+          {/* 6. Merged Performance Insights & Expandable Detail (collapsed by default so Home stays focused) */}
           {tenantId ? (
             <section
               id="client-performance"
@@ -1090,17 +1091,90 @@ const ClientInner: React.FC = () => {
               aria-label="Performance insights and breakdown"
               className="space-y-4"
             >
-              <ErrorBoundary fallback={null}>
-                <Suspense fallback={<PanelSkeleton label="Loading performance insights" />}>
-                  <InsightsBody
-                    embedded
-                    omitNarration
-                    omitStage
-                    omitTakeawayText
-                    initialRange={horizon}
-                  />
-                </Suspense>
-              </ErrorBoundary>
+              <div
+                data-testid="client-home-deeper-insights-disclosure"
+                className="spark-card px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <h2
+                    className="text-sm font-semibold m-0"
+                    style={{ color: "var(--spark-text)", letterSpacing: "-0.01em" }}
+                  >
+                    Deeper performance breakdown
+                  </h2>
+                  <p
+                    className="text-xs mt-0.5 m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Goal pace, regional velocity, and store-level drivers synced to{" "}
+                    {horizonWindow.heading.toLowerCase()}.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    aria-expanded={deeperInsightsOpen}
+                    aria-controls="client-deeper-insights-panel"
+                    onPointerEnter={() => {
+                      void loadInsightsModule().catch(() => {});
+                    }}
+                    onFocus={() => {
+                      void loadInsightsModule().catch(() => {});
+                    }}
+                    onClick={() => setDeeperInsightsOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-85"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <span>
+                      {deeperInsightsOpen
+                        ? "Collapse inline insights"
+                        : "Expand inline insights"}
+                    </span>
+                    <ChevronDown
+                      size={13}
+                      strokeWidth={2}
+                      className={`transition-transform duration-150 ${deeperInsightsOpen ? "rotate-180" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onPointerEnter={() => warmHubTab("program-report")}
+                    onFocus={() => warmHubTab("program-report")}
+                    onClick={() => switchTab("program-report")}
+                    className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80"
+                    style={{
+                      background: "transparent",
+                      color: "var(--spark-text-secondary)",
+                      border: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    <span>Open full Program Report →</span>
+                  </button>
+                </div>
+              </div>
+
+              {deeperInsightsOpen ? (
+                <div id="client-deeper-insights-panel">
+                  <ErrorBoundary fallback={null}>
+                    <Suspense
+                      fallback={<PanelSkeleton label="Loading performance insights" />}
+                    >
+                      <InsightsBody
+                        embedded
+                        omitNarration
+                        omitStage
+                        omitTakeawayText
+                        initialRange={horizon}
+                      />
+                    </Suspense>
+                  </ErrorBoundary>
+                </div>
+              ) : null}
             </section>
           ) : null}
 

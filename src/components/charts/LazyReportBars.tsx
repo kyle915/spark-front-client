@@ -3,7 +3,13 @@ import "@/lib/sparkChartRegister";
 import type { Chart as ChartJS, ChartOptions } from "chart.js";
 import { Bar } from "react-chartjs-2";
 import { labelsEveryRow } from "@/lib/chartRows";
-import { barSeries, chartOptions, valueLabels } from "@/lib/sparkChart";
+import {
+  barSeries,
+  chartInk,
+  chartOptions,
+  chartQuiet,
+  valueLabels,
+} from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
 
 const everyValue = valueLabels("all");
@@ -52,18 +58,42 @@ export function LazyEventsPerWeekBar({
   const appearance = useAppearance();
   const data = useMemo(() => {
     void appearance;
+    const ink = chartInk();
+    const quiet = chartQuiet();
+    const baseSeries = barSeries({ label: "Requests created", data: values });
     return {
       labels,
-      datasets: [barSeries({ label: "Requests created", data: values })],
+      datasets: [
+        {
+          ...baseSeries,
+          backgroundColor:
+            hoveredIndex === null
+              ? ink
+              : values.map((_, idx) => (idx === hoveredIndex ? ink : quiet)),
+        },
+      ],
     };
-  }, [labels, values, appearance]);
+  }, [labels, values, hoveredIndex, appearance]);
 
   const options = useMemo<ChartOptions<"bar">>(() => {
     void appearance;
-    const base = chartOptions<"bar">();
+    // RequestsPerWeekCard pairs this chart with <ChartHeadlineMetric> scrub readout;
+    // suppress the floating tooltip so it never overlaps the active scrubbed bar.
+    const base = chartOptions<"bar">({ externalTooltip: false });
     return {
       ...base,
-      onHover: (event, elements) => {
+      plugins: {
+        ...base.plugins,
+        tooltip: {
+          ...base.plugins?.tooltip,
+          enabled: false,
+          external: () => {},
+        },
+      },
+      onHover: (event, elements, chart) => {
+        if (chart?.canvas) {
+          chart.canvas.style.cursor = elements.length > 0 ? "pointer" : "default";
+        }
         if (event.type === "mouseout" || elements.length === 0) {
           onHoverIndex(null);
           return;
@@ -74,6 +104,5 @@ export function LazyEventsPerWeekBar({
     };
   }, [appearance, onHoverIndex]);
 
-  void hoveredIndex;
   return <Bar ref={attachBarRef} data={data} options={options} />;
 }

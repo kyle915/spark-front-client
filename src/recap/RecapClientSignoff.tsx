@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 
 export type SignoffStatus =
   | "looks_good"
@@ -138,7 +139,7 @@ export function RecapClientSignoff({
           borderColor:
             existingStatus === "has_feedback" && !isResolved
               ? "color-mix(in srgb, var(--spark-orange, #ef5a2a) 45%, transparent)"
-              : "color-mix(in srgb, var(--recap-brand, #324b11) 40%, transparent)",
+              : "var(--spark-ok-border, rgba(43, 76, 8, 0.28))",
         }}
       >
         <p
@@ -148,12 +149,26 @@ export function RecapClientSignoff({
             color:
               existingStatus === "has_feedback" && !isResolved
                 ? "var(--spark-orange, #ef5a2a)"
-                : "var(--recap-brand, var(--spark-lime))",
+                : "var(--spark-ok-ink, #2b4c08)",
           }}
         >
           CLIENT FEEDBACK
         </p>
-        <p className="mt-2 text-sm font-semibold">{label}</p>
+        {existingStatus === "looks_good" ? (
+          <div
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+            style={{
+              background: "var(--spark-ok-bg, #ebf3e1)",
+              border: "1px solid var(--spark-ok-border, rgba(43, 76, 8, 0.28))",
+              color: "var(--spark-ok-ink, #2b4c08)",
+            }}
+          >
+            <Check size={13} strokeWidth={2.25} aria-hidden="true" />
+            <span>{label}</span>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm font-semibold">{label}</p>
+        )}
         {existingComment ? (
           <p
             className="mt-1.5 text-sm"
@@ -423,26 +438,41 @@ export function RecapClientSignoff({
       <div
         className="spark-card p-5"
         style={{
-          borderColor:
-            "color-mix(in srgb, var(--recap-brand, #f2f3ee) 40%, transparent)",
+          borderColor: isGreat
+            ? "var(--spark-ok-border, rgba(43, 76, 8, 0.28))"
+            : "color-mix(in srgb, var(--recap-brand, #f2f3ee) 40%, transparent)",
         }}
       >
         <p
           className="mono text-[10px]"
           style={{
             letterSpacing: "0.18em",
-            color: "var(--recap-brand, var(--spark-lime))",
+            color: isGreat
+              ? "var(--spark-ok-ink, #2b4c08)"
+              : "var(--recap-brand, var(--spark-lime))",
           }}
         >
           {isFeedback ? "YOUR FEEDBACK" : "YOUR SIGN-OFF"}
         </p>
-        <p className="mt-2 text-sm font-semibold">
-          {isGreat
-            ? "This is great"
-            : isFeedback
+        {isGreat ? (
+          <div
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+            style={{
+              background: "var(--spark-ok-bg, #ebf3e1)",
+              border: "1px solid var(--spark-ok-border, rgba(43, 76, 8, 0.28))",
+              color: "var(--spark-ok-ink, #2b4c08)",
+            }}
+          >
+            <Check size={13} strokeWidth={2.25} aria-hidden="true" />
+            <span>This is great</span>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm font-semibold">
+            {isFeedback
               ? "Feedback sent to the Ignite team"
               : "Need more photos"}
-        </p>
+          </p>
+        )}
         <p className="mt-1 text-sm" style={{ color: "var(--recap-muted, #5c6154)" }}>
           {isGreat
             ? "Thanks — we let the Ignite team know everything looks good."
@@ -499,7 +529,7 @@ export function RecapClientSignoff({
                 disabled={busy}
                 onClick={() => onSubmit("looks_good", "")}
                 className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
-                style={{ color: "var(--recap-brand, var(--spark-lime))" }}
+                style={{ color: "var(--spark-ok-ink, var(--recap-brand, #2b4c08))" }}
               >
                 Mark “This is great”
               </button>

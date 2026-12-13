@@ -1,7 +1,8 @@
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Check, Copy, ExternalLink, Link2, Trash2 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import {
   checkinUrl,
   clientOrigin,
@@ -9,6 +10,8 @@ import {
   workspaceSharePublicUrl,
 } from "@/utils/publicHosts";
 import { workspaceRoleLabel } from "./pilotHelpers";
+
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 import { PilotQueriesWorkspaceOverviewQuery } from "@/api/queries/PilotQueriesWorkspaceOverviewQuery";
 import {
   PilotMutationsAssignWorkMutation,
@@ -90,6 +93,43 @@ function saveMintedSharedLinks(
   }
 }
 
+const WorkspaceSkeleton: React.FC = () => (
+  <div
+    aria-busy="true"
+    aria-label="Loading workspace"
+    className="space-y-6 max-w-6xl"
+  >
+    <div className="space-y-2">
+      <div className="skeleton-block h-3 w-48 rounded" />
+      <div className="skeleton-block h-7 w-72 rounded-md" />
+      <div className="skeleton-block h-3.5 w-56 rounded" />
+    </div>
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      {[0, 1].map((idx) => (
+        <div key={idx} className="spark-card p-5 space-y-3">
+          <div className="skeleton-block h-5 w-48 rounded" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="skeleton-block h-9 w-full rounded-lg" />
+            <div className="skeleton-block h-9 w-full rounded-lg" />
+          </div>
+          <div className="skeleton-block h-8 w-32 rounded-lg" />
+        </div>
+      ))}
+    </div>
+    <div className="spark-card p-5 space-y-3">
+      <div className="skeleton-block h-5 w-64 rounded" />
+      <div className="skeleton-block h-10 w-full rounded-lg" />
+      <div className="skeleton-block h-10 w-full rounded-lg" />
+    </div>
+  </div>
+);
+
+type PendingWorkspaceRevoke =
+  | { kind: "provider"; uuid: string; name: string }
+  | { kind: "member"; uuid: string; email: string }
+  | { kind: "sharedLink"; token: string; label: string }
+  | null;
+
 const WorkspaceBody: React.FC<{
   fetchKey: string | number;
   refreshKey: number;
@@ -109,9 +149,9 @@ const WorkspaceBody: React.FC<{
     useMutation<RegisterProviderType>(PilotMutationsRegisterProviderMutation);
   const [commitInvite, inviting] =
     useMutation<InviteMemberType>(PilotMutationsInviteMemberMutation);
-  const [commitRevokeMember] =
+  const [commitRevokeMember, revokingMember] =
     useMutation<RevokeMemberType>(PilotMutationsRevokeMembershipMutation);
-  const [commitRevokeProvider] =
+  const [commitRevokeProvider, revokingProvider] =
     useMutation<RevokeProviderType>(PilotMutationsRevokeProviderMutation);
   const [commitAssign, assigning] =
     useMutation<AssignWorkType>(PilotMutationsAssignWorkMutation);
@@ -130,6 +170,8 @@ const WorkspaceBody: React.FC<{
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [pendingRevoke, setPendingRevoke] =
+    useState<PendingWorkspaceRevoke>(null);
 
   // Shared Workspace Links state
   const [shareResourceType, setShareResourceType] = useState<
@@ -198,32 +240,97 @@ const WorkspaceBody: React.FC<{
     }
   };
 
+  const executePendingRevoke = () => {
+    if (!pendingRevoke) return;
+    if (pendingRevoke.kind === "provider") {
+      const target = pendingRevoke;
+      commitRevokeProvider({
+        variables: { providerUuid: target.uuid },
+        onCompleted: () => {
+          setPendingRevoke(null);
+          setFeedback(
+            `Revoked all workspace access & field links for ${target.name}.`,
+          );
+          bump();
+        },
+        onError: (err) => {
+          setPendingRevoke(null);
+          setFeedback(err.message || "Could not revoke agency.");
+        },
+      });
+      return;
+    }
+    if (pendingRevoke.kind === "member") {
+      const target = pendingRevoke;
+      commitRevokeMember({
+        variables: { membershipUuid: target.uuid },
+        onCompleted: () => {
+          setPendingRevoke(null);
+          setFeedback(`Revoked ${target.email} immediately.`);
+          bump();
+        },
+        onError: (err) => {
+          setPendingRevoke(null);
+          setFeedback(err.message || "Could not revoke member.");
+        },
+      });
+      return;
+    }
+    const target = pendingRevoke;
+    setRevokingToken(target.token);
+    commitRevokeSharedLink({
+      variables: { token: target.token },
+      onCompleted: (res, errors) => {
+        setRevokingToken(null);
+        setPendingRevoke(null);
+        const out = res?.revokeWorkspaceSharedLink;
+        if (errors?.length || !out?.ok) {
+          setFeedback(
+            out?.error ||
+              errors?.[0]?.message ||
+              "Could not revoke shared link.",
+          );
+          return;
+        }
+        setSharedLinks((prev) => {
+          const updated = prev.map((item) =>
+            item.token === target.token ? { ...item, revoked: true } : item,
+          );
+          if (tenantUuid) {
+            saveMintedSharedLinks(tenantUuid, updated);
+          }
+          return updated;
+        });
+        setFeedback(`Revoked shared link ${target.token.slice(0, 14)}….`);
+        bump();
+      },
+      onError: (err) => {
+        setRevokingToken(null);
+        setPendingRevoke(null);
+        setFeedback(err.message || "Could not revoke shared link.");
+      },
+    });
+  };
+
   if (!ws) {
-    return <p className="text-sm mono">Loading workspace…</p>;
+    return <WorkspaceSkeleton />;
   }
 
   return (
     <div className="space-y-6 max-w-6xl">
-      <header className="flex flex-wrap items-baseline justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-wider mono" style={META}>
-            Brand-Owned Workspace · {ws.mode} ({ws.planTier})
-          </p>
-          <h1
-            className="display text-2xl lg:text-3xl font-bold mt-1"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            {ws.tenantName} Workspace & Agencies
-          </h1>
-          <p className="text-xs mt-1" style={META}>
+      <SparkPageHeader
+        eyebrow={`Brand-Owned Workspace · ${ws.mode} (${ws.planTier})`}
+        title={`${ws.tenantName} Workspace & Agencies`}
+        support={
+          <>
             Signed in as{" "}
             <strong style={{ color: "var(--spark-text)" }}>
               {workspaceRoleLabel(ws.viewerRole)}
             </strong>
             {ws.viewerProviderName ? ` · ${ws.viewerProviderName}` : ""}
-          </p>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       {feedback && (
         <div
@@ -475,18 +582,14 @@ const WorkspaceBody: React.FC<{
                       <td className="py-2.5 text-right">
                         <button
                           type="button"
-                          onClick={() => {
-                            commitRevokeProvider({
-                              variables: { providerUuid: p.uuid },
-                              onCompleted: () => {
-                                setFeedback(
-                                  `Revoked all workspace access & field links for ${p.name}.`,
-                                );
-                                bump();
-                              },
-                            });
-                          }}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold"
+                          onClick={() =>
+                            setPendingRevoke({
+                              kind: "provider",
+                              uuid: p.uuid,
+                              name: p.name,
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
                           style={{
                             color: "var(--spark-flag-ink, #a8340f)",
                             border: "1px solid rgba(239,90,42,0.4)",
@@ -750,15 +853,13 @@ const WorkspaceBody: React.FC<{
                             <button
                               type="button"
                               onClick={() =>
-                                commitRevokeMember({
-                                  variables: { membershipUuid: m.uuid },
-                                  onCompleted: () => {
-                                    setFeedback(`Revoked ${m.email} immediately.`);
-                                    bump();
-                                  },
+                                setPendingRevoke({
+                                  kind: "member",
+                                  uuid: m.uuid,
+                                  email: m.email,
                                 })
                               }
-                              className="px-2.5 py-1 rounded-lg text-xs"
+                              className="px-2.5 py-1 rounded-lg text-xs cursor-pointer"
                               style={{
                                 color: "var(--spark-flag-ink, #a8340f)",
                                 border: "1px solid rgba(239,90,42,0.35)",
@@ -1063,50 +1164,13 @@ const WorkspaceBody: React.FC<{
                                   <button
                                     type="button"
                                     disabled={isRevoking || revokingSharedLink}
-                                    onClick={() => {
-                                      setRevokingToken(link.token);
-                                      commitRevokeSharedLink({
-                                        variables: { token: link.token },
-                                        onCompleted: (res, errors) => {
-                                          setRevokingToken(null);
-                                          const out =
-                                            res?.revokeWorkspaceSharedLink;
-                                          if (errors?.length || !out?.ok) {
-                                            setFeedback(
-                                              out?.error ||
-                                                errors?.[0]?.message ||
-                                                "Could not revoke shared link.",
-                                            );
-                                            return;
-                                          }
-                                          setSharedLinks((prev) => {
-                                            const updated = prev.map((item) =>
-                                              item.token === link.token
-                                                ? { ...item, revoked: true }
-                                                : item,
-                                            );
-                                            if (tenantUuid) {
-                                              saveMintedSharedLinks(
-                                                tenantUuid,
-                                                updated,
-                                              );
-                                            }
-                                            return updated;
-                                          });
-                                          setFeedback(
-                                            `Revoked shared link ${link.token.slice(0, 14)}….`,
-                                          );
-                                          bump();
-                                        },
-                                        onError: (err) => {
-                                          setRevokingToken(null);
-                                          setFeedback(
-                                            err.message ||
-                                              "Could not revoke shared link.",
-                                          );
-                                        },
-                                      });
-                                    }}
+                                    onClick={() =>
+                                      setPendingRevoke({
+                                        kind: "sharedLink",
+                                        token: link.token,
+                                        label: link.label,
+                                      })
+                                    }
                                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
                                     style={{
                                       color: "var(--spark-flag-ink, #a8340f)",
@@ -1229,6 +1293,44 @@ const WorkspaceBody: React.FC<{
           </ul>
         </section>
       )}
+      {pendingRevoke ? (
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            tone="danger"
+            kicker={
+              pendingRevoke.kind === "provider"
+                ? "Revoke agency"
+                : pendingRevoke.kind === "member"
+                  ? "Revoke access"
+                  : "Revoke shared link"
+            }
+            title={
+              pendingRevoke.kind === "provider"
+                ? `Revoke ${pendingRevoke.name}?`
+                : pendingRevoke.kind === "member"
+                  ? `Revoke ${pendingRevoke.email}?`
+                  : `Revoke "${pendingRevoke.label}"?`
+            }
+            body={
+              pendingRevoke.kind === "provider"
+                ? "All workspace access and field submission links for this agency will be revoked immediately."
+                : pendingRevoke.kind === "member"
+                  ? "This user will lose workspace access immediately and will need a new invite to return."
+                  : "Anyone with this shared URL will immediately lose read-only access."
+            }
+            confirmLabel={
+              pendingRevoke.kind === "provider"
+                ? "Revoke agency"
+                : pendingRevoke.kind === "member"
+                  ? "Revoke member"
+                  : "Revoke link"
+            }
+            busy={revokingProvider || revokingMember || revokingSharedLink}
+            onConfirm={executePendingRevoke}
+            onCancel={() => setPendingRevoke(null)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };
@@ -1237,16 +1339,14 @@ export const BrandWorkspacePage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
   const [fetchKey, setFetchKey] = useState(0);
   return (
-    <div className="p-4 lg:p-8">
-      <Suspense fallback={<p className="text-sm mono">Loading workspace…</p>}>
-        <WorkspaceBody
-          key={tenantId ?? "none"}
-          fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
-          refreshKey={fetchKey}
-          bump={() => setFetchKey((k) => k + 1)}
-        />
-      </Suspense>
-    </div>
+    <Suspense fallback={<WorkspaceSkeleton />}>
+      <WorkspaceBody
+        key={tenantId ?? "none"}
+        fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+        refreshKey={fetchKey}
+        bump={() => setFetchKey((k) => k + 1)}
+      />
+    </Suspense>
   );
 };
 

@@ -126,7 +126,6 @@ import { ActionMorphButton } from "@/motion/ActionMorphButton";
 import { StatusMorph } from "@/motion/StatusMorph";
 import {
   holdActionSuccess,
-  recapReviewStatus,
   type ActionPhase,
 } from "@/motion/opsMotion";
 import { formatDate, parseLocaleNumber } from "@/utils";
@@ -154,7 +153,6 @@ import {
   Users,
   List,
   Image as ImageIcon,
-  FolderOpen,
   FileText,
   Trash2,
   Video,
@@ -2468,7 +2466,6 @@ const RecapCustomViewInner = ({
     );
   }
 
-  const statusLabel = recapReviewStatus(Boolean(recap.approved));
   const placeParts: string[] = [];
   for (const part of [
     recap.eventRetailer ?? recap.retailer?.name,
@@ -2485,6 +2482,17 @@ const RecapCustomViewInner = ({
     }
   }
   const place = placeParts.join(" · ");
+  const previewStoreLabel = (
+    displayRecapName ||
+    recap.eventRetailer ||
+    recap.retailer?.name ||
+    recap.eventVenue ||
+    recap.location?.name ||
+    ""
+  ).trim();
+  const rawPreviewDate = formatDate(recap.event?.date ?? recap.eventDate ?? null);
+  const previewDateLabel =
+    rawPreviewDate && rawPreviewDate !== "—" ? rawPreviewDate : "";
 
   const videoModal = playingVideo ? (
     <Suspense fallback={null}>
@@ -4330,6 +4338,33 @@ const RecapCustomViewInner = ({
                 });
               };
 
+              const totalPhotosCount = flatImages.length;
+              const totalVideosCount = flatVideos.length;
+              const totalDocsCount = categories.reduce(
+                (sum, category) =>
+                  sum +
+                  category.files.filter(
+                    (f) => !isImageFile(f) && !isVideoFile(f),
+                  ).length,
+                0,
+              );
+              const photoHeaderSummary = [
+                totalPhotosCount > 0
+                  ? `${totalPhotosCount} photo${totalPhotosCount === 1 ? "" : "s"}`
+                  : null,
+                totalVideosCount > 0
+                  ? `${totalVideosCount} video${totalVideosCount === 1 ? "" : "s"}`
+                  : null,
+                totalDocsCount > 0
+                  ? `${totalDocsCount} document${totalDocsCount === 1 ? "" : "s"}`
+                  : null,
+                categories.length > 1
+                  ? `${categories.length} sections`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+
               return (
                 <>
                   <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
@@ -4338,18 +4373,14 @@ const RecapCustomViewInner = ({
                         className="p-2 rounded-lg"
                         style={{ background: "rgba(var(--spark-accent-rgb),0.10)" }}
                       >
-                        <ImageIcon className="h-6 w-6" style={lime} />
+                        <ImageIcon className="h-5 w-5" style={lime} />
                       </div>
                       <div>
                         <h2 className="display text-xl font-bold">
                           Photos
                         </h2>
                         <p className="text-xs mt-0.5 tab-num" style={muted}>
-                          {recapFiles?.filter(
-                            (f) => f?.fileRecapCategory?.name != null,
-                          ).length ?? 0}{" "}
-                          file(s) across {categories.length} categor
-                          {categories.length === 1 ? "y" : "ies"}
+                          {photoHeaderSummary || "No photos yet"}
                         </p>
                       </div>
                     </div>
@@ -4738,500 +4769,480 @@ const RecapCustomViewInner = ({
                   ) : null}
 
                   {categories.length > 0 ? (
-                    <div className="flex flex-col gap-4">
-                      {categories.map((category) => {
+                    <div className="flex flex-col gap-6">
+                      {categories.map((category, categoryIdx) => {
                         const files = category.files;
                         const imageCount = files.filter(isImageFile).length;
                         const videoCount = files.filter(isVideoFile).length;
                         const pdfCount = files.filter(isPdfFile).length;
+                        const otherDocCount =
+                          files.length - imageCount - videoCount - pdfCount;
+                        const sectionSummary = [
+                          imageCount > 0
+                            ? `${imageCount} photo${imageCount === 1 ? "" : "s"}`
+                            : null,
+                          videoCount > 0
+                            ? `${videoCount} video${videoCount === 1 ? "" : "s"}`
+                            : null,
+                          pdfCount > 0
+                            ? `${pdfCount} PDF${pdfCount === 1 ? "" : "s"}`
+                            : null,
+                          otherDocCount > 0
+                            ? `${otherDocCount} document${otherDocCount === 1 ? "" : "s"}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
 
                         return (
-                          <details
+                          <section
                             key={category.name}
-                            className="group rounded-2xl"
-                            style={inset}
-                            open
+                            className={
+                              categoryIdx === 0
+                                ? "space-y-3"
+                                : "space-y-3 pt-5 border-t"
+                            }
+                            style={
+                              categoryIdx === 0
+                                ? undefined
+                                : {
+                                    borderColor:
+                                      "var(--recap-border, var(--spark-border))",
+                                  }
+                            }
                           >
-                            <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-4 select-none">
-                              <div
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                            <div className="flex items-baseline justify-between gap-2">
+                              <h3
+                                className="text-sm font-semibold tracking-tight m-0"
                                 style={{
-                                  background: "rgba(var(--spark-accent-rgb),0.10)",
-                                  color: "var(--spark-lime)",
+                                  color: "var(--recap-text, var(--spark-text))",
                                 }}
                               >
-                                <FolderOpen className="h-5 w-5" />
-                              </div>
-                              <div className="flex flex-col">
-                                <span className="font-bold">
-                                  {category.name}
-                                </span>
-                                <span
-                                  className="text-[11px] font-medium tab-num"
-                                  style={muted}
-                                >
-                                  {` · ${imageCount} image${imageCount !== 1 ? "s" : ""}`}
-                                  {videoCount > 0
-                                    ? ` · ${videoCount} video${videoCount !== 1 ? "s" : ""}`
-                                    : ""}
-                                  {pdfCount > 0
-                                    ? ` · ${pdfCount} PDF${pdfCount !== 1 ? "s" : ""}`
-                                    : ""}
-                                </span>
-                              </div>
-                              {/* Chevron indicator */}
-                              <ChevronDown
-                                className="ml-auto h-5 w-5 shrink-0 transition-transform duration-300 group-open:rotate-180"
-                                style={faint}
-                                aria-hidden="true"
-                              />
-                            </summary>
+                                {category.name}
+                                {sectionSummary ? (
+                                  <span
+                                    className="ml-2 text-xs font-normal tab-num"
+                                    style={muted}
+                                  >
+                                    · {sectionSummary}
+                                  </span>
+                                ) : null}
+                              </h3>
+                            </div>
 
                             <div
-                              className="p-4"
-                              style={{ borderTop: "1px solid var(--spark-border)" }}
+                              className="grid gap-3"
+                              style={{
+                                gridTemplateColumns: isClient
+                                  ? "repeat(auto-fill, minmax(220px, 1fr))"
+                                  : "repeat(auto-fill, minmax(180px, 1fr))",
+                                maxHeight: files.length > 20 ? "520px" : undefined,
+                                overflowY: files.length > 20 ? "auto" : undefined,
+                              }}
                             >
-                              <div
-                                className="grid gap-3"
-                                style={{
-                                  gridTemplateColumns: isClient
-                                    ? "repeat(auto-fill, minmax(220px, 1fr))"
-                                    : "repeat(auto-fill, minmax(160px, 1fr))",
-                                  maxHeight: files.length > 20 ? "520px" : undefined,
-                                  overflowY: files.length > 20 ? "auto" : undefined,
-                                }}
-                              >
-                                {files.map((file, fileIdx) => {
-                                  const isImage = isImageFile(file);
-                                  const isVideo = isVideoFile(file);
-                                  const isPdf = isPdfFile(file);
-                                  const playable = isVideo ? videoSrc(file) : "";
-                                  const tileKey = String(file.id);
-                                  const photoWallId = normalizePhotoWallFileId(file.id);
-                                  const fileLabel = file.name || "Evidence";
-                                  const isSelected = selectedPhotoKeySet.has(tileKey);
-                                  const isPinned = Boolean(
-                                    photoWallId && pinnedFileIds.has(photoWallId),
-                                  );
-                                  const isPinning = Boolean(
-                                    photoWallId && pinningFileIds.has(photoWallId),
-                                  );
-                                  const isMoveMenuOpen = moveMenuFileId === file.id;
-                                  const isMovingThisFile =
-                                    isRecategorizingFile && movingFileId === file.id;
-                                  const currentSectionName =
-                                    file.fileRecapCategory?.name ?? category.name;
+                              {files.map((file, fileIdx) => {
+                                const isImage = isImageFile(file);
+                                const isVideo = isVideoFile(file);
+                                const isPdf = isPdfFile(file);
+                                const playable = isVideo ? videoSrc(file) : "";
+                                const tileKey = String(file.id);
+                                const photoWallId = normalizePhotoWallFileId(file.id);
+                                const fileLabel = file.name || category.name || "Field photo";
+                                const isSelected = selectedPhotoKeySet.has(tileKey);
+                                const isPinned = Boolean(
+                                  photoWallId && pinnedFileIds.has(photoWallId),
+                                );
+                                const isPinning = Boolean(
+                                  photoWallId && pinningFileIds.has(photoWallId),
+                                );
+                                const isMoveMenuOpen = moveMenuFileId === file.id;
+                                const isMovingThisFile =
+                                  isRecategorizingFile && movingFileId === file.id;
+                                const currentSectionName =
+                                  file.fileRecapCategory?.name ?? category.name;
+                                const showEditFilename =
+                                  (isEditingValues && !isClient) ||
+                                  (!isImage && !isVideo);
 
-                                  return (
-                                    <div
-                                      key={file.id}
-                                      className="group/tile flex flex-col gap-1.5 rounded-xl p-2 cursor-pointer"
-                                      style={{
-                                        ...inset,
-                                        ...(isSelected
-                                          ? {
-                                              border:
-                                                "2px solid var(--recap-text, #14160f)",
-                                            }
-                                          : {}),
-                                      }}
-                                      onClick={() => {
-                                        if (photoSelectMode && isImage) {
-                                          toggleSelectedPhotoKey(tileKey);
-                                          return;
-                                        }
-                                        if (isVideo) {
-                                          openVideo(file);
-                                          return;
-                                        }
-                                        if (isImage) {
-                                          const idx = flatImages.findIndex(
-                                            (img) => img.id === file.id,
-                                          );
-                                          if (idx >= 0) setPreviewIndex(idx);
-                                        } else {
-                                          window.open(
-                                            recapFileUrl(file.url || "") || "#",
-                                            "_blank",
-                                            "noopener,noreferrer",
-                                          );
-                                        }
-                                      }}
-                                    >
-                                      <div className="relative aspect-square w-full">
-                                        {isImage ? (
-                                          <button
-                                            type="button"
-                                            data-testid="recap-photo-select-btn"
-                                            aria-pressed={isSelected}
-                                            aria-label={
-                                              isSelected
-                                                ? `Deselect photo ${fileLabel}`
-                                                : `Select photo ${fileLabel}`
-                                            }
-                                            onClick={(event) => {
-                                              event.preventDefault();
-                                              event.stopPropagation();
-                                              toggleSelectedPhotoKey(tileKey);
-                                            }}
-                                            className={`absolute left-1.5 top-1.5 z-20 flex h-6 w-6 items-center justify-center rounded-md transition cursor-pointer ${
-                                              isSelected || photoSelectMode
-                                                ? "opacity-100"
-                                                : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus:opacity-100"
-                                            }`}
-                                            style={{
-                                              background: isSelected
-                                                ? "var(--recap-text, #14160f)"
-                                                : "rgba(255, 255, 255, 0.94)",
-                                              color: isSelected
-                                                ? "#f6f6f2"
-                                                : "var(--recap-text, #14160f)",
-                                              border: "1px solid rgba(20, 22, 15, 0.24)",
-                                            }}
-                                          >
-                                            {isSelected ? (
-                                              <Check
-                                                size={13}
-                                                strokeWidth={2.5}
-                                                aria-hidden
-                                              />
-                                            ) : (
-                                              <span
-                                                aria-hidden
-                                                className="w-3 h-3 rounded-[3px]"
-                                                style={{
-                                                  border:
-                                                    "1.5px solid rgba(20, 22, 15, 0.5)",
-                                                }}
-                                              />
-                                            )}
-                                          </button>
-                                        ) : null}
-
-                                        <div
-                                          className="absolute right-1.5 top-1.5 z-20 flex items-center gap-1"
-                                          data-no-print=""
-                                        >
-                                          {isImage && photoWallId ? (
-                                            <LikeBurst
-                                              active={isPinned}
-                                              className="rounded-full"
-                                            >
-                                              <button
-                                                type="button"
-                                                data-testid="recap-photo-pin-btn"
-                                                disabled={isPinning}
-                                                aria-pressed={isPinned}
-                                                aria-label={
-                                                  isPinned
-                                                    ? `Unpin ${fileLabel} from Buyer Pitch Deck`
-                                                    : `Pin ${fileLabel} for Buyer Pitch Deck`
-                                                }
-                                                title={
-                                                  isPinned
-                                                    ? "Pinned for Buyer Deck (click to unpin)"
-                                                    : "Pin for Buyer Deck"
-                                                }
-                                                onClick={(event) => {
-                                                  event.preventDefault();
-                                                  event.stopPropagation();
-                                                  handleTogglePinFile(photoWallId);
-                                                }}
-                                                className={`flex h-7 w-7 items-center justify-center rounded-full shadow transition cursor-pointer disabled:opacity-60 ${
-                                                  isPinned
-                                                    ? "opacity-100"
-                                                    : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus:opacity-100"
-                                                }`}
-                                                style={
-                                                  isPinned
-                                                    ? {
-                                                        background: "var(--spark-lime)",
-                                                        color:
-                                                          "var(--spark-on-accent)",
-                                                        border:
-                                                          "1px solid var(--spark-lime)",
-                                                      }
-                                                    : {
-                                                        background:
-                                                          "rgba(15, 19, 16, 0.78)",
-                                                        color: "#f6f6f2",
-                                                        border:
-                                                          "1px solid rgba(255, 255, 255, 0.24)",
-                                                      }
-                                                }
-                                              >
-                                                <Pin
-                                                  size={12.5}
-                                                  strokeWidth={2.1}
-                                                  aria-hidden
-                                                />
-                                              </button>
-                                            </LikeBurst>
-                                          ) : null}
-
-                                          {!isClient && (
-                                            <div
-                                              className="relative"
-                                              ref={
-                                                isMoveMenuOpen
-                                                  ? moveMenuRef
-                                                  : undefined
-                                              }
-                                            >
-                                              <button
-                                                type="button"
-                                                data-testid="recap-move-photo-btn"
-                                                aria-label="Move photo to another section"
-                                                aria-haspopup="menu"
-                                                aria-expanded={isMoveMenuOpen}
-                                                disabled={isMovingThisFile}
-                                                title="Move photo to another section"
-                                                onClick={(event) => {
-                                                  event.preventDefault();
-                                                  event.stopPropagation();
-                                                  setMoveMenuFileId((prev) =>
-                                                    prev === file.id
-                                                      ? null
-                                                      : file.id,
-                                                  );
-                                                }}
-                                                className={`flex h-7 w-7 items-center justify-center rounded-full shadow transition cursor-pointer disabled:opacity-60 ${
-                                                  isMoveMenuOpen
-                                                    ? "opacity-100"
-                                                    : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus:opacity-100"
-                                                }`}
-                                                style={{
-                                                  background:
-                                                    "rgba(15, 19, 16, 0.82)",
-                                                  color: "#f6f6f2",
-                                                  border:
-                                                    "1px solid rgba(255, 255, 255, 0.24)",
-                                                }}
-                                              >
-                                                {isMovingThisFile ? (
-                                                  <span className="text-[10px]">
-                                                    …
-                                                  </span>
-                                                ) : (
-                                                  <FolderInput
-                                                    className="h-3.5 w-3.5"
-                                                    aria-hidden
-                                                  />
-                                                )}
-                                              </button>
-
-                                              {isMoveMenuOpen ? (
-                                                <div
-                                                  role="menu"
-                                                  aria-label="Move photo to section"
-                                                  data-testid="recap-move-photo-menu"
-                                                  onClick={(event) =>
-                                                    event.stopPropagation()
-                                                  }
-                                                  className="absolute right-0 top-8 z-30 w-52 rounded-xl p-1.5 text-left"
-                                                  style={{
-                                                    background: "#ffffff",
-                                                    color:
-                                                      "var(--recap-text, #14160f)",
-                                                    border:
-                                                      "1px solid var(--recap-border, #e2e4d8)",
-                                                    boxShadow:
-                                                      "0 12px 30px -10px rgba(20, 22, 15, 0.28)",
-                                                  }}
-                                                >
-                                                  <div
-                                                    className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                                                    style={{
-                                                      color:
-                                                        "var(--recap-muted, #5c6154)",
-                                                    }}
-                                                  >
-                                                    Move to section
-                                                  </div>
-                                                  <div className="flex flex-col gap-0.5 max-h-56 overflow-y-auto">
-                                                    {recategorizeSectionOptions.map(
-                                                      (sectionName) => {
-                                                        const isCurrent =
-                                                          sectionName.toLowerCase() ===
-                                                          currentSectionName
-                                                            .trim()
-                                                            .toLowerCase();
-                                                        return (
-                                                          <button
-                                                            key={sectionName}
-                                                            type="button"
-                                                            role="menuitem"
-                                                            disabled={
-                                                              isCurrent ||
-                                                              isMovingThisFile
-                                                            }
-                                                            onClick={(event) => {
-                                                              event.stopPropagation();
-                                                              if (isCurrent) return;
-                                                              handleRecategorizeFile(
-                                                                file.id,
-                                                                sectionName,
-                                                              );
-                                                            }}
-                                                            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-left transition cursor-pointer disabled:cursor-default"
-                                                            style={
-                                                              isCurrent
-                                                                ? {
-                                                                    background:
-                                                                      "#f2f1ea",
-                                                                    color:
-                                                                      "var(--recap-muted, #5c6154)",
-                                                                  }
-                                                                : {
-                                                                    background:
-                                                                      "transparent",
-                                                                    color:
-                                                                      "var(--recap-text, #14160f)",
-                                                                  }
-                                                            }
-                                                          >
-                                                            <span className="truncate">
-                                                              {sectionName}
-                                                            </span>
-                                                            {isCurrent ? (
-                                                              <span className="inline-flex items-center gap-1 shrink-0 text-[10px] font-semibold">
-                                                                <Check
-                                                                  size={11}
-                                                                  strokeWidth={2.4}
-                                                                  aria-hidden
-                                                                />
-                                                                <span>Current</span>
-                                                              </span>
-                                                            ) : null}
-                                                          </button>
-                                                        );
-                                                      },
-                                                    )}
-                                                  </div>
-                                                </div>
-                                              ) : null}
-                                            </div>
-                                          )}
-
-                                          {/* Per-file delete (admin). Hard-removes
-                                              this file from the recap's Evidences
-                                              gallery — for pulling a misfiled image
-                                              (e.g. a receipt that landed under the
-                                              wrong category). stopPropagation so the
-                                              click doesn't also open the preview /
-                                              a new tab. */}
-                                          {!isClient && (
-                                            <button
-                                              type="button"
-                                              onClick={(event) => {
-                                                event.stopPropagation();
-                                                handleDeleteFile(file.id, file.name);
-                                              }}
-                                              disabled={
-                                                isDeletingFile &&
-                                                deletingFileId === file.id
-                                              }
-                                              title="Remove this file from the recap"
-                                              aria-label="Remove this file from the recap"
-                                              className="flex h-7 w-7 items-center justify-center rounded-full opacity-0 shadow transition focus:opacity-100 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 disabled:opacity-60 cursor-pointer"
-                                              style={{
-                                                background:
-                                                  "rgba(var(--spark-bg-rgb),0.85)",
-                                                color: "var(--spark-orange)",
-                                                border:
-                                                  "1px solid rgba(239,90,42,0.5)",
-                                              }}
-                                            >
-                                              {isDeletingFile &&
-                                              deletingFileId === file.id ? (
-                                                <span className="text-[10px]">…</span>
-                                              ) : (
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                              )}
-                                            </button>
-                                          )}
-                                        </div>
-
-                                        <div
-                                          className="relative h-full w-full overflow-hidden rounded-lg"
+                                return (
+                                  <div
+                                    key={file.id}
+                                    title={file.name || undefined}
+                                    className="group group/tile flex flex-col gap-1.5 rounded-lg cursor-pointer"
+                                    style={
+                                      isSelected
+                                        ? {
+                                            boxShadow:
+                                              "0 0 0 2px var(--recap-text, #14160f)",
+                                          }
+                                        : undefined
+                                    }
+                                    onClick={() => {
+                                      if (photoSelectMode && isImage) {
+                                        toggleSelectedPhotoKey(tileKey);
+                                        return;
+                                      }
+                                      if (isVideo) {
+                                        openVideo(file);
+                                        return;
+                                      }
+                                      if (isImage) {
+                                        const idx = flatImages.findIndex(
+                                          (img) => img.id === file.id,
+                                        );
+                                        if (idx >= 0) setPreviewIndex(idx);
+                                      } else {
+                                        window.open(
+                                          recapFileUrl(file.url || "") || "#",
+                                          "_blank",
+                                          "noopener,noreferrer",
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    <div className="relative aspect-[4/3] w-full">
+                                      {isImage ? (
+                                        <button
+                                          type="button"
+                                          data-testid="recap-photo-select-btn"
+                                          aria-pressed={isSelected}
+                                          aria-label={
+                                            isSelected
+                                              ? `Deselect photo ${fileLabel}`
+                                              : `Select photo ${fileLabel}`
+                                          }
+                                          onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            toggleSelectedPhotoKey(tileKey);
+                                          }}
+                                          className={`absolute left-1.5 top-1.5 z-20 flex h-6 w-6 items-center justify-center rounded-md transition cursor-pointer ${
+                                            isSelected || photoSelectMode
+                                              ? "opacity-100"
+                                              : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus:opacity-100"
+                                          }`}
                                           style={{
-                                            background: "rgba(20, 22, 15, 0.04)",
+                                            background: isSelected
+                                              ? "var(--recap-text, #14160f)"
+                                              : "rgba(255, 255, 255, 0.94)",
+                                            color: isSelected
+                                              ? "#f6f6f2"
+                                              : "var(--recap-text, #14160f)",
+                                            border: "1px solid rgba(20, 22, 15, 0.24)",
                                           }}
                                         >
-                                          {isVideo ? (
-                                            <RecapVideoThumb src={playable} />
-                                          ) : isImage ? (
-                                            <RecapPhotoImg
-                                              displayUrl={displaySrc(file)}
-                                              rawUrl={rawSrc(file)}
-                                              width={400}
-                                              eager={fileIdx < 12}
-                                              alt={fileLabel}
-                                              className="h-full w-full"
-                                              imgClassName="transition-transform duration-300 group-hover/tile:scale-105"
+                                          {isSelected ? (
+                                            <Check
+                                              size={13}
+                                              strokeWidth={2.5}
+                                              aria-hidden
                                             />
                                           ) : (
-                                            <div
-                                              className="flex h-full w-full flex-col items-center justify-center gap-1"
-                                              style={faint}
-                                            >
-                                              {isPdf ? (
-                                                <FileText className="h-8 w-8" />
-                                              ) : (
-                                                <FolderOpen className="h-8 w-8" />
-                                              )}
-                                              <span className="text-[10px] font-black uppercase tracking-wider">
-                                                {(
-                                                  file.fileType?.name || "FILE"
-                                                ).toUpperCase()}
-                                              </span>
-                                            </div>
-                                          )}
-                                          {/* Hover overlay badge */}
-                                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 group-hover/tile:opacity-100 transition-opacity bg-black/30 rounded-lg">
                                             <span
-                                              className="rounded-lg px-2 py-1 text-[10px] font-black uppercase tracking-wider shadow"
+                                              aria-hidden
+                                              className="w-3 h-3 rounded-[3px]"
                                               style={{
-                                                background: "var(--spark-lime)",
-                                                color: "var(--spark-on-accent)",
+                                                border:
+                                                  "1.5px solid rgba(20, 22, 15, 0.5)",
+                                              }}
+                                            />
+                                          )}
+                                        </button>
+                                      ) : null}
+
+                                      <div
+                                        className="absolute right-1.5 top-1.5 z-20 flex items-center gap-1"
+                                        data-no-print=""
+                                      >
+                                        {isImage && photoWallId ? (
+                                          <LikeBurst
+                                            active={isPinned}
+                                            className="rounded-full"
+                                          >
+                                            <button
+                                              type="button"
+                                              data-testid="recap-photo-pin-btn"
+                                              disabled={isPinning}
+                                              aria-pressed={isPinned}
+                                              aria-label={
+                                                isPinned
+                                                  ? `Unpin ${fileLabel} from Buyer Pitch Deck`
+                                                  : `Pin ${fileLabel} for Buyer Pitch Deck`
+                                              }
+                                              title={
+                                                isPinned
+                                                  ? "Pinned for Buyer Deck (click to unpin)"
+                                                  : "Pin for Buyer Deck"
+                                              }
+                                              onClick={(event) => {
+                                                event.preventDefault();
+                                                event.stopPropagation();
+                                                handleTogglePinFile(photoWallId);
+                                              }}
+                                              className={`flex h-7 w-7 items-center justify-center rounded-full shadow transition cursor-pointer disabled:opacity-60 ${
+                                                isPinned
+                                                  ? "opacity-100"
+                                                  : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus:opacity-100"
+                                              }`}
+                                              style={
+                                                isPinned
+                                                  ? {
+                                                      background: "var(--spark-lime)",
+                                                      color:
+                                                        "var(--spark-on-accent)",
+                                                      border:
+                                                        "1px solid var(--spark-lime)",
+                                                    }
+                                                  : {
+                                                      background:
+                                                        "rgba(15, 19, 16, 0.78)",
+                                                      color: "#f6f6f2",
+                                                      border:
+                                                        "1px solid rgba(255, 255, 255, 0.24)",
+                                                    }
+                                              }
+                                            >
+                                              <Pin
+                                                size={12.5}
+                                                strokeWidth={2.1}
+                                                aria-hidden
+                                              />
+                                            </button>
+                                          </LikeBurst>
+                                        ) : null}
+
+                                        {!isClient && (
+                                          <div
+                                            className="relative"
+                                            ref={
+                                              isMoveMenuOpen
+                                                ? moveMenuRef
+                                                : undefined
+                                            }
+                                          >
+                                            <button
+                                              type="button"
+                                              data-testid="recap-move-photo-btn"
+                                              aria-label="Move photo to another section"
+                                              aria-haspopup="menu"
+                                              aria-expanded={isMoveMenuOpen}
+                                              disabled={isMovingThisFile}
+                                              title="Move photo to another section"
+                                              onClick={(event) => {
+                                                event.preventDefault();
+                                                event.stopPropagation();
+                                                setMoveMenuFileId((prev) =>
+                                                  prev === file.id
+                                                    ? null
+                                                    : file.id,
+                                                );
+                                              }}
+                                              className={`flex h-7 w-7 items-center justify-center rounded-full shadow transition cursor-pointer disabled:opacity-60 ${
+                                                isMoveMenuOpen
+                                                  ? "opacity-100"
+                                                  : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus:opacity-100"
+                                              }`}
+                                              style={{
+                                                background:
+                                                  "rgba(15, 19, 16, 0.82)",
+                                                color: "#f6f6f2",
+                                                border:
+                                                  "1px solid rgba(255, 255, 255, 0.24)",
                                               }}
                                             >
-                                              {photoSelectMode && isImage
-                                                ? isSelected
-                                                  ? "Selected"
-                                                  : "Select"
-                                                : isVideo
-                                                  ? "Play"
-                                                  : isImage
-                                                    ? "View"
-                                                    : "Open"}
+                                              {isMovingThisFile ? (
+                                                <span className="text-[10px]">
+                                                  …
+                                                </span>
+                                              ) : (
+                                                <FolderInput
+                                                  className="h-3.5 w-3.5"
+                                                  aria-hidden
+                                                />
+                                              )}
+                                            </button>
+
+                                            {isMoveMenuOpen ? (
+                                              <div
+                                                role="menu"
+                                                aria-label="Move photo to section"
+                                                data-testid="recap-move-photo-menu"
+                                                onClick={(event) =>
+                                                  event.stopPropagation()
+                                                }
+                                                className="absolute right-0 top-8 z-30 w-52 rounded-xl p-1.5 text-left"
+                                                style={{
+                                                  background: "#ffffff",
+                                                  color:
+                                                    "var(--recap-text, #14160f)",
+                                                  border:
+                                                    "1px solid var(--recap-border, #e2e4d8)",
+                                                  boxShadow:
+                                                    "0 12px 30px -10px rgba(20, 22, 15, 0.28)",
+                                                }}
+                                              >
+                                                <div
+                                                  className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                                                  style={{
+                                                    color:
+                                                      "var(--recap-muted, #5c6154)",
+                                                  }}
+                                                >
+                                                  Move to section
+                                                </div>
+                                                <div className="flex flex-col gap-0.5 max-h-56 overflow-y-auto">
+                                                  {recategorizeSectionOptions.map(
+                                                    (sectionName) => {
+                                                      const isCurrent =
+                                                        sectionName.toLowerCase() ===
+                                                        currentSectionName
+                                                          .trim()
+                                                          .toLowerCase();
+                                                      return (
+                                                        <button
+                                                          key={sectionName}
+                                                          type="button"
+                                                          role="menuitem"
+                                                          disabled={
+                                                            isCurrent ||
+                                                            isMovingThisFile
+                                                          }
+                                                          onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            if (isCurrent) return;
+                                                            handleRecategorizeFile(
+                                                              file.id,
+                                                              sectionName,
+                                                            );
+                                                          }}
+                                                          className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-left transition cursor-pointer disabled:cursor-default"
+                                                          style={
+                                                            isCurrent
+                                                              ? {
+                                                                  background:
+                                                                    "#f2f1ea",
+                                                                  color:
+                                                                    "var(--recap-muted, #5c6154)",
+                                                                }
+                                                              : {
+                                                                  background:
+                                                                    "transparent",
+                                                                  color:
+                                                                    "var(--recap-text, #14160f)",
+                                                                }
+                                                          }
+                                                        >
+                                                          <span className="truncate">
+                                                            {sectionName}
+                                                          </span>
+                                                          {isCurrent ? (
+                                                            <span className="inline-flex items-center gap-1 shrink-0 text-[10px] font-semibold">
+                                                              <Check
+                                                                size={11}
+                                                                strokeWidth={2.4}
+                                                                aria-hidden
+                                                              />
+                                                              <span>Current</span>
+                                                            </span>
+                                                          ) : null}
+                                                        </button>
+                                                      );
+                                                    },
+                                                  )}
+                                                </div>
+                                              </div>
+                                            ) : null}
+                                          </div>
+                                        )}
+
+                                        {/* Per-file delete (admin). Hard-removes
+                                            this file from the recap's Evidences
+                                            gallery — for pulling a misfiled image
+                                            (e.g. a receipt that landed under the
+                                            wrong category). stopPropagation so the
+                                            click doesn't also open the preview /
+                                            a new tab. */}
+                                        {!isClient && (
+                                          <button
+                                            type="button"
+                                            onClick={(event) => {
+                                              event.stopPropagation();
+                                              handleDeleteFile(file.id, file.name);
+                                            }}
+                                            disabled={
+                                              isDeletingFile &&
+                                              deletingFileId === file.id
+                                            }
+                                            title="Remove this file from the recap"
+                                            aria-label="Remove this file from the recap"
+                                            className="flex h-7 w-7 items-center justify-center rounded-full opacity-0 shadow transition focus:opacity-100 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 disabled:opacity-60 cursor-pointer"
+                                            style={{
+                                              background:
+                                                "rgba(var(--spark-bg-rgb),0.85)",
+                                              color: "var(--spark-orange)",
+                                              border:
+                                                "1px solid rgba(239,90,42,0.5)",
+                                            }}
+                                          >
+                                            {isDeletingFile &&
+                                            deletingFileId === file.id ? (
+                                              <span className="text-[10px]">…</span>
+                                            ) : (
+                                              <Trash2 className="h-3.5 w-3.5" />
+                                            )}
+                                          </button>
+                                        )}
+                                      </div>
+
+                                      <div
+                                        className="relative h-full w-full overflow-hidden rounded-lg"
+                                        style={{
+                                          background: "rgba(20, 22, 15, 0.04)",
+                                        }}
+                                      >
+                                        {isVideo ? (
+                                          <RecapVideoThumb src={playable} />
+                                        ) : isImage ? (
+                                          <RecapPhotoImg
+                                            displayUrl={displaySrc(file)}
+                                            rawUrl={rawSrc(file)}
+                                            width={400}
+                                            eager={fileIdx < 12}
+                                            alt={`${category.name}${previewStoreLabel ? ` · ${previewStoreLabel}` : ""}`}
+                                            className="h-full w-full"
+                                            imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
+                                          />
+                                        ) : (
+                                          <div
+                                            className="flex h-full w-full flex-col items-center justify-center gap-1"
+                                            style={faint}
+                                          >
+                                            <FileText className="h-8 w-8" />
+                                            <span className="text-[10px] font-semibold uppercase tracking-wider">
+                                              {isPdf
+                                                ? "PDF"
+                                                : (
+                                                    file.fileType?.name || "DOC"
+                                                  ).toUpperCase()}
                                             </span>
                                           </div>
-                                        </div>
-                                      </div>
-                                      <div className="flex flex-col gap-0.5 px-0.5">
-                                        <span
-                                          className="truncate text-xs font-semibold leading-tight"
-                                          title={file.name || ""}
-                                        >
-                                          {file.name || "Unnamed File"}
-                                        </span>
-                                        <span
-                                          className={`chip ${
-                                            recap.approved
-                                              ? "chip-lime"
-                                              : "chip-orange"
-                                          }`}
-                                        >
-                                          {statusLabel}
-                                        </span>
+                                        )}
                                       </div>
                                     </div>
-                                  );
-                                })}
-                              </div>
+                                    {showEditFilename ? (
+                                      <span
+                                        className="truncate px-0.5 text-[11px] font-medium leading-tight"
+                                        style={muted}
+                                        title={file.name || ""}
+                                      >
+                                        {file.name || "Unnamed File"}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                );
+                              })}
                             </div>
-                          </details>
+                          </section>
                         );
                       })}
                     </div>
@@ -5604,14 +5615,20 @@ const RecapCustomViewInner = ({
         <Suspense fallback={null}>
           <ImagePreviewModal
             image={{
-              name: currentPreview.name ?? "Evidence",
+              name: currentPreview.name ?? "Field photo",
               file: currentPreviewSrc,
               rawFile: rawSrc(currentPreview),
+              section: currentPreview.fileRecapCategory?.name ?? null,
+              store: previewStoreLabel || null,
+              date: previewDateLabel || null,
             }}
             images={flatImages.map((file) => ({
-              name: file.name ?? "Evidence",
+              name: file.name ?? "Field photo",
               file: displaySrc(file),
               rawFile: rawSrc(file),
+              section: file.fileRecapCategory?.name ?? null,
+              store: previewStoreLabel || null,
+              date: previewDateLabel || null,
             }))}
             index={previewIndex ?? 0}
             onClose={closePreview}
@@ -5672,57 +5689,109 @@ const RecapCustomViewInner = ({
   );
 
   if (isClient) {
+    const clientPhotoSections = categories
+      .map((category) => ({
+        name: category.name,
+        files: category.files.filter(
+          (file) => isImageFile(file) || isVideoFile(file),
+        ),
+      }))
+      .filter((section) => section.files.length > 0);
+    let clientTileCounter = 0;
+
     const clientPhotoTiles =
-      flatImages.length + flatVideos.length > 0 ? (
-        <div
-          // Phone: keep 2 cols (auto-fill@140px collapses to 1 under layout padding).
-          // sm+: densify with auto-fill as the pane widens.
-          className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:[grid-template-columns:repeat(auto-fill,minmax(140px,1fr))]"
-        >
-          {categories
-            .flatMap((category) => category.files)
-            .filter((file) => isImageFile(file) || isVideoFile(file))
-            .map((file, tileIdx) => {
-              if (isVideoFile(file)) {
-                const src = videoSrc(file);
-                return (
-                  <button
-                    key={file.id}
-                    type="button"
-                    onClick={() => openVideo(file)}
-                    className="relative block h-36 sm:h-40 overflow-hidden rounded-xl text-left"
-                    style={{ border: "1px solid var(--spark-border)" }}
-                  >
-                    <RecapVideoThumb src={src} />
-                  </button>
-                );
-              }
-              const src = displaySrc(file);
-              const idx = flatImages.findIndex((img) => img.id === file.id);
-              return (
-                <button
-                  key={file.id}
-                  type="button"
-                  onClick={() => {
-                    if (idx >= 0) setPreviewIndex(idx);
-                  }}
-                  className="block overflow-hidden rounded-xl text-left p-0"
-                  style={{
-                    border: "1px solid var(--spark-border)",
-                    background: "var(--spark-surface-2, rgba(20, 22, 15, 0.04))",
-                  }}
+      clientPhotoSections.length > 0 ? (
+        <div className="flex flex-col gap-5">
+          {clientPhotoSections.map((section, sectionIdx) => {
+            const imgCount = section.files.filter(isImageFile).length;
+            const vidCount = section.files.filter(isVideoFile).length;
+            const sectionCountLabel = [
+              imgCount > 0 ? `${imgCount} photo${imgCount === 1 ? "" : "s"}` : null,
+              vidCount > 0 ? `${vidCount} video${vidCount === 1 ? "" : "s"}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+
+            return (
+              <section
+                key={section.name}
+                className={
+                  sectionIdx === 0 ? "space-y-2.5" : "space-y-2.5 pt-4 border-t"
+                }
+                style={
+                  sectionIdx === 0
+                    ? undefined
+                    : { borderColor: "var(--recap-border, var(--spark-border))" }
+                }
+              >
+                <p
+                  className="text-xs font-semibold m-0"
+                  style={{ color: "var(--recap-text, var(--spark-text))" }}
                 >
-                  <RecapPhotoImg
-                    displayUrl={src}
-                    rawUrl={rawSrc(file)}
-                    width={400}
-                    eager={tileIdx < 12}
-                    alt={file.name || "Recap photo"}
-                    className="w-full h-36 sm:h-40"
-                  />
-                </button>
-              );
-            })}
+                  {section.name}
+                  {sectionCountLabel ? (
+                    <span className="ml-1.5 font-normal tab-num" style={muted}>
+                      · {sectionCountLabel}
+                    </span>
+                  ) : null}
+                </p>
+                <div
+                  // Phone: keep 2 cols (auto-fill@150px collapses to 1 under layout padding).
+                  // sm+: densify with auto-fill as the pane widens.
+                  className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:[grid-template-columns:repeat(auto-fill,minmax(150px,1fr))]"
+                >
+                  {section.files.map((file) => {
+                    const tileIdx = clientTileCounter++;
+                    if (isVideoFile(file)) {
+                      const src = videoSrc(file);
+                      return (
+                        <button
+                          key={file.id}
+                          type="button"
+                          onClick={() => openVideo(file)}
+                          title={file.name || undefined}
+                          className="group relative block aspect-[4/3] w-full overflow-hidden rounded-lg text-left p-0 cursor-pointer"
+                          style={{
+                            background:
+                              "var(--spark-surface-2, rgba(20, 22, 15, 0.04))",
+                          }}
+                        >
+                          <RecapVideoThumb src={src} />
+                        </button>
+                      );
+                    }
+                    const src = displaySrc(file);
+                    const idx = flatImages.findIndex((img) => img.id === file.id);
+                    return (
+                      <button
+                        key={file.id}
+                        type="button"
+                        onClick={() => {
+                          if (idx >= 0) setPreviewIndex(idx);
+                        }}
+                        title={file.name || undefined}
+                        className="group block aspect-[4/3] w-full overflow-hidden rounded-lg text-left p-0 cursor-zoom-in"
+                        style={{
+                          background:
+                            "var(--spark-surface-2, rgba(20, 22, 15, 0.04))",
+                        }}
+                      >
+                        <RecapPhotoImg
+                          displayUrl={src}
+                          rawUrl={rawSrc(file)}
+                          width={400}
+                          eager={tileIdx < 12}
+                          alt={`${section.name}${previewStoreLabel ? ` · ${previewStoreLabel}` : ""}`}
+                          className="h-full w-full"
+                          imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
         </div>
       ) : (
         <p className="text-sm" style={muted}>
@@ -5939,14 +6008,20 @@ const RecapCustomViewInner = ({
           <Suspense fallback={null}>
             <ImagePreviewModal
               image={{
-                name: currentPreview.name ?? "Evidence",
+                name: currentPreview.name ?? "Field photo",
                 file: currentPreviewSrc,
                 rawFile: rawSrc(currentPreview),
+                section: currentPreview.fileRecapCategory?.name ?? null,
+                store: previewStoreLabel || null,
+                date: previewDateLabel || null,
               }}
               images={flatImages.map((file) => ({
-                name: file.name ?? "Evidence",
+                name: file.name ?? "Field photo",
                 file: displaySrc(file),
                 rawFile: rawSrc(file),
+                section: file.fileRecapCategory?.name ?? null,
+                store: previewStoreLabel || null,
+                date: previewDateLabel || null,
               }))}
               index={previewIndex ?? 0}
               onClose={closePreview}

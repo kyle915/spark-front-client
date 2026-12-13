@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { useVisibilityInterval } from "@/hooks/useVisibilityInterval";
 import {
-  inkAccentOnLight,
   inkOnAccent,
   safeButtonAccent,
 } from "@/components/pages/checkin/checkinStyles";
@@ -11,6 +10,10 @@ import {
   tenantLogoPlate,
 } from "@/layout/tenantLogo";
 import { SparkMark } from "@/recap/SparkMark";
+import {
+  FusedKpiHeaderBand,
+  type FusedKpiTile,
+} from "@/components/charts/FusedKpiHeaderBand";
 import {
   buildLiveShiftMapPoints,
   countLiveBoardFilterBuckets,
@@ -26,14 +29,39 @@ const LazyLiveShiftMapPanel = lazy(() => import("./LiveShiftMapPanel"));
  * the client "who's working my campaign right now." Auto-refreshes every 60s.
  * No Relay/JWT — a plain fetch, so it works for a logged-out client.
  */
-type BA = { name: string; status: string; clockInAt: string | null };
+type BA = {
+  id?: string | number | null;
+  uuid?: string | null;
+  name: string;
+  status: string;
+  clockInAt: string | null;
+};
 type Shift = {
+  id?: string | number | null;
+  uuid?: string | null;
+  eventUuid?: string | null;
   venue: string;
   startTime: string | null;
   endTime: string | null;
   lat?: number | null;
   lng?: number | null;
   assigned: BA[];
+};
+
+const shiftStableKey = (s: Shift, occurrence: number): string => {
+  const explicit = s.uuid ?? s.eventUuid ?? (s.id != null ? String(s.id) : null);
+  if (explicit) return occurrence > 0 ? `${explicit}#${occurrence}` : explicit;
+  const base = `${s.venue}|${s.startTime ?? ""}|${s.endTime ?? ""}|${s.assigned
+    .map((a) => a.name)
+    .join(",")}`;
+  return occurrence > 0 ? `${base}#${occurrence}` : base;
+};
+
+const baStableKey = (ba: BA, occurrence: number): string => {
+  const explicit = ba.uuid ?? (ba.id != null ? String(ba.id) : null);
+  if (explicit) return occurrence > 0 ? `${explicit}#${occurrence}` : explicit;
+  const base = `${ba.name}|${ba.clockInAt ?? ""}|${ba.status}`;
+  return occurrence > 0 ? `${base}#${occurrence}` : base;
 };
 type Payload = {
   brand: { name: string; primaryColor: string | null };
@@ -187,11 +215,24 @@ export default function SparkClientLive() {
             <div className="skeleton-block rounded-lg" style={{ height: 32, width: 220 }} />
             <div className="skeleton-block rounded-full" style={{ height: 24, width: 112 }} />
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div
+            className="grid grid-cols-2 sm:grid-cols-4 overflow-hidden"
+            style={{
+              background: "#ffffff",
+              border: "1px solid #e2e4d8",
+              borderRadius: 12,
+            }}
+          >
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} style={card} className="space-y-2">
-                <div className="skeleton-block rounded" style={{ height: 28, width: 48 }} />
-                <div className="skeleton-block rounded" style={{ height: 11, width: 84 }} />
+              <div
+                key={i}
+                className="px-4 py-3.5 space-y-2"
+                style={{
+                  borderLeft: i > 0 ? "1px solid #e2e4d8" : undefined,
+                }}
+              >
+                <div className="skeleton-block rounded" style={{ height: 11, width: 76 }} />
+                <div className="skeleton-block rounded" style={{ height: 26, width: 44 }} />
               </div>
             ))}
           </div>
@@ -297,12 +338,69 @@ export default function SparkClientLive() {
           </span>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 10, margin: "16px 0 22px" }}>
-          <Stat label="On the clock" value={data.onClock} accent={accent} big live={data.onClock > 0} />
-          <Stat label="Shifts today" value={data.shiftsToday} accent={accent} />
-          <Stat label="This month" value={data.shiftsThisMonth} accent={accent} />
-          {data.noShows > 0 ? <Stat label="Not arrived" value={data.noShows} accent="#d2481b" /> : null}
-        </div>
+        {(() => {
+          const kpiItems: FusedKpiTile[] = [
+            {
+              key: "on-clock",
+              label: "On the clock",
+              figure: (
+                <span className="inline-flex items-center gap-2">
+                  {data.onClock > 0 ? (
+                    <span
+                      className="spark-live-pulse shrink-0"
+                      style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: 999,
+                        background: "#2b4c08",
+                        color: "#2b4c08",
+                      }}
+                    />
+                  ) : null}
+                  <span>{data.onClock}</span>
+                </span>
+              ),
+            },
+            {
+              key: "shifts-today",
+              label: "Shifts today",
+              figure: data.shiftsToday,
+            },
+            {
+              key: "this-month",
+              label: "This month",
+              figure: data.shiftsThisMonth,
+            },
+            ...(data.noShows > 0
+              ? [
+                  {
+                    key: "not-arrived",
+                    label: "Not arrived",
+                    figure: (
+                      <span style={{ color: "#d2481b" }}>{data.noShows}</span>
+                    ),
+                  },
+                ]
+              : []),
+          ];
+          return (
+            <div
+              className="overflow-hidden"
+              style={{
+                background: "#ffffff",
+                border: "1px solid #e2e4d8",
+                borderRadius: 12,
+                margin: "16px 0 22px",
+              }}
+            >
+              <FusedKpiHeaderBand
+                items={kpiItems}
+                ariaLabel="Live campaign summary"
+                className="!border-b-0"
+              />
+            </div>
+          );
+        })()}
 
         {data.shifts.length === 0 ? (
           <div style={{ ...card, textAlign: "center", padding: "32px 20px" }}>
@@ -399,55 +497,67 @@ export default function SparkClientLive() {
                   </button>
                 </p>
               </div>
-            ) : (
-              visibleShifts.map((s, i) => (
-              <div key={i} style={card}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
-                  <strong style={{ fontSize: 15, letterSpacing: "-0.01em", color: "#14160f" }}>{s.venue}</strong>
-                  <span className="tab-num" style={{ fontSize: 12, color: "#5c6154" }}>
-                    {fmtTime(s.startTime)}
-                    {s.endTime ? `–${fmtTime(s.endTime)}` : ""}
-                  </span>
-                </div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  {s.assigned.map((ba, j) => {
-                    const on = ba.status === "clocked_in";
-                    const bad = ba.status === "no_show" || ba.status === "missed";
-                    return (
-                      <span
-                        key={j}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 6,
-                          fontSize: 13,
-                          fontWeight: 500,
-                          padding: "4px 10px",
-                          borderRadius: 999,
-                          background: on ? accent : bad ? "rgba(210, 72, 27, 0.1)" : "#f6f6f2",
-                          color: on ? accentInk : bad ? "#a8340f" : "#14160f",
-                          border: on ? "none" : `1px solid ${bad ? "rgba(210, 72, 27, 0.28)" : "#e2e4d8"}`,
-                        }}
-                      >
-                        <span
-                          className={on ? "spark-live-pulse" : undefined}
-                          style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: 999,
-                            background: on ? accentInk : bad ? "#d2481b" : "#7a7f70",
-                            color: on ? accentInk : bad ? "#d2481b" : "#7a7f70",
-                          }}
-                        />
-                        {ba.name}
-                        <span style={{ opacity: 0.78, fontSize: 11 }}>· {STATUS_LABEL[ba.status] ?? ba.status}</span>
+            ) : (() => {
+              const seenShiftKeys = new Map<string, number>();
+              return visibleShifts.map((s) => {
+                const rawShiftKey = shiftStableKey(s, 0);
+                const occ = seenShiftKeys.get(rawShiftKey) ?? 0;
+                seenShiftKeys.set(rawShiftKey, occ + 1);
+                const sKey = shiftStableKey(s, occ);
+                const seenBaKeys = new Map<string, number>();
+                return (
+                  <div key={sKey} style={card}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+                      <strong style={{ fontSize: 15, letterSpacing: "-0.01em", color: "#14160f" }}>{s.venue}</strong>
+                      <span className="tab-num" style={{ fontSize: 12, color: "#5c6154" }}>
+                        {fmtTime(s.startTime)}
+                        {s.endTime ? `–${fmtTime(s.endTime)}` : ""}
                       </span>
-                    );
-                  })}
-                </div>
-              </div>
-              ))
-            )}
+                    </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      {s.assigned.map((ba) => {
+                        const rawBaKey = baStableKey(ba, 0);
+                        const baOcc = seenBaKeys.get(rawBaKey) ?? 0;
+                        seenBaKeys.set(rawBaKey, baOcc + 1);
+                        const bKey = baStableKey(ba, baOcc);
+                        const on = ba.status === "clocked_in";
+                        const bad = ba.status === "no_show" || ba.status === "missed";
+                        return (
+                          <span
+                            key={bKey}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 6,
+                              fontSize: 13,
+                              fontWeight: 500,
+                              padding: "4px 10px",
+                              borderRadius: 999,
+                              background: on ? accent : bad ? "rgba(210, 72, 27, 0.1)" : "#f6f6f2",
+                              color: on ? accentInk : bad ? "#a8340f" : "#14160f",
+                              border: on ? "none" : `1px solid ${bad ? "rgba(210, 72, 27, 0.28)" : "#e2e4d8"}`,
+                            }}
+                          >
+                            <span
+                              className={on ? "spark-live-pulse" : undefined}
+                              style={{
+                                width: 6,
+                                height: 6,
+                                borderRadius: 999,
+                                background: on ? accentInk : bad ? "#d2481b" : "#7a7f70",
+                                color: on ? accentInk : bad ? "#d2481b" : "#7a7f70",
+                              }}
+                            />
+                            {ba.name}
+                            <span style={{ opacity: 0.78, fontSize: 11 }}>· {STATUS_LABEL[ba.status] ?? ba.status}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              });
+            })()}
           </div>
         )}
 
@@ -468,65 +578,6 @@ export default function SparkClientLive() {
     </div>
   );
 }
-
-const Stat: React.FC<{
-  label: string;
-  value: number;
-  accent: string;
-  big?: boolean;
-  live?: boolean;
-}> = ({ label, value, accent, big, live }) => (
-  <div
-    style={{
-      padding: "14px 16px",
-      borderRadius: 12,
-      background: "#ffffff",
-      border: "1px solid #e2e4d8",
-      borderTop: `3px solid ${safeButtonAccent(accent)}`,
-    }}
-  >
-    <div
-      className="display tab-num"
-      style={{
-        fontSize: big ? 32 : 24,
-        fontWeight: 700,
-        letterSpacing: "-0.025em",
-        color: inkAccentOnLight(accent),
-        lineHeight: 1,
-      }}
-    >
-      {value}
-    </div>
-    <div
-      className="mono"
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 5,
-        fontSize: 10.5,
-        fontWeight: 600,
-        letterSpacing: "0.1em",
-        textTransform: "uppercase",
-        color: "#5c6154",
-        marginTop: 6,
-      }}
-    >
-      {live ? (
-        <span
-          className="spark-live-pulse"
-          style={{
-            width: 5,
-            height: 5,
-            borderRadius: 999,
-            background: "#2b4c08",
-            color: "#2b4c08",
-          }}
-        />
-      ) : null}
-      {label}
-    </div>
-  </div>
-);
 
 const wrap: React.CSSProperties = {
   minHeight: "100dvh",

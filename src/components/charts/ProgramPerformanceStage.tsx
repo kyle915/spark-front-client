@@ -1312,14 +1312,10 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         benchmarkSummary ? (
           <div
             data-testid="stage-benchmark-summary"
-            className="rounded-lg px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 tab-num"
-            style={{
-              background: "rgba(var(--spark-ink-rgb), 0.025)",
-              border: "1px solid var(--spark-hairline, var(--spark-border))",
-              color: "var(--spark-text-secondary)",
-            }}
+            className="text-xs flex flex-wrap items-center justify-between gap-x-4 gap-y-1 tab-num"
+            style={{ color: "var(--spark-text-secondary)" }}
           >
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
               <span className="inline-flex items-center gap-1.5">
                 <span
                   aria-hidden="true"
@@ -1335,7 +1331,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                 </span>
               </span>
               <span>
-                Peak week:{" "}
+                Peak:{" "}
                 <strong style={{ color: "var(--spark-text)" }}>
                   {benchmarkSummary.peak.toLocaleString("en-US")}
                 </strong>
@@ -1368,11 +1364,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   priorBreakdown={comparePrior ? priorBreakdown : null}
                   priorShortLabel={priorLabel}
                   metric={reportMetric}
-                  note={
-                    showBenchmark && benchmarkSummary
-                      ? benchmarkSummary.noteText
-                      : undefined
-                  }
+                  showBenchmark={showBenchmark}
                   hideRestingHeadline
                   height={256}
                 />
@@ -1383,11 +1375,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   endDate={trendWindow.endDate}
                   metric={reportMetric}
                   comparePrior={comparePrior}
-                  note={
-                    showBenchmark && benchmarkSummary
-                      ? benchmarkSummary.noteText
-                      : undefined
-                  }
+                  showBenchmark={showBenchmark}
                   hideRestingHeadline
                   height={256}
                 />

@@ -19,10 +19,20 @@ import SparkHubTabs from "@/shared/SparkHubTabs";
 
 const LazyInviteBAModal = lazy(() => import("@/requests/InviteBAModal"));
 const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
+const LazySparkSheet = lazy(() => import("@/shared/SparkSheet"));
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  RotateCw,
+  UserSearch,
+  X,
+} from "lucide-react";
 import IgniteStaffingQueuePanel from "@/components/staffing/IgniteStaffingQueuePanel";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import {
@@ -950,7 +960,7 @@ const Inner: React.FC<{
                         return (
                           <div
                             key={s.eventUuid}
-                            className="rounded-lg p-1.5"
+                            className="group rounded-lg p-1.5"
                             style={{
                               background: isSel
                                 ? "rgba(var(--spark-accent-rgb),0.18)"
@@ -1043,14 +1053,6 @@ const Inner: React.FC<{
                             ) : null}
                             <div className="flex flex-wrap gap-1 mb-1">
                               {s.assigned.map((a) => {
-                                const certTag =
-                                  a.certStatus === "certified"
-                                    ? " ✓"
-                                    : a.certStatus === "needs_recert"
-                                      ? " ↻"
-                                      : a.certStatus === "uncertified"
-                                        ? " !"
-                                        : "";
                                 const certTitle =
                                   a.certStatus === "certified"
                                     ? " · Brand certified"
@@ -1063,7 +1065,7 @@ const Inner: React.FC<{
                                   <span
                                     key={a.ambassadorUuid}
                                     title={`${a.name}${a.isApproved ? "" : " (pending)"}${certTitle}`}
-                                    className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold max-w-full truncate"
+                                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold max-w-full"
                                     style={{
                                       background: a.isApproved
                                         ? "var(--spark-lime)"
@@ -1076,19 +1078,51 @@ const Inner: React.FC<{
                                         : "1px solid var(--spark-gold)",
                                     }}
                                   >
-                                    {shortBaLabel(a.name)}
-                                    {certTag}
+                                    <span className="truncate">
+                                      {shortBaLabel(a.name)}
+                                    </span>
+                                    {a.certStatus === "certified" ? (
+                                      <span
+                                        aria-hidden="true"
+                                        className="inline-block w-[5px] h-[5px] rounded-full shrink-0"
+                                        style={{
+                                          background: a.isApproved
+                                            ? "var(--spark-on-accent)"
+                                            : "var(--spark-ok-ink)",
+                                        }}
+                                      />
+                                    ) : a.certStatus === "needs_recert" ? (
+                                      <RotateCw
+                                        size={9}
+                                        strokeWidth={2.4}
+                                        aria-hidden="true"
+                                        className="shrink-0"
+                                      />
+                                    ) : a.certStatus === "uncertified" ? (
+                                      <span
+                                        aria-hidden="true"
+                                        className="inline-block w-[5px] h-[5px] rounded-full shrink-0"
+                                        style={{
+                                          background: "var(--spark-orange)",
+                                        }}
+                                      />
+                                    ) : null}
                                   </span>
                                 );
                               })}
                             </div>
                             <button
+                              type="button"
                               onClick={() =>
                                 bulkMode
                                   ? toggleSelect(s.eventId)
                                   : openAssign(s)
                               }
-                              className="mono text-[9px] w-full rounded cursor-pointer"
+                              className={`mono text-[9px] w-full rounded cursor-pointer transition-opacity ${
+                                !bulkMode && s.isStaffed
+                                  ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                                  : ""
+                              }`}
                               style={{
                                 letterSpacing: "0.08em",
                                 padding: "3px 0",
@@ -1125,16 +1159,21 @@ const Inner: React.FC<{
                             </button>
                             {!bulkMode && s.assigned.length === 0 ? (
                               <button
+                                type="button"
                                 onClick={() => runRebook(s.eventId)}
                                 disabled={isRebooking}
-                                className="mono text-[9px] w-full rounded mt-1 cursor-pointer"
+                                className={`mono text-[9px] w-full rounded mt-1 cursor-pointer transition-opacity ${
+                                  s.isStaffed
+                                    ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                                    : ""
+                                }`}
                                 style={{
                                   letterSpacing: "0.06em",
                                   padding: "3px 0",
                                   color: "var(--spark-text-secondary)",
                                   background: "transparent",
                                   border: "1px solid var(--spark-border)",
-                                  opacity: isRebooking && rebookingId === s.eventId ? 0.5 : 1,
+                                  opacity: isRebooking && rebookingId === s.eventId ? 0.5 : undefined,
                                 }}
                                 title="Book the crew who worked this venue last time"
                               >
@@ -1236,6 +1275,7 @@ export default function SparkStaffingBoard() {
     if (fromParam) setWeekStart(fromParam);
   }, [dateParam]);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [findBasOpen, setFindBasOpen] = useState(false);
   const bump = () => setRefreshKey((k) => k + 1);
 
   const shift = (weeks: number) => {
@@ -1259,11 +1299,26 @@ export default function SparkStaffingBoard() {
         title="Staffing board"
         support="Who's on which shift this week. Tap a slot to assign."
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
+              type="button"
+              onClick={() => setFindBasOpen(true)}
+              aria-expanded={findBasOpen}
+              className="px-3 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer spark-row-hover"
+              style={{
+                background: "var(--spark-surface)",
+                color: "var(--spark-text)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <UserSearch size={15} strokeWidth={1.85} aria-hidden="true" />
+              <span>Find available BAs</span>
+            </button>
+            <button
+              type="button"
               onClick={() => shift(-1)}
               aria-label="Previous week"
-              className="px-3 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1"
+              className="px-3 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1 cursor-pointer"
               style={{
                 background: "transparent",
                 color: "var(--spark-text)",
@@ -1274,15 +1329,16 @@ export default function SparkStaffingBoard() {
               <span className="hidden sm:inline">Prev</span>
             </button>
             <span
-              className="mono text-[12px] px-2 whitespace-nowrap"
+              className="mono text-[12px] px-2 whitespace-nowrap tab-num"
               style={{ color: "var(--spark-text)" }}
             >
               {rangeLabel}
             </span>
             <button
+              type="button"
               onClick={() => shift(1)}
               aria-label="Next week"
-              className="px-3 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1"
+              className="px-3 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1 cursor-pointer"
               style={{
                 background: "transparent",
                 color: "var(--spark-text)",
@@ -1296,8 +1352,6 @@ export default function SparkStaffingBoard() {
         }
       />
 
-      <FindAmbassadors />
-
       <IgniteStaffingQueuePanel tenantId={tenantId} />
 
       <Suspense fallback={<PanelSkeleton label="Loading staffing board" />}>
@@ -1308,6 +1362,21 @@ export default function SparkStaffingBoard() {
           onAssigned={bump}
         />
       </Suspense>
+
+      {findBasOpen ? (
+        <Suspense fallback={null}>
+          <LazySparkSheet
+            open={findBasOpen}
+            onOpenChange={setFindBasOpen}
+            side="right"
+            size="lg"
+            eyebrow="Staffing search"
+            title="Find available BAs"
+          >
+            <FindAmbassadors />
+          </LazySparkSheet>
+        </Suspense>
+      ) : null}
     </div>
   );
 }

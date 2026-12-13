@@ -38,8 +38,10 @@ export default function SparkFormLayout({
     const root = document.documentElement;
     const prevTheme = root.getAttribute("data-theme");
     const prevMode = root.getAttribute("data-spark-mode");
+    const prevColorScheme = root.style.colorScheme;
     root.setAttribute("data-theme", "spark-v2");
     root.setAttribute("data-spark-mode", "light");
+    root.style.colorScheme = "light";
     try {
       localStorage.setItem("@color-scheme", "light");
     } catch {
@@ -50,6 +52,7 @@ export default function SparkFormLayout({
       else root.removeAttribute("data-theme");
       if (prevMode) root.setAttribute("data-spark-mode", prevMode);
       else root.removeAttribute("data-spark-mode");
+      root.style.colorScheme = prevColorScheme;
     };
   }, []);
 

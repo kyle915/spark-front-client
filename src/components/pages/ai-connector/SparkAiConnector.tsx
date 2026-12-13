@@ -222,22 +222,43 @@ export default function SparkAiConnector() {
           </p>
         </section>
 
-        <section className="spark-card p-5 space-y-3">
-          <h2 className="text-lg font-semibold">What it can see</h2>
-          <ul className="space-y-2 text-sm">
-            {WHAT_IT_CAN_READ.map((t) => (
-              <li key={t.name}>
-                <span className="font-semibold">{t.name}.</span>{" "}
-                <span style={meta}>{t.text}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm" style={meta}>
-            Approved recaps only, the same numbers as your dashboard. Brand ambassadors' names and
-            personal details are never shared. Date ranges are limited to a year and lists to 50
-            rows per request.
-          </p>
-        </section>
+        <details className="spark-card p-5">
+          <summary
+            className="cursor-pointer flex items-center justify-between gap-3"
+            style={{ listStyle: "none" }}
+          >
+            <div>
+              <h2 className="text-base font-semibold m-0">What it can see</h2>
+              <p className="text-xs mt-0.5 m-0" style={meta}>
+                {WHAT_IT_CAN_READ.length} read-only datasets — approved recaps and brand metrics only, zero BA PII.
+              </p>
+            </div>
+            <span className="text-xs font-medium shrink-0" style={meta}>
+              View all {WHAT_IT_CAN_READ.length}
+            </span>
+          </summary>
+          <div className="mt-4 space-y-3">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5 text-xs m-0 p-0 list-none">
+              {WHAT_IT_CAN_READ.map((t) => (
+                <li
+                  key={t.name}
+                  className="pt-2.5"
+                  style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+                >
+                  <span className="font-semibold block">{t.name}</span>
+                  <span className="block mt-0.5 leading-relaxed" style={meta}>
+                    {t.text}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs m-0 pt-2" style={meta}>
+              Approved recaps only, the same numbers as your dashboard. Brand ambassadors&apos; names and
+              personal details are never shared. Date ranges are limited to a year and lists to 50
+              rows per request.
+            </p>
+          </div>
+        </details>
 
         <section className="spark-card p-5 space-y-2">
           <h2 className="text-lg font-semibold">Rules</h2>

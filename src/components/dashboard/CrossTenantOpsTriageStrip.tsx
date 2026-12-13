@@ -534,18 +534,22 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                   <button
                     type="button"
                     onClick={() => jumpBrandQueue(brand, "/approvals")}
-                    className="px-2 py-1 rounded-md text-[11px] font-semibold tab-num cursor-pointer transition hover:opacity-85"
+                    className={`px-2 py-1 rounded-md text-[11px] tab-num cursor-pointer transition hover:opacity-85 ${
+                      brand.overdueApprovals72h > 0 ? "font-semibold" : "font-medium"
+                    }`}
                     style={
                       brand.overdueApprovals72h > 0
                         ? {
-                            background: "rgba(217, 119, 6, 0.14)",
-                            border: "1px solid rgba(217, 119, 6, 0.36)",
-                            color: "var(--spark-orange, #b45309)",
+                            background:
+                              "color-mix(in srgb, var(--spark-orange) 12%, transparent)",
+                            border:
+                              "1px solid color-mix(in srgb, var(--spark-orange) 32%, transparent)",
+                            color: "var(--spark-orange)",
                           }
                         : {
-                            background: "var(--spark-surface)",
-                            border: "1px solid var(--spark-border)",
-                            color: "var(--spark-text)",
+                            background: "var(--spark-surface-2)",
+                            border: "1px solid var(--spark-hairline, var(--spark-border))",
+                            color: "var(--spark-text-secondary)",
                           }
                     }
                     title={`Switch to ${brand.name} Approvals`}
@@ -564,18 +568,22 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                     onClick={() =>
                       jumpBrandQueue(brand, "/recaps/list?status=needs_review")
                     }
-                    className="px-2 py-1 rounded-md text-[11px] font-semibold tab-num cursor-pointer transition hover:opacity-85"
+                    className={`px-2 py-1 rounded-md text-[11px] tab-num cursor-pointer transition hover:opacity-85 ${
+                      brand.overdueRecaps24h > 0 ? "font-semibold" : "font-medium"
+                    }`}
                     style={
                       brand.overdueRecaps24h > 0
                         ? {
-                            background: "rgba(217, 119, 6, 0.12)",
-                            border: "1px solid rgba(217, 119, 6, 0.32)",
-                            color: "var(--spark-orange, #b45309)",
+                            background:
+                              "color-mix(in srgb, var(--spark-orange) 12%, transparent)",
+                            border:
+                              "1px solid color-mix(in srgb, var(--spark-orange) 32%, transparent)",
+                            color: "var(--spark-orange)",
                           }
                         : {
-                            background: "var(--spark-surface)",
-                            border: "1px solid var(--spark-border)",
-                            color: "var(--spark-text)",
+                            background: "var(--spark-surface-2)",
+                            border: "1px solid var(--spark-hairline, var(--spark-border))",
+                            color: "var(--spark-text-secondary)",
                           }
                     }
                     title={`Switch to ${brand.name} Recaps needing review`}
@@ -589,11 +597,11 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                   <button
                     type="button"
                     onClick={() => jumpBrandQueue(brand, "/walkups")}
-                    className="px-2 py-1 rounded-md text-[11px] font-semibold tab-num cursor-pointer transition hover:opacity-85"
+                    className="px-2 py-1 rounded-md text-[11px] font-medium tab-num cursor-pointer transition hover:opacity-85"
                     style={{
-                      background: "var(--spark-surface)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-hairline, var(--spark-border))",
+                      color: "var(--spark-text-secondary)",
                     }}
                     title={`Switch to ${brand.name} Walk-ups`}
                   >
@@ -606,11 +614,11 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                   <button
                     type="button"
                     onClick={() => jumpBrandQueue(brand, "/receipts")}
-                    className="px-2 py-1 rounded-md text-[11px] font-semibold tab-num cursor-pointer transition hover:opacity-85"
+                    className="px-2 py-1 rounded-md text-[11px] font-medium tab-num cursor-pointer transition hover:opacity-85"
                     style={{
-                      background: "var(--spark-surface)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-hairline, var(--spark-border))",
+                      color: "var(--spark-text-secondary)",
                     }}
                     title={`Switch to ${brand.name} Receipts queue`}
                   >

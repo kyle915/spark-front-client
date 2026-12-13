@@ -18,7 +18,15 @@ import {
   type IEnvironment,
 } from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowRight, Check, CheckCheck, Copy, RotateCcw, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  CheckCheck,
+  Copy,
+  Loader2,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -1601,16 +1609,16 @@ const Inner: React.FC = () => {
         </ErrorBoundary>
       ) : (
         <>
-          {/* Fused urgency summary + queue quick-filter strip */}
+          {/* Single-row unified urgency + quick-filter toolbar */}
           {counts.all > 0 && (
             <div
               data-testid="inbox-fused-urgency-strip"
-              className="spark-card px-3 py-2 flex items-center justify-between gap-2.5 flex-wrap"
+              className="spark-card px-2.5 py-1.5 flex items-center gap-2 flex-wrap"
             >
               <div
                 role="group"
                 aria-label="Filter inbox by urgency"
-                className="flex items-center gap-1.5 flex-wrap"
+                className="flex items-center gap-1 flex-wrap"
               >
                 {(
                   [
@@ -1657,7 +1665,7 @@ const Inner: React.FC = () => {
                           setQuickFilter("all");
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs transition cursor-pointer"
                       style={{
                         background: active
                           ? "var(--spark-selected-bg)"
@@ -1693,11 +1701,17 @@ const Inner: React.FC = () => {
                 })}
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap ml-auto">
+              <span
+                aria-hidden="true"
+                className="hidden md:block h-4 w-px shrink-0"
+                style={{ background: "var(--spark-border)" }}
+              />
+
+              <div className="flex items-center gap-1.5 flex-wrap md:ml-auto">
                 <div
                   role="group"
                   aria-label="Quick filter inbox queue"
-                  className="flex items-center gap-1 flex-wrap"
+                  className="pill-group"
                 >
                   {quickFilterPills.map((pill) => {
                     const active = quickFilter === pill.key;
@@ -1707,29 +1721,14 @@ const Inner: React.FC = () => {
                         type="button"
                         aria-pressed={active}
                         onClick={() => setQuickFilter(pill.key)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer"
-                        style={{
-                          background: active
-                            ? "var(--spark-selected-bg)"
-                            : "transparent",
-                          color: active
-                            ? "var(--spark-selected-ink)"
-                            : "var(--spark-text-secondary)",
-                          border: active
-                            ? "1px solid var(--spark-border)"
-                            : "1px solid transparent",
-                          fontWeight: active ? 600 : 500,
-                        }}
+                        className={`pill-btn inline-flex items-center gap-1.5 !py-1 !px-2.5 !text-xs ${active ? "on" : ""}`}
                       >
                         <span>{pill.label}</span>
                         <span
-                          className="tab-num text-[11px] leading-none px-1.5 py-0.5 rounded-full"
+                          className="tab-num text-[11px] leading-none"
                           style={{
-                            background: active
-                              ? "var(--spark-surface)"
-                              : "rgba(var(--spark-ink-rgb), 0.06)",
                             color: active
-                              ? "var(--spark-selected-ink)"
+                              ? "var(--spark-text)"
                               : "var(--spark-text-meta)",
                           }}
                         >
@@ -1747,7 +1746,7 @@ const Inner: React.FC = () => {
                       setQuickFilter("all");
                       setSearchQuery("");
                     }}
-                    className="text-xs underline cursor-pointer bg-transparent border-0"
+                    className="text-xs underline cursor-pointer bg-transparent border-0 px-1"
                     style={{ color: "var(--spark-text-secondary)" }}
                   >
                     Reset
@@ -2192,8 +2191,9 @@ const Inner: React.FC = () => {
                     <button
                       type="button"
                       disabled={loadingMore || !hasMore}
+                      aria-busy={loadingMore}
                       onClick={() => void loadMorePending()}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                       style={{
                         background: "rgba(var(--spark-ink-rgb),0.06)",
                         color: "var(--spark-text)",
@@ -2201,9 +2201,19 @@ const Inner: React.FC = () => {
                         opacity: loadingMore || !hasMore ? 0.55 : 1,
                       }}
                     >
-                      {loadingMore
-                        ? "Loading…"
-                        : `Load more pending · ${pendingItems.length} shown`}
+                      {loadingMore ? (
+                        <>
+                          <Loader2
+                            size={13}
+                            strokeWidth={2}
+                            className="animate-spin"
+                            aria-hidden="true"
+                          />
+                          <span>Loading more pending</span>
+                        </>
+                      ) : (
+                        `Load more pending · ${pendingItems.length} shown`
+                      )}
                     </button>
                     {loadMoreError ? (
                       <span

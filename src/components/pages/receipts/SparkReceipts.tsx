@@ -1042,7 +1042,8 @@ const CampaignFormModal: React.FC<{
               type="checkbox"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              className="h-4 w-4 accent-lime-400"
+              className="h-4 w-4 rounded cursor-pointer"
+              style={{ accentColor: "var(--spark-text)" }}
             />
             <span className="text-sm" style={{ color: "var(--spark-text)" }}>
               Active — accept submissions on the public page
@@ -1120,6 +1121,11 @@ const ReceiptCard: React.FC<{
 }> = ({ receipt, onReview, onMarkPaid, onOcr, busy, ocrBusy }) => {
   const chip = statusChip(receipt.status);
   const [note, setNote] = useState(receipt.reviewNote ?? "");
+  const [noteOpen, setNoteOpen] = useState(() =>
+    Boolean((receipt.reviewNote ?? "").trim()),
+  );
+  const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const showNoteBox = noteOpen || note.trim().length > 0;
   const isPaid = Boolean(receipt.paidAt);
   const isPending = receipt.status === "pending";
   const awaitingPayout = receipt.status === "validated" && !isPaid;
@@ -1183,13 +1189,12 @@ const ReceiptCard: React.FC<{
             </span>
           )}
           <span
-            className="absolute top-2 left-2 mono"
+            className="absolute top-2 left-2 mono text-[11px] font-medium tab-num"
             style={{
-              fontSize: 9,
-              letterSpacing: "0.14em",
-              color: "var(--spark-text-secondary)",
-              background: "rgba(0,0,0,0.45)",
-              padding: "2px 6px",
+              letterSpacing: "0.06em",
+              color: "#ffffff",
+              background: "rgba(10, 11, 13, 0.72)",
+              padding: "2px 7px",
               borderRadius: 999,
             }}
           >
@@ -1310,12 +1315,8 @@ const ReceiptCard: React.FC<{
 
           {receipt.submittedAt && (
             <p
-              className="mono mt-2"
-              style={{
-                fontSize: 9,
-                letterSpacing: "0.14em",
-                color: "var(--spark-text-meta)",
-              }}
+              className="text-xs tab-num mt-2"
+              style={{ color: "var(--spark-text-meta)" }}
             >
               Submitted {formatDateTime(receipt.submittedAt)}
             </p>
@@ -1324,44 +1325,76 @@ const ReceiptCard: React.FC<{
           {/* Actions */}
           {isPending && (
             <div className="mt-3 space-y-2">
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                rows={2}
-                placeholder="Optional note (e.g. wrong product, blurry photo)…"
-                className="w-full rounded-xl text-xs"
-                style={inputStyle}
-              />
-              <div className="flex flex-wrap gap-2 justify-end">
+              {showNoteBox ? (
+                <textarea
+                  ref={noteInputRef}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  rows={2}
+                  placeholder="Optional note (e.g. wrong product, blurry photo)…"
+                  className="spark-input w-full rounded-lg px-3 py-2 text-xs focus:outline-none"
+                />
+              ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => onReview("rejected", note)}
-                  disabled={busy}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
+                  onClick={() => {
+                    if (showNoteBox && !note.trim()) {
+                      setNoteOpen(false);
+                    } else {
+                      setNoteOpen(true);
+                      window.setTimeout(() => noteInputRef.current?.focus(), 0);
+                    }
+                  }}
+                  aria-expanded={showNoteBox}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer spark-row-hover"
                   style={{
-                    background: "rgba(239,90,42,0.12)",
-                    color: "var(--spark-orange)",
-                    border: "1px solid rgba(239,90,42,0.5)",
+                    background: "transparent",
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
                   }}
                 >
-                  {busy ? "…" : "✕ Reject"}
+                  <Plus size={12} strokeWidth={2} aria-hidden />
+                  <span>{showNoteBox && !note.trim() ? "Hide note" : "Note"}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onReview("validated", note)}
-                  disabled={busy}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
-                  style={limeButton}
-                >
-                  {busy ? (
-                    "…"
-                  ) : (
-                    <>
-                      <Check size={14} strokeWidth={2} aria-hidden />
-                      <span>Validate</span>
-                    </>
-                  )}
-                </button>
+                <div className="flex flex-wrap gap-2 justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!showNoteBox) {
+                        setNoteOpen(true);
+                        window.setTimeout(() => noteInputRef.current?.focus(), 0);
+                        return;
+                      }
+                      onReview("rejected", note);
+                    }}
+                    disabled={busy}
+                    className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 cursor-pointer"
+                    style={{
+                      background: "rgba(239,90,42,0.12)",
+                      color: "var(--spark-orange)",
+                      border: "1px solid rgba(239,90,42,0.5)",
+                    }}
+                  >
+                    {busy ? "…" : showNoteBox ? "Confirm reject" : "Reject"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onReview("validated", note)}
+                    disabled={busy}
+                    className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
+                    style={limeButton}
+                  >
+                    {busy ? (
+                      "…"
+                    ) : (
+                      <>
+                        <Check size={14} strokeWidth={2} aria-hidden />
+                        <span>Validate</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1644,13 +1677,13 @@ const ReceiptSplitInspector: React.FC<{
                   </span>
                   {r.isFlagged && (
                     <span
-                      className="mono text-[9px] px-1.5 py-0.2 rounded font-semibold"
+                      className="text-[11px] px-1.5 py-0.5 rounded font-semibold leading-none"
                       style={{
                         background: "rgba(217, 119, 6, 0.16)",
                         color: "var(--spark-orange)",
                       }}
                     >
-                      FLAG
+                      Flag
                     </span>
                   )}
                 </div>

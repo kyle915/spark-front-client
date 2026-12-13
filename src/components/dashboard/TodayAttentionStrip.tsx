@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Link, useNavigate } from "react-router";
+import { X } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { TodayAttentionQueueQuery } from "@/api/queries/RoiPacingQueries";
 import { DiscardTodayAttentionItemsMutation } from "@/api/mutations/RoiPacingMutations";
@@ -361,7 +362,7 @@ const StripBody: React.FC = () => {
                     rowRefs.current[index] = el;
                   }}
                   tabIndex={index === focusIndex ? 0 : -1}
-                  className="flex items-center gap-2 px-2 py-1 outline-none focus-visible:ring-1 focus-visible:ring-[var(--spark-lime)]"
+                  className="group flex items-center gap-2 px-2 py-1.5 outline-none focus-visible:ring-1 focus-visible:ring-[var(--spark-lime)]"
                   style={{ color: "var(--spark-text)" }}
                   onFocus={() => setFocusIndex(index)}
                 >
@@ -396,18 +397,19 @@ const StripBody: React.FC = () => {
                   </Link>
                   <button
                     type="button"
-                    className="text-xs shrink-0 px-1.5 py-0.5 rounded disabled:opacity-50"
+                    className="shrink-0 inline-flex h-6 w-6 items-center justify-center rounded-md transition-opacity disabled:opacity-40 cursor-pointer opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 hover:bg-[rgba(var(--spark-ink-rgb),0.08)]"
                     style={{
                       color: "var(--spark-text-meta)",
-                      border: "1px solid var(--spark-border)",
+                      border: "none",
                       background: "transparent",
                     }}
                     disabled={discarding}
                     tabIndex={-1}
-                    title="Discard for all admins"
+                    aria-label="Discard notice"
+                    title="Discard"
                     onClick={() => discardItems([row])}
                   >
-                    Discard
+                    <X size={13} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </li>
               );

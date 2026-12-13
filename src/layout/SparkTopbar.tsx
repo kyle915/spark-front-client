@@ -443,7 +443,7 @@ export const SparkTopbar: React.FC = () => {
           {menuOpen ? (
             <div
               role="menu"
-              className="absolute right-0 mt-2 w-60 rounded-xl p-1.5 z-40"
+              className="spark-popover absolute right-0 mt-2 w-60 rounded-xl p-1.5 z-40"
               style={{
                 background: "var(--spark-surface, #0f1310)",
                 border: "1px solid var(--spark-border)",

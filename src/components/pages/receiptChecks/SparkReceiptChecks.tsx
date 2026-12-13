@@ -9,6 +9,7 @@ import type {
 import type { SparkReceiptChecksCsvQuery as CsvQueryType } from "./__generated__/SparkReceiptChecksCsvQuery.graphql";
 import environment from "@/api/relay/environment";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -130,21 +131,22 @@ const inputStyle = (): React.CSSProperties => ({
   fontSize: 14,
 });
 
-type Summary = NonNullable<SparkReceiptChecksQuery$data["receiptSpendSummary"]>;
+const RANGE_PRESETS: readonly (7 | 30 | 90)[] = [7, 30, 90];
 
-const Stat: React.FC<{ label: string; value: string; note?: string }> = ({ label, value, note }) => (
-  <div className="spark-card p-4">
-    <p className="text-[13px]" style={meta}>
-      {label}
-    </p>
-    <p className="text-[22px] font-semibold tabular-nums mt-0.5">{value}</p>
-    {note ? (
-      <p className="text-[12px] mt-0.5" style={meta}>
-        {note}
-      </p>
-    ) : null}
-  </div>
-);
+function buildPresetRange(days: 7 | 30 | 90): { from: string; to: string } {
+  const today = new Date();
+  const start = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() - (days - 1),
+  );
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return { from: iso(start), to: iso(today) };
+}
+
+type Summary = NonNullable<SparkReceiptChecksQuery$data["receiptSpendSummary"]>;
 
 const SpendTable: React.FC<{ summary: Summary }> = ({ summary }) => {
   if (summary.recaps.length === 0) {
@@ -213,22 +215,38 @@ const Results: React.FC<{ filters: Filters }> = ({ filters }) => {
   return (
     <>
       {t ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-          <Stat
-            label="Receipt spend"
-            value={formatMoney(t.total)}
-            note={`${t.receipts} receipt${t.receipts === 1 ? "" : "s"}, each counted once`}
-          />
-          <Stat label="Brand product" value={formatMoney(t.product)} />
-          <Stat
-            label="Other items"
-            value={formatMoney(t.other)}
-            note={Number(t.unitemized) > 0 ? `Plus ${formatMoney(t.unitemized)} not itemized` : "Ice, cups and supplies"}
-          />
-          <Stat
-            label="Fees and tax"
-            value={formatMoney(String(Number(t.fees) + Number(t.tax)))}
-            note={`Fees ${formatMoney(t.fees)} · tax ${formatMoney(t.tax)}`}
+        <div className="spark-card overflow-hidden mb-6">
+          <FusedKpiHeaderBand
+            ariaLabel="Receipt spend summary"
+            className="!border-b-0"
+            items={[
+              {
+                key: "spend",
+                label: "Receipt spend",
+                figure: formatMoney(t.total),
+                note: `${t.receipts} receipt${t.receipts === 1 ? "" : "s"}, each counted once`,
+              },
+              {
+                key: "brand-product",
+                label: "Brand product",
+                figure: formatMoney(t.product),
+              },
+              {
+                key: "other-items",
+                label: "Other items",
+                figure: formatMoney(t.other),
+                note:
+                  Number(t.unitemized) > 0
+                    ? `Plus ${formatMoney(t.unitemized)} not itemized`
+                    : "Ice, cups and supplies",
+              },
+              {
+                key: "fees-tax",
+                label: "Fees and tax",
+                figure: formatMoney(String(Number(t.fees) + Number(t.tax))),
+                note: `Fees ${formatMoney(t.fees)} · tax ${formatMoney(t.tax)}`,
+              },
+            ]}
           />
         </div>
       ) : null}
@@ -339,9 +357,8 @@ export default function SparkReceiptChecks() {
   };
 
   return (
-    <div className="p-5 md:p-8 max-w-5xl mx-auto spark-scale">
+    <div className="space-y-5 w-full spark-scale">
       <SparkPageHeader
-        className="mb-5"
         title="Receipt checks"
         support="What Spark read off recap receipts: spend for billing, and recaps that need a second look."
         action={
@@ -349,7 +366,7 @@ export default function SparkReceiptChecks() {
             type="button"
             onClick={exportCsv}
             disabled={exporting}
-            className="px-4 py-2 rounded-xl text-sm font-semibold"
+            className="px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer disabled:opacity-50"
             style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
           >
             {exporting ? "Exporting…" : "Export CSV"}
@@ -357,9 +374,32 @@ export default function SparkReceiptChecks() {
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3 mb-6 text-[14px]">
+      <div className="flex flex-wrap items-end gap-3 text-[14px]">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-medium" style={meta}>Range</span>
+          <div role="group" aria-label="Quick date range presets" className="pill-group">
+            {RANGE_PRESETS.map((days) => {
+              const p = buildPresetRange(days);
+              const active = dateFrom === p.from && dateTo === p.to;
+              return (
+                <button
+                  key={days}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setDateFrom(p.from);
+                    setDateTo(p.to);
+                  }}
+                  className={`pill-btn tab-num ${active ? "on" : ""}`}
+                >
+                  {days}d
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <label className="flex flex-col gap-1">
-          <span style={meta}>Brand</span>
+          <span className="text-xs font-medium" style={meta}>Brand</span>
           <select
             value={allBrands ? "all" : "current"}
             onChange={(e) => setAllBrands(e.target.value === "all")}
@@ -370,15 +410,15 @@ export default function SparkReceiptChecks() {
           </select>
         </label>
         <label className="flex flex-col gap-1">
-          <span style={meta}>Event from</span>
+          <span className="text-xs font-medium" style={meta}>Event from</span>
           <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={inputStyle()} />
         </label>
         <label className="flex flex-col gap-1">
-          <span style={meta}>Event to</span>
+          <span className="text-xs font-medium" style={meta}>Event to</span>
           <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={inputStyle()} />
         </label>
         <label className="flex flex-col gap-1">
-          <span style={meta}>Flag kind</span>
+          <span className="text-xs font-medium" style={meta}>Flag kind</span>
           <select value={kind} onChange={(e) => setKind(e.target.value)} style={inputStyle()}>
             {FLAG_KIND_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>

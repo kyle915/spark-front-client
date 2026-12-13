@@ -626,7 +626,22 @@ export function chartOptions<T extends "bar" | "line">({
   externalTooltip = true,
 }: OptionOpts = {}): ChartOptions<T> {
   const useExternalHtml = externalTooltip && typeof document !== "undefined";
-  const tick = { color: chartTextMuted(), font: { size: 12 }, padding: 8 };
+  const valueTick = {
+    color: chartTextMuted(),
+    font: {
+      family: "'JetBrains Mono', ui-monospace, monospace",
+      size: 11.5,
+    },
+    padding: 8,
+  };
+  const categoryTick = {
+    color: chartText(),
+    font: {
+      family: "'Geist', system-ui, sans-serif",
+      size: 12,
+    },
+    padding: 8,
+  };
   const valueAxis = {
     beginAtZero,
     stacked,
@@ -636,7 +651,7 @@ export function chartOptions<T extends "bar" | "line">({
     border: { display: false },
     grid: { color: chartGrid(), lineWidth: 1, drawTicks: false },
     ticks: {
-      ...tick,
+      ...valueTick,
       maxTicksLimit: 5,
       callback: (v: string | number) => format(Number(v)),
     },
@@ -647,8 +662,8 @@ export function chartOptions<T extends "bar" | "line">({
     grid: { display: false },
     // A ranked list names every row; a time axis may thin its labels.
     ticks: horizontal
-      ? { ...tick, color: chartText(), autoSkip: false }
-      : { ...tick, color: chartText(), maxRotation: 0, autoSkipPadding: 16 },
+      ? { ...categoryTick, autoSkip: false }
+      : { ...categoryTick, maxRotation: 0, autoSkipPadding: 16 },
   };
   return {
     responsive: true,
@@ -667,7 +682,7 @@ export function chartOptions<T extends "bar" | "line">({
         align: "start",
         labels: {
           color: chartText(),
-          font: { size: 12 },
+          font: { family: "'Geist', system-ui, sans-serif", size: 12 },
           usePointStyle: true,
           pointStyle: "circle",
           boxWidth: 8,

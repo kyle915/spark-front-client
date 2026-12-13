@@ -765,9 +765,8 @@ export const RecapCard: React.FC<{
     style={{
       ...(selected
         ? {
-            outline: "2px solid rgba(239,90,42,0.85)",
-            outlineOffset: 2,
-            boxShadow: "inset 0 0 0 1px rgba(239,90,42,0.35)",
+            borderColor: "var(--spark-text)",
+            boxShadow: "0 0 0 1.5px var(--spark-text)",
           }
         : {}),
       ...(emptyShell
@@ -794,9 +793,9 @@ export const RecapCard: React.FC<{
       onClick={(e) => e.stopPropagation()}
       className="absolute top-2 left-2 z-20 cursor-pointer"
       style={{
-        background: selected ? "rgba(239,90,42,0.9)" : "rgba(0,0,0,0.55)",
+        background: selected ? "var(--spark-surface)" : "rgba(0,0,0,0.55)",
         border: selected
-          ? "1px solid rgba(239,90,42,1)"
+          ? "1px solid var(--spark-text)"
           : "1px solid rgba(255,255,255,0.28)",
         borderRadius: 6,
         padding: "4px 5px",
@@ -810,7 +809,7 @@ export const RecapCard: React.FC<{
         aria-label={`Select ${displayTitle}`}
         className="cursor-pointer"
         style={{
-          accentColor: "var(--spark-orange, #ef5a2a)",
+          accentColor: "var(--spark-lime)",
           width: 14,
           height: 14,
           display: "block",
@@ -1309,16 +1308,16 @@ const RecapCompactRow: React.FC<{
         padding: "8px 12px",
         gap: 8,
         background: focused
-          ? "rgba(239,90,42,0.14)"
+          ? "rgba(var(--spark-ink-rgb),0.08)"
           : selected
-            ? "var(--spark-selected-row, rgba(239,90,42,0.18))"
+            ? "var(--spark-selected-bg, rgba(var(--spark-ink-rgb),0.10))"
             : "transparent",
-        outline: focused
-          ? "1px solid rgba(239,90,42,0.65)"
-          : selected
-            ? "1px solid rgba(239,90,42,0.45)"
+        borderColor: selected || focused ? "var(--spark-text)" : undefined,
+        boxShadow: selected
+          ? "inset 0 0 0 1.5px var(--spark-text)"
+          : focused
+            ? "inset 0 0 0 1px var(--spark-text)"
             : undefined,
-        outlineOffset: -1,
       }}
     >
       <Link
@@ -1337,7 +1336,7 @@ const RecapCompactRow: React.FC<{
           checked={selected}
           onChange={onToggleSelect}
           aria-label={`Select ${line}`}
-          style={{ accentColor: "#ef5a2a", width: 14, height: 14 }}
+          style={{ accentColor: "var(--spark-lime)", width: 14, height: 14 }}
         />
       </label>
       <p
@@ -4198,7 +4197,7 @@ export default function SparkRecapsList() {
             underneath on scroll, and secondary drawers float as popovers
             instead of freezing half the viewport. */}
         <div
-          className="sticky top-0 z-20 relative py-2 flex flex-wrap gap-2 items-center"
+          className="spark-subbar-sticky sticky top-12 md:top-0 z-20 py-2 flex flex-wrap gap-2 items-center"
           style={{
             background: "var(--spark-bg)",
             borderBottom:
@@ -4320,7 +4319,7 @@ export default function SparkRecapsList() {
             triageReady &&
             (triageCounts.clean > 0 || triageCounts.needsEyes > 0) && (
               <div
-                className="inline-flex items-center gap-1.5 shrink-0"
+                className="hidden sm:inline-flex items-center gap-1.5 shrink-0"
                 role="group"
                 aria-label="Fast clean recap triage"
               >
@@ -4403,7 +4402,7 @@ export default function SparkRecapsList() {
               <button
                 type="button"
                 onClick={triage.retry}
-                className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer"
+                className="hidden sm:inline-flex rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer"
                 style={ghostBtn}
               >
                 Scoring unavailable · Retry
@@ -4411,7 +4410,7 @@ export default function SparkRecapsList() {
             )}
 
           {/* Type filter popover (replaces separate stacked type-chip row) */}
-          <div className="relative shrink-0" ref={typeMenuRef}>
+          <div className="hidden sm:block relative shrink-0" ref={typeMenuRef}>
             <button
               type="button"
               onClick={() => {
@@ -4489,7 +4488,7 @@ export default function SparkRecapsList() {
           </div>
 
           {/* Date popover: quick presets + custom date inputs in one place */}
-          <div className="relative shrink-0" ref={windowMenuRef}>
+          <div className="hidden sm:block relative shrink-0" ref={windowMenuRef}>
             <button
               type="button"
               onClick={() => {
@@ -4880,6 +4879,9 @@ export default function SparkRecapsList() {
                 style={
                   mobileMoreOpen ||
                   sortKey !== "date-desc" ||
+                  activationFilter !== "all" ||
+                  datePreset !== "30d" ||
+                  triageFilter !== "all" ||
                   (!isClient && unlistedSkusOnly)
                     ? {
                         ...ghostBtn,
@@ -4891,19 +4893,195 @@ export default function SparkRecapsList() {
                 }
               >
                 <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden="true" />
-                <span>Actions</span>
+                <span>Filters</span>
               </button>
               {mobileMoreOpen && (
                 <div
                   role="menu"
                   aria-label="Mobile recap toolbar actions"
-                  className="absolute right-0 top-full mt-2 z-40 w-56 max-w-[calc(100vw-2rem)] p-1.5 rounded-xl flex flex-col gap-0.5"
+                  className="absolute right-0 top-full mt-2 z-40 w-60 max-w-[calc(100vw-2rem)] max-h-[75dvh] overflow-y-auto p-1.5 rounded-xl flex flex-col gap-0.5"
                   style={{
                     background: "var(--spark-surface, var(--spark-bg))",
                     border: "1px solid var(--spark-border)",
                     boxShadow: "var(--spark-elev-2, 0 14px 40px rgba(0,0,0,0.28))",
                   }}
                 >
+                  <span
+                    className="mono text-[10px] uppercase px-2.5 pt-1 pb-0.5"
+                    style={{
+                      letterSpacing: "0.12em",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    Date window
+                  </span>
+                  <div className="grid grid-cols-2 gap-1 px-1 pb-1">
+                    {(
+                      [
+                        ["30d", "30 days"],
+                        ["60d", "60 days"],
+                        ["90d", "90 days"],
+                        ["all", "All time"],
+                      ] as const
+                    ).map(([p, label]) => (
+                      <button
+                        key={p}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={datePreset === p}
+                        onClick={() => {
+                          applyDatePreset(p);
+                          setMobileMoreOpen(false);
+                        }}
+                        className="px-2 py-1.5 rounded-lg text-xs font-semibold text-left cursor-pointer"
+                        style={{
+                          background:
+                            datePreset === p
+                              ? "rgba(var(--spark-ok-rgb),0.16)"
+                              : "transparent",
+                          color:
+                            datePreset === p
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-text)",
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div
+                    role="separator"
+                    className="my-1"
+                    style={{
+                      borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  />
+                  <span
+                    className="mono text-[10px] uppercase px-2.5 pt-0.5 pb-0.5"
+                    style={{
+                      letterSpacing: "0.12em",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    Type
+                  </span>
+                  {typeChips.map((chip) => {
+                    const active = activationFilter === chip.key;
+                    return (
+                      <button
+                        key={chip.key}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        onClick={() => {
+                          setActivationFilter(chip.key);
+                          setMobileMoreOpen(false);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left flex items-center justify-between gap-2 cursor-pointer"
+                        style={{
+                          background: active
+                            ? "rgba(var(--spark-ok-rgb),0.16)"
+                            : "transparent",
+                          color: active ? "var(--spark-ok-ink)" : "var(--spark-text)",
+                        }}
+                      >
+                        <span>{chip.label}</span>
+                        {typeof chip.count === "number" ? (
+                          <span className="mono text-[10px] opacity-70 tab-num">
+                            {chip.count}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                  {!isClient &&
+                    pipelineKey === "needs_review" &&
+                    triageEnabled &&
+                    triageReady &&
+                    (triageCounts.clean > 0 || triageCounts.needsEyes > 0) && (
+                      <>
+                        <div
+                          role="separator"
+                          className="my-1"
+                          style={{
+                            borderTop:
+                              "1px solid var(--spark-hairline, var(--spark-border))",
+                          }}
+                        />
+                        <span
+                          className="mono text-[10px] uppercase px-2.5 pt-0.5 pb-0.5"
+                          style={{
+                            letterSpacing: "0.12em",
+                            color: "var(--spark-text-meta)",
+                          }}
+                        >
+                          Triage
+                        </span>
+                        <button
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={triageFilter === "clean"}
+                          onClick={() => {
+                            setTriageFilter((prev) =>
+                              prev === "clean" ? "all" : "clean",
+                            );
+                            setMobileMoreOpen(false);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left flex items-center justify-between gap-2 cursor-pointer tab-num"
+                          style={{
+                            background:
+                              triageFilter === "clean"
+                                ? "var(--spark-ok-bg)"
+                                : "transparent",
+                            color:
+                              triageFilter === "clean"
+                                ? "var(--spark-ok-ink)"
+                                : "var(--spark-text)",
+                          }}
+                        >
+                          <span>Clean to approve</span>
+                          <span className="mono text-[10px] opacity-80">
+                            {triageCounts.clean}
+                          </span>
+                        </button>
+                        {triageCounts.needsEyes > 0 ? (
+                          <button
+                            type="button"
+                            role="menuitemcheckbox"
+                            aria-checked={triageFilter === "needs_eyes"}
+                            onClick={() => {
+                              setTriageFilter((prev) =>
+                                prev === "needs_eyes" ? "all" : "needs_eyes",
+                              );
+                              setMobileMoreOpen(false);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left flex items-center justify-between gap-2 cursor-pointer tab-num"
+                            style={{
+                              background:
+                                triageFilter === "needs_eyes"
+                                  ? "rgba(239, 90, 42, 0.12)"
+                                  : "transparent",
+                              color:
+                                triageFilter === "needs_eyes"
+                                  ? "var(--spark-orange)"
+                                  : "var(--spark-text)",
+                            }}
+                          >
+                            <span>Needs Eyes</span>
+                            <span className="mono text-[10px] opacity-80">
+                              {triageCounts.needsEyes}
+                            </span>
+                          </button>
+                        ) : null}
+                      </>
+                    )}
+                  <div
+                    role="separator"
+                    className="my-1"
+                    style={{
+                      borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  />
                   <span
                     className="mono text-[10px] uppercase px-2.5 pt-1 pb-0.5"
                     style={{

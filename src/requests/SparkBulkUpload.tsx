@@ -1,4 +1,5 @@
 import { Suspense, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, Download } from "lucide-react";
 import { useNavigate } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import environment, {
@@ -586,33 +587,33 @@ const Inner: React.FC = () => {
         support="Schedule dozens of activations from a CSV or Excel sheet. Every row is validated before anything writes."
         action={
           <SparkGhostButton onClick={() => navigate("/requests/list")}>
-            ← Back to tracker
+            <span className="inline-flex items-center gap-1.5">
+              <ArrowLeft size={14} strokeWidth={1.9} aria-hidden="true" />
+              <span>Back to tracker</span>
+            </span>
           </SparkGhostButton>
         }
       />
 
       {/* Step 1: template */}
       <div className="spark-card p-5">
-        <div className="flex items-start gap-4 flex-wrap">
+        <div className="flex items-start gap-3.5 flex-wrap">
           <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 display text-xl font-bold"
+            className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 text-xs font-semibold tab-num mt-0.5"
             style={{
-              background: "rgba(var(--spark-accent-rgb),0.12)",
-              border: "1px solid rgba(var(--spark-accent-rgb),0.3)",
-              color: "var(--spark-lime)",
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border-strong, var(--spark-border))",
+              color: "var(--spark-text)",
             }}
           >
             1
           </div>
           <div className="flex-1 min-w-0">
             <p
-              className="mono text-[10px] mb-1"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-lime)",
-              }}
+              className="text-xs font-medium mb-1"
+              style={{ color: "var(--spark-text-secondary)" }}
             >
-              GET THE TEMPLATE
+              Get the template
             </p>
             <p className="font-bold">Download the per-tenant XLSX</p>
             <p
@@ -625,16 +626,18 @@ const Inner: React.FC = () => {
             </p>
           </div>
           <button
+            type="button"
             onClick={downloadTemplate}
             disabled={busy !== "idle"}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold cursor-pointer"
             style={{
               background: "var(--spark-lime)",
               color: "var(--spark-on-accent)",
               opacity: busy !== "idle" ? 0.5 : 1,
             }}
           >
-            {busy === "template" ? "Generating…" : "↓ Download template"}
+            <Download size={14} strokeWidth={2} aria-hidden="true" />
+            <span>{busy === "template" ? "Generating…" : "Download template"}</span>
           </button>
         </div>
       </div>
@@ -642,41 +645,32 @@ const Inner: React.FC = () => {
       {/* Quick column reference — so kyle's clients know what they're
           looking at before they crack open the XLSX. Required columns
           flagged with a lime *. */}
-      <details
-        className="spark-card p-5"
-        style={{ borderRadius: 20 }}
-      >
+      <details className="spark-card p-5">
         <summary
           className="cursor-pointer flex items-center gap-3"
           style={{ listStyle: "none" }}
         >
           <span
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-gold)",
-            }}
+            className="text-xs font-medium"
+            style={{ color: "var(--spark-text-secondary)" }}
           >
-            COLUMN REFERENCE
+            Column reference
           </span>
           <span
             className="text-sm font-semibold"
-            style={{ color: "var(--spark-text-secondary)" }}
+            style={{ color: "var(--spark-text)" }}
           >
             What goes in each column
           </span>
           <span
-            className="ml-auto mono text-[10px]"
-            style={{
-              letterSpacing: "0.14em",
-              color: "var(--spark-text-meta)",
-            }}
+            className="ml-auto text-xs font-medium"
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            TAP TO EXPAND
+            Expand
           </span>
         </summary>
         <div
-          className="mt-4 overflow-x-auto rounded-xl"
+          className="mt-4 overflow-x-auto rounded-lg"
           style={{ border: "1px solid var(--spark-border)" }}
         >
           <table className="w-full text-xs" style={{ minWidth: 640 }}>
@@ -687,17 +681,13 @@ const Inner: React.FC = () => {
               }}
             >
               <tr
-                className="text-left mono"
-                style={{
-                  fontSize: 10,
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-text-meta)",
-                }}
+                className="text-left text-xs font-medium"
+                style={{ color: "var(--spark-text-secondary)" }}
               >
-                <th className="px-3 py-2">COLUMN</th>
-                <th className="px-3 py-2">REQ?</th>
-                <th className="px-3 py-2">DESCRIPTION</th>
-                <th className="px-3 py-2">EXAMPLE</th>
+                <th className="px-3 py-2 font-medium">Column</th>
+                <th className="px-3 py-2 font-medium">Required</th>
+                <th className="px-3 py-2 font-medium">Description</th>
+                <th className="px-3 py-2 font-medium">Example</th>
               </tr>
             </thead>
             <tbody>
@@ -735,27 +725,25 @@ const Inner: React.FC = () => {
                   <td
                     className="px-3 py-2 mono"
                     style={{
-                      letterSpacing: "0.04em",
                       color: required
-                        ? "var(--spark-lime)"
-                        : "rgba(var(--spark-ink-rgb),0.75)",
+                        ? "var(--spark-text)"
+                        : "var(--spark-text-secondary)",
                     }}
                   >
                     {col}
                     {required && (
-                      <span style={{ color: "var(--spark-lime)" }}> *</span>
+                      <span style={{ color: "var(--spark-orange)" }}> *</span>
                     )}
                   </td>
                   <td
-                    className="px-3 py-2 mono text-[10px]"
+                    className="px-3 py-2 text-xs font-medium"
                     style={{
-                      letterSpacing: "0.14em",
                       color: required
-                        ? "var(--spark-lime)"
-                        : "rgba(var(--spark-ink-rgb),0.4)",
+                        ? "var(--spark-text)"
+                        : "var(--spark-text-meta)",
                     }}
                   >
-                    {required ? "REQ" : "OPT"}
+                    {required ? "Required" : "Optional"}
                   </td>
                   <td
                     className="px-3 py-2"
@@ -765,10 +753,7 @@ const Inner: React.FC = () => {
                   </td>
                   <td
                     className="px-3 py-2 mono text-[11px]"
-                    style={{
-                      letterSpacing: "0.04em",
-                      color: "var(--spark-text-meta)",
-                    }}
+                    style={{ color: "var(--spark-text-meta)" }}
                   >
                     {example}
                   </td>
@@ -791,26 +776,23 @@ const Inner: React.FC = () => {
 
       {/* Step 2: drop file */}
       <div className="spark-card p-5">
-        <div className="flex items-start gap-4 flex-wrap mb-4">
+        <div className="flex items-start gap-3.5 flex-wrap mb-4">
           <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 display text-xl font-bold"
+            className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 text-xs font-semibold tab-num mt-0.5"
             style={{
-              background: "rgba(95,184,239,0.12)",
-              border: "1px solid rgba(95,184,239,0.3)",
-              color: "var(--spark-sky)",
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border-strong, var(--spark-border))",
+              color: "var(--spark-text)",
             }}
           >
             2
           </div>
           <div className="flex-1 min-w-0">
             <p
-              className="mono text-[10px] mb-1"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-sky)",
-              }}
+              className="text-xs font-medium mb-1"
+              style={{ color: "var(--spark-text-secondary)" }}
             >
-              UPLOAD + VALIDATE
+              Upload and validate
             </p>
             <p className="font-bold">Drop your filled file</p>
             <p
@@ -835,15 +817,15 @@ const Inner: React.FC = () => {
             setDropping(false);
             onPick(e.dataTransfer.files?.[0]);
           }}
-          className="rounded-2xl p-8 cursor-pointer text-center transition"
+          className="rounded-xl p-8 cursor-pointer text-center transition"
           style={{
             background: dropping
-              ? "rgba(95,184,239,0.10)"
+              ? "rgba(var(--spark-accent-rgb), 0.06)"
               : "rgba(var(--spark-ink-rgb),0.025)",
-            border: `2px dashed ${
+            border: `1.5px dashed ${
               dropping
-                ? "var(--spark-sky)"
-                : "rgba(var(--spark-ink-rgb),0.15)"
+                ? "var(--spark-lime)"
+                : "var(--spark-border-strong, var(--spark-border))"
             }`,
           }}
         >
@@ -856,25 +838,19 @@ const Inner: React.FC = () => {
           />
           {busy === "dry" ? (
             <p
-              className="mono text-[11px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-sky)",
-              }}
+              className="text-xs font-medium"
+              style={{ color: "var(--spark-text-secondary)" }}
             >
-              UPLOADING + VALIDATING…
+              Uploading and validating…
             </p>
           ) : file ? (
             <>
               <p className="font-bold text-sm">{file.name}</p>
               <p
-                className="mono text-[10px] mt-1"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-text-meta)",
-                }}
+                className="text-xs font-medium mt-1 tab-num"
+                style={{ color: "var(--spark-text-secondary)" }}
               >
-                {(file.size / 1024).toFixed(1)} KB · CLICK TO REPLACE
+                {(file.size / 1024).toFixed(1)} KB · Click to replace
               </p>
             </>
           ) : (
@@ -886,20 +862,17 @@ const Inner: React.FC = () => {
                 Drop XLSX or CSV here
               </p>
               <p
-                className="mono text-[10px] mt-2"
-                style={{
-                  letterSpacing: "0.18em",
-                  color: "var(--spark-text-meta)",
-                }}
+                className="text-xs font-medium mt-1.5"
+                style={{ color: "var(--spark-text-secondary)" }}
               >
-                OR CLICK TO PICK · .xlsx, .xls, .csv
+                Or click to choose a file (.xlsx, .xls, .csv)
               </p>
             </>
           )}
         </div>
       </div>
 
-      {/* Interactive Column Mapper for custom broker/distributor spreadsheets */}
+      {/* SMART COLUMN MAPPER — single-surface 2-column mapping table */}
       {mapperState ? (() => {
         const activeData = mapperState.sheetsData[mapperState.activeSheet];
         const sourceHeaders = activeData?.headers ?? [];
@@ -911,18 +884,19 @@ const Inner: React.FC = () => {
         const missingReq = REQUIRED_MAPPER_KEYS.filter(
           (k) => !mapperState.mapping[k],
         );
+        const matchedCount = CANONICAL_BULK_COLUMNS.filter(
+          (spec) => Boolean(mapperState.mapping[spec.key]),
+        ).length;
         return (
           <div className="spark-card p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p
-                  className="mono text-[10px] mb-1"
-                  style={{
-                    letterSpacing: "0.18em",
-                    color: "var(--spark-lime)",
-                  }}
+                  className="text-xs font-medium mb-1"
+                  style={{ color: "var(--spark-text-secondary)" }}
                 >
-                  SMART COLUMN MAPPER
+                  Smart column mapper · {matchedCount} of{" "}
+                  {CANONICAL_BULK_COLUMNS.length} matched
                 </p>
                 <p className="font-bold text-base">
                   Map columns from {mapperState.fileName}
@@ -953,12 +927,7 @@ const Inner: React.FC = () => {
                           : null,
                       );
                     }}
-                    className="px-2.5 py-1.5 rounded-lg text-xs"
-                    style={{
-                      background: "var(--spark-surface-2)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
-                    }}
+                    className="spark-input px-2.5 py-1.5 rounded-lg text-xs"
                   >
                     {mapperState.sheetNames.map((sn) => (
                       <option key={sn} value={sn}>
@@ -982,12 +951,7 @@ const Inner: React.FC = () => {
                         : null,
                     )
                   }
-                  className="px-2.5 py-1.5 rounded-lg text-xs"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                  }}
+                  className="spark-input px-2.5 py-1.5 rounded-lg text-xs"
                 >
                   <option value="needs_scheduling">
                     Default: Needs scheduling by Ignite
@@ -999,67 +963,123 @@ const Inner: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-              {CANONICAL_BULK_COLUMNS.map((spec) => (
-                <label key={spec.key} className="block space-y-1">
-                  <span
-                    className="font-medium flex items-center gap-1"
+            <div
+              className="overflow-x-auto rounded-lg"
+              style={{ border: "1px solid var(--spark-border)" }}
+            >
+              <table className="spark-table w-full text-xs text-left border-collapse">
+                <thead
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    borderBottom: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <tr
+                    className="text-xs font-medium"
                     style={{ color: "var(--spark-text-secondary)" }}
                   >
-                    <span>{spec.label}</span>
-                    {spec.required ? (
-                      <span style={{ color: "var(--spark-orange)" }}>*</span>
-                    ) : null}
-                  </span>
-                  <select
-                    value={mapperState.mapping[spec.key] ?? ""}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setMapperState((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              mapping: { ...prev.mapping, [spec.key]: val },
-                            }
-                          : null,
-                      );
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-lg text-xs"
-                    style={{
-                      background: "var(--spark-bg)",
-                      border: `1px solid ${
-                        spec.required && !mapperState.mapping[spec.key]
-                          ? "var(--spark-orange)"
-                          : "var(--spark-border)"
-                      }`,
-                      color: "var(--spark-text)",
-                    }}
-                  >
-                    <option value="">— Skip / Leave blank —</option>
-                    {sourceHeaders.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
+                    <th className="px-3.5 py-2.5 font-medium w-[44%]">
+                      Spark Field
+                    </th>
+                    <th className="px-3.5 py-2.5 font-medium">CSV Column</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--spark-border)]">
+                  {CANONICAL_BULK_COLUMNS.map((spec) => {
+                    const mappedValue = mapperState.mapping[spec.key] ?? "";
+                    const isMatched = Boolean(mappedValue);
+                    const isMissingRequired = spec.required && !isMatched;
+                    return (
+                      <tr key={spec.key}>
+                        <td className="px-3.5 py-2 align-middle">
+                          <label
+                            htmlFor={`bulk-map-${spec.key}`}
+                            className="inline-flex items-center gap-1.5 font-medium"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            <span>{spec.label}</span>
+                            {spec.required ? (
+                              <span
+                                style={{ color: "var(--spark-orange)" }}
+                                title="Required"
+                              >
+                                *
+                              </span>
+                            ) : null}
+                          </label>
+                        </td>
+                        <td className="px-3.5 py-2 align-middle">
+                          <div className="flex items-center gap-2">
+                            <select
+                              id={`bulk-map-${spec.key}`}
+                              value={mappedValue}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setMapperState((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        mapping: {
+                                          ...prev.mapping,
+                                          [spec.key]: val,
+                                        },
+                                      }
+                                    : null,
+                                );
+                              }}
+                              className="spark-input flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs"
+                              style={
+                                isMissingRequired
+                                  ? { borderColor: "var(--spark-orange)" }
+                                  : undefined
+                              }
+                            >
+                              <option value="">— Skip / Leave blank —</option>
+                              {sourceHeaders.map((h) => (
+                                <option key={h} value={h}>
+                                  {h}
+                                </option>
+                              ))}
+                            </select>
+                            <span
+                              className="w-5 h-5 flex items-center justify-center shrink-0"
+                              title={
+                                isMatched
+                                  ? "Matched to source column"
+                                  : undefined
+                              }
+                            >
+                              {isMatched ? (
+                                <Check
+                                  size={14}
+                                  strokeWidth={2.3}
+                                  aria-label="Matched"
+                                  style={{
+                                    color: "var(--spark-ok-ink, #2b4c08)",
+                                  }}
+                                />
+                              ) : null}
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
 
             {previewRows.length > 0 ? (
               <div className="space-y-1.5">
                 <p
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-text-meta)",
-                  }}
+                  className="text-xs font-medium tab-num"
+                  style={{ color: "var(--spark-text-secondary)" }}
                 >
-                  LIVE PREVIEW (FIRST {previewRows.length} OF{" "}
-                  {(activeData?.rows ?? []).length} ROWS)
+                  Live preview (first {previewRows.length} of{" "}
+                  {(activeData?.rows ?? []).length} rows)
                 </p>
                 <div
-                  className="overflow-x-auto rounded-xl"
+                  className="overflow-x-auto rounded-lg"
                   style={{ border: "1px solid var(--spark-border)" }}
                 >
                   <table className="w-full text-xs text-left">
@@ -1069,12 +1089,14 @@ const Inner: React.FC = () => {
                         borderBottom: "1px solid var(--spark-border)",
                       }}
                     >
-                      <tr style={{ color: "var(--spark-text-meta)" }}>
-                        <th className="px-2.5 py-1.5">Date</th>
-                        <th className="px-2.5 py-1.5">Time</th>
-                        <th className="px-2.5 py-1.5">Store #</th>
-                        <th className="px-2.5 py-1.5">Address</th>
-                        <th className="px-2.5 py-1.5">Retailer / Name</th>
+                      <tr style={{ color: "var(--spark-text-secondary)" }}>
+                        <th className="px-2.5 py-1.5 font-medium">Date</th>
+                        <th className="px-2.5 py-1.5 font-medium">Time</th>
+                        <th className="px-2.5 py-1.5 font-medium">Store #</th>
+                        <th className="px-2.5 py-1.5 font-medium">Address</th>
+                        <th className="px-2.5 py-1.5 font-medium">
+                          Retailer / Name
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1119,7 +1141,7 @@ const Inner: React.FC = () => {
                   color:
                     missingReq.length > 0
                       ? "var(--spark-orange)"
-                      : "var(--spark-text-meta)",
+                      : "var(--spark-text-secondary)",
                 }}
               >
                 {missingReq.length > 0
@@ -1130,7 +1152,7 @@ const Inner: React.FC = () => {
                 <button
                   type="button"
                   onClick={resetFlow}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
                   style={{
                     background: "transparent",
                     border: "1px solid var(--spark-border)",
@@ -1143,13 +1165,14 @@ const Inner: React.FC = () => {
                   type="button"
                   disabled={missingReq.length > 0 || busy !== "idle"}
                   onClick={() => void applyColumnMappingAndValidate()}
-                  className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-45"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-45"
                   style={{
                     background: "var(--spark-lime)",
                     color: "var(--spark-on-accent)",
                   }}
                 >
-                  Validate Mapped Sheet →
+                  <span>Validate mapped sheet</span>
+                  <ArrowRight size={13} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -1160,46 +1183,37 @@ const Inner: React.FC = () => {
       {/* Validation result */}
       {dryResult && (
         <div className="spark-card p-5">
-          <div className="flex items-start gap-4 flex-wrap mb-4">
+          <div className="flex items-start gap-3.5 flex-wrap mb-4">
             <div
-              className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 display text-xl font-bold"
+              className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 text-xs font-semibold tab-num mt-0.5"
               style={{
-                background: allClean
-                  ? "rgba(var(--spark-accent-rgb),0.12)"
-                  : "rgba(239,90,42,0.12)",
-                border: `1px solid ${
-                  allClean
-                    ? "rgba(var(--spark-accent-rgb),0.3)"
-                    : "rgba(239,90,42,0.3)"
-                }`,
-                color: allClean
-                  ? "var(--spark-lime)"
-                  : "var(--spark-orange)",
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border-strong, var(--spark-border))",
+                color: "var(--spark-text)",
               }}
             >
               3
             </div>
             <div className="flex-1 min-w-0">
               <p
-                className="mono text-[10px] mb-1"
+                className="text-xs font-medium mb-1"
                 style={{
-                  letterSpacing: "0.18em",
                   color: allClean
-                    ? "var(--spark-lime)"
+                    ? "var(--spark-ok-ink, var(--spark-text-secondary))"
                     : "var(--spark-orange)",
                 }}
               >
                 {committed
-                  ? "IMPORT COMPLETE"
+                  ? "Import complete"
                   : allClean
-                    ? "READY TO IMPORT"
+                    ? "Ready to import"
                     : preflightError
-                      ? "COULDN'T VALIDATE"
-                      : "FIX THESE ROWS"}
+                      ? "Couldn't validate"
+                      : "Fix these rows"}
               </p>
-              <p className="font-bold">
+              <p className="font-bold tab-num">
                 {totalRows} row{totalRows === 1 ? "" : "s"} parsed ·{" "}
-                <span style={{ color: "var(--spark-lime)" }}>
+                <span style={{ color: "var(--spark-ok-ink, var(--spark-lime))" }}>
                   {successCount} clean
                 </span>{" "}
                 ·{" "}
@@ -1233,9 +1247,10 @@ const Inner: React.FC = () => {
             {!committed && (
               <div className="flex flex-col gap-2">
                 <button
+                  type="button"
                   onClick={commitImport}
                   disabled={busy !== "idle" || successCount === 0}
-                  className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold cursor-pointer"
                   style={{
                     background: "var(--spark-lime)",
                     color: "var(--spark-on-accent)",
@@ -1243,35 +1258,40 @@ const Inner: React.FC = () => {
                       busy !== "idle" || successCount === 0 ? 0.5 : 1,
                   }}
                 >
-                  {busy === "commit"
-                    ? "Importing…"
-                    : allClean
-                      ? `✓ Import all (${successCount})`
-                      : `Import ${successCount} clean rows`}
+                  {busy !== "commit" && allClean ? (
+                    <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                  ) : null}
+                  <span>
+                    {busy === "commit"
+                      ? "Importing…"
+                      : allClean
+                        ? `Import all (${successCount})`
+                        : `Import ${successCount} clean rows`}
+                  </span>
                 </button>
                 <button
+                  type="button"
                   onClick={resetFlow}
                   disabled={busy !== "idle"}
-                  className="mono text-[10px] px-3 py-1.5"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-text-meta)",
-                  }}
+                  className="text-xs font-medium px-3 py-1.5 cursor-pointer"
+                  style={{ color: "var(--spark-text-secondary)" }}
                 >
-                  START OVER
+                  Start over
                 </button>
               </div>
             )}
             {committed && (
               <button
+                type="button"
                 onClick={() => navigate("/requests/list")}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold cursor-pointer"
                 style={{
-                  background: "var(--spark-sky)",
+                  background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
                 }}
               >
-                View tracker →
+                <span>View tracker</span>
+                <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -1279,7 +1299,7 @@ const Inner: React.FC = () => {
           {/* Errored rows */}
           {failedRows.length > 0 && (
             <div
-              className="rounded-xl overflow-hidden"
+              className="rounded-lg overflow-hidden"
               style={{ border: "1px solid var(--spark-border)" }}
             >
               <div
@@ -1290,24 +1310,20 @@ const Inner: React.FC = () => {
                 }}
               >
                 <span
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.18em",
-                    color: "var(--spark-orange)",
-                  }}
+                  className="text-xs font-medium tab-num"
+                  style={{ color: "var(--spark-orange)" }}
                 >
-                  ROWS TO FIX · {failedRows.length}
+                  Rows to fix · {failedRows.length}
                 </span>
                 <button
+                  type="button"
                   onClick={exportFailedRows}
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-orange)",
-                  }}
+                  className="inline-flex items-center gap-1 text-xs font-medium cursor-pointer"
+                  style={{ color: "var(--spark-orange)" }}
                   title="Download a CSV of the failed rows + error messages so you can fix them in your sheet."
                 >
-                  ↓ DOWNLOAD CSV
+                  <Download size={12} strokeWidth={2} aria-hidden="true" />
+                  <span>Download CSV</span>
                 </button>
               </div>
               <ul>
@@ -1320,15 +1336,14 @@ const Inner: React.FC = () => {
                     }}
                   >
                     <span
-                      className="mono text-[10px] shrink-0 px-2 py-0.5 rounded-md mt-0.5"
+                      className="text-xs font-medium tab-num shrink-0 px-2 py-0.5 rounded-md mt-0.5"
                       style={{
-                        letterSpacing: "0.12em",
                         background: "rgba(239,90,42,0.12)",
                         border: "1px solid rgba(239,90,42,0.3)",
                         color: "var(--spark-orange)",
                       }}
                     >
-                      ROW {r.rowNumber}
+                      Row {r.rowNumber}
                     </span>
                     <span style={{ color: "var(--spark-text-secondary)" }}>
                       {r.message ?? "Unspecified error"}
@@ -1350,35 +1365,31 @@ const Inner: React.FC = () => {
           {/* Imported rows (after commit) */}
           {committed && successRows.length > 0 && (
             <div
-              className="rounded-xl overflow-hidden mt-3"
+              className="rounded-lg overflow-hidden mt-3"
               style={{ border: "1px solid var(--spark-border)" }}
             >
               <div
                 className="px-4 py-2 flex items-center justify-between"
                 style={{
-                  background: "rgba(var(--spark-accent-rgb),0.06)",
+                  background: "var(--spark-ok-bg, rgba(var(--spark-accent-rgb),0.06))",
                   borderBottom: "1px solid var(--spark-border)",
                 }}
               >
                 <span
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.18em",
-                    color: "var(--spark-lime)",
-                  }}
+                  className="text-xs font-medium tab-num"
+                  style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
                 >
-                  IMPORTED · {successRows.length}
+                  Imported · {successRows.length}
                 </span>
                 <button
+                  type="button"
                   onClick={exportImportedRows}
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-lime)",
-                  }}
+                  className="inline-flex items-center gap-1 text-xs font-medium cursor-pointer"
+                  style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
                   title="Download a CSV of the imported rows + new REQ-IDs so you can paste back into your tracking sheet"
                 >
-                  ↓ DOWNLOAD CSV
+                  <Download size={12} strokeWidth={2} aria-hidden="true" />
+                  <span>Download CSV</span>
                 </button>
               </div>
               <ul>
@@ -1391,33 +1402,31 @@ const Inner: React.FC = () => {
                     }}
                   >
                     <span
-                      className="mono text-[10px] shrink-0 px-2 py-0.5 rounded-md"
+                      className="text-xs font-medium tab-num shrink-0 px-2 py-0.5 rounded-md"
                       style={{
-                        letterSpacing: "0.12em",
-                        background: "rgba(var(--spark-accent-rgb),0.12)",
-                        border: "1px solid rgba(var(--spark-accent-rgb),0.3)",
-                        color: "var(--spark-lime)",
+                        background: "var(--spark-ok-bg, rgba(var(--spark-accent-rgb),0.12))",
+                        border: "1px solid var(--spark-ok-border, rgba(var(--spark-accent-rgb),0.3))",
+                        color: "var(--spark-ok-ink, var(--spark-text))",
                       }}
                     >
-                      ROW {r.rowNumber}
+                      Row {r.rowNumber}
                     </span>
-                    <span style={{ color: "var(--spark-text-secondary)" }}>
+                    <span className="tab-num" style={{ color: "var(--spark-text-secondary)" }}>
                       {r.requestId
                         ? `REQ-${r.requestId.slice(-4).toUpperCase()}`
                         : "Imported"}
                     </span>
                     {r.requestUuid && (
                       <button
+                        type="button"
                         onClick={() =>
                           navigate(`/request/view/${r.requestUuid}`)
                         }
-                        className="mono text-[10px] ml-auto"
-                        style={{
-                          letterSpacing: "0.14em",
-                          color: "rgba(95,184,239,0.85)",
-                        }}
+                        className="inline-flex items-center gap-1 text-xs font-medium ml-auto cursor-pointer"
+                        style={{ color: "var(--spark-text-secondary)" }}
                       >
-                        VIEW →
+                        <span>View</span>
+                        <ArrowRight size={12} strokeWidth={2} aria-hidden="true" />
                       </button>
                     )}
                   </li>
@@ -1445,10 +1454,36 @@ export default function SparkBulkUpload() {
       <Suspense
         fallback={
           <div
-            className="spark-card p-8 text-center text-sm max-w-4xl"
-            style={{ color: "var(--spark-text-meta)" }}
+            aria-busy="true"
+            aria-label="Loading bulk upload"
+            className="space-y-6 max-w-4xl"
           >
-            Loading bulk upload…
+            <div className="space-y-2">
+              <div className="skeleton-block h-3 w-20 rounded" />
+              <div className="skeleton-block h-7 w-44 rounded-md" />
+              <div className="skeleton-block h-4 w-96 max-w-full rounded" />
+            </div>
+            <div className="spark-card p-5 space-y-3">
+              <div className="flex items-start gap-3.5">
+                <div className="skeleton-block h-6 w-6 rounded-md shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="skeleton-block h-3 w-28 rounded" />
+                  <div className="skeleton-block h-5 w-60 rounded" />
+                  <div className="skeleton-block h-4 w-80 max-w-full rounded" />
+                </div>
+                <div className="skeleton-block h-10 w-40 rounded-lg shrink-0" />
+              </div>
+            </div>
+            <div className="spark-card p-5 space-y-4">
+              <div className="flex items-start gap-3.5">
+                <div className="skeleton-block h-6 w-6 rounded-md shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="skeleton-block h-3 w-32 rounded" />
+                  <div className="skeleton-block h-5 w-48 rounded" />
+                </div>
+              </div>
+              <div className="skeleton-block h-28 w-full rounded-xl" />
+            </div>
           </div>
         }
       >

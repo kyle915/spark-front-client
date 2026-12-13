@@ -64,6 +64,7 @@ import {
   photoFileName,
   rangeDates,
   selectManyOrderedPhotos,
+  storeLabel,
   summarizeDeckSelection,
   toggleOrderedPhoto,
   type DateRangeKey,
@@ -170,11 +171,36 @@ const fieldStyle: React.CSSProperties = {
   border: "1px solid var(--spark-border)",
   background: "var(--spark-surface)",
   color: "var(--spark-text)",
-  borderRadius: 10,
-  padding: "8px 10px",
-  fontSize: 14,
-  minHeight: 38,
+  borderRadius: 8,
+  padding: "5px 9px",
+  fontSize: 13,
+  minHeight: 34,
 };
+
+function formatPhotoStoreState(
+  p: Pick<GalleryPhoto, "store" | "state">,
+): string {
+  const store = storeLabel(p.store);
+  const state = p.state.trim();
+  if (store && state) {
+    const escaped = state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:,|\\s)${escaped}$`, "i").test(store)
+      ? store
+      : `${store}, ${state}`;
+  }
+  return store || state;
+}
+
+function formatPhotoShortDate(iso: string): string {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
 type Filters = {
   range: DateRangeKey;
@@ -305,10 +331,15 @@ const Grid: React.FC<{
           const on = selected.has(p.id);
           const isPinned = pinnedIds.has(p.id);
           const isPinning = pinningPhotoIds.has(p.id);
+          const storeState = formatPhotoStoreState(p);
+          const dateLabel = formatPhotoShortDate(p.eventDate);
+          const fullTitle = [photoCaption(p), p.category, p.caption]
+            .filter(Boolean)
+            .join(" · ");
           return (
-            <li key={p.id} className={idx >= 10 ? "spark-cv-card" : undefined}>
+            <li key={p.id} className={idx >= 10 ? "group spark-cv-card" : "group"}>
               <div
-                className="group relative overflow-hidden"
+                className="relative overflow-hidden"
                 style={{
                   borderRadius: 12,
                   border: on
@@ -335,7 +366,7 @@ const Grid: React.FC<{
                   />
                   <span
                     aria-hidden
-                    className="absolute bottom-2 right-2 w-7 h-7 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
+                    className="absolute bottom-2 right-2 w-7 h-7 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                     style={{
                       background: "rgba(20, 22, 15, 0.72)",
                       color: "#ffffff",
@@ -400,7 +431,11 @@ const Grid: React.FC<{
                 </div>
                 <LikeBurst
                   active={on}
-                  className="absolute top-2 left-2 z-10 rounded-lg"
+                  className={`absolute top-2 left-2 z-10 rounded-lg transition-opacity ${
+                    on || selected.size > 0
+                      ? "opacity-100"
+                      : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100"
+                  }`}
                 >
                   <label
                     onClick={(e) => e.stopPropagation()}
@@ -431,36 +466,43 @@ const Grid: React.FC<{
                   </label>
                 </LikeBurst>
               </div>
-              <p className="text-xs mt-1.5 font-semibold truncate" title={p.category}>
-                {p.category || "Field photo"}
-                {p.isPick && view.view === "all" ? (
-                  <span className="font-normal" style={{ color: "var(--spark-text-meta)" }}>
-                    {" · Best photo"}
+              <div className="mt-1.5 flex items-baseline justify-between gap-2 min-w-0">
+                <p
+                  className="text-xs font-medium truncate m-0"
+                  style={{ color: "var(--spark-text)" }}
+                  title={fullTitle}
+                >
+                  {storeState || p.category || "Field photo"}
+                </p>
+                {dateLabel ? (
+                  <span
+                    className="shrink-0 text-[11px] tab-num whitespace-nowrap"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {dateLabel}
                   </span>
                 ) : null}
-              </p>
-              {p.caption ? (
-                <p
-                  className="text-xs truncate"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                  title={p.caption}
+              </div>
+              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-[11px] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+                <span
+                  className="truncate px-1.5 py-0.5 rounded"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                  title={p.caption || p.category}
                 >
-                  {p.caption}
-                </p>
-              ) : null}
-              <p
-                className="text-xs truncate"
-                style={{ color: "var(--spark-text-meta)" }}
-                title={photoCaption(p)}
-              >
+                  {p.category || "Field photo"}
+                  {p.isPick && view.view === "all" ? " · Best" : ""}
+                </span>
                 <Link
                   to={`/recap/view-custom/${p.recapUuid}`}
-                  style={{ color: "inherit" }}
-                  className="hover:underline"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                  className="shrink-0 hover:underline whitespace-nowrap"
                 >
-                  {photoCaption(p) || "Open recap"}
+                  Open recap
                 </Link>
-              </p>
+              </div>
             </li>
           );
         })}
@@ -663,10 +705,15 @@ const TerritoryPhotoGrid: React.FC<{
           const on = selected.has(p.id);
           const isPinned = pinnedIds.has(p.id);
           const isPinning = pinningPhotoIds.has(p.id);
+          const storeState = formatPhotoStoreState(p);
+          const dateLabel = formatPhotoShortDate(p.eventDate);
+          const fullTitle = [photoCaption(p), p.category, p.caption]
+            .filter(Boolean)
+            .join(" · ");
           return (
-            <li key={p.id} className={idx >= 10 ? "spark-cv-card" : undefined}>
+            <li key={p.id} className={idx >= 10 ? "group spark-cv-card" : "group"}>
               <div
-                className="group relative overflow-hidden"
+                className="relative overflow-hidden"
                 style={{
                   borderRadius: 12,
                   border: on
@@ -693,7 +740,7 @@ const TerritoryPhotoGrid: React.FC<{
                   />
                   <span
                     aria-hidden
-                    className="absolute bottom-2 right-2 w-7 h-7 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
+                    className="absolute bottom-2 right-2 w-7 h-7 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                     style={{
                       background: "rgba(20, 22, 15, 0.72)",
                       color: "#ffffff",
@@ -758,7 +805,11 @@ const TerritoryPhotoGrid: React.FC<{
                 </div>
                 <LikeBurst
                   active={on}
-                  className="absolute top-2 left-2 z-10 rounded-lg"
+                  className={`absolute top-2 left-2 z-10 rounded-lg transition-opacity ${
+                    on || selected.size > 0
+                      ? "opacity-100"
+                      : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100"
+                  }`}
                 >
                   <label
                     onClick={(e) => e.stopPropagation()}
@@ -789,36 +840,43 @@ const TerritoryPhotoGrid: React.FC<{
                   </label>
                 </LikeBurst>
               </div>
-              <p className="text-xs mt-1.5 font-semibold truncate" title={p.category}>
-                {p.category || "Field photo"}
-                {p.isPick && view.view === "all" ? (
-                  <span className="font-normal" style={{ color: "var(--spark-text-meta)" }}>
-                    {" · Best photo"}
+              <div className="mt-1.5 flex items-baseline justify-between gap-2 min-w-0">
+                <p
+                  className="text-xs font-medium truncate m-0"
+                  style={{ color: "var(--spark-text)" }}
+                  title={fullTitle}
+                >
+                  {storeState || p.category || "Field photo"}
+                </p>
+                {dateLabel ? (
+                  <span
+                    className="shrink-0 text-[11px] tab-num whitespace-nowrap"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {dateLabel}
                   </span>
                 ) : null}
-              </p>
-              {p.caption ? (
-                <p
-                  className="text-xs truncate"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                  title={p.caption}
+              </div>
+              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-[11px] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+                <span
+                  className="truncate px-1.5 py-0.5 rounded"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                  title={p.caption || p.category}
                 >
-                  {p.caption}
-                </p>
-              ) : null}
-              <p
-                className="text-xs truncate"
-                style={{ color: "var(--spark-text-meta)" }}
-                title={photoCaption(p)}
-              >
+                  {p.category || "Field photo"}
+                  {p.isPick && view.view === "all" ? " · Best" : ""}
+                </span>
                 <Link
                   to={`/recap/view-custom/${p.recapUuid}`}
-                  style={{ color: "inherit" }}
-                  className="hover:underline"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                  className="shrink-0 hover:underline whitespace-nowrap"
                 >
-                  {photoCaption(p) || "Open recap"}
+                  Open recap
                 </Link>
-              </p>
+              </div>
             </li>
           );
         })}
@@ -1369,7 +1427,7 @@ const SparkPhotoGallery: React.FC = () => {
   return (
     <Layout>
       <div
-        className={`space-y-5 w-full max-w-[1600px] spark-scale ${
+        className={`space-y-4 w-full max-w-[1600px] spark-scale ${
           chosen.length > 0 ? "pb-56 md:pb-44" : ""
         }`.trim()}
       >
@@ -1391,120 +1449,115 @@ const SparkPhotoGallery: React.FC = () => {
             filters={library}
             options={libraryOptions}
             onFilters={changeLibrary}
+            storeDraft={storeDraft}
+            onStoreDraftChange={setStoreDraft}
+            leadingSlot={
+              !searching ? (
+                <LeafTabs
+                  options={GALLERY_VIEW_TABS}
+                  value={view.view}
+                  onChange={chooseView}
+                  ariaLabel="Which photos to show"
+                />
+              ) : null
+            }
+            inlineFiltersSlot={
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <select
+                  aria-label="Date range"
+                  style={fieldStyle}
+                  value={filters.range}
+                  onChange={(e) => update({ range: e.target.value as DateRangeKey })}
+                >
+                  {DATE_RANGES.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+                {!searching ? (
+                  <>
+                    <select
+                      aria-label="State"
+                      style={fieldStyle}
+                      value={filters.state}
+                      onChange={(e) => update({ state: e.target.value })}
+                    >
+                      <option value="">All states</option>
+                      {filters.state && !choices.states.includes(filters.state) ? (
+                        <option value={filters.state}>{filters.state}</option>
+                      ) : null}
+                      {choices.states.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Photo type"
+                      style={fieldStyle}
+                      value={filters.category}
+                      onChange={(e) => update({ category: e.target.value })}
+                    >
+                      <option value="">All photo types</option>
+                      {filters.category &&
+                      !choices.categories.includes(filters.category) ? (
+                        <option value={filters.category}>{filters.category}</option>
+                      ) : null}
+                      {choices.categories.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    {hasActivePhotoGalleryFilters(filters) ? (
+                      <button
+                        type="button"
+                        onClick={clearGalleryFilters}
+                        className="text-xs underline px-1 cursor-pointer"
+                        style={{
+                          color: "var(--spark-text-secondary)",
+                          background: "none",
+                          border: 0,
+                        }}
+                      >
+                        Clear filters
+                      </button>
+                    ) : null}
+                  </>
+                ) : null}
+                <SavedFilterViews
+                  prefsKey="photoViews"
+                  snapshot={currentViewSnapshot}
+                  onApply={applyPhotoViewSnapshot}
+                  buildShareUrl={buildPhotoShareUrl}
+                  placeholder="e.g. TX H-E-B Endcaps — Last 30d"
+                />
+              </div>
+            }
+            extraRowSlot={
+              searching && isAdmin ? (
+                <label className="inline-flex items-center gap-1.5 text-xs px-1">
+                  <input
+                    type="checkbox"
+                    checked={includePending}
+                    onChange={(e) => {
+                      setIncludePending(e.target.checked);
+                      setPage(0);
+                    }}
+                    style={{ accentColor: "var(--spark-lime)" }}
+                  />
+                  Include recaps waiting for approval
+                </label>
+              ) : null
+            }
+            statusNote={
+              !searching && noBestNote
+                ? "No best photos picked for these filters yet, so all photos are shown."
+                : null
+            }
           />
         ) : null}
-
-        {!searching ? (
-          <div className="flex items-center gap-3 flex-wrap">
-            <LeafTabs
-              options={GALLERY_VIEW_TABS}
-              value={view.view}
-              onChange={chooseView}
-              ariaLabel="Which photos to show"
-            />
-            {noBestNote ? (
-              <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-                No best photos picked for these filters yet, so all photos are shown.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="spark-card p-3 flex items-center gap-2 flex-wrap">
-          <select
-            aria-label="Date range"
-            style={fieldStyle}
-            value={filters.range}
-            onChange={(e) => update({ range: e.target.value as DateRangeKey })}
-          >
-            {DATE_RANGES.map((r) => (
-              <option key={r.key} value={r.key}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-          {!searching ? (
-            <>
-              <select
-                aria-label="State"
-                style={fieldStyle}
-                value={filters.state}
-                onChange={(e) => update({ state: e.target.value })}
-              >
-                <option value="">All states</option>
-                {filters.state && !choices.states.includes(filters.state) ? (
-                  <option value={filters.state}>{filters.state}</option>
-                ) : null}
-                {choices.states.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Photo type"
-                style={fieldStyle}
-                value={filters.category}
-                onChange={(e) => update({ category: e.target.value })}
-              >
-                <option value="">All photo types</option>
-                {filters.category &&
-                !choices.categories.includes(filters.category) ? (
-                  <option value={filters.category}>{filters.category}</option>
-                ) : null}
-                {choices.categories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <input
-                aria-label="Search store or address"
-                placeholder="Search store or address"
-                style={{ ...fieldStyle, flex: "1 1 200px", minWidth: 160 }}
-                value={storeDraft}
-                onChange={(e) => setStoreDraft(e.target.value)}
-              />
-              {hasActivePhotoGalleryFilters(filters) ? (
-                <button
-                  type="button"
-                  onClick={clearGalleryFilters}
-                  className="text-xs underline px-1 cursor-pointer"
-                  style={{
-                    color: "var(--spark-text-secondary)",
-                    background: "none",
-                    border: 0,
-                  }}
-                >
-                  Clear filters
-                </button>
-              ) : null}
-            </>
-          ) : null}
-          {searching && isAdmin ? (
-            <label className="inline-flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={includePending}
-                onChange={(e) => {
-                  setIncludePending(e.target.checked);
-                  setPage(0);
-                }}
-                style={{ accentColor: "var(--spark-lime)" }}
-              />
-              Include recaps waiting for approval
-            </label>
-          ) : null}
-          <div className="ml-auto flex items-center gap-1.5">
-            <SavedFilterViews
-              prefsKey="photoViews"
-              snapshot={currentViewSnapshot}
-              onApply={applyPhotoViewSnapshot}
-              buildShareUrl={buildPhotoShareUrl}
-              placeholder="e.g. TX H-E-B Endcaps — Last 30d"
-            />
-          </div>
-        </div>
 
         {isFilterPending ? (
           <div className="spark-transition-hairline" aria-hidden />

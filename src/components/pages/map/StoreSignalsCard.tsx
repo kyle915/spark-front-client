@@ -178,32 +178,49 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
                   ) : null}
                 </div>
 
-                <div className="space-y-1 text-xs" style={{ color: "var(--spark-text-secondary)" }}>
-                  {sig.stockoutRisk ? <p>• {sig.stockoutRisk}</p> : null}
-                  {sig.reorderOpportunity && sig.reorderOpportunity !== sig.stockoutRisk ? (
-                    <p>• {sig.reorderOpportunity}</p>
-                  ) : null}
-                  {sig.managerNote &&
-                  sig.managerNote !== sig.reorderOpportunity &&
-                  sig.managerNote !== sig.stockoutRisk ? (
-                    <p>• {sig.managerNote}</p>
-                  ) : null}
-                  {sig.competitorPromo ? (
-                    <p>
-                      • Competitor promo
-                      {sig.competitorBrand ? ` (${sig.competitorBrand})` : ""}: {sig.competitorPromo}
-                    </p>
-                  ) : null}
-                </div>
+                {(() => {
+                  const notes: string[] = [];
+                  if (sig.stockoutRisk) notes.push(sig.stockoutRisk);
+                  if (
+                    sig.reorderOpportunity &&
+                    sig.reorderOpportunity !== sig.stockoutRisk
+                  ) {
+                    notes.push(sig.reorderOpportunity);
+                  }
+                  if (
+                    sig.managerNote &&
+                    sig.managerNote !== sig.reorderOpportunity &&
+                    sig.managerNote !== sig.stockoutRisk
+                  ) {
+                    notes.push(sig.managerNote);
+                  }
+                  if (sig.competitorPromo) {
+                    notes.push(
+                      `Competitor promo${sig.competitorBrand ? ` (${sig.competitorBrand})` : ""}: ${sig.competitorPromo}`,
+                    );
+                  }
+                  if (notes.length === 0) return null;
+                  return (
+                    <ul
+                      className="list-disc pl-4 space-y-1 text-xs leading-relaxed marker:text-[var(--spark-text-meta)]"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {notes.map((text, idx) => (
+                        <li key={idx}>{text}</li>
+                      ))}
+                    </ul>
+                  );
+                })()}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 <a
                   href={buildStoreSignalMailto(sig, brandName)}
-                  className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
+                  className="spark-btn-ghost inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors no-underline hover:bg-[var(--spark-surface-2)]"
                   style={{
-                    background: "var(--spark-lime)",
-                    color: "var(--spark-on-accent)",
+                    border: "1px solid var(--spark-border-strong, var(--spark-border))",
+                    color: "var(--spark-text)",
+                    background: "transparent",
                   }}
                 >
                   Draft RMM / distributor email →
@@ -212,14 +229,20 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleWaveKey(sig)}
-                    className="spark-btn-ghost text-xs !px-2.5 !py-1.5"
+                    className="inline-flex items-center rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer bg-transparent border-0 hover:bg-[var(--spark-surface-2)]"
+                    style={{
+                      color: inWave
+                        ? "var(--spark-text)"
+                        : "var(--spark-text-secondary)",
+                    }}
                   >
                     {inWave ? "In wave ✓" : "+ Wave"}
                   </button>
                 ) : null}
                 <Link
                   to={`/requests/create?${rebookParams.toString()}`}
-                  className="spark-btn-ghost text-xs !px-2.5 !py-1.5"
+                  className="inline-flex items-center rounded-lg px-2 py-1.5 text-xs font-medium transition-colors no-underline hover:bg-[var(--spark-surface-2)] hover:underline"
+                  style={{ color: "var(--spark-text-secondary)" }}
                 >
                   Schedule demo
                 </Link>

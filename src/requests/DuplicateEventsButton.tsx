@@ -1,4 +1,5 @@
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Copy } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { DuplicateEventClustersQuery } from "@/api/queries/DuplicateEventClustersQuery";
 import type { DuplicateEventClustersQuery as DuplicateEventClustersQueryType } from "@api/queries/__generated__/DuplicateEventClustersQuery.graphql";
@@ -9,7 +10,6 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkOverlay from "@/shared/SparkOverlay";
-import { useEffect } from "react";
 
 /**
  * Duplicate-event finder & merge — the "five identical Albertsons"
@@ -174,7 +174,7 @@ const Inner: React.FC<{
                   </span>
                 </span>
                 <span
-                  className="mono text-[10px] shrink-0"
+                  className="mono text-[10px] shrink-0 inline-flex items-center gap-1.5"
                   style={{
                     color:
                       e.recapsFiled > 0
@@ -182,9 +182,16 @@ const Inner: React.FC<{
                         : "rgba(var(--spark-ink-rgb),0.4)",
                   }}
                 >
-                  {e.recapsFiled} recap{e.recapsFiled === 1 ? "" : "s"} ·{" "}
-                  {e.rosterCount} BA{e.rosterCount === 1 ? "" : "s"}
-                  {keepers[idx] === e.id ? "  ← keeper" : ""}
+                  <span>
+                    {e.recapsFiled} recap{e.recapsFiled === 1 ? "" : "s"} ·{" "}
+                    {e.rosterCount} BA{e.rosterCount === 1 ? "" : "s"}
+                  </span>
+                  {keepers[idx] === e.id ? (
+                    <span className="inline-flex items-center gap-0.5 font-semibold">
+                      <ArrowLeft size={11} strokeWidth={2} aria-hidden="true" />
+                      keeper
+                    </span>
+                  ) : null}
                 </span>
               </label>
             ))}
@@ -238,10 +245,11 @@ const DuplicateEventsButton: React.FC = () => {
           if (!tenantId) return;
           setOpen(true);
         }}
-        className="pill-btn"
+        className="pill-btn inline-flex items-center gap-1.5"
         title="Find & merge duplicate events"
       >
-        ⧉ Duplicates
+        <Copy size={13} strokeWidth={1.9} aria-hidden="true" />
+        <span>Duplicates</span>
       </button>
       <SparkOverlay
         open={open && Boolean(tenantId)}

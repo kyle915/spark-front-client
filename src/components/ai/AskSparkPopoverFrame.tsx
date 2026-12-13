@@ -100,8 +100,7 @@ export default function AskSparkPopoverFrame({
           background: "var(--spark-surface)",
           color: "var(--spark-text)",
           border: "1px solid var(--spark-border)",
-          boxShadow:
-            "0 26px 68px -18px rgba(15,18,12,0.28), 0 6px 20px -6px rgba(15,18,12,0.12), inset 0 1px 0 rgba(255,255,255,0.14)",
+          boxShadow: "var(--spark-elev-2)",
         }}
         className={`${open ? "spark-ask-popover-enter flex" : "hidden"} fixed z-40 print:hidden left-3 right-3 bottom-[70px] h-[min(74dvh,580px)] md:left-auto md:right-6 md:bottom-6 ${widthClass} max-w-[calc(100vw-1.5rem)] md:max-w-[calc(100vw-2.5rem)] rounded-2xl overflow-hidden flex-col`}
       >
@@ -119,7 +118,7 @@ export default function AskSparkPopoverFrame({
 
         {/* Header strip */}
         <header
-          className="shrink-0 px-4 pt-3 sm:pt-3.5 pb-3"
+          className="shrink-0 px-3.5 py-2.5"
           style={{
             background:
               "linear-gradient(180deg, rgba(var(--spark-ink-rgb),0.035) 0%, transparent 100%)",
@@ -127,16 +126,16 @@ export default function AskSparkPopoverFrame({
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <span
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
                   boxShadow: "inset 0 1px 0 rgba(255,255,255,0.16)",
                 }}
               >
-                <SparkEmblem size={16} />
+                <SparkEmblem size={14} />
               </span>
 
               <div className="min-w-0">
@@ -218,7 +217,7 @@ export default function AskSparkPopoverFrame({
             </div>
           </div>
 
-          {headerExtra ? <div className="mt-2.5">{headerExtra}</div> : null}
+          {headerExtra ? <div className="mt-2">{headerExtra}</div> : null}
         </header>
 
         {/* Body + Sticky Composer supplied by children */}

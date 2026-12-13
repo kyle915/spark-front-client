@@ -216,8 +216,9 @@ function TurnView({
         <p
           className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed"
           style={{
-            background: "var(--spark-lime)",
-            color: "var(--spark-on-accent)",
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border-strong, var(--spark-border))",
+            color: "var(--spark-text)",
           }}
         >
           {cleanQuestion}
@@ -796,6 +797,7 @@ export default function BrandChatPanel({
                 disabled={Boolean(pending) || switchingThread}
                 aria-haspopup="menu"
                 aria-expanded={threadsOpen}
+                aria-busy={switchingThread || undefined}
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
                 style={{
                   background: "var(--spark-surface-2)",
@@ -803,23 +805,31 @@ export default function BrandChatPanel({
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                <History size={11} strokeWidth={1.9} />
-                <span>
-                  {switchingThread
-                    ? "Loading…"
-                    : `Threads (${sessions.length})`}
-                </span>
+                <History
+                  size={11}
+                  strokeWidth={1.9}
+                  className={switchingThread ? "animate-pulse" : undefined}
+                />
+                {switchingThread ? (
+                  <span
+                    className="inline-flex items-center"
+                    aria-label="Switching conversation"
+                  >
+                    <span className="skeleton-block inline-block h-2.5 w-14 rounded" />
+                  </span>
+                ) : (
+                  <span>Threads ({sessions.length})</span>
+                )}
                 <ChevronDown size={11} strokeWidth={1.9} />
               </button>
               {threadsOpen ? (
                 <div
                   role="menu"
                   aria-label="Past conversations"
-                  className="absolute left-0 mt-1.5 w-64 max-h-64 overflow-y-auto rounded-xl p-1.5 z-30 space-y-0.5"
+                  className="spark-popover absolute left-0 mt-1.5 w-64 max-h-64 overflow-y-auto spark-scroll-thin rounded-xl p-1.5 z-30 space-y-0.5"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
-                    boxShadow: "0 12px 28px rgba(0, 0, 0, 0.18)",
                   }}
                 >
                   {sessions.map((s) => {
@@ -1096,8 +1106,9 @@ export default function BrandChatPanel({
                       <p
                         className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px]"
                         style={{
-                          background: "var(--spark-lime)",
-                          color: "var(--spark-on-accent)",
+                          background: "var(--spark-surface-2)",
+                          border: "1px solid var(--spark-border-strong, var(--spark-border))",
+                          color: "var(--spark-text)",
                         }}
                       >
                         {pending}

@@ -268,6 +268,13 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
         const trimmedTip = item.infoTip?.trim() ?? "";
         const hasInfoTip = trimmedTip.length > 0;
         const hasExplainer = hasInfoTip || Boolean(item.explainSlot);
+        const hasSparkline =
+          !item.untracked &&
+          computeInlineSparklineGeometry(
+            item.sparkline,
+            SPARKLINE_WIDTH,
+            SPARKLINE_HEIGHT,
+          ) !== null;
 
         const cellInner = (
           <>
@@ -295,35 +302,37 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
               >
                 {item.label}
               </p>
-              <div className="mt-1.5 flex items-center justify-between gap-2 min-w-0">
-                <div
-                  className={`display tab-num font-semibold leading-none ${
-                    item.untracked
-                      ? "text-sm font-normal"
-                      : "text-xl sm:text-2xl"
-                  }`}
-                  style={{
-                    color: item.untracked
-                      ? "var(--spark-text-meta)"
-                      : "var(--spark-text)",
-                    letterSpacing: item.untracked ? undefined : "-0.03em",
-                  }}
-                >
-                  {item.figure}
-                </div>
-                {!item.untracked ? (
-                  <KpiTrendSparkline values={item.sparkline} />
-                ) : null}
+              <div
+                className={`mt-1.5 display tab-num font-semibold leading-none ${
+                  item.untracked
+                    ? "text-sm font-normal"
+                    : "text-xl sm:text-2xl"
+                }`}
+                style={{
+                  color: item.untracked
+                    ? "var(--spark-text-meta)"
+                    : "var(--spark-text)",
+                  letterSpacing: item.untracked ? undefined : "-0.03em",
+                }}
+              >
+                {item.figure}
               </div>
             </div>
 
-            {item.delta ? (
-              <div className="mt-2">
-                <KpiDeltaBadge
-                  direction={item.delta.direction}
-                  label={item.delta.label}
-                  sublabel={item.delta.sublabel}
-                />
+            {item.delta || hasSparkline ? (
+              <div className="w-full mt-2 flex items-center justify-between gap-2 min-h-[20px]">
+                <div className="min-w-0">
+                  {item.delta ? (
+                    <KpiDeltaBadge
+                      direction={item.delta.direction}
+                      label={item.delta.label}
+                      sublabel={item.delta.sublabel}
+                    />
+                  ) : null}
+                </div>
+                {hasSparkline ? (
+                  <KpiTrendSparkline values={item.sparkline} />
+                ) : null}
               </div>
             ) : null}
 

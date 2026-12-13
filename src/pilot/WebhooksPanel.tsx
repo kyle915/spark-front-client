@@ -10,7 +10,7 @@
  * inspection, endpoint editing, and confirmed secret rotation / deletion.
  */
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useRef, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   AlertTriangle,
@@ -20,7 +20,10 @@ import {
   Code2,
   Copy,
   KeyRound,
+  MoreHorizontal,
+  Pause,
   Pencil,
+  Play,
   Plus,
   RotateCcw,
   Send,
@@ -30,7 +33,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
-import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import {
+  LAYER_PRIORITY,
+  useDismissableLayer,
+  useEscapeClose,
+} from "@/hooks/useEscapeClose";
 import SparkConfirm from "@/shared/SparkConfirm";
 import {
   detectWebhookWireFormat,
@@ -107,6 +114,15 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
   const [replayingUuid, setReplayingUuid] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [openMenuUuid, setOpenMenuUuid] = useState<string | null>(null);
+  const openMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useDismissableLayer(
+    openMenuUuid !== null,
+    () => setOpenMenuUuid(null),
+    openMenuRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
 
   const closeForm = () => {
     setFormOpen(false);
@@ -397,7 +413,11 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
           <div className="flex items-center gap-2">
             <code
               className="flex-1 min-w-0 truncate px-3 py-1.5 rounded-lg text-xs mono"
-              style={{ background: "rgba(255,255,255,0.75)", color: "#14160f" }}
+              style={{
+                background: "var(--spark-surface-2)",
+                color: "var(--spark-text)",
+                ...BORDER,
+              }}
             >
               {revealedSecret}
             </code>
@@ -410,7 +430,10 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                 });
               }}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-              style={{ background: "#14160f", color: "#ffffff" }}
+              style={{
+                background: "var(--spark-text)",
+                color: "var(--spark-surface)",
+              }}
             >
               <Copy size={12} />
               {copiedSecret ? "Copied" : "Copy"}
@@ -431,7 +454,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                 }
               : {
                   background: "rgba(239, 90, 42, 0.12)",
-                  color: "var(--spark-flag-ink, #a8340f)",
+                  color: "var(--spark-flag-ink)",
                   border: "1px solid rgba(239, 90, 42, 0.35)",
                 }
           }
@@ -579,26 +602,23 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y divide-[var(--spark-border)]">
           {ws.endpoints.map((ep) => {
             const isExpanded = expandedUuid === ep.uuid;
+            const menuOpen = openMenuUuid === ep.uuid;
             const autoPaused = !ep.isActive && ep.consecutiveFailures >= 10;
             const wireBadge = webhookFormatBadgeLabel(detectWebhookWireFormat(ep.url));
             return (
-              <article
-                key={ep.uuid}
-                className="rounded-xl p-4 space-y-3 text-xs"
-                style={{ background: "var(--spark-surface-2)", ...BORDER }}
-              >
+              <div key={ep.uuid} className="py-4 first:pt-1 last:pb-1 space-y-3 text-xs">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold">{ep.name}</span>
+                      <span className="text-sm font-semibold">{ep.name}</span>
                       {wireBadge ? (
                         <span className="chip chip-sm chip-sky">{wireBadge}</span>
                       ) : null}
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                         style={
                           ep.isActive
                             ? {
@@ -607,7 +627,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                 border: "1px solid var(--spark-ok-border)",
                               }
                             : {
-                                background: "var(--spark-surface)",
+                                background: "var(--spark-surface-2)",
                                 color: "var(--spark-text-meta)",
                                 ...BORDER,
                               }
@@ -616,38 +636,24 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                         {ep.isActive ? "Active" : "Paused"}
                       </span>
                       {autoPaused ? (
-                        <span
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                          style={{
-                            background: "rgba(239, 90, 42, 0.14)",
-                            color: "var(--spark-flag-ink, #a8340f)",
-                            border: "1px solid rgba(239, 90, 42, 0.35)",
-                          }}
-                        >
+                        <span className="chip chip-sm chip-orange inline-flex items-center gap-1">
                           <AlertTriangle size={10} />
                           Auto-paused after {ep.consecutiveFailures} failures
                         </span>
                       ) : ep.consecutiveFailures > 0 ? (
-                        <span
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                          style={{
-                            background: "rgba(234, 179, 8, 0.14)",
-                            color: "var(--spark-warn-badge-ink, #854d0e)",
-                            border: "1px solid rgba(234, 179, 8, 0.35)",
-                          }}
-                        >
+                        <span className="chip chip-sm chip-orange inline-flex items-center gap-1">
                           <AlertTriangle size={10} />
                           {ep.consecutiveFailures} consecutive failure
                           {ep.consecutiveFailures === 1 ? "" : "s"}
                         </span>
                       ) : null}
                       {ep.lastStatusCode != null ? (
-                        <span className="mono text-[11px]" style={META}>
+                        <span className="mono text-[11px] tab-num" style={META}>
                           Last HTTP {ep.lastStatusCode}
                         </span>
                       ) : null}
                       {ep.lastDeliveryAt ? (
-                        <span className="mono text-[10px]" style={META}>
+                        <span className="mono text-[11px] tab-num" style={META}>
                           · {ep.lastDeliveryAt.slice(0, 16).replace("T", " ")} UTC
                         </span>
                       ) : null}
@@ -656,7 +662,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                       {ep.url}
                     </code>
                     {ep.description ? (
-                      <p className="text-[11px] m-0" style={META}>
+                      <p className="text-xs m-0" style={META}>
                         {ep.description}
                       </p>
                     ) : null}
@@ -664,91 +670,141 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                       {ep.events.map((ev) => (
                         <span
                           key={ev}
-                          className="mono px-2 py-0.5 rounded-md text-[10px] font-semibold"
-                          style={{ background: "var(--spark-surface)", ...BORDER }}
+                          className="mono px-2 py-0.5 rounded-md text-[10.5px] font-medium"
+                          style={{ background: "var(--spark-surface-2)", ...BORDER }}
                         >
                           {ev}
                         </span>
                       ))}
-                      <span className="mono text-[10px] ml-1" style={META}>
+                      <span className="mono text-[11px] ml-1" style={META}>
                         Secret: {ep.signingSecretPreview}
                       </span>
                     </div>
                   </div>
 
                   {ws.canManage ? (
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         disabled={testing}
                         onClick={() => handleTest(ep.uuid, ep.name)}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 spark-row-hover"
                         style={FIELD}
                       >
-                        <Send size={11} />
+                        <Send size={11.5} />
                         Test
                       </button>
-                      <button
-                        type="button"
-                        disabled={updating}
-                        onClick={() => openEditForm(ep)}
-                        title="Edit endpoint URL and subscribed events"
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                        style={FIELD}
+                      <div
+                        className="relative"
+                        ref={menuOpen ? openMenuRef : undefined}
                       >
-                        <Pencil size={11} />
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        disabled={updating}
-                        onClick={() => handleToggleActive(ep.uuid, ep.isActive)}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-50"
-                        style={FIELD}
-                      >
-                        {ep.isActive ? "Pause" : "Resume"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={rotating}
-                        title="Rotate HMAC signing secret"
-                        onClick={() =>
-                          setConfirmAction({
-                            kind: "rotate",
-                            epUuid: ep.uuid,
-                            epName: ep.name,
-                          })
-                        }
-                        className="p-1.5 rounded-lg cursor-pointer disabled:opacity-50"
-                        style={FIELD}
-                      >
-                        <KeyRound size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deleting}
-                        title="Delete endpoint"
-                        onClick={() =>
-                          setConfirmAction({
-                            kind: "delete",
-                            epUuid: ep.uuid,
-                            epName: ep.name,
-                          })
-                        }
-                        className="p-1.5 rounded-lg cursor-pointer disabled:opacity-50"
-                        style={FIELD}
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                        <button
+                          type="button"
+                          aria-haspopup="menu"
+                          aria-expanded={menuOpen}
+                          aria-label={`More actions for ${ep.name}`}
+                          onClick={() =>
+                            setOpenMenuUuid(menuOpen ? null : ep.uuid)
+                          }
+                          className="p-1.5 rounded-lg cursor-pointer spark-row-hover"
+                          style={FIELD}
+                        >
+                          <MoreHorizontal size={14} aria-hidden="true" />
+                        </button>
+                        {menuOpen ? (
+                          <div
+                            role="menu"
+                            aria-label={`Actions for ${ep.name}`}
+                            className="spark-popover absolute right-0 top-full mt-1.5 z-30 min-w-[168px] rounded-xl p-1 space-y-0.5"
+                            style={{
+                              background: "var(--spark-surface)",
+                              border: "1px solid var(--spark-border-strong, var(--spark-border))",
+                            }}
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={updating}
+                              onClick={() => {
+                                setOpenMenuUuid(null);
+                                openEditForm(ep);
+                              }}
+                              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-left cursor-pointer spark-row-hover disabled:opacity-50"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              <Pencil size={12} aria-hidden="true" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={updating}
+                              onClick={() => {
+                                setOpenMenuUuid(null);
+                                handleToggleActive(ep.uuid, ep.isActive);
+                              }}
+                              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-left cursor-pointer spark-row-hover disabled:opacity-50"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {ep.isActive ? (
+                                <Pause size={12} aria-hidden="true" />
+                              ) : (
+                                <Play size={12} aria-hidden="true" />
+                              )}
+                              <span>{ep.isActive ? "Pause" : "Resume"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={rotating}
+                              onClick={() => {
+                                setOpenMenuUuid(null);
+                                setConfirmAction({
+                                  kind: "rotate",
+                                  epUuid: ep.uuid,
+                                  epName: ep.name,
+                                });
+                              }}
+                              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-left cursor-pointer spark-row-hover disabled:opacity-50"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              <KeyRound size={12} aria-hidden="true" />
+                              <span>Rotate secret</span>
+                            </button>
+                            <div
+                              className="my-1"
+                              style={{ borderTop: "1px solid var(--spark-border)" }}
+                            />
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={deleting}
+                              onClick={() => {
+                                setOpenMenuUuid(null);
+                                setConfirmAction({
+                                  kind: "delete",
+                                  epUuid: ep.uuid,
+                                  epName: ep.name,
+                                });
+                              }}
+                              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-left cursor-pointer spark-row-hover disabled:opacity-50"
+                              style={{ color: "var(--spark-flag-ink)" }}
+                            >
+                              <Trash2 size={12} aria-hidden="true" />
+                              <span>Delete endpoint</span>
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   ) : null}
                 </div>
 
-                <div className="pt-2 border-t" style={{ borderColor: "var(--spark-border)" }}>
+                <div>
                   <button
                     type="button"
                     onClick={() => setExpandedUuid(isExpanded ? null : ep.uuid)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-medium cursor-pointer"
                     style={META}
                   >
                     {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
@@ -756,9 +812,9 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                   </button>
 
                   {isExpanded && (
-                    <div className="mt-2 space-y-1.5">
+                    <div className="mt-2 divide-y divide-[var(--spark-border)] rounded-lg overflow-hidden" style={{ background: "var(--spark-surface-2)", ...BORDER }}>
                       {ep.recentDeliveries.length === 0 ? (
-                        <p className="text-[11px]" style={META}>
+                        <p className="text-xs px-3 py-2.5 m-0" style={META}>
                           No deliveries yet — click Test above to send a signed ping.
                         </p>
                       ) : (
@@ -768,8 +824,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                           return (
                             <div
                               key={d.uuid}
-                              className="rounded-lg px-3 py-2 space-y-2"
-                              style={{ background: "var(--spark-surface)", ...BORDER }}
+                              className="px-3 py-2 space-y-2"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0 flex-wrap">
@@ -781,13 +836,13 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                   ) : (
                                     <XCircle
                                       size={13}
-                                      style={{ color: "var(--spark-flag-ink, #a8340f)" }}
+                                      style={{ color: "var(--spark-flag-ink)" }}
                                     />
                                   )}
                                   <code className="text-[11px] font-semibold">
                                     {d.eventType}
                                   </code>
-                                  <span className="mono text-[11px]" style={META}>
+                                  <span className="mono text-[11px] tab-num" style={META}>
                                     {d.httpStatus != null
                                       ? `HTTP ${d.httpStatus}`
                                       : "Network error"}
@@ -796,14 +851,14 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                   {d.errorMessage ? (
                                     <span
                                       className="text-[11px] truncate max-w-xs"
-                                      style={{ color: "var(--spark-flag-ink, #a8340f)" }}
+                                      style={{ color: "var(--spark-flag-ink)" }}
                                     >
                                       {d.errorMessage}
                                     </span>
                                   ) : null}
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
-                                  <span className="mono text-[10px]" style={META}>
+                                  <span className="mono text-[10px] tab-num" style={META}>
                                     {d.createdAt.slice(0, 19).replace("T", " ")} UTC
                                   </span>
                                   <button
@@ -811,7 +866,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                     onClick={() =>
                                       setInspectedDeliveryUuid(isInspecting ? null : d.uuid)
                                     }
-                                    className="px-2 py-1 rounded-md text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                    className="px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                                     style={FIELD}
                                   >
                                     <Code2 size={11} />
@@ -822,7 +877,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                       type="button"
                                       disabled={replaying}
                                       onClick={() => handleReplay(d.uuid, d.eventType)}
-                                      className="px-2 py-1 rounded-md text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                      className="px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                                       style={FIELD}
                                       title="Re-send this exact signed webhook delivery"
                                     >
@@ -837,7 +892,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                 <div
                                   className="rounded-lg p-3 space-y-2 text-[11px]"
                                   style={{
-                                    background: "var(--spark-surface-2)",
+                                    background: "var(--spark-surface)",
                                     ...BORDER,
                                   }}
                                 >
@@ -867,7 +922,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                       <pre
                                         className="mono text-[10px] whitespace-pre-wrap break-all rounded p-2 max-h-32 overflow-y-auto m-0"
                                         style={{
-                                          background: "var(--spark-surface)",
+                                          background: "var(--spark-surface-2)",
                                           ...BORDER,
                                         }}
                                       >
@@ -881,7 +936,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                       <pre
                                         className="mono text-[10px] whitespace-pre-wrap break-all rounded p-2 max-h-48 overflow-y-auto m-0"
                                         style={{
-                                          background: "var(--spark-surface)",
+                                          background: "var(--spark-surface-2)",
                                           ...BORDER,
                                         }}
                                       >
@@ -902,7 +957,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                     </div>
                   )}
                 </div>
-              </article>
+              </div>
             );
           })}
         </div>
@@ -960,8 +1015,14 @@ export const WebhooksPanel: React.FC = () => {
   return (
     <Suspense
       fallback={
-        <div className="spark-card p-5 text-sm" style={META}>
-          Loading outbound webhooks…
+        <div
+          aria-busy="true"
+          aria-label="Loading outbound webhooks"
+          className="spark-card p-5 space-y-3"
+        >
+          <div className="skeleton-block h-5 w-48 rounded" />
+          <div className="skeleton-block h-3.5 w-80 max-w-full rounded" />
+          <div className="skeleton-block h-14 w-full rounded-lg" />
         </div>
       }
     >

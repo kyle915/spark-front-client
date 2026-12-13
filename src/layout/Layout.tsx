@@ -166,7 +166,7 @@ function LayoutChromeInner({ children }: LayoutProps) {
       <div className="spark-studio-frame flex flex-col flex-1 min-w-0">
         <SparkTopbar />
 
-        <main className="spark-main-scroll flex-1 bg-base-200 overflow-y-auto">
+        <main className="spark-main-scroll spark-scale flex-1 bg-base-200 overflow-y-auto">
           <PageTransition>
             <div className="min-h-full p-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:p-6 sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-6 lg:p-9">
               <ErrorBoundary key={`${location.pathname}:${tenantId ?? ""}`}>

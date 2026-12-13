@@ -6,6 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import {
   LAYER_PRIORITY,
@@ -230,11 +231,12 @@ export function RecapStickyOpsBar({
               onClick={() => {
                 if (queueNav.prevHref) queueNav.onNavigate(queueNav.prevHref);
               }}
-              className="recap-sticky-ops-nav px-2 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap"
+              className="recap-sticky-ops-nav inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap"
               title="Previous recap in queue ([ or k)"
               aria-label="Previous recap in queue"
             >
-              ←<span className="hidden md:inline"> Prev</span>
+              <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span className="hidden md:inline">Prev</span>
             </button>
             <span className="recap-sticky-ops-count mono text-xs px-1 whitespace-nowrap">
               {queueNav.pending
@@ -247,11 +249,12 @@ export function RecapStickyOpsBar({
               onClick={() => {
                 if (queueNav.nextHref) queueNav.onNavigate(queueNav.nextHref);
               }}
-              className="recap-sticky-ops-nav px-2 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap"
+              className="recap-sticky-ops-nav inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap"
               title="Next recap in queue (] or j)"
               aria-label="Next recap in queue"
             >
-              <span className="hidden md:inline">Next </span>→
+              <span className="hidden md:inline">Next</span>
+              <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
         )}

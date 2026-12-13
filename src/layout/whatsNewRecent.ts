@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s60o",
+    date: "December 13, 2026",
+    title: "Wave 22 Front-End Design System & Visual Craft Sweep: App-Wide Scale, 2× Map Rail, Editorial Contact Sheets, 1280px Ops Cockpit & Legacy Surface Parity",
+    staffOnly: true,
+    items: [
+      "Design Tokens, Shell Chrome & Responsive Ergonomics (`index.css`, `Layout.tsx`, `TenantPicker.tsx`, `SparkTopbar.tsx`, `NotificationBellPopover.tsx`, `TopbarInfoModal.tsx`, `Alert.tsx`, `StudioKpiCard.tsx`, `AskSparkPopoverFrame.tsx`, `BrandChatPanel.tsx`, `SparkClientDashboard.tsx`, `TodayAttentionStrip.tsx`, `CrossTenantOpsTriageStrip.tsx`): rolled `.spark-scale` across `<main>` in `Layout`, neutralized `--spark-selected-row` and routine negative `KpiDeltaBadge` tints, fixed `TenantPicker`'s `--spark-selection-bg` active row leak, sealed `.recap-doc` WCAG AA+ paper tokens, lowered `.spark-dash` 2-col cockpit from `1720px` to `1280px` for 13\"–16\" MacBooks, fixed mobile `<768px` sticky subbar clipping under the `48px` topbar and mobile toast clearance above `SparkMobileDock`, added `.spark-popover` springs + bell skeletons + fixed What's New modal header/footer, softened `Ask Spark` user prompt bubbles, and collapsed Client Home's embedded `InsightsBody` behind a clean disclosure card.",
+      "Account Map, Charts, Editorial Recaps & Photo Wall (`SparkAccountMap.tsx`, `StoreSignalsCard.tsx`, `FusedKpiHeaderBand.tsx`, `ProgramPerformanceStage.tsx`, `ConsumerCharts.tsx`, `LazyReportBars.tsx`, `sparkChart.ts`, `sparkChartRegister.ts`, `SparkRecapsList.tsx`, `RecapCustomView.tsx`, `RecapClientSignoff.tsx`, `RecapStickyOpsBar.tsx`, `PhotoLightbox.tsx`, `SparkPhotoGallery.tsx`, `SparkWalkups.tsx`): compressed `StoreRow` (`128px` -> `76px`, hoisted banner `Buyer Pack`, preserved accessible `Store details`), demoted stacked primary CTAs in `StoreSignalsCard`, moved `KpiTrendSparkline` off the headline numeral baseline, gated canvas `Benchmark` lines cleanly without triple text duplication, locked Chart.js axes to `Geist` / `JetBrains Mono` with hover bar dimming, stripped file-manager chrome (`<FolderOpen>`, `IMG_*.HEIC`, `VIEW` stamps, per-photo `APPROVED` chips) from leave-behind recaps, swapped lightbox ASCII glyphs for Lucide icons, unified Photo Wall's toolbar with progressive selection checkboxes, and neutralized orange multi-select rings across Recaps and Walk-ups.",
+      "Forms & Legacy Admin Queue Parity (`FormSelect.tsx`, `FormInputTime.tsx`, `SparkBulkUpload.tsx`, `SparkPublicExpressForm.tsx`, `FormLayout.tsx`, `ReceiptUpload.tsx`, `SparkStaffingBoard.tsx`, `IgniteStaffingQueuePanel.tsx`, `SparkClientLive.tsx`, `SparkInbox.tsx`, `InboxDetailPane.tsx`, `BrandKitPage.tsx`, `ReadinessRosterTab.tsx`, `BrandWorkspacePage.tsx`, `SparkSettings.tsx`, `SparkAiConnector.tsx`, `DataSyncPanel.tsx`, `WebhooksPanel.tsx`, `SparkReceipts.tsx`, `SparkReceiptChecks.tsx`, `DuplicateEventsButton.tsx`, `TalentDirectoryTable.tsx`): unified `FormSelect`/`FormInputTime` onto `.spark-input rounded-lg` with 30-min slots, rebuilt `SparkBulkUpload`'s mapper as a 2-col `.spark-table`, switched `/spark-form` to sentence-case `13px` Geist + light `colorScheme`, moved `FindAmbassadors` into a slide-over drawer and hid empty overflow cards so `SparkStaffingBoard` starts above the fold, established 3-tier Inbox action hierarchy, added `SparkConfirm` danger guards + removed double padding on `BrandWorkspacePage`, hid pending receipt `<textarea>` behind `+ Note`, and replaced remaining raw Unicode `▲/▼/⧉/⚠` glyphs with Lucide icons.",
+    ],
+  },
+  {
     id: "2026-12-13s59o",
     date: "December 13, 2026",
     title: "Wave 21 Platform Upgrade: Walk-Up Wrong-Store & Past-Day Recap Fixes, Grounded Plan AI Readout, Head-to-Head Compare, Pre-Share Guardrails & ASGI/Bundle Speed Sweep",
@@ -682,6 +693,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-13s60o",
+  "2026-12-13s60",
   "2026-12-13s59o",
   "2026-12-13s59",
   "2026-12-12s58o",

@@ -182,6 +182,8 @@ type Window = {
   overlayMetric?: WeeklyOverlayMetric;
   /** Optional Monday-aligned weekly units & conversion series for dual-axis overlay. */
   weeklyUnitsSeries?: ReadonlyArray<WeeklySalesSeriesPoint>;
+  /** Whether to draw the canvas Avg benchmark line and Peak callout pill (default true). */
+  showBenchmark?: boolean;
 };
 
 /** Keeps one chart's failed or slow query from taking the page with it. */
@@ -234,6 +236,8 @@ export const WeeklyPlot: React.FC<{
   height?: number;
   overlayMetric?: WeeklyOverlayMetric;
   weeklyUnitsSeries?: ReadonlyArray<WeeklySalesSeriesPoint>;
+  /** Draw the dashed period Avg line and Peak callout pill on the canvas (default true). */
+  showBenchmark?: boolean;
   /** Optional initial hovered week index (useful for deterministic previews/tests). */
   initialHoveredIndex?: number | null;
   /** Optional initial selected week index opening the Week Drill-Down sheet. */
@@ -251,6 +255,7 @@ export const WeeklyPlot: React.FC<{
   height = WEEKLY_HEIGHT,
   overlayMetric = "none",
   weeklyUnitsSeries,
+  showBenchmark = true,
   initialHoveredIndex = null,
   initialSelectedWeekIndex = null,
 }) => {
@@ -532,6 +537,7 @@ export const WeeklyPlot: React.FC<{
 
   const benchmarkAndPeakPlugin = useMemo<Plugin<"line"> | null>(() => {
     void appearance;
+    if (!showBenchmark) return null;
     const nums = trend.values.filter(
       (v): v is number => typeof v === "number" && Number.isFinite(v),
     );
@@ -611,7 +617,7 @@ export const WeeklyPlot: React.FC<{
         ctx.restore();
       },
     };
-  }, [trend.values, focusTypical, isSparseSeries, appearance]);
+  }, [showBenchmark, trend.values, focusTypical, isSparseSeries, appearance]);
 
   const lineOptions = useMemo(() => {
     void appearance;
@@ -997,7 +1003,7 @@ export const WeeklyPlot: React.FC<{
             <Suspense fallback={null}>
               <LazyLineCanvas
                 ref={attachChartRef}
-                key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${overlayMetric}-${focusTypical ? "typical" : "full"}-${isSparseSeries ? "sparse" : "dense"}`}
+                key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${overlayMetric}-${focusTypical ? "typical" : "full"}-${isSparseSeries ? "sparse" : "dense"}-${showBenchmark ? "bench" : "nobench"}`}
                 aria-label={`${axisCopy.title}: ${trend.labels.length} weeks, peak ${count(peakVal)}`}
                 data={{
                   labels: trend.labels,
@@ -1239,6 +1245,7 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
   height,
   overlayMetric,
   weeklyUnitsSeries,
+  showBenchmark = true,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   return (
@@ -1253,6 +1260,7 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
       height={height}
       overlayMetric={overlayMetric}
       weeklyUnitsSeries={weeklyUnitsSeries}
+      showBenchmark={showBenchmark}
     />
   );
 };
@@ -1272,6 +1280,7 @@ const WeeklyCompared: React.FC<
   height,
   overlayMetric,
   weeklyUnitsSeries,
+  showBenchmark = true,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   const priorBreakdown = useConsumerBreakdown(tenantId, priorStartDate, priorEndDate);
@@ -1289,6 +1298,7 @@ const WeeklyCompared: React.FC<
       height={height}
       overlayMetric={overlayMetric}
       weeklyUnitsSeries={weeklyUnitsSeries}
+      showBenchmark={showBenchmark}
     />
   );
 };

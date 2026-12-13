@@ -30,3 +30,5 @@ ChartJS.register(
   Tooltip,
   Legend,
 );
+
+ChartJS.defaults.font.family = "'Geist', system-ui, -apple-system, sans-serif";

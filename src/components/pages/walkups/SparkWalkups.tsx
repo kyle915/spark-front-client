@@ -762,10 +762,20 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
             if (target?.closest("button, a, input, select, textarea")) return;
             setInspectUuid(r.ambassadorEventUuid);
           }}
-          className={`spark-card p-4 ${isSelected ? "spark-row-selected" : ""} ${splitInspect ? "cursor-pointer" : ""}`}
-          style={{
-            borderColor: isInspected ? "var(--spark-text)" : undefined,
-          }}
+          className={`spark-card p-4 ${splitInspect ? "cursor-pointer" : ""}`}
+          style={
+            isSelected
+              ? {
+                  borderColor: "var(--spark-text)",
+                  boxShadow: "0 0 0 1.5px var(--spark-text)",
+                  background: "var(--spark-selected-bg, rgba(var(--spark-ink-rgb),0.06))",
+                }
+              : isInspected
+                ? {
+                    borderColor: "var(--spark-text)",
+                  }
+                : undefined
+          }
         >
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -776,6 +786,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   onChange={() => toggleSel(r.ambassadorEventUuid)}
                   aria-label={`Select ${r.ambassadorName}'s walk-up`}
                   className="mt-1 w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+                  style={{ accentColor: "var(--spark-lime)" }}
                 />
               ) : pendingUuids.length > 0 ? (
                 <span className="w-4 shrink-0" aria-hidden="true" />

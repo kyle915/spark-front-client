@@ -1,3 +1,4 @@
+import { AlertTriangle, Clock } from "lucide-react";
 import { Controller } from "react-hook-form";
 import type {
   Control,
@@ -16,6 +17,9 @@ interface FormInputTimeProps<T extends FieldValues> {
   rules?: RegisterOptions<T, Path<T>>;
   disabled?: boolean;
 }
+
+const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
+const PERIODS: readonly ("AM" | "PM")[] = ["AM", "PM"];
 
 const FormInputTime = <T extends FieldValues>({
   name,
@@ -55,7 +59,7 @@ const FormInputTime = <T extends FieldValues>({
 
     return `${String(hour24).padStart(2, "0")}:${String(minute).padStart(
       2,
-      "0"
+      "0",
     )}`;
   };
 
@@ -64,12 +68,12 @@ const FormInputTime = <T extends FieldValues>({
     hour: number,
     minute: number,
     period: "AM" | "PM",
-    rawValue?: string
+    rawValue?: string,
   ) => {
     if (!rawValue) return placeholder;
     return `${String(hour).padStart(2, "0")}:${String(minute).padStart(
       2,
-      "0"
+      "0",
     )} ${period}`;
   };
 
@@ -82,28 +86,50 @@ const FormInputTime = <T extends FieldValues>({
     items,
     selected,
     onChange,
+    columnLabel,
   }: {
-    items: (number | string)[];
+    items: readonly (number | string)[];
     selected: number | string;
     onChange: (value: number | string) => void;
+    columnLabel: string;
   }) => (
-    <div className="h-32 overflow-y-auto scroll-smooth snap-y snap-mandatory">
-      <div className="py-2 mb-6">
-        {items.map((item) => (
-          <div
-            key={item}
-            onClick={() => onChange(item)}
-            className={`h-8 flex items-center justify-center cursor-pointer snap-center transition-all ${
-              item === selected
-                ? "bg-primary text-primary-content font-bold text-base rounded-lg mx-1"
-                : "text-base-content/60 hover:text-base-content text-sm"
-            }`}
-          >
-            {typeof item === "number"
-              ? String(item).padStart(2, "0")
-              : item.toString()}
-          </div>
-        ))}
+    <div className="flex flex-col min-w-0">
+      <span
+        className="text-[11px] font-medium text-center pb-1.5"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        {columnLabel}
+      </span>
+      <div className="h-36 overflow-y-auto scroll-smooth snap-y snap-mandatory space-y-0.5 pr-0.5">
+        {items.map((item) => {
+          const isSelected = item === selected;
+          return (
+            <button
+              key={item}
+              type="button"
+              onClick={() => onChange(item)}
+              aria-pressed={isSelected}
+              className={`w-full h-8 flex items-center justify-center cursor-pointer snap-center rounded-lg text-sm transition-colors tab-num ${
+                isSelected ? "font-semibold" : "spark-row-hover"
+              }`}
+              style={
+                isSelected
+                  ? {
+                      background: "var(--spark-lime)",
+                      color: "var(--spark-on-accent)",
+                    }
+                  : {
+                      background: "transparent",
+                      color: "var(--spark-text-secondary)",
+                    }
+              }
+            >
+              {typeof item === "number"
+                ? String(item).padStart(2, "0")
+                : item.toString()}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -115,10 +141,17 @@ const FormInputTime = <T extends FieldValues>({
       rules={rules}
       render={({ field, fieldState: { error } }) => {
         const { hour, minute, period } = parseTime(field.value);
+        const minuteOptions = Array.from(
+          new Set(
+            field.value && Number.isFinite(minute) && minute >= 0 && minute < 60
+              ? [0, 30, minute]
+              : [0, 30],
+          ),
+        ).sort((a, b) => a - b);
 
         const handleChange = (
           type: "hour" | "minute" | "period",
-          value: number | string
+          value: number | string,
         ) => {
           const current = parseTime(field.value);
           const next = {
@@ -154,49 +187,81 @@ const FormInputTime = <T extends FieldValues>({
                 readOnly
                 onClick={() => !disabled && setIsOpen((prev) => !prev)}
                 disabled={disabled}
-                className={`input input-bordered w-full rounded-full px-4 py-2 cursor-pointer ${
-                  error ? "input-error" : ""
+                className={`spark-input w-full rounded-lg px-3.5 py-2.5 pr-9 text-sm min-h-[40px] focus:outline-none tab-num ${
+                  disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
                 }`}
+                style={
+                  error
+                    ? { borderColor: "var(--color-error, #ff5470)" }
+                    : undefined
+                }
               />
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 ${
+                  disabled ? "opacity-40" : "opacity-65"
+                }`}
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                <Clock size={15} strokeWidth={1.85} />
+              </span>
 
               {isOpen && !disabled && (
-                <div className="absolute mt-2 bg-base-200 rounded-box shadow-xl p-3 w-full max-w-sm z-[9999999]">
+                <div
+                  className="absolute left-0 mt-2 rounded-xl p-3 w-full min-w-[240px] max-w-xs z-50 spark-popover"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border-strong)",
+                    color: "var(--spark-text)",
+                  }}
+                >
                   <div className="grid grid-cols-3 gap-2 mb-3">
                     {/* Hours */}
                     <ScrollPicker
-                      items={Array.from({ length: 12 }, (_, i) => i + 1)}
+                      columnLabel="Hour"
+                      items={HOURS}
                       selected={hour}
                       onChange={(v) => handleChange("hour", v)}
                     />
 
-                    {/* Minutes */}
+                    {/* Minutes (30-min slots; preserves any existing custom minute) */}
                     <ScrollPicker
-                      items={Array.from({ length: 60 }, (_, i) => i)}
+                      columnLabel="Min"
+                      items={minuteOptions}
                       selected={minute}
                       onChange={(v) => handleChange("minute", v)}
                     />
 
                     {/* AM/PM */}
                     <ScrollPicker
-                      items={["AM", "PM"]}
+                      columnLabel="Period"
+                      items={PERIODS}
                       selected={period}
                       onChange={(v) => handleChange("period", v)}
                     />
                   </div>
-                  <div className="flex justify-between">
+                  <div
+                    className="flex items-center justify-between pt-2.5"
+                    style={{ borderTop: "1px solid var(--spark-border)" }}
+                  >
                     <button
                       type="button"
                       onClick={handleNow}
-                      className="btn btn-primary btn-xs"
+                      className="rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition-opacity hover:opacity-90"
+                      style={{
+                        background: "var(--spark-lime)",
+                        color: "var(--spark-on-accent)",
+                      }}
                     >
                       Now
                     </button>
 
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={handleClear}
-                        className="btn btn-ghost btn-xs"
+                        className="rounded-md px-2 py-1 text-xs font-medium cursor-pointer spark-row-hover"
+                        style={{ color: "var(--spark-text-secondary)" }}
                       >
                         Clear
                       </button>
@@ -204,9 +269,13 @@ const FormInputTime = <T extends FieldValues>({
                       <button
                         type="button"
                         onClick={() => setIsOpen(false)}
-                        className="btn btn-ghost btn-xs"
+                        className="rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer spark-row-hover"
+                        style={{
+                          color: "var(--spark-text)",
+                          border: "1px solid var(--spark-border)",
+                        }}
                       >
-                        Close
+                        Done
                       </button>
                     </div>
                   </div>
@@ -222,10 +291,18 @@ const FormInputTime = <T extends FieldValues>({
                 non-blocking — nudges the user to re-check AM vs PM. */}
             {field.value && period === "AM" && (hour === 12 || hour <= 5) && (
               <label className="label py-1">
-                <span className="label-text-alt text-warning">
-                  ⚠ {formatDisplay(hour, minute, period, field.value)} is an
-                  overnight time — most activations run during the day.
-                  Double-check AM vs PM.
+                <span className="label-text-alt text-warning inline-flex items-start gap-1.5">
+                  <AlertTriangle
+                    size={14}
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                    className="shrink-0 mt-0.5"
+                  />
+                  <span>
+                    {formatDisplay(hour, minute, period, field.value)} is an
+                    overnight time — most activations run during the day.
+                    Double-check AM vs PM.
+                  </span>
                 </span>
               </label>
             )}

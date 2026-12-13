@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2 } from "lucide-react";
 import type { AmbassadorReadiness } from "./talentReadinessClient";
 import {
   describeComplianceBadges,
@@ -221,7 +221,13 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                   style={{ color: "inherit" }}
                 >
                   Ambassador
-                  {sort?.key === "name" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                  {sort?.key === "name" ? (
+                    sort.dir === "asc" ? (
+                      <ArrowUp size={12} strokeWidth={2.2} aria-hidden="true" />
+                    ) : (
+                      <ArrowDown size={12} strokeWidth={2.2} aria-hidden="true" />
+                    )
+                  ) : null}
                 </button>
               </th>
               <th
@@ -250,7 +256,13 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                   style={{ color: "inherit" }}
                 >
                   Location &amp; TZ
-                  {sort?.key === "location" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                  {sort?.key === "location" ? (
+                    sort.dir === "asc" ? (
+                      <ArrowUp size={12} strokeWidth={2.2} aria-hidden="true" />
+                    ) : (
+                      <ArrowDown size={12} strokeWidth={2.2} aria-hidden="true" />
+                    )
+                  ) : null}
                 </button>
               </th>
               <th
@@ -272,7 +284,13 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                   style={{ color: "inherit" }}
                 >
                   Tier &amp; Rating
-                  {sort?.key === "rating" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                  {sort?.key === "rating" ? (
+                    sort.dir === "asc" ? (
+                      <ArrowUp size={12} strokeWidth={2.2} aria-hidden="true" />
+                    ) : (
+                      <ArrowDown size={12} strokeWidth={2.2} aria-hidden="true" />
+                    )
+                  ) : null}
                 </button>
               </th>
               <th
@@ -294,7 +312,13 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                   style={{ color: "inherit" }}
                 >
                   Gigs
-                  {sort?.key === "jobs" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                  {sort?.key === "jobs" ? (
+                    sort.dir === "asc" ? (
+                      <ArrowUp size={12} strokeWidth={2.2} aria-hidden="true" />
+                    ) : (
+                      <ArrowDown size={12} strokeWidth={2.2} aria-hidden="true" />
+                    )
+                  ) : null}
                 </button>
               </th>
               <th

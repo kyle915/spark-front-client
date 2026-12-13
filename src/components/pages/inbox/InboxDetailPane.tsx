@@ -557,7 +557,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
             {onStep ? (
               <QuickPeekQueueStepper
                 index={index}
@@ -568,14 +568,29 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                 nextAriaLabel="Next inbox item (j)"
               />
             ) : null}
+            {hasStore && onOpenStore ? (
+              <button
+                type="button"
+                onClick={() => onOpenStore(item)}
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer spark-row-hover"
+                style={{
+                  background: "transparent",
+                  color: "var(--spark-text-secondary)",
+                  border: "none",
+                }}
+                title="Open store history, contacts, and past recaps"
+              >
+                <Store size={13} strokeWidth={1.85} aria-hidden="true" />
+                Open store
+              </button>
+            ) : null}
             <Link
               to={fullHref}
               state={{ from: "/inbox" }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium no-underline transition spark-row-hover"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium no-underline transition spark-row-hover"
               style={{
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-                background: "var(--spark-surface-2)",
+                color: "var(--spark-text-secondary)",
+                background: "transparent",
               }}
               title="Open full request (Enter)"
             >
@@ -619,9 +634,9 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
         </div>
       </div>
 
-      {/* 1-click inline triage action bar */}
+      {/* 3-tier triage action bar: primary Approve, secondary Decline, quiet ghost utilities */}
       <div
-        className="px-5 py-3 flex items-center justify-between gap-2 flex-wrap shrink-0"
+        className="px-5 py-2.5 flex items-center justify-between gap-2 flex-wrap shrink-0"
         style={{
           borderBottom: "1px solid var(--spark-border)",
           background: "var(--spark-surface-2)",
@@ -635,7 +650,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
               successLabel="Approved"
               disabled={actingDisabled}
               onClick={() => onApprove(item)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
+              className="btn-lime spark-btn-primary !px-3.5 !py-1.5 !text-xs inline-flex items-center gap-1.5 rounded-lg font-semibold transition cursor-pointer"
               style={{
                 background: "var(--spark-lime)",
                 color: "var(--spark-on-accent)",
@@ -661,7 +676,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
               style={{
                 background: declineOpen
                   ? "var(--spark-danger-bg)"
-                  : "var(--spark-surface)",
+                  : "transparent",
                 color: "var(--spark-flag-ink)",
                 border: "1px solid var(--spark-border)",
                 opacity: actingDisabled || declining ? 0.5 : 1,
@@ -672,33 +687,18 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
               {declining ? "Declining…" : "Decline"}
             </button>
           ) : null}
+        </div>
 
-          {onDismiss ? (
-            <button
-              type="button"
-              onClick={() => onDismiss(item)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer spark-row-hover"
-              style={{
-                background: "var(--spark-surface)",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-              }}
-              title="Dismiss from inbox & mark read (e)"
-            >
-              <EyeOff size={13} strokeWidth={1.85} aria-hidden="true" />
-              Dismiss
-            </button>
-          ) : null}
-
+        <div className="flex items-center gap-1 flex-wrap">
           {item.unread && onMarkRead ? (
             <button
               type="button"
               onClick={() => onMarkRead(item)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer spark-row-hover"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer spark-row-hover"
               style={{
                 background: "transparent",
                 color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-border)",
+                border: "none",
               }}
               title="Clear unread indicator without dismissing"
             >
@@ -706,23 +706,21 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
               Mark read
             </button>
           ) : null}
-        </div>
 
-        <div className="flex items-center gap-2">
-          {hasStore && onOpenStore ? (
+          {onDismiss ? (
             <button
               type="button"
-              onClick={() => onOpenStore(item)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer spark-row-hover"
+              onClick={() => onDismiss(item)}
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer spark-row-hover"
               style={{
-                background: "var(--spark-surface)",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
+                background: "transparent",
+                color: "var(--spark-text-secondary)",
+                border: "none",
               }}
-              title="Open store history, contacts, and past recaps"
+              title="Dismiss from inbox & mark read (e)"
             >
-              <Store size={13} strokeWidth={1.85} aria-hidden="true" />
-              Open store
+              <EyeOff size={13} strokeWidth={1.85} aria-hidden="true" />
+              Dismiss
             </button>
           ) : null}
         </div>

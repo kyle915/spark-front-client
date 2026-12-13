@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s60",
+    date: "December 13, 2026",
+    title: "Studio-Grade Visual Polish Across Account Map, Editorial Recaps & Photo Wall, Sharper Charts, Cleaner Forms & Mobile Ergonomics",
+    items: [
+      "Unified Spark's typography, corner scale, and calm color hierarchy across every workspace screen—replacing routine warning highlights on selections and normal period changes so orange stands out strictly when something needs your attention.",
+      "Account Map now displays twice as many stores at a glance in a cleaner right-hand rail with hover-revealed scheduling, moves Buyer Pack creation to the banner level instead of repeating it on every door, and quiets Field Store Signal actions.",
+      "Shareable Recaps feature sharper light-paper contrast and borderless 4:3 editorial contact sheets (hiding raw camera filenames and duplicate status badges), while Photo Wall consolidates into a single compact toolbar with hover-revealed selection checkboxes.",
+      "Program Performance aligns headline KPI numerals cleanly above single-overlay Benchmark charts with crisp tabular axis typography; Client Home tucks deeper breakdowns behind an expandable bar so your core overview fits effortlessly on screen; mobile sticky controls and alerts stay clear of the top bar and bottom dock; and Bulk Upload, Express Request Forms, Ask Spark, What's New, Brand Kit, Inbox, Workspace, and Settings all share one cohesive studio finish.",
+    ],
+  },
+  {
     id: "2026-12-13s59",
     date: "December 13, 2026",
     title: "Head-to-Head Banner Compare, Executive Activation Plan Readouts, SKU-Prefilled Booking Intelligence, Interactive Buyer Pitch Decks & Faster Reporting",

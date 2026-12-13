@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { commitMutation, fetchQuery } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link } from "react-router";
@@ -14,7 +14,7 @@ import { UpdateClientRecapDraftMutation } from "@/api/mutations/ClientRecapDraft
 import type { ClientRecapDraftMutationsUpdateMutation as UpdateType } from "@api/mutations/__generated__/ClientRecapDraftMutationsUpdateMutation.graphql";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { SparkIllustration } from "@/shared/SparkIllustration";
-import { photoCaption, type GalleryPhoto } from "./photoGallery";
+import { photoCaption, storeLabel, type GalleryPhoto } from "./photoGallery";
 import {
   EMPTY_LIBRARY_FILTERS,
   filterChips,
@@ -38,24 +38,71 @@ const fieldStyle: React.CSSProperties = {
   border: "1px solid var(--spark-border)",
   background: "var(--spark-surface)",
   color: "var(--spark-text)",
-  borderRadius: 10,
-  padding: "8px 10px",
-  fontSize: 14,
-  minHeight: 38,
+  borderRadius: 8,
+  padding: "5px 10px",
+  fontSize: 13,
+  minHeight: 34,
 };
 
+/** Compact editorial baseline label: "Whole Foods #104, TX". */
+function formatPhotoStoreState(
+  p: Pick<GalleryPhoto, "store" | "state">,
+): string {
+  const store = storeLabel(p.store);
+  const state = p.state.trim();
+  if (store && state) {
+    const escaped = state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:,|\\s)${escaped}$`, "i").test(store)
+      ? store
+      : `${store}, ${state}`;
+  }
+  return store || state;
+}
+
+/** Tabular calendar date label for photo captions: "Oct 4, 2026". */
+function formatPhotoShortDate(iso: string): string {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 /**
- * The search box: type what you are after in plain words ("best crowd
- * photos at Kroger in Texas"). The server turns it into filters, shown as
- * chips you can remove. Quick chips add a tag type with one tap.
+ * Unified compact photo search & filter bar: typing instantly filters local
+ * store/address in gallery mode, while pressing Enter / clicking Search /
+ * toggling Semantic AI runs server-interpreted AI library search.
  */
 export const LibrarySearchBar: React.FC<{
   tenantId: string;
   filters: LibraryFilters;
   options: Options;
   onFilters: (f: LibraryFilters) => void;
-}> = ({ tenantId, filters, options, onFilters }) => {
-  const [draft, setDraft] = useState(filters.text);
+  storeDraft?: string;
+  onStoreDraftChange?: (next: string) => void;
+  leadingSlot?: ReactNode;
+  inlineFiltersSlot?: ReactNode;
+  extraRowSlot?: ReactNode;
+  statusNote?: string | null;
+}> = ({
+  tenantId,
+  filters,
+  options,
+  onFilters,
+  storeDraft,
+  onStoreDraftChange,
+  leadingSlot,
+  inlineFiltersSlot,
+  extraRowSlot,
+  statusNote,
+}) => {
+  const libraryActive = isSearching(filters);
+  const [draft, setDraft] = useState(
+    libraryActive ? filters.text : (storeDraft ?? filters.text),
+  );
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -84,96 +131,137 @@ export const LibrarySearchBar: React.FC<{
   }, []);
 
   useEffect(() => {
-    setDraft(filters.text);
-  }, [filters.text]);
+    if (libraryActive) {
+      setDraft(filters.text);
+    } else if (storeDraft !== undefined) {
+      setDraft(storeDraft);
+    }
+  }, [libraryActive, filters.text, storeDraft]);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const words = draft.trim();
-    if (!words || busy) return;
+  const runAiSearch = async (words: string, semanticFlag?: boolean) => {
+    const cleaned = words.trim();
+    if (!cleaned || busy) return;
+    const useSemantic = semanticFlag ?? Boolean(filters.semantic);
     setBusy(true);
     setNote("");
+    onStoreDraftChange?.("");
     try {
       const data = await fetchQuery<InterpretQueryType>(environment, InterpretPhotoSearchQuery, {
         tenantId,
-        text: words,
+        text: cleaned,
       }).toPromise();
       const result = data?.interpretPhotoSearch;
       if (!result) {
-        onFilters({ ...filters, text: words });
+        onFilters({ ...filters, text: cleaned, semantic: useSemantic });
         setNote("Searched your words as typed.");
         return;
       }
-      onFilters({ ...fromInterpretation(result.filters), semantic: filters.semantic });
+      onFilters({ ...fromInterpretation(result.filters), semantic: useSemantic });
       if (!result.ok && result.reason) setNote(result.reason);
     } catch {
-      onFilters({ ...filters, text: words });
+      onFilters({ ...filters, text: cleaned, semantic: useSemantic });
       setNote("Searched your words as typed.");
     } finally {
       setBusy(false);
     }
   };
 
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runAiSearch(draft);
+  };
+
   const clear = () => {
     setDraft("");
     setNote("");
+    onStoreDraftChange?.("");
     onFilters(EMPTY_LIBRARY_FILTERS);
   };
 
   return (
-    <div className="spark-card p-3 space-y-3">
-      <form
-        className="flex items-center gap-2 flex-wrap"
-        onSubmit={(e) => void submit(e)}
-        role="search"
-      >
-        <input
-          ref={searchInputRef}
-          type="search"
-          aria-label="Search photos"
-          placeholder="Search photos, like “best crowd photos at Kroger in Texas” (/)"
-          style={{ ...fieldStyle, flex: "1 1 320px", minWidth: 220 }}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <button
-          type="button"
-          aria-pressed={Boolean(filters.semantic)}
-          onClick={() => onFilters({ ...filters, semantic: !filters.semantic })}
-          title="Rank matching photos semantically by concept, mood, and scene"
-          className="px-3 py-2 rounded-xl font-semibold text-xs cursor-pointer transition"
-          style={{
-            background: filters.semantic ? "var(--spark-lime)" : "var(--spark-surface-2)",
-            color: filters.semantic ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
-            border: `1px solid ${filters.semantic ? "var(--spark-lime)" : "var(--spark-border)"}`,
-          }}
+    <div className="spark-card p-2.5 space-y-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        {leadingSlot}
+        <form
+          className="flex items-center gap-1.5 flex-1 min-w-[230px]"
+          onSubmit={(e) => void submit(e)}
+          role="search"
         >
-          Semantic AI
-        </button>
-        <button
-          type="submit"
-          disabled={busy || !draft.trim()}
-          className="px-3 py-2 rounded-xl font-semibold text-sm disabled:opacity-50"
-          style={{
-            background: "var(--spark-lime)",
-            color: "var(--spark-on-accent)",
-          }}
-        >
-          {busy ? "Searching…" : "Search"}
-        </button>
-        {isSearching(filters) ? (
+          <input
+            ref={searchInputRef}
+            type="search"
+            aria-label="Search photos, store, or address"
+            placeholder="Filter store, address, or press Enter for AI search (/)"
+            style={{ ...fieldStyle, flex: "1 1 200px", minWidth: 150 }}
+            value={draft}
+            onChange={(e) => {
+              const val = e.target.value;
+              setDraft(val);
+              if (!libraryActive && onStoreDraftChange) {
+                onStoreDraftChange(val);
+              }
+            }}
+          />
+          <button
+            type="button"
+            aria-pressed={Boolean(filters.semantic)}
+            onClick={() => {
+              const nextSemantic = !filters.semantic;
+              if (nextSemantic && !libraryActive && draft.trim()) {
+                void runAiSearch(draft, true);
+              } else {
+                onFilters({ ...filters, semantic: nextSemantic });
+              }
+            }}
+            title="Rank matching photos semantically by concept, mood, and scene"
+            className="px-2.5 py-1.5 rounded-[8px] font-semibold text-xs cursor-pointer transition whitespace-nowrap shrink-0"
+            style={{
+              minHeight: 34,
+              background: filters.semantic ? "var(--spark-lime)" : "var(--spark-surface-2)",
+              color: filters.semantic ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
+              border: `1px solid ${filters.semantic ? "var(--spark-lime)" : "var(--spark-border)"}`,
+            }}
+          >
+            Semantic AI
+          </button>
+          <button
+            type="submit"
+            disabled={busy || !draft.trim()}
+            className="px-2.5 py-1.5 rounded-[8px] font-semibold text-xs cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            style={{
+              minHeight: 34,
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+            }}
+          >
+            {busy ? "Searching…" : "Search"}
+          </button>
+        </form>
+
+        {inlineFiltersSlot}
+
+        {libraryActive ? (
           <button
             type="button"
             onClick={clear}
-            className="underline text-sm"
-            style={{ color: "var(--spark-text-secondary)" }}
+            className="underline text-xs px-1 cursor-pointer shrink-0"
+            style={{
+              color: "var(--spark-text-secondary)",
+              background: "none",
+              border: 0,
+            }}
           >
             Clear search
           </button>
         ) : null}
-      </form>
+      </div>
 
-      <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="Photo types">
+      <div
+        className="flex items-center gap-1.5 flex-wrap pt-2 border-t"
+        style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+        role="group"
+        aria-label="Photo types"
+      >
         {QUICK_SHOWS.map((key) => {
           const on = filters.shows.includes(key);
           return (
@@ -182,7 +270,7 @@ export const LibrarySearchBar: React.FC<{
               type="button"
               aria-pressed={on}
               onClick={() => onFilters({ ...filters, shows: toggleKey(filters.shows, key) })}
-              className={`pill-btn whitespace-nowrap ${on ? "on" : ""}`}
+              className={`pill-btn !py-1 !px-2.5 !text-xs whitespace-nowrap ${on ? "on" : ""}`}
             >
               {options.shows.get(key) ?? key}
             </button>
@@ -192,15 +280,16 @@ export const LibrarySearchBar: React.FC<{
           type="button"
           aria-pressed={filters.hideIssues}
           onClick={() => onFilters({ ...filters, hideIssues: !filters.hideIssues })}
-          className={`pill-btn whitespace-nowrap ${filters.hideIssues ? "on" : ""}`}
+          className={`pill-btn !py-1 !px-2.5 !text-xs whitespace-nowrap ${filters.hideIssues ? "on" : ""}`}
         >
           Hide blurry or dark
         </button>
-        <label className="inline-flex items-center gap-1.5 text-sm ml-auto">
+        {extraRowSlot}
+        <label className="inline-flex items-center gap-1.5 text-xs ml-auto">
           <span style={{ color: "var(--spark-text-meta)" }}>Sort</span>
           <select
             aria-label="Sort photos"
-            style={{ ...fieldStyle, minHeight: 32, padding: "4px 8px" }}
+            style={{ ...fieldStyle, minHeight: 28, padding: "2px 8px", fontSize: 12 }}
             value={filters.sort}
             onChange={(e) => onFilters({ ...filters, sort: e.target.value })}
           >
@@ -216,7 +305,7 @@ export const LibrarySearchBar: React.FC<{
 
       {chips.length > 0 ? (
         <ul
-          className="flex items-center gap-2 flex-wrap list-none p-0 m-0"
+          className="flex items-center gap-1.5 flex-wrap list-none p-0 m-0"
           aria-label="Search filters in use"
         >
           {chips.map((chip) => (
@@ -224,7 +313,7 @@ export const LibrarySearchBar: React.FC<{
               <button
                 type="button"
                 onClick={() => onFilters(chip.without)}
-                className="inline-flex items-center gap-1.5 text-sm px-2.5 py-1 rounded-full"
+                className="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full cursor-pointer"
                 style={{
                   border: "1px solid var(--spark-border)",
                   background: "var(--spark-surface-2)",
@@ -241,9 +330,9 @@ export const LibrarySearchBar: React.FC<{
           ))}
         </ul>
       ) : null}
-      {note ? (
-        <p className="text-sm m-0" style={{ color: "var(--spark-text-meta)" }}>
-          {note}
+      {note || statusNote ? (
+        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+          {note || statusNote}
         </p>
       ) : null}
     </div>
@@ -377,10 +466,18 @@ export const LibraryGrid: React.FC<{
             .filter(Boolean)
             .join(" · ");
           const quality = qualityWord(p.qualityScore);
+          const storeState = formatPhotoStoreState(g);
+          const dateLabel = formatPhotoShortDate(g.eventDate);
+          const metaPill = [tags || p.category || "Field photo", quality]
+            .filter(Boolean)
+            .join(" · ");
+          const fullTitle = [p.caption, tags, quality, ...p.products, photoCaption(g)]
+            .filter(Boolean)
+            .join(" · ");
           return (
-            <li key={p.id}>
+            <li key={p.id} className="group">
               <div
-                className="group relative overflow-hidden"
+                className="relative overflow-hidden"
                 style={{
                   borderRadius: 12,
                   border: on
@@ -403,11 +500,11 @@ export const LibraryGrid: React.FC<{
                     eager={i < 12}
                     alt={p.caption || tags || "Field photo"}
                     className="w-full aspect-[4/3]"
-                    imgClassName="transition duration-200 group-hover:scale-[1.02]"
+                    imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
                   />
                   <span
                     aria-hidden
-                    className="absolute bottom-2 right-2 w-7 h-7 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
+                    className="absolute bottom-2 right-2 w-7 h-7 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                     style={{
                       background: "rgba(20, 22, 15, 0.72)",
                       color: "#ffffff",
@@ -418,7 +515,11 @@ export const LibraryGrid: React.FC<{
                 </button>
                 <label
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute top-2 left-2 z-10 inline-flex items-center justify-center w-7 h-7 rounded-lg cursor-pointer transition"
+                  className={`absolute top-2 left-2 z-10 inline-flex items-center justify-center w-7 h-7 rounded-lg cursor-pointer transition-opacity ${
+                    on || selected.size > 0
+                      ? "opacity-100"
+                      : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100"
+                  }`}
                   style={{
                     background: on ? "var(--spark-lime)" : "rgba(255, 255, 255, 0.92)",
                     border: on
@@ -455,40 +556,42 @@ export const LibraryGrid: React.FC<{
                   </span>
                 ) : null}
               </div>
-              <p className="text-xs mt-1.5 font-semibold truncate" title={p.caption}>
-                {p.caption || tags || p.category || "Field photo"}
-              </p>
-              {tags || quality ? (
+              <div className="mt-1.5 flex items-baseline justify-between gap-2 min-w-0">
                 <p
-                  className="text-xs truncate"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                  title={[tags, quality, ...p.products].filter(Boolean).join(" · ")}
+                  className="text-xs font-medium truncate m-0"
+                  style={{ color: "var(--spark-text)" }}
+                  title={fullTitle}
                 >
-                  {[tags, quality].filter(Boolean).join(" · ")}
+                  {storeState || p.caption || tags || p.category || "Field photo"}
                 </p>
-              ) : null}
-              {p.products.length > 0 ? (
-                <p
-                  className="text-xs truncate"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                  title={p.products.join(", ")}
+                {dateLabel ? (
+                  <span
+                    className="shrink-0 text-[11px] tab-num whitespace-nowrap"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {dateLabel}
+                  </span>
+                ) : null}
+              </div>
+              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-[11px] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+                <span
+                  className="truncate px-1.5 py-0.5 rounded"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                  title={fullTitle}
                 >
-                  {p.products.join(", ")}
-                </p>
-              ) : null}
-              <p
-                className="text-xs truncate"
-                style={{ color: "var(--spark-text-meta)" }}
-                title={photoCaption(g)}
-              >
+                  {metaPill}
+                </span>
                 <Link
                   to={`/recap/view-custom/${p.recapUuid}`}
-                  style={{ color: "inherit" }}
-                  className="hover:underline"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                  className="shrink-0 hover:underline whitespace-nowrap"
                 >
-                  {photoCaption(g) || "Open recap"}
+                  Open recap
                 </Link>
-              </p>
+              </div>
             </li>
           );
         })}

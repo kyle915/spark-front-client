@@ -1,8 +1,25 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import { useRecapPhotoSrc } from "@/recap/recapPhotoLoader";
 import { CopyBrandedCardButton } from "./CopyBrandedCardButton";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+
+const IMAGE_FILE_EXT_RE =
+  /\.(?:heic|heif|jpe?g|png|webp|gif|bmp|tiff?|avif|mp4|mov|m4v|webm)$/i;
+const CAMERA_PREFIX_RE =
+  /^(?:img|dsc|pxl|dcim|mvimg|vid|mov|photo|image|screenshot|screen\s*shot|file|snap|capture|upload|blob|fullsizerender)[\s_\-.]*\d*/i;
+
+/**
+ * Detects raw camera / device filenames like `IMG_4829.HEIC`, `PXL_20261210.jpg`,
+ * or UUID uploads so editorial lightboxes can prefer a clean human caption.
+ */
+function isRawCameraFilename(value: string | null | undefined): boolean {
+  const s = (value ?? "").trim();
+  if (!s || !IMAGE_FILE_EXT_RE.test(s)) return false;
+  if (!/\s/.test(s)) return true;
+  return CAMERA_PREFIX_RE.test(s);
+}
 
 export type PhotoLightboxItem = {
   name?: string;
@@ -28,7 +45,7 @@ const C = {
 
 /**
  * Shared recap + campaign photo overlay.
- * Esc / ← / →, click-to-zoom, thumb strip. No slideshow or share chrome.
+ * Esc / ArrowLeft / ArrowRight, click-to-zoom, thumb strip. No slideshow or share chrome.
  */
 export function PhotoLightbox({
   photos,
@@ -90,6 +107,21 @@ export function PhotoLightbox({
 
   if (!photo) return null;
 
+  const captionText = (photo.caption ?? "").trim();
+  const nameText = (photo.name ?? "").trim();
+  const humanName = nameText && !isRawCameraFilename(nameText) ? nameText : "";
+  const showSecondaryName = Boolean(
+    captionText &&
+      humanName &&
+      captionText.toLowerCase() !== humanName.toLowerCase() &&
+      !captionText.toLowerCase().includes(humanName.toLowerCase()),
+  );
+  const accessibleLabel =
+    captionText || humanName || nameText || `Photo ${index + 1} of ${photos.length}`;
+  const cardTitle = humanName || captionText || "Field activation";
+  const cardCaption =
+    captionText && captionText !== cardTitle ? captionText : null;
+
   const arrowBtn: React.CSSProperties = {
     background: "rgba(10,13,9,0.6)",
     color: C.text,
@@ -97,7 +129,6 @@ export function PhotoLightbox({
     borderRadius: 9999,
     width: 44,
     height: 44,
-    fontSize: 22,
     lineHeight: 1,
     display: "inline-flex",
     alignItems: "center",
@@ -118,7 +149,7 @@ export function PhotoLightbox({
       style={{ background: "rgba(10,13,9,0.78)", backdropFilter: "blur(10px)" }}
       role="dialog"
       aria-modal="true"
-      aria-label={photo.caption || photo.name || `Photo ${index + 1} of ${photos.length}`}
+      aria-label={accessibleLabel}
     >
       {!hideCopyCard || headerAction ? (
         <div
@@ -132,8 +163,8 @@ export function PhotoLightbox({
                 kind: "field-photo",
                 photoUrl: stagePhoto.src || photo.url,
                 fallbackPhotoUrl: photo.thumb ?? photo.rawUrl ?? null,
-                title: photo.name || "Field activation",
-                caption: photo.caption ?? null,
+                title: cardTitle,
+                caption: cardCaption,
               }}
             />
           ) : null}
@@ -153,7 +184,6 @@ export function PhotoLightbox({
           borderRadius: 9999,
           width: 40,
           height: 40,
-          fontSize: 20,
           lineHeight: 1,
           display: "inline-flex",
           alignItems: "center",
@@ -161,7 +191,7 @@ export function PhotoLightbox({
           cursor: "pointer",
         }}
       >
-        ✕
+        <X size={18} strokeWidth={1.75} aria-hidden="true" />
       </button>
 
       <div
@@ -171,7 +201,7 @@ export function PhotoLightbox({
       >
         {hasPrev ? (
           <button type="button" onClick={stepPrev} aria-label="Previous photo" style={arrowBtn}>
-            ‹
+            <ChevronLeft size={22} strokeWidth={1.75} aria-hidden="true" />
           </button>
         ) : (
           <span aria-hidden style={{ width: 44, flex: "0 0 auto" }} />
@@ -223,7 +253,7 @@ export function PhotoLightbox({
                 ref={stagePhoto.attachRef}
                 key={stagePhoto.src}
                 src={stagePhoto.src}
-                alt={photo.caption || photo.name || `Photo ${index + 1}`}
+                alt={captionText || humanName || nameText || `Photo ${index + 1}`}
                 loading="eager"
                 decoding="async"
                 onLoad={stagePhoto.handleLoad}
@@ -248,7 +278,7 @@ export function PhotoLightbox({
               </div>
             )}
           </div>
-          {(photo.caption || photo.name) && (
+          {(captionText || nameText) && (
             <figcaption
               style={{
                 marginTop: 12,
@@ -258,20 +288,17 @@ export function PhotoLightbox({
                 maxWidth: 720,
               }}
             >
-              {photo.caption && photo.name &&
-              photo.caption.trim().toLowerCase() !==
-                photo.name.trim().toLowerCase() &&
-              !photo.caption
-                .toLowerCase()
-                .includes(photo.name.trim().toLowerCase()) ? (
+              {captionText && showSecondaryName ? (
                 <>
-                  <span style={{ color: C.text }}>{photo.caption}</span>
+                  <span style={{ color: C.text }}>{captionText}</span>
                   <span style={{ display: "block", marginTop: 4, fontSize: 12 }}>
-                    {photo.name}
+                    {humanName}
                   </span>
                 </>
+              ) : captionText ? (
+                <span style={{ color: C.text }}>{captionText}</span>
               ) : (
-                photo.caption || photo.name
+                nameText
               )}
             </figcaption>
           )}
@@ -291,7 +318,7 @@ export function PhotoLightbox({
 
         {hasNext ? (
           <button type="button" onClick={stepNext} aria-label="Next photo" style={arrowBtn}>
-            ›
+            <ChevronRight size={22} strokeWidth={1.75} aria-hidden="true" />
           </button>
         ) : (
           <span aria-hidden style={{ width: 44, flex: "0 0 auto" }} />

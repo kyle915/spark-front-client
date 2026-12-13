@@ -30,9 +30,9 @@ export const KpiDeltaBadge: React.FC<{
         }
       : isPositive === false
         ? {
-            background: "rgba(210, 72, 27, 0.13)",
-            color: "var(--spark-flag-ink, var(--spark-orange, #ef5a2a))",
-            border: "1px solid rgba(210, 72, 27, 0.34)",
+            background: "rgba(var(--spark-ink-rgb), 0.05)",
+            color: "var(--spark-text-secondary)",
+            border: "1px solid var(--spark-border)",
           }
         : {
             background: "var(--spark-surface)",
@@ -52,7 +52,7 @@ export const KpiDeltaBadge: React.FC<{
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 max-w-full">
       <span
-        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-bold tab-num whitespace-nowrap"
+        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs tab-num whitespace-nowrap ${isPositive === true ? "font-semibold" : "font-medium"}`}
         style={style}
       >
         {direction === "up" ? (

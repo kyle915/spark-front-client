@@ -265,7 +265,7 @@ const ReceiptUpload: React.FC = () => {
           size="md"
           className="mx-auto mb-4"
         />
-        <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] mb-2" style={{ color: "#2b4c08" }}>
+        <p className="text-xs font-medium mb-2" style={{ color: "#2b4c08" }}>
           Receipt received
         </p>
         <h1 className="display text-2xl font-bold mb-3" style={{ letterSpacing: "-0.025em", color: "#14160f" }}>
@@ -290,8 +290,8 @@ const ReceiptUpload: React.FC = () => {
 
   return (
     <Shell>
-      <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] mb-1" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
-        {brand ? `${brand} · ` : ""}RECEIPT UPLOAD
+      <p className="text-xs font-medium mb-1" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
+        {brand ? `${brand} · ` : ""}Receipt upload
       </p>
       <h1 className="display text-2xl font-bold mb-1" style={{ letterSpacing: "-0.025em", color: "#14160f" }}>
         {headline}
@@ -320,8 +320,8 @@ const ReceiptUpload: React.FC = () => {
               <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
                 Preparing receipt photo…
               </span>
-              <span className="mono text-[10px]" style={{ letterSpacing: "0.14em", color: "rgba(20, 22, 15, 0.54)" }}>
-                OPTIMIZING FOR FAST UPLOAD
+              <span className="text-xs font-medium" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
+                Optimizing for fast upload
               </span>
             </div>
           ) : preview ? (
@@ -341,8 +341,8 @@ const ReceiptUpload: React.FC = () => {
                 <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
                   Choose from photo library
                 </span>
-                <span className="mono text-[10px]" style={{ letterSpacing: "0.14em", color: "rgba(20, 22, 15, 0.54)" }}>
-                  JPG · PNG · HEIC
+                <span className="text-xs font-medium" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
+                  JPG, PNG, or HEIC
                 </span>
                 <input
                   type="file"
@@ -434,7 +434,7 @@ const ReceiptUpload: React.FC = () => {
               }}
             >
               <TextField label="Store" value={storeName} onChange={setStoreName} placeholder="Where did you buy it?" />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label="Purchase date">
                   <input
                     type="date"
@@ -512,7 +512,7 @@ const ReceiptUpload: React.FC = () => {
 };
 
 const LABEL_CLS =
-  "block mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#4a4e42] mb-1.5";
+  "block text-xs font-medium text-[#4a4e42] mb-1.5";
 const CONTROL_CLS =
   "w-full rounded-lg border border-[#dcddd5] bg-white px-3 py-2.5 text-[15px] text-[#14160f] focus:outline-none focus:border-[#14160f]";
 

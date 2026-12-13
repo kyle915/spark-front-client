@@ -179,7 +179,7 @@ describe("Wave 12 — Light/Dark Surface & Shadow Tokens, Chrome Polish & Quiet 
   it("Item #6c: calms SparkAccountMap store rows, styles prospect select & checkboxes, adds thin scrollbar and tab-num", () => {
     const map = read("src/components/pages/map/SparkAccountMap.tsx");
     expect(map).toContain("checkbox checkbox-xs cursor-pointer");
-    expect(map).toContain('accentColor: "var(--spark-orange)"');
+    expect(map).toContain('accentColor: "var(--spark-lime)"');
     expect(map).toContain("overflow-y-auto flex-1 spark-scroll-thin");
     expect(map).toContain("chip chip-muted tab-num cursor-pointer");
     expect(map).toContain("spark-focus-ring text-xs font-medium py-1 pl-2.5 pr-6 rounded-full");

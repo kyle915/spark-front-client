@@ -289,7 +289,7 @@ export default function NotificationBellPopover({
         role="dialog"
         aria-label="Notifications"
         data-testid="notification-bell-drawer"
-        className="fixed inset-x-0 bottom-0 sm:inset-auto sm:absolute sm:right-0 sm:top-auto sm:mt-2 w-full sm:w-[396px] sm:max-w-[calc(100vw-2rem)] rounded-t-2xl sm:rounded-xl overflow-hidden z-50 pb-[env(safe-area-inset-bottom)] sm:pb-0 flex flex-col max-h-[82dvh] sm:max-h-none"
+        className="spark-popover fixed inset-x-0 bottom-0 sm:inset-auto sm:absolute sm:right-0 sm:top-auto sm:mt-2 w-full sm:w-[396px] sm:max-w-[calc(100vw-2rem)] rounded-t-2xl sm:rounded-xl overflow-hidden z-50 pb-[env(safe-area-inset-bottom)] sm:pb-0 flex flex-col max-h-[82dvh] sm:max-h-none"
         style={{
           background: "var(--spark-surface)",
           border: "1px solid var(--spark-border)",
@@ -635,12 +635,29 @@ export default function NotificationBellPopover({
               </p>
             )}
             {loading ? (
-              <p
-                className="px-1 py-6 text-center text-xs"
-                style={{ color: "var(--spark-text-meta)" }}
+              <div
+                className="space-y-1.5"
+                aria-busy="true"
+                aria-label="Loading notifications"
               >
-                Loading…
-              </p>
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-start gap-2.5 px-2.5 py-2.5 rounded-xl"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    <div className="skeleton-block mt-1.5 h-2 w-2 rounded-full shrink-0" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="skeleton-block h-3.5 w-3/4 rounded" />
+                      <div className="skeleton-block h-3 w-full rounded" />
+                      <div className="skeleton-block h-2.5 w-16 rounded" />
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : !hasVisibleContent ? (
               <p
                 className="px-1 py-8 text-center text-xs"

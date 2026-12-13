@@ -1135,7 +1135,7 @@ function ExpressFormBody() {
         )}
 
         {/* Venue + Address */}
-        <Card title="VENUE">
+        <Card title="Venue">
           {hasStoreAccounts && (
             <Field label={`Your ${brandName} stores`}>
               <div className="relative">
@@ -1265,7 +1265,7 @@ function ExpressFormBody() {
         </Card>
 
         {/* Dates */}
-        <Card title="DATES & TIMES">
+        <Card title="Dates & times">
           {multiDateEvent ? (
             <EventActivationSchedule
               slots={visitSlots}
@@ -1532,7 +1532,7 @@ function ExpressFormBody() {
         {/* Scheduling — required choice. Tells the Ignite team whether
             this visit is already on the account's calendar or still
             needs to be booked. Pure metadata; doesn't change approval. */}
-        <Card title="SCHEDULING *">
+        <Card title="Scheduling *">
           <Field label="Is this already scheduled with the account? *">
             <div className="grid grid-cols-1 gap-2">
               {[
@@ -1590,7 +1590,7 @@ function ExpressFormBody() {
         </Card>
 
         {/* Request Type + BA count */}
-        <Card title="REQUEST">
+        <Card title="Request">
           <Field label="Request Type *">
             <select value={requestTypeId} onChange={(e) => setRequestTypeId(e.target.value)} className={inputCls}>
               <option value="">— Select —</option>
@@ -1678,7 +1678,7 @@ function ExpressFormBody() {
         </Card>
 
         {/* Products */}
-        <Card title="PRODUCTS *">
+        <Card title="Products *">
           {productTypes.length > 0 && (
             <div className="flex gap-1.5 flex-wrap mb-2">
               <button
@@ -1766,37 +1766,67 @@ function ExpressFormBody() {
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="mono text-[10px]" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.52))" }}>NO IMAGE</span>
+                        <span className="text-[11px] font-medium" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.52))" }}>No image</span>
                       </div>
                     )}
                   </div>
                   <div className="p-2.5">
                     <p className="text-xs font-semibold leading-tight line-clamp-2" style={{ color: "var(--spark-text, #14160f)" }}>{p.name}</p>
-                    <p className="mono text-[9px] mt-1" style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
-                      {p.productType?.name?.toUpperCase()}
-                    </p>
+                    {p.productType?.name ? (
+                      <p className="text-[11.5px] font-medium mt-1" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
+                        {p.productType.name}
+                      </p>
+                    ) : null}
                   </div>
                 </button>
               );
             })}
           </div>
           {productsLoading && (
-            <p className="mono text-[10px] mt-2" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>LOADING…</p>
+            <div
+              aria-busy="true"
+              aria-label="Loading products"
+              className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-2"
+            >
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl p-2.5 space-y-2"
+                  style={{
+                    background: "#fafaf7",
+                    border: "1px solid var(--spark-border, #dcddd5)",
+                  }}
+                >
+                  <div
+                    className="w-full aspect-square rounded-lg animate-pulse"
+                    style={{ background: "#ecece6" }}
+                  />
+                  <div
+                    className="h-3 w-4/5 rounded animate-pulse"
+                    style={{ background: "#e4e4dc" }}
+                  />
+                  <div
+                    className="h-2.5 w-1/2 rounded animate-pulse"
+                    style={{ background: "#ecece6" }}
+                  />
+                </div>
+              ))}
+            </div>
           )}
           {hasMore && !productsLoading && (
             <button
               type="button"
               onClick={loadMore}
-              className="mono text-[10px] font-semibold px-3 py-2 rounded-lg mt-2"
-              style={{ letterSpacing: "0.16em", background: "var(--spark-surface-2, #f1f1ec)", color: "var(--spark-text, #14160f)", border: "1px solid var(--spark-border, #dcddd5)" }}
+              className="text-xs font-semibold px-3 py-2 rounded-lg mt-2 cursor-pointer"
+              style={{ background: "var(--spark-surface-2, #f1f1ec)", color: "var(--spark-text, #14160f)", border: "1px solid var(--spark-border, #dcddd5)" }}
             >
-              LOAD MORE
+              Load more
             </button>
           )}
         </Card>
 
         {coBrandSiblings.length > 0 && (
-          <Card title="MULTI-BRAND ACTIVATION *">
+          <Card title="Multi-brand activation *">
             <CoBrandPicker
               hostName={brandName}
               siblings={coBrandSiblings}
@@ -1812,7 +1842,7 @@ function ExpressFormBody() {
         )}
 
         {showTorchNonActiveFields && (
-          <Card title="NON-ACTIVE PRODUCT *">
+          <Card title="Non-active product *">
             <Field label="Is Non-Active Product Required? *">
               <div className="grid grid-cols-1 gap-2">
                 {[
@@ -1877,7 +1907,7 @@ function ExpressFormBody() {
         )}
 
         {/* Requestor */}
-        <Card title="YOUR INFO">
+        <Card title="Your info">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Your Name *">
               <input
@@ -2614,13 +2644,13 @@ const TimeSlotSelect: React.FC<{
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <label className="block">
     <span
-      className="mono text-[11px] font-semibold block mb-1"
+      className="text-[13px] font-medium block mb-1.5"
       style={{
-        letterSpacing: "0.14em",
-        color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
+        letterSpacing: "-0.005em",
+        color: "#14160f",
       }}
     >
-      {label.toUpperCase()}
+      {label}
     </span>
     {children}
   </label>
@@ -2635,9 +2665,8 @@ const Card: React.FC<{ title: string; children: React.ReactNode }> = ({ title, c
     }}
   >
     <p
-      className="mono text-[10px] font-semibold"
+      className="text-xs font-medium"
       style={{
-        letterSpacing: "0.18em",
         color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
       }}
     >
