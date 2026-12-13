@@ -1194,7 +1194,7 @@ const ClientInner: React.FC = () => {
                     <div className="empty:hidden">
                       <ErrorBoundary fallback={null}>
                         <Suspense fallback={null}>
-                          <ProgramPacingBar tenantId={tenantId} />
+                          <ProgramPacingBar tenantId={tenantId} hideTerritoryBadge />
                         </Suspense>
                       </ErrorBoundary>
                     </div>

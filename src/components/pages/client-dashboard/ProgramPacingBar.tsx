@@ -33,9 +33,11 @@ import {
   writePacingPromptDismissed,
 } from "./programPacingHelpers";
 
-export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
-  tenantId,
-}) => {
+export const ProgramPacingBar: React.FC<{
+  tenantId: string;
+  /** Omit duplicate badge when parent page header already shows TerritoryScopeBadge. */
+  hideTerritoryBadge?: boolean;
+}> = ({ tenantId, hideTerritoryBadge = false }) => {
   const environment = useRelayEnvironment();
   const showAlert = useAlertStore((s) => s.showAlert);
   const scope = useActiveTerritoryScope();
@@ -366,7 +368,7 @@ export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
               ))}
             </select>
           ) : null}
-          {scope.active ? (
+          {scope.active && !hideTerritoryBadge ? (
             <TerritoryScopeBadge
               scope={scope}
               onResetToNational={() => setTerritoryMode("national")}
