@@ -2095,14 +2095,14 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
           className="min-w-0 space-y-4 xl:sticky xl:top-4"
           aria-label="Request properties and context"
         >
-          {/* Properties */}
+          {/* Account & venue */}
           {propertyRows.length > 0 ? (
-            <section className="spark-card p-4 space-y-2" aria-label="Properties">
+            <section className="spark-card p-4 space-y-2" aria-label="Account & venue">
               <h2
                 className="text-sm font-semibold m-0"
                 style={{ color: "var(--spark-text)" }}
               >
-                Properties
+                Account &amp; venue
               </h2>
               <dl className="m-0 text-xs" style={{ borderTop: HAIRLINE }}>
                 {propertyRows.map((row) => (
