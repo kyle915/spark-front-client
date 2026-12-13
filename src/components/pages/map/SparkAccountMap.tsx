@@ -477,9 +477,9 @@ export const StoreRow = memo(function StoreRow({
               <span className="shrink-0 flex items-center">
                 <CoverageMark coverage={store.coverage} size={14} />
               </span>
-              <span className="font-semibold text-[13px] leading-snug truncate">
+              <p className="font-semibold text-[13px] leading-snug truncate m-0">
                 {store.name}
-              </span>
+              </p>
             </button>
             <div className="flex items-center gap-1 shrink-0">
               <button
