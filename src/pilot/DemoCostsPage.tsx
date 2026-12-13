@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
@@ -15,9 +15,22 @@ import {
   type DemoCostRollupSortKey,
   type DemoCostVisitSortKey,
 } from "./pilotHelpers";
-import { ArrowUpRight, Check, Copy, Download, HelpCircle, Plus, Search, Split, Trash2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Download,
+  HelpCircle,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Split,
+  Trash2,
+} from "lucide-react";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { PlanGateCallout } from "./PlanGateCallout";
-import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
@@ -28,6 +41,11 @@ import {
 } from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { useAuthStore } from "@/store/authStore";
+import {
+  normalizeSharedPeriod,
+  periodToPilotPeriodKey,
+  useReportingPeriodStore,
+} from "@/store/reportingPeriodStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import {
   shouldShowMultiAgencySidebarLinks,
@@ -88,6 +106,81 @@ const GROUP_BY_LABELS: Record<string, string> = {
   provider: "Provider",
   month: "Month",
 };
+
+export const DemoCostsSkeleton: React.FC = () => (
+  <div
+    data-testid="demo-costs-skeleton"
+    aria-busy="true"
+    aria-label="Loading demo costs"
+    className="space-y-6 w-full"
+  >
+    {/* Cost Rollups card skeleton */}
+    <div className="spark-card p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="skeleton-block h-5 w-36 rounded" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="skeleton-block h-8 w-56 rounded-lg" />
+          <div className="skeleton-block h-8 w-40 rounded-lg" />
+          <div className="skeleton-block h-8 w-28 rounded-lg" />
+        </div>
+      </div>
+      <div
+        className="rounded-lg overflow-hidden"
+        style={{ border: "1px solid var(--spark-border)" }}
+      >
+        {[0, 1, 2, 3, 4, 5].map((row) => (
+          <div
+            key={row}
+            className="flex items-center justify-between gap-4 px-3 py-3"
+            style={{
+              borderTop: row > 0 ? "1px solid var(--spark-border)" : undefined,
+            }}
+          >
+            <div className="skeleton-block h-4 w-44 rounded" />
+            <div className="skeleton-block h-4 w-24 rounded hidden sm:block" />
+            <div className="skeleton-block h-4 w-20 rounded" />
+            <div className="skeleton-block h-4 w-20 rounded" />
+            <div className="skeleton-block h-4 w-16 rounded hidden md:block" />
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* Compact finance tools bar skeleton */}
+    <div className="spark-card px-4 py-3 flex items-center justify-between gap-3">
+      <div className="skeleton-block h-4 w-56 rounded" />
+      <div className="skeleton-block h-7 w-28 rounded-lg" />
+    </div>
+
+    {/* Visit Cost Ledger card skeleton */}
+    <div className="spark-card p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="skeleton-block h-5 w-52 rounded" />
+        <div className="flex items-center gap-2">
+          <div className="skeleton-block h-8 w-48 rounded-lg" />
+          <div className="skeleton-block h-8 w-32 rounded-lg" />
+        </div>
+      </div>
+      {[0, 1, 2].map((card) => (
+        <div
+          key={card}
+          className="rounded-xl p-4 space-y-2.5"
+          style={{ border: "1px solid var(--spark-border)" }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="skeleton-block h-4 w-56 rounded" />
+            <div className="flex items-center gap-2">
+              <div className="skeleton-block h-5 w-16 rounded-md" />
+              <div className="skeleton-block h-5 w-20 rounded-md" />
+              <div className="skeleton-block h-5 w-16 rounded" />
+            </div>
+          </div>
+          <div className="skeleton-block h-3 w-64 rounded" />
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 const CostMetricExplainer: React.FC<{
   id: string;
@@ -193,7 +286,6 @@ const DemoCostsBody: React.FC<{
   setGroupBy: (g: string) => void;
   periodStart: string | null;
   periodEnd: string | null;
-  periodControls: React.ReactNode;
   fetchKey: string | number;
   bump: () => void;
 }> = ({
@@ -202,7 +294,6 @@ const DemoCostsBody: React.FC<{
   setGroupBy,
   periodStart,
   periodEnd,
-  periodControls,
   fetchKey,
   bump,
 }) => {
@@ -289,6 +380,10 @@ const DemoCostsBody: React.FC<{
   const [visitSortKey, setVisitSortKey] = useState<DemoCostVisitSortKey>("date");
   const [visitSortDir, setVisitSortDir] = useState<"asc" | "desc">("desc");
   const [briefCopied, setBriefCopied] = useState(false);
+  const [financeToolsOpen, setFinanceToolsOpen] = useState(false);
+  const [financeTab, setFinanceTab] = useState<
+    "rate_cards" | "cost_line" | "split_cost"
+  >(() => (ws?.canEditFinance ? "rate_cards" : "split_cost"));
 
   const visibleRollups = useMemo(
     () =>
@@ -304,6 +399,18 @@ const DemoCostsBody: React.FC<{
     () => summarizeDemoCostRollups(visibleRollups),
     [visibleRollups],
   );
+
+  const { maxTotalBrandCost, maxSupportedCost } = useMemo(() => {
+    let totalMax = 0;
+    let supportedMax = 0;
+    for (const r of visibleRollups) {
+      const tot = Number(r.totalCost ?? r.knownTotalCost ?? 0);
+      if (Number.isFinite(tot) && tot > totalMax) totalMax = tot;
+      const sup = Number(r.supportedCost ?? 0);
+      if (Number.isFinite(sup) && sup > supportedMax) supportedMax = sup;
+    }
+    return { maxTotalBrandCost: totalMax, maxSupportedCost: supportedMax };
+  }, [visibleRollups]);
 
   const visibleVisits = useMemo(
     () =>
@@ -335,12 +442,10 @@ const DemoCostsBody: React.FC<{
       : "none";
 
   if (!ws || !dash) {
-    return (
-      <p className="text-sm" style={META}>
-        Loading demo costs…
-      </p>
-    );
+    return <DemoCostsSkeleton />;
   }
+
+  const activeFinanceTab = ws.canEditFinance ? financeTab : "split_cost";
 
   const toggleFeeBase = (base: string) => {
     setAgBases((prev) =>
@@ -380,7 +485,6 @@ const DemoCostsBody: React.FC<{
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {periodControls}
             <div className="pill-group" role="group" aria-label="Group demo costs by">
               {(["store", "program", "provider", "month"] as const).map((g) => (
                 <button
@@ -595,66 +699,132 @@ const DemoCostsBody: React.FC<{
                 </tr>
               </thead>
               <tbody>
-                {visibleRollups.map((r) => (
-                  <tr
-                    key={r.key}
-                    style={{ borderTop: "1px solid var(--spark-border)" }}
-                  >
-                    <td
-                      className="py-2.5 pr-3 pl-2 font-semibold sticky left-0 z-[1]"
-                      style={{ background: "var(--spark-surface)" }}
+                {visibleRollups.map((r) => {
+                  const totalCostVal = Number(r.totalCost ?? r.knownTotalCost ?? 0);
+                  const supportedCostVal = Number(r.supportedCost ?? 0);
+                  const totalBarPct = computeMicroBarPct(
+                    totalCostVal,
+                    maxTotalBrandCost,
+                  );
+                  const supportedBarPct = computeMicroBarPct(
+                    supportedCostVal,
+                    maxSupportedCost,
+                  );
+                  const isLowSample = r.visitCount > 0 && r.visitCount < 3;
+                  return (
+                    <tr
+                      key={r.key}
+                      style={{ borderTop: "1px solid var(--spark-border)" }}
                     >
-                      {groupBy === "store" ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openStoreSheet({
-                              storeKey: r.key,
-                              storeName: r.label,
-                              fallbackTitle: r.label,
-                            })
-                          }
-                          className="font-semibold text-left hover:underline cursor-pointer"
-                          style={{ color: "var(--spark-text)" }}
-                        >
-                          {r.label}
-                        </button>
-                      ) : (
-                        r.label
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-3 tab-num">
-                      {r.visitCount} ({r.completeVisitCount} ok /{" "}
-                      {r.incompleteVisitCount} inc)
-                    </td>
-                    <td className="py-2.5 pr-3 tab-num font-semibold">
-                      {r.totalCost != null
-                        ? formatHonestMoney(r.totalCost, {
-                            isConfirmedZero: true,
-                          })
-                        : `${formatHonestMoney(r.knownTotalCost, { isConfirmedZero: true })} + Unknown`}
-                    </td>
-                    <td
-                      className="py-2.5 pr-3 tab-num font-semibold"
-                      style={{ color: "var(--spark-ok-ink)" }}
-                    >
-                      {formatHonestMoney(r.supportedCost, {
-                        isConfirmedZero: true,
-                      })}
-                    </td>
-                    <td className="py-2.5 pr-3 tab-num" style={META}>
-                      ${r.invoicedCost} / ${r.paidCost}
-                    </td>
-                    <td className="py-2.5 pr-3 tab-num">
-                      {r.costPerSample ? `$${r.costPerSample}` : "Withheld"}
-                    </td>
-                    <td className="py-2.5 text-right tab-num">
-                      {r.costPerObservedUnit
-                        ? `$${r.costPerObservedUnit}`
-                        : "Withheld"}
-                    </td>
-                  </tr>
-                ))}
+                      <td
+                        className="py-2.5 pr-3 pl-2 font-semibold sticky left-0 z-[1]"
+                        style={{ background: "var(--spark-surface)" }}
+                      >
+                        {groupBy === "store" ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openStoreSheet({
+                                storeKey: r.key,
+                                storeName: r.label,
+                                fallbackTitle: r.label,
+                              })
+                            }
+                            className="font-semibold text-left hover:underline cursor-pointer"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {r.label}
+                          </button>
+                        ) : (
+                          r.label
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3 tab-num">
+                        {r.visitCount} ({r.completeVisitCount} ok /{" "}
+                        {r.incompleteVisitCount} inc)
+                      </td>
+                      <td className="py-2.5 pr-3 tab-num font-semibold">
+                        <div className="relative py-1 px-1.5">
+                          {totalBarPct > 0 ? (
+                            <span
+                              aria-hidden="true"
+                              data-magnitude-bar="total-cost"
+                              className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                              style={{
+                                width: `${totalBarPct}%`,
+                                background: "rgba(var(--spark-ink-rgb), 0.06)",
+                              }}
+                            />
+                          ) : null}
+                          <span className="relative z-[1]">
+                            {r.totalCost != null
+                              ? formatHonestMoney(r.totalCost, {
+                                  isConfirmedZero: true,
+                                })
+                              : `${formatHonestMoney(r.knownTotalCost, { isConfirmedZero: true })} + Unknown`}
+                          </span>
+                        </div>
+                      </td>
+                      <td
+                        className="py-2.5 pr-3 tab-num font-semibold"
+                        style={{ color: "var(--spark-ok-ink)" }}
+                      >
+                        <div className="relative py-1 px-1.5">
+                          {supportedBarPct > 0 ? (
+                            <span
+                              aria-hidden="true"
+                              data-magnitude-bar="supported-cost"
+                              className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                              style={{
+                                width: `${supportedBarPct}%`,
+                                background: "rgba(var(--spark-ink-rgb), 0.06)",
+                              }}
+                            />
+                          ) : null}
+                          <span className="relative z-[1]">
+                            {formatHonestMoney(r.supportedCost, {
+                              isConfirmedZero: true,
+                            })}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 pr-3 tab-num" style={META}>
+                        ${r.invoicedCost} / ${r.paidCost}
+                      </td>
+                      <td className="py-2.5 pr-3 tab-num">
+                        <div>
+                          {r.costPerSample ? `$${r.costPerSample}` : "Withheld"}
+                        </div>
+                        {isLowSample ? (
+                          <div
+                            data-testid="demo-costs-low-sample-caption"
+                            className="text-[11px] font-normal mt-0.5"
+                            style={META}
+                            title="Low sample size (fewer than 3 visits)"
+                          >
+                            Low sample · n={r.visitCount}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="py-2.5 text-right tab-num">
+                        <div>
+                          {r.costPerObservedUnit
+                            ? `$${r.costPerObservedUnit}`
+                            : "Withheld"}
+                        </div>
+                        {isLowSample ? (
+                          <div
+                            className="text-[11px] font-normal mt-0.5"
+                            style={META}
+                            title="Low sample size (fewer than 3 visits)"
+                          >
+                            Low sample · n={r.visitCount}
+                          </div>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot
                 className="sticky bottom-0 z-[2]"
@@ -707,554 +877,620 @@ const DemoCostsBody: React.FC<{
         )}
       </section>
 
-      {/* Finance Controls: Rate Agreement + Add Visit Cost Line */}
-      {ws.canEditFinance && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <form
-            className="spark-card p-5 space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!agProviderUuid) return;
-              commitAgreement({
-                variables: {
-                  providerUuid: agProviderUuid,
-                  name: agName.trim(),
-                  contractedDemoFee: agDemoFee.trim() || null,
-                  includedHours: "4.00",
-                  extraHourRate: "45.00",
-                  mileageRate: "0.67",
-                  adminFeePercent: agAdminPct.trim() || "0.00",
-                  adminFeeBases: agBases,
-                  taxPercent: "0.00",
-                },
-                onCompleted: (r) => {
-                  if (r.upsertProviderAgreement.ok) {
-                    setBanner("Saved provider rate card & admin fee base rules.");
-                    bump();
-                  } else {
-                    setBanner(r.upsertProviderAgreement.error ?? "Save failed.");
-                  }
-                },
-              });
-            }}
-          >
-            <h2 className="display text-base font-bold">
-              Provider Rate Card & Fee Base Rules
-            </h2>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <select
-                required
-                value={agProviderUuid}
-                onChange={(e) => setAgProviderUuid(e.target.value)}
-                className="px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
-              >
-                <option value="">Select agency…</option>
-                {ws.providers.map((p) => (
-                  <option key={p.uuid} value={p.uuid}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                value={agName}
-                onChange={(e) => setAgName(e.target.value)}
-                placeholder="Agreement name"
-                className="px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
-              />
-              <label className="space-y-1">
-                <span style={META}>Contracted Demo Fee ($)</span>
-                <input
-                  value={agDemoFee}
-                  onChange={(e) => setAgDemoFee(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg tab-num"
-                  style={FIELD_STYLE}
-                />
-              </label>
-              <label className="space-y-1">
-                <span style={META}>Admin / Service Fee (%)</span>
-                <input
-                  value={agAdminPct}
-                  onChange={(e) => setAgAdminPct(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg tab-num"
-                  style={FIELD_STYLE}
-                />
-              </label>
-            </div>
-            <div className="text-xs space-y-1">
-              <span style={META}>Apply Admin Fee ONLY to Selected Bases:</span>
-              <div className="flex flex-wrap gap-3 pt-1">
-                {FEE_BASE_OPTIONS.map((opt) => (
-                  <label key={opt.key} className="inline-flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={agBases.includes(opt.key)}
-                      onChange={() => toggleFeeBase(opt.key)}
-                    />
-                    {opt.label}
-                  </label>
-                ))}
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={savingAgreement}
-              className="px-4 py-2 rounded-lg text-xs font-bold"
-              style={PRIMARY_BTN_STYLE}
-            >
-              Save Agreement Rules
-            </button>
-          </form>
-
-          <form
-            className="spark-card p-5 space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!lineVisitUuid) return;
-              const trimmedAmt = lineAmount.trim();
-              commitCostLine({
-                variables: {
-                  visitUuid: lineVisitUuid,
-                  category: lineCat,
-                  sourceType: "invoice_line",
-                  amount: trimmedAmt || null,
-                  isConfirmedZero: trimmedAmt === "0" || trimmedAmt === "0.00",
-                  description: lineDesc.trim(),
-                  settlementStatus: lineSettlement,
-                  evidenceStatus: null,
-                  providerUuid: null,
-                },
-                onCompleted: (r) => {
-                  if (r.upsertBrandCostLine.ok) {
-                    setLineAmount("");
-                    setLineDesc("");
-                    setBanner("Recorded cost line & recomputed visit summary.");
-                    bump();
-                  } else {
-                    setBanner(r.upsertBrandCostLine.error ?? "Failed to save cost line.");
-                  }
-                },
-              });
-            }}
-          >
-            <h2 className="display text-base font-bold">
-              Record Brand Cost Line on Visit
-            </h2>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <select
-                required
-                value={lineVisitUuid}
-                onChange={(e) => setLineVisitUuid(e.target.value)}
-                className="col-span-2 px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
-              >
-                <option value="">Select visit…</option>
-                {visits.map((v) => (
-                  <option key={v.uuid} value={v.uuid}>
-                    {v.storeLabel} · {v.visitDate} ({v.shiftKey})
-                  </option>
-                ))}
-              </select>
-              <select
-                value={lineCat}
-                onChange={(e) => setLineCat(e.target.value)}
-                className="px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
-              >
-                <option value="demo_fee">Demo fee</option>
-                <option value="extra_hours">Extra hours</option>
-                <option value="product">Product purchase</option>
-                <option value="supplies">Supplies</option>
-                <option value="travel_parking_tolls">Parking / tolls</option>
-                <option value="mileage">Mileage</option>
-                <option value="credit_deduction">Credit / deduction (-)</option>
-              </select>
-              <input
-                type="number"
-                step="0.01"
-                value={lineAmount}
-                onChange={(e) => setLineAmount(e.target.value)}
-                placeholder="Amount $ (leave blank if unknown)"
-                className="px-3 py-2 rounded-lg tab-num"
-                style={FIELD_STYLE}
-              />
-              <select
-                value={lineSettlement}
-                onChange={(e) => setLineSettlement(e.target.value)}
-                className="px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
-              >
-                <option value="estimated">Estimated</option>
-                <option value="invoiced">Invoiced</option>
-                <option value="paid">Paid</option>
-              </select>
-              <input
-                value={lineDesc}
-                onChange={(e) => setLineDesc(e.target.value)}
-                placeholder="Invoice # or note"
-                className="px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={savingLine}
-              className="px-4 py-2 rounded-lg text-xs font-bold"
-              style={PRIMARY_BTN_STYLE}
-            >
-              + Add Cost Line
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Multi-brand / Co-Activation Shared Cost Allocation */}
+      {/* Compact Tabbed Disclosure for Finance Editing Tools (collapsed by default) */}
       {(ws.canEditFinance || ws.isBrandAdmin) && (
-        <section className="spark-card p-5 space-y-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 className="display text-base font-bold flex items-center gap-2">
-                <Split size={15} aria-hidden="true" />
-                <span>Allocate Shared Co-Activation Cost</span>
-              </h2>
-              <p className="text-xs mt-0.5" style={META}>
-                Split a shared demo fee, travel expense, or supply invoice across multiple visits by percentage or exact dollar share. Each brand only ever sees its own allocated cost line.
-              </p>
-            </div>
+        <section className="spark-card px-4 py-3 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => {
-                const count = Math.max(1, splitRows.length);
-                if (splitMode === "percentage") {
-                  const base = Math.floor((10000 / count)) / 100;
-                  const remainder = Number((100 - base * count).toFixed(2));
-                  setSplitRows((prev) =>
-                    prev.map((row, idx) => ({
-                      ...row,
-                      value: (idx === 0 ? base + remainder : base).toFixed(2),
-                    })),
-                  );
-                } else {
-                  const total = Number.parseFloat(splitTotal);
-                  if (!Number.isFinite(total) || total <= 0) return;
-                  const cents = Math.round(total * 100);
-                  const each = Math.floor(cents / count);
-                  const rem = cents - each * count;
-                  setSplitRows((prev) =>
-                    prev.map((row, idx) => ({
-                      ...row,
-                      value: ((each + (idx === 0 ? rem : 0)) / 100).toFixed(2),
-                    })),
-                  );
-                }
-              }}
-              className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-              style={FIELD_STYLE}
+              data-testid="demo-costs-finance-tools-toggle"
+              aria-expanded={financeToolsOpen}
+              onClick={() => setFinanceToolsOpen((prev) => !prev)}
+              className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer bg-transparent border-0 p-0 text-left"
+              style={{ color: "var(--spark-text)" }}
             >
-              Split evenly
+              {financeToolsOpen ? (
+                <ChevronDown size={14} aria-hidden="true" style={META} />
+              ) : (
+                <ChevronRight size={14} aria-hidden="true" style={META} />
+              )}
+              <SlidersHorizontal size={13.5} aria-hidden="true" style={META} />
+              <span>Finance &amp; rate-card tools</span>
+              <span className="font-normal" style={META}>
+                · Rate Cards, Cost Lines &amp; Shared Splits
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFinanceToolsOpen((prev) => !prev)}
+              className="spark-btn-ghost !py-1 !px-2.5 !text-xs cursor-pointer"
+            >
+              {financeToolsOpen ? "Hide tools" : "Open tools"}
             </button>
           </div>
 
-          <form
-            className="space-y-3 text-xs"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSplitError(null);
-              const totalNum = Number.parseFloat(splitTotal);
-              if (!Number.isFinite(totalNum) || totalNum <= 0) {
-                setSplitError("Enter a positive total shared cost amount.");
-                return;
-              }
-              const cleaned = splitRows
-                .map((r) => ({
-                  visitUuid: r.visitUuid.trim(),
-                  num: Number.parseFloat(r.value),
-                }))
-                .filter((r) => r.visitUuid.length > 0);
-              if (cleaned.length < 1) {
-                setSplitError("Select or enter at least one target visit UUID.");
-                return;
-              }
-              if (cleaned.some((r) => !Number.isFinite(r.num) || r.num <= 0)) {
-                setSplitError(
-                  splitMode === "percentage"
-                    ? "Every row needs a positive percentage share."
-                    : "Every row needs a positive dollar share.",
-                );
-                return;
-              }
-              const sum = cleaned.reduce((acc, r) => acc + r.num, 0);
-              if (
-                splitMode === "percentage" &&
-                Math.abs(sum - 100) > 0.02
-              ) {
-                setSplitError(
-                  `Percentages sum to ${sum.toFixed(2)}% — adjust so they total 100.00%.`,
-                );
-                return;
-              }
-              if (
-                splitMode === "amount" &&
-                Math.abs(sum - totalNum) > 0.01
-              ) {
-                setSplitError(
-                  `Allocated amounts sum to $${sum.toFixed(2)} — adjust so they equal $${totalNum.toFixed(2)}.`,
-                );
-                return;
-              }
-
-              const payload = cleaned.map((r) =>
-                splitMode === "percentage"
-                  ? { visit_uuid: r.visitUuid, percentage: r.num.toFixed(2) }
-                  : { visit_uuid: r.visitUuid, amount: r.num.toFixed(2) },
-              );
-
-              commitAllocateShared({
-                variables: {
-                  totalAmount: totalNum.toFixed(2),
-                  category: splitCategory,
-                  allocationsJson: JSON.stringify(payload),
-                  allocationMode: splitMode,
-                  description: splitDescription.trim(),
-                  providerUuid: splitProviderUuid || null,
-                },
-                onCompleted: (res, errors) => {
-                  const out = res?.allocateSharedVisitCost;
-                  if (errors?.length || !out?.ok) {
-                    const msg =
-                      out?.error ||
-                      errors?.[0]?.message ||
-                      "Could not allocate shared cost.";
-                    setSplitError(msg);
-                    return;
-                  }
-                  setSplitTotal("");
-                  setSplitDescription("");
-                  setBanner(
-                    `Allocated $${totalNum.toFixed(2)} across ${cleaned.length} ${cleaned.length === 1 ? "visit" : "visits"}.`,
-                  );
-                  bump();
-                },
-                onError: (err) => {
-                  setSplitError(
-                    err.message || "Could not allocate shared cost.",
-                  );
-                },
-              });
-            }}
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                value={splitTotal}
-                onChange={(e) => setSplitTotal(e.target.value)}
-                placeholder="Total shared $ (e.g. 450.00)"
-                className="px-3 py-2 rounded-lg tab-num"
-                style={FIELD_STYLE}
-              />
-              <select
-                aria-label="Shared cost category"
-                value={splitCategory}
-                onChange={(e) => setSplitCategory(e.target.value)}
-                className="px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
+          {financeToolsOpen ? (
+            <div className="space-y-4 pt-3" style={{ borderTop: "1px solid var(--spark-border)" }}>
+              <div
+                className="pill-group"
+                role="tablist"
+                aria-label="Finance editing tools"
               >
-                <option value="demo_fee">Demo fee</option>
-                <option value="product">Product purchases</option>
-                <option value="supplies">Supplies</option>
-                <option value="travel_parking_tolls">Travel / parking</option>
-                <option value="admin_fee">Admin fee</option>
-                <option value="other">Other</option>
-              </select>
-              <select
-                aria-label="Allocation mode"
-                value={splitMode}
-                onChange={(e) =>
-                  setSplitMode(
-                    e.target.value === "amount" ? "amount" : "percentage",
-                  )
-                }
-                className="px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
-              >
-                <option value="percentage">Split by percentage (%)</option>
-                <option value="amount">Split by dollar amount ($)</option>
-              </select>
-              <select
-                aria-label="Provider for shared cost"
-                value={splitProviderUuid}
-                onChange={(e) => setSplitProviderUuid(e.target.value)}
-                className="px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
-              >
-                <option value="">Provider (optional)</option>
-                {ws.providers.map((p) => (
-                  <option key={p.uuid} value={p.uuid}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <input
-              type="text"
-              value={splitDescription}
-              onChange={(e) => setSplitDescription(e.target.value)}
-              placeholder="Shared invoice / co-activation note (e.g. Co-demo split at Whole Foods Austin)"
-              className="w-full px-3 py-2 rounded-lg"
-              style={FIELD_STYLE}
-            />
-
-            <div className="space-y-2">
-              {splitRows.map((row, idx) => (
-                <div
-                  key={row.id}
-                  className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_140px_auto] gap-2 items-center"
+                {ws.canEditFinance ? (
+                  <>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeFinanceTab === "rate_cards"}
+                      onClick={() => setFinanceTab("rate_cards")}
+                      className={`pill-btn ${activeFinanceTab === "rate_cards" ? "on" : ""}`}
+                    >
+                      Rate Cards
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeFinanceTab === "cost_line"}
+                      onClick={() => setFinanceTab("cost_line")}
+                      className={`pill-btn ${activeFinanceTab === "cost_line" ? "on" : ""}`}
+                    >
+                      Record Cost Line
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeFinanceTab === "split_cost"}
+                  onClick={() => setFinanceTab("split_cost")}
+                  className={`pill-btn ${activeFinanceTab === "split_cost" ? "on" : ""}`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {visits.length > 0 ? (
-                      <select
-                        aria-label={`Target visit ${idx + 1}`}
-                        value={
-                          row.customUuid
-                            ? "__custom__"
-                            : visits.some((v) => v.uuid === row.visitUuid)
-                              ? row.visitUuid
-                              : row.visitUuid
-                                ? "__custom__"
-                                : ""
+                  Split Shared Cost
+                </button>
+              </div>
+
+              {ws.canEditFinance && activeFinanceTab === "rate_cards" ? (
+                <form
+                  className="space-y-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!agProviderUuid) return;
+                    commitAgreement({
+                      variables: {
+                        providerUuid: agProviderUuid,
+                        name: agName.trim(),
+                        contractedDemoFee: agDemoFee.trim() || null,
+                        includedHours: "4.00",
+                        extraHourRate: "45.00",
+                        mileageRate: "0.67",
+                        adminFeePercent: agAdminPct.trim() || "0.00",
+                        adminFeeBases: agBases,
+                        taxPercent: "0.00",
+                      },
+                      onCompleted: (r) => {
+                        if (r.upsertProviderAgreement.ok) {
+                          setBanner("Saved provider rate card & admin fee base rules.");
+                          bump();
+                        } else {
+                          setBanner(r.upsertProviderAgreement.error ?? "Save failed.");
                         }
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setSplitRows((prev) =>
-                            prev.map((item) =>
-                              item.id === row.id
-                                ? val === "__custom__"
-                                  ? { ...item, customUuid: true, visitUuid: "" }
-                                  : { ...item, customUuid: false, visitUuid: val }
-                                : item,
-                            ),
-                          );
-                        }}
-                        className="flex-1 min-w-0 px-3 py-2 rounded-lg"
-                        style={FIELD_STYLE}
-                      >
-                        <option value="">Select visit…</option>
-                        {visits.map((v) => (
-                          <option key={v.uuid} value={v.uuid}>
-                            {v.storeLabel} · {v.visitDate}
-                          </option>
-                        ))}
-                        <option value="__custom__">Enter visit UUID manually…</option>
-                      </select>
-                    ) : null}
-                    {visits.length === 0 ||
-                    row.customUuid ||
-                    (row.visitUuid &&
-                      !visits.some((v) => v.uuid === row.visitUuid)) ? (
+                      },
+                    });
+                  }}
+                >
+                  <h2 className="display text-base font-bold">
+                    Provider Rate Card &amp; Fee Base Rules
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <select
+                      required
+                      value={agProviderUuid}
+                      onChange={(e) => setAgProviderUuid(e.target.value)}
+                      className="px-3 py-2 rounded-lg"
+                      style={FIELD_STYLE}
+                    >
+                      <option value="">Select agency…</option>
+                      {ws.providers.map((p) => (
+                        <option key={p.uuid} value={p.uuid}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      value={agName}
+                      onChange={(e) => setAgName(e.target.value)}
+                      placeholder="Agreement name"
+                      className="px-3 py-2 rounded-lg"
+                      style={FIELD_STYLE}
+                    />
+                    <label className="space-y-1">
+                      <span style={META}>Contracted Demo Fee ($)</span>
                       <input
-                        type="text"
-                        value={row.visitUuid}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setSplitRows((prev) =>
-                            prev.map((item) =>
-                              item.id === row.id
-                                ? { ...item, visitUuid: val }
-                                : item,
-                            ),
-                          );
-                        }}
-                        placeholder="Canonical visit UUID"
-                        className="flex-1 min-w-0 px-3 py-2 rounded-lg mono"
+                        value={agDemoFee}
+                        onChange={(e) => setAgDemoFee(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg tab-num"
                         style={FIELD_STYLE}
                       />
-                    ) : null}
+                    </label>
+                    <label className="space-y-1">
+                      <span style={META}>Admin / Service Fee (%)</span>
+                      <input
+                        value={agAdminPct}
+                        onChange={(e) => setAgAdminPct(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg tab-num"
+                        style={FIELD_STYLE}
+                      />
+                    </label>
+                  </div>
+                  <div className="text-xs space-y-1">
+                    <span style={META}>Apply Admin Fee ONLY to Selected Bases:</span>
+                    <div className="flex flex-wrap gap-3 pt-1">
+                      {FEE_BASE_OPTIONS.map((opt) => (
+                        <label key={opt.key} className="inline-flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={agBases.includes(opt.key)}
+                            onChange={() => toggleFeeBase(opt.key)}
+                          />
+                          {opt.label}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingAgreement}
+                    className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
+                    style={PRIMARY_BTN_STYLE}
+                  >
+                    Save Agreement Rules
+                  </button>
+                </form>
+              ) : null}
+
+              {ws.canEditFinance && activeFinanceTab === "cost_line" ? (
+                <form
+                  className="space-y-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!lineVisitUuid) return;
+                    const trimmedAmt = lineAmount.trim();
+                    commitCostLine({
+                      variables: {
+                        visitUuid: lineVisitUuid,
+                        category: lineCat,
+                        sourceType: "invoice_line",
+                        amount: trimmedAmt || null,
+                        isConfirmedZero: trimmedAmt === "0" || trimmedAmt === "0.00",
+                        description: lineDesc.trim(),
+                        settlementStatus: lineSettlement,
+                        evidenceStatus: null,
+                        providerUuid: null,
+                      },
+                      onCompleted: (r) => {
+                        if (r.upsertBrandCostLine.ok) {
+                          setLineAmount("");
+                          setLineDesc("");
+                          setBanner("Recorded cost line & recomputed visit summary.");
+                          bump();
+                        } else {
+                          setBanner(r.upsertBrandCostLine.error ?? "Failed to save cost line.");
+                        }
+                      },
+                    });
+                  }}
+                >
+                  <h2 className="display text-base font-bold">
+                    Record Brand Cost Line on Visit
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <select
+                      required
+                      value={lineVisitUuid}
+                      onChange={(e) => setLineVisitUuid(e.target.value)}
+                      className="sm:col-span-2 px-3 py-2 rounded-lg"
+                      style={FIELD_STYLE}
+                    >
+                      <option value="">Select visit…</option>
+                      {visits.map((v) => (
+                        <option key={v.uuid} value={v.uuid}>
+                          {v.storeLabel} · {v.visitDate} ({v.shiftKey})
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={lineCat}
+                      onChange={(e) => setLineCat(e.target.value)}
+                      className="px-3 py-2 rounded-lg"
+                      style={FIELD_STYLE}
+                    >
+                      <option value="demo_fee">Demo fee</option>
+                      <option value="extra_hours">Extra hours</option>
+                      <option value="product">Product purchase</option>
+                      <option value="supplies">Supplies</option>
+                      <option value="travel_parking_tolls">Parking / tolls</option>
+                      <option value="mileage">Mileage</option>
+                      <option value="credit_deduction">Credit / deduction (-)</option>
+                    </select>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={lineAmount}
+                      onChange={(e) => setLineAmount(e.target.value)}
+                      placeholder="Amount $ (leave blank if unknown)"
+                      className="px-3 py-2 rounded-lg tab-num"
+                      style={FIELD_STYLE}
+                    />
+                    <select
+                      value={lineSettlement}
+                      onChange={(e) => setLineSettlement(e.target.value)}
+                      className="px-3 py-2 rounded-lg"
+                      style={FIELD_STYLE}
+                    >
+                      <option value="estimated">Estimated</option>
+                      <option value="invoiced">Invoiced</option>
+                      <option value="paid">Paid</option>
+                    </select>
+                    <input
+                      value={lineDesc}
+                      onChange={(e) => setLineDesc(e.target.value)}
+                      placeholder="Invoice # or note"
+                      className="px-3 py-2 rounded-lg"
+                      style={FIELD_STYLE}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingLine}
+                    className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
+                    style={PRIMARY_BTN_STYLE}
+                  >
+                    + Add Cost Line
+                  </button>
+                </form>
+              ) : null}
+
+              {activeFinanceTab === "split_cost" ? (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      <h2 className="display text-base font-bold flex items-center gap-2">
+                        <Split size={15} aria-hidden="true" />
+                        <span>Allocate Shared Co-Activation Cost</span>
+                      </h2>
+                      <p className="text-xs mt-0.5" style={META}>
+                        Split a shared demo fee, travel expense, or supply invoice across multiple visits by percentage or exact dollar share. Each brand only ever sees its own allocated cost line.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const count = Math.max(1, splitRows.length);
+                        if (splitMode === "percentage") {
+                          const base = Math.floor(10000 / count) / 100;
+                          const remainder = Number((100 - base * count).toFixed(2));
+                          setSplitRows((prev) =>
+                            prev.map((row, idx) => ({
+                              ...row,
+                              value: (idx === 0 ? base + remainder : base).toFixed(2),
+                            })),
+                          );
+                        } else {
+                          const total = Number.parseFloat(splitTotal);
+                          if (!Number.isFinite(total) || total <= 0) return;
+                          const cents = Math.round(total * 100);
+                          const each = Math.floor(cents / count);
+                          const rem = cents - each * count;
+                          setSplitRows((prev) =>
+                            prev.map((row, idx) => ({
+                              ...row,
+                              value: ((each + (idx === 0 ? rem : 0)) / 100).toFixed(2),
+                            })),
+                          );
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+                      style={FIELD_STYLE}
+                    >
+                      Split evenly
+                    </button>
                   </div>
 
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    required
-                    value={row.value}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSplitRows((prev) =>
-                        prev.map((item) =>
-                          item.id === row.id ? { ...item, value: val } : item,
-                        ),
+                  <form
+                    className="space-y-3 text-xs"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setSplitError(null);
+                      const totalNum = Number.parseFloat(splitTotal);
+                      if (!Number.isFinite(totalNum) || totalNum <= 0) {
+                        setSplitError("Enter a positive total shared cost amount.");
+                        return;
+                      }
+                      const cleaned = splitRows
+                        .map((r) => ({
+                          visitUuid: r.visitUuid.trim(),
+                          num: Number.parseFloat(r.value),
+                        }))
+                        .filter((r) => r.visitUuid.length > 0);
+                      if (cleaned.length < 1) {
+                        setSplitError("Select or enter at least one target visit UUID.");
+                        return;
+                      }
+                      if (cleaned.some((r) => !Number.isFinite(r.num) || r.num <= 0)) {
+                        setSplitError(
+                          splitMode === "percentage"
+                            ? "Every row needs a positive percentage share."
+                            : "Every row needs a positive dollar share.",
+                        );
+                        return;
+                      }
+                      const sum = cleaned.reduce((acc, r) => acc + r.num, 0);
+                      if (splitMode === "percentage" && Math.abs(sum - 100) > 0.02) {
+                        setSplitError(
+                          `Percentages sum to ${sum.toFixed(2)}% — adjust so they total 100.00%.`,
+                        );
+                        return;
+                      }
+                      if (splitMode === "amount" && Math.abs(sum - totalNum) > 0.01) {
+                        setSplitError(
+                          `Allocated amounts sum to $${sum.toFixed(2)} — adjust so they equal $${totalNum.toFixed(2)}.`,
+                        );
+                        return;
+                      }
+
+                      const payload = cleaned.map((r) =>
+                        splitMode === "percentage"
+                          ? { visit_uuid: r.visitUuid, percentage: r.num.toFixed(2) }
+                          : { visit_uuid: r.visitUuid, amount: r.num.toFixed(2) },
                       );
+
+                      commitAllocateShared({
+                        variables: {
+                          totalAmount: totalNum.toFixed(2),
+                          category: splitCategory,
+                          allocationsJson: JSON.stringify(payload),
+                          allocationMode: splitMode,
+                          description: splitDescription.trim(),
+                          providerUuid: splitProviderUuid || null,
+                        },
+                        onCompleted: (res, errors) => {
+                          const out = res?.allocateSharedVisitCost;
+                          if (errors?.length || !out?.ok) {
+                            const msg =
+                              out?.error ||
+                              errors?.[0]?.message ||
+                              "Could not allocate shared cost.";
+                            setSplitError(msg);
+                            return;
+                          }
+                          setSplitTotal("");
+                          setSplitDescription("");
+                          setBanner(
+                            `Allocated $${totalNum.toFixed(2)} across ${cleaned.length} ${cleaned.length === 1 ? "visit" : "visits"}.`,
+                          );
+                          bump();
+                        },
+                        onError: (err) => {
+                          setSplitError(err.message || "Could not allocate shared cost.");
+                        },
+                      });
                     }}
-                    placeholder={splitMode === "percentage" ? "%" : "$"}
-                    className="px-3 py-2 rounded-lg tab-num"
-                    style={FIELD_STYLE}
-                  />
-
-                  <button
-                    type="button"
-                    disabled={splitRows.length <= 1}
-                    onClick={() =>
-                      setSplitRows((prev) =>
-                        prev.length > 1
-                          ? prev.filter((item) => item.id !== row.id)
-                          : prev,
-                      )
-                    }
-                    aria-label={`Remove split row ${idx + 1}`}
-                    className="p-2 rounded-lg cursor-pointer disabled:opacity-35"
-                    style={FIELD_STYLE}
                   >
-                    <Trash2 size={13} aria-hidden="true" />
-                  </button>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        required
+                        value={splitTotal}
+                        onChange={(e) => setSplitTotal(e.target.value)}
+                        placeholder="Total shared $ (e.g. 450.00)"
+                        className="px-3 py-2 rounded-lg tab-num"
+                        style={FIELD_STYLE}
+                      />
+                      <select
+                        aria-label="Shared cost category"
+                        value={splitCategory}
+                        onChange={(e) => setSplitCategory(e.target.value)}
+                        className="px-3 py-2 rounded-lg"
+                        style={FIELD_STYLE}
+                      >
+                        <option value="demo_fee">Demo fee</option>
+                        <option value="product">Product purchases</option>
+                        <option value="supplies">Supplies</option>
+                        <option value="travel_parking_tolls">Travel / parking</option>
+                        <option value="admin_fee">Admin fee</option>
+                        <option value="other">Other</option>
+                      </select>
+                      <select
+                        aria-label="Allocation mode"
+                        value={splitMode}
+                        onChange={(e) =>
+                          setSplitMode(
+                            e.target.value === "amount" ? "amount" : "percentage",
+                          )
+                        }
+                        className="px-3 py-2 rounded-lg"
+                        style={FIELD_STYLE}
+                      >
+                        <option value="percentage">Split by percentage (%)</option>
+                        <option value="amount">Split by dollar amount ($)</option>
+                      </select>
+                      <select
+                        aria-label="Provider for shared cost"
+                        value={splitProviderUuid}
+                        onChange={(e) => setSplitProviderUuid(e.target.value)}
+                        className="px-3 py-2 rounded-lg"
+                        style={FIELD_STYLE}
+                      >
+                        <option value="">Provider (optional)</option>
+                        {ws.providers.map((p) => (
+                          <option key={p.uuid} value={p.uuid}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={splitDescription}
+                      onChange={(e) => setSplitDescription(e.target.value)}
+                      placeholder="Shared invoice / co-activation note (e.g. Co-demo split at Whole Foods Austin)"
+                      className="w-full px-3 py-2 rounded-lg"
+                      style={FIELD_STYLE}
+                    />
+
+                    <div className="space-y-2">
+                      {splitRows.map((row, idx) => (
+                        <div
+                          key={row.id}
+                          className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_140px_auto] gap-2 items-center"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            {visits.length > 0 ? (
+                              <select
+                                aria-label={`Target visit ${idx + 1}`}
+                                value={
+                                  row.customUuid
+                                    ? "__custom__"
+                                    : visits.some((v) => v.uuid === row.visitUuid)
+                                      ? row.visitUuid
+                                      : row.visitUuid
+                                        ? "__custom__"
+                                        : ""
+                                }
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setSplitRows((prev) =>
+                                    prev.map((item) =>
+                                      item.id === row.id
+                                        ? val === "__custom__"
+                                          ? { ...item, customUuid: true, visitUuid: "" }
+                                          : { ...item, customUuid: false, visitUuid: val }
+                                        : item,
+                                    ),
+                                  );
+                                }}
+                                className="flex-1 min-w-0 px-3 py-2 rounded-lg"
+                                style={FIELD_STYLE}
+                              >
+                                <option value="">Select visit…</option>
+                                {visits.map((v) => (
+                                  <option key={v.uuid} value={v.uuid}>
+                                    {v.storeLabel} · {v.visitDate}
+                                  </option>
+                                ))}
+                                <option value="__custom__">Enter visit UUID manually…</option>
+                              </select>
+                            ) : null}
+                            {visits.length === 0 ||
+                            row.customUuid ||
+                            (row.visitUuid &&
+                              !visits.some((v) => v.uuid === row.visitUuid)) ? (
+                              <input
+                                type="text"
+                                value={row.visitUuid}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setSplitRows((prev) =>
+                                    prev.map((item) =>
+                                      item.id === row.id
+                                        ? { ...item, visitUuid: val }
+                                        : item,
+                                    ),
+                                  );
+                                }}
+                                placeholder="Canonical visit UUID"
+                                className="flex-1 min-w-0 px-3 py-2 rounded-lg mono"
+                                style={FIELD_STYLE}
+                              />
+                            ) : null}
+                          </div>
+
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            required
+                            value={row.value}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setSplitRows((prev) =>
+                                prev.map((item) =>
+                                  item.id === row.id ? { ...item, value: val } : item,
+                                ),
+                              );
+                            }}
+                            placeholder={splitMode === "percentage" ? "%" : "$"}
+                            className="px-3 py-2 rounded-lg tab-num"
+                            style={FIELD_STYLE}
+                          />
+
+                          <button
+                            type="button"
+                            disabled={splitRows.length <= 1}
+                            onClick={() =>
+                              setSplitRows((prev) =>
+                                prev.length > 1
+                                  ? prev.filter((item) => item.id !== row.id)
+                                  : prev,
+                              )
+                            }
+                            aria-label={`Remove split row ${idx + 1}`}
+                            className="p-2 rounded-lg cursor-pointer disabled:opacity-35"
+                            style={FIELD_STYLE}
+                          >
+                            <Trash2 size={13} aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {splitError ? (
+                      <p
+                        role="alert"
+                        className="text-xs font-semibold m-0"
+                        style={{ color: "var(--spark-orange)" }}
+                      >
+                        {splitError}
+                      </p>
+                    ) : null}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSplitRows((prev) => [
+                            ...prev,
+                            {
+                              id: `row-${Date.now()}-${prev.length + 1}`,
+                              visitUuid: "",
+                              value: "",
+                            },
+                          ])
+                        }
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                        style={FIELD_STYLE}
+                      >
+                        <Plus size={13} aria-hidden="true" />
+                        <span>Add visit split</span>
+                      </button>
+
+                      <button
+                        type="submit"
+                        disabled={allocatingShared}
+                        className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
+                        style={PRIMARY_BTN_STYLE}
+                      >
+                        {allocatingShared ? "Allocating…" : "Allocate Shared Cost"}
+                      </button>
+                    </div>
+                  </form>
                 </div>
-              ))}
+              ) : null}
             </div>
-
-            {splitError ? (
-              <p
-                role="alert"
-                className="text-xs font-semibold m-0"
-                style={{ color: "var(--spark-orange)" }}
-              >
-                {splitError}
-              </p>
-            ) : null}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() =>
-                  setSplitRows((prev) => [
-                    ...prev,
-                    {
-                      id: `row-${Date.now()}-${prev.length + 1}`,
-                      visitUuid: "",
-                      value: "",
-                    },
-                  ])
-                }
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                style={FIELD_STYLE}
-              >
-                <Plus size={13} aria-hidden="true" />
-                <span>Add visit split</span>
-              </button>
-
-              <button
-                type="submit"
-                disabled={allocatingShared}
-                className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
-                style={PRIMARY_BTN_STYLE}
-              >
-                {allocatingShared ? "Allocating…" : "Allocate Shared Cost"}
-              </button>
-            </div>
-          </form>
+          ) : null}
         </section>
       )}
 
@@ -1545,11 +1781,16 @@ const VALID_DEMO_COST_RANGES = new Set<PilotRangeKey>([
 ]);
 const VALID_DEMO_COST_GROUPS = new Set(["store", "program", "provider", "month"]);
 
-function parseDemoCostRangeParam(raw: string | null): PilotRangeKey {
-  if (raw && VALID_DEMO_COST_RANGES.has(raw as PilotRangeKey)) {
-    return raw as PilotRangeKey;
+function parseExplicitDemoCostRangeParam(
+  raw: string | null,
+): PilotRangeKey | null {
+  const clean = (raw || "").trim().toLowerCase();
+  if (VALID_DEMO_COST_RANGES.has(clean as PilotRangeKey)) {
+    return clean as PilotRangeKey;
   }
-  return "all";
+  if (clean === "30") return "30d";
+  if (clean === "90") return "90d";
+  return null;
 }
 
 function withDemoCostPeriodQuery(
@@ -1584,13 +1825,24 @@ export const DemoCostsPage: React.FC = () => {
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
   const [searchParams, setSearchParams] = useSearchParams();
+  const sharedPeriod = useReportingPeriodStore((s) => s.period);
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
   const [groupBy, setGroupBy] = useState(() => {
     const raw = searchParams.get("groupBy") ?? "";
     return VALID_DEMO_COST_GROUPS.has(raw) ? raw : "store";
   });
-  const [range, setRange] = useState<PilotRangeKey>(() =>
-    parseDemoCostRangeParam(searchParams.get("range")),
-  );
+  const [range, setRange] = useState<PilotRangeKey>(() => {
+    const explicitUrl =
+      parseExplicitDemoCostRangeParam(searchParams.get("range")) ??
+      parseExplicitDemoCostRangeParam(searchParams.get("period"));
+    if (explicitUrl) return explicitUrl;
+    const storedPeriod = useReportingPeriodStore.getState().period;
+    if (storedPeriod) {
+      const mapped = periodToPilotPeriodKey(storedPeriod, "90d");
+      return mapped === "180d" ? "90d" : mapped;
+    }
+    return "all";
+  });
   const [customStart, setCustomStart] = useState(
     () => searchParams.get("from") ?? "",
   );
@@ -1599,6 +1851,34 @@ export const DemoCostsPage: React.FC = () => {
   );
   const [fetchKey, setFetchKey] = useState(0);
   const [isPending, startTransition] = useTransition();
+  const prevSharedPeriodRef = useRef(sharedPeriod);
+
+  useEffect(() => {
+    if (sharedPeriod === prevSharedPeriodRef.current) return;
+    prevSharedPeriodRef.current = sharedPeriod;
+    if (!sharedPeriod) return;
+    const explicitUrl =
+      parseExplicitDemoCostRangeParam(searchParams.get("range")) ??
+      parseExplicitDemoCostRangeParam(searchParams.get("period"));
+    if (explicitUrl === "custom" || range === "custom") return;
+    const mapped = periodToPilotPeriodKey(sharedPeriod, "90d");
+    const nextRange: PilotRangeKey = mapped === "180d" ? "90d" : mapped;
+    if (nextRange !== range) {
+      startTransition(() => setRange(nextRange));
+    }
+  }, [sharedPeriod, range, searchParams]);
+
+  const handleRangeChange = useCallback(
+    (next: PilotRangeKey) => {
+      const norm = normalizeSharedPeriod(next);
+      if (norm) {
+        prevSharedPeriodRef.current = norm;
+        setSharedPeriod(norm);
+      }
+      startTransition(() => setRange(next));
+    },
+    [setSharedPeriod],
+  );
   const [capabilities, setCapabilities] = useState<Pick<
     WorkspaceCapabilitySnapshot,
     "contexts" | "workspaceOverview"
@@ -1695,20 +1975,31 @@ export const DemoCostsPage: React.FC = () => {
         title="Actual cost per demo & rollups"
         support="Unknown rates stay explicitly marked Unknown (never $0.00). Efficiency metrics withhold until proof and rates are complete."
         action={
-          showFinanceQueueLink ? (
-            <Link
-              to="/finance-queue"
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
-              style={{
-                background: "rgba(239,90,42,0.12)",
-                color: "var(--spark-flag-ink, #ef5a2a)",
-                border: "1px solid rgba(239,90,42,0.4)",
-              }}
-            >
-              Finance exception queue
-              <ArrowUpRight size={14} strokeWidth={1.75} />
-            </Link>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <PilotPeriodBar
+              range={range}
+              onRangeChange={handleRangeChange}
+              customStart={customStart}
+              onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
+              customEnd={customEnd}
+              onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
+              ariaLabel="Demo cost date window"
+            />
+            {showFinanceQueueLink ? (
+              <Link
+                to="/finance-queue"
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
+                style={{
+                  background: "rgba(239,90,42,0.12)",
+                  color: "var(--spark-flag-ink, #ef5a2a)",
+                  border: "1px solid rgba(239,90,42,0.4)",
+                }}
+              >
+                Finance exception queue
+                <ArrowUpRight size={14} strokeWidth={1.75} />
+              </Link>
+            ) : null}
+          </div>
         }
       />
       <TerritoryScopeBadge
@@ -1717,7 +2008,7 @@ export const DemoCostsPage: React.FC = () => {
       />
       {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
       <div className={isPending ? "spark-pending-dim" : undefined}>
-        <Suspense fallback={<PanelSkeleton label="Loading demo costs" />}>
+        <Suspense fallback={<DemoCostsSkeleton />}>
           <DemoCostsBody
             key={tenantId ?? "none"}
             scope={scope}
@@ -1725,17 +2016,6 @@ export const DemoCostsPage: React.FC = () => {
             setGroupBy={(g) => startTransition(() => setGroupBy(g))}
             periodStart={periodStart}
             periodEnd={periodEnd}
-            periodControls={
-              <PilotPeriodBar
-                range={range}
-                onRangeChange={(next) => startTransition(() => setRange(next))}
-                customStart={customStart}
-                onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
-                customEnd={customEnd}
-                onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
-                ariaLabel="Demo cost date window"
-              />
-            }
             fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
             bump={() => startTransition(() => setFetchKey((k) => k + 1))}
           />

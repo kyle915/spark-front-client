@@ -1,6 +1,6 @@
 import React, { Suspense, useState } from "react";
 import { Link } from "react-router";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Calendar } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { TenantStoreInsightsQuery } from "@/api/queries/TenantStoreInsightsQuery";
 import { PilotMutationsCreateStoreActionMutation } from "@/api/mutations/PilotMutationsCreateStoreActionMutation";
@@ -149,6 +149,23 @@ const RecommendationActionDrawer: React.FC<{
   );
 
   const needsStoreChoice = (item.eligibleStores?.length ?? 0) > 1;
+  const chosenStoreLabel =
+    (item.eligibleStores ?? []).find((st) => st.storeKey === selectedStoreKey)
+      ?.storeLabel || item.subject;
+  const rebookRequestHref = (() => {
+    const params = new URLSearchParams();
+    if (chosenStoreLabel?.trim()) params.set("venue", chosenStoreLabel.trim());
+    if (targetDate) params.set("date", targetDate);
+    const noteParts = [
+      notes.trim() || item.text.trim(),
+      targetDate ? `Target date: ${targetDate}` : "",
+      budgetAmount.trim() ? `Approved budget: $${budgetAmount.trim()}` : "",
+    ].filter(Boolean);
+    if (noteParts.length > 0) {
+      params.set("notes", noteParts.join(" · ").slice(0, 600));
+    }
+    return `/requests/create?${params.toString()}`;
+  })();
 
   return (
     <form
@@ -329,14 +346,26 @@ const RecommendationActionDrawer: React.FC<{
         style={FIELD_STYLE}
       />
 
-      <button
-        type="submit"
-        disabled={inFlight}
-        className="px-4 py-2 rounded-xl font-bold transition active:scale-[0.99]"
-        style={PRIMARY_BTN_STYLE}
-      >
-        {inFlight ? "Saving decision…" : `Confirm ${storeActionLabel(actionType)}`}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="submit"
+          disabled={inFlight}
+          className="px-4 py-2 rounded-xl font-bold transition active:scale-[0.99]"
+          style={PRIMARY_BTN_STYLE}
+        >
+          {inFlight ? "Saving decision…" : `Confirm ${storeActionLabel(actionType)}`}
+        </button>
+        {actionType === "rebook" ? (
+          <Link
+            to={rebookRequestHref}
+            data-testid="rebook-schedule-request-link"
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl font-semibold transition hover:opacity-85 no-underline"
+            style={SECONDARY_BTN_STYLE}
+          >
+            Schedule demo request →
+          </Link>
+        ) : null}
+      </div>
     </form>
   );
 };
@@ -529,16 +558,76 @@ export const WhereToGoNextCard: React.FC<{
 }> = ({ items, onActionSaved }) => {
   if (!items.length) return null;
   const { goBack, fix } = groupRecommendations(items);
+
+  const goBackWaveDoors: Array<{ storeKey: string; storeLabel: string }> = [];
+  const seenWaveKeys = new Set<string>();
+  for (const item of goBack) {
+    if (item.isDraft) continue;
+    const eligible = item.eligibleStores ?? [];
+    if (eligible.length > 0) {
+      for (const st of eligible) {
+        const key = (st.storeKey ?? "").trim();
+        if (!key || seenWaveKeys.has(key)) continue;
+        seenWaveKeys.add(key);
+        goBackWaveDoors.push({
+          storeKey: key,
+          storeLabel: (st.storeLabel || item.subject || "").trim(),
+        });
+      }
+    } else {
+      const scope = (item.scopeKey ?? "").trim();
+      if (/^[se]\d{1,18}$/.test(scope) && !seenWaveKeys.has(scope)) {
+        seenWaveKeys.add(scope);
+        goBackWaveDoors.push({
+          storeKey: scope,
+          storeLabel: (item.subject || "").trim(),
+        });
+      }
+    }
+  }
+
+  const bookWaveHref =
+    goBackWaveDoors.length > 0
+      ? (() => {
+          const params = new URLSearchParams();
+          params.set("wave", "1");
+          params.set(
+            "waveStores",
+            goBackWaveDoors.map((d) => d.storeKey).join(","),
+          );
+          const names = goBackWaveDoors
+            .map((d) => d.storeLabel)
+            .filter(Boolean);
+          if (names.length > 0) {
+            params.set("waveNames", names.join("|"));
+          }
+          return `/account-map?${params.toString()}`;
+        })()
+      : null;
+
   return (
     <section className="spark-card spark-data-card rounded-xl">
-      <div className="flex items-baseline justify-between mb-4 flex-wrap gap-x-4 gap-y-1">
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-x-4 gap-y-2">
         <h2
           className="display text-lg lg:text-xl font-bold"
           style={{ letterSpacing: "-0.02em" }}
         >
           Where to go next
         </h2>
-        <div className="flex items-center gap-3 text-xs" style={META}>
+        <div className="flex flex-wrap items-center gap-3 text-xs" style={META}>
+          {bookWaveHref ? (
+            <Link
+              to={bookWaveHref}
+              data-testid="where-next-book-wave-btn"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-90"
+              style={PRIMARY_BTN_STYLE}
+            >
+              <Calendar size={12.5} strokeWidth={1.9} aria-hidden="true" />
+              <span>
+                Book all &ldquo;Go back&rdquo; doors as Wave ({goBackWaveDoors.length})
+              </span>
+            </Link>
+          ) : null}
           <span>Last 90 days</span>
           <Link to="/buyer-report" className="underline underline-offset-2">
             Weekly buyer table →

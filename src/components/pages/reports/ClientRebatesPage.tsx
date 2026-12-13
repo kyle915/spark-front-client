@@ -1,7 +1,16 @@
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Check, Copy, Download, QrCode, Search, Ticket, X } from "lucide-react";
+import {
+  ArrowUpDown,
+  Check,
+  Copy,
+  Download,
+  QrCode,
+  Search,
+  Ticket,
+  X,
+} from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -17,6 +26,11 @@ import type { ClientRebatesQueriesReceiptCampaignAnalyticsQuery as RebatesQueryT
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  normalizeSharedPeriod,
+  periodToPilotPeriodKey,
+  useReportingPeriodStore,
+} from "@/store/reportingPeriodStore";
 import {
   matchesTerritoryScope,
   useActiveTerritoryScope,
@@ -36,6 +50,16 @@ import {
   rebateRowApprovalPct,
   rebateRowReturnMultiple,
 } from "./clientRebatesHelpers";
+import { computeMicroBarPct } from "./tableMagnitudeMath";
+
+type RebateTableSortKey =
+  | "name"
+  | "submitted"
+  | "validated"
+  | "approval"
+  | "paid"
+  | "retail"
+  | "return";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
@@ -295,6 +319,10 @@ const RebatesBody: React.FC<{
   );
   const weeklyTrend = analytics.weeklyTrend ?? [];
   const [tableSearch, setTableSearch] = useState("");
+  const [storeSortKey, setStoreSortKey] = useState<RebateTableSortKey>("validated");
+  const [storeSortDir, setStoreSortDir] = useState<"asc" | "desc">("desc");
+  const [skuSortKey, setSkuSortKey] = useState<RebateTableSortKey>("validated");
+  const [skuSortDir, setSkuSortDir] = useState<"asc" | "desc">("desc");
   const [briefCopied, setBriefCopied] = useState(false);
   const showAlert = useAlertStore((s) => s.showAlert);
 
@@ -348,6 +376,112 @@ const RebatesBody: React.FC<{
     () => filterRebateRows(topProducts, tableSearch, (row) => row.productName),
     [topProducts, tableSearch],
   );
+
+  const sortedStores = useMemo(() => {
+    const dir = storeSortDir === "asc" ? 1 : -1;
+    return [...filteredStores].sort((a, b) => {
+      switch (storeSortKey) {
+        case "name":
+          return a.storeName.localeCompare(b.storeName) * dir;
+        case "submitted":
+          return (a.submitted - b.submitted) * dir;
+        case "validated":
+          return (a.validated - b.validated) * dir;
+        case "approval": {
+          const av = rebateRowApprovalPct(a.validated, a.submitted);
+          const bv = rebateRowApprovalPct(b.validated, b.submitted);
+          if (av == null && bv == null) return b.validated - a.validated;
+          if (av == null) return 1;
+          if (bv == null) return -1;
+          return (av - bv) * dir;
+        }
+        case "paid":
+          return (a.rebatePaid - b.rebatePaid) * dir;
+        case "retail":
+          return (a.receiptPurchaseTotal - b.receiptPurchaseTotal) * dir;
+        case "return": {
+          const av = rebateRowReturnMultiple(a.receiptPurchaseTotal, a.rebatePaid);
+          const bv = rebateRowReturnMultiple(b.receiptPurchaseTotal, b.rebatePaid);
+          if (av == null && bv == null) return b.validated - a.validated;
+          if (av == null) return 1;
+          if (bv == null) return -1;
+          return (av - bv) * dir;
+        }
+      }
+    });
+  }, [filteredStores, storeSortKey, storeSortDir]);
+
+  const sortedProducts = useMemo(() => {
+    const dir = skuSortDir === "asc" ? 1 : -1;
+    return [...filteredProducts].sort((a, b) => {
+      switch (skuSortKey) {
+        case "name":
+          return a.productName.localeCompare(b.productName) * dir;
+        case "submitted":
+          return (a.submitted - b.submitted) * dir;
+        case "validated":
+          return (a.validated - b.validated) * dir;
+        case "approval": {
+          const av = rebateRowApprovalPct(a.validated, a.submitted);
+          const bv = rebateRowApprovalPct(b.validated, b.submitted);
+          if (av == null && bv == null) return b.validated - a.validated;
+          if (av == null) return 1;
+          if (bv == null) return -1;
+          return (av - bv) * dir;
+        }
+        case "paid":
+          return (a.rebatePaid - b.rebatePaid) * dir;
+        case "retail":
+          return (a.receiptPurchaseTotal - b.receiptPurchaseTotal) * dir;
+        case "return": {
+          const av = rebateRowReturnMultiple(a.receiptPurchaseTotal, a.rebatePaid);
+          const bv = rebateRowReturnMultiple(b.receiptPurchaseTotal, b.rebatePaid);
+          if (av == null && bv == null) return b.validated - a.validated;
+          if (av == null) return 1;
+          if (bv == null) return -1;
+          return (av - bv) * dir;
+        }
+      }
+    });
+  }, [filteredProducts, skuSortKey, skuSortDir]);
+
+  const { maxStoreValidated, maxStoreRetail } = useMemo(() => {
+    let valMax = 0;
+    let retailMax = 0;
+    for (const r of sortedStores) {
+      if (r.validated > valMax) valMax = r.validated;
+      if (r.receiptPurchaseTotal > retailMax) retailMax = r.receiptPurchaseTotal;
+    }
+    return { maxStoreValidated: valMax, maxStoreRetail: retailMax };
+  }, [sortedStores]);
+
+  const { maxSkuValidated, maxSkuRetail } = useMemo(() => {
+    let valMax = 0;
+    let retailMax = 0;
+    for (const r of sortedProducts) {
+      if (r.validated > valMax) valMax = r.validated;
+      if (r.receiptPurchaseTotal > retailMax) retailMax = r.receiptPurchaseTotal;
+    }
+    return { maxSkuValidated: valMax, maxSkuRetail: retailMax };
+  }, [sortedProducts]);
+
+  const toggleStoreSort = (nextKey: RebateTableSortKey) => {
+    if (storeSortKey === nextKey) {
+      setStoreSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setStoreSortKey(nextKey);
+      setStoreSortDir(nextKey === "name" ? "asc" : "desc");
+    }
+  };
+
+  const toggleSkuSort = (nextKey: RebateTableSortKey) => {
+    if (skuSortKey === nextKey) {
+      setSkuSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSkuSortKey(nextKey);
+      setSkuSortDir(nextKey === "name" ? "asc" : "desc");
+    }
+  };
 
   if (campaigns.length === 0 && analytics.submitted === 0) {
     return (
@@ -489,28 +623,20 @@ const RebatesBody: React.FC<{
         </div>
       </div>
 
-      {/* Fused 6-Cell Hairline KPI Band */}
+      {/* Consolidated 5-Up Headline KPI Strip */}
       <section
         data-testid="rebates-kpi-band"
         aria-label="Rebate headline KPIs"
-        className="spark-card overflow-hidden grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-px"
+        className="spark-card overflow-hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px"
         style={{ background: "var(--spark-border)" }}
       >
         {[
-          {
-            label: "Sampled → Submitted",
-            value: `${analytics.submitted.toLocaleString("en-US")}`,
-            sub:
-              analytics.redemptionRatePct != null
-                ? `${analytics.redemptionRatePct}% of ${analytics.sampledConsumers.toLocaleString("en-US")} sampled`
-                : `${analytics.pending} pending review`,
-          },
           {
             label: "Validated receipts",
             value: analytics.validated.toLocaleString("en-US"),
             sub:
               analytics.approvalRatePct != null
-                ? `${analytics.approvalRatePct}% approval rate`
+                ? `${analytics.approvalRatePct}% approval${benchmarks.avgVerifiedBasket != null ? ` · Avg basket ${fmtUsd(benchmarks.avgVerifiedBasket)}` : ""}`
                 : `${analytics.rejected} rejected`,
           },
           {
@@ -532,8 +658,8 @@ const RebatesBody: React.FC<{
                 : "—",
             sub:
               returnMetrics.returnBasis === "committed"
-                ? "Verified spend / committed $"
-                : "Verified spend / rebate $",
+                ? "Retail Basket per $1 Rebate (committed)"
+                : "Retail Basket per $1 Rebate",
             accent:
               returnMetrics.verifiedRetailReturnMultiple != null &&
               returnMetrics.verifiedRetailReturnMultiple >= 1,
@@ -542,7 +668,10 @@ const RebatesBody: React.FC<{
             testId: "rebates-cost-per-buyer-kpi",
             label: "Cost per verified buyer",
             value: fmtUsd(returnMetrics.effectiveCostPerVerifiedBuyer),
-            sub: "Rebate paid per verified buyer",
+            sub:
+              analytics.medianDaysToRedeem != null
+                ? `Median ${analytics.medianDaysToRedeem}d to redeem`
+                : "Rebate paid per verified buyer",
           },
         ].map((card) => (
           <div
@@ -567,72 +696,85 @@ const RebatesBody: React.FC<{
         ))}
       </section>
 
-      {/* Funnel & Retail Basket ROI Benchmark Strip */}
+      {/* Compact 1-Line Horizontal Conversion Funnel Bar */}
       <section
-        data-testid="rebates-funnel-benchmark"
-        aria-label="Funnel and retail basket ROI benchmarks"
-        className="spark-card overflow-hidden grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-px"
-        style={{ background: "var(--spark-border)" }}
+        data-testid="rebates-compact-funnel-bar"
+        aria-label="Rebate conversion funnel"
+        className="spark-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs tab-num"
       >
-        {[
-          {
-            label: "Submitted → Verified",
-            value:
-              benchmarks.submittedToVerifiedPct != null
-                ? `${benchmarks.submittedToVerifiedPct}%`
-                : "—",
-            sub: `${analytics.validated.toLocaleString("en-US")} of ${analytics.submitted.toLocaleString("en-US")} submitted`,
-          },
-          {
-            label: "Verified → Paid",
-            value:
-              benchmarks.verifiedToPaidPct != null
-                ? `${benchmarks.verifiedToPaidPct}%`
-                : "—",
-            sub: `${analytics.paid.toLocaleString("en-US")} of ${analytics.validated.toLocaleString("en-US")} verified`,
-          },
-          {
-            label: "Avg Verified Basket",
-            value: fmtUsd(benchmarks.avgVerifiedBasket),
-            sub: "Verified retail spend ÷ validated",
-          },
-          {
-            label: "Retail Basket per $1 Rebate",
-            value:
-              benchmarks.basketPerRebateDollar != null
-                ? `${benchmarks.basketPerRebateDollar.toFixed(1)}×`
-                : "—",
-            sub: "Matched retail lift per rebate dollar",
-            accent: benchmarks.basketPerRebateDollar != null,
-          },
-          {
-            label: "Median days to redeem",
-            value:
-              analytics.medianDaysToRedeem != null
-                ? `${analytics.medianDaysToRedeem}d`
-                : "—",
-            sub: "Purchase to receipt upload",
-          },
-        ].map((item) => (
-          <div
-            key={item.label}
-            className="px-4 py-3.5"
-            style={{ background: "var(--spark-surface)" }}
-          >
-            <p className="text-[11px] font-medium m-0" style={META}>
-              {item.label}
-            </p>
-            <p
-              className="display text-lg font-bold tab-num mt-0.5 m-0"
-              style={item.accent ? { color: "var(--spark-ok-ink)" } : undefined}
-            >
-              {item.value}
-            </p>
-            <p className="text-[11px] tab-num mt-0.5 m-0" style={META}>
-              {item.sub}
-            </p>
-          </div>
-        ))}
+        <div
+          data-testid="rebates-funnel-benchmark"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1"
+        >
+          <span style={META}>
+            Sampled{" "}
+            <strong style={{ color: "var(--spark-text)" }}>
+              {analytics.sampledConsumers.toLocaleString("en-US")}
+            </strong>
+          </span>
+          <span aria-hidden="true" style={META}>
+            →
+          </span>
+          <span style={META}>
+            Submitted{" "}
+            <strong style={{ color: "var(--spark-text)" }}>
+              {analytics.submitted.toLocaleString("en-US")}
+            </strong>
+            {analytics.redemptionRatePct != null
+              ? ` (${analytics.redemptionRatePct}%)`
+              : ""}
+          </span>
+          <span aria-hidden="true" style={META}>
+            →
+          </span>
+          <span style={META}>
+            Validated{" "}
+            <strong style={{ color: "var(--spark-text)" }}>
+              {analytics.validated.toLocaleString("en-US")}
+            </strong>
+            {benchmarks.submittedToVerifiedPct != null
+              ? ` (${benchmarks.submittedToVerifiedPct}%)`
+              : ""}
+          </span>
+          <span aria-hidden="true" style={META}>
+            →
+          </span>
+          <span style={META}>
+            Paid{" "}
+            <strong style={{ color: "var(--spark-ok-ink)" }}>
+              {analytics.paid.toLocaleString("en-US")}
+            </strong>
+            {benchmarks.verifiedToPaidPct != null
+              ? ` (${benchmarks.verifiedToPaidPct}%)`
+              : ""}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style={META}>
+          {benchmarks.avgVerifiedBasket != null ? (
+            <span>
+              Avg basket{" "}
+              <strong style={{ color: "var(--spark-text)" }}>
+                {fmtUsd(benchmarks.avgVerifiedBasket)}
+              </strong>
+            </span>
+          ) : null}
+          {benchmarks.basketPerRebateDollar != null ? (
+            <span>
+              Retail Basket per $1 Rebate{" "}
+              <strong style={{ color: "var(--spark-ok-ink)" }}>
+                {benchmarks.basketPerRebateDollar.toFixed(1)}×
+              </strong>
+            </span>
+          ) : null}
+          {analytics.medianDaysToRedeem != null ? (
+            <span>
+              Median{" "}
+              <strong style={{ color: "var(--spark-text)" }}>
+                {analytics.medianDaysToRedeem}d
+              </strong>
+            </span>
+          ) : null}
+        </div>
       </section>
 
       {/* Weekly Redemptions Trend */}
@@ -753,39 +895,96 @@ const RebatesBody: React.FC<{
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <section className="spark-card p-5 space-y-3">
             <h2 className="display text-base font-bold m-0">Top Redeeming Stores</h2>
-            {filteredStores.length === 0 ? (
+            {sortedStores.length === 0 ? (
               <p className="text-xs m-0" style={META}>
                 {tableSearch.trim()
                   ? `No stores match “${tableSearch.trim()}”.`
                   : "No store-level receipt redemptions in this window yet."}
               </p>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="max-h-[52vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
                 <table className="w-full text-xs">
-                  <thead>
-                    <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
-                      <th className="text-left py-2 pr-3">Store</th>
-                      <th className="text-right py-2 px-2">Sub</th>
-                      <th className="text-right py-2 px-2">Val</th>
-                      <th className="text-right py-2 px-2">Appr %</th>
-                      <th className="text-right py-2 px-2">Paid</th>
-                      <th className="text-right py-2 px-2">Retail $</th>
-                      <th className="text-right py-2 pl-2">Return</th>
+                  <thead
+                    className="sticky top-0 z-[2] bg-[var(--spark-surface)]"
+                    style={{ borderBottom: "1px solid var(--spark-border)" }}
+                  >
+                    <tr style={META}>
+                      {(
+                        [
+                          ["name", "Store", "text-left"],
+                          ["submitted", "Sub", "text-right"],
+                          ["validated", "Val", "text-right"],
+                          ["approval", "Appr %", "text-right"],
+                          ["paid", "Paid", "text-right"],
+                          ["retail", "Retail $", "text-right"],
+                          ["return", "Return", "text-right"],
+                        ] as const
+                      ).map(([key, label, align]) => {
+                        const active = storeSortKey === key;
+                        const isFirst = key === "name";
+                        return (
+                          <th
+                            key={key}
+                            aria-sort={
+                              active
+                                ? storeSortDir === "asc"
+                                  ? "ascending"
+                                  : "descending"
+                                : "none"
+                            }
+                            className={`${align} py-2 whitespace-nowrap ${
+                              isFirst
+                                ? "pl-3 pr-3 sticky left-0 z-[3] bg-[var(--spark-surface)]"
+                                : key === "return"
+                                  ? "pl-2 pr-3"
+                                  : "px-2"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleStoreSort(key)}
+                              className={`inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer hover:underline ${
+                                align === "text-right" ? "justify-end ml-auto" : ""
+                              }`}
+                              style={{
+                                color: active
+                                  ? "var(--spark-text)"
+                                  : "var(--spark-text-meta)",
+                              }}
+                            >
+                              <span>{label}</span>
+                              <ArrowUpDown size={10.5} aria-hidden="true" />
+                            </button>
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredStores.map((row, idx) => {
+                    {sortedStores.map((row, idx) => {
                       const appr = rebateRowApprovalPct(row.validated, row.submitted);
                       const mult = rebateRowReturnMultiple(
                         row.receiptPurchaseTotal,
                         row.rebatePaid,
                       );
+                      const valBarPct = computeMicroBarPct(
+                        row.validated,
+                        maxStoreValidated,
+                      );
+                      const retailBarPct = computeMicroBarPct(
+                        row.receiptPurchaseTotal,
+                        maxStoreRetail,
+                      );
+                      const isLowSample = row.validated < 3;
                       return (
                         <tr
                           key={row.storeName}
                           style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
                         >
-                          <td className="py-2 pr-3 font-medium truncate max-w-[180px]" title={row.storeName}>
+                          <td
+                            className="py-2 pl-3 pr-3 font-medium truncate max-w-[180px] sticky left-0 z-[1] bg-[var(--spark-surface)]"
+                            title={row.storeName}
+                          >
                             <button
                               type="button"
                               onClick={() =>
@@ -802,21 +1001,73 @@ const RebatesBody: React.FC<{
                             </button>
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{row.submitted}</td>
-                          <td className="py-2 px-2 text-right tab-num font-semibold">{row.validated}</td>
+                          <td className="py-2 px-2 text-right tab-num font-semibold">
+                            <div className="relative py-0.5 px-1.5">
+                              {valBarPct > 0 ? (
+                                <span
+                                  aria-hidden="true"
+                                  data-magnitude-bar="validated"
+                                  className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
+                                  style={{
+                                    width: `${valBarPct}%`,
+                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
+                                  }}
+                                />
+                              ) : null}
+                              <span className="relative z-[1]">{row.validated}</span>
+                            </div>
+                          </td>
                           <td className="py-2 px-2 text-right tab-num" style={META}>
                             {appr != null ? `${appr}%` : "—"}
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.rebatePaid)}</td>
-                          <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.receiptPurchaseTotal)}</td>
+                          <td className="py-2 px-2 text-right tab-num">
+                            <div className="relative py-0.5 px-1.5">
+                              {retailBarPct > 0 ? (
+                                <span
+                                  aria-hidden="true"
+                                  data-magnitude-bar="retail-spend"
+                                  className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
+                                  style={{
+                                    width: `${retailBarPct}%`,
+                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
+                                  }}
+                                />
+                              ) : null}
+                              <span className="relative z-[1]">
+                                {fmtUsd(row.receiptPurchaseTotal)}
+                              </span>
+                            </div>
+                          </td>
                           <td
-                            className="py-2 pl-2 text-right tab-num font-semibold"
+                            className="py-2 pl-2 pr-3 text-right tab-num font-semibold whitespace-nowrap"
                             style={
-                              mult != null && mult >= 1
+                              mult != null && mult >= 1 && !isLowSample
                                 ? { color: "var(--spark-ok-ink)" }
                                 : META
                             }
+                            title={
+                              isLowSample
+                                ? "Low sample (fewer than 3 validated receipts)"
+                                : undefined
+                            }
                           >
-                            {mult != null ? `${mult.toFixed(1)}×` : "—"}
+                            {mult != null ? (
+                              <>
+                                <span>{mult.toFixed(1)}×</span>
+                                {isLowSample ? (
+                                  <span
+                                    data-testid="rebates-low-sample-badge"
+                                    className="ml-1 text-[11px] font-normal"
+                                    style={META}
+                                  >
+                                    (n={row.validated})
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : (
+                              "—"
+                            )}
                           </td>
                         </tr>
                       );
@@ -829,39 +1080,96 @@ const RebatesBody: React.FC<{
 
           <section className="spark-card p-5 space-y-3">
             <h2 className="display text-base font-bold m-0">Top Redeeming SKUs</h2>
-            {filteredProducts.length === 0 ? (
+            {sortedProducts.length === 0 ? (
               <p className="text-xs m-0" style={META}>
                 {tableSearch.trim()
                   ? `No SKUs match “${tableSearch.trim()}”.`
                   : "No SKU-matched receipt redemptions in this window yet."}
               </p>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="max-h-[52vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
                 <table className="w-full text-xs">
-                  <thead>
-                    <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
-                      <th className="text-left py-2 pr-3">SKU / Product</th>
-                      <th className="text-right py-2 px-2">Sub</th>
-                      <th className="text-right py-2 px-2">Val</th>
-                      <th className="text-right py-2 px-2">Appr %</th>
-                      <th className="text-right py-2 px-2">Paid</th>
-                      <th className="text-right py-2 px-2">Retail $</th>
-                      <th className="text-right py-2 pl-2">Return</th>
+                  <thead
+                    className="sticky top-0 z-[2] bg-[var(--spark-surface)]"
+                    style={{ borderBottom: "1px solid var(--spark-border)" }}
+                  >
+                    <tr style={META}>
+                      {(
+                        [
+                          ["name", "SKU / Product", "text-left"],
+                          ["submitted", "Sub", "text-right"],
+                          ["validated", "Val", "text-right"],
+                          ["approval", "Appr %", "text-right"],
+                          ["paid", "Paid", "text-right"],
+                          ["retail", "Retail $", "text-right"],
+                          ["return", "Return", "text-right"],
+                        ] as const
+                      ).map(([key, label, align]) => {
+                        const active = skuSortKey === key;
+                        const isFirst = key === "name";
+                        return (
+                          <th
+                            key={key}
+                            aria-sort={
+                              active
+                                ? skuSortDir === "asc"
+                                  ? "ascending"
+                                  : "descending"
+                                : "none"
+                            }
+                            className={`${align} py-2 whitespace-nowrap ${
+                              isFirst
+                                ? "pl-3 pr-3 sticky left-0 z-[3] bg-[var(--spark-surface)]"
+                                : key === "return"
+                                  ? "pl-2 pr-3"
+                                  : "px-2"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleSkuSort(key)}
+                              className={`inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer hover:underline ${
+                                align === "text-right" ? "justify-end ml-auto" : ""
+                              }`}
+                              style={{
+                                color: active
+                                  ? "var(--spark-text)"
+                                  : "var(--spark-text-meta)",
+                              }}
+                            >
+                              <span>{label}</span>
+                              <ArrowUpDown size={10.5} aria-hidden="true" />
+                            </button>
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredProducts.map((row, idx) => {
+                    {sortedProducts.map((row, idx) => {
                       const appr = rebateRowApprovalPct(row.validated, row.submitted);
                       const mult = rebateRowReturnMultiple(
                         row.receiptPurchaseTotal,
                         row.rebatePaid,
                       );
+                      const valBarPct = computeMicroBarPct(
+                        row.validated,
+                        maxSkuValidated,
+                      );
+                      const retailBarPct = computeMicroBarPct(
+                        row.receiptPurchaseTotal,
+                        maxSkuRetail,
+                      );
+                      const isLowSample = row.validated < 3;
                       return (
                         <tr
                           key={row.productName}
                           style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
                         >
-                          <td className="py-2 pr-3 font-medium truncate max-w-[180px]" title={row.productName}>
+                          <td
+                            className="py-2 pl-3 pr-3 font-medium truncate max-w-[180px] sticky left-0 z-[1] bg-[var(--spark-surface)]"
+                            title={row.productName}
+                          >
                             <Link
                               to={`/reports/sku-scorecard?sku=${encodeURIComponent(row.productName)}`}
                               className="font-medium truncate block max-w-full hover:underline no-underline"
@@ -872,21 +1180,73 @@ const RebatesBody: React.FC<{
                             </Link>
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{row.submitted}</td>
-                          <td className="py-2 px-2 text-right tab-num font-semibold">{row.validated}</td>
+                          <td className="py-2 px-2 text-right tab-num font-semibold">
+                            <div className="relative py-0.5 px-1.5">
+                              {valBarPct > 0 ? (
+                                <span
+                                  aria-hidden="true"
+                                  data-magnitude-bar="validated"
+                                  className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
+                                  style={{
+                                    width: `${valBarPct}%`,
+                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
+                                  }}
+                                />
+                              ) : null}
+                              <span className="relative z-[1]">{row.validated}</span>
+                            </div>
+                          </td>
                           <td className="py-2 px-2 text-right tab-num" style={META}>
                             {appr != null ? `${appr}%` : "—"}
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.rebatePaid)}</td>
-                          <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.receiptPurchaseTotal)}</td>
+                          <td className="py-2 px-2 text-right tab-num">
+                            <div className="relative py-0.5 px-1.5">
+                              {retailBarPct > 0 ? (
+                                <span
+                                  aria-hidden="true"
+                                  data-magnitude-bar="retail-spend"
+                                  className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
+                                  style={{
+                                    width: `${retailBarPct}%`,
+                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
+                                  }}
+                                />
+                              ) : null}
+                              <span className="relative z-[1]">
+                                {fmtUsd(row.receiptPurchaseTotal)}
+                              </span>
+                            </div>
+                          </td>
                           <td
-                            className="py-2 pl-2 text-right tab-num font-semibold"
+                            className="py-2 pl-2 pr-3 text-right tab-num font-semibold whitespace-nowrap"
                             style={
-                              mult != null && mult >= 1
+                              mult != null && mult >= 1 && !isLowSample
                                 ? { color: "var(--spark-ok-ink)" }
                                 : META
                             }
+                            title={
+                              isLowSample
+                                ? "Low sample (fewer than 3 validated receipts)"
+                                : undefined
+                            }
                           >
-                            {mult != null ? `${mult.toFixed(1)}×` : "—"}
+                            {mult != null ? (
+                              <>
+                                <span>{mult.toFixed(1)}×</span>
+                                {isLowSample ? (
+                                  <span
+                                    data-testid="rebates-low-sample-badge"
+                                    className="ml-1 text-[11px] font-normal"
+                                    style={META}
+                                  >
+                                    (n={row.validated})
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : (
+                              "—"
+                            )}
                           </td>
                         </tr>
                       );
@@ -910,11 +1270,16 @@ const VALID_REBATE_RANGES = new Set<PilotRangeKey>([
   "custom",
 ]);
 
-function parseRebateRangeParam(raw: string | null): PilotRangeKey {
-  if (raw && VALID_REBATE_RANGES.has(raw as PilotRangeKey)) {
-    return raw as PilotRangeKey;
+function parseExplicitRebateRangeParam(
+  raw: string | null,
+): PilotRangeKey | null {
+  const clean = (raw || "").trim().toLowerCase();
+  if (VALID_REBATE_RANGES.has(clean as PilotRangeKey)) {
+    return clean as PilotRangeKey;
   }
-  return "90d";
+  if (clean === "30") return "30d";
+  if (clean === "90") return "90d";
+  return null;
 }
 
 function withRebatesPeriodQuery(
@@ -945,9 +1310,20 @@ export const ClientRebatesPage: React.FC = () => {
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [range, setRange] = useState<PilotRangeKey>(() =>
-    parseRebateRangeParam(searchParams.get("range")),
-  );
+  const sharedPeriod = useReportingPeriodStore((s) => s.period);
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
+  const [range, setRange] = useState<PilotRangeKey>(() => {
+    const explicitUrl =
+      parseExplicitRebateRangeParam(searchParams.get("range")) ??
+      parseExplicitRebateRangeParam(searchParams.get("period"));
+    if (explicitUrl) return explicitUrl;
+    const storedPeriod = useReportingPeriodStore.getState().period;
+    if (storedPeriod) {
+      const mapped = periodToPilotPeriodKey(storedPeriod, "90d");
+      return mapped === "180d" ? "90d" : mapped;
+    }
+    return "90d";
+  });
   const [customStart, setCustomStart] = useState(
     () => searchParams.get("from") ?? "",
   );
@@ -958,6 +1334,34 @@ export const ClientRebatesPage: React.FC = () => {
     () => searchParams.get("campaign") || null,
   );
   const [isPending, startTransition] = useTransition();
+  const prevSharedPeriodRef = useRef(sharedPeriod);
+
+  useEffect(() => {
+    if (sharedPeriod === prevSharedPeriodRef.current) return;
+    prevSharedPeriodRef.current = sharedPeriod;
+    if (!sharedPeriod) return;
+    const explicitUrl =
+      parseExplicitRebateRangeParam(searchParams.get("range")) ??
+      parseExplicitRebateRangeParam(searchParams.get("period"));
+    if (explicitUrl === "custom" || range === "custom") return;
+    const mapped = periodToPilotPeriodKey(sharedPeriod, "90d");
+    const nextRange: PilotRangeKey = mapped === "180d" ? "90d" : mapped;
+    if (nextRange !== range) {
+      startTransition(() => setRange(nextRange));
+    }
+  }, [sharedPeriod, range, searchParams]);
+
+  const handleRangeChange = useCallback(
+    (next: PilotRangeKey) => {
+      const norm = normalizeSharedPeriod(next);
+      if (norm) {
+        prevSharedPeriodRef.current = norm;
+        setSharedPeriod(norm);
+      }
+      startTransition(() => setRange(next));
+    },
+    [setSharedPeriod],
+  );
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
@@ -1001,7 +1405,7 @@ export const ClientRebatesPage: React.FC = () => {
           action={
             <PilotPeriodBar
               range={range}
-              onRangeChange={(next) => startTransition(() => setRange(next))}
+              onRangeChange={handleRangeChange}
               customStart={customStart}
               onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
               customEnd={customEnd}

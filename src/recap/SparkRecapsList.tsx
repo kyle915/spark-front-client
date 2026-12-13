@@ -160,6 +160,8 @@ import {
   type RecapTriageSummary,
 } from "./recapTriage";
 import { useRecapReviewTriage } from "./useRecapReviewTriage";
+import { RecapReviewTriageQuery } from "@/api/queries/RecapReviewTriageQuery";
+import type { RecapReviewTriageQuery as RecapReviewTriageQueryType } from "@api/queries/__generated__/RecapReviewTriageQuery.graphql";
 import { scanRecapLine } from "./scanLine";
 import { buildPublicRecapShareUrl } from "./recapQuickPeek";
 import {
@@ -536,6 +538,110 @@ const recapsFromConnection = <
     ?.filter((n): n is TNode => Boolean(n))
     ?.map(mapNode) ?? [];
 
+export type TriageReasonBucket =
+  | "all"
+  | "unmapped_store"
+  | "math_sku"
+  | "photo_shelf"
+  | "clock_geofence"
+  | "receipt";
+
+export type RecapMerchandisingSignal = {
+  readonly code: string;
+  readonly label: string;
+  readonly source: string;
+};
+
+const TRIAGE_REASON_BUCKETS: readonly {
+  readonly key: TriageReasonBucket;
+  readonly label: string;
+}[] = [
+  { key: "all", label: "All exceptions" },
+  { key: "unmapped_store", label: "Unmapped Store" },
+  { key: "math_sku", label: "Math / SKU" },
+  { key: "photo_shelf", label: "Photo / Shelf QA" },
+  { key: "clock_geofence", label: "Clock / Geofence" },
+  { key: "receipt", label: "Receipt" },
+];
+
+function classifyTriageReasonBucket(
+  rawCode: string,
+): Exclude<TriageReasonBucket, "all"> | null {
+  const code = rawCode
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:submit_check:|staff_flag:)/, "");
+  if (!code) return null;
+  if (
+    code.includes("unmapped") ||
+    code.includes("store_map") ||
+    code.includes("retailer")
+  ) {
+    return "unmapped_store";
+  }
+  if (
+    code.includes("receipt") ||
+    code.includes("spend_without") ||
+    code === "spend_mismatch"
+  ) {
+    return "receipt";
+  }
+  if (
+    code.includes("clock") ||
+    code.includes("gps") ||
+    code.includes("geofence") ||
+    code.includes("shift_overrun") ||
+    code.includes("distance")
+  ) {
+    return "clock_geofence";
+  }
+  if (
+    code.includes("photo") ||
+    code.includes("shelf") ||
+    code.includes("duplicate_photos")
+  ) {
+    return "photo_shelf";
+  }
+  if (
+    code.includes("sku") ||
+    code.includes("math") ||
+    code.includes("sales") ||
+    code.includes("sold") ||
+    code.includes("sampled") ||
+    code.includes("kpi") ||
+    code.includes("engagements_rate") ||
+    code.includes("implausible") ||
+    code.includes("negative_value")
+  ) {
+    return "math_sku";
+  }
+  return null;
+}
+
+function recapTriageReasonBuckets(
+  recap: Pick<Recap, "storeMappingStatus" | "retailerName" | "isThirdParty">,
+  reasons: readonly { readonly code: string }[] | null | undefined,
+  reviewFlags?: readonly { readonly code: string }[] | null,
+): Set<Exclude<TriageReasonBucket, "all">> {
+  const buckets = new Set<Exclude<TriageReasonBucket, "all">>();
+  for (const r of reasons ?? []) {
+    const b = classifyTriageReasonBucket(r.code);
+    if (b) buckets.add(b);
+  }
+  for (const f of reviewFlags ?? []) {
+    const b = classifyTriageReasonBucket(f.code);
+    if (b) buckets.add(b);
+  }
+  if (
+    recap.storeMappingStatus === "unmatched" ||
+    recap.storeMappingStatus === "unmapped" ||
+    (recap.isThirdParty && (!recap.retailerName || recap.retailerName === "—"))
+  ) {
+    buckets.add("unmapped_store");
+  }
+  return buckets;
+}
+
 export const RecapCard: React.FC<{
   recap: Recap;
   // Destination URL for this recap. Rendered as a real <a href> (see the
@@ -560,8 +666,9 @@ export const RecapCard: React.FC<{
   onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
   reviewFlags?: readonly ReviewFlagSummary[] | null;
   needsEyesWhy?: string | null;
+  merchandisingSignals?: readonly RecapMerchandisingSignal[] | null;
   brandName?: string | null;
-}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy, brandName }) => {
+}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy, merchandisingSignals, brandName }) => {
   const baLabel = useBaLabel();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -923,6 +1030,22 @@ export const RecapCard: React.FC<{
       {!emptyShell && !approved ? (
         <div className="mt-2">
           <RecapReviewFlagBadges flags={reviewFlags} />
+          {!isClient && merchandisingSignals && merchandisingSignals.length > 0 ? (
+            <div className="mt-1 flex items-center gap-1 flex-wrap">
+              <span
+                data-testid="recap-merch-signal-pill"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
+                title={merchandisingSignals.map((s) => s.label).join(" · ")}
+                style={{
+                  background: "var(--spark-warn-bg, rgba(217, 119, 6, 0.12))",
+                  border: "1px solid var(--spark-warn-border, rgba(217, 119, 6, 0.34))",
+                  color: "var(--spark-warn-badge-ink, #b45309)",
+                }}
+              >
+                Shelf signal
+              </span>
+            </div>
+          ) : null}
           <NeedsEyesWhy text={needsEyesWhy} />
         </div>
       ) : null}
@@ -1493,9 +1616,11 @@ const RecapsListInner: React.FC<{
   onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
   reviewFlagsById?: Map<string, ReviewFlagSummary[]>;
   triageFilter?: RecapTriageFilter;
+  triageReasonBucket?: TriageReasonBucket;
   triageById?: Map<string, RecapTriageSummary>;
+  merchSignalsById?: Map<string, RecapMerchandisingSignal[]>;
   unlistedSkusOnly?: boolean;
-}> = ({ search, retailerFilter, stateFilter, rmmFilter, baName, statusFilter, activationFilter, dateFrom, dateTo, sortKey, onMeta, onVisibleRecapsChange, onTriageBaseRecapsChange, selectedIds, onToggleSelected, selectMode, queueEmpty, filterChips, onClearFilters, justApprovedIds, refreshKey, density, focusedId, needsStoreMap, targetPage, onPageChange, returnFilters, onOpenRecap, reviewFlagsById, triageFilter = "all", triageById, unlistedSkusOnly = false }) => {
+}> = ({ search, retailerFilter, stateFilter, rmmFilter, baName, statusFilter, activationFilter, dateFrom, dateTo, sortKey, onMeta, onVisibleRecapsChange, onTriageBaseRecapsChange, selectedIds, onToggleSelected, selectMode, queueEmpty, filterChips, onClearFilters, justApprovedIds, refreshKey, density, focusedId, needsStoreMap, targetPage, onPageChange, returnFilters, onOpenRecap, reviewFlagsById, triageFilter = "all", triageReasonBucket = "all", triageById, merchSignalsById, unlistedSkusOnly = false }) => {
   const { tenantId } = useAuthStore();
   // Client view (an Ignite admin toggled into client mode, or a genuine
   // client login) must NOT see unapproved drafts — only approved recaps.
@@ -1613,7 +1738,9 @@ const RecapsListInner: React.FC<{
     onOpenRecap,
     reviewFlagsById,
     triageFilter,
+    triageReasonBucket,
     triageById,
+    merchSignalsById,
     unlistedSkusOnly,
   } as const;
 
@@ -1734,7 +1861,9 @@ const RecapsBothContent: React.FC<{
   onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
   reviewFlagsById?: Map<string, ReviewFlagSummary[]>;
   triageFilter?: RecapTriageFilter;
+  triageReasonBucket?: TriageReasonBucket;
   triageById?: Map<string, RecapTriageSummary>;
+  merchSignalsById?: Map<string, RecapMerchandisingSignal[]>;
   unlistedSkusOnly?: boolean;
 }> = ({ legacyRef, customRef, ...rest }) => {
   const data = usePreloadedQuery<RecapsListQueryType>(
@@ -1801,7 +1930,9 @@ const RecapsBothLive: React.FC<{
   onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
   reviewFlagsById?: Map<string, ReviewFlagSummary[]>;
   triageFilter?: RecapTriageFilter;
+  triageReasonBucket?: TriageReasonBucket;
   triageById?: Map<string, RecapTriageSummary>;
+  merchSignalsById?: Map<string, RecapMerchandisingSignal[]>;
   unlistedSkusOnly?: boolean;
 }> = ({ legacyVariables, customVariables, fetchPolicy, fetchKey, ...rest }) => {
   // Fire both legacy + custom page queries in parallel via useQueryLoader so
@@ -1877,7 +2008,9 @@ const RecapsListFetched: React.FC<{
   onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
   reviewFlagsById?: Map<string, ReviewFlagSummary[]>;
   triageFilter?: RecapTriageFilter;
+  triageReasonBucket?: TriageReasonBucket;
   triageById?: Map<string, RecapTriageSummary>;
+  merchSignalsById?: Map<string, RecapMerchandisingSignal[]>;
   unlistedSkusOnly?: boolean;
 }> = ({
   data,
@@ -1924,7 +2057,9 @@ const RecapsListFetched: React.FC<{
   onOpenRecap,
   reviewFlagsById,
   triageFilter = "all",
+  triageReasonBucket = "all",
   triageById,
+  merchSignalsById,
   unlistedSkusOnly = false,
 }) => {
   const territoryScope = useActiveTerritoryScope();
@@ -2190,6 +2325,21 @@ const RecapsListFetched: React.FC<{
             ),
           );
 
+    if (
+      !isClient &&
+      triageFilter === "needs_eyes" &&
+      triageReasonBucket !== "all" &&
+      triageReady
+    ) {
+      matched = matched.filter((r) =>
+        recapTriageReasonBuckets(
+          r,
+          triageById?.get(r.id)?.reasons,
+          reviewFlagsById?.get(r.id),
+        ).has(triageReasonBucket),
+      );
+    }
+
     if (!isClient && unlistedSkusOnly && reviewFlagsById && reviewFlagsById.size > 0) {
       matched = matched.filter((r) =>
         (reviewFlagsById.get(r.id) ?? []).some(
@@ -2208,7 +2358,7 @@ const RecapsListFetched: React.FC<{
         (pipeline === "needs_review" || pipeline === "draft") &&
         triageFilter === "all",
     });
-  }, [triageBase, sortKey, isClient, pipeline, triageFilter, triageById, unlistedSkusOnly, reviewFlagsById]);
+  }, [triageBase, sortKey, isClient, pipeline, triageFilter, triageReasonBucket, triageById, unlistedSkusOnly, reviewFlagsById]);
 
   // `filtered` is the display set (may be triage-narrowed). `triageBase`
   // feeds staff triage queries so Clean filter never shrinks the fetch set.
@@ -2499,6 +2649,7 @@ const RecapsListFetched: React.FC<{
           onPushToPlan={plansOn ? setPlanTarget : null}
           onOpenRecap={onOpenRecap}
           reviewFlags={reviewFlagsById?.get(r.id)}
+          merchandisingSignals={isClient ? null : merchSignalsById?.get(r.id)}
           needsEyesWhy={needsEyesWhyText(
             isClient ? null : triageById?.get(r.id),
           )}
@@ -2988,8 +3139,122 @@ export default function SparkRecapsList() {
     return n;
   }, [reviewFlagsById]);
   const [triageFilter, setTriageFilter] = useState<RecapTriageFilter>("all");
+  const [triageReasonBucket, setTriageReasonBucket] =
+    useState<TriageReasonBucket>("all");
   const triage = useRecapReviewTriage(flagTargets, triageEnabled);
   const triageById = triage.byId;
+  const [merchSignalsById, setMerchSignalsById] = useState<
+    Map<string, RecapMerchandisingSignal[]>
+  >(() => new Map());
+  const flagTargetsSignature = useMemo(
+    () =>
+      triageEnabled
+        ? flagTargets
+            .slice(0, 100)
+            .map((t) => `${t.kind}:${t.id}`)
+            .join("|")
+        : "",
+    [triageEnabled, flagTargets],
+  );
+  const flagTargetsRef = useRef(flagTargets);
+  flagTargetsRef.current = flagTargets;
+  useEffect(() => {
+    if (!triageEnabled || !flagTargetsSignature) {
+      setMerchSignalsById((prev) => (prev.size === 0 ? prev : new Map()));
+      return;
+    }
+    if (!triage.settled) return;
+    let cancelled = false;
+    const targets = flagTargetsRef.current;
+    const legacyIds = targets
+      .filter((t) => t.kind === "legacy")
+      .map((t) => t.id)
+      .slice(0, 50);
+    const customIds = targets
+      .filter((t) => t.kind === "custom")
+      .map((t) => t.id)
+      .slice(0, 50);
+
+    (async () => {
+      const next = new Map<string, RecapMerchandisingSignal[]>();
+      const ingest = (
+        rows:
+          | RecapReviewTriageQueryType["response"]["recapReviewTriage"]
+          | null
+          | undefined,
+      ) => {
+        for (const row of rows ?? []) {
+          if (!row?.recapId) continue;
+          const sigs = (row.merchandisingSignals ?? [])
+            .filter((s) => Boolean(s?.code && s?.label))
+            .map((s) => ({
+              code: s.code,
+              label: s.label,
+              source: s.source,
+            }));
+          if (sigs.length > 0) {
+            next.set(String(row.recapId), sigs);
+          }
+        }
+      };
+      const pulls: Promise<void>[] = [];
+      if (legacyIds.length > 0) {
+        pulls.push(
+          fetchQuery<RecapReviewTriageQueryType>(
+            environment,
+            RecapReviewTriageQuery,
+            { recapIds: legacyIds, isCustom: false },
+            { fetchPolicy: "store-or-network" },
+          )
+            .toPromise()
+            .then((res) => ingest(res?.recapReviewTriage))
+            .catch(() => {
+              /* non-blocking */
+            }),
+        );
+      }
+      if (customIds.length > 0) {
+        pulls.push(
+          fetchQuery<RecapReviewTriageQueryType>(
+            environment,
+            RecapReviewTriageQuery,
+            { recapIds: customIds, isCustom: true },
+            { fetchPolicy: "store-or-network" },
+          )
+            .toPromise()
+            .then((res) => ingest(res?.recapReviewTriage))
+            .catch(() => {
+              /* non-blocking */
+            }),
+        );
+      }
+      await Promise.all(pulls);
+      if (cancelled) return;
+      setMerchSignalsById((prev) => {
+        if (prev.size === 0 && next.size === 0) return prev;
+        if (prev.size === next.size) {
+          let same = true;
+          for (const [k, list] of next) {
+            const old = prev.get(k);
+            if (
+              !old ||
+              old.length !== list.length ||
+              old.some((s, i) => s.code !== list[i]?.code)
+            ) {
+              same = false;
+              break;
+            }
+          }
+          if (same) return prev;
+        }
+        return next;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [triageEnabled, triage.settled, flagTargetsSignature, flagsRefreshKey, environment]);
+
   const triageCounts = useMemo(
     () =>
       countRecapTriage(
@@ -3000,10 +3265,39 @@ export default function SparkRecapsList() {
   );
   const triageReady =
     triageEnabled && flagTargets.length > 0 && triageCounts.complete;
+  const reasonBucketCounts = useMemo(() => {
+    const counts: Record<TriageReasonBucket, number> = {
+      all: 0,
+      unmapped_store: 0,
+      math_sku: 0,
+      photo_shelf: 0,
+      clock_geofence: 0,
+      receipt: 0,
+    };
+    if (isClient || !triageReady) return counts;
+    for (const r of triageBaseRecaps) {
+      if (recapIsEmptyShell(r) || r.approved || justApprovedIds.has(r.id)) continue;
+      if (resolvedRecapTriageLabel(triageById, r.id) !== "needs_eyes") continue;
+      counts.all += 1;
+      const buckets = recapTriageReasonBuckets(
+        r,
+        triageById.get(r.id)?.reasons,
+        reviewFlagsById.get(r.id),
+      );
+      for (const b of buckets) {
+        counts[b] += 1;
+      }
+    }
+    return counts;
+  }, [isClient, triageReady, triageBaseRecaps, justApprovedIds, triageById, reviewFlagsById]);
+
   useEffect(() => {
     if (!triageEnabled && triageFilter !== "all") setTriageFilter("all");
+    if ((!triageEnabled || triageFilter !== "needs_eyes") && triageReasonBucket !== "all") {
+      setTriageReasonBucket("all");
+    }
     if (!triageEnabled && sortKey === "needs-eyes") setSortKey("date-desc");
-  }, [triageEnabled, triageFilter, sortKey]);
+  }, [triageEnabled, triageFilter, triageReasonBucket, sortKey]);
 
   useEffect(() => {
     if (isClient || queueItems.length === 0) return;
@@ -3283,6 +3577,7 @@ export default function SparkRecapsList() {
       setBaName("");
       setNeedsStoreMap(false);
       setTriageFilter("all");
+      setTriageReasonBucket("all");
       setSelection(new Map());
       setPeekUuid(null);
       setPeekShareModalRecap(null);
@@ -3850,7 +4145,20 @@ export default function SparkRecapsList() {
     removableChips.push({
       key: "triage",
       label: `Triage: ${triageFilter === "clean" ? "Clean" : "Needs Eyes"}`,
-      onRemove: () => setTriageFilter("all"),
+      onRemove: () => {
+        setTriageFilter("all");
+        setTriageReasonBucket("all");
+      },
+    });
+  }
+  if (!isClient && triageFilter === "needs_eyes" && triageReasonBucket !== "all") {
+    const bucketMeta = TRIAGE_REASON_BUCKETS.find(
+      (b) => b.key === triageReasonBucket,
+    );
+    removableChips.push({
+      key: "triage-reason-bucket",
+      label: `Exception: ${bucketMeta?.label ?? triageReasonBucket}`,
+      onRemove: () => setTriageReasonBucket("all"),
     });
   }
   if (dateFrom !== DAYS_30_ISO || dateTo !== TODAY_ISO) {
@@ -4388,6 +4696,7 @@ export default function SparkRecapsList() {
                     setRmmFilter("all");
                     setBaName("");
                     setTriageFilter("all");
+                    setTriageReasonBucket("all");
                     applyDatePreset("30d");
                   }}
                   onClose={() => setMoreFiltersOpen(false)}
@@ -4812,6 +5121,50 @@ export default function SparkRecapsList() {
           )}
         </div>
 
+        {!isClient &&
+          pipelineKey === "needs_review" &&
+          triageEnabled &&
+          triageReady &&
+          triageFilter === "needs_eyes" && (
+            <div
+              data-testid="triage-reason-bucket-bar"
+              role="group"
+              aria-label="Filter Needs Eyes by exception type"
+              className="flex items-center gap-1.5 flex-wrap px-1"
+            >
+              {TRIAGE_REASON_BUCKETS.map((bucket) => {
+                const count = reasonBucketCounts[bucket.key] ?? 0;
+                const active = triageReasonBucket === bucket.key;
+                const empty = bucket.key !== "all" && count === 0;
+                return (
+                  <button
+                    key={bucket.key}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={empty && !active}
+                    onClick={() => setTriageReasonBucket(bucket.key)}
+                    className="rounded-full px-2.5 py-1 text-xs font-semibold cursor-pointer transition tab-num disabled:opacity-40 disabled:cursor-default"
+                    style={
+                      active
+                        ? {
+                            background: "rgba(239, 90, 42, 0.14)",
+                            border: "1px solid var(--spark-orange)",
+                            color: "var(--spark-orange)",
+                          }
+                        : {
+                            background: "var(--spark-surface)",
+                            border: "1px solid var(--spark-border)",
+                            color: "var(--spark-text-secondary)",
+                          }
+                    }
+                  >
+                    {bucket.label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
         <TerritoryScopeBadge
           scope={territoryScope}
           onResetToNational={() => setTerritoryMode("national")}
@@ -5015,7 +5368,9 @@ export default function SparkRecapsList() {
                   onOpenRecap={handleOpenRecap}
                   reviewFlagsById={reviewFlagsById}
                   triageFilter={isClient ? "all" : triageFilter}
+                  triageReasonBucket={isClient ? "all" : triageReasonBucket}
                   triageById={isClient ? undefined : triageById}
+                  merchSignalsById={isClient ? undefined : merchSignalsById}
                   unlistedSkusOnly={!isClient && unlistedSkusOnly}
                   focusedId={
                     focusedIdx >= 0 ? visibleRecaps[focusedIdx]?.uuid ?? null : null
@@ -5062,6 +5417,7 @@ export default function SparkRecapsList() {
                   onRecapUpdated={() => {
                     setRefreshKey((k) => k + 1);
                     setFlagsRefreshKey((k) => k + 1);
+                    triage.retry();
                   }}
                   forceApproved={
                     dockedRecap ? justApprovedIds.has(dockedRecap.id) : false
@@ -5175,6 +5531,16 @@ export default function SparkRecapsList() {
                   }}
                   reviewFlags={
                     dockedRecap ? reviewFlagsById?.get(dockedRecap.id) : undefined
+                  }
+                  triageReasons={
+                    dockedRecap && !isClient
+                      ? triageById?.get(dockedRecap.id)?.reasons
+                      : undefined
+                  }
+                  merchandisingSignals={
+                    dockedRecap && !isClient
+                      ? merchSignalsById.get(dockedRecap.id)
+                      : undefined
                   }
                   needsEyesWhy={
                     dockedRecap
@@ -5415,6 +5781,16 @@ export default function SparkRecapsList() {
               }}
               reviewFlags={
                 peekRecap ? reviewFlagsById?.get(peekRecap.id) : undefined
+              }
+              triageReasons={
+                peekRecap && !isClient
+                  ? triageById?.get(peekRecap.id)?.reasons
+                  : undefined
+              }
+              merchandisingSignals={
+                peekRecap && !isClient
+                  ? merchSignalsById.get(peekRecap.id)
+                  : undefined
               }
               needsEyesWhy={
                 peekRecap

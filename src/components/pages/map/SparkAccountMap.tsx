@@ -1567,7 +1567,44 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   );
 
   useEffect(() => {
-    const prefill = parseAiWaveParams(searchParams);
+    let prefill = parseAiWaveParams(searchParams);
+    let fromSessionStorage = false;
+    if (!prefill && searchParams.has("waveStores")) {
+      const rawKeys = (searchParams.get("waveStores") ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const rawNames = (searchParams.get("waveNames") ?? "")
+        .split("|")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (rawKeys.length > 0 || rawNames.length > 0) {
+        prefill = { storeKeys: rawKeys, storeNames: rawNames };
+      }
+    }
+    if (!prefill && typeof window !== "undefined") {
+      try {
+        const staged = window.sessionStorage.getItem("spark:waveStores");
+        if (staged) {
+          const parsed = JSON.parse(staged) as {
+            storeKeys?: string[];
+            storeNames?: string[];
+          };
+          const storeKeys = Array.isArray(parsed?.storeKeys)
+            ? parsed.storeKeys.map((k) => String(k).trim()).filter(Boolean)
+            : [];
+          const storeNames = Array.isArray(parsed?.storeNames)
+            ? parsed.storeNames.map((n) => String(n).trim()).filter(Boolean)
+            : [];
+          if (storeKeys.length > 0 || storeNames.length > 0) {
+            prefill = { storeKeys, storeNames };
+            fromSessionStorage = true;
+          }
+        }
+      } catch {
+        /* ignore malformed sessionStorage */
+      }
+    }
     if (!prefill || stores.length === 0) return;
     const candidates = stores.map(toWaveStore);
     const matched = matchWaveTargetStores(prefill, candidates);
@@ -1585,9 +1622,18 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       setWaveInitialSchedule(prefill);
       setWaveSheetOpen(true);
     }
+    if (fromSessionStorage && typeof window !== "undefined") {
+      try {
+        window.sessionStorage.removeItem("spark:waveStores");
+      } catch {
+        /* ignore */
+      }
+    }
     const stripped = stripAiWaveSearchParams(searchParams);
-    lastWrittenSearchRef.current = stripped.toString();
-    setSearchParams(stripped, { replace: true });
+    if (stripped.toString() !== searchParams.toString()) {
+      lastWrittenSearchRef.current = stripped.toString();
+      setSearchParams(stripped, { replace: true });
+    }
   }, [
     loadRest,
     loadingRest,

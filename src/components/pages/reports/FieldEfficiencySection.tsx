@@ -69,6 +69,9 @@ const Query = graphql`
         hours
         samplesPerHour
         unitsPerHour
+        conversionPct
+        avgUnitsPerVisit
+        avgConsumersPerVisit
       }
       byDaypart {
         label
@@ -78,6 +81,9 @@ const Query = graphql`
         hours
         samplesPerHour
         unitsPerHour
+        conversionPct
+        avgUnitsPerVisit
+        avgConsumersPerVisit
       }
       topStores {
         label
@@ -113,11 +119,38 @@ const Query = graphql`
 
 const meta = { color: "var(--spark-text-meta)" } as const;
 
+export type ExtendedEfficiencyRow = EfficiencyRow & {
+  conversionPct?: number | null;
+  avgUnitsPerVisit?: number | null;
+  avgConsumersPerVisit?: number | null;
+};
+
 export type EfficiencySortKey =
   | "recaps"
+  | "sampled"
   | "sold"
+  | "conversionPct"
+  | "avgUnitsPerVisit"
   | "samplesPerHour"
   | "unitsPerHour";
+
+function resolveRowConversionPct(row: ExtendedEfficiencyRow): number | null {
+  if (row.conversionPct !== undefined) {
+    return typeof row.conversionPct === "number" && Number.isFinite(row.conversionPct)
+      ? row.conversionPct
+      : null;
+  }
+  return row.sampled > 0 ? Math.round((row.sold / row.sampled) * 1000) / 10 : null;
+}
+
+function resolveRowAvgUnitsPerVisit(row: ExtendedEfficiencyRow): number | null {
+  if (row.avgUnitsPerVisit !== undefined) {
+    return typeof row.avgUnitsPerVisit === "number" && Number.isFinite(row.avgUnitsPerVisit)
+      ? row.avgUnitsPerVisit
+      : null;
+  }
+  return row.recaps > 0 ? Math.round((row.sold / row.recaps) * 10) / 10 : null;
+}
 
 export interface EfficiencySortState {
   key: EfficiencySortKey;
@@ -141,8 +174,11 @@ const SortGlyph: React.FC<{
 export const EfficiencyTable: React.FC<{
   title: string;
   first: string;
-  rows: readonly EfficiencyRow[];
+  rows: readonly ExtendedEfficiencyRow[];
   showSold?: boolean;
+  showVelocityMetrics?: boolean;
+  soldColumnLabel?: string;
+  showHourlyRates?: boolean;
   cleanStoreLabels?: boolean;
   initialSort?: EfficiencySortState | null;
   initialShowRateColors?: boolean;
@@ -154,6 +190,9 @@ export const EfficiencyTable: React.FC<{
   first,
   rows,
   showSold = false,
+  showVelocityMetrics = false,
+  soldColumnLabel,
+  showHourlyRates = true,
   cleanStoreLabels = false,
   initialSort = null,
   initialShowRateColors = true,
@@ -164,7 +203,23 @@ export const EfficiencyTable: React.FC<{
   const [sort, setSort] = useState<EfficiencySortState | null>(initialSort);
   const [showRateColors, setShowRateColors] = useState(initialShowRateColors);
 
-  const normalizedRows = useMemo(() => rows.map(cleanRates), [rows]);
+  const includeSampled = showVelocityMetrics;
+  const includeSold = showSold || showVelocityMetrics;
+  const resolvedSoldHeader =
+    soldColumnLabel ?? (showSold && !showVelocityMetrics ? "Units sold" : "Sold");
+
+  const normalizedRows = useMemo(
+    () =>
+      rows.map((raw) => {
+        const cleaned = cleanRates(raw);
+        return {
+          ...cleaned,
+          conversionPct: resolveRowConversionPct(cleaned),
+          avgUnitsPerVisit: resolveRowAvgUnitsPerVisit(cleaned),
+        };
+      }),
+    [rows],
+  );
 
   const sortedRows = useMemo(() => {
     if (!sort) return normalizedRows;
@@ -188,35 +243,67 @@ export const EfficiencyTable: React.FC<{
 
   const {
     maxRecaps,
+    maxSampled,
     maxSold,
     bestSamplesPerHour,
     bestUnitsPerHour,
+    bestConversionPct,
     sphRange,
     uphRange,
+    convRange,
     footer,
+    footerConversionPct,
+    footerAvgUnitsPerVisit,
   } = useMemo(() => {
     let maxR = 0;
+    let maxSample = 0;
     let maxS = 0;
     let bestSph: number | null = null;
     let bestUph: number | null = null;
+    let bestConv: number | null = null;
+    const hasConfidentRows = normalizedRows.some((r) => r.recaps >= 3);
+    const confidentPool = hasConfidentRows
+      ? normalizedRows.filter((r) => r.recaps >= 3)
+      : normalizedRows;
     for (const r of normalizedRows) {
       if (r.recaps > maxR) maxR = r.recaps;
+      if (r.sampled > maxSample) maxSample = r.sampled;
       if (r.sold > maxS) maxS = r.sold;
+    }
+    for (const r of confidentPool) {
       if (r.samplesPerHour != null && r.samplesPerHour > 0) {
         bestSph = bestSph == null ? r.samplesPerHour : Math.max(bestSph, r.samplesPerHour);
       }
       if (r.unitsPerHour != null && r.unitsPerHour > 0) {
         bestUph = bestUph == null ? r.unitsPerHour : Math.max(bestUph, r.unitsPerHour);
       }
+      if (r.conversionPct != null && r.conversionPct > 0) {
+        bestConv = bestConv == null ? r.conversionPct : Math.max(bestConv, r.conversionPct);
+      }
     }
+    const baseFooter = computeEfficiencyTableFooter(normalizedRows);
+    const anyConversion = normalizedRows.some((r) => r.conversionPct != null);
+    const weightedConv =
+      anyConversion && baseFooter.totalSampled > 0
+        ? Math.round((baseFooter.totalSold / baseFooter.totalSampled) * 1000) / 10
+        : null;
+    const weightedUnitsPerDemo =
+      baseFooter.totalRecaps > 0
+        ? Math.round((baseFooter.totalSold / baseFooter.totalRecaps) * 10) / 10
+        : null;
     return {
       maxRecaps: maxR,
+      maxSampled: maxSample,
       maxSold: maxS,
       bestSamplesPerHour: bestSph,
       bestUnitsPerHour: bestUph,
-      sphRange: computeNumericRange(normalizedRows.map((r) => r.samplesPerHour)),
-      uphRange: computeNumericRange(normalizedRows.map((r) => r.unitsPerHour)),
-      footer: computeEfficiencyTableFooter(normalizedRows),
+      bestConversionPct: bestConv,
+      sphRange: computeNumericRange(confidentPool.map((r) => r.samplesPerHour)),
+      uphRange: computeNumericRange(confidentPool.map((r) => r.unitsPerHour)),
+      convRange: computeNumericRange(confidentPool.map((r) => r.conversionPct)),
+      footer: baseFooter,
+      footerConversionPct: weightedConv,
+      footerAvgUnitsPerVisit: weightedUnitsPerDemo,
     };
   }, [normalizedRows]);
 
@@ -303,9 +390,12 @@ export const EfficiencyTable: React.FC<{
                 {first}
               </th>
               {renderSortHeader("recaps", "Activations")}
-              {showSold ? renderSortHeader("sold", "Units sold") : null}
-              {renderSortHeader("samplesPerHour", "Samples / hr")}
-              {renderSortHeader("unitsPerHour", "Sold / hr")}
+              {includeSampled ? renderSortHeader("sampled", "Sampled") : null}
+              {includeSold ? renderSortHeader("sold", resolvedSoldHeader) : null}
+              {showVelocityMetrics ? renderSortHeader("conversionPct", "Conv %") : null}
+              {showVelocityMetrics ? renderSortHeader("avgUnitsPerVisit", "Units / demo") : null}
+              {showHourlyRates ? renderSortHeader("samplesPerHour", "Samples / hr") : null}
+              {showHourlyRates ? renderSortHeader("unitsPerHour", "Sold / hr") : null}
             </tr>
           </thead>
           <tbody>
@@ -313,24 +403,43 @@ export const EfficiencyTable: React.FC<{
               const displayLabel = cleanStoreLabels
                 ? formatStoreEfficiencyLabel(r.label) || r.label
                 : r.label;
+              const isLowSample = r.recaps > 0 && r.recaps < 3;
               const recapsBarPct = computeMicroBarPct(r.recaps, maxRecaps);
+              const sampledBarPct = computeMicroBarPct(r.sampled, maxSampled);
               const soldBarPct = computeMicroBarPct(r.sold, maxSold);
               const isSamplesLeader =
+                !isLowSample &&
                 bestSamplesPerHour != null &&
                 r.samplesPerHour != null &&
                 r.samplesPerHour === bestSamplesPerHour;
               const isUnitsLeader =
+                !isLowSample &&
                 bestUnitsPerHour != null &&
                 r.unitsPerHour != null &&
                 r.unitsPerHour === bestUnitsPerHour;
-              const sphTint = rateCellTintStyle(
-                computeRateTintAlpha(r.samplesPerHour, sphRange),
-                showRateColors,
-              );
-              const uphTint = rateCellTintStyle(
-                computeRateTintAlpha(r.unitsPerHour, uphRange),
-                showRateColors,
-              );
+              const isConversionLeader =
+                !isLowSample &&
+                bestConversionPct != null &&
+                r.conversionPct != null &&
+                r.conversionPct === bestConversionPct;
+              const sphTint = isLowSample
+                ? undefined
+                : rateCellTintStyle(
+                    computeRateTintAlpha(r.samplesPerHour, sphRange),
+                    showRateColors,
+                  );
+              const uphTint = isLowSample
+                ? undefined
+                : rateCellTintStyle(
+                    computeRateTintAlpha(r.unitsPerHour, uphRange),
+                    showRateColors,
+                  );
+              const convTint = isLowSample
+                ? undefined
+                : rateCellTintStyle(
+                    computeRateTintAlpha(r.conversionPct, convRange),
+                    showRateColors,
+                  );
               return (
                 <tr
                   key={`${idx}-${r.label}`}
@@ -384,7 +493,23 @@ export const EfficiencyTable: React.FC<{
                     )}
                   </td>
                   <td className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top">
-                    <div>{r.recaps}</div>
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      <span>{r.recaps}</span>
+                      {isLowSample ? (
+                        <span
+                          data-testid="efficiency-low-sample-badge"
+                          className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text-meta)",
+                            border: "1px solid var(--spark-hairline, var(--spark-border))",
+                          }}
+                          title="Low sample size (fewer than 3 activations)"
+                        >
+                          n={r.recaps}
+                        </span>
+                      ) : null}
+                    </div>
                     {recapsBarPct > 0 ? (
                       <div
                         className="mt-1 h-1 w-full rounded-full overflow-hidden ml-auto max-w-[68px]"
@@ -401,7 +526,27 @@ export const EfficiencyTable: React.FC<{
                       </div>
                     ) : null}
                   </td>
-                  {showSold ? (
+                  {includeSampled ? (
+                    <td className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top">
+                      <div>{r.sampled.toLocaleString("en-US")}</div>
+                      {sampledBarPct > 0 ? (
+                        <div
+                          className="mt-1 h-1 w-full rounded-full overflow-hidden ml-auto max-w-[72px]"
+                          style={{ background: "rgba(var(--spark-ink-rgb),0.07)" }}
+                          aria-hidden="true"
+                        >
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${sampledBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb),0.34)",
+                            }}
+                          />
+                        </div>
+                      ) : null}
+                    </td>
+                  ) : null}
+                  {includeSold ? (
                     <td className="py-2.5 px-3 sm:px-4 text-right tab-num font-semibold whitespace-nowrap align-top">
                       <div>{unitsSoldText(r)}</div>
                       {soldBarPct > 0 ? (
@@ -421,46 +566,87 @@ export const EfficiencyTable: React.FC<{
                       ) : null}
                     </td>
                   ) : null}
-                  <td
-                    className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top"
-                    style={sphTint}
-                  >
-                    {isSamplesLeader ? (
-                      <span
-                        data-leader="samplesPerHour"
-                        title="Top samples/hr in this table"
-                        className="inline-flex items-center px-1.5 py-0.5 rounded-md font-semibold"
-                        style={{
-                          background: "var(--spark-ok-bg)",
-                          color: "var(--spark-ok-ink)",
-                        }}
-                      >
-                        {samplesPerHourText(r)}
-                      </span>
-                    ) : (
-                      samplesPerHourText(r)
-                    )}
-                  </td>
-                  <td
-                    className="py-2.5 px-3 sm:px-4 text-right tab-num font-semibold whitespace-nowrap align-top"
-                    style={uphTint}
-                  >
-                    {isUnitsLeader ? (
-                      <span
-                        data-leader="unitsPerHour"
-                        title="Top units sold/hr in this table"
-                        className="inline-flex items-center px-1.5 py-0.5 rounded-md font-semibold"
-                        style={{
-                          background: "var(--spark-ok-bg)",
-                          color: "var(--spark-ok-ink)",
-                        }}
-                      >
-                        {unitsPerHourText(r)}
-                      </span>
-                    ) : (
-                      unitsPerHourText(r)
-                    )}
-                  </td>
+                  {showVelocityMetrics ? (
+                    <td
+                      className="py-2.5 px-3 sm:px-4 text-right tab-num font-semibold whitespace-nowrap align-top"
+                      style={convTint}
+                    >
+                      {isConversionLeader && r.conversionPct != null ? (
+                        <span
+                          data-leader="conversionPct"
+                          title="Top conversion % in this table (3+ activations)"
+                          className="inline-flex items-center px-1.5 py-0.5 rounded-md font-semibold"
+                          style={{
+                            background: "var(--spark-ok-bg)",
+                            color: "var(--spark-ok-ink)",
+                          }}
+                        >
+                          {`${r.conversionPct.toFixed(1)}%`}
+                        </span>
+                      ) : r.conversionPct != null ? (
+                        <span style={isLowSample ? meta : undefined}>
+                          {`${r.conversionPct.toFixed(1)}%`}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  ) : null}
+                  {showVelocityMetrics ? (
+                    <td className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top">
+                      {r.avgUnitsPerVisit != null ? (
+                        <span style={isLowSample ? meta : undefined}>
+                          {r.avgUnitsPerVisit.toFixed(1)}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  ) : null}
+                  {showHourlyRates ? (
+                    <td
+                      className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top"
+                      style={sphTint}
+                    >
+                      {isSamplesLeader ? (
+                        <span
+                          data-leader="samplesPerHour"
+                          title="Top samples/hr in this table"
+                          className="inline-flex items-center px-1.5 py-0.5 rounded-md font-semibold"
+                          style={{
+                            background: "var(--spark-ok-bg)",
+                            color: "var(--spark-ok-ink)",
+                          }}
+                        >
+                          {samplesPerHourText(r)}
+                        </span>
+                      ) : (
+                        samplesPerHourText(r)
+                      )}
+                    </td>
+                  ) : null}
+                  {showHourlyRates ? (
+                    <td
+                      className="py-2.5 px-3 sm:px-4 text-right tab-num font-semibold whitespace-nowrap align-top"
+                      style={uphTint}
+                    >
+                      {isUnitsLeader ? (
+                        <span
+                          data-leader="unitsPerHour"
+                          title="Top units sold/hr in this table"
+                          className="inline-flex items-center px-1.5 py-0.5 rounded-md font-semibold"
+                          style={{
+                            background: "var(--spark-ok-bg)",
+                            color: "var(--spark-ok-ink)",
+                          }}
+                        >
+                          {unitsPerHourText(r)}
+                        </span>
+                      ) : (
+                        unitsPerHourText(r)
+                      )}
+                    </td>
+                  ) : null}
                 </tr>
               );
             })}
@@ -481,21 +667,44 @@ export const EfficiencyTable: React.FC<{
                 <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
                   {footer.totalRecaps.toLocaleString("en-US")}
                 </td>
-                {showSold ? (
+                {includeSampled ? (
+                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                    {footer.totalSampled.toLocaleString("en-US")}
+                  </td>
+                ) : null}
+                {includeSold ? (
                   <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
                     {footer.totalSold.toLocaleString("en-US")}
                   </td>
                 ) : null}
-                <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
-                  {footer.avgSamplesPerHour != null
-                    ? `${footer.avgSamplesPerHour.toFixed(1)}`
-                    : "—"}
-                </td>
-                <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
-                  {footer.avgUnitsPerHour != null
-                    ? `${footer.avgUnitsPerHour.toFixed(1)}`
-                    : "—"}
-                </td>
+                {showVelocityMetrics ? (
+                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                    {footerConversionPct != null
+                      ? `${footerConversionPct.toFixed(1)}%`
+                      : "—"}
+                  </td>
+                ) : null}
+                {showVelocityMetrics ? (
+                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                    {footerAvgUnitsPerVisit != null
+                      ? footerAvgUnitsPerVisit.toFixed(1)
+                      : "—"}
+                  </td>
+                ) : null}
+                {showHourlyRates ? (
+                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                    {footer.avgSamplesPerHour != null
+                      ? `${footer.avgSamplesPerHour.toFixed(1)}`
+                      : "—"}
+                  </td>
+                ) : null}
+                {showHourlyRates ? (
+                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                    {footer.avgUnitsPerHour != null
+                      ? `${footer.avgUnitsPerHour.toFixed(1)}`
+                      : "—"}
+                  </td>
+                ) : null}
               </tr>
             </tfoot>
           ) : null}
@@ -542,11 +751,28 @@ export const DayTimeHeatmap: React.FC<{
   selectedRetailer: string;
   onSelectRetailer: (v: string) => void;
   periodLabel?: string;
-}> = ({ cells, retailers, selectedRetailer, onSelectRetailer, periodLabel }) => {
+  hasHours?: boolean;
+}> = ({
+  cells,
+  retailers,
+  selectedRetailer,
+  onSelectRetailer,
+  periodLabel,
+  hasHours,
+}) => {
   const [metric, setMetric] = useState<HeatmapMetric>("conversionPct");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const inRouter = useInRouterContext();
+
+  const hasClockedHours = useMemo(
+    () => (typeof hasHours === "boolean" ? hasHours : cells.some((c) => c.hours > 0)),
+    [hasHours, cells],
+  );
+  const effectiveMetric: HeatmapMetric =
+    !hasClockedHours && (metric === "samplesPerHour" || metric === "unitsPerHour")
+      ? "conversionPct"
+      : metric;
 
   const cellMap = useMemo(() => {
     const m = new Map<string, HeatmapCellData>();
@@ -568,21 +794,30 @@ export const DayTimeHeatmap: React.FC<{
     return typeof v === "number" && Number.isFinite(v) ? v : null;
   };
 
+  // Anchor heatmap color scaling and peak detection to slots with 3+ demos
+  // so 1-2 demo outliers never wash out 30-demo weekend slots.
+  const confidentCells = useMemo(
+    () => cells.filter((c) => c.recaps >= 3),
+    [cells],
+  );
+
   const maxVal = useMemo(() => {
+    const pool = confidentCells.length > 0 ? confidentCells : cells;
     let best = 0;
-    for (const c of cells) {
-      const v = metricValueOf(c, metric);
+    for (const c of pool) {
+      const v = metricValueOf(c, effectiveMetric);
       if (v != null && v > best) best = v;
     }
     return best;
-  }, [cells, metric]);
+  }, [cells, confidentCells, effectiveMetric]);
 
   const bestSlot = useMemo(() => {
+    const pool = confidentCells.length > 0 ? confidentCells : cells;
     let winner: HeatmapCellData | null = null;
     let winnerVal = -1;
-    for (const c of cells) {
+    for (const c of pool) {
       if (c.recaps <= 0) continue;
-      const v = metricValueOf(c, metric);
+      const v = metricValueOf(c, effectiveMetric);
       if (v == null) continue;
       if (!winner || winnerVal < v) {
         winner = c;
@@ -590,7 +825,7 @@ export const DayTimeHeatmap: React.FC<{
       }
     }
     return winner;
-  }, [cells, metric]);
+  }, [cells, confidentCells, effectiveMetric]);
 
   const selectedCell = selectedKey ? (cellMap.get(selectedKey) ?? null) : null;
   useDismissableLayer(Boolean(selectedCell), () => setSelectedKey(null), sectionRef, {
@@ -600,11 +835,11 @@ export const DayTimeHeatmap: React.FC<{
   const activeCells = cells.filter((c) => c.recaps > 0);
   if (activeCells.length === 0) return null;
 
-  const bestVal = metricValueOf(bestSlot ?? undefined, metric);
+  const bestVal = metricValueOf(bestSlot ?? undefined, effectiveMetric);
   const bestSlotLabel =
     bestSlot && bestVal != null
       ? `Peak: ${bestSlot.weekday} ${bestSlot.daypart} (${
-          metric === "conversionPct" ? `${bestVal.toFixed(1)}%` : bestVal.toFixed(1)
+          effectiveMetric === "conversionPct" ? `${bestVal.toFixed(1)}%` : bestVal.toFixed(1)
         })`
       : null;
 
@@ -697,13 +932,17 @@ export const DayTimeHeatmap: React.FC<{
               border: "1px solid var(--spark-border)",
             }}
           >
-            {(
-              [
-                ["conversionPct", "Conv %"],
-                ["avgUnitsPerVisit", "Units/demo"],
-                ["samplesPerHour", "Samples/hr"],
-                ["unitsPerHour", "Sold/hr"],
-              ] as const
+            {(hasClockedHours
+              ? ([
+                  ["conversionPct", "Conv %"],
+                  ["avgUnitsPerVisit", "Units/demo"],
+                  ["samplesPerHour", "Samples/hr"],
+                  ["unitsPerHour", "Sold/hr"],
+                ] as const)
+              : ([
+                  ["conversionPct", "Conv %"],
+                  ["avgUnitsPerVisit", "Units/demo"],
+                ] as const)
             ).map(([key, label]) => (
               <button
                 key={key}
@@ -711,7 +950,7 @@ export const DayTimeHeatmap: React.FC<{
                 onClick={() => setMetric(key)}
                 className="px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer"
                 style={
-                  metric === key
+                  effectiveMetric === key
                     ? { background: "var(--spark-lime)", color: "var(--spark-on-accent)" }
                     : { color: "var(--spark-text-secondary)" }
                 }
@@ -744,16 +983,22 @@ export const DayTimeHeatmap: React.FC<{
                 {HEATMAP_DAYS.map((day) => {
                   const cellKey = `${day}|${part}`;
                   const cell = cellMap.get(cellKey);
-                  const raw = metricValueOf(cell, metric);
+                  const raw = metricValueOf(cell, effectiveMetric);
                   const hasData = Boolean(cell && cell.recaps > 0);
+                  const isLowSample = Boolean(cell && cell.recaps > 0 && cell.recaps < 3);
                   const isSelected = selectedKey === cellKey;
                   const ratio =
                     typeof raw === "number" && maxVal > 0 ? Math.min(1, raw / maxVal) : 0;
-                  const alpha = hasData && typeof raw === "number" && raw > 0 ? 0.1 + ratio * 0.48 : 0;
+                  const alpha =
+                    hasData && typeof raw === "number" && raw > 0
+                      ? isLowSample
+                        ? Math.min(0.1, 0.04 + ratio * 0.06)
+                        : 0.1 + ratio * 0.48
+                      : 0;
                   const display =
                     !hasData || raw == null
                       ? "—"
-                      : metric === "conversionPct"
+                      : effectiveMetric === "conversionPct"
                         ? `${raw.toFixed(1)}%`
                         : raw.toFixed(1);
                   const cellSph = cell
@@ -767,6 +1012,7 @@ export const DayTimeHeatmap: React.FC<{
                           data-testid="heatmap-cell-btn"
                           data-weekday={day}
                           data-daypart={part}
+                          data-low-confidence={isLowSample ? "true" : undefined}
                           aria-expanded={isSelected}
                           aria-controls={isSelected ? "heatmap-cell-popover" : undefined}
                           onClick={() =>
@@ -780,14 +1026,28 @@ export const DayTimeHeatmap: React.FC<{
                                 : "var(--spark-surface-2)",
                             border: isSelected
                               ? "1.5px solid var(--spark-text)"
-                              : "1px solid var(--spark-hairline, var(--spark-border))",
-                            color: "var(--spark-text)",
+                              : isLowSample
+                                ? "1px dashed var(--spark-border)"
+                                : "1px solid var(--spark-hairline, var(--spark-border))",
+                            color: isLowSample
+                              ? "var(--spark-text-secondary)"
+                              : "var(--spark-text)",
                           }}
-                          title={`${day} ${part}: ${cell.recaps} demos · ${cell.sampled} sampled · ${cell.sold} sold${cell.conversionPct != null ? ` · ${cell.conversionPct}% conv` : ""}${cellSph != null ? ` · ${cellSph.toFixed(1)} samples/hr` : ""}`}
+                          title={`${day} ${part}: ${cell.recaps} ${cell.recaps === 1 ? "demo" : "demos"}${isLowSample ? " (low sample n<3)" : ""} · ${cell.sampled} sampled · ${cell.sold} sold${cell.conversionPct != null ? ` · ${cell.conversionPct}% conv` : ""}${cellSph != null ? ` · ${cellSph.toFixed(1)} samples/hr` : ""}`}
                         >
                           <div className="font-semibold text-[12px] leading-tight">{display}</div>
-                          <div className="text-[10px] mt-0.5 opacity-75">
-                            {cell.recaps} {cell.recaps === 1 ? "demo" : "demos"}
+                          <div
+                            className="text-[11px] mt-0.5"
+                            style={{
+                              color: isLowSample
+                                ? "var(--spark-text-meta)"
+                                : "inherit",
+                              opacity: isLowSample ? 0.9 : 0.78,
+                            }}
+                          >
+                            {isLowSample
+                              ? `n=${cell.recaps}`
+                              : `${cell.recaps} demos`}
                           </div>
                         </button>
                       ) : (
@@ -923,32 +1183,76 @@ export const DayTimeHeatmap: React.FC<{
   );
 };
 
+export const FieldEfficiencySkeleton: React.FC = () => (
+  <div
+    data-testid="field-efficiency-skeleton"
+    className="space-y-4"
+    aria-busy="true"
+    aria-label="Loading timing and velocity analytics"
+  >
+    <div className="spark-card p-5 space-y-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="space-y-1.5">
+          <div className="skeleton-block h-3.5 w-44" />
+          <div className="skeleton-block h-3 w-64" />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="skeleton-block h-7 w-24 rounded-lg" />
+          <div className="skeleton-block h-7 w-40 rounded-lg" />
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-1.5 pt-1">
+        {Array.from({ length: 28 }, (_, idx) => (
+          <div key={idx} className="skeleton-block h-11 rounded-lg" />
+        ))}
+      </div>
+    </div>
+    <div className="grid gap-4 md:grid-cols-2">
+      {[0, 1].map((col) => (
+        <div key={col} className="spark-card p-5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="skeleton-block h-3.5 w-32" />
+            <div className="skeleton-block h-6 w-24 rounded-md" />
+          </div>
+          {[0, 1, 2, 3, 4].map((row) => (
+            <div key={row} className="skeleton-block h-7 w-full rounded" />
+          ))}
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
 const Body: React.FC<{
   tenantId: string;
   startDate: string;
   endDate: string;
+  states?: string[];
+  chains?: string[];
   extraStates?: string[];
   extraChains?: string[];
   periodLabel?: string;
 }> = (props) => {
   const scope = useActiveTerritoryScope();
   const [bannerFilter, setBannerFilter] = useState("");
+  const resolvedStates =
+    props.states && props.states.length > 0 ? props.states : props.extraStates;
+  const resolvedChains =
+    props.chains && props.chains.length > 0 ? props.chains : props.extraChains;
   const territoryArgs = useMemo(() => {
     const base = territoryFilterArgs(scope);
     const mergedStates =
-      props.extraStates && props.extraStates.length > 0
-        ? props.extraStates
-        : base.states;
+      resolvedStates && resolvedStates.length > 0 ? resolvedStates : base.states;
     const mergedChains = bannerFilter
       ? [bannerFilter]
-      : props.extraChains && props.extraChains.length > 0
-        ? props.extraChains
+      : resolvedChains && resolvedChains.length > 0
+        ? resolvedChains
         : base.chains;
     return {
       ...(mergedStates ? { states: mergedStates } : {}),
       ...(mergedChains ? { chains: mergedChains } : {}),
     };
-  }, [scope, bannerFilter, props.extraStates, props.extraChains]);
+  }, [scope, bannerFilter, resolvedStates, resolvedChains]);
   const data = useLazyLoadQuery<QueryType>(
     Query,
     {
@@ -960,7 +1264,15 @@ const Body: React.FC<{
     { fetchPolicy: "store-and-network" },
   );
   const eff = data.tenantFieldEfficiency;
-  if (!eff || eff.total.recaps === 0) {
+  const hasAnyTimingData = Boolean(
+    eff &&
+      (eff.total.recaps > 0 ||
+        eff.byWeekday.length > 0 ||
+        eff.byDaypart.length > 0 ||
+        eff.topStores.length > 0 ||
+        eff.heatmap.some((c) => c.recaps > 0)),
+  );
+  if (!eff || !hasAnyTimingData) {
     return (
       <p className="text-sm" style={meta}>
         No approved recaps in this range yet.
@@ -973,6 +1285,14 @@ const Body: React.FC<{
   const stores = eff.topStores.map(cleanRates);
   const headline =
     eff.headline.trim() || efficiencyHeadline(weekdays, dayparts) || "";
+  const overallConversionPct =
+    eff.total.sampled > 0
+      ? Math.round((eff.total.sold / eff.total.sampled) * 1000) / 10
+      : null;
+  const overallUnitsPerDemo =
+    eff.total.recaps > 0
+      ? Math.round((eff.total.sold / eff.total.recaps) * 10) / 10
+      : null;
   return (
     <>
       <DayTimeHeatmap
@@ -981,92 +1301,133 @@ const Body: React.FC<{
         selectedRetailer={bannerFilter}
         onSelectRetailer={setBannerFilter}
         periodLabel={props.periodLabel}
+        hasHours={hasHours}
       />
-      {!hasHours ? (
-        <p className="text-sm" style={meta}>
-          Per-hour rates need clocked shifts. None of the {eff.total.recaps} activations in
-          this range have clock-in and clock-out times yet.
-        </p>
-      ) : (
-        <>
-          <div className="flex items-end gap-10 flex-wrap mb-4">
-            <div>
-              <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
-                {samplesPerHourText(eff.total)}
-              </p>
-              <p className="label-mini mt-1">Samples per staffed hour</p>
-            </div>
-            <div>
-              <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
-                {unitsPerHourText(eff.total)}
-              </p>
-              <p className="label-mini mt-1">Units sold per staffed hour</p>
-            </div>
-            {headline ? <p className="text-sm max-w-md">{headline}</p> : null}
+      {hasHours ? (
+        <div className="flex items-end gap-10 flex-wrap mb-4">
+          <div>
+            <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
+              {samplesPerHourText(eff.total)}
+            </p>
+            <p className="label-mini mt-1">Samples per staffed hour</p>
           </div>
-          {weekdays.length > 0 || dayparts.length > 0 ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              {weekdays.length > 0 ? (
-                <EfficiencyTable title="By day of week" first="Day" rows={weekdays} />
-              ) : null}
-              {dayparts.length > 0 ? (
-                <EfficiencyTable title="By time of day" first="Shift start" rows={dayparts} />
-              ) : null}
-            </div>
-          ) : null}
-          {stores.length > 0 ? (
-            <div
-              className={
-                weekdays.length > 0 || dayparts.length > 0
-                  ? "mt-4 space-y-3"
-                  : "space-y-3"
-              }
-            >
-              <EfficiencyTable
-                title="Top stores by units sold"
-                first="Store"
-                rows={stores}
-                showSold
-                cleanStoreLabels
-                tenantId={props.tenantId}
-                startDate={props.startDate}
-                endDate={props.endDate}
-              />
-              <RebookTopStoresBar
-                storeNames={pickTopStoresForWave(
-                  stores.map((s) => ({
-                    label: formatStoreEfficiencyLabel(s.label) || s.label,
-                    sold: s.sold,
-                    unitsPerHour: s.unitsPerHour,
-                  })),
-                )}
-                noun="top-converting stores"
-              />
-            </div>
-          ) : null}
-          <p className="text-xs mt-3" style={meta}>
-            Hours are clocked ambassador time.
-            {eff.recapsWithoutHours > 0
-              ? ` ${eff.recapsWithoutHours} activation${eff.recapsWithoutHours === 1 ? " has" : "s have"} no clock times and ${eff.recapsWithoutHours === 1 ? "is" : "are"} left out of the per-hour figures.`
-              : ""}
-            {eff.ratesHeld > 0
-              ? " A per-hour figure is held when the clocked time cannot support it."
-              : ""}
+          <div>
+            <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
+              {unitsPerHourText(eff.total)}
+            </p>
+            <p className="label-mini mt-1">Units sold per staffed hour</p>
+          </div>
+          {headline ? <p className="text-sm max-w-md">{headline}</p> : null}
+        </div>
+      ) : (
+        <div className="flex items-end justify-between gap-6 flex-wrap mb-4">
+          <div className="flex items-end gap-10 flex-wrap">
+            {overallConversionPct != null ? (
+              <div>
+                <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
+                  {overallConversionPct.toFixed(1)}%
+                </p>
+                <p className="label-mini mt-1">Overall conversion</p>
+              </div>
+            ) : null}
+            {overallUnitsPerDemo != null ? (
+              <div>
+                <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
+                  {overallUnitsPerDemo.toFixed(1)}
+                </p>
+                <p className="label-mini mt-1">Units sold per activation</p>
+              </div>
+            ) : null}
+          </div>
+          <p className="text-xs max-w-md m-0" style={meta}>
+            Per-hour rates need clocked shifts — showing conversion and per-demo velocity across{" "}
+            {eff.total.recaps.toLocaleString("en-US")}{" "}
+            {eff.total.recaps === 1 ? "activation" : "activations"}.
           </p>
-        </>
+        </div>
       )}
+      {weekdays.length > 0 || dayparts.length > 0 ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {weekdays.length > 0 ? (
+            <EfficiencyTable
+              title="By day of week"
+              first="Day"
+              rows={weekdays}
+              showVelocityMetrics
+              soldColumnLabel="Sold"
+              showHourlyRates={hasHours}
+            />
+          ) : null}
+          {dayparts.length > 0 ? (
+            <EfficiencyTable
+              title="By time of day"
+              first="Shift start"
+              rows={dayparts}
+              showVelocityMetrics
+              soldColumnLabel="Sold"
+              showHourlyRates={hasHours}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {stores.length > 0 ? (
+        <div
+          className={
+            weekdays.length > 0 || dayparts.length > 0
+              ? "mt-4 space-y-3"
+              : "space-y-3"
+          }
+        >
+          <EfficiencyTable
+            title="Top stores by units sold"
+            first="Store"
+            rows={stores}
+            showSold
+            showVelocityMetrics
+            soldColumnLabel="Units sold"
+            showHourlyRates={hasHours}
+            cleanStoreLabels
+            tenantId={props.tenantId}
+            startDate={props.startDate}
+            endDate={props.endDate}
+          />
+          <RebookTopStoresBar
+            storeNames={pickTopStoresForWave(
+              stores.map((s) => ({
+                label: formatStoreEfficiencyLabel(s.label) || s.label,
+                sold: s.sold,
+                unitsPerHour: s.unitsPerHour,
+              })),
+            )}
+            noun="top-converting stores"
+          />
+        </div>
+      ) : null}
+      {hasHours ? (
+        <p className="text-xs mt-3" style={meta}>
+          Hours are clocked ambassador time.
+          {eff.recapsWithoutHours > 0
+            ? ` ${eff.recapsWithoutHours} activation${eff.recapsWithoutHours === 1 ? " has" : "s have"} no clock times and ${eff.recapsWithoutHours === 1 ? "is" : "are"} left out of the per-hour figures.`
+            : ""}
+          {eff.ratesHeld > 0
+            ? " A per-hour figure is held when the clocked time cannot support it."
+            : ""}
+        </p>
+      ) : null}
     </>
   );
 };
 
 /**
- * Which stores, days and times produce the most per staffed hour
- * (needs tenantFieldEfficiency on the server — spark-api #1361).
+ * Which stores, days and times produce the most conversion, velocity, and
+ * per-staffed-hour results (needs tenantFieldEfficiency on the server — spark-api #1361).
  */
 const FieldEfficiencySection: React.FC<{
   tenantId: string;
   startDate: string;
   endDate: string;
+  states?: string[];
+  chains?: string[];
   extraStates?: string[];
   extraChains?: string[];
   periodLabel?: string;
@@ -1076,15 +1437,9 @@ const FieldEfficiencySection: React.FC<{
       What works best
     </h3>
     <p className="text-sm mb-3" style={meta}>
-      Samples and sales per staffed hour, by day, time and store.
+      Conversion, velocity, and staffed-hour efficiency by day, time, and store.
     </p>
-    <Suspense
-      fallback={
-        <p className="text-sm" style={meta}>
-          Working out per-hour results…
-        </p>
-      }
-    >
+    <Suspense fallback={<FieldEfficiencySkeleton />}>
       <Body {...props} />
     </Suspense>
   </div>

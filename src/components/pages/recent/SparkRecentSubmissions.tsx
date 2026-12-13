@@ -323,10 +323,7 @@ const Inner: React.FC = () => {
         })}
       </ul>
 
-      <div
-        className="spark-card overflow-hidden hidden md:block"
-        style={{ borderRadius: 20 }}
-      >
+      <div className="spark-card overflow-hidden hidden md:block">
         <div className="overflow-x-auto">
           <table
             className="w-full text-sm"

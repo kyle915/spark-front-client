@@ -1,4 +1,4 @@
-import {
+import React, {
   lazy,
   Suspense,
   useCallback,
@@ -87,10 +87,12 @@ export function formatOpsFreshnessLabel(elapsedSeconds: number): string {
   return `Updated ${hours}h ago`;
 }
 
+type OpsStatusJumpTargetId = OpsJumpSectionId | "ops-staffing";
+
 const OPS_STATUS_JUMPS: ReadonlyArray<{
   key: "triage" | "staffing" | "clock" | "analytics";
   label: string;
-  targetId: OpsJumpSectionId;
+  targetId: OpsStatusJumpTargetId;
   icon: ComponentType<{
     size?: number;
     strokeWidth?: number;
@@ -98,7 +100,7 @@ const OPS_STATUS_JUMPS: ReadonlyArray<{
   }>;
 }> = [
   { key: "triage", label: "Triage", targetId: "ops-triage", icon: Activity },
-  { key: "staffing", label: "Staffing", targetId: "live-clock", icon: Users },
+  { key: "staffing", label: "Staffing", targetId: "ops-staffing", icon: Users },
   { key: "clock", label: "Clock", targetId: "live-clock", icon: Clock },
   { key: "analytics", label: "Analytics", targetId: "performance", icon: BarChart3 },
 ];
@@ -397,10 +399,12 @@ function DashboardInner() {
     const now = Date.now();
     clearGraphQLQueryCache();
     void refreshSidebarCounts(environment, tenantId);
-    setOpsRefreshKey((k) => k + 1);
-    setLastUpdatedAt(now);
-    setFreshnessNowMs(now);
     setRefreshingOps(true);
+    React.startTransition(() => {
+      setOpsRefreshKey((k) => k + 1);
+      setLastUpdatedAt(now);
+      setFreshnessNowMs(now);
+    });
     if (refreshSpinTimerRef.current !== null) {
       window.clearTimeout(refreshSpinTimerRef.current);
     }
@@ -411,7 +415,7 @@ function DashboardInner() {
   }, [tenantId]);
 
   const scrollToOpsSection = useCallback(
-    (targetId: OpsJumpSectionId) => {
+    (targetId: OpsStatusJumpTargetId) => {
       if (targetId === "performance") {
         jumpToPerformance();
         return;
@@ -568,7 +572,16 @@ function DashboardInner() {
               >
                 {!isClient ? (
                   <ErrorBoundary fallback={null}>
-                    <Suspense fallback={null}>
+                    <Suspense
+                      fallback={
+                        <div
+                          data-testid="ops-triage-strip-skeleton"
+                          className="skeleton-block h-[52px] w-full rounded-xl"
+                          aria-busy="true"
+                          aria-label="Loading ops triage"
+                        />
+                      }
+                    >
                       <LazyCrossTenantOpsTriageStrip
                         refreshTick={opsRefreshKey}
                       />
@@ -576,7 +589,6 @@ function DashboardInner() {
                   </ErrorBoundary>
                 ) : null}
                 <Suspense
-                  key={opsRefreshKey}
                   fallback={
                     <CompactSkeletonStrip
                       height={92}
@@ -655,16 +667,18 @@ function DashboardInner() {
               </Suspense>
             </ErrorBoundary>
           ) : null}
-          <Suspense
-            fallback={
-              <CompactSkeletonStrip
-                height={140}
-                label="Loading staffing coverage"
-              />
-            }
-          >
-            <StaffingGlanceCard key={opsRefreshKey} />
-          </Suspense>
+          <div id="ops-staffing" style={{ scrollMarginTop: 84 }}>
+            <Suspense
+              fallback={
+                <CompactSkeletonStrip
+                  height={140}
+                  label="Loading staffing coverage"
+                />
+              }
+            >
+              <StaffingGlanceCard key={opsRefreshKey} />
+            </Suspense>
+          </div>
           <Suspense
             fallback={
               <CompactSkeletonStrip height={132} label="Loading time clock" />

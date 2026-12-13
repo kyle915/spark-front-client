@@ -323,23 +323,22 @@ describe("Wave 17 Track C — Admin Ops Live Freshness Bar & Above-the-Fold Dens
     expect(dashSrc).toContain("formatOpsFreshnessLabel");
     expect(dashSrc).toContain("FRESHNESS_TICK_MS = 30_000");
 
-    // 1-click refresh fan-out without full-page reload
+    // 1-click refresh fan-out without full-page reload (Wave 20: startTransition avoids Suspense unmount flash on TodaysSnapshot)
     expect(dashSrc).toContain("setOpsRefreshKey((k) => k + 1)");
+    expect(dashSrc).toContain("startTransition");
     expect(dashSrc).toMatch(
       /<LazyCrossTenantOpsTriageStrip[\s\S]*refreshTick=\{opsRefreshKey\}/,
     );
-    expect(dashSrc).toMatch(
-      /<Suspense[\s\S]*key=\{opsRefreshKey\}[\s\S]*<TodaysSnapshot \/>/,
-    );
+    expect(dashSrc).toContain("<TodaysSnapshot />");
     expect(dashSrc).toMatch(
       /<TodayAttentionPanels[\s\S]*key=\{opsRefreshKey\}/,
     );
     expect(dashSrc).toContain("<StaffingGlanceCard key={opsRefreshKey} />");
     expect(dashSrc).toContain("<ClockSummaryCard key={opsRefreshKey} />");
 
-    // Compact jump pills covering Triage, Staffing, Clock, Analytics -> #ops-triage, #live-clock, #performance
+    // Compact jump pills covering Triage, Staffing, Clock, Analytics -> #ops-triage, #ops-staffing, #live-clock, #performance
     expect(dashSrc).toContain('label: "Triage", targetId: "ops-triage"');
-    expect(dashSrc).toContain('label: "Staffing", targetId: "live-clock"');
+    expect(dashSrc).toContain('label: "Staffing", targetId: "ops-staffing"');
     expect(dashSrc).toContain('label: "Clock", targetId: "live-clock"');
     expect(dashSrc).toContain('label: "Analytics", targetId: "performance"');
     expect(dashSrc).toContain("if (targetId === \"performance\") {");

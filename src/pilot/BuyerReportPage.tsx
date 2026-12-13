@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, useSearchParams } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
@@ -38,6 +38,7 @@ import type { PilotMutationsVerifyRestockMutation as VerifyRestockType } from "@
 import type { PilotMutationsCompleteRebookMutation as CompleteRebookType } from "@/api/mutations/__generated__/PilotMutationsCompleteRebookMutation.graphql";
 import type { PilotMutationsSetBuyerDigestMutation as SetBuyerDigestType } from "@/api/mutations/__generated__/PilotMutationsSetBuyerDigestMutation.graphql";
 import {
+  ArrowRight,
   ArrowUpDown,
   Bookmark,
   CalendarClock,
@@ -50,6 +51,14 @@ import {
   X,
 } from "lucide-react";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
+import { TenantCohortMatrixQuery } from "@/api/queries/CohortAnalyticsQueries";
+import type { CohortAnalyticsQueriesCohortMatrixQuery as CohortMatrixQueryType } from "@api/queries/__generated__/CohortAnalyticsQueriesCohortMatrixQuery.graphql";
+import {
+  computeCohortBenchmarkSummary,
+  sortAndFilterCohortRows,
+  type CohortSortDir,
+  type CohortSortKey,
+} from "@/components/pages/reports/cohortAndRepeatHelpers";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { BuyerPitchDeckShareCard } from "./BuyerPitchDeckShareCard";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
@@ -1815,6 +1824,528 @@ const BuyerReportBody: React.FC<{
   );
 };
 
+const BuyerBannerMatrixBody: React.FC<{
+  tenantId: string;
+  scope: ActiveTerritoryScope;
+  periodStart: string | null;
+  periodEnd: string | null;
+  activeRetailerFilter: string;
+  onSelectBanner: (bannerLabel: string) => void;
+  cacheBreaker: number;
+  fetchKey: string | number;
+}> = ({
+  tenantId,
+  scope,
+  periodStart,
+  periodEnd,
+  activeRetailerFilter,
+  onSelectBanner,
+  cacheBreaker,
+  fetchKey,
+}) => {
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const [search, setSearch] = useState("");
+  const [sortKey, setSortKey] = useState<CohortSortKey>("unitsSold");
+  const [sortDir, setSortDir] = useState<CohortSortDir>("desc");
+
+  const data = useLazyLoadQuery<CohortMatrixQueryType>(
+    TenantCohortMatrixQuery,
+    {
+      tenantId,
+      startDate: periodStart,
+      endDate: periodEnd,
+      groupBy: "retailer",
+      ...territoryArgs,
+    },
+    {
+      fetchPolicy: cacheBreaker > 0 ? "network-only" : "store-or-network",
+      fetchKey,
+    },
+  );
+
+  const matrix = data.tenantCohortMatrix;
+  const allRows = useMemo(() => matrix?.rows ?? [], [matrix?.rows]);
+  const rows = useMemo(
+    () => sortAndFilterCohortRows(allRows, search, sortKey, sortDir),
+    [allRows, search, sortKey, sortDir],
+  );
+  const benchmark = useMemo(
+    () =>
+      matrix
+        ? computeCohortBenchmarkSummary({
+            rows: allRows,
+            totalVisits: matrix.totalVisits,
+            totalConsumers: matrix.totalConsumers,
+            totalUnitsSold: matrix.totalUnitsSold,
+            overallConversionPct: matrix.overallConversionPct,
+            targetMsrp: matrix.targetMsrp,
+          })
+        : null,
+    [matrix, allRows],
+  );
+
+  const { maxVisits, maxConsumers, maxUnitsSold } = useMemo(() => {
+    let visitsMax = 0;
+    let consumersMax = 0;
+    let unitsMax = 0;
+    for (const r of rows) {
+      if (r.visits > visitsMax) visitsMax = r.visits;
+      if (r.consumers > consumersMax) consumersMax = r.consumers;
+      if (r.unitsSold > unitsMax) unitsMax = r.unitsSold;
+    }
+    return {
+      maxVisits: visitsMax,
+      maxConsumers: consumersMax,
+      maxUnitsSold: unitsMax,
+    };
+  }, [rows]);
+
+  const handleSort = useCallback(
+    (nextKey: CohortSortKey) => {
+      if (sortKey === nextKey) {
+        setSortDir((prev) => (prev === "desc" ? "asc" : "desc"));
+      } else {
+        setSortKey(nextKey);
+        setSortDir(
+          nextKey === "label" || nextKey === "costPerUnit" ? "asc" : "desc",
+        );
+      }
+    },
+    [sortKey],
+  );
+
+  if (!matrix || allRows.length === 0) {
+    return (
+      <section className="spark-card p-5">
+        <SparkEmptyState
+          illustration="reports-pos"
+          illustrationSize="sm"
+          title="No banner scorecard data in this window yet"
+          body="Approved demo recaps across retailer banners will populate this side-by-side scorecard matrix automatically."
+        />
+      </section>
+    );
+  }
+
+  const columns: ReadonlyArray<{
+    key: CohortSortKey;
+    label: string;
+    align: "left" | "right";
+  }> = [
+    { key: "label", label: "Retailer banner", align: "left" },
+    { key: "visits", label: "Visits", align: "right" },
+    { key: "uniqueStores", label: "Stores", align: "right" },
+    { key: "consumers", label: "Consumers", align: "right" },
+    { key: "unitsSold", label: "Units Sold", align: "right" },
+    { key: "conversionPct", label: "Conv %", align: "right" },
+    { key: "avgUnitsPerDemo", label: "Avg u/demo", align: "right" },
+    { key: "osaRatePct", label: "OSA %", align: "right" },
+    { key: "avgShelfPrice", label: "Shelf Price", align: "right" },
+    { key: "posLiftPct", label: "POS Lift %", align: "right" },
+    { key: "costPerUnit", label: "Cost/Unit", align: "right" },
+  ];
+
+  const activeBannerLower = activeRetailerFilter.trim().toLowerCase();
+
+  return (
+    <section
+      data-testid="buyer-banner-matrix-section"
+      className="spark-card p-5 space-y-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div>
+          <h2 className="display text-lg font-bold m-0 tab-num">
+            Banner-vs-Banner Scorecard Matrix ({rows.length}
+            {rows.length !== allRows.length ? ` of ${allRows.length}` : ""})
+          </h2>
+          <p className="text-xs m-0 mt-0.5 tab-num" style={META}>
+            {matrix.totalVisits.toLocaleString("en-US")} visits ·{" "}
+            {matrix.totalConsumers.toLocaleString("en-US")} consumers ·{" "}
+            {matrix.totalUnitsSold.toLocaleString("en-US")} units sold
+            {matrix.overallConversionPct != null
+              ? ` · ${matrix.overallConversionPct}% overall conversion`
+              : ""}
+            {matrix.targetMsrp != null
+              ? ` · Target MSRP $${matrix.targetMsrp.toFixed(2)}`
+              : ""}
+          </p>
+        </div>
+
+        <div
+          className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 min-w-[200px] max-w-xs"
+          style={FIELD_STYLE}
+        >
+          <Search size={13} style={META} aria-hidden="true" />
+          <input
+            type="search"
+            data-testid="buyer-banner-matrix-search"
+            aria-label="Filter retailer banners"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter banners…"
+            className="w-full bg-transparent text-xs outline-none"
+            style={{ color: "var(--spark-text)" }}
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear banner filter"
+              className="bg-transparent border-0 p-0 cursor-pointer"
+              style={META}
+            >
+              <X size={12} />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="max-h-[65vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
+        <table className="w-full text-left text-xs">
+          <thead
+            className="sticky top-0 z-[2]"
+            style={{
+              background: "var(--spark-surface-2)",
+              borderBottom: "1px solid var(--spark-border)",
+            }}
+          >
+            <tr style={META}>
+              {columns.map((col, idx) => {
+                const active = sortKey === col.key;
+                const isFirst = idx === 0;
+                return (
+                  <th
+                    key={col.key}
+                    aria-sort={
+                      active
+                        ? sortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                    className={`py-2 whitespace-nowrap ${
+                      col.align === "right" ? "text-right px-2" : "text-left pl-3 pr-3"
+                    } ${isFirst ? "sticky left-0 z-[3]" : ""}`.trim()}
+                    style={
+                      isFirst
+                        ? { background: "var(--spark-surface-2)" }
+                        : undefined
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSort(col.key)}
+                      className={`inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer hover:underline ${
+                        col.align === "right" ? "justify-end ml-auto" : ""
+                      }`}
+                      style={{
+                        color: active
+                          ? "var(--spark-text)"
+                          : "var(--spark-text-meta)",
+                      }}
+                    >
+                      <span>{col.label}</span>
+                      <ArrowUpDown size={11} aria-hidden="true" />
+                    </button>
+                  </th>
+                );
+              })}
+              <th className="py-2 pl-2 pr-3 text-right whitespace-nowrap font-semibold">
+                Drill-down
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={12} className="py-6 text-center text-xs" style={META}>
+                  No retailer banners match “{search.trim()}”.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className="underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    Clear filter
+                  </button>
+                </td>
+              </tr>
+            ) : (
+              rows.map((r) => {
+                const isLowSample = r.visits > 0 && r.visits < 3;
+                const visitsBarPct = computeMicroBarPct(r.visits, maxVisits);
+                const consumersBarPct = computeMicroBarPct(
+                  r.consumers,
+                  maxConsumers,
+                );
+                const unitsBarPct = computeMicroBarPct(
+                  r.unitsSold,
+                  maxUnitsSold,
+                );
+                const isCurrentlyFiltered =
+                  activeBannerLower.length > 0 &&
+                  r.label.toLowerCase() === activeBannerLower;
+                return (
+                  <tr
+                    key={r.cohortKey}
+                    className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors"
+                    style={{ borderTop: "1px solid var(--spark-border)" }}
+                  >
+                    <td
+                      className="py-2.5 pl-3 pr-3 font-semibold sticky left-0 z-[1] max-w-[220px]"
+                      style={{
+                        background: "var(--spark-surface)",
+                        color: "var(--spark-text)",
+                      }}
+                      title={r.label}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="truncate">{r.label}</span>
+                        {isLowSample ? (
+                          <span
+                            data-testid="banner-matrix-low-sample-badge"
+                            className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium tab-num"
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              color: "var(--spark-text-meta)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                            title="Low sample size (fewer than 3 visits)"
+                          >
+                            n={r.visits}
+                          </span>
+                        ) : null}
+                        {isCurrentlyFiltered ? (
+                          <span
+                            className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                            style={OK_BANNER_STYLE}
+                          >
+                            Active
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2 text-right tab-num">
+                      <div className="relative py-0.5 px-1.5">
+                        {visitsBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-magnitude-bar="banner-visits"
+                            className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
+                            style={{
+                              width: `${visitsBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.06)",
+                            }}
+                          />
+                        ) : null}
+                        <span className="relative z-[1]">{r.visits}</span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2 text-right tab-num" style={META}>
+                      {r.uniqueStores}
+                    </td>
+                    <td className="py-2.5 px-2 text-right tab-num">
+                      <div className="relative py-0.5 px-1.5">
+                        {consumersBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-magnitude-bar="banner-consumers"
+                            className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
+                            style={{
+                              width: `${consumersBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.06)",
+                            }}
+                          />
+                        ) : null}
+                        <span className="relative z-[1]">
+                          {r.consumers.toLocaleString("en-US")}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2 text-right tab-num font-semibold">
+                      <div className="relative py-0.5 px-1.5">
+                        {unitsBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-magnitude-bar="banner-units"
+                            className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
+                            style={{
+                              width: `${unitsBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.06)",
+                            }}
+                          />
+                        ) : null}
+                        <span className="relative z-[1]">
+                          {r.unitsSold.toLocaleString("en-US")}
+                        </span>
+                      </div>
+                    </td>
+                    <td
+                      className="py-2.5 px-2 text-right tab-num font-semibold"
+                      style={{
+                        color: isLowSample
+                          ? "var(--spark-text-meta)"
+                          : r.conversionPct != null &&
+                              (benchmark?.conversionPct == null ||
+                                r.conversionPct >= benchmark.conversionPct)
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                      }}
+                    >
+                      {r.conversionPct != null ? `${r.conversionPct}%` : "—"}
+                    </td>
+                    <td
+                      className="py-2.5 px-2 text-right tab-num"
+                      style={isLowSample ? META : undefined}
+                    >
+                      {r.avgUnitsPerDemo != null
+                        ? r.avgUnitsPerDemo.toFixed(1)
+                        : "—"}
+                    </td>
+                    <td
+                      className="py-2.5 px-2 text-right tab-num"
+                      style={{
+                        color: isLowSample
+                          ? "var(--spark-text-meta)"
+                          : r.osaRatePct != null &&
+                              benchmark?.osaRatePct != null &&
+                              r.osaRatePct >= benchmark.osaRatePct
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                      }}
+                    >
+                      {r.osaRatePct != null ? `${r.osaRatePct}%` : "—"}
+                    </td>
+                    <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
+                      {r.avgShelfPrice != null ? (
+                        <>
+                          <span>${r.avgShelfPrice.toFixed(2)}</span>
+                          {r.priceVariancePct != null &&
+                          Math.abs(r.priceVariancePct) >= 1 ? (
+                            <span className="ml-1 text-[11px]" style={META}>
+                              ({r.priceVariancePct > 0 ? "+" : ""}
+                              {r.priceVariancePct}%)
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td
+                      className="py-2.5 px-2 text-right tab-num"
+                      style={{
+                        color:
+                          !isLowSample &&
+                          r.posLiftPct != null &&
+                          r.posLiftPct > 0
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text-meta)",
+                      }}
+                    >
+                      {r.posLiftPct != null
+                        ? `${r.posLiftPct > 0 ? "+" : ""}${r.posLiftPct}%`
+                        : "—"}
+                    </td>
+                    <td
+                      className="py-2.5 px-2 text-right tab-num"
+                      style={{
+                        color: isLowSample
+                          ? "var(--spark-text-meta)"
+                          : r.costPerUnit != null &&
+                              benchmark?.costPerUnit != null &&
+                              r.costPerUnit <= benchmark.costPerUnit
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                      }}
+                    >
+                      {r.costPerUnit != null
+                        ? `$${r.costPerUnit.toFixed(2)}`
+                        : "—"}
+                    </td>
+                    <td className="py-2.5 pl-2 pr-3 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        data-testid="banner-matrix-filter-stores-btn"
+                        onClick={() => onSelectBanner(r.label)}
+                        className="spark-btn-ghost !py-1 !px-2 !text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <span>Filter stores</span>
+                        <ArrowRight size={11} aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+          {benchmark ? (
+            <tfoot
+              className="sticky bottom-0 z-[2]"
+              style={{
+                background: "var(--spark-surface-2)",
+                borderTop: "2px solid var(--spark-border)",
+              }}
+            >
+              <tr className="font-semibold">
+                <td
+                  className="py-2.5 pl-3 pr-3 sticky left-0 z-[3] whitespace-nowrap"
+                  style={{ background: "var(--spark-surface-2)" }}
+                >
+                  Program Benchmark ({benchmark.cohortCount})
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {benchmark.visits.toLocaleString("en-US")}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num" style={META}>
+                  {benchmark.uniqueStores.toLocaleString("en-US")}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {benchmark.consumers.toLocaleString("en-US")}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {benchmark.unitsSold.toLocaleString("en-US")}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {benchmark.conversionPct != null
+                    ? `${benchmark.conversionPct}%`
+                    : "—"}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {benchmark.avgUnitsPerDemo != null
+                    ? benchmark.avgUnitsPerDemo.toFixed(1)
+                    : "—"}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {benchmark.osaRatePct != null
+                    ? `${benchmark.osaRatePct}%`
+                    : "—"}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
+                  {benchmark.avgShelfPrice != null
+                    ? `$${benchmark.avgShelfPrice.toFixed(2)}`
+                    : "—"}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {benchmark.posLiftPct != null
+                    ? `${benchmark.posLiftPct > 0 ? "+" : ""}${benchmark.posLiftPct}%`
+                    : "—"}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {benchmark.costPerUnit != null
+                    ? `$${benchmark.costPerUnit.toFixed(2)}`
+                    : "—"}
+                </td>
+                <td className="py-2.5 pl-2 pr-3 text-right" />
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+      </div>
+    </section>
+  );
+};
+
 const VALID_BUYER_RANGES = new Set<PilotRangeKey>([
   "all",
   "30d",
@@ -1864,7 +2395,11 @@ export const BuyerReportPage: React.FC = () => {
     (s) => s.tenantMeta?.requestUrlName || s.tenantSlug || "Active workspace",
   );
   const [searchParams, setSearchParams] = useSearchParams();
+  const sharedPeriod = useReportingPeriodStore((s) => s.period);
   const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
+  const [viewLens, setViewLens] = useState<"store" | "banner">(() =>
+    searchParams.get("view") === "banner" ? "banner" : "store",
+  );
   const [range, setRange] = useState<PilotRangeKey>(() => {
     const explicitUrl =
       parseExplicitBuyerRangeParam(searchParams.get("range")) ??
@@ -1905,6 +2440,22 @@ export const BuyerReportPage: React.FC = () => {
   const [fetchKey, setFetchKey] = useState(0);
   const [exportingFormat, setExportingFormat] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const prevSharedPeriodRef = useRef(sharedPeriod);
+
+  useEffect(() => {
+    if (sharedPeriod === prevSharedPeriodRef.current) return;
+    prevSharedPeriodRef.current = sharedPeriod;
+    if (!sharedPeriod) return;
+    const explicitUrl =
+      parseExplicitBuyerRangeParam(searchParams.get("range")) ??
+      parseExplicitBuyerRangeParam(searchParams.get("period"));
+    if (explicitUrl === "custom" || range === "custom") return;
+    const mapped = periodToPilotPeriodKey(sharedPeriod, "90d");
+    const nextRange: PilotRangeKey = mapped === "180d" ? "90d" : mapped;
+    if (nextRange !== range) {
+      startTransition(() => setRange(nextRange));
+    }
+  }, [sharedPeriod, range, searchParams]);
 
   useDismissableLayer(
     moreFiltersOpen,
@@ -1930,6 +2481,7 @@ export const BuyerReportPage: React.FC = () => {
     setOrDelete("to", range === "custom" ? customEnd.trim() : "");
     setOrDelete("retailer", debouncedRetailerFilter.trim());
     setOrDelete("market", debouncedMarketFilter.trim());
+    setOrDelete("view", viewLens === "banner" ? "banner" : "");
     if (next.toString() !== searchParams.toString()) {
       setSearchParams(next, { replace: true });
     }
@@ -1939,6 +2491,7 @@ export const BuyerReportPage: React.FC = () => {
     customEnd,
     debouncedRetailerFilter,
     debouncedMarketFilter,
+    viewLens,
     searchParams,
     setSearchParams,
   ]);
@@ -2068,19 +2621,50 @@ export const BuyerReportPage: React.FC = () => {
       />
 
       <div className="sticky top-0 z-20 spark-sticky-horizon py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-        <PilotPeriodBar
-          range={range}
-          onRangeChange={(next) => {
-            const norm = normalizeSharedPeriod(next);
-            if (norm) setSharedPeriod(norm);
-            startTransition(() => setRange(next));
-          }}
-          customStart={customStart}
-          onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
-          customEnd={customEnd}
-          onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
-          ariaLabel="Buyer report date window"
-        />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            data-testid="buyer-report-view-lens"
+            role="tablist"
+            aria-label="Buyer report view"
+            className="pill-group"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewLens === "store"}
+              onClick={() => startTransition(() => setViewLens("store"))}
+              className={`pill-btn ${viewLens === "store" ? "on" : ""}`}
+            >
+              By Store
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewLens === "banner"}
+              onClick={() => startTransition(() => setViewLens("banner"))}
+              className={`pill-btn ${viewLens === "banner" ? "on" : ""}`}
+            >
+              By Banner Matrix
+            </button>
+          </div>
+
+          <PilotPeriodBar
+            range={range}
+            onRangeChange={(next) => {
+              const norm = normalizeSharedPeriod(next);
+              if (norm) {
+                prevSharedPeriodRef.current = norm;
+                setSharedPeriod(norm);
+              }
+              startTransition(() => setRange(next));
+            }}
+            customStart={customStart}
+            onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
+            customEnd={customEnd}
+            onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
+            ariaLabel="Buyer report date window"
+          />
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex items-center min-w-[170px] w-48 sm:w-52">
@@ -2304,7 +2888,10 @@ export const BuyerReportPage: React.FC = () => {
                 if (f.range) {
                   const nextRange = f.range as PilotRangeKey;
                   const norm = normalizeSharedPeriod(nextRange);
-                  if (norm) setSharedPeriod(norm);
+                  if (norm) {
+                    prevSharedPeriodRef.current = norm;
+                    setSharedPeriod(norm);
+                  }
                   setRange(nextRange);
                 }
                 setCustomStart(f.customStart ?? "");
@@ -2347,31 +2934,64 @@ export const BuyerReportPage: React.FC = () => {
       {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
 
       <div className={isPending ? "spark-pending-dim" : undefined}>
-        <Suspense fallback={<PanelSkeleton label="Loading buyer report" />}>
-          <BuyerReportBody
-            key={tenantId ?? "none"}
-            scope={scope}
-            periodStart={periodStart}
-            periodEnd={periodEnd}
-            retailerFilter={debouncedRetailerFilter}
-            setRetailerFilter={(v) => setRetailerFilter(v)}
-            marketFilter={debouncedMarketFilter}
-            setMarketFilter={(v) => setMarketFilter(v)}
-            providerUuid={providerUuid}
-            setProviderUuid={(v) => startTransition(() => setProviderUuid(v))}
-            minVisits={minVisits}
-            posMatchOnly={posMatchOnly}
-            needsActionOnly={needsActionOnly}
-            onResetExtraFilters={() => {
-              setMinVisits(0);
-              setPosMatchOnly(false);
-              setNeedsActionOnly(false);
-            }}
-            cacheBreaker={fetchKey}
-            fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
-            bump={() => startTransition(() => setFetchKey((k) => k + 1))}
-          />
-        </Suspense>
+        {viewLens === "banner" ? (
+          tenantId ? (
+            <ErrorBoundary key={tenantId ?? "none"}>
+              <Suspense fallback={<PanelSkeleton label="Loading banner matrix" />}>
+                <BuyerBannerMatrixBody
+                  key={tenantId ?? "none"}
+                  tenantId={String(tenantId)}
+                  scope={scope}
+                  periodStart={periodStart}
+                  periodEnd={periodEnd}
+                  activeRetailerFilter={retailerFilter}
+                  onSelectBanner={(bannerLabel) => {
+                    startTransition(() => {
+                      setRetailerFilter(bannerLabel);
+                      setDebouncedRetailerFilter(bannerLabel);
+                      setViewLens("store");
+                    });
+                  }}
+                  cacheBreaker={fetchKey}
+                  fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          ) : (
+            <SparkEmptyState
+              illustration="reports-pos"
+              illustrationSize="sm"
+              title="Select a workspace"
+              body="Choose a brand workspace to compare banner-by-banner scorecard metrics."
+            />
+          )
+        ) : (
+          <Suspense fallback={<PanelSkeleton label="Loading buyer report" />}>
+            <BuyerReportBody
+              key={tenantId ?? "none"}
+              scope={scope}
+              periodStart={periodStart}
+              periodEnd={periodEnd}
+              retailerFilter={debouncedRetailerFilter}
+              setRetailerFilter={(v) => setRetailerFilter(v)}
+              marketFilter={debouncedMarketFilter}
+              setMarketFilter={(v) => setMarketFilter(v)}
+              providerUuid={providerUuid}
+              setProviderUuid={(v) => startTransition(() => setProviderUuid(v))}
+              minVisits={minVisits}
+              posMatchOnly={posMatchOnly}
+              needsActionOnly={needsActionOnly}
+              onResetExtraFilters={() => {
+                setMinVisits(0);
+                setPosMatchOnly(false);
+                setNeedsActionOnly(false);
+              }}
+              cacheBreaker={fetchKey}
+              fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+              bump={() => startTransition(() => setFetchKey((k) => k + 1))}
+            />
+          </Suspense>
+        )}
       </div>
     </div>
   );

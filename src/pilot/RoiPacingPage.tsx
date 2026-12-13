@@ -4,6 +4,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import type { ChartDataset } from "chart.js";
 import {
   ArrowDownUp,
+  Bookmark,
   Check,
   Copy,
   Download,
@@ -12,6 +13,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { RoiPacingPageQuery } from "@/api/queries/RoiPacingQueries";
 import {
   DeleteDemoBudgetTargetMutation,
@@ -353,6 +355,26 @@ const PacingBody: React.FC<{
       ),
     [pacing?.leaderboard, searchQuery, tableSortKey, tableSortDir],
   );
+
+  const { maxDemoDollars, maxUnits, maxSalesDollars } = useMemo(() => {
+    let demoMax = 0;
+    let unitsMax = 0;
+    let salesMax = 0;
+    for (const row of visibleLeaderboard) {
+      const demo = Number(row.demoDollars ?? 0);
+      if (Number.isFinite(demo) && demo > demoMax) demoMax = demo;
+      if (typeof row.units === "number" && Number.isFinite(row.units) && row.units > unitsMax) {
+        unitsMax = row.units;
+      }
+      const sales = Number(row.salesDollars ?? 0);
+      if (Number.isFinite(sales) && sales > salesMax) salesMax = sales;
+    }
+    return {
+      maxDemoDollars: demoMax,
+      maxUnits: unitsMax,
+      maxSalesDollars: salesMax,
+    };
+  }, [visibleLeaderboard]);
 
   const handleSortColumn = useCallback(
     (col: RoiSortColumn) => {
@@ -1093,9 +1115,12 @@ const PacingBody: React.FC<{
             No visits in this month yet.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="max-h-[68vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
             <table className="w-full text-sm">
-              <thead>
+              <thead
+                className="sticky top-0 z-[2] bg-[var(--spark-surface)]"
+                style={{ borderBottom: "1px solid var(--spark-border)" }}
+              >
                 <tr style={META}>
                   {(
                     [
@@ -1124,6 +1149,7 @@ const PacingBody: React.FC<{
                     ] as const
                   ).map((col) => {
                     const active = tableSortKey === col.key;
+                    const isFirstCol = col.key === "groupLabel";
                     return (
                       <th
                         key={col.key}
@@ -1136,9 +1162,13 @@ const PacingBody: React.FC<{
                         }
                         className={`${
                           col.align === "right"
-                            ? "text-right pl-2"
-                            : "text-left pr-3"
-                        } font-medium py-2 whitespace-nowrap`}
+                            ? "text-right pl-2 pr-2"
+                            : "text-left pl-3 pr-3"
+                        } font-medium py-2 whitespace-nowrap ${
+                          isFirstCol
+                            ? "sticky left-0 z-[3] bg-[var(--spark-surface)]"
+                            : ""
+                        }`.trim()}
                       >
                         <button
                           type="button"
@@ -1188,17 +1218,32 @@ const PacingBody: React.FC<{
                       row,
                       efficiencyBaseline,
                     );
+                    const isLowSample =
+                      row.visitCount > 0 && row.visitCount < 3;
                     const isNamedGroup =
                       displayGroup !== "Unassigned / Direct" &&
                       displayGroup.trim().length > 0;
                     const isTopEfficiency =
-                      eff.ratio != null && eff.ratio >= 1.0;
+                      !isLowSample && eff.ratio != null && eff.ratio >= 1.0;
+                    const demoBarPct = computeMicroBarPct(
+                      Number(row.demoDollars ?? 0),
+                      maxDemoDollars,
+                    );
+                    const unitsBarPct = computeMicroBarPct(
+                      row.units,
+                      maxUnits,
+                    );
+                    const salesBarPct = computeMicroBarPct(
+                      Number(row.salesDollars ?? 0),
+                      maxSalesDollars,
+                    );
                     return (
                       <tr
                         key={row.groupKey}
+                        className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors"
                         style={{ borderTop: "1px solid var(--spark-border)" }}
                       >
-                        <td className="py-2.5 pr-4">
+                        <td className="py-2.5 pl-3 pr-4 sticky left-0 z-[1] bg-[var(--spark-surface)]">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
                               className="font-medium"
@@ -1209,9 +1254,9 @@ const PacingBody: React.FC<{
                             {eff.badgeLabel ? (
                               <span
                                 data-efficiency-badge="true"
-                                className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold tab-num whitespace-nowrap"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold tab-num whitespace-nowrap"
                                 style={
-                                  eff.tone === "positive"
+                                  !isLowSample && eff.tone === "positive"
                                     ? {
                                         background: "var(--spark-ok-bg)",
                                         color: "var(--spark-ok-ink)",
@@ -1231,6 +1276,20 @@ const PacingBody: React.FC<{
                                 }
                               >
                                 {eff.badgeLabel}
+                              </span>
+                            ) : null}
+                            {isLowSample ? (
+                              <span
+                                data-testid="roi-low-sample-badge"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium tab-num whitespace-nowrap"
+                                style={{
+                                  background: "var(--spark-surface-2)",
+                                  color: "var(--spark-text-meta)",
+                                  border: "1px solid var(--spark-border)",
+                                }}
+                                title="Low sample size (fewer than 3 visits)"
+                              >
+                                Low sample · n={row.visitCount}
                               </span>
                             ) : null}
                             {isNamedGroup &&
@@ -1289,7 +1348,9 @@ const PacingBody: React.FC<{
                                   background:
                                     eff.tone === "below"
                                       ? "var(--spark-orange, #d97706)"
-                                      : "var(--spark-lime)",
+                                      : isLowSample
+                                        ? "var(--spark-text-meta)"
+                                        : "var(--spark-lime)",
                                 }}
                               />
                             </div>
@@ -1300,30 +1361,75 @@ const PacingBody: React.FC<{
                             </div>
                           ) : null}
                         </td>
-                        <td className="text-right tab-num py-2">
+                        <td className="text-right tab-num py-2 px-2">
                           {row.visitCount}
                         </td>
-                        <td className="text-right tab-num py-2">
-                          {money(row.demoDollars)}
+                        <td className="text-right tab-num py-2 px-2">
+                          <div className="relative py-1 px-1.5">
+                            {demoBarPct > 0 ? (
+                              <span
+                                aria-hidden="true"
+                                data-magnitude-bar="demo-dollars"
+                                className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                                style={{
+                                  width: `${demoBarPct}%`,
+                                  background: "rgba(var(--spark-ink-rgb), 0.06)",
+                                }}
+                              />
+                            ) : null}
+                            <span className="relative z-[1]">
+                              {money(row.demoDollars)}
+                            </span>
+                          </div>
                         </td>
-                        <td className="text-right tab-num py-2">
-                          {row.units ?? "—"}
+                        <td className="text-right tab-num py-2 px-2">
+                          <div className="relative py-1 px-1.5">
+                            {unitsBarPct > 0 ? (
+                              <span
+                                aria-hidden="true"
+                                data-magnitude-bar="units"
+                                className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                                style={{
+                                  width: `${unitsBarPct}%`,
+                                  background: "rgba(var(--spark-ink-rgb), 0.06)",
+                                }}
+                              />
+                            ) : null}
+                            <span className="relative z-[1]">
+                              {row.units ?? "—"}
+                            </span>
+                          </div>
                         </td>
-                        <td className="text-right tab-num py-2">
-                          {money(row.salesDollars)}
+                        <td className="text-right tab-num py-2 px-2">
+                          <div className="relative py-1 px-1.5">
+                            {salesBarPct > 0 ? (
+                              <span
+                                aria-hidden="true"
+                                data-magnitude-bar="sales-dollars"
+                                className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                                style={{
+                                  width: `${salesBarPct}%`,
+                                  background: "rgba(var(--spark-ink-rgb), 0.06)",
+                                }}
+                              />
+                            ) : null}
+                            <span className="relative z-[1]">
+                              {money(row.salesDollars)}
+                            </span>
+                          </div>
                         </td>
-                        <td className="text-right tab-num py-2 font-medium">
+                        <td className="text-right tab-num py-2 px-2 font-medium">
                           {rate(row.unitsPerDollar)}
                         </td>
-                        <td className="text-right tab-num py-2 font-medium">
+                        <td className="text-right tab-num py-2 px-2 font-medium">
                           {rate(row.revenuePerDollar)}
                         </td>
-                        <td className="text-right tab-num py-2">
+                        <td className="text-right tab-num py-2 px-2">
                           {row.ntbSharePct != null
                             ? `${row.ntbSharePct.toFixed(1)}%`
                             : "—"}
                         </td>
-                        <td className="text-right tab-num py-2">
+                        <td className="text-right tab-num py-2 pl-2 pr-3">
                           {money(row.costPerNtbTrier)}
                         </td>
                       </tr>
@@ -1342,6 +1448,7 @@ const PacingBody: React.FC<{
 const VALID_ROI_GROUPS = new Set(["retailer", "market", "sku"]);
 const VALID_ROI_SORTS = new Set([
   "units_per_dollar",
+  "revenue_per_dollar",
   "sales_per_dollar",
   "cost_per_sample",
   "spend",
@@ -1392,6 +1499,7 @@ export const RoiPacingPage: React.FC = () => {
     const raw = searchParams.get("sortBy") ?? "";
     return VALID_ROI_SORTS.has(raw) ? raw : "units_per_dollar";
   });
+  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [fetchKey, setFetchKey] = useState(0);
   const [isPending, startTransition] = useTransition();
 
@@ -1432,51 +1540,76 @@ export const RoiPacingPage: React.FC = () => {
         eyebrow="Demo budget · Spend vs pace"
         title="Budget pacing & ROI leaderboard"
         support="Spent and committed demo dollars against your monthly target, plus retailers, markets, or SKUs ranked by units or register sales per demo dollar."
+        action={
+          <button
+            type="button"
+            data-testid="toggle-saved-views-btn"
+            aria-expanded={savedViewsOpen}
+            onClick={() => setSavedViewsOpen((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            style={
+              savedViewsOpen
+                ? {
+                    background: "var(--spark-selected-bg)",
+                    color: "var(--spark-selected-ink)",
+                    border: "1px solid transparent",
+                  }
+                : FIELD_STYLE
+            }
+          >
+            <Bookmark size={13} strokeWidth={1.85} aria-hidden="true" />
+            <span>Saved views</span>
+          </button>
+        }
       />
       <TerritoryScopeBadge
         scope={scope}
         onResetToNational={handleResetToNational}
       />
-      <SavedViewsDigestBar
-        surface="roi_pacing"
-        defaultPlaceholder="Monthly Budget Pacing · By Retailer"
-        currentFilters={{
-          month,
-          groupBy,
-          sortBy,
-          ...(scope.active && scope.states.length > 0
-            ? { states: scope.states.join(",") }
-            : {}),
-          ...(scope.active && scope.chains.length > 0
-            ? { chains: scope.chains.join(",") }
-            : {}),
-        }}
-        onApply={(f) => {
-          startTransition(() => {
-            if (f.month) setMonth(f.month);
-            if (f.groupBy) setGroupBy(f.groupBy);
-            if (f.sortBy) setSortBy(f.sortBy);
-            if (f.states !== undefined || f.chains !== undefined) {
-              const nextStates = (f.states ?? "")
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean);
-              const nextChains = (f.chains ?? "")
-                .split(",")
-                .map((c) => c.trim())
-                .filter(Boolean);
-              useTerritoryStore.getState().setTerritory({
-                states: nextStates,
-                chains: nextChains,
-                mode:
-                  nextStates.length > 0 || nextChains.length > 0
-                    ? "territory"
-                    : "national",
+      {savedViewsOpen && (
+        <div className="mb-4">
+          <SavedViewsDigestBar
+            surface="roi_pacing"
+            defaultPlaceholder="Monthly Budget Pacing · By Retailer"
+            currentFilters={{
+              month,
+              groupBy,
+              sortBy,
+              ...(scope.active && scope.states.length > 0
+                ? { states: scope.states.join(",") }
+                : {}),
+              ...(scope.active && scope.chains.length > 0
+                ? { chains: scope.chains.join(",") }
+                : {}),
+            }}
+            onApply={(f) => {
+              startTransition(() => {
+                if (f.month) setMonth(f.month);
+                if (f.groupBy) setGroupBy(f.groupBy);
+                if (f.sortBy) setSortBy(f.sortBy);
+                if (f.states !== undefined || f.chains !== undefined) {
+                  const nextStates = (f.states ?? "")
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  const nextChains = (f.chains ?? "")
+                    .split(",")
+                    .map((c) => c.trim())
+                    .filter(Boolean);
+                  useTerritoryStore.getState().setTerritory({
+                    states: nextStates,
+                    chains: nextChains,
+                    mode:
+                      nextStates.length > 0 || nextChains.length > 0
+                        ? "territory"
+                        : "national",
+                  });
+                }
               });
-            }
-          });
-        }}
-      />
+            }}
+          />
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="inline-flex items-center gap-2 text-xs font-medium">
           <span style={META}>Month</span>

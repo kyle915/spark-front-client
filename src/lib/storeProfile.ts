@@ -129,11 +129,61 @@ export function monthOfDate(iso: string | null | undefined): string {
   return match ? `${match[1]}-${match[2]}` : "";
 }
 
+type BestVisitCandidate = {
+  readonly date?: string | null;
+  readonly status: string;
+  readonly consumers?: number | null;
+  readonly unitsSold?: number | null;
+  readonly conversion?: number | null;
+};
+
+export interface BestStoreVisitSummary<T extends BestVisitCandidate = BestVisitCandidate> {
+  visit: T;
+  summary: string;
+}
+
+/**
+ * Picks the strongest completed visit at a store (by units sold, then
+ * conversion, then consumers sampled) and formats a concise repeat-booking note.
+ */
+export function findBestStoreVisit<T extends BestVisitCandidate>(
+  visits: ReadonlyArray<T>,
+): BestStoreVisitSummary<T> | null {
+  const completed = visits.filter(
+    (v) =>
+      v.status !== "upcoming" &&
+      ((v.unitsSold != null && v.unitsSold > 0) ||
+        (v.consumers != null && v.consumers > 0)),
+  );
+  if (completed.length === 0) return null;
+
+  const sorted = [...completed].sort(
+    (a, b) =>
+      (b.unitsSold ?? -1) - (a.unitsSold ?? -1) ||
+      (b.conversion ?? -1) - (a.conversion ?? -1) ||
+      (b.consumers ?? -1) - (a.consumers ?? -1) ||
+      (b.date ?? "").localeCompare(a.date ?? ""),
+  );
+  const best = sorted[0];
+  const metricParts = [
+    best.unitsSold != null ? `${count(best.unitsSold)} sold` : "",
+    best.consumers != null ? `${count(best.consumers)} sampled` : "",
+    best.conversion != null ? `${best.conversion}% conv` : "",
+  ].filter(Boolean);
+  const datePart = dayLabel(best.date) || "Prior visit";
+  const summary =
+    metricParts.length > 0 ? `${datePart} (${metricParts.join(" · ")})` : datePart;
+  return { visit: best, summary };
+}
+
 export function buildStoreScheduleHref(store: {
   name: string;
   address?: string | null;
   city?: string | null;
   state?: string | null;
+  topSkus?: ReadonlyArray<string | null | undefined> | null;
+  bestVisitSummary?: string | null;
+  logisticsNotes?: string | null;
 }): string {
   const market = [store.city, store.state].filter(Boolean).join(", ");
   const params = new URLSearchParams({
@@ -142,5 +192,75 @@ export function buildStoreScheduleHref(store: {
   const addr = (store.address || market || "").trim();
   if (addr) params.set("address", addr);
   if (store.state) params.set("state", store.state);
+
+  const cleanSkus = Array.from(
+    new Set(
+      (store.topSkus ?? [])
+        .map((s) => (s ?? "").trim())
+        .filter(Boolean),
+    ),
+  ).slice(0, 5);
+  if (cleanSkus.length > 0) {
+    params.set("skus", cleanSkus.join(","));
+  }
+
+  const noteLines = [
+    store.bestVisitSummary?.trim()
+      ? `Repeat best visit — ${store.bestVisitSummary.trim()}`
+      : "",
+    cleanSkus.length > 0 ? `Proven top SKUs: ${cleanSkus.join(", ")}` : "",
+    store.logisticsNotes?.trim()
+      ? `Door logistics: ${store.logisticsNotes.trim().slice(0, 320)}`
+      : "",
+  ].filter(Boolean);
+  if (noteLines.length > 0) {
+    params.set("notes", noteLines.join("\n").slice(0, 900));
+  }
+
   return `/requests/create?${params.toString()}`;
+}
+
+export interface DistributorRestockBriefInput {
+  storeName?: string | null;
+  address?: string | null;
+  distributorName?: string | null;
+  managerContact?: string | null;
+  managerNote?: string | null;
+  signalLabel: string;
+  signalDetail: string;
+  signalDate?: string | null;
+  latestShelfPhotoUrl?: string | null;
+}
+
+/**
+ * Formats a clipboard-ready distributor restock brief from a store's field
+ * signal (stockout or reorder request), manager contact, and latest shelf photo.
+ */
+export function formatDistributorRestockBrief(
+  input: DistributorRestockBriefInput,
+): string {
+  const storeLabel = (input.storeName || "Store").trim();
+  const lines: string[] = [`Distributor Restock Brief — ${storeLabel}`];
+  if (input.address?.trim()) {
+    lines.push(`Address: ${input.address.trim()}`);
+  }
+  if (input.distributorName?.trim()) {
+    lines.push(`Distributor: ${input.distributorName.trim()}`);
+  }
+  const contactParts = [
+    input.managerContact?.trim(),
+    input.managerNote?.trim() &&
+    input.managerNote.trim() !== input.managerContact?.trim()
+      ? input.managerNote.trim()
+      : "",
+  ].filter(Boolean);
+  if (contactParts.length > 0) {
+    lines.push(`Store contact: ${contactParts.join(" — ")}`);
+  }
+  const dateSuffix = input.signalDate?.trim() ? ` (${input.signalDate.trim()})` : "";
+  lines.push(`${input.signalLabel}${dateSuffix}: ${input.signalDetail.trim()}`);
+  if (input.latestShelfPhotoUrl?.trim()) {
+    lines.push(`Latest shelf photo: ${input.latestShelfPhotoUrl.trim()}`);
+  }
+  return lines.join("\n");
 }

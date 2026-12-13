@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
-import { Check, ChevronLeft, ChevronRight, Columns2, Download, FileDown, Layers, LayoutGrid, Link2, Maximize2, Pin, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Columns2, Download, FileDown, Layers, LayoutGrid, Link2, Maximize2, MoreHorizontal, Pin, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -33,8 +33,6 @@ import { LeafTabs } from "@/motion/LeafTabs";
 import { PHOTOS_HUB_TABS } from "@/shared/sparkHubNav";
 import { TenantPhotoGalleryQuery } from "@/api/queries/TenantPhotoGalleryQuery";
 import type { TenantPhotoGalleryQuery as QueryType } from "@api/queries/__generated__/TenantPhotoGalleryQuery.graphql";
-import { PhotoLibraryQuery } from "@/api/queries/PhotoLibraryQuery";
-import type { PhotoLibraryQuery as LibraryQueryType } from "@api/queries/__generated__/PhotoLibraryQuery.graphql";
 import { CreatePhotoAlbumShareLinkMutation } from "@/api/mutations/DataPortabilityMutations";
 import type { DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation as CreateAlbumType } from "@api/mutations/__generated__/DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation.graphql";
 import { PitchDeckMutationsTogglePinMutation } from "@/api/mutations/PitchDeckMutations";
@@ -93,7 +91,6 @@ import {
 import {
   EMPTY_OPTIONS,
   isSearching,
-  toGalleryPhoto,
   type LibraryFilters,
   type LibraryOptions,
 } from "./photoLibrary";
@@ -111,6 +108,58 @@ const GALLERY_PINNED_IDS_QUERY = `
     }
   }
 `;
+
+const TERRITORY_PHOTO_GALLERY_QUERY = `
+  query TerritoryTenantPhotoGalleryQuery(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $state: String
+    $states: [String!]
+    $chains: [String!]
+    $store: String
+    $category: String
+    $picksOnly: Boolean!
+    $first: Int!
+    $offset: Int!
+  ) {
+    tenantPhotoGallery(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      state: $state
+      states: $states
+      chains: $chains
+      store: $store
+      category: $category
+      picksOnly: $picksOnly
+      first: $first
+      offset: $offset
+    ) {
+      total
+      categories
+      states
+      photos {
+        id
+        url
+        category
+        recapUuid
+        store
+        state
+        eventDate
+        isPick
+        caption
+      }
+    }
+  }
+`;
+
+type TerritoryPhotoGalleryData = {
+  total: number;
+  categories: readonly string[];
+  states: readonly string[];
+  photos: readonly GalleryPhoto[];
+};
 
 const GALLERY_VIEW_TABS: readonly { key: GalleryView; label: string }[] = [
   { key: "best", label: "Best photos" },
@@ -478,64 +527,92 @@ const TerritoryPhotoGrid: React.FC<{
   onTogglePin,
 }) => {
   const dates = useMemo(() => rangeDates(filters.range), [filters.range]);
-  const data = useLazyLoadQuery<LibraryQueryType>(
-    PhotoLibraryQuery,
-    {
-      tenantId,
-      filters: {
+  const [gallery, setGallery] = useState<TerritoryPhotoGalleryData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const reqSeqRef = useRef(0);
+  const statesKey = scope.states.join(",");
+  const chainsKey = scope.chains.join(",");
+
+  useEffect(() => {
+    const seq = ++reqSeqRef.current;
+    setLoading(true);
+    executeAuthenticatedGraphQL<{
+      tenantPhotoGallery?: TerritoryPhotoGalleryData | null;
+    }>(
+      TERRITORY_PHOTO_GALLERY_QUERY,
+      {
+        tenantId,
+        startDate: dates.startDate,
+        endDate: dates.endDate,
+        state: filters.state || null,
         states: filters.state
           ? [filters.state]
           : scope.states.length
             ? scope.states
             : null,
         chains: scope.chains.length ? scope.chains : null,
-        picksOnly: view.view === "best",
-        approvedOnly: true,
         store: filters.store || null,
-        startDate: dates.startDate,
-        endDate: dates.endDate,
-        sort: "newest",
-        hideIssues: false,
+        category: filters.category || null,
+        picksOnly: view.view === "best",
+        first: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
       },
-      first: PAGE_SIZE,
-      offset: page * PAGE_SIZE,
-    },
-    { fetchPolicy: "store-and-network" },
-  );
-  const lib = data.photoLibrary;
-
-  const categories = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          lib.photos
-            .map((p) => (p.category ?? "").trim())
-            .filter(Boolean),
-        ),
-      ).sort((a, b) => a.localeCompare(b)),
-    [lib.photos],
-  );
-
-  useEffect(() => {
-    onChoices({ categories, states: lib.states });
+      { operationKind: "query" },
+    )
+      .then((res) => {
+        if (reqSeqRef.current !== seq) return;
+        const next = res.data?.tenantPhotoGallery ?? {
+          total: 0,
+          categories: [],
+          states: [],
+          photos: [],
+        };
+        setGallery(next);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (reqSeqRef.current !== seq) return;
+        setGallery({ total: 0, categories: [], states: [], photos: [] });
+        setLoading(false);
+      });
+    // statesKey / chainsKey capture array values stably.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categories.join("|"), lib.states.join("|")]);
+  }, [
+    tenantId,
+    dates.startDate,
+    dates.endDate,
+    filters.state,
+    filters.store,
+    filters.category,
+    statesKey,
+    chainsKey,
+    view.view,
+    page,
+  ]);
 
-  const fallBack = fallBackToAll(view, lib.total, page);
+  const categoriesKey = (gallery?.categories ?? []).join("|");
+  const availableStatesKey = (gallery?.states ?? []).join("|");
+  useEffect(() => {
+    if (!gallery) return;
+    onChoices({ categories: gallery.categories, states: gallery.states });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoriesKey, availableStatesKey]);
+
+  const fallBack = gallery ? fallBackToAll(view, gallery.total, page) : false;
   useEffect(() => {
     if (fallBack) onNoBestPhotos();
   }, [fallBack, onNoBestPhotos]);
 
-  const visiblePhotos = useMemo(() => {
-    const raw = filters.category
-      ? lib.photos.filter((p) => p.category === filters.category)
-      : lib.photos;
-    return raw.map(toGalleryPhoto);
-  }, [lib.photos, filters.category]);
+  if (!gallery && loading) {
+    return <PhotoGridSkeleton />;
+  }
+
+  const g = gallery ?? { total: 0, categories: [], states: [], photos: [] };
+  const visiblePhotos = g.photos;
 
   if (fallBack) return null;
 
-  if (lib.total === 0 || visiblePhotos.length === 0) {
+  if (g.total === 0 || visiblePhotos.length === 0) {
     return (
       <SparkEmptyState
         illustration="photos"
@@ -558,8 +635,8 @@ const TerritoryPhotoGrid: React.FC<{
     );
   }
 
-  const totalDisplay = filters.category ? visiblePhotos.length : lib.total;
-  const pages = Math.ceil(lib.total / PAGE_SIZE);
+  const totalDisplay = g.total;
+  const pages = Math.ceil(g.total / PAGE_SIZE);
   const allOnPage =
     visiblePhotos.length > 0 && visiblePhotos.every((p) => selected.has(p.id));
 
@@ -954,6 +1031,14 @@ const SparkPhotoGallery: React.FC = () => {
     () => setAlbumComposerOpen(false),
     albumComposerRef,
     { priority: LAYER_PRIORITY.POPOVER },
+  );
+  const [dockMoreOpen, setDockMoreOpen] = useState(false);
+  const dockMoreRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    dockMoreOpen,
+    () => setDockMoreOpen(false),
+    dockMoreRef,
+    { priority: LAYER_PRIORITY.MENU },
   );
   const [collageAspect, setCollageAspect] = useState<PhotoCollageAspect>("landscape");
   const [renderingCollage, setRenderingCollage] = useState(false);
@@ -1688,20 +1773,6 @@ const SparkPhotoGallery: React.FC = () => {
                   {sharingAlbum ? "Sharing…" : "Share album"}
                 </button>
 
-                <button
-                  type="button"
-                  disabled={pinningDeck}
-                  onClick={() => void handlePinSelectedForDeck()}
-                  className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
-                  style={{
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                  }}
-                >
-                  <Pin size={13} strokeWidth={1.9} />
-                  {pinningDeck ? "Pinning…" : "Pin for buyer deck"}
-                </button>
-
                 {chosen.length === 2 ? (
                   <button
                     type="button"
@@ -1717,72 +1788,128 @@ const SparkPhotoGallery: React.FC = () => {
                   </button>
                 ) : null}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    const rows: unknown[][] = [
-                      ["Category", "Caption", "Store / Venue", "Date", "Pinned", "Photo URL"],
-                      ...chosen.map((p) => [
-                        p.category ?? "",
-                        p.caption ?? "",
-                        photoCaption(p),
-                        p.eventDate ?? "",
-                        pinnedIds.has(p.id) ? "Yes" : "No",
-                        p.url,
-                      ]),
-                    ];
-                    const csv = rows
-                      .map((r) => r.map(escapeCsvCell).join(","))
-                      .join("\r\n");
-                    downloadCsvFile(
-                      sanitizeCsvFilename(
-                        `${tenantDisplayName(tenantSlug) || "spark"}-selected-photos`,
-                        "manifest",
-                      ),
-                      csv,
-                    );
-                    showAlert(
-                      `Exported manifest for ${chosen.length} selected photo${chosen.length === 1 ? "" : "s"}.`,
-                      "success",
-                    );
-                  }}
-                  className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 cursor-pointer"
-                  style={{
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                  }}
-                >
-                  <FileDown size={13} strokeWidth={1.9} />
-                  Export Photo Manifest CSV
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => void downloadZip()}
-                  disabled={zipping}
-                  className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
-                  style={{
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                  }}
-                >
-                  <FileDown size={13} strokeWidth={1.9} />
-                  {zipping ? "Zipping…" : ".zip"}
-                </button>
-
-                {isAdmin && tenantId ? (
-                  <AddToDeck
-                    tenantId={String(tenantId)}
-                    photoIds={chosen.map((p) => p.id)}
-                    onDone={(message, ok) => showAlert(message, ok ? "success" : "warning")}
-                  />
-                ) : null}
+                <div ref={dockMoreRef} className="relative">
+                  <button
+                    type="button"
+                    data-testid="photo-dock-export-more-btn"
+                    aria-label="Export and more selected photo actions"
+                    aria-haspopup="menu"
+                    aria-expanded={dockMoreOpen}
+                    onClick={() => setDockMoreOpen((v) => !v)}
+                    className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90"
+                    style={{
+                      border: dockMoreOpen
+                        ? "1px solid var(--spark-lime)"
+                        : "1px solid var(--spark-border)",
+                      background: dockMoreOpen ? "var(--spark-surface-2)" : "transparent",
+                      color: "var(--spark-text)",
+                    }}
+                  >
+                    <MoreHorizontal size={13} strokeWidth={1.9} aria-hidden />
+                    <span>Export &amp; more</span>
+                  </button>
+                  {dockMoreOpen ? (
+                    <div
+                      role="menu"
+                      aria-label="Export and more photo actions"
+                      className="absolute right-0 bottom-full mb-2 w-64 rounded-xl p-1.5 z-50 space-y-1"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        boxShadow: "0 14px 32px rgba(0, 0, 0, 0.32)",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={pinningDeck}
+                        onClick={() => {
+                          setDockMoreOpen(false);
+                          void handlePinSelectedForDeck();
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[var(--spark-surface-2)] disabled:opacity-50 cursor-pointer"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <Pin size={13} strokeWidth={1.9} aria-hidden />
+                        <span>{pinningDeck ? "Pinning…" : "Pin for buyer deck"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setDockMoreOpen(false);
+                          const rows: unknown[][] = [
+                            ["Category", "Caption", "Store / Venue", "Date", "Pinned", "Photo URL"],
+                            ...chosen.map((p) => [
+                              p.category ?? "",
+                              p.caption ?? "",
+                              photoCaption(p),
+                              p.eventDate ?? "",
+                              pinnedIds.has(p.id) ? "Yes" : "No",
+                              p.url,
+                            ]),
+                          ];
+                          const csv = rows
+                            .map((r) => r.map(escapeCsvCell).join(","))
+                            .join("\r\n");
+                          downloadCsvFile(
+                            sanitizeCsvFilename(
+                              `${tenantDisplayName(tenantSlug) || "spark"}-selected-photos`,
+                              "manifest",
+                            ),
+                            csv,
+                          );
+                          showAlert(
+                            `Exported manifest for ${chosen.length} selected photo${chosen.length === 1 ? "" : "s"}.`,
+                            "success",
+                          );
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <FileDown size={13} strokeWidth={1.9} aria-hidden />
+                        <span>Export Photo Manifest CSV</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setDockMoreOpen(false);
+                          void downloadZip();
+                        }}
+                        disabled={zipping}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[var(--spark-surface-2)] disabled:opacity-50 cursor-pointer"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <FileDown size={13} strokeWidth={1.9} aria-hidden />
+                        <span>{zipping ? "Zipping…" : "Download photos (.zip)"}</span>
+                      </button>
+                      {isAdmin && tenantId ? (
+                        <div
+                          role="none"
+                          className="pt-1 mt-1 border-t"
+                          style={{ borderColor: "var(--spark-border)" }}
+                        >
+                          <AddToDeck
+                            tenantId={String(tenantId)}
+                            photoIds={chosen.map((p) => p.id)}
+                            onDone={(message, ok) => {
+                              setDockMoreOpen(false);
+                              showAlert(message, ok ? "success" : "warning");
+                            }}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
 
                 <button
                   type="button"
                   onClick={() => {
                     setChosen([]);
                     setAlbumComposerOpen(false);
+                    setDockMoreOpen(false);
                   }}
                   className="underline px-1 cursor-pointer"
                   style={{ color: "var(--spark-text-secondary)" }}
@@ -1812,7 +1939,7 @@ const SparkPhotoGallery: React.FC = () => {
                       Share Curated Album
                     </span>
                     <span
-                      className="mono text-[10.5px] px-1.5 py-0.5 rounded-full tab-num"
+                      className="mono text-[11px] px-1.5 py-0.5 rounded-full tab-num"
                       style={{
                         background: "var(--spark-surface-2)",
                         color: "var(--spark-text-meta)",
@@ -1940,7 +2067,7 @@ const SparkPhotoGallery: React.FC = () => {
                   </button>
                   <span
                     aria-hidden
-                    className="absolute bottom-0.5 left-0.5 px-1 rounded text-[9px] mono font-semibold"
+                    className="absolute bottom-0.5 left-0.5 px-1 rounded text-[11px] leading-tight mono font-semibold"
                     style={{
                       background: "rgba(10, 11, 13, 0.76)",
                       color: idx === 0 && includeCover ? "var(--spark-lime)" : "#ffffff",

@@ -134,15 +134,18 @@ import { formatInstantDate } from "@/utils/formatInstantDate";
 import { recapApprovalMeta } from "@/recap/recapApprovalMeta";
 import {
   Calendar,
+  CalendarPlus,
   Check,
   CheckSquare,
   ChevronDown,
+  Copy,
   Download,
   FolderInput,
   Goal,
   LayoutGrid,
   Link2,
   MapPin,
+  MoreHorizontal,
   Package,
   Pin,
   Share2,
@@ -2248,6 +2251,11 @@ const RecapCustomViewInner = ({
   const [isZipping, setIsZipping] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [staffReviewOpen, setStaffReviewOpen] = useState(false);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const moreActionsRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(moreActionsOpen, () => setMoreActionsOpen(false), moreActionsRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
   const [detailTab, setDetailTab] = useState<RecapDetailTab>("overview");
   const clientBrandName = useMemo(
     () => tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) || null,
@@ -2387,6 +2395,68 @@ const RecapCustomViewInner = ({
     setShareOpen(true);
   }, [recap?.shareToken, showAlert]);
 
+  const repeatHref = useMemo(() => {
+    if (!recap) return null;
+    const skuNames = (recap.customRecapProductSample ?? [])
+      .map((s) => s.product?.name ?? null)
+      .filter((name): name is string => Boolean(name));
+    return buildRepeatDemoHref({
+      isAuthenticated: true,
+      storeName:
+        recap.eventRetailer ??
+        recap.retailer?.name ??
+        recap.typedStoreName ??
+        recap.eventVenue ??
+        recap.location?.name ??
+        recap.event?.name ??
+        displayRecapName,
+      address:
+        recap.typedStoreAddress ??
+        ([recap.eventVenue, recap.eventCity, recap.eventState ?? recap.state?.name]
+          .filter(Boolean)
+          .join(", ") ||
+          null),
+      state: recap.eventState ?? recap.state?.name ?? null,
+      skuNames,
+      sourceLabel: "recap",
+    });
+  }, [recap, displayRecapName]);
+
+  const handleCopyRecapBrief = useCallback(async () => {
+    if (!recap) return;
+    const stats = [
+      recap.consumersSampled != null
+        ? `Sampled: ${recap.consumersSampled.toLocaleString("en-US")}`
+        : null,
+      recap.soldUnits != null
+        ? `Units sold: ${recap.soldUnits.toLocaleString("en-US")}`
+        : null,
+      recap.totalEngagements != null && recap.consumersSampled == null
+        ? `Engagements: ${recap.totalEngagements.toLocaleString("en-US")}`
+        : null,
+    ].filter(Boolean);
+    const sampledProducts = (recap.customRecapProductSample ?? [])
+      .filter((s) => s.product?.name)
+      .slice(0, 6)
+      .map((s) => `${s.product?.name}${s.quantity != null ? ` (${s.quantity})` : ""}`);
+    const lines = [
+      displayRecapName || recap.event?.name || "Field Recap",
+      [recap.event?.name, recap.event?.date].filter(Boolean).join(" · "),
+      stats.length > 0 ? stats.join(" · ") : null,
+      sampledProducts.length > 0
+        ? `Products: ${sampledProducts.join(", ")}`
+        : null,
+      flatImages.length > 0 ? `Field photos: ${flatImages.length}` : null,
+      typeof window !== "undefined" ? window.location.href : null,
+    ].filter(Boolean);
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showAlert("Recap brief copied.", "success");
+    } catch {
+      showAlert("Could not copy recap brief.", "error");
+    }
+  }, [recap, displayRecapName, flatImages.length, showAlert]);
+
   if (!recap) {
     return (
       <div
@@ -2443,9 +2513,9 @@ const RecapCustomViewInner = ({
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <RecapDetailBackLink to={backToListUrl}>
               ← {backLabel}
-              {recap.name ? ` / ${recap.name}` : ""}
+              {displayRecapName ? ` / ${displayRecapName}` : ""}
               {place &&
-              place.trim().toLowerCase() !== (recap.name ?? "").trim().toLowerCase()
+              place.trim().toLowerCase() !== (displayRecapName ?? "").trim().toLowerCase()
                 ? ` / ${place}`
                 : ""}
               {` / ${formatDate(recap.event?.date ?? recap.eventDate ?? null)}`}
@@ -2456,54 +2526,13 @@ const RecapCustomViewInner = ({
                 view in read mode after a successful save (relay store
                 updated from the mutation's selection set). */}
             {!isEditingValues ? (
-              <div className="flex items-center gap-2 flex-wrap">
-                {tenantId ? (
-                  <AskAiButton
-                    tenantId={tenantId}
-                    variant="ghost"
-                    scope="recap"
-                    recapId={String(recap.id)}
-                    subjectLabel={recap.name ?? undefined}
-                  />
-                ) : null}
-                <Link
-                  to={`/requests/create?${new URLSearchParams({
-                    ...(recap.eventRetailer ||
-                    recap.retailer?.name ||
-                    recap.typedStoreName ||
-                    recap.name
-                      ? {
-                          venue:
-                            recap.eventRetailer ??
-                            recap.retailer?.name ??
-                            recap.typedStoreName ??
-                            recap.name ??
-                            "",
-                        }
-                      : {}),
-                    ...(recap.typedStoreAddress ||
-                    [recap.eventCity, recap.eventState].filter(Boolean).length > 0
-                      ? {
-                          address:
-                            recap.typedStoreAddress ??
-                            [recap.eventVenue, recap.eventCity, recap.eventState]
-                              .filter(Boolean)
-                              .join(", "),
-                        }
-                      : {}),
-                  }).toString()}`}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                  style={{ ...ghostBtn, textDecoration: "none" }}
-                  title="Schedule another demo at this store with details pre-filled"
-                >
-                  Rebook store →
-                </Link>
+              <div className="flex items-center gap-2 flex-wrap" data-no-print="">
                 {recap.approved ? (
                   <>
                     <span className="chip chip-lime">
                       <StatusMorph value="Approved" />
                     </span>
-                    {approvalMeta ? (
+                    {!isClient && approvalMeta ? (
                       <span
                         className="mono text-[10px]"
                         style={{
@@ -2525,6 +2554,27 @@ const RecapCustomViewInner = ({
                     <StatusMorph value="Archived" />
                   </span>
                 ) : null}
+                {isClient ? (
+                  <button
+                    type="button"
+                    onClick={openShare}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap cursor-pointer"
+                    style={ghostBtn}
+                  >
+                    <Share2 size={14} strokeWidth={1.85} aria-hidden />
+                    <span>Share</span>
+                  </button>
+                ) : repeatHref ? (
+                  <Link
+                    to={repeatHref}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
+                    style={{ ...ghostBtn, textDecoration: "none" }}
+                    title="Schedule another demo at this store with details and SKUs pre-filled"
+                  >
+                    <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
+                    <span>Rebook store →</span>
+                  </Link>
+                ) : null}
                 <DownloadRingButton
                   onClick={handleGeneratePdf}
                   busy={isGeneratingPdf}
@@ -2532,95 +2582,135 @@ const RecapCustomViewInner = ({
                   busyLabel="Generating…"
                   doneLabel="PDF ready"
                   successCount={pdfDoneCount}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                  style={{ ...ghostBtn, opacity: isGeneratingPdf ? 0.5 : 1 }}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap cursor-pointer"
+                  style={{
+                    background: "var(--spark-text)",
+                    color: "var(--spark-bg)",
+                    border: "1px solid var(--spark-text)",
+                    opacity: isGeneratingPdf ? 0.5 : 1,
+                  }}
                   title={
                     existingPdfUrl
                       ? "Download the ready PDF (regenerates if missing)"
                       : "Generate and download this recap as a PDF"
                   }
                 />
-                {flatImages.length > 0 && (
-                <button
-                  onClick={handleDownloadPhotos}
-                  disabled={isZipping}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                  style={{
-                    ...ghostBtn,
-                    opacity: isZipping ? 0.5 : 1,
-                  }}
-                  title="Download all photos in this recap as a ZIP"
-                >
-                  <Download size={14} strokeWidth={1.85} aria-hidden />
-                  <span>
-                    {isZipping
-                      ? `Zipping ${flatImages.length}…`
-                      : `Photos (${flatImages.length})`}
-                  </span>
-                </button>
-                )}
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const stats = [
-                      recap.consumersSampled != null
-                        ? `Sampled: ${recap.consumersSampled.toLocaleString("en-US")}`
-                        : null,
-                      recap.soldUnits != null
-                        ? `Units sold: ${recap.soldUnits.toLocaleString("en-US")}`
-                        : null,
-                      recap.totalEngagements != null && recap.consumersSampled == null
-                        ? `Engagements: ${recap.totalEngagements.toLocaleString("en-US")}`
-                        : null,
-                    ].filter(Boolean);
-                    const sampledProducts = (recap.customRecapProductSample ?? [])
-                      .filter((s) => s.product?.name)
-                      .slice(0, 6)
-                      .map((s) => `${s.product?.name}${s.quantity != null ? ` (${s.quantity})` : ""}`);
-                    const lines = [
-                      recap.name || recap.event?.name || "Field Recap",
-                      [recap.event?.name, recap.event?.date].filter(Boolean).join(" · "),
-                      stats.length > 0 ? stats.join(" · ") : null,
-                      sampledProducts.length > 0
-                        ? `Products: ${sampledProducts.join(", ")}`
-                        : null,
-                      flatImages.length > 0 ? `Field photos: ${flatImages.length}` : null,
-                      typeof window !== "undefined" ? window.location.href : null,
-                    ].filter(Boolean);
-                    try {
-                      await navigator.clipboard.writeText(lines.join("\n"));
-                      showAlert("Recap brief copied.", "success");
-                    } catch {
-                      showAlert("Could not copy recap brief.", "error");
-                    }
-                  }}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                  style={ghostBtn}
-                  title="Copy a plain-text summary of this recap for Slack or email"
-                >
-                  Copy Recap Brief
-                </button>
-                {isClient && (
+                <div ref={moreActionsRef} className="relative">
                   <button
-                    onClick={openShare}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
+                    type="button"
+                    data-testid="recap-custom-more-actions-btn"
+                    aria-label="Export and more recap actions"
+                    aria-haspopup="menu"
+                    aria-expanded={moreActionsOpen}
+                    onClick={() => setMoreActionsOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap cursor-pointer"
                     style={ghostBtn}
                   >
-                    <Share2 size={14} strokeWidth={1.85} aria-hidden />
-                    <span>Share</span>
+                    <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden />
+                    <span>Export &amp; more</span>
                   </button>
-                )}
-                {!isClient && (
-                  <Suspense fallback={null}>
-                    <PushToPlanButton
-                      recapId={recap.id}
-                      kind="custom"
-                      recapName={recap.name}
-                      className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                      style={ghostBtn}
-                    />
-                  </Suspense>
-                )}
+                  {moreActionsOpen ? (
+                    <div
+                      role="menu"
+                      aria-label="Recap actions"
+                      className="absolute right-0 mt-1.5 w-60 rounded-xl p-1.5 z-30 space-y-0.5"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        boxShadow: "0 12px 28px rgba(20, 22, 15, 0.16)",
+                      }}
+                    >
+                      {flatImages.length > 0 ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMoreActionsOpen(false);
+                            void handleDownloadPhotos();
+                          }}
+                          disabled={isZipping}
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[var(--spark-surface-2)] cursor-pointer disabled:opacity-45"
+                          style={{ color: "var(--spark-text)" }}
+                          title="Download all photos in this recap as a ZIP"
+                        >
+                          <Download size={14} strokeWidth={1.85} aria-hidden />
+                          <span>
+                            {isZipping
+                              ? `Zipping ${flatImages.length}…`
+                              : `Photos (${flatImages.length})`}
+                          </span>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreActionsOpen(false);
+                          void handleCopyRecapBrief();
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                        style={{ color: "var(--spark-text)" }}
+                        title="Copy a plain-text summary of this recap for Slack or email"
+                      >
+                        <Copy size={14} strokeWidth={1.85} aria-hidden />
+                        <span>Copy Recap Brief</span>
+                      </button>
+                      {isClient && repeatHref ? (
+                        <Link
+                          role="menuitem"
+                          to={repeatHref}
+                          onClick={() => setMoreActionsOpen(false)}
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left no-underline transition hover:bg-[var(--spark-surface-2)]"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
+                          <span>Rebook store →</span>
+                        </Link>
+                      ) : null}
+                      {(tenantId || !isClient) ? (
+                        <>
+                          <div
+                            role="separator"
+                            className="my-1"
+                            style={{ borderTop: "1px solid var(--spark-border)" }}
+                          />
+                          {tenantId ? (
+                            <div
+                              role="none"
+                              className="px-1 py-0.5"
+                              onClick={() => setMoreActionsOpen(false)}
+                            >
+                              <AskAiButton
+                                tenantId={tenantId}
+                                variant="ghost"
+                                scope="recap"
+                                recapId={String(recap.id)}
+                                subjectLabel={displayRecapName || undefined}
+                              />
+                            </div>
+                          ) : null}
+                          {!isClient ? (
+                            <div role="none" onClick={() => setMoreActionsOpen(false)}>
+                              <Suspense fallback={null}>
+                                <PushToPlanButton
+                                  recapId={recap.id}
+                                  kind="custom"
+                                  recapName={recap.name}
+                                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                                  style={{
+                                    background: "transparent",
+                                    color: "var(--spark-text)",
+                                    border: "none",
+                                  }}
+                                />
+                              </Suspense>
+                            </div>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             ) : (
               <div className="flex items-center gap-2 flex-wrap">
@@ -2866,7 +2956,7 @@ const RecapCustomViewInner = ({
                     className="editorial-serif text-3xl font-medium"
                     style={{ letterSpacing: "-0.02em" }}
                   >
-                    {recap.name}
+                    {displayRecapName}
                   </h1>
                 )}
                 <p className="mt-1 recap-doc-kicker">
@@ -5657,35 +5747,15 @@ const RecapCustomViewInner = ({
               {displayRecapName ? ` / ${displayRecapName}` : ""}
             </Link>
             <div className="flex items-center gap-2 flex-wrap">
-              {(() => {
-                const repeatHref = buildRepeatDemoHref({
-                  isAuthenticated: true,
-                  storeName:
-                    recap.eventRetailer ??
-                    recap.retailer?.name ??
-                    recap.eventVenue ??
-                    recap.location?.name ??
-                    recap.event?.name ??
-                    displayRecapName,
-                  address:
-                    recap.typedStoreAddress ??
-                    [recap.eventCity, recap.eventState ?? recap.state?.name]
-                      .filter(Boolean)
-                      .join(", ") ??
-                    null,
-                  state: recap.eventState ?? recap.state?.name ?? null,
-                  sourceLabel: "recap",
-                });
-                return repeatHref ? (
-                  <Link
-                    to={repeatHref}
-                    className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap no-underline inline-flex items-center"
-                    style={ghostBtn}
-                  >
-                    + Book repeat demo
-                  </Link>
-                ) : null;
-              })()}
+              {repeatHref ? (
+                <Link
+                  to={repeatHref}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap no-underline inline-flex items-center"
+                  style={ghostBtn}
+                >
+                  + Book repeat demo
+                </Link>
+              ) : null}
               {flatImages.length > 0 ? (
                 <button
                   type="button"

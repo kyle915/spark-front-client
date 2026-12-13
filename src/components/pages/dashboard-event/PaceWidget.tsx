@@ -51,7 +51,6 @@ const Inner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
       type="button"
       onClick={() => navigate("/reports")}
       className="spark-card hov text-left w-full p-4 lg:p-5"
-      style={{ borderRadius: 18 }}
       title="Tap to open Reports"
     >
       <div className="flex items-center justify-between mb-3">

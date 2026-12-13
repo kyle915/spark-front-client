@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { fetchQuery } from "relay-runtime";
+import { useRelayEnvironment } from "react-relay/hooks";
 import {
   ArrowDown,
   ArrowUp,
@@ -9,12 +11,15 @@ import {
   Download,
   ExternalLink,
   FileDown,
+  FileText,
   Inbox,
   Link2,
   Presentation,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
+import { RetailerPitchAiNoteQuery } from "@/api/queries/RetailerPitchAiNoteQuery";
+import type { RetailerPitchAiNoteQuery as RetailerPitchAiNoteQueryType } from "@api/queries/__generated__/RetailerPitchAiNoteQuery.graphql";
 import {
   BUYER_INQUIRY_STATUS_OPTIONS,
   buildBuyerInquiryExpansionWaveUrl,
@@ -31,7 +36,11 @@ import SparkGhostButton from "@/shared/SparkGhostButton";
 import { useAlertStore } from "@/store/alertStore";
 import { buyerProofReadoutUrl, pitchPublicUrl } from "@/utils/publicHosts";
 import { downloadBuyerDeckPptx } from "@/public/pitch/buyerDeckPptx";
-import { fetchPublicPitchPayload } from "@/public/pitch/pitchDeckTypes";
+import {
+  fetchPublicPitchPayload,
+  pitchApiOrigin,
+  type PitchPayload,
+} from "@/public/pitch/pitchDeckTypes";
 import { inputColorScheme } from "@/theme/inputColorScheme";
 import { fetchBrandKitStudioStatus } from "@/components/pages/brand-kit/brandKitStudioClient";
 import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
@@ -413,8 +422,10 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   autoGenerate = false,
 }) => {
   const navigate = useNavigate();
+  const relayEnv = useRelayEnvironment();
   const showAlert = useAlertStore((s) => s.showAlert);
 
+  const [deckType, setDeckType] = useState<"qbr" | "post_wave_followup">("qbr");
   const [retailer, setRetailer] = useState(initialRetailer);
   const [customRetailer, setCustomRetailer] = useState("");
   const [market, setMarket] = useState(initialMarket);
@@ -427,6 +438,14 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   const [buyerName, setBuyerName] = useState("");
   const [introNote, setIntroNote] = useState("");
   const [passcode, setPasscode] = useState("");
+  const [deckPasscodes, setDeckPasscodes] = useState<Record<string, string>>(
+    {},
+  );
+  const [draftingAiNote, setDraftingAiNote] = useState(false);
+  const [aiNoteBullets, setAiNoteBullets] = useState<string[]>([]);
+  const [copiedSummaryToken, setCopiedSummaryToken] = useState<string | null>(
+    null,
+  );
   const [titleTouched, setTitleTouched] = useState(false);
   const [title, setTitle] = useState(() =>
     defaultTitleFor(initialRetailer, brandName),
@@ -481,6 +500,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     const cleanSkuFocus = (initialSkuFocus ?? [])
       .map((s) => s.trim())
       .filter(Boolean);
+    setDeckType("qbr");
     setRetailer(cleanInitRet);
     setCustomRetailer("");
     setMarket(cleanInitMkt);
@@ -490,6 +510,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     if (cleanSkuFocus.length > 0) {
       setShowSlideCustomizer(true);
     }
+    setAiNoteBullets([]);
     setTitleTouched(false);
     setTitle(defaultTitleFor(cleanInitRet, brandName));
     setCreatedDeck(null);
@@ -505,6 +526,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
 
   const effectiveRetailer =
     retailer === "__custom__" ? customRetailer.trim() : retailer.trim();
+  const effectiveMarket = market.trim();
 
   useEffect(() => {
     if (!titleTouched) {
@@ -739,10 +761,131 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     }
   };
 
-  const handleExportPptx = async (token: string, hasPasscode?: boolean) => {
-    if (hasPasscode) {
+  const handleCopyPitchSummary = async (deck: BuyerDeckSummaryItem) => {
+    const liveLink = pitchPublicUrl(deck.token);
+    const activePasscode = (deckPasscodes[deck.token] || passcode).trim();
+    const scopeSummary = [
+      deck.retailerFilter || "All retailers",
+      deck.marketFilter || null,
+      `${deck.periodStart} to ${deck.periodEnd}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    const noteBullets = introNote
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^\s*[•\-*]\s*/, "").trim())
+      .filter((line) => line.length >= 12);
+
+    const bulletPool: string[] = [];
+    const seen = new Set<string>();
+    const pushBullet = (raw: string) => {
+      const clean = raw.trim();
+      const key = clean.toLowerCase();
+      if (!clean || seen.has(key) || bulletPool.length >= 4) return;
+      seen.add(key);
+      bulletPool.push(clean);
+    };
+
+    for (const b of aiNoteBullets) pushBullet(b);
+    for (const b of proofSignalBadges) pushBullet(b);
+    for (const b of noteBullets) pushBullet(b);
+    if (typeof deck.photoCount === "number" && deck.photoCount > 0) {
+      pushBullet(
+        `${deck.photoCount} verified in-store proof ${deck.photoCount === 1 ? "photo" : "photos"} included`,
+      );
+    }
+    if (bulletPool.length < 3) {
+      pushBullet(`Verified field performance readout (${scopeSummary})`);
+    }
+
+    const lines: string[] = [deck.title];
+    if (deck.buyerName?.trim()) {
+      lines.push(`Prepared for ${deck.buyerName.trim()} (${scopeSummary})`);
+    } else {
+      lines.push(scopeSummary);
+    }
+    lines.push("", ...bulletPool.slice(0, 4).map((b) => `• ${b}`), "");
+    lines.push(`Live deck: ${liveLink}`);
+    if (deck.hasPasscode && activePasscode) {
+      lines.push(`Passcode: ${activePasscode}`);
+    }
+
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopiedSummaryToken(deck.token);
+      window.setTimeout(() => {
+        setCopiedSummaryToken((cur) => (cur === deck.token ? null : cur));
+      }, 2200);
+      showAlert("Buyer pitch summary copied to clipboard.", "success");
+    } catch {
+      showAlert("Couldn't copy pitch summary automatically.", "warning");
+    }
+  };
+
+  const handleDraftAiPitchNote = async () => {
+    if (!tenantId || draftingAiNote) return;
+    setDraftingAiNote(true);
+    try {
+      const res = await fetchQuery<RetailerPitchAiNoteQueryType>(
+        relayEnv,
+        RetailerPitchAiNoteQuery,
+        {
+          tenantId,
+          retailerBanner: effectiveRetailer || null,
+          market: effectiveMarket || null,
+          startDate: startDate || null,
+          endDate: endDate || null,
+          deckType,
+        },
+        { fetchPolicy: "network-only" },
+      ).toPromise();
+      const note = res?.retailerPitchAiNote;
+      if (!note || !note.ok) {
+        showAlert(
+          note?.reason?.trim() ||
+            "Not enough verified recap data to draft a retailer pitch note for this scope.",
+          "warning",
+        );
+        return;
+      }
+      const bullets = (note.bullets ?? [])
+        .map((b) => b.trim())
+        .filter(Boolean);
+      const blocks: string[] = [];
+      if (note.summary?.trim()) blocks.push(note.summary.trim());
+      if (bullets.length > 0) {
+        blocks.push(bullets.map((b) => `• ${b}`).join("\n"));
+      }
+      const formatted = blocks.join("\n\n");
+      if (!formatted) {
+        showAlert(
+          "No grounded pitch note was returned for this scope.",
+          "warning",
+        );
+        return;
+      }
+      setIntroNote(formatted);
+      setAiNoteBullets(bullets);
       showAlert(
-        "This pack is passcode-protected — open the live deck link, unlock it, and click Download .pptx there.",
+        "Drafted grounded retailer pitch note from verified recaps.",
+        "success",
+      );
+    } catch {
+      showAlert(
+        "Could not draft retailer pitch note right now — you can still edit the executive summary directly.",
+        "warning",
+      );
+    } finally {
+      setDraftingAiNote(false);
+    }
+  };
+
+  const handleExportPptx = async (token: string, hasPasscode?: boolean) => {
+    const activePasscode = (deckPasscodes[token] || passcode).trim();
+    if (hasPasscode && !activePasscode) {
+      showAlert(
+        "This pack is passcode-protected — enter its passcode above or open the live deck link to unlock and download .pptx.",
         "warning",
       );
       return;
@@ -750,10 +893,27 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     if (exportingPptxToken) return;
     setExportingPptxToken(token);
     try {
-      const { status, payload } = await fetchPublicPitchPayload(token);
+      let status: number;
+      let payload: PitchPayload | null;
+      if (activePasscode) {
+        const res = await fetch(
+          `${pitchApiOrigin()}/api/public/pitch/${encodeURIComponent(token)}/`,
+          {
+            method: "GET",
+            headers: { "X-Pitch-Passcode": activePasscode },
+          },
+        );
+        status = res.status;
+        payload = (await res.json().catch(() => null)) as PitchPayload | null;
+      } else {
+        const fetched = await fetchPublicPitchPayload(token);
+        status = fetched.status;
+        payload = fetched.payload;
+      }
       if (status < 200 || status >= 300 || !payload || payload.locked) {
         showAlert(
-          "Could not export .pptx directly — open the live deck link to export.",
+          payload?.message ||
+            "Could not export .pptx directly — verify the passcode or open the live deck link to export.",
           "warning",
         );
         return;
@@ -780,11 +940,13 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       buyer: string;
       note: string;
       code: string;
+      mode?: "qbr" | "post_wave_followup";
       slideConfigJson?: string | null;
     }) => {
       if (!tenantId) return;
       setCreating(true);
       try {
+        const cleanPasscode = opts.code.trim();
         const res = await executeAuthenticatedGraphQL<CreateResponse>(
           CREATE_BUYER_PACK_MUTATION,
           {
@@ -800,10 +962,10 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
             retailerFilter: opts.retailerName.trim() || null,
             marketFilter: opts.marketName.trim() || null,
             includeCosts: false,
-            passcode: opts.code.trim() || null,
+            passcode: cleanPasscode || null,
             expiresInDays: 60,
             slideConfigJson: opts.slideConfigJson ?? null,
-            deckType: "standard",
+            deckType: opts.mode ?? deckType,
           },
         );
         const out = res.data?.createBuyerPitchDeck;
@@ -814,6 +976,12 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
             "Could not generate buyer readout.";
           showAlert(msg, "error");
           return;
+        }
+        if (cleanPasscode && out.deck.token) {
+          setDeckPasscodes((prev) => ({
+            ...prev,
+            [out.deck!.token]: cleanPasscode,
+          }));
         }
         setCreatedDeck(out.deck);
         setDecks((prev) => [
@@ -843,7 +1011,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
         setCreating(false);
       }
     },
-    [tenantId, brandName, showAlert],
+    [tenantId, brandName, deckType, showAlert],
   );
 
   // 1-click "Build Buyer Pack": when opened from any retailer row, immediately
@@ -910,6 +1078,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       buyer: buyerName,
       note: introNote,
       code: passcode,
+      mode: deckType,
       slideConfigJson: hasCustomConfig
         ? JSON.stringify({
             enabledSlides,
@@ -1115,6 +1284,25 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 )}
               </SparkPrimaryButton>
 
+              <button
+                type="button"
+                data-testid="bpp-copy-pitch-summary-btn"
+                onClick={() => void handleCopyPitchSummary(createdDeck)}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer"
+                title="Copy plain-text buyer pitch note with proof bullets, live link, and passcode"
+              >
+                {copiedSummaryToken === createdDeck.token ? (
+                  <Check size={13} strokeWidth={1.9} />
+                ) : (
+                  <FileText size={13} strokeWidth={1.75} />
+                )}
+                <span>
+                  {copiedSummaryToken === createdDeck.token
+                    ? "Copied summary"
+                    : "Copy Buyer Pitch Summary"}
+                </span>
+              </button>
+
               <a
                 href={pitchPublicUrl(createdDeck.token)}
                 target="_blank"
@@ -1159,6 +1347,35 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
         ) : null}
 
         <form onSubmit={(e) => void handleGenerate(e)} className="space-y-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="label-mini">Deck format</span>
+            <div
+              data-testid="bpp-deck-type-toggle"
+              className="pill-group"
+              role="group"
+              aria-label="Buyer deck format"
+            >
+              {(
+                [
+                  ["qbr", "QBR / Line Review"],
+                  ["post_wave_followup", "Post-Wave Follow-Up"],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={deckType === mode}
+                  onClick={() => setDeckType(mode)}
+                  className={`pill-btn !py-1 !px-2.5 !text-xs ${
+                    deckType === mode ? "on" : ""
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="label-mini block mb-1.5" htmlFor="bpp-retailer">
@@ -1316,23 +1533,41 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
               <label className="label-mini block m-0" htmlFor="bpp-note">
                 Executive summary note (optional — auto-drafted if blank)
               </label>
-              {proofSignalBadges.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    const summaryLine = `Verified field & POS lift highlights: ${proofSignalBadges.join(" · ")}.`;
-                    setIntroNote((prev) =>
-                      prev.trim()
-                        ? `${prev.trim()}\n${summaryLine}`
-                        : summaryLine,
-                    );
-                  }}
-                  className="text-[11px] font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline"
-                  style={{ color: "var(--spark-ok-ink)" }}
+                  data-testid="bpp-draft-ai-pitch-note-btn"
+                  disabled={!tenantId || draftingAiNote}
+                  onClick={() => void handleDraftAiPitchNote()}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline disabled:opacity-50"
+                  style={{ color: "var(--spark-text)" }}
+                  title="Draft a grounded retailer pitch summary and proof bullets from verified recaps"
                 >
-                  + Insert lift proof highlights
+                  <FileText size={11.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>
+                    {draftingAiNote
+                      ? "Drafting pitch note…"
+                      : "Draft Retailer Pitch Note"}
+                  </span>
                 </button>
-              ) : null}
+                {proofSignalBadges.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const summaryLine = `Verified field & POS lift highlights: ${proofSignalBadges.join(" · ")}.`;
+                      setIntroNote((prev) =>
+                        prev.trim()
+                          ? `${prev.trim()}\n${summaryLine}`
+                          : summaryLine,
+                      );
+                    }}
+                    className="text-[11px] font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                    style={{ color: "var(--spark-ok-ink)" }}
+                  >
+                    + Insert lift proof highlights
+                  </button>
+                ) : null}
+              </div>
             </div>
             {proofSignalBadges.length > 0 ? (
               <div className="flex flex-wrap gap-1.5 mb-2">
@@ -1353,7 +1588,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
             ) : null}
             <textarea
               id="bpp-note"
-              rows={2}
+              rows={4}
               value={introNote}
               onChange={(e) => setIntroNote(e.target.value)}
               placeholder="Leave blank to auto-summarize verified doors, velocity, and lift…"

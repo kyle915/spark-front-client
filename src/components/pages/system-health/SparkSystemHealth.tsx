@@ -479,7 +479,7 @@ const Inner: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="spark-card overflow-hidden" style={{ borderRadius: 20 }}>
+                <div className="spark-card overflow-hidden">
                   <div
                     className="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
                     style={{ borderBottom: "1px solid var(--spark-border)" }}
@@ -591,7 +591,7 @@ const Inner: React.FC = () => {
                 </div>
               ) : null}
             </div>
-            <div className="spark-card overflow-hidden" style={{ borderRadius: 20 }}>
+            <div className="spark-card overflow-hidden">
               {(() => {
                 const allIssues = health.recentCheckinIssues ?? [];
                 const visibleIssues =
@@ -738,7 +738,7 @@ const Inner: React.FC = () => {
                 {emailActionNote}
               </div>
             )}
-            <div className="spark-card overflow-hidden" style={{ borderRadius: 20 }}>
+            <div className="spark-card overflow-hidden">
               {suppressed.length === 0 ? (
                 <div className="p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
                   No suppressed addresses ({emailConfig?.suppressedCount ?? 0} active). Hard-bounced or complained
@@ -836,7 +836,7 @@ const Inner: React.FC = () => {
                 the thing that was invisible when the scheduler silently died.
               </span>
             </div>
-            <div className="spark-card overflow-hidden" style={{ borderRadius: 20 }}>
+            <div className="spark-card overflow-hidden">
               {health.cronRuns.length === 0 ? (
                 <div className="p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
                   No cron has fired yet. Heartbeats appear here the first time
@@ -901,7 +901,7 @@ const Inner: React.FC = () => {
                 Most recent 25 signatures · throttled to one alert email per signature per hour.
               </span>
             </div>
-            <div className="spark-card overflow-hidden" style={{ borderRadius: 20 }}>
+            <div className="spark-card overflow-hidden">
               {health.recentErrors.length === 0 ? (
                 <div className="p-6 text-sm" style={{ color: "var(--spark-lime)" }}>
                   No backend errors recorded. All clear.

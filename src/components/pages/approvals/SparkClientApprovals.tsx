@@ -31,7 +31,7 @@ import {
   type RequestDecision,
 } from "@/requests/requestApprovalSync";
 import Layout from "@/layout/Layout";
-import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { LeafTabs } from "@/motion/LeafTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import type { RecapQuickPeekItem } from "@/recap/RecapQuickPeekSheet";
@@ -779,6 +779,7 @@ const ClientApprovalsMerged: React.FC<{
   const location = useLocation();
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
   const [peekApproving, setPeekApproving] = useState(false);
+  const [splitInspect, setSplitInspect] = useState(false);
   const rows: PendingRecap[] = useMemo(() => {
     const legacy: PendingRecap[] =
       data?.recaps?.edges
@@ -1337,6 +1338,37 @@ const ClientApprovalsMerged: React.FC<{
             {bulkNote}
           </span>
         )}
+        {filteredRows.length > 0 ? (
+          <button
+            type="button"
+            data-testid="client-approvals-recaps-split-toggle"
+            onClick={() => {
+              setSplitInspect((prev) => {
+                const next = !prev;
+                if (next) setPeekIndex(null);
+                return next;
+              });
+            }}
+            aria-pressed={splitInspect}
+            aria-label="Split inspect recap pane"
+            title="Toggle full docked recap inspector side-by-side"
+            className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+            style={{
+              background: splitInspect
+                ? "var(--spark-selected-bg)"
+                : "var(--spark-surface)",
+              color: splitInspect
+                ? "var(--spark-selected-ink)"
+                : "var(--spark-text-secondary)",
+              border: splitInspect
+                ? "1px solid transparent"
+                : "1px solid var(--spark-border)",
+            }}
+          >
+            <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
+            <span>Split</span>
+          </button>
+        ) : null}
       </div>
       {filteredRows.length === 0 ? (
         <div
@@ -1369,7 +1401,7 @@ const ClientApprovalsMerged: React.FC<{
               onToggleSelected={toggleSelected}
               onQuickPeek={() => {
                 setFocusedIdx(idx);
-                setPeekIndex(idx);
+                if (!splitInspect) setPeekIndex(idx);
               }}
             />
           ))}
@@ -1377,27 +1409,15 @@ const ClientApprovalsMerged: React.FC<{
       )}
       </div>
 
-      <ApprovalStoreTriagePane
-        item={focusedRecapTriage}
-        index={safeFocusedIdx}
-        total={filteredRows.length}
-        onStep={(delta) =>
-          setFocusedIdx((cur) =>
-            stepQuickPeekIndex(cur, filteredRows.length, delta),
-          )
-        }
-        onQuickPeek={
-          focusedRecap ? () => setPeekIndex(safeFocusedIdx) : undefined
-        }
-      />
-
       {(() => {
         const clampedIdx =
           peekIndex != null && filteredRows.length > 0
             ? Math.min(peekIndex, filteredRows.length - 1)
             : null;
         const activeRow = clampedIdx != null ? filteredRows[clampedIdx] : null;
-        const toPeekItem = (rowItem: PendingRecap | null | undefined): RecapQuickPeekItem | null =>
+        const toPeekItem = (
+          rowItem: PendingRecap | null | undefined,
+        ): RecapQuickPeekItem | null =>
           rowItem
             ? {
                 kind: rowItem.kind,
@@ -1433,11 +1453,23 @@ const ClientApprovalsMerged: React.FC<{
               }
             : null;
 
+        const focusedPeekRecap = toPeekItem(focusedRecap);
+        const nextFocusedPeekRecap =
+          filteredRows.length > 1
+            ? toPeekItem(
+                filteredRows[
+                  stepQuickPeekIndex(safeFocusedIdx, filteredRows.length, 1)
+                ],
+              )
+            : null;
+
         const peekRecap = toPeekItem(activeRow);
         const nextPeekRecap =
           clampedIdx != null && filteredRows.length > 1
             ? toPeekItem(
-                filteredRows[stepQuickPeekIndex(clampedIdx, filteredRows.length, 1)],
+                filteredRows[
+                  stepQuickPeekIndex(clampedIdx, filteredRows.length, 1)
+                ],
               )
             : null;
 
@@ -1478,53 +1510,106 @@ const ClientApprovalsMerged: React.FC<{
           comment: string,
         ) => submitPeekSignoff(item, "has_feedback", comment);
 
+        const openRecapFull = (item: RecapQuickPeekItem) => {
+          setPeekIndex(null);
+          navigate(
+            item.kind === "custom"
+              ? `/recap/view-custom/${item.uuid}`
+              : `/recap/view/${item.uuid}`,
+            {
+              state: {
+                from: `${location.pathname}${location.search}`,
+                fromLabel: "Approvals",
+              },
+            },
+          );
+        };
+
         return (
-          <Suspense fallback={null}>
-            <LazyRecapQuickPeekSheet
-              recap={peekRecap}
-              nextRecap={nextPeekRecap}
-              open={peekRecap !== null}
-              onOpenChange={(next) => {
-                if (!next && !peekApproving) setPeekIndex(null);
-              }}
-              index={clampedIdx ?? 0}
-              total={filteredRows.length}
-              onPrev={() =>
-                setPeekIndex((cur) =>
-                  cur == null
-                    ? null
-                    : stepQuickPeekIndex(cur, filteredRows.length, -1),
-                )
-              }
-              onNext={() =>
-                setPeekIndex((cur) =>
-                  cur == null
-                    ? null
-                    : stepQuickPeekIndex(cur, filteredRows.length, 1),
-                )
-              }
-              isClient
-              allowClientApprove
-              approving={peekApproving}
-              onApprove={approveFromPeek}
-              onApproveAndNext={approveFromPeek}
-              onRequestFeedback={requestChangesFromPeek}
-              onOpenFull={(item) => {
-                setPeekIndex(null);
-                navigate(
-                  item.kind === "custom"
-                    ? `/recap/view-custom/${item.uuid}`
-                    : `/recap/view/${item.uuid}`,
-                  {
-                    state: {
-                      from: `${location.pathname}${location.search}`,
-                      fromLabel: "Approvals",
-                    },
-                  },
-                );
-              }}
-            />
-          </Suspense>
+          <>
+            {splitInspect && focusedPeekRecap ? (
+              <Suspense fallback={null}>
+                <LazyRecapQuickPeekSheet
+                  mode="docked"
+                  recap={focusedPeekRecap}
+                  nextRecap={nextFocusedPeekRecap}
+                  open
+                  onOpenChange={(next) => {
+                    if (!next && !peekApproving) setSplitInspect(false);
+                  }}
+                  index={safeFocusedIdx}
+                  total={filteredRows.length}
+                  onPrev={() =>
+                    setFocusedIdx((cur) =>
+                      stepQuickPeekIndex(cur, filteredRows.length, -1),
+                    )
+                  }
+                  onNext={() =>
+                    setFocusedIdx((cur) =>
+                      stepQuickPeekIndex(cur, filteredRows.length, 1),
+                    )
+                  }
+                  isClient
+                  allowClientApprove
+                  approving={peekApproving}
+                  onApprove={approveFromPeek}
+                  onApproveAndNext={approveFromPeek}
+                  onRequestFeedback={requestChangesFromPeek}
+                  onOpenFull={openRecapFull}
+                />
+              </Suspense>
+            ) : (
+              <ApprovalStoreTriagePane
+                item={focusedRecapTriage}
+                index={safeFocusedIdx}
+                total={filteredRows.length}
+                onStep={(delta) =>
+                  setFocusedIdx((cur) =>
+                    stepQuickPeekIndex(cur, filteredRows.length, delta),
+                  )
+                }
+                onQuickPeek={
+                  focusedRecap ? () => setSplitInspect(true) : undefined
+                }
+              />
+            )}
+
+            {!splitInspect ? (
+              <Suspense fallback={null}>
+                <LazyRecapQuickPeekSheet
+                  recap={peekRecap}
+                  nextRecap={nextPeekRecap}
+                  open={peekRecap !== null}
+                  onOpenChange={(next) => {
+                    if (!next && !peekApproving) setPeekIndex(null);
+                  }}
+                  index={clampedIdx ?? 0}
+                  total={filteredRows.length}
+                  onPrev={() =>
+                    setPeekIndex((cur) =>
+                      cur == null
+                        ? null
+                        : stepQuickPeekIndex(cur, filteredRows.length, -1),
+                    )
+                  }
+                  onNext={() =>
+                    setPeekIndex((cur) =>
+                      cur == null
+                        ? null
+                        : stepQuickPeekIndex(cur, filteredRows.length, 1),
+                    )
+                  }
+                  isClient
+                  allowClientApprove
+                  approving={peekApproving}
+                  onApprove={approveFromPeek}
+                  onApproveAndNext={approveFromPeek}
+                  onRequestFeedback={requestChangesFromPeek}
+                  onOpenFull={openRecapFull}
+                />
+              </Suspense>
+            ) : null}
+          </>
         );
       })()}
     </div>
@@ -2755,6 +2840,62 @@ const SidebarCountsSync: React.FC<{
   return null;
 };
 
+const ClientApprovalsSplitSkeleton: React.FC = () => (
+  <div
+    data-testid="client-approvals-split-skeleton"
+    aria-busy="true"
+    aria-label="Loading your approvals"
+    className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start"
+  >
+    <div className="min-w-0 space-y-3">
+      <div className="spark-card px-3 py-2.5 flex items-center justify-between gap-2">
+        <div className="skeleton-block" style={{ height: 14, width: 190 }} />
+        <div className="flex items-center gap-2">
+          <div className="skeleton-block" style={{ height: 26, width: 120 }} />
+          <div className="skeleton-block" style={{ height: 26, width: 84 }} />
+        </div>
+      </div>
+      {Array.from({ length: 4 }, (_, idx) => (
+        <div key={idx} className="spark-card p-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="skeleton-block shrink-0" style={{ width: 48, height: 48, borderRadius: 10 }} />
+            <div className="space-y-2 min-w-0 flex-1">
+              <div className="skeleton-block" style={{ height: 15, width: "56%" }} />
+              <div className="skeleton-block" style={{ height: 12, width: "38%" }} />
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="skeleton-block" style={{ height: 32, width: 78, borderRadius: 10 }} />
+            <div className="skeleton-block" style={{ height: 32, width: 74, borderRadius: 10 }} />
+          </div>
+        </div>
+      ))}
+    </div>
+    <div className="spark-card p-4 space-y-4">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: "var(--spark-border)" }}>
+        <div className="space-y-1.5 flex-1">
+          <div className="skeleton-block" style={{ height: 11, width: 110 }} />
+          <div className="skeleton-block" style={{ height: 18, width: "68%" }} />
+        </div>
+        <div className="skeleton-block" style={{ height: 28, width: 72, borderRadius: 8 }} />
+      </div>
+      <div className="skeleton-block w-full" style={{ aspectRatio: "16 / 10", borderRadius: 12 }} />
+      <div className="grid grid-cols-3 gap-2">
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="spark-card p-3 space-y-1.5">
+            <div className="skeleton-block" style={{ height: 10, width: "55%" }} />
+            <div className="skeleton-block" style={{ height: 20, width: "70%" }} />
+          </div>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <div className="skeleton-block" style={{ height: 14, width: "84%" }} />
+        <div className="skeleton-block" style={{ height: 14, width: "66%" }} />
+      </div>
+    </div>
+  </div>
+);
+
 export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
   embedded = false,
 }) => {
@@ -2790,6 +2931,39 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
       ? "New activation requests submitted for your brand. Approve to move into scheduling, or decline with a note."
       : "Event recaps waiting on your sign-off.";
 
+  const stageTabOptions = useMemo(
+    () =>
+      [
+        {
+          key: "requests" as const,
+          label: (
+            <span className="inline-flex items-center gap-1.5">
+              <span>Requests</span>
+              {requestsCount !== null ? (
+                <span aria-hidden="true" className="tabular-nums text-xs opacity-80">
+                  ({requestsCount})
+                </span>
+              ) : null}
+            </span>
+          ),
+        },
+        {
+          key: "recaps" as const,
+          label: (
+            <span className="inline-flex items-center gap-1.5">
+              <span>Recaps</span>
+              {recapsCount !== null ? (
+                <span aria-hidden="true" className="tabular-nums text-xs opacity-80">
+                  ({recapsCount})
+                </span>
+              ) : null}
+            </span>
+          ),
+        },
+      ] as const,
+    [requestsCount, recapsCount],
+  );
+
   return (
     <div className="space-y-6 w-full">
       <Suspense fallback={null}>
@@ -2816,44 +2990,19 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
       />
 
       {/* Stage toggle with live tab counts. */}
-      <div className="flex gap-2">
-        {(
-          [
-            ["requests", "Requests", requestsCount],
-            ["recaps", "Recaps", recapsCount],
-          ] as const
-        ).map(([key, label, badgeCount]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => {
-              setUserPickedTab(true);
-              setTab(key);
-            }}
-            className="px-4 py-2 rounded-xl text-sm font-semibold transition inline-flex items-center gap-1.5"
-            style={{
-              background: tab === key ? "var(--spark-selected-bg)" : "transparent",
-              color: tab === key ? "var(--spark-selected-ink)" : "var(--spark-text)",
-              border:
-                tab === key
-                  ? "none"
-                  : "1px solid var(--spark-border, rgba(var(--spark-ink-rgb),0.14))",
-            }}
-          >
-            <span>{label}</span>
-            {badgeCount !== null ? (
-              <span
-                aria-hidden="true"
-                className="tabular-nums text-xs opacity-80"
-              >
-                ({badgeCount})
-              </span>
-            ) : null}
-          </button>
-        ))}
+      <div className="flex items-center">
+        <LeafTabs
+          ariaLabel="Approval sections"
+          value={tab}
+          onChange={(next) => {
+            setUserPickedTab(true);
+            setTab(next);
+          }}
+          options={stageTabOptions}
+        />
       </div>
 
-      <Suspense fallback={<PanelSkeleton label="Loading your approvals" />}>
+      <Suspense fallback={<ClientApprovalsSplitSkeleton />}>
         {tab === "requests" ? (
           <ClientRequestApprovalsInner
             scope={scope}

@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s58o",
+    date: "December 12, 2026",
+    title: "Wave 20 Platform Upgrade: OpenAI Strict JSON & Flex Sweep, 5 Ask Spark Tools, Admin Recap Triage 2.0, Timing/Fatigue Views & Closed-Loop Closer Kit",
+    staffOnly: true,
+    items: [
+      "OpenAI/Claude Efficiency & Ask Spark Toolbelt (`ai_report_briefs.py`, `utils/ai_text.py`, `utils/anthropic_text.py`, `brand_chat/conf.py`, `brand_chat/tools.py`, `brand_chat/admin_ops_tools.py`, `spark_mcp/tools.py`): upgraded executive & merchandising briefs to strict `json_schema` via `generate_json` + added grounded `retailerPitchAiNote`, rolled out scoped `24h` `prompt_cache_key`s + Claude ephemeral facts-block caching + 50%-off `service_tier=\"flex\"` across 8+ batch call sites, fixed stale `gpt-6.2`/`gpt-6.1` pricing in `brand_chat/conf.py` and `cost_per_sample` math in `_cost_bucket_totals`, and added 5 new Ask Spark tools (`get_store_signals`, `get_budget_pacing_and_roi_leaderboard`, `get_buyer_report_and_merchandising_lift`, `get_store_dossier_and_coverage`, and admin-only `ops_clean_recap_triage_queue`).",
+      "Admin Recap Triage 2.0 & Ops Polish (`review_triage.py`, `SparkRecapsList.tsx`, `RecapQuickPeekSheet.tsx`, `RecapCustomView.tsx`, `SparkRecapView.tsx`, `DashboardEvent.tsx`, `SparkPeople.tsx`): decoupled non-blocking retail shelf signals (`shelf_oos_gap`, `shelf_missing_price_tag` -> `merchandisingSignals`) from blocking BA filing defects (`shelf_product_missing`) to unblock `Clean` bulk approval, added `Needs Eyes` reason-bucket sub-pills and inline Store Quick-Map / Shelf Reading override controls in Quick-Peek, fixed client title & `Approved by` leaks in `RecapCustomView`, smoothed Admin Refresh via `startTransition` with distinct `#ops-staffing` / `#live-clock` jump anchors, and surfaced staff-only `TenantBaLeaderboard` inside `SparkPeople`.",
+      "Data Views & Closed-Loop Workflows (`cohort_analytics.py`, `FieldEfficiencySection.tsx`, `CohortAndRepeatSection.tsx`, `BuyerReportPage.tsx`, `RoiPacingPage.tsx`, `DemoCostsPage.tsx`, `ClientRebatesPage.tsx`, `VoiceIntelligencePanel.tsx`, `SparkStoreProfile.tsx`, `StoreInsightsCards.tsx`, `WaveScheduleSheet.tsx`, `BuyerProofPackSheet.tsx`, `SparkPhotoGallery.tsx`, `SparkClientApprovals.tsx`): unlocked non-clocked weekday/daypart conversion, added `fatiguedStores` & `firstTimePct` curve on repeat visits, added `By Banner Matrix` on `/buyer-report`, unified Store Profile chronology + actionable `StoreFieldSignalsStrip` + `Repeat Best Visit`, added `Book all \"Go back\" doors as Wave` + `inventoryWorkspace` / `demoBudgetPacingAndLeaderboard` guardrails in `WaveScheduleSheet`, fixed passcode `.pptx` export + QBR/Post-Wave toggle + AI pitch note in `BuyerProofPackSheet`, and finished period sync, tucked `SavedViews`, collapsed Demo Costs finance forms, and CLS/low-sample polish across remaining sub-reports.",
+    ],
+  },
+  {
     id: "2026-12-12s57o",
     date: "December 12, 2026",
     title: "Wave 19 Data Credibility, Sub-Report Cohesion, Zero-Waterfall Speed & Grounded GPT-6.2 Sol Executive/Merchandising Briefs",
@@ -660,6 +671,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-12s58o",
+  "2026-12-12s58",
   "2026-12-12s57o",
   "2026-12-12s57",
   "2026-12-12s56o",

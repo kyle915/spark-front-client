@@ -4,6 +4,7 @@ import {
   CalendarPlus,
   Check,
   CheckSquare,
+  ChevronDown,
   Copy,
   Download,
   LayoutGrid,
@@ -11,6 +12,7 @@ import {
   MoreHorizontal,
   Pin,
   Share2,
+  ShieldCheck,
   Star,
   X,
 } from "lucide-react";
@@ -1774,11 +1776,61 @@ const SparkRecapInner: React.FC<{
         />
       ) : null}
       {!isClient && (
-      <Suspense fallback={null}>
-        <RecapQualityPanel recapId={recap.id} isCustom={false} />
-      </Suspense>
+        <details
+          data-testid="legacy-recap-staff-review-accordion"
+          data-no-print=""
+          className="group spark-card overflow-hidden print:hidden"
+        >
+          <summary
+            className="list-none [&::-webkit-details-marker]:hidden w-full flex items-center justify-between gap-3 px-5 py-3.5 text-left cursor-pointer transition hover:opacity-90"
+            style={{ color: "var(--spark-text)" }}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ShieldCheck
+                size={15}
+                strokeWidth={1.85}
+                style={{ color: "var(--spark-text-meta)" }}
+                aria-hidden
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold m-0">Staff Review</p>
+                <p
+                  className="text-xs m-0 truncate"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Quality checks &amp; photo reuse
+                </p>
+              </div>
+            </div>
+            <span
+              className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <span className="group-open:hidden">Inspect</span>
+              <span className="hidden group-open:inline">Hide</span>
+              <ChevronDown
+                size={14}
+                strokeWidth={2}
+                className="transition-transform duration-150 group-open:rotate-180"
+                aria-hidden
+              />
+            </span>
+          </summary>
+          <div
+            className="divide-y border-t"
+            style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+          >
+            <div className="p-4">
+              <Suspense fallback={null}>
+                <RecapQualityPanel recapId={recap.id} isCustom={false} />
+              </Suspense>
+            </div>
+            <div className="p-4">
+              <RecapPhotoReusePanel recapId={recap.id} isCustom={false} />
+            </div>
+          </div>
+        </details>
       )}
-      {!isClient && <RecapPhotoReusePanel recapId={recap.id} isCustom={false} />}
       {!isClient && recap.clientSignoffStatus ? (
         <RecapClientSignoff
           existingStatus={recap.clientSignoffStatus}

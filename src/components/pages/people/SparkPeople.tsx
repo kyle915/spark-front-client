@@ -36,8 +36,12 @@ import { SetClientWeeklyDigestEnabledMutation } from "@/api/mutations/SetClientW
 import type { SetClientWeeklyDigestEnabledMutation as SetClientWeeklyDigestEnabledMutationType } from "@api/mutations/__generated__/SetClientWeeklyDigestEnabledMutation.graphql";
 import { SendTestClientReportMutation } from "@/api/mutations/SendTestClientReportMutation";
 import type { SendTestClientReportMutation as SendTestClientReportMutationType } from "@api/mutations/__generated__/SendTestClientReportMutation.graphql";
+import { Award } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import useSparkRole from "@/hooks/useSparkRole";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import BaActivationPanel from "./BaActivationPanel";
 import {
   DefaultRmmSelector,
@@ -51,6 +55,9 @@ const ComplianceQueuePanel = lazy(() =>
   })),
 );
 const InviteUserModal = lazy(() => import("./InviteUserModal"));
+const TenantBaLeaderboard = lazy(
+  () => import("@/components/ai/TenantBaLeaderboard"),
+);
 import {
   parseRecapRecipientsList,
   resolvePeopleTab,
@@ -115,11 +122,61 @@ function toPeopleRows(
   );
 }
 
+type PeopleViewTab = PeopleTab | "leaderboard";
+
+const resolvePeopleViewTab = (
+  params: URLSearchParams,
+  isStaff: boolean,
+): PeopleViewTab => {
+  const raw = (params.get("tab") ?? "").trim().toLowerCase();
+  if (isStaff && (raw === "leaderboard" || raw === "ba-leaderboard")) {
+    return "leaderboard";
+  }
+  return resolvePeopleTab(params);
+};
+
+const LeaderboardTabButton: React.FC<{
+  active: boolean;
+  onClick: () => void;
+}> = ({ active, onClick }) => (
+  <div
+    role="tablist"
+    aria-label="Operations performance views"
+    className="inline-flex items-center p-1 rounded-2xl"
+    style={{
+      background: "var(--spark-surface)",
+      border: "1px solid var(--spark-border)",
+    }}
+  >
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      data-testid="people-ba-leaderboard-tab"
+      onClick={onClick}
+      className="px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition cursor-pointer"
+      style={{
+        background: active ? "var(--spark-selected-bg)" : "transparent",
+        color: active
+          ? "var(--spark-selected-ink)"
+          : "rgba(var(--spark-ink-rgb),0.68)",
+        boxShadow: active
+          ? "0 0 16px rgba(var(--spark-accent-rgb),0.28)"
+          : "none",
+      }}
+    >
+      <Award size={14} strokeWidth={1.9} aria-hidden="true" />
+      <span>Leaderboard</span>
+    </button>
+  </div>
+);
+
 const Inner: React.FC<{
-  activeTab: PeopleTab;
-  onChangeTab: (tab: PeopleTab) => void;
+  activeTab: PeopleViewTab;
+  isStaff: boolean;
+  onChangeTab: (tab: PeopleViewTab) => void;
   onOpenInvite: (role: "admin" | "client" | "ambassador") => void;
-}> = ({ activeTab, onChangeTab, onOpenInvite }) => {
+}> = ({ activeTab, isStaff, onChangeTab, onOpenInvite }) => {
   const navigate = useNavigate();
   const { tenantId } = useAuthStore();
   const [search, setSearch] = useState("");
@@ -354,12 +411,31 @@ const Inner: React.FC<{
       fetchKey: tenantsFetchKey,
     },
   );
+  const tenantNodes = useMemo(
+    () =>
+      (tenantsData?.tenants?.edges ?? [])
+        .map((e) => e?.node)
+        .filter((n): n is NonNullable<typeof n> => !!n),
+    [tenantsData],
+  );
+  const sortedTenantOptions = useMemo(
+    () =>
+      [...tenantNodes].sort((a, b) =>
+        (a.name ?? "").localeCompare(b.name ?? "", undefined, {
+          sensitivity: "base",
+        }),
+      ),
+    [tenantNodes],
+  );
+  const [pickedLeaderboardTenantId, setPickedLeaderboardTenantId] = useState("");
+  const selectedTenantId = tenantId || pickedLeaderboardTenantId;
   const activeTenant = useMemo(() => {
-    const nodes = (tenantsData?.tenants?.edges ?? [])
-      .map((e) => e?.node)
-      .filter((n): n is NonNullable<typeof n> => !!n);
-    return nodes.find((t) => String(t.id) === String(tenantId)) ?? nodes[0] ?? null;
-  }, [tenantsData, tenantId]);
+    return (
+      tenantNodes.find((t) => String(t.id) === String(tenantId)) ??
+      tenantNodes[0] ??
+      null
+    );
+  }, [tenantNodes, tenantId]);
 
   // The <option> values are the users' CustomUserType global ids (from
   // UsersQuery). The tenant's defaultExternalRmm, though, comes back as a
@@ -677,12 +753,24 @@ const Inner: React.FC<{
 
   return (
     <div className="space-y-6">
-      <PeopleTabsSwitcher
-        activeTab={activeTab}
-        onChangeTab={onChangeTab}
-        peopleCount={counts.all}
-        summaryText={routingSummaryText}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <PeopleTabsSwitcher
+          activeTab={
+            activeTab === "leaderboard"
+              ? ("leaderboard" as unknown as PeopleTab)
+              : activeTab
+          }
+          onChangeTab={onChangeTab}
+          peopleCount={counts.all}
+          summaryText={routingSummaryText}
+        />
+        {isStaff ? (
+          <LeaderboardTabButton
+            active={activeTab === "leaderboard"}
+            onClick={() => onChangeTab("leaderboard")}
+          />
+        ) : null}
+      </div>
 
       {activeTab === "people" ? (
         <>
@@ -807,10 +895,7 @@ const Inner: React.FC<{
             </p>
           )}
 
-          <div
-            className="spark-card overflow-hidden"
-            style={{ borderRadius: 20 }}
-          >
+          <div className="spark-card overflow-hidden">
             <div className="overflow-x-auto">
               <table
                 className="w-full text-sm"
@@ -1184,6 +1269,111 @@ const Inner: React.FC<{
         >
           <ComplianceQueuePanel embedded />
         </Suspense>
+      ) : activeTab === "leaderboard" && isStaff ? (
+        <section
+          aria-label="Brand ambassador performance leaderboard"
+          className="space-y-4"
+        >
+          {selectedTenantId ? (
+            <>
+              {!tenantId && sortedTenantOptions.length > 0 ? (
+                <div className="spark-card p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="label-mini m-0">BRAND WORKSPACE</p>
+                    <p
+                      className="text-xs m-0 mt-0.5"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Viewing banner-normalized conversion lift &amp; reliability for this brand.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <select
+                      aria-label="Select brand workspace for BA Leaderboard"
+                      value={pickedLeaderboardTenantId}
+                      onChange={(e) => setPickedLeaderboardTenantId(e.target.value)}
+                      className="rounded-xl px-3 py-1.5 text-xs font-medium"
+                      style={{
+                        background: "var(--spark-bg)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    >
+                      <option value="">All brands (choose workspace…)</option>
+                      {sortedTenantOptions.map((t) => (
+                        <option key={t.id} value={String(t.id)}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ) : null}
+              <ErrorBoundary
+                key={`ba-leaderboard|${selectedTenantId}`}
+                fallback={
+                  <div
+                    className="spark-card p-6 text-center text-sm"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Could not load ambassador leaderboard for this brand workspace.
+                  </div>
+                }
+              >
+                <Suspense
+                  fallback={<PanelSkeleton label="Loading ambassador leaderboard" />}
+                >
+                  <TenantBaLeaderboard tenantId={selectedTenantId} />
+                </Suspense>
+              </ErrorBoundary>
+            </>
+          ) : (
+            <div
+              data-testid="people-leaderboard-workspace-prompt"
+              className="spark-card p-6 sm:p-8 flex flex-col items-start gap-4"
+            >
+              <div className="space-y-1.5 max-w-xl">
+                <p className="label-mini m-0">OPS STAFFING INTELLIGENCE</p>
+                <h2
+                  className="display text-lg font-bold m-0"
+                  style={{ letterSpacing: "-0.02em" }}
+                >
+                  Select a brand workspace to view BA Leaderboard
+                </h2>
+                <p
+                  className="text-xs sm:text-sm m-0"
+                  style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
+                >
+                  Banner-normalized conversion lift, samples per hour, and shift
+                  reliability are calculated per brand. Switch workspaces in the
+                  top bar or pick a brand below to staff shifts with top performers.
+                </p>
+              </div>
+              {sortedTenantOptions.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <select
+                    aria-label="Choose a brand workspace for BA Leaderboard"
+                    value={pickedLeaderboardTenantId}
+                    onChange={(e) => setPickedLeaderboardTenantId(e.target.value)}
+                    className="rounded-xl px-3.5 py-2 text-sm font-medium min-w-[240px]"
+                    style={{
+                      background: "var(--spark-bg)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text)",
+                    }}
+                  >
+                    <option value="">Choose a brand workspace…</option>
+                    {sortedTenantOptions.map((t) => (
+                      <option key={t.id} value={String(t.id)}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </section>
       ) : (
         <div className="space-y-6">
           {/* Default recipient for external (public-form) requests. Picking
@@ -1548,22 +1738,30 @@ const Inner: React.FC<{
 };
 
 export default function SparkPeople() {
+  const { isClient } = useSparkRole();
+  const isStaff = !isClient;
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<PeopleTab>(() =>
-    resolvePeopleTab(searchParams),
+  const [activeTab, setActiveTab] = useState<PeopleViewTab>(() =>
+    resolvePeopleViewTab(searchParams, isStaff),
   );
   const [inviteRole, setInviteRole] =
     useState<"admin" | "client" | "ambassador" | null>(null);
 
   useEffect(() => {
-    setActiveTab(resolvePeopleTab(searchParams));
-  }, [searchParams]);
+    setActiveTab(resolvePeopleViewTab(searchParams, isStaff));
+  }, [searchParams, isStaff]);
 
-  const handleChangeTab = (next: PeopleTab) => {
-    setActiveTab(next);
+  const handleChangeTab = (next: PeopleViewTab) => {
+    const resolved: PeopleViewTab =
+      next === "leaderboard" && !isStaff ? "people" : next;
+    setActiveTab(resolved);
     const updated = new URLSearchParams(searchParams);
-    if (next === "routing" || next === "compliance") {
-      updated.set("tab", next);
+    if (
+      resolved === "routing" ||
+      resolved === "compliance" ||
+      resolved === "leaderboard"
+    ) {
+      updated.set("tab", resolved);
     } else {
       updated.delete("tab");
     }
@@ -1590,10 +1788,22 @@ export default function SparkPeople() {
         <Suspense
           fallback={
             <div className="space-y-6">
-              <PeopleTabsSwitcher
-                activeTab={activeTab}
-                onChangeTab={handleChangeTab}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <PeopleTabsSwitcher
+                  activeTab={
+                    activeTab === "leaderboard"
+                      ? ("leaderboard" as unknown as PeopleTab)
+                      : activeTab
+                  }
+                  onChangeTab={handleChangeTab}
+                />
+                {isStaff ? (
+                  <LeaderboardTabButton
+                    active={activeTab === "leaderboard"}
+                    onClick={() => handleChangeTab("leaderboard")}
+                  />
+                ) : null}
+              </div>
               <div
                 className="spark-card p-8 text-center text-sm"
                 style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
@@ -1605,6 +1815,7 @@ export default function SparkPeople() {
         >
           <Inner
             activeTab={activeTab}
+            isStaff={isStaff}
             onChangeTab={handleChangeTab}
             onOpenInvite={setInviteRole}
           />

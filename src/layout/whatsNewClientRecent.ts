@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s58",
+    date: "December 12, 2026",
+    title: "Timing & Velocity Insights, Repeat-Visit Fatigue, Banner Scorecard Matrix, Unified Store Timeline, Smarter Ask Spark & Closed-Loop Rebooking",
+    items: [
+      "Timing & Velocity now reveals Weekday and Time-of-Day conversion and units per demo across all programs inside Performance Insights, alongside a Scale Up vs. Rest & Rotate repeat-visit view comparing First-Time Shopper % and flagging over-rotated doors.",
+      "Buyer Report adds a By Banner Matrix | By Store toggle to compare retailers side-by-side on conversion, shelf availability, pricing, and POS lift, while Store Profiles unify visits, shelf checks, photos, and shopper quotes into one chronological timeline with 1-click Distributor Restock Briefs and Repeat Best Visit booking.",
+      "Ask Spark can now answer questions across Store Signals, Budget Pacing & ROI Leaderboards, Buyer Report merchandising lift, and Account Map whitespace coverage.",
+      "Where to Go Next adds 1-click multi-door Wave booking with live Warehouse Sample Stock & Budget Pacing checks; Buyer Proof Packs support 1-click passcode PowerPoint downloads, QBR vs. Post-Wave Follow-Up modes, grounded Retailer Pitch Note drafts, and Copy Buyer Pitch Summary; and custom recaps, Photo Gallery, Approvals, ROI & Pacing, Demo Costs, and Rebates get cleaner toolbars, synced reporting windows, magnitude bars, and low-sample guards.",
+    ],
+  },
+  {
     id: "2026-12-12s57",
     date: "December 12, 2026",
     title: "Grounded Executive & Merchandising Briefs, Clearer Shelf & Sample Confidence, Inline Table Bars, Account Map Triage Filters & Faster Loading",

@@ -1,6 +1,12 @@
 import React, { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { AlertCircle, MessageSquareQuote, Swords, TrendingUp } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowUpDown,
+  MessageSquareQuote,
+  Swords,
+  TrendingUp,
+} from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   TenantSentimentQuery,
@@ -13,11 +19,104 @@ import {
   type ActiveTerritoryScope,
 } from "@/store/territoryStore";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
+import { computeMicroBarPct } from "./tableMagnitudeMath";
 
 type SliceTab = "sku" | "retailer" | "market";
+type VoiceSliceSortKey = "label" | "recapsCount" | "likelyPct";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
+
+export const VoiceIntelligenceSkeleton: React.FC<{ compact?: boolean }> = ({
+  compact = false,
+}) => (
+  <section
+    data-testid="voice-intelligence-skeleton"
+    aria-busy="true"
+    aria-label="Loading shopper voice intelligence"
+    className="spark-card p-5 sm:p-6 space-y-5"
+  >
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="space-y-2">
+        <div className="skeleton-block h-3 w-48 rounded" />
+        <div className="skeleton-block h-5 w-64 rounded" />
+      </div>
+      <div className="skeleton-block h-8 w-44 rounded-lg" />
+    </div>
+
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="skeleton-block h-3.5 w-36 rounded" />
+        <div className="skeleton-block h-3.5 w-28 rounded" />
+      </div>
+      <div className="skeleton-block h-2.5 w-full rounded-full" />
+      <div className="flex gap-4">
+        <div className="skeleton-block h-3 w-20 rounded" />
+        <div className="skeleton-block h-3 w-20 rounded" />
+        <div className="skeleton-block h-3 w-20 rounded" />
+      </div>
+    </div>
+
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {[0, 1].map((col) => (
+        <div
+          key={col}
+          className="rounded-xl p-4 space-y-2.5"
+          style={{
+            background: "var(--spark-surface-2, var(--spark-surface))",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="skeleton-block h-4 w-40 rounded" />
+          {[0, 1, 2].map((row) => (
+            <div
+              key={row}
+              className="rounded-lg p-2.5 space-y-1.5"
+              style={{
+                background: "var(--spark-surface)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="skeleton-block h-3.5 w-36 rounded" />
+                <div className="skeleton-block h-4 w-16 rounded-full" />
+              </div>
+              <div className="skeleton-block h-3 w-48 rounded" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+
+    {!compact ? (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="skeleton-block h-4 w-40 rounded" />
+          <div className="skeleton-block h-7 w-56 rounded-lg" />
+        </div>
+        <div
+          className="rounded-lg overflow-hidden"
+          style={{ border: "1px solid var(--spark-border)" }}
+        >
+          {[0, 1, 2, 3].map((row) => (
+            <div
+              key={row}
+              className="flex items-center justify-between gap-4 px-3 py-2.5"
+              style={{
+                borderTop: row > 0 ? "1px solid var(--spark-border)" : undefined,
+              }}
+            >
+              <div className="skeleton-block h-3.5 w-40 rounded" />
+              <div className="skeleton-block h-3.5 w-14 rounded" />
+              <div className="skeleton-block h-3.5 w-14 rounded" />
+              <div className="skeleton-block h-3.5 w-36 rounded hidden sm:block" />
+            </div>
+          ))}
+        </div>
+      </div>
+    ) : null}
+  </section>
+);
 
 const SentimentStripInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const data = useLazyLoadQuery<SentimentQueryType>(
@@ -31,11 +130,8 @@ const SentimentStripInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
   return (
     <div
-      className="rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-      style={{
-        background: "var(--spark-surface-2, var(--spark-surface))",
-        border: "1px solid var(--spark-border)",
-      }}
+      data-testid="voice-sentiment-strip"
+      className="spark-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
     >
       <div className="space-y-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
@@ -79,6 +175,8 @@ const VoiceIntelligenceInner: React.FC<{
   compact?: boolean;
 }> = ({ tenantId, startDate, endDate, scope, compact = false }) => {
   const [sliceTab, setSliceTab] = useState<SliceTab>("sku");
+  const [sliceSortKey, setSliceSortKey] = useState<VoiceSliceSortKey>("recapsCount");
+  const [sliceSortDir, setSliceSortDir] = useState<"asc" | "desc">("desc");
   const territoryArgs = useMemo(
     () => (scope ? territoryFilterArgs(scope) : {}),
     [scope],
@@ -96,16 +194,57 @@ const VoiceIntelligenceInner: React.FC<{
   );
 
   const vi = data?.tenantVoiceIntelligence;
-  if (!vi) {
-    if (compact) {
-      return (
-        <ErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <SentimentStripInner tenantId={tenantId} />
-          </Suspense>
-        </ErrorBoundary>
-      );
+  const bySku = useMemo(() => vi?.bySku ?? [], [vi?.bySku]);
+  const byRetailer = useMemo(() => vi?.byRetailer ?? [], [vi?.byRetailer]);
+  const byMarket = useMemo(() => vi?.byMarket ?? [], [vi?.byMarket]);
+
+  const sliceRows = useMemo(() => {
+    const raw =
+      sliceTab === "sku"
+        ? bySku
+        : sliceTab === "retailer"
+          ? byRetailer
+          : byMarket;
+    const dir = sliceSortDir === "asc" ? 1 : -1;
+    return [...raw]
+      .sort((a, b) => {
+        if (sliceSortKey === "label") {
+          return a.label.localeCompare(b.label) * dir;
+        }
+        if (sliceSortKey === "likelyPct") {
+          const aValid = typeof a.likelyPct === "number" && Number.isFinite(a.likelyPct);
+          const bValid = typeof b.likelyPct === "number" && Number.isFinite(b.likelyPct);
+          if (!aValid && !bValid) return b.recapsCount - a.recapsCount;
+          if (!aValid) return 1;
+          if (!bValid) return -1;
+          if (a.likelyPct !== b.likelyPct) {
+            return ((a.likelyPct as number) - (b.likelyPct as number)) * dir;
+          }
+          return b.recapsCount - a.recapsCount;
+        }
+        if (a.recapsCount !== b.recapsCount) {
+          return (a.recapsCount - b.recapsCount) * dir;
+        }
+        return a.label.localeCompare(b.label);
+      })
+      .slice(0, 12);
+  }, [sliceTab, bySku, byRetailer, byMarket, sliceSortKey, sliceSortDir]);
+
+  const maxSliceRecaps = useMemo(
+    () => sliceRows.reduce((m, row) => Math.max(m, row.recapsCount), 0),
+    [sliceRows],
+  );
+
+  const toggleSliceSort = (nextKey: VoiceSliceSortKey) => {
+    if (sliceSortKey === nextKey) {
+      setSliceSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSliceSortKey(nextKey);
+      setSliceSortDir(nextKey === "label" ? "asc" : "desc");
     }
+  };
+
+  if (!vi) {
     return null;
   }
 
@@ -119,9 +258,6 @@ const VoiceIntelligenceInner: React.FC<{
   const topObjections = vi.topObjections ?? [];
   const topCompetitors = vi.topCompetitors ?? [];
   const verbatimQuotes = vi.verbatimQuotes ?? [];
-  const bySku = vi.bySku ?? [];
-  const byRetailer = vi.byRetailer ?? [];
-  const byMarket = vi.byMarket ?? [];
   const quoteClusters = vi.quoteClusters ?? [];
 
   const totalKnownIntent = intent.likely + intent.mixed + intent.unlikely;
@@ -138,21 +274,8 @@ const VoiceIntelligenceInner: React.FC<{
     topCompetitors.length > 0 ||
     verbatimQuotes.length > 0;
 
-  const sliceRows =
-    sliceTab === "sku"
-      ? bySku
-      : sliceTab === "retailer"
-        ? byRetailer
-        : byMarket;
-
   if (!hasSignals && compact) {
-    return (
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <SentimentStripInner tenantId={tenantId} />
-        </Suspense>
-      </ErrorBoundary>
-    );
+    return null;
   }
 
   return (
@@ -163,7 +286,7 @@ const VoiceIntelligenceInner: React.FC<{
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p
-            className="mono text-[10px] uppercase mb-1"
+            className="mono text-[11px] uppercase mb-1"
             style={{ letterSpacing: "0.14em", ...META }}
           >
             Voice of the shopper · {vi.recapsAnalyzed} analyzed recaps
@@ -186,12 +309,6 @@ const VoiceIntelligenceInner: React.FC<{
           Ask Spark about shopper voice
         </button>
       </div>
-
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <SentimentStripInner tenantId={tenantId} />
-        </Suspense>
-      </ErrorBoundary>
 
       {!hasSignals ? (
         <p className="text-xs m-0" style={META}>
@@ -389,48 +506,179 @@ const VoiceIntelligenceInner: React.FC<{
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="max-h-[48vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
                 <table className="w-full text-xs border-collapse">
-                  <thead>
+                  <thead
+                    className="sticky top-0 z-[2] bg-[var(--spark-surface)]"
+                    style={{ borderBottom: "1px solid var(--spark-border)" }}
+                  >
                     <tr
                       className="text-left"
                       style={{
-                        borderBottom: "1px solid var(--spark-border)",
                         color: "var(--spark-text-meta)",
                       }}
                     >
-                      <th className="py-2 pr-3 font-semibold">
-                        {sliceTab === "sku" ? "SKU" : sliceTab === "retailer" ? "Retailer" : "Market"}
+                      <th
+                        className="py-2 pl-3 pr-3 font-semibold sticky left-0 z-[3] bg-[var(--spark-surface)]"
+                        aria-sort={
+                          sliceSortKey === "label"
+                            ? sliceSortDir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleSliceSort("label")}
+                          className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer hover:underline"
+                          style={{
+                            color:
+                              sliceSortKey === "label"
+                                ? "var(--spark-text)"
+                                : "var(--spark-text-meta)",
+                          }}
+                        >
+                          <span>
+                            {sliceTab === "sku"
+                              ? "SKU"
+                              : sliceTab === "retailer"
+                                ? "Retailer"
+                                : "Market"}
+                          </span>
+                          <ArrowUpDown size={11} aria-hidden="true" />
+                        </button>
                       </th>
-                      <th className="py-2 px-2 font-semibold text-right">Recaps</th>
-                      <th className="py-2 px-2 font-semibold text-right">Likely %</th>
+                      <th
+                        className="py-2 px-2 font-semibold text-right whitespace-nowrap"
+                        aria-sort={
+                          sliceSortKey === "recapsCount"
+                            ? sliceSortDir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleSliceSort("recapsCount")}
+                          className="inline-flex items-center gap-1 justify-end ml-auto bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer hover:underline"
+                          style={{
+                            color:
+                              sliceSortKey === "recapsCount"
+                                ? "var(--spark-text)"
+                                : "var(--spark-text-meta)",
+                          }}
+                        >
+                          <span>Recaps</span>
+                          <ArrowUpDown size={11} aria-hidden="true" />
+                        </button>
+                      </th>
+                      <th
+                        className="py-2 px-2 font-semibold text-right whitespace-nowrap"
+                        aria-sort={
+                          sliceSortKey === "likelyPct"
+                            ? sliceSortDir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleSliceSort("likelyPct")}
+                          className="inline-flex items-center gap-1 justify-end ml-auto bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer hover:underline"
+                          style={{
+                            color:
+                              sliceSortKey === "likelyPct"
+                                ? "var(--spark-text)"
+                                : "var(--spark-text-meta)",
+                          }}
+                        >
+                          <span>Likely %</span>
+                          <ArrowUpDown size={11} aria-hidden="true" />
+                        </button>
+                      </th>
                       <th className="py-2 px-3 font-semibold">Top objections</th>
-                      <th className="py-2 pl-2 font-semibold">Competitors</th>
+                      <th className="py-2 pl-2 pr-3 font-semibold">Competitors</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {sliceRows.slice(0, 12).map((row) => (
-                      <tr
-                        key={`${row.dimension}-${row.label}`}
-                        style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}
-                      >
-                        <td className="py-2 pr-3 font-medium" style={TEXT}>
-                          {row.label}
-                        </td>
-                        <td className="py-2 px-2 text-right tab-num" style={META}>
-                          {row.recapsCount}
-                        </td>
-                        <td className="py-2 px-2 text-right tab-num font-semibold" style={TEXT}>
-                          {row.likelyPct != null ? `${row.likelyPct}%` : "—"}
-                        </td>
-                        <td className="py-2 px-3" style={META}>
-                          {row.topObjections.length > 0 ? row.topObjections.slice(0, 2).join(", ") : "—"}
-                        </td>
-                        <td className="py-2 pl-2" style={META}>
-                          {row.topCompetitors.length > 0 ? row.topCompetitors.slice(0, 2).join(", ") : "—"}
-                        </td>
-                      </tr>
-                    ))}
+                    {sliceRows.map((row) => {
+                      const recapsBarPct = computeMicroBarPct(
+                        row.recapsCount,
+                        maxSliceRecaps,
+                      );
+                      const isLowSample = row.recapsCount < 3;
+                      return (
+                        <tr
+                          key={`${row.dimension}-${row.label}`}
+                          style={{
+                            borderBottom:
+                              "1px solid var(--spark-hairline, var(--spark-border))",
+                          }}
+                        >
+                          <td
+                            className="py-2 pl-3 pr-3 font-medium sticky left-0 z-[1] bg-[var(--spark-surface)]"
+                            style={TEXT}
+                          >
+                            {row.label}
+                          </td>
+                          <td className="py-2 px-2 text-right tab-num" style={META}>
+                            <div className="relative py-0.5 px-1.5">
+                              {recapsBarPct > 0 ? (
+                                <span
+                                  aria-hidden="true"
+                                  data-magnitude-bar="voice-recaps"
+                                  className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
+                                  style={{
+                                    width: `${recapsBarPct}%`,
+                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
+                                  }}
+                                />
+                              ) : null}
+                              <span className="relative z-[1]">
+                                {row.recapsCount}
+                              </span>
+                            </div>
+                          </td>
+                          <td
+                            className="py-2 px-2 text-right tab-num font-semibold whitespace-nowrap"
+                            style={isLowSample ? META : TEXT}
+                          >
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <span>
+                                {row.likelyPct != null ? `${row.likelyPct}%` : "—"}
+                              </span>
+                              {isLowSample && row.likelyPct != null ? (
+                                <span
+                                  data-testid="voice-low-sample-badge"
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                                  style={{
+                                    background: "var(--spark-surface-2)",
+                                    color: "var(--spark-text-meta)",
+                                    border: "1px solid var(--spark-border)",
+                                  }}
+                                  title="Low sample size (fewer than 3 recaps)"
+                                >
+                                  n={row.recapsCount}
+                                </span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="py-2 px-3" style={META}>
+                            {row.topObjections.length > 0
+                              ? row.topObjections.slice(0, 2).join(", ")
+                              : "—"}
+                          </td>
+                          <td className="py-2 pl-2 pr-3" style={META}>
+                            {row.topCompetitors.length > 0
+                              ? row.topCompetitors.slice(0, 2).join(", ")
+                              : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -524,11 +772,18 @@ export const VoiceIntelligencePanel: React.FC<{
 }> = (props) => {
   if (!props.tenantId) return null;
   return (
-    <ErrorBoundary fallback={null}>
-      <Suspense fallback={null}>
-        <VoiceIntelligenceInner {...props} />
-      </Suspense>
-    </ErrorBoundary>
+    <div className="space-y-4">
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <SentimentStripInner tenantId={props.tenantId} />
+        </Suspense>
+      </ErrorBoundary>
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={<VoiceIntelligenceSkeleton compact={props.compact} />}>
+          <VoiceIntelligenceInner {...props} />
+        </Suspense>
+      </ErrorBoundary>
+    </div>
   );
 };
 

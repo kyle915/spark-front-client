@@ -17,6 +17,11 @@ export const RecapReviewTriageQuery = graphql`
         label
         source
       }
+      merchandisingSignals {
+        code
+        label
+        source
+      }
     }
   }
 `;

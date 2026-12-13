@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   ArrowDownUp,
+  ArrowUpRight,
   CalendarPlus,
   Check,
   Copy,
@@ -10,9 +11,11 @@ import {
   Layers,
   Repeat,
   Search,
+  TrendingDown,
   X,
 } from "lucide-react";
 import { buildRebookOneVisitWinnersUrl } from "./repeatWinnersUrl";
+import { computeMicroBarPct } from "./tableMagnitudeMath";
 import { useAlertStore } from "@/store/alertStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import {
@@ -153,6 +156,15 @@ const CohortMatrixBody: React.FC<{
         : null,
     [matrix, allRows],
   );
+  const { maxConsumers, maxUnitsSold } = useMemo(() => {
+    let maxC = 0;
+    let maxU = 0;
+    for (const r of rows) {
+      if (r.consumers > maxC) maxC = r.consumers;
+      if (r.unitsSold > maxU) maxU = r.unitsSold;
+    }
+    return { maxConsumers: maxC, maxUnitsSold: maxU };
+  }, [rows]);
 
   const handleSort = useCallback(
     (nextKey: CohortSortKey) => {
@@ -426,6 +438,15 @@ const CohortMatrixBody: React.FC<{
                   groupBy === "market"
                     ? normalizeCrossFilterStateCode(r.label)
                     : null;
+                const hasConfidentSample = r.visits >= 3;
+                const consumersBarPct = computeMicroBarPct(
+                  r.consumers,
+                  maxConsumers,
+                );
+                const unitsSoldBarPct = computeMicroBarPct(
+                  r.unitsSold,
+                  maxUnitsSold,
+                );
                 return (
                   <tr
                     key={r.cohortKey}
@@ -474,7 +495,7 @@ const CohortMatrixBody: React.FC<{
                             </button>
                             <Link
                               to={`/account-map?state=${encodeURIComponent(marketStateCode)}`}
-                              className="shrink-0 text-[10.5px] font-medium no-underline hover:underline"
+                              className="shrink-0 text-[11px] font-medium no-underline hover:underline"
                               style={META}
                               title={`Open ${marketStateCode} on Account Map`}
                             >
@@ -490,7 +511,7 @@ const CohortMatrixBody: React.FC<{
                       <span>{r.visits}</span>
                       {r.visits > 0 && r.visits < 3 ? (
                         <span
-                          className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium"
+                          className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
                           style={{
                             background: "var(--spark-warn-soft, rgba(245,158,11,0.12))",
                             color: "var(--spark-warn-ink, var(--spark-text-meta))",
@@ -504,16 +525,57 @@ const CohortMatrixBody: React.FC<{
                     <td className="py-2.5 px-2.5 text-right tab-num" style={META}>
                       {r.uniqueStores}
                     </td>
-                    <td className="py-2.5 px-2.5 text-right tab-num">
-                      {r.consumers.toLocaleString("en-US")}
+                    <td className="py-2.5 px-2.5 text-right tab-num whitespace-nowrap">
+                      <div className="inline-flex flex-col items-end min-w-[64px]">
+                        <span>{r.consumers.toLocaleString("en-US")}</span>
+                        {consumersBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-volume-microbar="consumers"
+                            className="block w-full h-1 rounded-full mt-1 overflow-hidden"
+                            style={{
+                              background: "rgba(var(--spark-ink-rgb), 0.08)",
+                            }}
+                          >
+                            <span
+                              className="block h-full rounded-full"
+                              style={{
+                                width: `${consumersBarPct}%`,
+                                background: "rgba(var(--spark-ink-rgb), 0.34)",
+                              }}
+                            />
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
-                    <td className="py-2.5 px-2.5 text-right tab-num font-semibold">
-                      {r.unitsSold.toLocaleString("en-US")}
+                    <td className="py-2.5 px-2.5 text-right tab-num font-semibold whitespace-nowrap">
+                      <div className="inline-flex flex-col items-end min-w-[64px]">
+                        <span>{r.unitsSold.toLocaleString("en-US")}</span>
+                        {unitsSoldBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-volume-microbar="unitsSold"
+                            className="block w-full h-1 rounded-full mt-1 overflow-hidden"
+                            style={{
+                              background: "rgba(var(--spark-ink-rgb), 0.08)",
+                            }}
+                          >
+                            <span
+                              className="block h-full rounded-full"
+                              style={{
+                                width: `${unitsSoldBarPct}%`,
+                                background: "rgba(var(--spark-ok-rgb), 0.72)",
+                              }}
+                            />
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
                     <td
                       className="py-2.5 px-2.5 text-right tab-num font-semibold"
                       style={{
                         color:
+                          hasConfidentSample &&
                           r.conversionPct != null &&
                           (benchmark?.conversionPct == null ||
                             r.conversionPct >= benchmark.conversionPct)
@@ -532,6 +594,7 @@ const CohortMatrixBody: React.FC<{
                       className="py-2.5 px-2.5 text-right tab-num"
                       style={{
                         color:
+                          hasConfidentSample &&
                           r.osaRatePct != null &&
                           benchmark?.osaRatePct != null &&
                           r.osaRatePct >= benchmark.osaRatePct
@@ -574,6 +637,7 @@ const CohortMatrixBody: React.FC<{
                       className="py-2.5 pl-2.5 text-right tab-num"
                       style={{
                         color:
+                          hasConfidentSample &&
                           r.costPerUnit != null &&
                           benchmark?.costPerUnit != null &&
                           r.costPerUnit <= benchmark.costPerUnit
@@ -675,6 +739,8 @@ const CohortMatrixBody: React.FC<{
   );
 };
 
+type RepeatCurveMetric = "conversionPct" | "avgUnitsSold" | "firstTimePct";
+
 const RepeatVisitBody: React.FC<{
   tenantId: string;
   startDate: string;
@@ -685,6 +751,8 @@ const RepeatVisitBody: React.FC<{
   const showAlert = useAlertStore((s) => s.showAlert);
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const [showAllWinners, setShowAllWinners] = useState(false);
+  const [showAllFatigued, setShowAllFatigued] = useState(false);
+  const [curveMetric, setCurveMetric] = useState<RepeatCurveMetric>("conversionPct");
   const [briefCopied, setBriefCopied] = useState(false);
 
   const data = useLazyLoadQuery<RepeatQueryType>(
@@ -702,6 +770,7 @@ const RepeatVisitBody: React.FC<{
   const ordinals = curve?.byVisitOrdinal ?? [];
   const cadences = curve?.byCadence ?? [];
   const oneVisitWinners = curve?.oneVisitWinners ?? [];
+  const fatiguedStores = curve?.fatiguedStores ?? [];
 
   const handleCopyCadenceBrief = useCallback(async () => {
     if (!curve) return;
@@ -738,23 +807,72 @@ const RepeatVisitBody: React.FC<{
   }
 
   const hasConversion = ordinals.some((b) => b.conversionPct != null);
-  const chartValues = ordinals.map((b) =>
-    hasConversion ? (b.conversionPct ?? 0) : (b.avgUnitsSold ?? 0),
-  );
+  const hasAvgUnits = ordinals.some((b) => b.avgUnitsSold != null);
+  const hasFirstTime = ordinals.some((b) => b.firstTimePct != null);
+
+  const metricOptions: ReadonlyArray<{ key: RepeatCurveMetric; label: string }> = [
+    ...(hasConversion ? [{ key: "conversionPct" as const, label: "Conv %" }] : []),
+    ...(hasAvgUnits ? [{ key: "avgUnitsSold" as const, label: "Avg units" }] : []),
+    ...(hasFirstTime
+      ? [{ key: "firstTimePct" as const, label: "First-Time Shopper %" }]
+      : []),
+  ];
+
+  const activeMetric: RepeatCurveMetric =
+    (curveMetric === "conversionPct" && hasConversion) ||
+    (curveMetric === "avgUnitsSold" && hasAvgUnits) ||
+    (curveMetric === "firstTimePct" && hasFirstTime)
+      ? curveMetric
+      : hasConversion
+        ? "conversionPct"
+        : hasAvgUnits
+          ? "avgUnitsSold"
+          : "firstTimePct";
+
+  const isPercentMetric =
+    activeMetric === "conversionPct" || activeMetric === "firstTimePct";
+  const chartValues = ordinals.map((b) => {
+    if (activeMetric === "firstTimePct") return b.firstTimePct ?? 0;
+    if (activeMetric === "avgUnitsSold") return b.avgUnitsSold ?? 0;
+    return b.conversionPct ?? 0;
+  });
+  const chartTitle =
+    activeMetric === "firstTimePct"
+      ? "First-Time Shopper % by store visit ordinal"
+      : activeMetric === "avgUnitsSold"
+        ? "Avg units sold by store visit ordinal"
+        : "Conversion % by store visit ordinal";
+  const chartValueHeader =
+    activeMetric === "firstTimePct"
+      ? "First-Time Shopper %"
+      : activeMetric === "avgUnitsSold"
+        ? "Avg units"
+        : "Conversion %";
   const chartData = {
     labels: ordinals.map((b) => b.label),
     datasets: [
       barSeries({
-        label: hasConversion ? "Conversion %" : "Avg units / demo",
+        label: chartValueHeader,
         data: chartValues,
         emphasis: peakIndex(chartValues),
       }),
     ],
   };
 
+  const firstTimeOrdinals = ordinals.filter((b) => b.firstTimePct != null);
+  const trialSaturationNote =
+    firstTimeOrdinals.length >= 2
+      ? `First-time shoppers: ${Math.round(firstTimeOrdinals[0].firstTimePct ?? 0)}% (${firstTimeOrdinals[0].label}) → ${Math.round(firstTimeOrdinals[firstTimeOrdinals.length - 1].firstTimePct ?? 0)}% (${firstTimeOrdinals[firstTimeOrdinals.length - 1].label})`
+      : null;
+
   const visibleWinners = showAllWinners
     ? oneVisitWinners
     : oneVisitWinners.slice(0, 6);
+  const visibleFatigued = showAllFatigued
+    ? fatiguedStores
+    : fatiguedStores.slice(0, 6);
+  const showScaleUpPanel = Boolean(curve.sweetSpotCallout || oneVisitWinners.length > 0);
+  const showFatiguedPanel = fatiguedStores.length > 0;
 
   return (
     <div className="space-y-4">
@@ -764,6 +882,9 @@ const RepeatVisitBody: React.FC<{
           demos
           {oneVisitWinners.length > 0
             ? ` · ${oneVisitWinners.length} 1-Visit ${oneVisitWinners.length === 1 ? "Winner" : "Winners"}`
+            : ""}
+          {fatiguedStores.length > 0
+            ? ` · ${fatiguedStores.length} over-rotated ${fatiguedStores.length === 1 ? "door" : "doors"}`
             : ""}
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -797,98 +918,259 @@ const RepeatVisitBody: React.FC<{
         </div>
       </div>
 
-      {(curve.sweetSpotCallout || oneVisitWinners.length > 0) ? (
+      {showScaleUpPanel || showFatiguedPanel ? (
         <div
-          className="rounded-xl p-3.5 space-y-2.5"
-          style={{
-            background: "var(--spark-ok-bg)",
-            border: "1px solid var(--spark-ok-border)",
-          }}
+          className={
+            showScaleUpPanel && showFatiguedPanel
+              ? "grid gap-3 lg:grid-cols-2"
+              : undefined
+          }
         >
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <p
-                className="text-xs font-semibold uppercase tracking-wider m-0"
-                style={{ color: "var(--spark-ok-ink)" }}
-              >
-                Repeat-Demo Cadence Sweet Spot
-              </p>
-              <p
-                className="text-xs sm:text-sm font-medium m-0 leading-snug"
-                style={TEXT}
-              >
-                {curve.sweetSpotCallout ||
-                  curve.recommendedCadence ||
-                  `${oneVisitWinners.length} high-converting 1-visit doors ready for Visit #2.`}
-              </p>
-            </div>
-            {oneVisitWinners.length > 0 ? (
-              <Link
-                to={buildRebookOneVisitWinnersUrl(oneVisitWinners)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold no-underline shrink-0 transition hover:opacity-90"
-                style={{
-                  background: "var(--spark-text)",
-                  color: "var(--spark-surface)",
-                  border: "1px solid var(--spark-text)",
-                }}
-              >
-                <CalendarPlus size={13} />
-                <span>
-                  Rebook {oneVisitWinners.length} 1-Visit{" "}
-                  {oneVisitWinners.length === 1 ? "Winner" : "Winners"}
-                </span>
-              </Link>
-            ) : null}
-          </div>
+          {showScaleUpPanel ? (
+            <div
+              className="rounded-xl p-3.5 space-y-2.5 flex flex-col justify-between"
+              style={{
+                background: "var(--spark-ok-bg)",
+                border: "1px solid var(--spark-ok-border)",
+              }}
+            >
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-2.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p
+                      className="text-xs font-semibold uppercase tracking-wider m-0"
+                      style={{ color: "var(--spark-ok-ink)" }}
+                    >
+                      Scale Up · 1-Visit Winners
+                    </p>
+                    <p
+                      className="text-xs sm:text-sm font-medium m-0 leading-snug"
+                      style={TEXT}
+                    >
+                      {curve.sweetSpotCallout ||
+                        curve.recommendedCadence ||
+                        `${oneVisitWinners.length} high-converting 1-visit doors ready for Visit #2.`}
+                    </p>
+                  </div>
+                  {oneVisitWinners.length > 0 ? (
+                    <Link
+                      to={buildRebookOneVisitWinnersUrl(oneVisitWinners)}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold no-underline shrink-0 transition hover:opacity-90"
+                      style={{
+                        background: "var(--spark-text)",
+                        color: "var(--spark-surface)",
+                        border: "1px solid var(--spark-text)",
+                      }}
+                    >
+                      <CalendarPlus size={13} />
+                      <span>
+                        Rebook {oneVisitWinners.length} 1-Visit{" "}
+                        {oneVisitWinners.length === 1 ? "Winner" : "Winners"}
+                      </span>
+                    </Link>
+                  ) : null}
+                </div>
 
-          {oneVisitWinners.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {visibleWinners.map((w) => (
-                <button
-                  key={w.storeKey}
-                  type="button"
-                  data-winner-pill="true"
-                  onClick={() =>
-                    useStoreSheetStore.getState().openStoreSheet({
-                      storeKey: w.storeKey,
-                      storeName: w.storeName,
-                      address:
-                        [w.address, w.city].filter(Boolean).join(", ") || null,
-                      state: w.state ?? null,
-                      fallbackTitle: w.storeName,
-                    })
-                  }
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium tab-num cursor-pointer transition hover:opacity-85"
-                  style={{
-                    background: "var(--spark-surface)",
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                  }}
-                  title={`Open store profile for ${w.storeName}`}
+                {oneVisitWinners.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {visibleWinners.map((w) => (
+                      <button
+                        key={w.storeKey}
+                        type="button"
+                        data-winner-pill="true"
+                        onClick={() =>
+                          useStoreSheetStore.getState().openStoreSheet({
+                            storeKey: w.storeKey,
+                            storeName: w.storeName,
+                            address:
+                              [w.address, w.city].filter(Boolean).join(", ") || null,
+                            state: w.state ?? null,
+                            fallbackTitle: w.storeName,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium tab-num cursor-pointer transition hover:opacity-85"
+                        style={{
+                          background: "var(--spark-surface)",
+                          border: "1px solid var(--spark-border)",
+                          color: "var(--spark-text)",
+                        }}
+                        title={`Open store profile for ${w.storeName}`}
+                      >
+                        <span className="font-semibold">{w.storeName}</span>
+                        {w.state ? <span style={META}>({w.state})</span> : null}
+                        {w.conversionPct != null ? (
+                          <span style={{ color: "var(--spark-ok-ink)" }}>
+                            · {w.conversionPct}% conv
+                          </span>
+                        ) : (
+                          <span style={{ color: "var(--spark-ok-ink)" }}>
+                            · {w.unitsSold} units
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                    {oneVisitWinners.length > 6 ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllWinners((v) => !v)}
+                        className="inline-flex items-center px-2 py-1 text-[11px] font-medium tab-num cursor-pointer bg-transparent border-0 hover:underline"
+                        style={META}
+                      >
+                        {showAllWinners
+                          ? "Show fewer"
+                          : `+${oneVisitWinners.length - 6} more doors`}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {showFatiguedPanel ? (
+            <div
+              data-testid="repeat-curve-fatigued-stores"
+              className="rounded-xl p-3.5 space-y-2.5"
+              style={{
+                background:
+                  "color-mix(in srgb, var(--spark-orange) 7%, var(--spark-surface))",
+                border:
+                  "1px solid color-mix(in srgb, var(--spark-orange) 28%, var(--spark-border))",
+              }}
+            >
+              <div className="space-y-0.5">
+                <p
+                  className="text-xs font-semibold uppercase tracking-wider m-0 inline-flex items-center gap-1.5"
+                  style={{ color: "var(--spark-orange)" }}
                 >
-                  <span className="font-semibold">{w.storeName}</span>
-                  {w.state ? <span style={META}>({w.state})</span> : null}
-                  {w.conversionPct != null ? (
-                    <span style={{ color: "var(--spark-ok-ink)" }}>
-                      · {w.conversionPct}% conv
-                    </span>
-                  ) : (
-                    <span style={{ color: "var(--spark-ok-ink)" }}>
-                      · {w.unitsSold} units
-                    </span>
-                  )}
-                </button>
-              ))}
-              {oneVisitWinners.length > 6 ? (
+                  <TrendingDown size={13} strokeWidth={2} aria-hidden="true" />
+                  <span>Rest / Rotate · Over-Rotated Door Fatigue</span>
+                </p>
+                <p
+                  className="text-xs sm:text-sm font-medium m-0 leading-snug"
+                  style={TEXT}
+                >
+                  {fatiguedStores.length}{" "}
+                  {fatiguedStores.length === 1 ? "repeat door" : "repeat doors"} cooling
+                  off — pause demos here and rotate budget to fresh doors.
+                </p>
+              </div>
+
+              <ul className="m-0 p-0 list-none space-y-1.5">
+                {visibleFatigued.map((s) => {
+                  const hasConvDrop =
+                    s.earlyConversionPct != null && s.recentConversionPct != null;
+                  const hasUnitDrop =
+                    s.earlyAvgUnits != null && s.recentAvgUnits != null;
+                  const dropPp =
+                    s.conversionDropPp != null && Number.isFinite(s.conversionDropPp)
+                      ? Math.round(Math.abs(s.conversionDropPp))
+                      : hasConvDrop
+                        ? Math.round(
+                            Math.max(
+                              0,
+                              (s.earlyConversionPct ?? 0) -
+                                (s.recentConversionPct ?? 0),
+                            ),
+                          )
+                        : null;
+                  return (
+                    <li
+                      key={s.storeKey}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs tab-num"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              useStoreSheetStore.getState().openStoreSheet({
+                                storeKey: s.storeKey,
+                                storeName: s.storeName,
+                                address:
+                                  [s.address, s.city].filter(Boolean).join(", ") ||
+                                  null,
+                                state: s.state ?? null,
+                                fallbackTitle: s.storeName,
+                              })
+                            }
+                            className="font-semibold text-left truncate hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                            style={TEXT}
+                            title={`Inspect ${s.storeName}`}
+                          >
+                            {s.storeName}
+                          </button>
+                          {s.state ? (
+                            <span className="text-[11px]" style={META}>
+                              ({s.state})
+                            </span>
+                          ) : null}
+                          <span
+                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              color: "var(--spark-text-secondary)",
+                            }}
+                          >
+                            {s.visits} visits
+                          </span>
+                        </div>
+                        <div
+                          className="text-[11px] mt-0.5 flex items-center gap-1.5 flex-wrap"
+                          style={META}
+                        >
+                          {hasConvDrop ? (
+                            <>
+                              <span>
+                                {Math.round(s.earlyConversionPct ?? 0)}% →{" "}
+                                {Math.round(s.recentConversionPct ?? 0)}% conv
+                              </span>
+                              {dropPp != null && dropPp > 0 ? (
+                                <span
+                                  className="font-semibold"
+                                  style={{ color: "var(--spark-orange)" }}
+                                >
+                                  -{dropPp}pp
+                                </span>
+                              ) : null}
+                            </>
+                          ) : hasUnitDrop ? (
+                            <span>
+                              {(s.earlyAvgUnits ?? 0).toFixed(1)} →{" "}
+                              {(s.recentAvgUnits ?? 0).toFixed(1)} units/demo
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                      {s.storeKey ? (
+                        <Link
+                          to={`/store/${encodeURIComponent(s.storeKey)}`}
+                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold no-underline hover:underline shrink-0"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                          title={`Open Store Profile for ${s.storeName}`}
+                        >
+                          <span>Store profile</span>
+                          <ArrowUpRight size={11.5} aria-hidden="true" />
+                        </Link>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+              {fatiguedStores.length > 6 ? (
                 <button
                   type="button"
-                  onClick={() => setShowAllWinners((v) => !v)}
-                  className="inline-flex items-center px-2 py-1 text-[11px] font-medium tab-num cursor-pointer bg-transparent border-0 hover:underline"
+                  onClick={() => setShowAllFatigued((v) => !v)}
+                  className="inline-flex items-center px-1 py-0.5 text-[11px] font-medium tab-num cursor-pointer bg-transparent border-0 hover:underline"
                   style={META}
                 >
-                  {showAllWinners
+                  {showAllFatigued
                     ? "Show fewer"
-                    : `+${oneVisitWinners.length - 6} more doors`}
+                    : `+${fatiguedStores.length - 6} more fatigued doors`}
                 </button>
               ) : null}
             </div>
@@ -927,17 +1209,56 @@ const RepeatVisitBody: React.FC<{
 
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartBlock
-          title={hasConversion ? "Conversion % by store visit ordinal" : "Avg units sold by store visit ordinal"}
+          title={chartTitle}
           headline={
             <p className="text-xs m-0 tab-num" style={META}>
               {curve.repeatStoreCount} repeat stores across {curve.totalVisits} demos
+              {trialSaturationNote ? ` · ${trialSaturationNote}` : ""}
             </p>
           }
+          headerAction={
+            metricOptions.length > 1 ? (
+              <div
+                data-testid="repeat-curve-metric-toggle"
+                className="inline-flex rounded-lg p-0.5"
+                style={{ background: "var(--spark-surface-2)", ...BORDER }}
+              >
+                {metricOptions.map((opt) => {
+                  const isActive = activeMetric === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      data-testid={`repeat-curve-metric-${opt.key}`}
+                      aria-pressed={isActive}
+                      onClick={() => setCurveMetric(opt.key)}
+                      className="px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                      style={
+                        isActive
+                          ? {
+                              background: "var(--spark-lime)",
+                              color: "var(--spark-on-accent)",
+                            }
+                          : { color: "var(--spark-text-secondary)" }
+                      }
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null
+          }
           categoryHeader="Visit"
-          valueHeader={hasConversion ? "Conversion %" : "Avg units"}
+          valueHeader={chartValueHeader}
           tableRows={ordinals.map((b) => ({
             label: b.label,
-            value: hasConversion ? (b.conversionPct ?? 0) : (b.avgUnitsSold ?? 0),
+            value:
+              activeMetric === "firstTimePct"
+                ? (b.firstTimePct ?? 0)
+                : activeMetric === "avgUnitsSold"
+                  ? (b.avgUnitsSold ?? 0)
+                  : (b.conversionPct ?? 0),
             secondary: `${b.visits} demos`,
           }))}
           secondaryHeader="Demos"
@@ -947,7 +1268,7 @@ const RepeatVisitBody: React.FC<{
             <LazyBarCanvas
               data={chartData}
               options={chartOptions<"bar">({
-                format: hasConversion ? percentLabel : undefined,
+                format: isPercentMetric ? percentLabel : undefined,
               })}
               plugins={[allLabels]}
             />

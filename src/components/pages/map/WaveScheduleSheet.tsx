@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Check, Copy, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, Check, Copy, SlidersHorizontal } from "lucide-react";
 import SparkSheet from "@/shared/SparkSheet";
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { RequestTypesQuery } from "@/api/queries/RequestTypesQuery";
@@ -76,6 +76,27 @@ const WAVE_SHEET_PLANS_QUERY = `
   }
 `;
 
+interface WaveInventoryStockItem {
+  productName?: string | null;
+  skuLabel: string;
+  quantityOnHand: number;
+  unitsPerCase: number;
+  unitType: string;
+  estimatedWeeksOfSupply?: number | null;
+  isLowStock: boolean;
+  market: string;
+  storageAddress: string;
+}
+
+interface WaveBudgetPacing {
+  targetAmount?: string | null;
+  spentAmount: string;
+  committedAmount: string;
+  projectedAmount: string;
+  paceStatus: string;
+  paceNote: string;
+}
+
 const WAVE_SMART_SIGNALS_QUERY = `
   query WaveSheetSmartSignals($tenantId: ID!) {
     tenantFieldEfficiency(tenantId: $tenantId) {
@@ -119,6 +140,29 @@ const WAVE_SMART_SIGNALS_QUERY = `
       eventDate
       stockoutRisk
       distributorName
+    }
+    inventoryWorkspace(tenantId: $tenantId) {
+      lowStockCount
+      totalCasesOnHand
+      stockItems {
+        productName
+        skuLabel
+        quantityOnHand
+        unitsPerCase
+        unitType
+        estimatedWeeksOfSupply
+        isLowStock
+        market
+        storageAddress
+      }
+    }
+    demoBudgetPacingAndLeaderboard(tenantId: $tenantId) {
+      targetAmount
+      spentAmount
+      committedAmount
+      projectedAmount
+      paceStatus
+      paceNote
     }
   }
 `;
@@ -211,6 +255,12 @@ const WaveScheduleSheetBody: React.FC<{
   const [quadrantSkus, setQuadrantSkus] = useState<QuadrantSkuInput[]>([]);
   const [matrixRows, setMatrixRows] = useState<MatrixStoreInput[]>([]);
   const [signalRows, setSignalRows] = useState<SignalStoreInput[]>([]);
+  const [inventoryStockItems, setInventoryStockItems] = useState<
+    WaveInventoryStockItem[]
+  >([]);
+  const [budgetPacing, setBudgetPacing] = useState<WaveBudgetPacing | null>(
+    null,
+  );
   const [presetApplied, setPresetApplied] = useState(false);
   const [restockConfirmed, setRestockConfirmed] = useState(false);
   const [copiedRestockNote, setCopiedRestockNote] = useState(false);
@@ -246,6 +296,12 @@ const WaveScheduleSheetBody: React.FC<{
         storeActionMatrix?: { rows?: MatrixStoreInput[] | null } | null;
       } | null;
       accountMapStoreSignals?: SignalStoreInput[] | null;
+      inventoryWorkspace?: {
+        lowStockCount?: number;
+        totalCasesOnHand?: number;
+        stockItems?: WaveInventoryStockItem[] | null;
+      } | null;
+      demoBudgetPacingAndLeaderboard?: WaveBudgetPacing | null;
     }>(WAVE_SMART_SIGNALS_QUERY, { tenantId }, { operationKind: "query" })
       .then((res) => {
         if (!active) return;
@@ -257,6 +313,10 @@ const WaveScheduleSheetBody: React.FC<{
           res.data?.tenantProgramDashboardInsights?.storeActionMatrix?.rows ?? [],
         );
         setSignalRows(res.data?.accountMapStoreSignals ?? []);
+        setInventoryStockItems(
+          res.data?.inventoryWorkspace?.stockItems ?? [],
+        );
+        setBudgetPacing(res.data?.demoBudgetPacingAndLeaderboard ?? null);
       })
       .catch(() => {
         if (!active) return;
@@ -264,6 +324,8 @@ const WaveScheduleSheetBody: React.FC<{
         setQuadrantSkus([]);
         setMatrixRows([]);
         setSignalRows([]);
+        setInventoryStockItems([]);
+        setBudgetPacing(null);
       });
     return () => {
       active = false;
@@ -438,6 +500,80 @@ const WaveScheduleSheetBody: React.FC<{
     const includedStoreKeys = new Set(activeRows.map((r) => r.storeKey));
     return lowStockWarnings.filter((w) => includedStoreKeys.has(w.storeKey));
   }, [lowStockWarnings, activeRows]);
+
+  const stockAndBudgetGuardrail = useMemo(() => {
+    const lowRunwayItems = inventoryStockItems
+      .filter(
+        (item) =>
+          item.isLowStock ||
+          (item.estimatedWeeksOfSupply != null &&
+            item.estimatedWeeksOfSupply < 3),
+      )
+      .map((item) => {
+        const unitsOnHand =
+          item.unitType === "cases"
+            ? item.quantityOnHand * Math.max(1, item.unitsPerCase || 12)
+            : item.quantityOnHand;
+        return {
+          ...item,
+          displayName: (item.productName || item.skuLabel || "SKU").trim(),
+          locationLabel: item.market || item.storageAddress || "Warehouse",
+          unitsOnHand,
+        };
+      })
+      .sort(
+        (a, b) =>
+          (a.estimatedWeeksOfSupply ?? Number.POSITIVE_INFINITY) -
+            (b.estimatedWeeksOfSupply ?? Number.POSITIVE_INFINITY) ||
+          a.unitsOnHand - b.unitsOnHand,
+      );
+
+    // Baseline estimate: ~24 sample units (~2 cases) per scheduled wave demo visit
+    const estimatedWaveUnitsNeeded = Math.max(0, activeRows.length) * 24;
+
+    let budgetAlert: {
+      target: number;
+      allocated: number;
+      remaining: number;
+      pctUsed: number;
+      overBooked: boolean;
+      paceNote: string;
+    } | null = null;
+
+    if (budgetPacing) {
+      const target = Number(budgetPacing.targetAmount ?? "");
+      const spent = Number(budgetPacing.spentAmount ?? 0) || 0;
+      const committed = Number(budgetPacing.committedAmount ?? 0) || 0;
+      const projected = Number(budgetPacing.projectedAmount ?? 0) || 0;
+      const allocated = spent + committed;
+      if (Number.isFinite(target) && target > 0) {
+        const pctUsed = Math.round((allocated / target) * 100);
+        const overBooked =
+          budgetPacing.paceStatus === "over_booked" ||
+          allocated > target ||
+          projected > target;
+        const tight =
+          overBooked || pctUsed >= 85 || projected / target >= 0.95;
+        if (tight) {
+          budgetAlert = {
+            target,
+            allocated,
+            remaining: target - allocated,
+            pctUsed,
+            overBooked,
+            paceNote: budgetPacing.paceNote || "",
+          };
+        }
+      }
+    }
+
+    return {
+      lowRunwayItems,
+      estimatedWaveUnitsNeeded,
+      budgetAlert,
+      show: lowRunwayItems.length > 0 || budgetAlert !== null,
+    };
+  }, [inventoryStockItems, budgetPacing, activeRows.length]);
 
   const applySmartPreset = () => {
     if (!smartPreset) return;
@@ -788,6 +924,110 @@ const WaveScheduleSheetBody: React.FC<{
               </li>
             ))}
           </ul>
+        </div>
+      ) : null}
+
+      {/* 0c. Sample Stock & Budget Pacing Guardrail */}
+      {stockAndBudgetGuardrail.show ? (
+        <div
+          data-testid="wave-stock-pacing-guardrail"
+          role="status"
+          className="rounded-xl p-3.5 space-y-2"
+          style={{
+            background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.02))",
+            border: "1px solid rgba(217, 119, 6, 0.34)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle
+                size={13.5}
+                style={{ color: "#d97706" }}
+                aria-hidden="true"
+              />
+              <span
+                className="text-xs font-semibold"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Sample Stock &amp; Budget Pacing Guardrail
+              </span>
+            </div>
+            {stockAndBudgetGuardrail.estimatedWaveUnitsNeeded > 0 ? (
+              <span
+                className="text-[11px] font-medium tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Wave est. ~
+                {stockAndBudgetGuardrail.estimatedWaveUnitsNeeded.toLocaleString(
+                  "en-US",
+                )}{" "}
+                sample units ({activeRows.length}{" "}
+                {activeRows.length === 1 ? "visit" : "visits"})
+              </span>
+            ) : null}
+          </div>
+
+          {stockAndBudgetGuardrail.lowRunwayItems.length > 0 ? (
+            <ul
+              className="m-0 pl-4 space-y-1 text-xs tab-num"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              {stockAndBudgetGuardrail.lowRunwayItems.slice(0, 4).map((item, idx) => (
+                <li key={`${item.skuLabel}-${item.locationLabel}-${idx}`}>
+                  <span
+                    className="font-semibold"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {item.displayName}
+                  </span>{" "}
+                  ({item.locationLabel}):{" "}
+                  <span className="font-semibold" style={{ color: "#d97706" }}>
+                    {item.unitsOnHand.toLocaleString("en-US")} units on hand
+                  </span>
+                  {stockAndBudgetGuardrail.estimatedWaveUnitsNeeded > 0
+                    ? ` vs ~${stockAndBudgetGuardrail.estimatedWaveUnitsNeeded.toLocaleString("en-US")} needed for wave`
+                    : ""}
+                  {item.estimatedWeeksOfSupply != null
+                    ? ` · ${item.estimatedWeeksOfSupply.toFixed(1)} wks runway`
+                    : " · Low stock"}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {stockAndBudgetGuardrail.budgetAlert ? (
+            <p
+              className="text-xs m-0 tab-num"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <span
+                className="font-semibold"
+                style={{
+                  color: stockAndBudgetGuardrail.budgetAlert.overBooked
+                    ? "#ef5a2a"
+                    : "#d97706",
+                }}
+              >
+                {stockAndBudgetGuardrail.budgetAlert.overBooked
+                  ? "Budget over-booked"
+                  : `Budget pacing tight (${stockAndBudgetGuardrail.budgetAlert.pctUsed}% allocated)`}
+                :
+              </span>{" "}
+              $
+              {Math.round(
+                stockAndBudgetGuardrail.budgetAlert.allocated,
+              ).toLocaleString("en-US")}{" "}
+              spent/committed vs $
+              {Math.round(
+                stockAndBudgetGuardrail.budgetAlert.target,
+              ).toLocaleString("en-US")}{" "}
+              monthly target (
+              {stockAndBudgetGuardrail.budgetAlert.remaining >= 0
+                ? `$${Math.round(stockAndBudgetGuardrail.budgetAlert.remaining).toLocaleString("en-US")} remaining`
+                : `$${Math.round(Math.abs(stockAndBudgetGuardrail.budgetAlert.remaining)).toLocaleString("en-US")} over target`}
+              ).
+            </p>
+          ) : null}
         </div>
       ) : null}
 

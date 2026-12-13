@@ -66,12 +66,14 @@ import {
   buildStoreScheduleHref,
   count,
   dayLabel,
+  findBestStoreVisit,
   isStoreKey,
   percent,
   recapHref,
   visitSeries,
   visitStatusLabel,
 } from "@/lib/storeProfile";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 
 const META: CSSProperties = { color: "var(--spark-text-meta)" };
 const SECONDARY: CSSProperties = { color: "var(--spark-text-secondary)" };
@@ -281,13 +283,123 @@ export const StoreProfileContent: React.FC<{
     setVisitFilter("all");
   }, [storeKey]);
 
+  const rankedProducts = useMemo(() => {
+    return [...(store?.products ?? [])].sort(
+      (a, b) =>
+        (b.sold ?? 0) - (a.sold ?? 0) ||
+        b.samples - a.samples ||
+        a.label.localeCompare(b.label),
+    );
+  }, [store?.products]);
+
   const topSkus = useMemo(() => {
-    return [...(store?.products ?? [])]
-      .sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0))
+    return rankedProducts
       .map((p) => p.label.trim())
       .filter(Boolean)
       .slice(0, 5);
-  }, [store?.products]);
+  }, [rankedProducts]);
+
+  const bestVisit = useMemo(
+    () => findBestStoreVisit(store?.visits ?? []),
+    [store?.visits],
+  );
+
+  const timelineJoin = useMemo(() => {
+    const visits = store?.visits ?? [];
+    const checks = store?.shelfAudit?.recentChecks ?? [];
+    const photos = store?.photos ?? [];
+    const comments = store?.comments ?? [];
+
+    const isoDay = (raw: string | null | undefined) =>
+      raw ? String(raw).slice(0, 10) : "";
+
+    type ShelfCheckRow = (typeof checks)[number];
+    type PhotoIndexed = { photo: (typeof photos)[number]; index: number };
+    type CommentRow = (typeof comments)[number];
+
+    const checkByRecap = new Map<string, ShelfCheckRow>();
+    const checkByDay = new Map<string, ShelfCheckRow>();
+    for (const chk of checks) {
+      const r = chk.recapUuid?.trim();
+      if (r && !checkByRecap.has(r)) checkByRecap.set(r, chk);
+      const d = isoDay(chk.eventDate);
+      if (d && !checkByDay.has(d)) checkByDay.set(d, chk);
+    }
+
+    const photosByRecap = new Map<string, PhotoIndexed[]>();
+    const photosByDay = new Map<string, PhotoIndexed[]>();
+    photos.forEach((photo, index) => {
+      const r = photo.recapUuid?.trim();
+      if (r) {
+        const list = photosByRecap.get(r) ?? [];
+        list.push({ photo, index });
+        photosByRecap.set(r, list);
+      }
+      const d = isoDay(photo.eventDate);
+      if (d) {
+        const list = photosByDay.get(d) ?? [];
+        list.push({ photo, index });
+        photosByDay.set(d, list);
+      }
+    });
+
+    const commentsByRecap = new Map<string, CommentRow[]>();
+    for (const c of comments) {
+      const r = c.recapUuid?.trim();
+      if (!r) continue;
+      const list = commentsByRecap.get(r) ?? [];
+      list.push(c);
+      commentsByRecap.set(r, list);
+    }
+
+    const checkByVisit = new Map<string, ShelfCheckRow>();
+    const photosByVisit = new Map<string, PhotoIndexed[]>();
+    const commentsByVisit = new Map<string, CommentRow[]>();
+    const matchedCommentRefs = new Set<CommentRow>();
+
+    for (const v of visits) {
+      const r = v.recapUuid?.trim() ?? "";
+      const d = isoDay(v.date);
+
+      const matchedCheck =
+        (r ? checkByRecap.get(r) : undefined) ??
+        (d ? checkByDay.get(d) : undefined);
+      if (matchedCheck) {
+        checkByVisit.set(v.eventUuid, matchedCheck);
+      }
+
+      const matchedPhotos =
+        (r ? photosByRecap.get(r) : undefined) ??
+        (d ? photosByDay.get(d) : undefined);
+      if (matchedPhotos && matchedPhotos.length > 0) {
+        photosByVisit.set(v.eventUuid, matchedPhotos);
+      }
+
+      const matchedComments = r ? commentsByRecap.get(r) : undefined;
+      if (matchedComments && matchedComments.length > 0) {
+        commentsByVisit.set(v.eventUuid, matchedComments);
+        for (const c of matchedComments) matchedCommentRefs.add(c);
+      }
+    }
+
+    const unmatchedComments = comments.filter((c) => !matchedCommentRefs.has(c));
+
+    return {
+      checkByVisit,
+      photosByVisit,
+      commentsByVisit,
+      unmatchedComments,
+    };
+  }, [store?.visits, store?.shelfAudit?.recentChecks, store?.photos, store?.comments]);
+
+  const latestShelfPhotoUrl = useMemo(
+    () =>
+      store?.shelfAudit?.recentChecks?.find((c) => Boolean(c.photoUrl?.trim()))
+        ?.photoUrl ||
+      store?.photos?.[0]?.url ||
+      null,
+    [store?.shelfAudit?.recentChecks, store?.photos],
+  );
 
   const visitClassification = useMemo(
     () =>
@@ -350,7 +462,15 @@ export const StoreProfileContent: React.FC<{
   const canEditLogistics = isAdmin && canToggleRole && !isClient;
   const market = [store.city, store.state].filter(Boolean).join(", ");
   const where = store.address || market;
-  const scheduleHref = buildStoreScheduleHref(store);
+  const scheduleHref = buildStoreScheduleHref({
+    name: store.name,
+    address: store.address,
+    city: store.city,
+    state: store.state,
+    topSkus,
+    bestVisitSummary: bestVisit?.summary ?? null,
+    logisticsNotes: savedNotes.trim() || null,
+  });
   const mapHref = `/account-map?q=${encodeURIComponent(store.name || store.address || "")}`;
   const notesDirty = notesDraft.trim() !== savedNotes.trim();
   const hasPastVisits = totals.visits > 0;
@@ -445,7 +565,13 @@ export const StoreProfileContent: React.FC<{
     <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
+        data-testid="store-repeat-best-visit-btn"
         onClick={handleScheduleVisit}
+        title={
+          bestVisit
+            ? `Pre-fill a repeat demo with ${bestVisit.summary}${topSkus.length > 0 ? ` · Top SKUs: ${topSkus.slice(0, 3).join(", ")}` : ""}`
+            : "Schedule a demo visit at this store"
+        }
         className="px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
         style={{
           background: "var(--spark-lime)",
@@ -453,7 +579,7 @@ export const StoreProfileContent: React.FC<{
           border: "none",
         }}
       >
-        Schedule visit
+        {bestVisit ? "Repeat best visit" : "Schedule visit"}
       </button>
 
       <button
@@ -706,56 +832,78 @@ export const StoreProfileContent: React.FC<{
         </div>
         {store.benchmark &&
         (store.benchmark.brandAvgConversion != null || store.benchmark.chainAvgConversion != null) ? (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs tab-num">
-            {store.benchmark.chainName && store.benchmark.chainAvgConversion != null ? (
-              <span
-                className="px-2.5 py-0.5 rounded-lg font-medium"
-                style={{
-                  background:
-                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
-                      ? "var(--spark-ok-bg)"
-                      : "var(--spark-surface-2)",
-                  color:
-                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
-                      ? "var(--spark-ok-ink)"
-                      : "var(--spark-text-secondary)",
-                  border:
-                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
-                      ? "1px solid var(--spark-ok-border)"
-                      : RULE,
-                }}
-              >
-                vs {store.benchmark.chainName} avg ({store.benchmark.chainAvgConversion}%):{" "}
-                {store.benchmark.conversionVsChainPp != null
-                  ? `${store.benchmark.conversionVsChainPp > 0 ? "+" : ""}${store.benchmark.conversionVsChainPp}pp`
-                  : "—"}
-              </span>
-            ) : null}
-            {store.benchmark.brandAvgConversion != null ? (
-              <span
-                className="px-2.5 py-0.5 rounded-lg font-medium"
-                style={{
-                  background:
-                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
-                      ? "var(--spark-ok-bg)"
-                      : "var(--spark-surface-2)",
-                  color:
-                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
-                      ? "var(--spark-ok-ink)"
-                      : "var(--spark-text-secondary)",
-                  border:
-                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
-                      ? "1px solid var(--spark-ok-border)"
-                      : RULE,
-                }}
-              >
-                vs Brand avg ({store.benchmark.brandAvgConversion}%):{" "}
-                {store.benchmark.conversionVsBrandPp != null
-                  ? `${store.benchmark.conversionVsBrandPp > 0 ? "+" : ""}${store.benchmark.conversionVsBrandPp}pp`
-                  : "—"}
-              </span>
-            ) : null}
-          </div>
+          (() => {
+            const lowSampleBenchmarks = totals.approvedRecaps < 3;
+            const mutedStyle: CSSProperties = {
+              background: "var(--spark-surface-2)",
+              color: "var(--spark-text-meta)",
+              border: RULE,
+            };
+            const okStyle: CSSProperties = {
+              background: "var(--spark-ok-bg)",
+              color: "var(--spark-ok-ink)",
+              border: "1px solid var(--spark-ok-border)",
+            };
+            const neutralStyle: CSSProperties = {
+              background: "var(--spark-surface-2)",
+              color: "var(--spark-text-secondary)",
+              border: RULE,
+            };
+            const chainPositive = (store.benchmark.conversionVsChainPp ?? 0) >= 0;
+            const brandPositive = (store.benchmark.conversionVsBrandPp ?? 0) >= 0;
+            return (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs tab-num">
+                {store.benchmark.chainName && store.benchmark.chainAvgConversion != null ? (
+                  <span
+                    className="px-2.5 py-0.5 rounded-lg font-medium"
+                    style={
+                      lowSampleBenchmarks
+                        ? mutedStyle
+                        : chainPositive
+                          ? okStyle
+                          : neutralStyle
+                    }
+                  >
+                    vs {store.benchmark.chainName} avg ({store.benchmark.chainAvgConversion}%):{" "}
+                    {store.benchmark.conversionVsChainPp != null
+                      ? `${store.benchmark.conversionVsChainPp > 0 ? "+" : ""}${store.benchmark.conversionVsChainPp}pp`
+                      : "—"}
+                  </span>
+                ) : null}
+                {store.benchmark.brandAvgConversion != null ? (
+                  <span
+                    className="px-2.5 py-0.5 rounded-lg font-medium"
+                    style={
+                      lowSampleBenchmarks
+                        ? mutedStyle
+                        : brandPositive
+                          ? okStyle
+                          : neutralStyle
+                    }
+                  >
+                    vs Brand avg ({store.benchmark.brandAvgConversion}%):{" "}
+                    {store.benchmark.conversionVsBrandPp != null
+                      ? `${store.benchmark.conversionVsBrandPp > 0 ? "+" : ""}${store.benchmark.conversionVsBrandPp}pp`
+                      : "—"}
+                  </span>
+                ) : null}
+                {lowSampleBenchmarks ? (
+                  <span
+                    data-testid="store-benchmark-low-sample"
+                    className="text-[11px] px-2 py-0.5 rounded-md"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text-meta)",
+                      border: RULE,
+                    }}
+                    title="Benchmarks are muted until at least 3 approved recaps exist at this door"
+                  >
+                    n={totals.approvedRecaps}
+                  </span>
+                ) : null}
+              </div>
+            );
+          })()
         ) : null}
       </div>
       <dl className="m-0 grid gap-x-6 gap-y-3 grid-cols-2 sm:grid-cols-4">
@@ -893,7 +1041,14 @@ export const StoreProfileContent: React.FC<{
 
   const fieldSignalsSection = store.fieldSignals?.hasSignals ? (
     <div className="spark-card p-4">
-      <StoreFieldSignalsStrip signals={store.fieldSignals} />
+      <StoreFieldSignalsStrip
+        signals={store.fieldSignals}
+        tenantId={tenantId}
+        storeKey={store.storeKey}
+        storeName={store.name}
+        storeAddress={where || market}
+        latestShelfPhotoUrl={latestShelfPhotoUrl}
+      />
     </div>
   ) : null;
 
@@ -1137,24 +1292,32 @@ export const StoreProfileContent: React.FC<{
           />
         </dl>
         {store.shelfAudit.recentChecks.length > 0 ? (
-          <ul className="m-0 mt-4 p-0 list-none text-xs">
-            {store.shelfAudit.recentChecks.slice(0, 6).map((chk, idx) => (
-              <li
-                key={`${chk.recapUuid || chk.eventDate}-${idx}`}
-                className="py-2 flex flex-wrap items-center justify-between gap-2 tab-num"
-                style={idx > 0 ? { borderTop: RULE } : undefined}
-              >
-                <span className="font-medium" style={INK}>{dayLabel(chk.eventDate) || chk.eventDate}</span>
-                <span style={SECONDARY}>
-                  {chk.productOnShelf === "yes" ? "On shelf" : chk.productOnShelf === "no" ? "Not found" : chk.productOnShelf}
-                  {chk.facings != null ? ` · ${chk.facings} facings` : ""}
-                  {chk.price ? ` · $${chk.price}` : ""}
-                  {chk.priceTagVisible === "no" ? " · Missing price tag" : ""}
-                  {chk.outOfStockGap === "yes" ? " · OOS gap" : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <details className="mt-3">
+            <summary
+              className="text-xs font-medium cursor-pointer select-none"
+              style={SECONDARY}
+            >
+              Show raw shelf audit log ({store.shelfAudit.recentChecks.length}) — inline checks appear on each visit below
+            </summary>
+            <ul className="m-0 mt-2 p-0 list-none text-xs">
+              {store.shelfAudit.recentChecks.slice(0, 6).map((chk, idx) => (
+                <li
+                  key={`${chk.recapUuid || chk.eventDate}-${idx}`}
+                  className="py-2 flex flex-wrap items-center justify-between gap-2 tab-num"
+                  style={idx > 0 ? { borderTop: RULE } : undefined}
+                >
+                  <span className="font-medium" style={INK}>{dayLabel(chk.eventDate) || chk.eventDate}</span>
+                  <span style={SECONDARY}>
+                    {chk.productOnShelf === "yes" ? "On shelf" : chk.productOnShelf === "no" ? "Not found" : chk.productOnShelf}
+                    {chk.facings != null ? ` · ${chk.facings} facings` : ""}
+                    {chk.price ? ` · $${chk.price}` : ""}
+                    {chk.priceTagVisible === "no" ? " · Missing price tag" : ""}
+                    {chk.outOfStockGap === "yes" ? " · OOS gap" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
         ) : null}
       </Section>
     ) : null;
@@ -1336,82 +1499,230 @@ export const StoreProfileContent: React.FC<{
               </button>
             </div>
           ) : (
-            <ul className="m-0 p-0 list-none">
+            <ul
+              data-testid="store-unified-timeline"
+              className="m-0 p-0 list-none space-y-0"
+            >
               {visitClassification.filtered.map((v, i) => {
                 const figures = [
                   v.consumers != null ? `${count(v.consumers)} sampled` : "",
                   v.unitsSold != null ? `${count(v.unitsSold)} sold` : "",
-                  v.conversion != null ? `${v.conversion}% conversion` : "",
+                  v.conversion != null ? `${v.conversion}% conv` : "",
                 ].filter(Boolean);
+                const shelfCheck = timelineJoin.checkByVisit.get(v.eventUuid);
+                const visitPhotos = timelineJoin.photosByVisit.get(v.eventUuid) ?? [];
+                const visitComments = timelineJoin.commentsByVisit.get(v.eventUuid) ?? [];
                 const photoInfo = visitClassification.photoInfoByVisitUuid.get(
                   v.eventUuid,
                 );
                 const hasShelfSignal =
                   visitClassification.shelfSignalVisitUuids.has(v.eventUuid);
+
+                const isOosOrMissing =
+                  shelfCheck?.outOfStockGap === "yes" ||
+                  shelfCheck?.productOnShelf === "no";
+                const shelfPillText = shelfCheck
+                  ? [
+                      shelfCheck.outOfStockGap === "yes"
+                        ? "OOS gap"
+                        : shelfCheck.productOnShelf === "no"
+                          ? "Not found on shelf"
+                          : shelfCheck.productOnShelf === "yes"
+                            ? "On shelf"
+                            : shelfCheck.productOnShelf || "Shelf checked",
+                      shelfCheck.facings != null
+                        ? `${shelfCheck.facings} ${shelfCheck.facings === 1 ? "facing" : "facings"}`
+                        : "",
+                      shelfCheck.price ? `$${shelfCheck.price}` : "",
+                      shelfCheck.priceTagVisible === "no" ? "Missing price tag" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : null;
+
+                const dotColor = isOosOrMissing
+                  ? "#d97706"
+                  : v.status === "recap_approved"
+                    ? "var(--spark-ok-ink)"
+                    : "var(--spark-text-meta)";
+                const isLast = i === visitClassification.filtered.length - 1;
+                const firstQuote = visitComments[0] ?? null;
+
                 return (
                   <li
                     key={v.eventUuid}
-                    className="py-3 flex flex-wrap gap-x-4 gap-y-1 items-baseline justify-between"
-                    style={i > 0 ? { borderTop: RULE } : undefined}
+                    className="relative pl-5 pb-4 last:pb-0"
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold" style={INK}>
-                        {dayLabel(v.date) || "No date"}
-                        <span className="font-normal" style={SECONDARY}>
-                          {activationLabel(v.activationType)
-                            ? ` · ${activationLabel(v.activationType)}`
-                            : ""}
-                        </span>
-                      </p>
-                      {figures.length > 0 ? (
-                        <p className="text-[13px] tab-num" style={SECONDARY}>
-                          {figures.join(" · ")}
-                        </p>
+                    {!isLast ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-[5px] top-3 bottom-0 w-px"
+                        style={{ background: "var(--spark-border)" }}
+                      />
+                    ) : null}
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-1.5 w-[11px] h-[11px] rounded-full"
+                      style={{
+                        background: dotColor,
+                        boxShadow: "0 0 0 3px var(--spark-surface)",
+                      }}
+                    />
+
+                    <div
+                      className="space-y-2 pb-3"
+                      style={!isLast ? { borderBottom: RULE } : undefined}
+                    >
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 items-baseline justify-between">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold m-0" style={INK}>
+                            {dayLabel(v.date) || "No date"}
+                            <span className="font-normal" style={SECONDARY}>
+                              {activationLabel(v.activationType)
+                                ? ` · ${activationLabel(v.activationType)}`
+                                : ""}
+                            </span>
+                          </p>
+                          {figures.length > 0 ? (
+                            <p className="text-[13px] tab-num m-0 mt-0.5" style={SECONDARY}>
+                              {figures.join(" · ")}
+                            </p>
+                          ) : null}
+                        </div>
+                        <div className="text-[12.5px] flex flex-wrap items-center gap-2 shrink-0" style={META}>
+                          {shelfPillText ? (
+                            <span
+                              className="text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                              style={
+                                isOosOrMissing
+                                  ? {
+                                      background: "rgba(217, 119, 6, 0.12)",
+                                      color: "#d97706",
+                                      border: "1px solid rgba(217, 119, 6, 0.28)",
+                                    }
+                                  : {
+                                      background: "var(--spark-ok-bg)",
+                                      color: "var(--spark-ok-ink)",
+                                      border: "1px solid var(--spark-ok-border)",
+                                    }
+                              }
+                            >
+                              {shelfPillText}
+                            </span>
+                          ) : hasShelfSignal ? (
+                            <span
+                              className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                              style={{
+                                border: RULE,
+                                color: "var(--spark-text-secondary)",
+                                background: "var(--spark-surface-2)",
+                              }}
+                            >
+                              Shelf signal
+                            </span>
+                          ) : null}
+                          {photoInfo && visitPhotos.length === 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => setLightboxIndex(photoInfo.firstIndex)}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer transition hover:opacity-80"
+                              style={{
+                                border: RULE,
+                                color: "var(--spark-text-secondary)",
+                                background: "transparent",
+                              }}
+                              title="Inspect photos from this visit"
+                            >
+                              <Camera size={11} aria-hidden="true" />
+                              <span className="tab-num">
+                                {photoInfo.count}{" "}
+                                {photoInfo.count === 1 ? "photo" : "photos"}
+                              </span>
+                            </button>
+                          ) : null}
+                          <span>{visitStatusLabel(v.status, isStaff)}</span>
+                          {v.recapUuid && (isStaff || v.status === "recap_approved") ? (
+                            <Link
+                              to={recapHref(v.recapKind, v.recapUuid)}
+                              state={recapReturnState}
+                              onClick={onNavigateAway}
+                              className="underline"
+                              style={SECONDARY}
+                            >
+                              Recap
+                            </Link>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {visitPhotos.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {visitPhotos.slice(0, 4).map((item) => {
+                            const altText =
+                              [item.photo.category, dayLabel(item.photo.eventDate)]
+                                .filter(Boolean)
+                                .join(" · ") || "Visit photo";
+                            return (
+                              <button
+                                key={`${item.photo.url}-${item.index}`}
+                                type="button"
+                                onClick={() => setLightboxIndex(item.index)}
+                                aria-label={`Inspect visit photo: ${altText}`}
+                                className="group relative w-14 h-11 rounded-lg overflow-hidden shrink-0 cursor-zoom-in block"
+                                style={{
+                                  border: RULE,
+                                  background: "var(--spark-surface-2)",
+                                }}
+                              >
+                                <RecapPhotoImg
+                                  displayUrl={item.photo.url}
+                                  rawUrl={item.photo.url}
+                                  width={400}
+                                  preferDirectThumb
+                                  alt={altText}
+                                  className="w-full h-full"
+                                  imgClassName="transition duration-150 group-hover:scale-[1.04]"
+                                />
+                              </button>
+                            );
+                          })}
+                          {visitPhotos.length > 4 ? (
+                            <button
+                              type="button"
+                              onClick={() => setLightboxIndex(visitPhotos[4].index)}
+                              className="h-11 px-2.5 rounded-lg text-[11px] font-semibold tab-num cursor-pointer transition hover:opacity-80"
+                              style={{
+                                border: RULE,
+                                background: "var(--spark-surface-2)",
+                                color: "var(--spark-text-secondary)",
+                              }}
+                            >
+                              +{visitPhotos.length - 4} more
+                            </button>
+                          ) : null}
+                        </div>
                       ) : null}
-                    </div>
-                    <div className="text-[13px] flex flex-wrap items-center gap-2.5 shrink-0" style={META}>
-                      {hasShelfSignal ? (
-                        <span
-                          className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+
+                      {firstQuote ? (
+                        <blockquote
+                          className="m-0 pl-2.5 py-0.5 text-xs leading-relaxed"
                           style={{
-                            border: RULE,
+                            borderLeft: "2px solid var(--spark-border)",
                             color: "var(--spark-text-secondary)",
-                            background: "var(--spark-surface-2)",
                           }}
                         >
-                          Shelf signal
-                        </span>
-                      ) : null}
-                      {photoInfo ? (
-                        <button
-                          type="button"
-                          onClick={() => setLightboxIndex(photoInfo.firstIndex)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer transition hover:opacity-80"
-                          style={{
-                            border: RULE,
-                            color: "var(--spark-text-secondary)",
-                            background: "transparent",
-                          }}
-                          title="Inspect photos from this visit"
-                        >
-                          <Camera size={11} aria-hidden="true" />
-                          <span className="tab-num">
-                            {photoInfo.count}{" "}
-                            {photoInfo.count === 1 ? "photo" : "photos"}
-                          </span>
-                        </button>
-                      ) : null}
-                      <span>{visitStatusLabel(v.status, isStaff)}</span>
-                      {v.recapUuid && (isStaff || v.status === "recap_approved") ? (
-                        <Link
-                          to={recapHref(v.recapKind, v.recapUuid)}
-                          state={recapReturnState}
-                          onClick={onNavigateAway}
-                          className="underline"
-                          style={SECONDARY}
-                        >
-                          Recap
-                        </Link>
+                          <span>“{firstQuote.text}”</span>
+                          {COMMENT_KIND[firstQuote.kind] ? (
+                            <span className="ml-1.5 text-[11px]" style={META}>
+                              · {COMMENT_KIND[firstQuote.kind]}
+                            </span>
+                          ) : null}
+                          {visitComments.length > 1 ? (
+                            <span className="ml-1.5 text-[11px] tab-num" style={META}>
+                              (+{visitComments.length - 1} more)
+                            </span>
+                          ) : null}
+                        </blockquote>
                       ) : null}
                     </div>
                   </li>
@@ -1425,26 +1736,75 @@ export const StoreProfileContent: React.FC<{
   );
 
   const productsSection =
-    store.products.length > 0 ? (
+    rankedProducts.length > 0 ? (
       <Section
         title="Products"
-        note="Samples handed out here, and units sold where recaps record sales by product."
+        note="Ranked by units sold (or samples when sales aren't broken down by SKU)."
       >
-        <ul className="m-0 p-0 list-none">
-          {store.products.map((p, i) => (
-            <li
-              key={p.label}
-              className="py-2 flex gap-4 justify-between text-sm"
-              style={i > 0 ? { borderTop: RULE } : undefined}
-            >
-              <span style={INK}>{p.label}</span>
-              <span className="tab-num shrink-0" style={SECONDARY}>
-                {count(p.samples)} sampled
-                {p.sold != null ? ` · ${count(p.sold)} sold` : ""}
-              </span>
-            </li>
-          ))}
-        </ul>
+        {(() => {
+          const hasSoldData = rankedProducts.some((p) => (p.sold ?? 0) > 0);
+          const maxMagnitude = Math.max(
+            0,
+            ...rankedProducts.map((p) => (hasSoldData ? (p.sold ?? 0) : p.samples)),
+          );
+          return (
+            <ul className="m-0 p-0 list-none">
+              {rankedProducts.map((p, i) => {
+                const convPct =
+                  p.sold != null && p.samples > 0
+                    ? Math.round((p.sold / p.samples) * 1000) / 10
+                    : null;
+                const barPct = computeMicroBarPct(
+                  hasSoldData ? (p.sold ?? 0) : p.samples,
+                  maxMagnitude,
+                );
+                return (
+                  <li
+                    key={p.label}
+                    className="py-2.5 space-y-1.5 text-sm"
+                    style={i > 0 ? { borderTop: RULE } : undefined}
+                  >
+                    <div className="flex items-baseline justify-between gap-4">
+                      <div className="flex items-baseline gap-2 min-w-0">
+                        <span
+                          className="text-[11px] font-semibold mono tab-num shrink-0"
+                          style={META}
+                        >
+                          #{i + 1}
+                        </span>
+                        <span className="font-medium truncate" style={INK}>
+                          {p.label}
+                        </span>
+                      </div>
+                      <span className="tab-num shrink-0 text-xs" style={SECONDARY}>
+                        {count(p.samples)} sampled
+                        {p.sold != null ? ` · ${count(p.sold)} sold` : ""}
+                        {convPct != null ? ` · ${convPct}% conv` : ""}
+                      </span>
+                    </div>
+                    {barPct > 0 ? (
+                      <div
+                        className="h-1.5 w-full rounded-full overflow-hidden"
+                        style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                        aria-hidden="true"
+                      >
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${barPct}%`,
+                            background: hasSoldData
+                              ? "rgba(var(--spark-ok-rgb), 0.65)"
+                              : "var(--spark-text-secondary)",
+                          }}
+                        />
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          );
+        })()}
       </Section>
     ) : null;
 
@@ -1452,82 +1812,159 @@ export const StoreProfileContent: React.FC<{
     store.comments.length > 0 ? (
       <Section
         title="What people said here"
-        note="Comments from consumers, as written on approved recaps."
+        note={
+          timelineJoin.unmatchedComments.length === 0
+            ? "Matched quotes also appear inline on each visit above."
+            : "Comments from consumers, as written on approved recaps."
+        }
       >
-        <ul className="m-0 p-0 list-none">
-          {store.comments.map((c, i) => (
-            <li
-              key={`${c.recapUuid ?? ""}-${i}`}
-              className="py-3"
-              style={i > 0 ? { borderTop: RULE } : undefined}
+        {timelineJoin.unmatchedComments.length === 0 ? (
+          <details>
+            <summary
+              className="text-xs font-medium cursor-pointer select-none"
+              style={SECONDARY}
             >
-              <p className="text-sm leading-relaxed max-w-3xl" style={INK}>
-                {c.text}
-              </p>
-              <p className="text-xs mt-1 flex gap-3" style={META}>
-                {COMMENT_KIND[c.kind] ? <span>{COMMENT_KIND[c.kind]}</span> : null}
-                {c.recapUuid ? (
-                  <Link
-                    to={recapHref(c.recapKind, c.recapUuid)}
-                    state={recapReturnState}
-                    onClick={onNavigateAway}
-                    className="underline"
-                    style={SECONDARY}
-                  >
-                    Recap
-                  </Link>
-                ) : null}
-              </p>
-            </li>
-          ))}
-        </ul>
+              Show all {store.comments.length} shopper{" "}
+              {store.comments.length === 1 ? "quote" : "quotes"}
+            </summary>
+            <ul className="m-0 mt-2 p-0 list-none">
+              {store.comments.map((c, i) => (
+                <li
+                  key={`${c.recapUuid ?? ""}-${i}`}
+                  className="py-2.5"
+                  style={i > 0 ? { borderTop: RULE } : undefined}
+                >
+                  <p className="text-sm leading-relaxed max-w-3xl m-0" style={INK}>
+                    {c.text}
+                  </p>
+                  <p className="text-xs mt-1 mb-0 flex gap-3" style={META}>
+                    {COMMENT_KIND[c.kind] ? <span>{COMMENT_KIND[c.kind]}</span> : null}
+                    {c.recapUuid ? (
+                      <Link
+                        to={recapHref(c.recapKind, c.recapUuid)}
+                        state={recapReturnState}
+                        onClick={onNavigateAway}
+                        className="underline"
+                        style={SECONDARY}
+                      >
+                        Recap
+                      </Link>
+                    ) : null}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : (
+          <div className="space-y-2.5">
+            <ul className="m-0 p-0 list-none">
+              {timelineJoin.unmatchedComments.map((c, i) => (
+                <li
+                  key={`${c.recapUuid ?? ""}-${i}`}
+                  className="py-2.5"
+                  style={i > 0 ? { borderTop: RULE } : undefined}
+                >
+                  <p className="text-sm leading-relaxed max-w-3xl m-0" style={INK}>
+                    {c.text}
+                  </p>
+                  <p className="text-xs mt-1 mb-0 flex gap-3" style={META}>
+                    {COMMENT_KIND[c.kind] ? <span>{COMMENT_KIND[c.kind]}</span> : null}
+                    {c.recapUuid ? (
+                      <Link
+                        to={recapHref(c.recapKind, c.recapUuid)}
+                        state={recapReturnState}
+                        onClick={onNavigateAway}
+                        className="underline"
+                        style={SECONDARY}
+                      >
+                        Recap
+                      </Link>
+                    ) : null}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {store.comments.length > timelineJoin.unmatchedComments.length ? (
+              <details>
+                <summary
+                  className="text-xs font-medium cursor-pointer select-none"
+                  style={SECONDARY}
+                >
+                  Show all {store.comments.length} quotes (including{" "}
+                  {store.comments.length - timelineJoin.unmatchedComments.length} shown on timeline)
+                </summary>
+                <ul className="m-0 mt-2 p-0 list-none">
+                  {store.comments.map((c, i) => (
+                    <li
+                      key={`all-${c.recapUuid ?? ""}-${i}`}
+                      className="py-2"
+                      style={i > 0 ? { borderTop: RULE } : undefined}
+                    >
+                      <p className="text-sm leading-relaxed max-w-3xl m-0" style={INK}>
+                        {c.text}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </div>
+        )}
       </Section>
     ) : null;
 
   const allPhotosSection =
     store.photos.length > CONTACT_SHEET_MAX ? (
       <Section title="All store photos" note="From approved recaps. Receipts are left out.">
-        <ul className="m-0 p-0 list-none grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
-          {store.photos.map((p, idx) => (
-            <li key={`${p.url}-${idx}`}>
-              <button
-                type="button"
-                onClick={() => setLightboxIndex(idx)}
-                className="block w-full text-left cursor-zoom-in group"
-              >
-                <RecapPhotoImg
-                  displayUrl={p.url}
-                  rawUrl={p.url}
-                  width={400}
-                  preferDirectThumb
-                  alt={
-                    [p.category, dayLabel(p.eventDate)].filter(Boolean).join(", ") ||
-                    "Recap photo"
-                  }
-                  className="w-full aspect-square rounded-xl"
-                  imgClassName="transition duration-200 group-hover:scale-[1.02]"
-                  style={{ border: RULE }}
-                />
-              </button>
-              <p className="text-xs mt-1 flex items-center justify-between gap-2" style={META}>
-                <span className="truncate">
-                  {[p.category, dayLabel(p.eventDate)].filter(Boolean).join(" · ")}
-                </span>
-                {p.recapUuid ? (
-                  <Link
-                    to={recapHref("custom", p.recapUuid)}
-                    state={recapReturnState}
-                    onClick={onNavigateAway}
-                    className="underline shrink-0"
-                    style={SECONDARY}
-                  >
-                    Recap
-                  </Link>
-                ) : null}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <details>
+          <summary
+            className="text-xs font-medium cursor-pointer select-none"
+            style={SECONDARY}
+          >
+            Show full photo gallery ({store.photos.length} photos)
+          </summary>
+          <ul className="m-0 mt-3 p-0 list-none grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+            {store.photos.map((p, idx) => (
+              <li key={`${p.url}-${idx}`}>
+                <button
+                  type="button"
+                  onClick={() => setLightboxIndex(idx)}
+                  className="block w-full text-left cursor-zoom-in group"
+                >
+                  <RecapPhotoImg
+                    displayUrl={p.url}
+                    rawUrl={p.url}
+                    width={400}
+                    preferDirectThumb
+                    alt={
+                      [p.category, dayLabel(p.eventDate)].filter(Boolean).join(", ") ||
+                      "Recap photo"
+                    }
+                    className="w-full aspect-square rounded-xl"
+                    imgClassName="transition duration-200 group-hover:scale-[1.02]"
+                    style={{ border: RULE }}
+                  />
+                </button>
+                <p className="text-xs mt-1 flex items-center justify-between gap-2" style={META}>
+                  <span className="truncate">
+                    {[p.category, dayLabel(p.eventDate)].filter(Boolean).join(" · ")}
+                  </span>
+                  {p.recapUuid ? (
+                    <Link
+                      to={recapHref("custom", p.recapUuid)}
+                      state={recapReturnState}
+                      onClick={onNavigateAway}
+                      className="underline shrink-0"
+                      style={SECONDARY}
+                    >
+                      Recap
+                    </Link>
+                  ) : null}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </details>
       </Section>
     ) : null;
 

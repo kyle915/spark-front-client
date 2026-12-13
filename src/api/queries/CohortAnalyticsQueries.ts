@@ -106,6 +106,21 @@ export const TenantRepeatVisitCurveQuery = graphql`
         unitsSold
         conversionPct
       }
+      fatiguedStores {
+        storeKey
+        storeName
+        address
+        city
+        state
+        retailer
+        visits
+        lastVisitDate
+        earlyConversionPct
+        recentConversionPct
+        conversionDropPp
+        earlyAvgUnits
+        recentAvgUnits
+      }
     }
   }
 `;

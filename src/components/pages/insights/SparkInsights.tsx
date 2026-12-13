@@ -9,6 +9,7 @@ import { Link, Navigate, useNavigate } from "react-router";
 import {
   ChevronDown,
   ChevronUp,
+  Clock,
   MapPin,
   MessageCircle,
   MessageSquare,
@@ -17,6 +18,11 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  normalizeSharedPeriod,
+  periodToClientHorizon,
+  useReportingPeriodStore,
+} from "@/store/reportingPeriodStore";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -92,6 +98,9 @@ const TenantInsightsPanel = lazy(
 const TenantGeoHeatmap = lazy(() => import("@/components/ai/TenantGeoHeatmap"));
 const MetroBreakdownCard = lazy(
   () => import("@/components/pages/dashboard-event/MetroBreakdownCard"),
+);
+const FieldEfficiencySection = lazy(
+  () => import("@/components/pages/reports/FieldEfficiencySection"),
 );
 
 const BUCKET_COLORS: Record<string, string> = {
@@ -575,7 +584,7 @@ export function computePerformanceDateWindow(
   };
 }
 
-export type InsightsDetailTab = "voice" | "markets" | "goals";
+export type InsightsDetailTab = "voice" | "markets" | "goals" | "timing";
 
 const INSIGHTS_DETAIL_TABS: ReadonlyArray<{
   key: InsightsDetailTab;
@@ -585,6 +594,7 @@ const INSIGHTS_DETAIL_TABS: ReadonlyArray<{
   { key: "voice", label: "Shopper & Shelf Voice", icon: MessageCircle },
   { key: "markets", label: "Geo & Markets", icon: MapPin },
   { key: "goals", label: "Goals & Timeline", icon: Target },
+  { key: "timing", label: "Timing & Velocity", icon: Clock },
 ];
 
 /**
@@ -645,9 +655,16 @@ export function InsightsBody({
   const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
-  const [range, setRange] = useState<RangeKey>(() =>
-    mapHorizonToInsightsRange(initialRange),
-  );
+  const storedPeriod = useReportingPeriodStore((s) => s.period);
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
+  const territoryScope = useActiveTerritoryScope();
+  const [range, setRange] = useState<RangeKey>(() => {
+    if (initialRange) return mapHorizonToInsightsRange(initialRange);
+    if (storedPeriod) {
+      return mapHorizonToInsightsRange(periodToClientHorizon(storedPeriod));
+    }
+    return mapHorizonToInsightsRange(initialRange);
+  });
   const [selectedState, setSelectedState] = useState<string | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [detailTab, setDetailTab] = useState<InsightsDetailTab>("voice");
@@ -657,6 +674,7 @@ export function InsightsBody({
   const prevInitialRangeRef = useRef<SharedInsightsHorizon | undefined>(
     initialRange,
   );
+  const prevStoredPeriodRef = useRef(storedPeriod);
 
   useEffect(() => {
     if (initialRange && initialRange !== prevInitialRangeRef.current) {
@@ -665,6 +683,38 @@ export function InsightsBody({
       setSelectedState(null);
     }
   }, [initialRange]);
+
+  useEffect(() => {
+    if (initialRange) return;
+    if (storedPeriod === prevStoredPeriodRef.current) return;
+    prevStoredPeriodRef.current = storedPeriod;
+    if (!storedPeriod) return;
+    const nextRange = mapHorizonToInsightsRange(
+      periodToClientHorizon(storedPeriod),
+    );
+    setRange((prev) => (prev === nextRange ? prev : nextRange));
+    setSelectedState(null);
+  }, [initialRange, storedPeriod]);
+
+  const handleSelectRange = (next: RangeKey) => {
+    setRange(next);
+    setSelectedState(null);
+    if (!initialRange) {
+      const normalized = normalizeSharedPeriod(next);
+      if (normalized) {
+        prevStoredPeriodRef.current = normalized;
+        setSharedPeriod(normalized);
+      }
+    }
+  };
+
+  const timingTerritory = useMemo(() => {
+    const base = territoryFilterArgs(territoryScope);
+    return {
+      states: selectedState ? [selectedState] : base.states,
+      chains: base.chains,
+    };
+  }, [territoryScope, selectedState]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -718,10 +768,7 @@ export function InsightsBody({
           <button
             key={r.key}
             type="button"
-            onClick={() => {
-              setRange(r.key);
-              setSelectedState(null);
-            }}
+            onClick={() => handleSelectRange(r.key)}
             className={`pill-btn ${r.key === range ? "on" : ""}`}
           >
             {r.label}
@@ -803,10 +850,7 @@ export function InsightsBody({
         <button
           key={r.key}
           type="button"
-          onClick={() => {
-            setRange(r.key);
-            setSelectedState(null);
-          }}
+          onClick={() => handleSelectRange(r.key)}
           className={`pill-btn ${r.key === range ? "on" : ""}`}
         >
           {r.label}
@@ -1003,7 +1047,7 @@ export function InsightsBody({
               More detail
             </span>
             <span className="block text-sm font-semibold mt-0.5">
-              Shopper &amp; shelf voice, geo &amp; markets, goals &amp; timeline
+              Shopper &amp; shelf voice, geo &amp; markets, goals &amp; timeline, timing &amp; velocity
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1085,6 +1129,7 @@ export function InsightsBody({
                 <button
                   key={tab.key}
                   id={`insights-detail-tab-${tab.key}`}
+                  data-testid={`insights-tab-${tab.key}`}
                   type="button"
                   role="tab"
                   aria-selected={active}
@@ -1285,6 +1330,36 @@ export function InsightsBody({
                   onClearState={() => setSelectedState(null)}
                 />
               </Suspense>
+            </div>
+          ) : null}
+
+          {detailTab === "timing" ? (
+            <div
+              id="insights-detail-panel-timing"
+              role="tabpanel"
+              aria-labelledby="insights-detail-tab-timing"
+              className="spark-card p-5 sm:p-6"
+            >
+              <ErrorBoundary
+                fallback={
+                  <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                    Could not load timing &amp; velocity analytics.
+                  </p>
+                }
+              >
+                <Suspense
+                  fallback={<PanelSkeleton label="Loading timing and velocity" />}
+                >
+                  <FieldEfficiencySection
+                    tenantId={tenantId}
+                    startDate={startDate}
+                    endDate={endDate}
+                    states={timingTerritory.states}
+                    chains={timingTerritory.chains}
+                    periodLabel={rangeLabel}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           ) : null}
         </div>

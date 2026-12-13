@@ -1,6 +1,18 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, FileDown } from "lucide-react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, FileDown, MapPin, PackageCheck, Search } from "lucide-react";
+import { useMutation, useRelayEnvironment } from "react-relay/hooks";
+import { fetchQuery } from "relay-runtime";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { GetCustomRecapQuery } from "@/api/queries/CustomRecapsQuery";
+import type { CustomRecapsQueryDetailsQuery as CustomRecapDetailQueryType } from "@api/queries/__generated__/CustomRecapsQueryDetailsQuery.graphql";
+import { RecapShelfReadingsQuery } from "@/api/queries/RecapShelfReadingsQuery";
+import type { RecapShelfReadingsQuery as RecapShelfReadingsQueryType } from "@/api/queries/__generated__/RecapShelfReadingsQuery.graphql";
+import { RetailersSearchQuery } from "@/api/queries/RetailersSearchQuery";
+import type { RetailersSearchQuery as RetailersSearchQueryType } from "@/api/queries/__generated__/RetailersSearchQuery.graphql";
+import { MapCustomRecapStoreMutation } from "@/api/mutations/MapCustomRecapStoreMutation";
+import type { MapCustomRecapStoreMutation as MapCustomRecapStoreMutationType } from "@/api/mutations/__generated__/MapCustomRecapStoreMutation.graphql";
+import { CorrectShelfReadingMutation } from "@/api/mutations/CorrectShelfReadingMutation";
+import type { CorrectShelfReadingMutation as CorrectShelfReadingMutationType } from "@/api/mutations/__generated__/CorrectShelfReadingMutation.graphql";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkSheet from "@/shared/SparkSheet";
 import QuickPeekQueueStepper from "@/shared/QuickPeekQueueStepper";
@@ -35,6 +47,16 @@ import { useRecapGeofenceMismatch } from "./useRecapGeofenceMismatch";
 import GeofenceBadge from "@/components/staffing/GeofenceBadge";
 import { formatEventDateLong } from "@/utils/eventLabel";
 import RecapPhotoImg from "./RecapPhotoImg";
+import {
+  answerWord,
+  asShelfAnswer,
+  effectiveAnswers,
+  type ShelfPhoto,
+} from "./shelfReading";
+import {
+  asSuggestions,
+  type StoreMapSuggestion,
+} from "./thirdPartyStoreMapConfidence";
 
 const RecapReceiptsPanel = lazy(() => import("./RecapReceiptsPanel"));
 const RecapQuickFixPanel = lazy(() => import("./RecapQuickFixPanel"));
@@ -83,6 +105,7 @@ export interface RecapQuickPeekItem {
   isThirdParty: boolean;
   excludeFromAggregates: boolean;
   sourceLabel: string;
+  storeMappingStatus?: string | null;
   recapType: RecapTypeKey;
   requestUuid: string | null;
   requestShortId: string | null;
@@ -121,6 +144,8 @@ export function RecapQuickPeekSheet({
   onOpenRequest,
   reviewFlags,
   needsEyesWhy,
+  triageReasons,
+  merchandisingSignals,
   onRecapUpdated,
 }: {
   recap: RecapQuickPeekItem | null;
@@ -152,10 +177,18 @@ export function RecapQuickPeekSheet({
   onOpenRequest?: (requestUuid: string) => void;
   reviewFlags?: readonly ReviewFlagSummary[] | null;
   needsEyesWhy?: string | null;
+  triageReasons?: readonly { readonly code: string; readonly label: string; readonly source: string }[] | null;
+  merchandisingSignals?: readonly { readonly code: string; readonly label: string; readonly source: string }[] | null;
   onRecapUpdated?: (recap: RecapQuickPeekItem) => void;
 }) {
   const baLabel = useBaLabel();
   const showAlert = useAlertStore((s) => s.showAlert);
+  const environment = useRelayEnvironment();
+  const [commitMapStore, mappingStore] = useMutation<MapCustomRecapStoreMutationType>(
+    MapCustomRecapStoreMutation,
+  );
+  const [commitCorrectShelf, correctingShelf] =
+    useMutation<CorrectShelfReadingMutationType>(CorrectShelfReadingMutation);
   const [copiedShare, setCopiedShare] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -166,6 +199,21 @@ export function RecapQuickPeekSheet({
   const [declineReason, setDeclineReason] = useState("");
   const [declineNotifyBa, setDeclineNotifyBa] = useState(true);
   const [declineRetake, setDeclineRetake] = useState(true);
+
+  // Inline Triage 2.0 quick-fix state (store quick-map + shelf reading overrides)
+  const [storeSuggestions, setStoreSuggestions] = useState<StoreMapSuggestion[]>([]);
+  const [typedStoreHint, setTypedStoreHint] = useState<string | null>(null);
+  const [mappedStoreName, setMappedStoreName] = useState<string | null>(null);
+  const [storeSearchQuery, setStoreSearchQuery] = useState("");
+  const [storeSearchHits, setStoreSearchHits] = useState<
+    Array<{ id: string; uuid: string; name: string; address: string | null }>
+  >([]);
+  const [searchingStores, setSearchingStores] = useState(false);
+  const [shelfPhotos, setShelfPhotos] = useState<ShelfPhoto[]>([]);
+  const [shelfPhotoIdx, setShelfPhotoIdx] = useState(0);
+  const [shelfSavingFileId, setShelfSavingFileId] = useState<string | null>(null);
+  const quickFixSeqRef = useRef(0);
+  const storeSearchSeqRef = useRef(0);
 
   const emptyShell = recap ? recapIsEmptyShell(recap) : false;
   const includeOps = Boolean(!isClient && !emptyShell && recap?.id);
@@ -227,9 +275,241 @@ export function RecapQuickPeekSheet({
     setDeclineReason("");
     setDeclineNotifyBa(true);
     setDeclineRetake(true);
+    setStoreSuggestions([]);
+    setTypedStoreHint(null);
+    setMappedStoreName(null);
+    setStoreSearchQuery("");
+    setStoreSearchHits([]);
+    setSearchingStores(false);
+    setShelfPhotos([]);
+    setShelfPhotoIdx(0);
+    setShelfSavingFileId(null);
   }, [recap?.uuid]);
 
   const approved = Boolean(recap?.approved || forceApproved);
+  const staffCustomUnapproved = Boolean(
+    open &&
+      recap &&
+      !isClient &&
+      !emptyShell &&
+      !approved &&
+      recap.kind === "custom" &&
+      recap.id,
+  );
+  const hasUnmappedStoreReason = useMemo(() => {
+    const allCodes = [
+      ...(triageReasons ?? []).map((r) => r.code),
+      ...(reviewFlags ?? []).map((f) => f.code),
+    ];
+    return allCodes.some((raw) => {
+      const c = raw.toLowerCase();
+      return c.includes("unmapped") || c.includes("store_map") || c.includes("retailer");
+    });
+  }, [triageReasons, reviewFlags]);
+  const needsStoreQuickMap = Boolean(
+    staffCustomUnapproved &&
+      !mappedStoreName &&
+      recap &&
+      (recap.storeMappingStatus === "unmatched" ||
+        recap.storeMappingStatus === "unmapped" ||
+        !recap.retailerName ||
+        recap.retailerName === "—" ||
+        hasUnmappedStoreReason),
+  );
+
+  // Lazily fetch shelf readings (and store suggestions when unmapped) for staff
+  // inspecting an unapproved custom recap in Quick Peek.
+  useEffect(() => {
+    if (!staffCustomUnapproved || !recap) return;
+    const seq = ++quickFixSeqRef.current;
+
+    const loadShelf = async () => {
+      try {
+        const res = await fetchQuery<RecapShelfReadingsQueryType>(
+          environment,
+          RecapShelfReadingsQuery,
+          { recapId: recap.id },
+          { fetchPolicy: "store-or-network" },
+        ).toPromise();
+        if (quickFixSeqRef.current !== seq) return;
+        const payload = res?.recapShelfReadings;
+        if (payload?.allowed && payload.photos?.length) {
+          const list = [...payload.photos] as ShelfPhoto[];
+          setShelfPhotos(list);
+          const flaggedIdx = list.findIndex((p) => {
+            const ans = effectiveAnswers(p);
+            return (
+              !ans ||
+              ans.productOnShelf === "no" ||
+              ans.outOfStockGap === "yes" ||
+              ans.priceTagVisible === "no"
+            );
+          });
+          setShelfPhotoIdx(flaggedIdx >= 0 ? flaggedIdx : 0);
+        }
+      } catch {
+        /* non-blocking */
+      }
+    };
+
+    const loadStoreSuggestions = async () => {
+      if (!needsStoreQuickMap || !recap.uuid) return;
+      try {
+        const res = await fetchQuery<CustomRecapDetailQueryType>(
+          environment,
+          GetCustomRecapQuery,
+          { uuid: recap.uuid },
+          { fetchPolicy: "store-or-network" },
+        ).toPromise();
+        if (quickFixSeqRef.current !== seq) return;
+        const node = res?.customRecap;
+        if (!node) return;
+        if (node.storeMappingStatus === "mapped" && node.retailer?.name) {
+          setMappedStoreName(node.retailer.name);
+          return;
+        }
+        const hints = asSuggestions(node.storeSuggestions);
+        setStoreSuggestions(hints);
+        const typed = [node.typedStoreName, node.typedStoreAddress]
+          .filter(Boolean)
+          .join(" · ");
+        if (typed) setTypedStoreHint(typed);
+        if (node.typedStoreName && hints.length === 0) {
+          setStoreSearchQuery((cur) => cur || node.typedStoreName || "");
+        }
+      } catch {
+        /* non-blocking */
+      }
+    };
+
+    void loadShelf();
+    void loadStoreSuggestions();
+  }, [staffCustomUnapproved, needsStoreQuickMap, recap, environment]);
+
+  // Debounced inline retailer search for 1-click store quick-map.
+  useEffect(() => {
+    if (!needsStoreQuickMap) return;
+    const needle = storeSearchQuery.trim();
+    if (needle.length < 2) {
+      setStoreSearchHits([]);
+      setSearchingStores(false);
+      return;
+    }
+    const seq = ++storeSearchSeqRef.current;
+    setSearchingStores(true);
+    const timer = window.setTimeout(() => {
+      fetchQuery<RetailersSearchQueryType>(
+        environment,
+        RetailersSearchQuery,
+        {
+          q: needle,
+          first: 6,
+          filters: tenantId ? { tenantId } : null,
+        },
+        { fetchPolicy: "store-or-network" },
+      )
+        .toPromise()
+        .then((data) => {
+          if (storeSearchSeqRef.current !== seq) return;
+          const rows = (data?.retailers?.edges ?? [])
+            .map((e) => e?.node)
+            .filter((n): n is NonNullable<typeof n> => Boolean(n && n.uuid && n.name))
+            .map((n) => ({
+              id: n.id,
+              uuid: n.uuid,
+              name: n.name ?? "",
+              address: n.address ?? null,
+            }));
+          setStoreSearchHits(rows);
+          setSearchingStores(false);
+        })
+        .catch(() => {
+          if (storeSearchSeqRef.current !== seq) return;
+          setStoreSearchHits([]);
+          setSearchingStores(false);
+        });
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [needsStoreQuickMap, storeSearchQuery, tenantId, environment]);
+
+  const handleQuickMapStore = useCallback(
+    (retailerUuid: string, retailerLabel: string) => {
+      if (!recap || mappingStore || !retailerUuid) return;
+      commitMapStore({
+        variables: { input: { id: recap.id, retailerId: retailerUuid } },
+        onCompleted: (res) => {
+          const payload = res.mapCustomRecapStore;
+          if (payload?.success) {
+            const resolvedName = payload.customRecap?.retailer?.name || retailerLabel;
+            setMappedStoreName(resolvedName);
+            setStoreSearchQuery("");
+            setStoreSearchHits([]);
+            showAlert(`Mapped store to ${resolvedName}.`, "success");
+            onRecapUpdated?.(recap);
+          } else {
+            showAlert(payload?.message || "Could not map store.", "error");
+          }
+        },
+        onError: () => showAlert("Could not map store.", "error"),
+      });
+    },
+    [recap, mappingStore, commitMapStore, showAlert, onRecapUpdated],
+  );
+
+  const handleQuickShelfOverride = useCallback(
+    (photo: ShelfPhoto, preset: "on_shelf_tag" | "oos_gap") => {
+      if (!recap || correctingShelf || shelfSavingFileId) return;
+      const eff = effectiveAnswers(photo);
+      const input =
+        preset === "on_shelf_tag"
+          ? {
+              fileId: photo.fileId,
+              productOnShelf: "yes",
+              facings: eff?.facings ?? null,
+              priceTagVisible: "yes",
+              price: eff?.price ?? null,
+              outOfStockGap: "no",
+              note: "Confirmed on shelf & price tag visible in Quick Peek",
+            }
+          : {
+              fileId: photo.fileId,
+              productOnShelf: "no",
+              facings: eff?.facings ?? null,
+              priceTagVisible: asShelfAnswer(eff?.priceTagVisible),
+              price: eff?.price ?? null,
+              outOfStockGap: "yes",
+              note: "Confirmed OOS gap in Quick Peek",
+            };
+      setShelfSavingFileId(photo.fileId);
+      commitCorrectShelf({
+        variables: { input },
+        onCompleted: (res) => {
+          setShelfSavingFileId(null);
+          const payload = res.correctShelfReading;
+          if (payload?.success && payload.photo) {
+            const updated = payload.photo as ShelfPhoto;
+            setShelfPhotos((prev) =>
+              prev.map((p) => (p.fileId === updated.fileId ? updated : p)),
+            );
+            showAlert(
+              preset === "on_shelf_tag"
+                ? "Shelf confirmed on shelf & price tag visible."
+                : "Shelf marked as out-of-stock gap.",
+              "success",
+            );
+            onRecapUpdated?.(recap);
+          } else {
+            showAlert(payload?.message || "Could not save shelf override.", "error");
+          }
+        },
+        onError: () => {
+          setShelfSavingFileId(null);
+          showAlert("Could not save shelf override.", "error");
+        },
+      });
+    },
+    [recap, correctingShelf, shelfSavingFileId, commitCorrectShelf, showAlert, onRecapUpdated],
+  );
   const canApprove = Boolean(
     recap &&
       (!isClient || allowClientApprove) &&
@@ -474,6 +754,24 @@ export function RecapQuickPeekSheet({
           {!isClient && !emptyShell && !approved ? (
             <div>
               <RecapReviewFlagBadges flags={reviewFlags} />
+              {merchandisingSignals && merchandisingSignals.length > 0 ? (
+                <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                  {merchandisingSignals.map((sig) => (
+                    <span
+                      key={sig.code}
+                      data-testid="quick-peek-merch-signal-pill"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
+                      style={{
+                        background: "var(--spark-warn-bg, rgba(217, 119, 6, 0.12))",
+                        border: "1px solid var(--spark-warn-border, rgba(217, 119, 6, 0.34))",
+                        color: "var(--spark-warn-badge-ink, #b45309)",
+                      }}
+                    >
+                      Shelf signal · {sig.label}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
               <NeedsEyesWhy text={needsEyesWhy ?? null} />
             </div>
           ) : !isClient &&
@@ -481,6 +779,237 @@ export function RecapQuickPeekSheet({
             (reviewFlags ?? []).some((f) => f.code === "out_of_template_skus") ? (
             <div>
               <RecapReviewFlagBadges flags={reviewFlags} />
+            </div>
+          ) : null}
+
+          {staffCustomUnapproved &&
+          (needsStoreQuickMap || mappedStoreName || shelfPhotos.length > 0) ? (
+            <div
+              data-testid="quick-peek-inline-triage-fixes"
+              className="rounded-xl p-3 space-y-2.5 text-xs"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.03))",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className="mono text-[10px] font-semibold uppercase"
+                  style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+                >
+                  Quick fixes
+                </span>
+                <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                  Fix inline, then Shift+A
+                </span>
+              </div>
+
+              {mappedStoreName ? (
+                <div
+                  className="flex items-center gap-1.5 text-xs font-medium"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                >
+                  <Check size={13} strokeWidth={2.2} aria-hidden />
+                  <span>Store mapped to {mappedStoreName}</span>
+                </div>
+              ) : needsStoreQuickMap ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--spark-text)" }}>
+                    <MapPin size={13} strokeWidth={2} aria-hidden />
+                    <span>1-click Store Quick-Map</span>
+                  </div>
+                  {typedStoreHint ? (
+                    <p className="m-0 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                      Typed: {typedStoreHint}
+                    </p>
+                  ) : null}
+                  {storeSuggestions.filter((s) => Boolean(s.uuid && s.name)).length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {storeSuggestions
+                        .filter((s): s is StoreMapSuggestion & { uuid: string; name: string } =>
+                          Boolean(s.uuid && s.name),
+                        )
+                        .slice(0, 3)
+                        .map((s) => (
+                          <button
+                            key={s.uuid}
+                            type="button"
+                            data-testid="quick-peek-store-quick-map-btn"
+                            disabled={mappingStore}
+                            onClick={() => handleQuickMapStore(s.uuid, s.name)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50"
+                            style={{
+                              background: "var(--spark-lime)",
+                              color: "var(--spark-on-accent)",
+                            }}
+                            title={s.address || s.reason || `Map to ${s.name}`}
+                          >
+                            <span>Map to {s.name}</span>
+                          </button>
+                        ))}
+                    </div>
+                  ) : null}
+                  <div className="relative">
+                    <Search
+                      size={12}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      style={{ color: "var(--spark-text-meta)" }}
+                      aria-hidden
+                    />
+                    <input
+                      type="search"
+                      value={storeSearchQuery}
+                      onChange={(e) => setStoreSearchQuery(e.target.value)}
+                      placeholder="Search retailer to quick-map…"
+                      aria-label="Search retailer to quick-map"
+                      className="w-full rounded-lg pl-7 pr-2.5 py-1.5 text-xs"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    />
+                  </div>
+                  {searchingStores ? (
+                    <p className="m-0 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                      Searching retailers…
+                    </p>
+                  ) : storeSearchHits.length > 0 ? (
+                    <div className="space-y-1 max-h-32 overflow-y-auto">
+                      {storeSearchHits.map((hit) => (
+                        <button
+                          key={hit.id}
+                          type="button"
+                          data-testid="quick-peek-store-quick-map-btn"
+                          disabled={mappingStore}
+                          onClick={() => handleQuickMapStore(hit.uuid, hit.name)}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+                          style={{
+                            background: "var(--spark-surface)",
+                            border: "1px solid var(--spark-border)",
+                            color: "var(--spark-text)",
+                          }}
+                        >
+                          <span className="min-w-0 truncate font-medium">
+                            {hit.name}
+                            {hit.address ? (
+                              <span
+                                className="font-normal ml-1.5"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                {hit.address}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span
+                            className="shrink-0 font-semibold text-[11px]"
+                            style={{ color: "var(--spark-ok-ink)" }}
+                          >
+                            Map
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {shelfPhotos.length > 0 ? (() => {
+                const safeIdx = Math.min(shelfPhotoIdx, shelfPhotos.length - 1);
+                const activeShelf = shelfPhotos[safeIdx];
+                if (!activeShelf) return null;
+                const eff = effectiveAnswers(activeShelf);
+                const busyThis = shelfSavingFileId === activeShelf.fileId;
+                return (
+                  <div
+                    className={`space-y-2 ${needsStoreQuickMap || mappedStoreName ? "pt-2.5 border-t" : ""}`}
+                    style={
+                      needsStoreQuickMap || mappedStoreName
+                        ? { borderColor: "var(--spark-hairline, var(--spark-border))" }
+                        : undefined
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--spark-text)" }}>
+                        <PackageCheck size={13} strokeWidth={2} aria-hidden />
+                        <span>Shelf override</span>
+                        {activeShelf.correction ? (
+                          <span
+                            className="text-[11px] font-medium"
+                            style={{ color: "var(--spark-ok-ink)" }}
+                          >
+                            · Corrected
+                          </span>
+                        ) : null}
+                      </div>
+                      {shelfPhotos.length > 1 ? (
+                        <div className="flex items-center gap-1 text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShelfPhotoIdx((i) => (i <= 0 ? shelfPhotos.length - 1 : i - 1))
+                            }
+                            aria-label="Previous shelf photo"
+                            className="px-1 py-0.5 rounded cursor-pointer"
+                            style={{ border: "1px solid var(--spark-border)" }}
+                          >
+                            ‹
+                          </button>
+                          <span>
+                            {safeIdx + 1}/{shelfPhotos.length}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShelfPhotoIdx((i) => (i >= shelfPhotos.length - 1 ? 0 : i + 1))
+                            }
+                            aria-label="Next shelf photo"
+                            className="px-1 py-0.5 rounded cursor-pointer"
+                            style={{ border: "1px solid var(--spark-border)" }}
+                          >
+                            ›
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                    <p className="m-0 text-[11px]" style={{ color: "var(--spark-text-secondary)" }}>
+                      {eff
+                        ? `On shelf: ${answerWord(eff.productOnShelf)} · Price tag: ${answerWord(eff.priceTagVisible)} · OOS gap: ${answerWord(eff.outOfStockGap)}`
+                        : `${activeShelf.bucketName || "Shelf photo"} · Not read yet`}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="quick-peek-shelf-confirm-on-shelf-btn"
+                        disabled={busyThis || correctingShelf}
+                        onClick={() => handleQuickShelfOverride(activeShelf, "on_shelf_tag")}
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition disabled:opacity-50"
+                        style={{
+                          background: "var(--spark-ok-bg)",
+                          border: "1px solid var(--spark-ok-border)",
+                          color: "var(--spark-ok-ink)",
+                        }}
+                      >
+                        {busyThis ? "Saving…" : "Confirm On Shelf & Tag Visible"}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="quick-peek-shelf-confirm-oos-btn"
+                        disabled={busyThis || correctingShelf}
+                        onClick={() => handleQuickShelfOverride(activeShelf, "oos_gap")}
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition disabled:opacity-50"
+                        style={{
+                          background: "var(--spark-warn-bg, rgba(217, 119, 6, 0.12))",
+                          border: "1px solid var(--spark-warn-border, rgba(217, 119, 6, 0.34))",
+                          color: "var(--spark-warn-badge-ink, #b45309)",
+                        }}
+                      >
+                        Confirm OOS Gap
+                      </button>
+                    </div>
+                  </div>
+                );
+              })() : null}
             </div>
           ) : null}
 

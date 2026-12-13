@@ -149,7 +149,7 @@ const BaActivationPanel: React.FC = () => {
         )}
       </div>
 
-      <div className="spark-card overflow-hidden" style={{ borderRadius: 20 }}>
+      <div className="spark-card overflow-hidden">
         {rows === null ? (
           <div
             className="p-6 text-sm"

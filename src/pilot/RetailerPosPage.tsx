@@ -47,6 +47,11 @@ import { useBuyerPackStore } from "@/store/buyerPackStore";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import {
+  normalizeSharedPeriod,
+  periodToPilotPeriodKey,
+  useReportingPeriodStore,
+} from "@/store/reportingPeriodStore";
+import {
   territoryFilterArgs,
   useActiveTerritoryScope,
   useTerritoryStore,
@@ -1935,11 +1940,14 @@ const VALID_POS_RANGES = new Set<PilotRangeKey>([
   "custom",
 ]);
 
-function parsePosRangeParam(raw: string | null): PilotRangeKey {
-  if (raw && VALID_POS_RANGES.has(raw as PilotRangeKey)) {
-    return raw as PilotRangeKey;
+function parseExplicitPosRangeParam(raw: string | null): PilotRangeKey | null {
+  const clean = (raw || "").trim().toLowerCase();
+  if (VALID_POS_RANGES.has(clean as PilotRangeKey)) {
+    return clean as PilotRangeKey;
   }
-  return "all";
+  if (clean === "30") return "30d";
+  if (clean === "90") return "90d";
+  return null;
 }
 
 function withPosPeriodQuery(
@@ -1971,9 +1979,20 @@ export const RetailerPosPage: React.FC = () => {
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [range, setRange] = useState<PilotRangeKey>(() =>
-    parsePosRangeParam(searchParams.get("range")),
-  );
+  const sharedPeriod = useReportingPeriodStore((s) => s.period);
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
+  const [range, setRange] = useState<PilotRangeKey>(() => {
+    const explicitUrl =
+      parseExplicitPosRangeParam(searchParams.get("range")) ??
+      parseExplicitPosRangeParam(searchParams.get("period"));
+    if (explicitUrl) return explicitUrl;
+    const storedPeriod = useReportingPeriodStore.getState().period;
+    if (storedPeriod) {
+      const mapped = periodToPilotPeriodKey(storedPeriod, "90d");
+      return mapped === "180d" ? "90d" : mapped;
+    }
+    return "all";
+  });
   const [customStart, setCustomStart] = useState(
     () => searchParams.get("from") ?? "",
   );
@@ -1983,6 +2002,34 @@ export const RetailerPosPage: React.FC = () => {
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [fetchKey, setFetchKey] = useState(0);
   const [isPending, startTransition] = useTransition();
+  const prevSharedPeriodRef = useRef(sharedPeriod);
+
+  useEffect(() => {
+    if (sharedPeriod === prevSharedPeriodRef.current) return;
+    prevSharedPeriodRef.current = sharedPeriod;
+    if (!sharedPeriod) return;
+    const explicitUrl =
+      parseExplicitPosRangeParam(searchParams.get("range")) ??
+      parseExplicitPosRangeParam(searchParams.get("period"));
+    if (explicitUrl === "custom" || range === "custom") return;
+    const mapped = periodToPilotPeriodKey(sharedPeriod, "90d");
+    const nextRange: PilotRangeKey = mapped === "180d" ? "90d" : mapped;
+    if (nextRange !== range) {
+      startTransition(() => setRange(nextRange));
+    }
+  }, [sharedPeriod, range, searchParams]);
+
+  const handleRangeChange = useCallback(
+    (next: PilotRangeKey) => {
+      const norm = normalizeSharedPeriod(next);
+      if (norm) {
+        prevSharedPeriodRef.current = norm;
+        setSharedPeriod(norm);
+      }
+      startTransition(() => setRange(next));
+    },
+    [setSharedPeriod],
+  );
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
@@ -2044,7 +2091,7 @@ export const RetailerPosPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <PilotPeriodBar
               range={range}
-              onRangeChange={(next) => startTransition(() => setRange(next))}
+              onRangeChange={handleRangeChange}
               customStart={customStart}
               onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
               customEnd={customEnd}
@@ -2095,7 +2142,15 @@ export const RetailerPosPage: React.FC = () => {
             }}
             onApply={(f) => {
               startTransition(() => {
-                if (f.range) setRange(f.range as PilotRangeKey);
+                if (f.range) {
+                  const nextRange = f.range as PilotRangeKey;
+                  const norm = normalizeSharedPeriod(nextRange);
+                  if (norm) {
+                    prevSharedPeriodRef.current = norm;
+                    setSharedPeriod(norm);
+                  }
+                  setRange(nextRange);
+                }
                 if (f.customStart !== undefined) setCustomStart(f.customStart);
                 if (f.customEnd !== undefined) setCustomEnd(f.customEnd);
                 if (f.states !== undefined || f.chains !== undefined) {
