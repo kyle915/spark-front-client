@@ -936,7 +936,7 @@ test.describe("F27–F29: R14 LIFO Escape/!saving, R15 US-TZ Calendar Date & R16
       });
       await clientPage
         .getByRole("main")
-        .getByRole("button", { name: "Recaps", exact: true })
+        .getByRole("tab", { name: /^Recaps/ })
         .click();
       await expect(
         clientPage
