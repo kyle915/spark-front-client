@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
   buildStoreSignalMailto,
@@ -26,6 +26,11 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
   onSelectStore,
 }) => {
   const [tab, setTab] = useState<StoreSignalFilterKind>("all");
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    setShowAll(false);
+  }, [signals]);
 
   const oosCount = useMemo(
     () => signals.filter(isOosOrReorderSignal).length,
@@ -36,11 +41,18 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
     [signals],
   );
 
-  const visible = useMemo(() => {
+  const filtered = useMemo(() => {
     if (tab === "oos_reorder") return signals.filter(isOosOrReorderSignal);
     if (tab === "promo") return signals.filter((s) => Boolean(s.competitorPromo.trim()));
     return signals;
   }, [signals, tab]);
+
+  const visible = showAll ? filtered : filtered.slice(0, 12);
+
+  const handleSelectTab = (next: StoreSignalFilterKind) => {
+    setTab(next);
+    setShowAll(false);
+  };
 
   if (signals.length === 0) return null;
 
@@ -63,7 +75,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
         <div className="pill-group" role="group" aria-label="Signal type filter">
           <button
             type="button"
-            onClick={() => setTab("all")}
+            onClick={() => handleSelectTab("all")}
             className={`pill-btn ${tab === "all" ? "on" : ""}`}
           >
             All ({signals.length})
@@ -71,7 +83,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
           {oosCount > 0 && (
             <button
               type="button"
-              onClick={() => setTab("oos_reorder")}
+              onClick={() => handleSelectTab("oos_reorder")}
               className={`pill-btn ${tab === "oos_reorder" ? "on" : ""}`}
             >
               OOS &amp; Reorder ({oosCount})
@@ -80,7 +92,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
           {promoCount > 0 && (
             <button
               type="button"
-              onClick={() => setTab("promo")}
+              onClick={() => handleSelectTab("promo")}
               className={`pill-btn ${tab === "promo" ? "on" : ""}`}
             >
               Competitor promos ({promoCount})
@@ -90,7 +102,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
       </div>
 
       <ul className="divide-y divide-[var(--spark-border)]">
-        {visible.slice(0, 12).map((sig) => {
+        {visible.map((sig) => {
           const inWave = Boolean(sig.storeKey && selectedWaveKeys.has(sig.storeKey));
           const place = [sig.city, sig.stateCode].filter(Boolean).join(", ");
           const rebookParams = new URLSearchParams({
@@ -216,6 +228,30 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
           );
         })}
       </ul>
+
+      {filtered.length > 12 ? (
+        <div
+          className="pt-3 flex flex-wrap items-center justify-between gap-2 text-xs tab-num"
+          style={{
+            borderTop: "1px solid var(--spark-border)",
+            color: "var(--spark-text-meta)",
+          }}
+        >
+          <span>
+            Showing {visible.length.toLocaleString("en-US")} of{" "}
+            {filtered.length.toLocaleString("en-US")} signals
+          </span>
+          <button
+            type="button"
+            data-testid="store-signals-show-all-btn"
+            aria-expanded={showAll}
+            onClick={() => setShowAll((prev) => !prev)}
+            className="spark-btn-ghost text-xs !px-3 !py-1.5 font-semibold cursor-pointer"
+          >
+            {showAll ? "Show fewer" : `Show all (${filtered.length})`}
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 };

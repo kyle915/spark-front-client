@@ -29,7 +29,7 @@ import {
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { fetchQuery } from "relay-runtime";
+import { fetchQuery, type Environment } from "relay-runtime";
 import { useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import { SparkIllustration } from "@/shared/SparkIllustration";
@@ -164,6 +164,92 @@ const VIRTUAL_RAIL_THRESHOLD = 80;
 const ESTIMATED_RAIL_ROW_HEIGHT = 128;
 const VIRTUAL_RAIL_OVERSCAN = 8;
 const EMPTY_PROSPECTS: ReadonlyArray<ProspectPin> = [];
+const STORE_SIGNALS_PREFETCH_TTL_MS = 15_000;
+
+type StoreSignalsPrefetchEntry = {
+  tenantKey: string;
+  promise: Promise<StoreSignalRow[]>;
+  expiresAt: number;
+};
+
+const storeSignalsPrefetchByEnv = new WeakMap<
+  Environment,
+  Map<string, StoreSignalsPrefetchEntry>
+>();
+
+function getStoreSignalsPrefetchMap(
+  relayEnv: Environment,
+): Map<string, StoreSignalsPrefetchEntry> {
+  let map = storeSignalsPrefetchByEnv.get(relayEnv);
+  if (!map) {
+    map = new Map();
+    storeSignalsPrefetchByEnv.set(relayEnv, map);
+  }
+  return map;
+}
+
+/**
+ * Kick off (or attach to) an in-flight / short-TTL `AccountMapStoreSignalsQuery`
+ * promise so Store Signals load in parallel with `AccountMapQuery` at T=0ms
+ * instead of waiting sequentially behind the `<Suspense>` boundary.
+ *
+ * Workspace switches evict any prior tenant's entries so signals never leak
+ * across tenants, and failed fetches evict immediately so retries are fresh.
+ */
+function prefetchAccountMapStoreSignals(
+  relayEnv: Environment,
+  tenantId: string | null | undefined,
+  refreshTick = 0,
+): Promise<StoreSignalRow[]> {
+  const normalizedTenantId = tenantId || null;
+  const tenantKey = normalizedTenantId ?? "__all__";
+  const cacheKey = `${tenantKey}|${refreshTick}`;
+  const now = Date.now();
+  const cache = getStoreSignalsPrefetchMap(relayEnv);
+
+  for (const [key, entry] of cache.entries()) {
+    if (entry.tenantKey !== tenantKey || entry.expiresAt <= now) {
+      cache.delete(key);
+    } else if (refreshTick > 0 && key !== cacheKey) {
+      cache.delete(key);
+    }
+  }
+
+  const existing = cache.get(cacheKey);
+  if (existing) {
+    return existing.promise;
+  }
+
+  const entry: StoreSignalsPrefetchEntry = {
+    tenantKey,
+    expiresAt: now + STORE_SIGNALS_PREFETCH_TTL_MS,
+    promise: Promise.resolve([]),
+  };
+
+  const promise = fetchQuery<AccountMapStoreSignalsQueryType>(
+    relayEnv,
+    AccountMapStoreSignalsQuery,
+    { tenantId: normalizedTenantId },
+    { fetchPolicy: refreshTick > 0 ? "network-only" : "store-or-network" },
+  )
+    .toPromise()
+    .then((res) => {
+      if (cache.get(cacheKey) === entry) {
+        entry.expiresAt = Date.now() + STORE_SIGNALS_PREFETCH_TTL_MS;
+      }
+      return [...(res?.accountMapStoreSignals ?? [])] as StoreSignalRow[];
+    })
+    .catch((err) => {
+      if (cache.get(cacheKey) === entry) {
+        cache.delete(cacheKey);
+      }
+      throw err;
+    });
+
+  entry.promise = promise;
+  cache.set(cacheKey, entry);
+  return promise;
+}
 
 function downloadAccountMapCsv(
   stores: readonly Store[],
@@ -292,11 +378,13 @@ function storeInsideBounds(store: Store, bounds: MapViewportBounds): boolean {
   return lng >= bounds.west || lng <= bounds.east;
 }
 
-const StoreRow = memo(function StoreRow({
+export const StoreRow = memo(function StoreRow({
   store,
   selected,
   hovered,
   checkedForWave,
+  hasFieldSignal = false,
+  overdueDays = null,
   onHoverChange,
   onToggleWave,
   onShowOnMap,
@@ -308,6 +396,8 @@ const StoreRow = memo(function StoreRow({
   selected: boolean;
   hovered: boolean;
   checkedForWave: boolean;
+  hasFieldSignal?: boolean;
+  overdueDays?: number | null;
   onHoverChange: (key: string | null) => void;
   onToggleWave: (store: Store) => void;
   onShowOnMap: (key: string) => void;
@@ -321,6 +411,7 @@ const StoreRow = memo(function StoreRow({
   );
   const onMap = store.position !== null;
   const bannerName = !store.unnamed ? extractRetailerBannerName(store.name) : "";
+  const showOverdueBadge = overdueDays != null && overdueDays > 60;
   const body = (
     <div className="flex items-start gap-2.5 min-w-0">
       <span className="mt-0.5 shrink-0">
@@ -338,6 +429,36 @@ const StoreRow = memo(function StoreRow({
             <span style={{ color: "var(--spark-text-meta)" }}> · {store.market}</span>
           ) : null}
         </p>
+        {hasFieldSignal || showOverdueBadge ? (
+          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+            {hasFieldSignal ? (
+              <span
+                data-testid="store-row-signal-badge"
+                className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-tight"
+                style={{
+                  color: "var(--spark-flag-ink)",
+                  background: "rgba(239, 90, 42, 0.12)",
+                  border: "1px solid rgba(239, 90, 42, 0.3)",
+                }}
+              >
+                Field signal
+              </span>
+            ) : null}
+            {showOverdueBadge ? (
+              <span
+                data-testid="store-row-overdue-badge"
+                className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-tight tab-num"
+                style={{
+                  color: "var(--spark-warn-ink)",
+                  background: "var(--spark-warn-bg)",
+                  border: "1px solid var(--spark-warn-border)",
+                }}
+              >
+                Overdue · {overdueDays}d
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         {store.address ? (
           <p className="text-xs mt-1 truncate m-0" style={{ color: "var(--spark-text-meta)" }}>
             {store.address}
@@ -481,12 +602,6 @@ const StoreRow = memo(function StoreRow({
   );
 });
 
-const isStoreOverdueBy = (store: Store, cutoffMs: number): boolean => {
-  if (store.planned || !store.lastVisitDate) return false;
-  const ms = Date.parse(store.lastVisitDate);
-  return Number.isFinite(ms) && ms > 0 && ms <= cutoffMs;
-};
-
 const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -516,13 +631,27 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     () => initialMapView.overdueDays,
   );
   const [overdueOnly, setOverdueOnly] = useState(() => initialMapView.overdue);
-  const [signalsOnly, setSignalsOnly] = useState(() => initialMapView.signals);
+  const [withSignalsOnly, setWithSignalsOnly] = useState(
+    () => initialMapView.signals,
+  );
   const [retailerFilter, setRetailerFilter] = useState(
     () => initialMapView.retailer,
   );
   const [marketFilter, setMarketFilter] = useState(() => initialMapView.market);
   const [extraPins, setExtraPins] = useState<MapPinRow[]>([]);
-  const [waveRefreshKey, setWaveRefreshKey] = useState(0);
+  const [waveRefreshState, setWaveRefreshState] = useState<{
+    tenantId: string | null;
+    tick: number;
+  }>(() => ({ tenantId: tenantId || null, tick: 0 }));
+  const waveRefreshKey =
+    waveRefreshState.tenantId === (tenantId || null) ? waveRefreshState.tick : 0;
+  const bumpWaveRefreshKey = useCallback(() => {
+    const currentTenant = tenantId || null;
+    setWaveRefreshState((prev) => ({
+      tenantId: currentTenant,
+      tick: (prev.tenantId === currentTenant ? prev.tick : 0) + 1,
+    }));
+  }, [tenantId]);
   const [selectedWaveMap, setSelectedWaveMap] = useState<Map<string, WaveTargetStore>>(
     () => new Map(),
   );
@@ -577,14 +706,14 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           setExtraPins([]);
           setScanned(pageSize);
           autoFilled.current = null;
-          setWaveRefreshKey((k) => k + 1);
+          bumpWaveRefreshKey();
         });
       },
     }).catch(() => {});
     return () => {
       active = false;
     };
-  }, [tenantId, pageSize, canToggleRole, isClient]);
+  }, [tenantId, pageSize, canToggleRole, isClient, bumpWaveRefreshKey]);
 
   const mapViewSnapshot = useMemo<AccountMapViewSnapshot>(
     () => ({
@@ -596,7 +725,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       market: marketFilter,
       overdue: overdueOnly,
       overdueDays: overdueDaysWindow,
-      signals: signalsOnly,
+      signals: withSignalsOnly,
     }),
     [
       search,
@@ -607,7 +736,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       marketFilter,
       overdueOnly,
       overdueDaysWindow,
-      signalsOnly,
+      withSignalsOnly,
     ],
   );
 
@@ -639,7 +768,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setMarketFilter(parsed.market);
     setOverdueOnly(parsed.overdue);
     setOverdueDaysWindow(parsed.overdueDays);
-    setSignalsOnly(parsed.signals);
+    setWithSignalsOnly(parsed.signals);
   }, [searchParams]);
 
   const setCoverageFilter = (next: CoverageFilter) => {
@@ -656,7 +785,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setMarketFilter(snap.market);
     setOverdueOnly(snap.overdue);
     setOverdueDaysWindow(snap.overdueDays);
-    setSignalsOnly(snap.signals);
+    setWithSignalsOnly(snap.signals);
     setAiBanner(null);
   }, []);
 
@@ -683,6 +812,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setAiStates([]);
     setAiBanner(null);
     setPlanWaveBanner(null);
+    setWaveRefreshState({ tenantId: tenantId || null, tick: 0 });
     planWaveLoadedRef.current = false;
   }, [tenantId, pageSize]);
 
@@ -783,33 +913,48 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     }),
     [deferredSearch, coverage, stateFilter, aiStates, retailerFilter, marketFilter],
   );
-  const overdueCutoffMs = useMemo(
-    () => Date.now() - overdueDaysWindow * 86_400_000,
-    [overdueDaysWindow],
-  );
-  const overdue60CutoffMs = useMemo(() => Date.now() - 60 * 86_400_000, []);
-  const overdueCount = useMemo(
-    () => scopedStores.filter((s) => isStoreOverdueBy(s, overdue60CutoffMs)).length,
-    [scopedStores, overdue60CutoffMs],
-  );
+  const daysSinceLastVisitByKey = useMemo(() => {
+    const now = Date.now();
+    const map = new Map<string, number>();
+    for (const s of scopedStores) {
+      const days = daysSinceIsoDate(s.lastVisitDate, now);
+      if (days != null) map.set(s.key, days);
+    }
+    return map;
+  }, [scopedStores]);
+
+  const overdueDoorCount = useMemo(() => {
+    let count = 0;
+    for (const s of scopedStores) {
+      if (s.planned) continue;
+      const days = daysSinceLastVisitByKey.get(s.key);
+      if (days != null && days > 60) count += 1;
+    }
+    return count;
+  }, [scopedStores, daysSinceLastVisitByKey]);
+
   const [storeSignals, setStoreSignals] = useState<StoreSignalRow[]>([]);
   const [signalsSettledForTenant, setSignalsSettledForTenant] = useState<string | null>(
     null,
   );
+  const prevSignalsTenantRef = useRef<string | null | undefined>(tenantId);
   useEffect(() => {
     let active = true;
+    const normalizedTenantId = tenantId || null;
     const key = tenantId || "";
+    if (prevSignalsTenantRef.current !== tenantId) {
+      prevSignalsTenantRef.current = tenantId;
+      setStoreSignals([]);
+    }
     setSignalsSettledForTenant(null);
     void (async () => {
       try {
-        const res = await fetchQuery<AccountMapStoreSignalsQueryType>(
+        const rows = await prefetchAccountMapStoreSignals(
           environment,
-          AccountMapStoreSignalsQuery,
-          { tenantId: tenantId || null },
-          { fetchPolicy: waveRefreshKey > 0 ? "network-only" : "store-or-network" },
-        ).toPromise();
+          normalizedTenantId,
+          waveRefreshKey,
+        );
         if (!active) return;
-        const rows: StoreSignalRow[] = [...(res?.accountMapStoreSignals ?? [])];
         setStoreSignals(rows);
       } catch {
         if (active) setStoreSignals([]);
@@ -838,7 +983,14 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     () => scopedStoreSignals.filter(isOosOrReorderSignal).length,
     [scopedStoreSignals],
   );
-  const signalCount = scopedStoreSignals.length;
+  const signalStoreKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of scopedStores) {
+      if (matchesStoreSignal(s, scopedStoreSignals, false)) set.add(s.key);
+    }
+    return set;
+  }, [scopedStores, scopedStoreSignals]);
+  const signalStoreCount = signalStoreKeys.size;
 
   const baseFiltered = useMemo(
     () => filterStores(scopedStores, filters),
@@ -846,13 +998,24 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   );
   const filtered = useMemo(() => {
     let rows = overdueOnly
-      ? baseFiltered.filter((s) => isStoreOverdueBy(s, overdueCutoffMs))
+      ? baseFiltered.filter((s) => {
+          if (s.planned) return false;
+          const days = daysSinceLastVisitByKey.get(s.key);
+          return days != null && days > overdueDaysWindow;
+        })
       : baseFiltered;
-    if (signalsOnly) {
-      rows = rows.filter((s) => matchesStoreSignal(s, scopedStoreSignals, false));
+    if (withSignalsOnly) {
+      rows = rows.filter((s) => signalStoreKeys.has(s.key));
     }
     return rows;
-  }, [baseFiltered, overdueOnly, overdueCutoffMs, signalsOnly, scopedStoreSignals]);
+  }, [
+    baseFiltered,
+    overdueOnly,
+    overdueDaysWindow,
+    daysSinceLastVisitByKey,
+    withSignalsOnly,
+    signalStoreKeys,
+  ]);
   const counts = useMemo(() => storeCounts(scopedStores), [scopedStores]);
   const shown = useMemo(() => storeCounts(filtered), [filtered]);
   const states = useMemo(() => stateOptions(scopedStores), [scopedStores]);
@@ -889,7 +1052,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     }
   }, [optionsSettled, marketFilter, markets]);
   const filtering =
-    hasFilters({ ...filters, q: search }) || overdueOnly || signalsOnly;
+    hasFilters({ ...filters, q: search }) || overdueOnly || withSignalsOnly;
 
   const coverageSummary = useMemo(
     () => computeAccountCoverageSummary(filtering ? shown : counts),
@@ -899,7 +1062,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const territoryKey = territoryScope.active
     ? `terr:${territoryScope.states.join(",")}:${territoryScope.chains.join(",")}`
     : "nat";
-  const scope = `${tenantId ?? "all"}|${territoryKey}|${coverage}|${overdueOnly ? `od${overdueDaysWindow}` : ""}|${signalsOnly ? "sig" : ""}|${stateFilter}|${aiStates.join(",")}|${marketFilter}|${retailerFilter}|${deferredSearch.trim().toLowerCase()}`;
+  const scope = `${tenantId ?? "all"}|${territoryKey}|${coverage}|${overdueOnly ? `od${overdueDaysWindow}` : ""}|${withSignalsOnly ? "sig" : ""}|${stateFilter}|${aiStates.join(",")}|${marketFilter}|${retailerFilter}|${deferredSearch.trim().toLowerCase()}`;
   const fitKey = useMemo(() => storesFitKey(scope, filtered), [scope, filtered]);
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -1005,32 +1168,26 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       .slice(0, 6);
   }, [scopedStores]);
 
-  const signalStoreKeys = useMemo(() => {
-    const set = new Set<string>();
-    for (const s of filtered) {
-      if (matchesStoreSignal(s, scopedStoreSignals, false)) set.add(s.key);
-    }
-    return set;
-  }, [filtered, scopedStoreSignals]);
-
   const overdueStoreKeys = useMemo(() => {
     const set = new Set<string>();
     for (const s of filtered) {
-      if (isStoreOverdueBy(s, overdue60CutoffMs)) set.add(s.key);
+      if (s.planned) continue;
+      const days = daysSinceLastVisitByKey.get(s.key);
+      if (days != null && days > 60) set.add(s.key);
     }
     return set;
-  }, [filtered, overdue60CutoffMs]);
+  }, [filtered, daysSinceLastVisitByKey]);
 
   const [listSortKey, setListSortKey] = useState<AccountMapListSortKey>("default");
 
   const overdue45Keys = useMemo(() => {
     const set = new Set<string>();
     for (const s of filtered) {
-      const days = daysSinceIsoDate(s.lastVisitDate);
+      const days = daysSinceLastVisitByKey.get(s.key);
       if (days != null && days >= 45) set.add(s.key);
     }
     return set;
-  }, [filtered]);
+  }, [filtered, daysSinceLastVisitByKey]);
 
   const listStores = useMemo(
     () =>
@@ -1157,8 +1314,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
 
   const listShown = useMemo(() => storeCounts(listStores), [listStores]);
   const secondaryFilterCount =
-    (overdueOnly ? 1 : 0) +
-    (signalsOnly ? 1 : 0) +
     (stateFilter !== "all" || aiStates.length > 0 ? 1 : 0) +
     (marketFilter !== "all" ? 1 : 0) +
     (retailerFilter !== "all" ? 1 : 0);
@@ -1626,7 +1781,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           setOverdueDaysWindow(60);
           setOverdueOnly(false);
         }
-        setSignalsOnly(Boolean(parsed.signalsOnly));
+        setWithSignalsOnly(Boolean(parsed.signalsOnly));
         setMarketFilter("all");
         setRetailerFilter("all");
         setSearch(parsed.searchText);
@@ -1655,9 +1810,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       setExtraPins([]);
       setScanned(pageSize);
       autoFilled.current = null;
-      setWaveRefreshKey((k) => k + 1);
+      bumpWaveRefreshKey();
     },
-    [pageSize],
+    [pageSize, bumpWaveRefreshKey],
   );
   const onlyRetailer = useCallback((name: string) => {
     setRetailerFilter(retailerChainKey(name));
@@ -1668,7 +1823,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setCoverage("all");
     setOverdueOnly(false);
     setOverdueDaysWindow(60);
-    setSignalsOnly(false);
+    setWithSignalsOnly(false);
     setStateFilter("all");
     setAiStates([]);
     setAiBanner(null);
@@ -1990,11 +2145,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   <AccountMapFiltersPopover
                     filtering={filtering}
                     hasActiveMapBounds={Boolean(activeMapBounds)}
-                    overdueCount={overdueCount}
+                    overdueCount={overdueDoorCount}
                     overdueOnly={overdueOnly}
                     overdueDaysWindow={overdueDaysWindow}
-                    signalCount={signalCount}
-                    signalsOnly={signalsOnly}
+                    signalCount={signalStoreCount}
+                    signalsOnly={withSignalsOnly}
                     oosReorderCount={oosReorderCount}
                     stateFilter={stateFilter}
                     states={states}
@@ -2008,10 +2163,23 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     roster={roster}
                     onClearFilters={clearFilters}
                     onToggleOverdue={() => {
+                      const turningOn = !overdueOnly;
                       setOverdueDaysWindow(60);
                       setOverdueOnly((v) => !v);
+                      if (
+                        turningOn &&
+                        (coverage === "never_visited" || coverage === "planned")
+                      ) {
+                        setCoverageFilter("all");
+                      }
                     }}
-                    onToggleSignals={() => setSignalsOnly((v) => !v)}
+                    onToggleSignals={() => {
+                      const turningOn = !withSignalsOnly;
+                      setWithSignalsOnly((v) => !v);
+                      if (turningOn && coverage === "never_visited") {
+                        setCoverageFilter("all");
+                      }
+                    }}
                     onStateChange={(next) => {
                       setStateFilter(next);
                       setAiStates([]);
@@ -2031,13 +2199,16 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         }
       >
         {chips.map((c) => {
-          const on = coverage === c.key && !overdueOnly;
+          const on =
+            coverage === c.key &&
+            (c.key !== "all" || (!overdueOnly && !withSignalsOnly));
           return (
             <button
               key={c.key}
               type="button"
               onClick={() => {
                 setOverdueOnly(false);
+                if (c.key === "all") setWithSignalsOnly(false);
                 setCoverageFilter(c.key);
               }}
               aria-pressed={on}
@@ -2056,6 +2227,62 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             </button>
           );
         })}
+        <button
+          type="button"
+          data-testid="account-map-chip-overdue"
+          onClick={() => {
+            const turningOn = !overdueOnly;
+            setOverdueDaysWindow(60);
+            setOverdueOnly((prev) => !prev);
+            if (
+              turningOn &&
+              (coverage === "never_visited" || coverage === "planned")
+            ) {
+              setCoverageFilter("all");
+            }
+          }}
+          aria-pressed={overdueOnly}
+          title="Stores whose last filed demo was more than 60 days ago with no upcoming visit planned"
+          className="chip chip-muted tab-num cursor-pointer"
+          style={
+            overdueOnly
+              ? {
+                  color: "var(--spark-warn-ink)",
+                  borderColor: "var(--spark-warn-border)",
+                  background: "var(--spark-warn-bg)",
+                }
+              : undefined
+          }
+        >
+          Overdue · {overdueDoorCount.toLocaleString("en-US")}
+        </button>
+        {signalStoreKeys.size > 0 || withSignalsOnly ? (
+          <button
+            type="button"
+            data-testid="account-map-chip-signals"
+            onClick={() => {
+              const turningOn = !withSignalsOnly;
+              setWithSignalsOnly((prev) => !prev);
+              if (turningOn && coverage === "never_visited") {
+                setCoverageFilter("all");
+              }
+            }}
+            aria-pressed={withSignalsOnly}
+            title="Stores with out-of-stock alerts, buyer reorder leads, or competitor promos from recent recaps"
+            className="chip chip-muted tab-num cursor-pointer"
+            style={
+              withSignalsOnly
+                ? {
+                    color: "var(--spark-flag-ink)",
+                    borderColor: "rgba(239, 90, 42, 0.36)",
+                    background: "rgba(239, 90, 42, 0.12)",
+                  }
+                : undefined
+            }
+          >
+            Field signals · {signalStoreCount.toLocaleString("en-US")}
+          </button>
+        ) : null}
       </SparkFilterBar>
 
       {planWaveBanner ? (
@@ -2643,19 +2870,33 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               style={{ outlineColor: "var(--spark-text)" }}
             >
               {pinnedSelectedStore ? (
-                <StoreRow
-                  key={`pinned-${pinnedSelectedStore.key}`}
-                  store={pinnedSelectedStore}
-                  selected
-                  hovered={pinnedSelectedStore.key === hoveredKey}
-                  checkedForWave={selectedWaveKeys.has(pinnedSelectedStore.key)}
-                  onHoverChange={setHoveredKey}
-                  onToggleWave={toggleWaveFromStoreRow}
-                  onShowOnMap={showOnMap}
-                  onSchedule={schedule}
-                  onOpenProfile={openProfile}
-                  onRegisterRow={registerRowEl}
-                />
+                (() => {
+                  const daysSinceLastVisit =
+                    daysSinceLastVisitByKey.get(pinnedSelectedStore.key) ?? null;
+                  return (
+                    <StoreRow
+                      key={`pinned-${pinnedSelectedStore.key}`}
+                      store={pinnedSelectedStore}
+                      selected
+                      hovered={pinnedSelectedStore.key === hoveredKey}
+                      checkedForWave={selectedWaveKeys.has(pinnedSelectedStore.key)}
+                      hasFieldSignal={signalStoreKeys.has(pinnedSelectedStore.key)}
+                      overdueDays={
+                        !pinnedSelectedStore.planned &&
+                        daysSinceLastVisit != null &&
+                        daysSinceLastVisit > 60
+                          ? daysSinceLastVisit
+                          : null
+                      }
+                      onHoverChange={setHoveredKey}
+                      onToggleWave={toggleWaveFromStoreRow}
+                      onShowOnMap={showOnMap}
+                      onSchedule={schedule}
+                      onOpenProfile={openProfile}
+                      onRegisterRow={registerRowEl}
+                    />
+                  );
+                })()
               ) : null}
               {virtualRail.topSpacerPx > 0 ? (
                 <li
@@ -2667,21 +2908,32 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   }}
                 />
               ) : null}
-              {virtualRail.items.map((s) => (
-                <StoreRow
-                  key={s.key}
-                  store={s}
-                  selected={s.key === selectedKey}
-                  hovered={s.key === hoveredKey}
-                  checkedForWave={selectedWaveKeys.has(s.key)}
-                  onHoverChange={setHoveredKey}
-                  onToggleWave={toggleWaveFromStoreRow}
-                  onShowOnMap={showOnMap}
-                  onSchedule={schedule}
-                  onOpenProfile={openProfile}
-                  onRegisterRow={registerRowEl}
-                />
-              ))}
+              {virtualRail.items.map((s) => {
+                const daysSinceLastVisit = daysSinceLastVisitByKey.get(s.key) ?? null;
+                return (
+                  <StoreRow
+                    key={s.key}
+                    store={s}
+                    selected={s.key === selectedKey}
+                    hovered={s.key === hoveredKey}
+                    checkedForWave={selectedWaveKeys.has(s.key)}
+                    hasFieldSignal={signalStoreKeys.has(s.key)}
+                    overdueDays={
+                      !s.planned &&
+                      daysSinceLastVisit != null &&
+                      daysSinceLastVisit > 60
+                        ? daysSinceLastVisit
+                        : null
+                    }
+                    onHoverChange={setHoveredKey}
+                    onToggleWave={toggleWaveFromStoreRow}
+                    onShowOnMap={showOnMap}
+                    onSchedule={schedule}
+                    onOpenProfile={openProfile}
+                    onRegisterRow={registerRowEl}
+                  />
+                );
+              })}
               {virtualRail.bottomSpacerPx > 0 ? (
                 <li
                   aria-hidden="true"
@@ -2975,8 +3227,19 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
 };
 
 export const AccountMapBody: React.FC = () => {
+  const { tenantId } = useAuthStore();
   const apiKey = (import.meta as { env?: Record<string, string> }).env
     ?.VITE_GOOGLE_MAPS_API_KEY;
+
+  // Kick off AccountMapStoreSignalsQuery at T=0ms in parallel with AccountMapQuery
+  // (outside Suspense) so Inner attaches to the in-flight promise instead of
+  // starting a sequential waterfall after AccountMapQuery resolves.
+  useEffect(() => {
+    void prefetchAccountMapStoreSignals(environment, tenantId || null, 0).catch(
+      () => {},
+    );
+  }, [tenantId]);
+
   return (
     <Suspense fallback={<PanelSkeleton label="Loading account map" />}>
       <Inner apiKey={apiKey} />

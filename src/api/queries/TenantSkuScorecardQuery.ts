@@ -45,6 +45,8 @@ export const TenantSkuScorecardQuery = graphql`
         unitsPerDemo
         conversionPct
         firstTimePct
+        conversionSampledBase
+        firstTimeBase
         themesSource
         priorDemosCount
         priorSamplesCount

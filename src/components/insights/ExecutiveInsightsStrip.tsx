@@ -336,8 +336,8 @@ export const ExecutiveInsightsSkeleton: React.FC<{ chromeless?: boolean }> = ({
     aria-label="Loading program pulse"
     className={
       chromeless
-        ? "min-h-[84px] rounded-[12px] p-4 animate-pulse"
-        : "spark-card min-h-[84px] p-5 lg:p-6 animate-pulse"
+        ? "min-h-[84px] rounded-xl p-4 animate-pulse"
+        : "spark-card spark-data-card rounded-xl min-h-[84px] animate-pulse"
     }
     style={
       chromeless
@@ -345,7 +345,7 @@ export const ExecutiveInsightsSkeleton: React.FC<{ chromeless?: boolean }> = ({
             border: "1px solid var(--spark-hairline, var(--spark-border))",
             background: "var(--spark-surface-2)",
           }
-        : { borderRadius: 22 }
+        : undefined
     }
   >
     <div
@@ -777,8 +777,7 @@ const PulseCard: React.FC<{
 
   return (
     <div
-      className={chromeless ? undefined : "spark-card p-5 lg:p-6"}
-      style={chromeless ? undefined : { borderRadius: 22 }}
+      className={chromeless ? undefined : "spark-card spark-data-card rounded-xl"}
     >
       <div className="flex items-end justify-between mb-4 flex-wrap gap-3">
         <div className="min-w-0">

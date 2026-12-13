@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s57o",
+    date: "December 12, 2026",
+    title: "Wave 19 Data Credibility, Sub-Report Cohesion, Zero-Waterfall Speed & Grounded GPT-6.2 Sol Executive/Merchandising Briefs",
+    staffOnly: true,
+    items: [
+      "Data Credibility & Denominator Parity (`shelf_voice_hub.py`, `sku_scorecard.py`, `pilot/portfolio.py`, `SkuScorecardPage.tsx`, `ShelfVoicePage.tsx`, `SparkPortfolio.tsx`): aligned per-store `osa_rate_pct` to `on_shelf / (on_shelf + not_found)` excluding unclear photos, exposed `conversionSampledBase` / `firstTimeBase` and gated `conv_delta_pp` on `demos >= 2 && conv_base >= 10`, muted `n < 3` rate tints with low-sample badges, added `(n=X)` market bar labels, required `recapsApproved >= 3 && consumersSampled >= 25` before crowning top-converting portfolio brands, and added equal-length prior-window deltas on `MultiBrandPortfolioView`.",
+      "Sub-Report Layout, Tables & Account Map Triage (`BuyerReportPage.tsx`, `RetailerPosPage.tsx`, `SparkClientDashboard.tsx`, `SparkReports.tsx`, `ClientProgramSnapshot.tsx`, `StoreInsightsCards.tsx`, `ExecutiveInsightsStrip.tsx`, `SparkAccountMap.tsx`, `StoreSignalsCard.tsx`): added `computeMicroBarPct` inline magnitude bars + sticky headers/Store col on POS & Buyer tables, layout-matched skeletons for POS & Portfolio, `SparkEmptyState` in Shelf & Voice, tucked `SavedViewsDigestBar` behind lazy toolbar toggles across 4 sub-reports (deferring `SavedReportViewsQuery`), consolidated Shelf exports into `Export & share`, synced embedded Program Report horizon 2-way with Client Home and removed duplicate embedded headers / copy buttons / `22px` radii, promoted `Overdue` (>60d) and `Field signals` filter chips + store-rail badges on Account Map, and added `Show all (N)` in `StoreSignalsCard`.",
+      "Speed, Caching & Grounded AI Briefs (`ai_report_briefs.py`, `report_types.py`, `shelf_schema.py`, `store_signals.py`, `store_signals_schema.py`, `events/queries.py`, `WeeklySummaryCard.tsx`, `ProgramBriefCard.tsx`): wrapped `list_account_map_store_signals` in `cached_tenant_report`, switched `account_map_pins`, `account_map_pin_total`, `account_map_coverage`, and `account_map_store_signals` resolvers to `run_offthread`, eliminated 3 sequential client GraphQL waterfalls (`WeeklySummaryCard` lazy archive, parallel `AccountMapStoreSignalsQuery` prefetch, parallel prior-window `ConsumerBreakdownQuery` prefetch), and shipped cached `tenantProgramAiBrief` & `shelfVoiceAiBrief` powered by `gpt-6.2-sol` (+ `claude-sonnet-5-5` failover) with `unsupported_numbers` verification (zero DB migrations).",
+    ],
+  },
+  {
     id: "2026-12-12s56o",
     date: "December 12, 2026",
     title: "Wave 18 High-Agency Studio Polish: Single-Row 5-Up KPI Strip, Topbar Ask Spark Dock, Driver Ledger, Tighter Admin Ops Chrome & Editorial Client Recap Cards",
@@ -649,6 +660,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-12s57o",
+  "2026-12-12s57",
   "2026-12-12s56o",
   "2026-12-12s56",
   "2026-12-12s55o",

@@ -1,7 +1,18 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { ArrowUpDown, Check, Copy, Download, HelpCircle, Presentation, Search, X } from "lucide-react";
+import {
+  ArrowUpDown,
+  Bookmark,
+  Check,
+  Copy,
+  Download,
+  HelpCircle,
+  Presentation,
+  Search,
+  X,
+} from "lucide-react";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import {
   computePosHaloMultiple,
   computePosLiftPct,
@@ -13,7 +24,6 @@ import {
   formatPosVelocityBrief,
 } from "./retailerPosBriefHelpers";
 import { PlanGateCallout } from "./PlanGateCallout";
-import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { SparkIllustration } from "@/shared/SparkIllustration";
@@ -88,6 +98,72 @@ const OK_BANNER_STYLE = {
 
 const haloValueLabels = valueLabels("all");
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
+
+export const RetailerPosSkeleton: React.FC = () => (
+  <div
+    data-testid="retailer-pos-skeleton"
+    aria-busy="true"
+    aria-label="Loading POS analytics"
+    className="space-y-6 w-full"
+  >
+    {/* 4-up KPI shimmer strip */}
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="spark-card p-4 space-y-2.5">
+          <div className="skeleton-block h-3 w-24 rounded" />
+          <div className="skeleton-block h-7 w-28 rounded-md" />
+          <div className="skeleton-block h-3 w-32 rounded" />
+        </div>
+      ))}
+    </div>
+
+    {/* Chart card skeleton */}
+    <div className="spark-card p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-1.5">
+          <div className="skeleton-block h-4 w-56 rounded" />
+          <div className="skeleton-block h-3 w-40 rounded" />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="skeleton-block h-7 w-28 rounded-lg" />
+          <div className="skeleton-block h-7 w-24 rounded-lg" />
+        </div>
+      </div>
+      <div className="skeleton-block h-[220px] w-full rounded-xl" />
+    </div>
+
+    {/* 6-row table skeleton */}
+    <div className="spark-card p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="skeleton-block h-5 w-64 rounded" />
+        <div className="flex items-center gap-2">
+          <div className="skeleton-block h-8 w-44 rounded-lg" />
+          <div className="skeleton-block h-8 w-24 rounded-lg" />
+        </div>
+      </div>
+      <div
+        className="rounded-lg overflow-hidden"
+        style={{ border: "1px solid var(--spark-border)" }}
+      >
+        {[0, 1, 2, 3, 4, 5].map((row) => (
+          <div
+            key={row}
+            className="flex items-center justify-between gap-4 px-3 py-3"
+            style={{
+              borderTop: row > 0 ? "1px solid var(--spark-border)" : undefined,
+            }}
+          >
+            <div className="skeleton-block h-4 w-44 rounded" />
+            <div className="skeleton-block h-4 w-20 rounded hidden sm:block" />
+            <div className="skeleton-block h-4 w-16 rounded" />
+            <div className="skeleton-block h-4 w-16 rounded" />
+            <div className="skeleton-block h-4 w-16 rounded hidden md:block" />
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+);
 
 const PosMetricExplainer: React.FC<{
   id: string;
@@ -398,6 +474,20 @@ const PosBody: React.FC<{
     };
   }, [filteredSortedStoreWeeks]);
 
+  const { maxRegisterUnits, maxAdjustedUnits } = useMemo(() => {
+    let maxRaw = 0;
+    let maxAdj = 0;
+    for (const sw of filteredSortedStoreWeeks) {
+      if (sw.registerUnits != null && sw.registerUnits > maxRaw) {
+        maxRaw = sw.registerUnits;
+      }
+      if (sw.adjustedRegisterUnits != null && sw.adjustedRegisterUnits > maxAdj) {
+        maxAdj = sw.adjustedRegisterUnits;
+      }
+    }
+    return { maxRegisterUnits: maxRaw, maxAdjustedUnits: maxAdj };
+  }, [filteredSortedStoreWeeks]);
+
   const toggleWeekSort = (
     nextKey:
       | "store"
@@ -436,11 +526,7 @@ const PosBody: React.FC<{
   }, [haloBaseline, appearance]);
 
   if (!ws || !pos) {
-    return (
-      <p className="text-sm" style={META}>
-        Loading POS analytics…
-      </p>
-    );
+    return <RetailerPosSkeleton />;
   }
 
   const handleFile = async (f: File | null) => {
@@ -1615,9 +1701,12 @@ const PosBody: React.FC<{
               </button>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="max-h-[68vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
             <table className="w-full text-left text-xs">
-              <thead>
+              <thead
+                className="sticky top-0 z-[2] bg-[var(--spark-surface)]"
+                style={{ borderBottom: "1px solid var(--spark-border)" }}
+              >
                 <tr style={META}>
                   {(
                     [
@@ -1634,7 +1723,11 @@ const PosBody: React.FC<{
                   ).map(([key, label, align]) => (
                     <th
                       key={key}
-                      className={`py-2 pr-3 ${align}`}
+                      className={`py-2 pr-3 ${align} ${
+                        key === "store"
+                          ? "pl-3 sticky left-0 z-[3] bg-[var(--spark-surface)]"
+                          : ""
+                      }`.trim()}
                       aria-sort={
                         weekSortKey === key
                           ? weekSortDir === "asc"
@@ -1678,12 +1771,21 @@ const PosBody: React.FC<{
                     sw.adjustedRegisterUnits,
                     liftNum,
                   );
+                  const rawPosBarPct = computeMicroBarPct(
+                    sw.registerUnits,
+                    maxRegisterUnits,
+                  );
+                  const adjPosBarPct = computeMicroBarPct(
+                    sw.adjustedRegisterUnits,
+                    maxAdjustedUnits,
+                  );
                   return (
                   <tr
                     key={`${sw.storeKey}:${sw.weekStart}`}
+                    className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors"
                     style={{ borderTop: "1px solid var(--spark-border)" }}
                   >
-                    <td className="py-2.5 pr-3">
+                    <td className="py-2.5 pl-3 pr-3 sticky left-0 z-[1] bg-[var(--spark-surface)]">
                       <button
                         type="button"
                         onClick={() =>
@@ -1706,12 +1808,42 @@ const PosBody: React.FC<{
                     </td>
                     <td className="py-2.5 pr-3 text-right tab-num">{sw.repObservedUnits}</td>
                     <td className="py-2.5 pr-3 text-right tab-num">
-                      {sw.registerUnits != null ? sw.registerUnits : "Missing"}
+                      <div className="relative py-1 px-1.5">
+                        {rawPosBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-magnitude-bar="register-units"
+                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                            style={{
+                              width: `${rawPosBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.06)",
+                            }}
+                          />
+                        ) : null}
+                        <span className="relative z-[1]">
+                          {sw.registerUnits != null ? sw.registerUnits : "Missing"}
+                        </span>
+                      </div>
                     </td>
                     <td className="py-2.5 pr-3 text-right tab-num font-semibold">
-                      {sw.adjustedRegisterUnits != null
-                        ? sw.adjustedRegisterUnits
-                        : "Missing"}
+                      <div className="relative py-1 px-1.5">
+                        {adjPosBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-magnitude-bar="adjusted-pos"
+                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                            style={{
+                              width: `${adjPosBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.06)",
+                            }}
+                          />
+                        ) : null}
+                        <span className="relative z-[1]">
+                          {sw.adjustedRegisterUnits != null
+                            ? sw.adjustedRegisterUnits
+                            : "Missing"}
+                        </span>
+                      </div>
                     </td>
                     <td className="py-2.5 pr-3 text-right tab-num font-semibold">
                       {halo != null ? (
@@ -1738,7 +1870,7 @@ const PosBody: React.FC<{
                           : "No baseline"}
                       </div>
                     </td>
-                    <td className="py-2.5 text-right tab-num">
+                    <td className="py-2.5 pr-3 text-right tab-num">
                       {sw.roi != null ? `${sw.roi}x` : "Withheld"}
                     </td>
                   </tr>
@@ -1746,14 +1878,13 @@ const PosBody: React.FC<{
                 })}
               </tbody>
               <tfoot
-                className="sticky bottom-0"
+                className="sticky bottom-0 z-[2] bg-[var(--spark-surface)]"
                 style={{
-                  background: "var(--spark-surface)",
                   borderTop: "1px solid var(--spark-border-strong, var(--spark-border))",
                 }}
               >
                 <tr className="font-semibold">
-                  <td className="py-2.5 pr-3">
+                  <td className="py-2.5 pl-3 pr-3 sticky left-0 z-[3] bg-[var(--spark-surface)]">
                     Total ({filteredSortedStoreWeeks.length} rows)
                   </td>
                   <td className="py-2.5 pr-3" style={META}>—</td>
@@ -1783,7 +1914,7 @@ const PosBody: React.FC<{
                       ? storeWeekTotals.lift.toLocaleString("en-US")
                       : "—"}
                   </td>
-                  <td className="py-2.5 text-right tab-num">
+                  <td className="py-2.5 pr-3 text-right tab-num">
                     {pos.roi != null ? `${pos.roi}x` : "—"}
                   </td>
                 </tr>
@@ -1849,6 +1980,7 @@ export const RetailerPosPage: React.FC = () => {
   const [customEnd, setCustomEnd] = useState(
     () => searchParams.get("to") ?? "",
   );
+  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [fetchKey, setFetchKey] = useState(0);
   const [isPending, startTransition] = useTransition();
 
@@ -1909,64 +2041,89 @@ export const RetailerPosPage: React.FC = () => {
         title="Retailer POS sales, lift & ROI"
         support="Deduplicates multiple demos in the same store-week, subtracts linked crew product purchases in adjusted views, and withholds lift/ROI until baseline and cost coverage hold."
         action={
-          <PilotPeriodBar
-            range={range}
-            onRangeChange={(next) => startTransition(() => setRange(next))}
-            customStart={customStart}
-            onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
-            customEnd={customEnd}
-            onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
-            ariaLabel="Retailer POS date window"
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <PilotPeriodBar
+              range={range}
+              onRangeChange={(next) => startTransition(() => setRange(next))}
+              customStart={customStart}
+              onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
+              customEnd={customEnd}
+              onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
+              ariaLabel="Retailer POS date window"
+            />
+            <button
+              type="button"
+              data-testid="toggle-saved-views-btn"
+              aria-expanded={savedViewsOpen}
+              onClick={() => setSavedViewsOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+              style={
+                savedViewsOpen
+                  ? {
+                      background: "var(--spark-selected-bg)",
+                      color: "var(--spark-selected-ink)",
+                      border: "1px solid transparent",
+                    }
+                  : FIELD_STYLE
+              }
+            >
+              <Bookmark size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>Saved views</span>
+            </button>
+          </div>
         }
       />
       <TerritoryScopeBadge
         scope={scope}
         onResetToNational={handleResetToNational}
       />
-      <SavedViewsDigestBar
-        surface="retailer_pos"
-        defaultPlaceholder="Retailer POS Lift & Halo · Active Scope"
-        currentFilters={{
-          range,
-          ...(customStart ? { customStart } : {}),
-          ...(customEnd ? { customEnd } : {}),
-          ...(scope.active && scope.states.length > 0
-            ? { states: scope.states.join(",") }
-            : {}),
-          ...(scope.active && scope.chains.length > 0
-            ? { chains: scope.chains.join(",") }
-            : {}),
-        }}
-        onApply={(f) => {
-          startTransition(() => {
-            if (f.range) setRange(f.range as PilotRangeKey);
-            if (f.customStart !== undefined) setCustomStart(f.customStart);
-            if (f.customEnd !== undefined) setCustomEnd(f.customEnd);
-            if (f.states !== undefined || f.chains !== undefined) {
-              const nextStates = (f.states ?? "")
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean);
-              const nextChains = (f.chains ?? "")
-                .split(",")
-                .map((c) => c.trim())
-                .filter(Boolean);
-              useTerritoryStore.getState().setTerritory({
-                states: nextStates,
-                chains: nextChains,
-                mode:
-                  nextStates.length > 0 || nextChains.length > 0
-                    ? "territory"
-                    : "national",
+      {savedViewsOpen && (
+        <div className="mb-4">
+          <SavedViewsDigestBar
+            surface="retailer_pos"
+            defaultPlaceholder="Retailer POS Lift & Halo · Active Scope"
+            currentFilters={{
+              range,
+              ...(customStart ? { customStart } : {}),
+              ...(customEnd ? { customEnd } : {}),
+              ...(scope.active && scope.states.length > 0
+                ? { states: scope.states.join(",") }
+                : {}),
+              ...(scope.active && scope.chains.length > 0
+                ? { chains: scope.chains.join(",") }
+                : {}),
+            }}
+            onApply={(f) => {
+              startTransition(() => {
+                if (f.range) setRange(f.range as PilotRangeKey);
+                if (f.customStart !== undefined) setCustomStart(f.customStart);
+                if (f.customEnd !== undefined) setCustomEnd(f.customEnd);
+                if (f.states !== undefined || f.chains !== undefined) {
+                  const nextStates = (f.states ?? "")
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  const nextChains = (f.chains ?? "")
+                    .split(",")
+                    .map((c) => c.trim())
+                    .filter(Boolean);
+                  useTerritoryStore.getState().setTerritory({
+                    states: nextStates,
+                    chains: nextChains,
+                    mode:
+                      nextStates.length > 0 || nextChains.length > 0
+                        ? "territory"
+                        : "national",
+                  });
+                }
               });
-            }
-          });
-        }}
-      />
+            }}
+          />
+        </div>
+      )}
       {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
       <div className={isPending ? "spark-pending-dim" : undefined}>
-        <Suspense fallback={<PanelSkeleton label="Loading POS analytics" />}>
+        <Suspense fallback={<RetailerPosSkeleton />}>
           <PosBody
             key={tenantId ?? "none"}
             tenantId={tenantId ? String(tenantId) : null}

@@ -1702,6 +1702,27 @@ export function ProgramReportBody({
     }
   }, [comparePrior]);
 
+  // Prefetch prior-period ConsumerBreakdownQuery in parallel with the current
+  // window so PriorConsumersDelta resolves from Relay cache without a sequential waterfall.
+  useEffect(() => {
+    if (!comparePrior || !tenantId || !priorWin) return;
+    const priorVariables = {
+      tenantId,
+      startDate: priorWin.startDate,
+      endDate: priorWin.endDate,
+      ...territoryArgs,
+    };
+    const subscription = fetchQuery<ConsumerBreakdownQueryType>(
+      environment,
+      ConsumerBreakdownQuery,
+      priorVariables,
+      { fetchPolicy: "store-or-network" },
+    ).subscribe({});
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [comparePrior, tenantId, priorWin, territoryArgs, environment]);
+
   useEffect(() => {
     setBriefHasContent(false);
     const el = briefSlotRef.current;
@@ -1887,6 +1908,7 @@ export function ProgramReportBody({
     <>
       <div ref={exportMenuRef} className="relative">
         <SparkGhostButton
+          className={embedded ? "!py-1 !px-2.5 !text-xs" : ""}
           onClick={() => setExportMenuOpen((v) => !v)}
           aria-haspopup="menu"
           aria-expanded={exportMenuOpen}
@@ -2011,6 +2033,7 @@ export function ProgramReportBody({
       </div>
 
       <SparkPrimaryButton
+        className={embedded ? "!py-1 !px-2.5 !text-xs" : ""}
         onClick={() => setBuyerPackOpen(true)}
         disabled={!tenantId}
         title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
@@ -2049,38 +2072,16 @@ export function ProgramReportBody({
             </div>
           ) : null}
 
-          <div className="print:hidden">
-            {embedded ? (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
-                  <h2
-                    className="display font-semibold text-lg m-0"
-                    style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
-                  >
-                    Program report
-                  </h2>
-                  <Link
-                    to="/reports"
-                    className="inline-flex items-center gap-1 text-xs font-medium no-underline hover:underline underline-offset-4"
-                    style={{ color: "var(--spark-text-secondary)" }}
-                  >
-                    <span>Open full Reports hub</span>
-                    <ArrowRight size={12} strokeWidth={2} aria-hidden="true" />
-                  </Link>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {reportHeaderActions}
-                </div>
-              </div>
-            ) : (
+          {!embedded ? (
+            <div className="print:hidden">
               <SparkPageHeader
                 eyebrow={`Reports · ${range.label}`}
                 title="Program report"
                 infoTip="Approved recap metrics, photos, and consumer feedback for the selected window. Consumers counted are sampled — not reach or total samples handed out."
                 action={reportHeaderActions}
               />
-            )}
-          </div>
+            </div>
+          ) : null}
 
           {/* Single slim sticky control bar: segmented Focus Lens on the left, compact filter popovers on the right */}
           <div className="spark-insights-range sticky z-20 overflow-visible print:hidden !py-2 space-y-2">
@@ -2530,6 +2531,21 @@ export function ProgramReportBody({
                     </div>
                   ) : null}
                 </div>
+
+                {embedded ? (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="hidden sm:inline-block h-4 w-px shrink-0"
+                      style={{
+                        background: "var(--spark-hairline, var(--spark-border))",
+                      }}
+                    />
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {reportHeaderActions}
+                    </div>
+                  </>
+                ) : null}
               </div>
             </div>
 
@@ -3256,6 +3272,8 @@ export function ProgramReportBody({
                       tenantId={tenantId}
                       startDate={startYmd}
                       endDate={endYmd}
+                      states={territoryArgs.states}
+                      chains={territoryArgs.chains}
                       preset={customIncomplete ? "90" : rangeKey}
                       staff={isStaffView}
                       canWrite={!customIncomplete}

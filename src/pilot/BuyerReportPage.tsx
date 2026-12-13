@@ -37,7 +37,20 @@ import type { PilotMutationsReassignStoreActionMutation as ReassignActionType } 
 import type { PilotMutationsVerifyRestockMutation as VerifyRestockType } from "@/api/mutations/__generated__/PilotMutationsVerifyRestockMutation.graphql";
 import type { PilotMutationsCompleteRebookMutation as CompleteRebookType } from "@/api/mutations/__generated__/PilotMutationsCompleteRebookMutation.graphql";
 import type { PilotMutationsSetBuyerDigestMutation as SetBuyerDigestType } from "@/api/mutations/__generated__/PilotMutationsSetBuyerDigestMutation.graphql";
-import { ArrowUpDown, CalendarClock, Check, Copy, Download, Presentation, Search, X } from "lucide-react";
+import {
+  ArrowUpDown,
+  Bookmark,
+  CalendarClock,
+  Check,
+  Copy,
+  Download,
+  Presentation,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { BuyerPitchDeckShareCard } from "./BuyerPitchDeckShareCard";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import ShelfOosRadarCard from "@/components/reports/ShelfOosRadarCard";
@@ -304,6 +317,10 @@ const BuyerReportBody: React.FC<{
   setMarketFilter: (v: string) => void;
   providerUuid: string;
   setProviderUuid: (v: string) => void;
+  minVisits?: number;
+  posMatchOnly?: boolean;
+  needsActionOnly?: boolean;
+  onResetExtraFilters?: () => void;
   cacheBreaker: number;
   fetchKey: string | number;
   bump: () => void;
@@ -317,6 +334,10 @@ const BuyerReportBody: React.FC<{
   setMarketFilter,
   providerUuid,
   setProviderUuid,
+  minVisits = 0,
+  posMatchOnly = false,
+  needsActionOnly = false,
+  onResetExtraFilters,
   cacheBreaker,
   fetchKey,
   bump,
@@ -439,10 +460,48 @@ const BuyerReportBody: React.FC<{
     return Array.from(seen).sort((a, b) => a.localeCompare(b));
   }, [reportRows]);
 
-  const filteredReportRows = useMemo(
-    () => filterBuyerReportRows(reportRows, rowSearch, quickFilter),
-    [reportRows, rowSearch, quickFilter],
-  );
+  const filteredReportRows = useMemo(() => {
+    const base = filterBuyerReportRows(reportRows, rowSearch, quickFilter);
+    if (minVisits <= 0 && !posMatchOnly && !needsActionOnly) return base;
+    return base.filter((r) => {
+      if (minVisits > 0 && (r.visitCount ?? 0) < minVisits) return false;
+      if (posMatchOnly && r.adjustedRegisterUnits == null) return false;
+      if (needsActionOnly) {
+        const hasRec = Boolean(r.recommendationSummary || r.recommendationId);
+        if (!hasRec || Boolean(r.currentActionType)) return false;
+      }
+      return true;
+    });
+  }, [reportRows, rowSearch, quickFilter, minVisits, posMatchOnly, needsActionOnly]);
+
+  const {
+    maxVisits,
+    maxObservedUnits,
+    maxUnitsPerVisit,
+    maxRegisterUnits,
+  } = useMemo(() => {
+    let visitsMax = 0;
+    let observedMax = 0;
+    let upvMax = 0;
+    let registerMax = 0;
+    for (const r of filteredReportRows) {
+      if ((r.visitCount ?? 0) > visitsMax) visitsMax = r.visitCount ?? 0;
+      if ((r.repObservedUnits ?? 0) > observedMax) {
+        observedMax = r.repObservedUnits ?? 0;
+      }
+      const upv = computeUnitsPerVisit(r.repObservedUnits, r.visitCount);
+      if (upv != null && upv > upvMax) upvMax = upv;
+      if (r.adjustedRegisterUnits != null && r.adjustedRegisterUnits > registerMax) {
+        registerMax = r.adjustedRegisterUnits;
+      }
+    }
+    return {
+      maxVisits: visitsMax,
+      maxObservedUnits: observedMax,
+      maxUnitsPerVisit: upvMax,
+      maxRegisterUnits: registerMax,
+    };
+  }, [filteredReportRows]);
 
   const medianUnitsPerVisit = useMemo(() => {
     const vals = filteredReportRows
@@ -813,6 +872,7 @@ const BuyerReportBody: React.FC<{
               onClick={() => {
                 setRowSearch("");
                 setQuickFilter("all");
+                onResetExtraFilters?.();
               }}
               className="spark-btn-ghost !py-1 !px-3 !text-xs cursor-pointer"
             >
@@ -893,9 +953,20 @@ const BuyerReportBody: React.FC<{
                   const cpu = computeCostPerUnit(r.supportedBrandCost, r.repObservedUnits, {
                     incomplete: r.hasIncompleteCost,
                   });
+                  const visitsBarPct = computeMicroBarPct(r.visitCount, maxVisits);
+                  const observedBarPct = computeMicroBarPct(
+                    r.repObservedUnits,
+                    maxObservedUnits,
+                  );
+                  const upvBarPct = computeMicroBarPct(upv, maxUnitsPerVisit);
+                  const registerBarPct = computeMicroBarPct(
+                    r.adjustedRegisterUnits,
+                    maxRegisterUnits,
+                  );
                   return (
                   <tr
                     key={r.storeKey}
+                    className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors"
                     style={{ borderTop: "1px solid var(--spark-border)" }}
                   >
                     <td
@@ -923,27 +994,70 @@ const BuyerReportBody: React.FC<{
                     <td className="py-2.5 pr-3">
                       {r.providers.length > 0 ? r.providers.join(", ") : "—"}
                     </td>
-                    <td className="py-2.5 pr-3 text-right tab-num">{r.visitCount}</td>
-                    <td className="py-2.5 pr-3 text-right tab-num">{r.repObservedUnits}</td>
                     <td className="py-2.5 pr-3 text-right tab-num">
-                      <div className="font-semibold">
-                        {upv != null ? upv.toFixed(1) : "—"}
+                      <div className="relative py-1 px-1.5">
+                        {visitsBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-magnitude-bar="visits"
+                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                            style={{
+                              width: `${visitsBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.06)",
+                            }}
+                          />
+                        ) : null}
+                        <span className="relative z-[1]">{r.visitCount}</span>
                       </div>
-                      {vsMed != null && filteredReportRows.length >= 2 ? (
-                        <div
-                          className="text-[10px] font-medium"
-                          style={{
-                            color:
-                              vsMed > 0
-                                ? "var(--spark-ok-ink)"
-                                : vsMed < 0
-                                  ? "var(--spark-warn-ink, var(--spark-text-meta))"
-                                  : "var(--spark-text-meta)",
-                          }}
-                        >
-                          {vsMed > 0 ? `+${vsMed}%` : `${vsMed}%`} vs med
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tab-num">
+                      <div className="relative py-1 px-1.5">
+                        {observedBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-magnitude-bar="observed"
+                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                            style={{
+                              width: `${observedBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.06)",
+                            }}
+                          />
+                        ) : null}
+                        <span className="relative z-[1]">{r.repObservedUnits}</span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tab-num">
+                      <div className="relative py-1 px-1.5">
+                        {upvBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-magnitude-bar="units-per-visit"
+                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                            style={{
+                              width: `${upvBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.06)",
+                            }}
+                          />
+                        ) : null}
+                        <div className="relative z-[1] font-semibold">
+                          {upv != null ? upv.toFixed(1) : "—"}
                         </div>
-                      ) : null}
+                        {vsMed != null && filteredReportRows.length >= 2 ? (
+                          <div
+                            className="relative z-[1] text-[10px] font-medium"
+                            style={{
+                              color:
+                                vsMed > 0
+                                  ? "var(--spark-ok-ink)"
+                                  : vsMed < 0
+                                    ? "var(--spark-warn-ink, var(--spark-text-meta))"
+                                    : "var(--spark-text-meta)",
+                            }}
+                          >
+                            {vsMed > 0 ? `+${vsMed}%` : `${vsMed}%`} vs med
+                          </div>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="py-2.5 pr-3 text-right tab-num">
                       {formatHonestMoney(r.supportedBrandCost, {
@@ -958,13 +1072,26 @@ const BuyerReportBody: React.FC<{
                       {cpu ?? <span style={META}>—</span>}
                     </td>
                     <td className="py-2.5 pr-3 text-right tab-num">
-                      <div>
-                        {r.adjustedRegisterUnits != null
-                          ? `${r.adjustedRegisterUnits} units`
-                          : "—"}
-                      </div>
-                      <div className="text-[11px]" style={META}>
-                        {r.posCoverageLabel}
+                      <div className="relative py-1 px-1.5">
+                        {registerBarPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            data-magnitude-bar="adjusted-pos"
+                            className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                            style={{
+                              width: `${registerBarPct}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.06)",
+                            }}
+                          />
+                        ) : null}
+                        <div className="relative z-[1]">
+                          {r.adjustedRegisterUnits != null
+                            ? `${r.adjustedRegisterUnits} units`
+                            : "—"}
+                        </div>
+                        <div className="relative z-[1] text-[11px]" style={META}>
+                          {r.posCoverageLabel}
+                        </div>
                       </div>
                     </td>
                     <td className="py-2.5 pr-3 max-w-xs">
@@ -1769,9 +1896,28 @@ export const BuyerReportPage: React.FC = () => {
     () => searchParams.get("market") ?? "",
   );
   const [providerUuid, setProviderUuid] = useState("");
+  const [minVisits, setMinVisits] = useState(0);
+  const [posMatchOnly, setPosMatchOnly] = useState(false);
+  const [needsActionOnly, setNeedsActionOnly] = useState(false);
+  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const moreFiltersWrapRef = useRef<HTMLDivElement | null>(null);
   const [fetchKey, setFetchKey] = useState(0);
   const [exportingFormat, setExportingFormat] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  useDismissableLayer(
+    moreFiltersOpen,
+    () => setMoreFiltersOpen(false),
+    moreFiltersWrapRef,
+    { priority: LAYER_PRIORITY.POPOVER },
+  );
+
+  const activeMoreFiltersCount =
+    (marketFilter.trim() ? 1 : 0) +
+    (minVisits > 0 ? 1 : 0) +
+    (posMatchOnly ? 1 : 0) +
+    (needsActionOnly ? 1 : 0);
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
@@ -1921,100 +2067,282 @@ export const BuyerReportPage: React.FC = () => {
         onResetToNational={() => startTransition(() => setMode("national"))}
       />
 
-      <div className="spark-card p-4 space-y-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-medium" style={META}>
-            Date window & store filters
-          </span>
-          <PilotPeriodBar
-            range={range}
-            onRangeChange={(next) => {
-              const norm = normalizeSharedPeriod(next);
-              if (norm) setSharedPeriod(norm);
-              startTransition(() => setRange(next));
-            }}
-            customStart={customStart}
-            onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
-            customEnd={customEnd}
-            onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
-            ariaLabel="Buyer report date window"
-          />
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <input
-            value={retailerFilter}
-            onChange={(e) => {
-              const v = e.target.value;
-              startTransition(() => setRetailerFilter(v));
-            }}
-            placeholder="Filter by retailer banner…"
-            className="px-3 py-2 rounded-lg"
-            style={FIELD_STYLE}
-          />
-          <input
-            value={marketFilter}
-            onChange={(e) => {
-              const v = e.target.value;
-              startTransition(() => setMarketFilter(v));
-            }}
-            placeholder="Filter by market / city / state…"
-            className="px-3 py-2 rounded-lg"
-            style={FIELD_STYLE}
-          />
+      <div className="sticky top-0 z-20 spark-sticky-horizon py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <PilotPeriodBar
+          range={range}
+          onRangeChange={(next) => {
+            const norm = normalizeSharedPeriod(next);
+            if (norm) setSharedPeriod(norm);
+            startTransition(() => setRange(next));
+          }}
+          customStart={customStart}
+          onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
+          customEnd={customEnd}
+          onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
+          ariaLabel="Buyer report date window"
+        />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex items-center min-w-[170px] w-48 sm:w-52">
+            <Search
+              size={12.5}
+              style={META}
+              className="pointer-events-none absolute left-2.5"
+              aria-hidden="true"
+            />
+            <input
+              value={retailerFilter}
+              onChange={(e) => {
+                const v = e.target.value;
+                startTransition(() => setRetailerFilter(v));
+              }}
+              placeholder="Retailer banner…"
+              aria-label="Filter by retailer banner"
+              className="w-full pl-7 pr-6 py-1.5 rounded-lg text-xs"
+              style={FIELD_STYLE}
+            />
+            {retailerFilter ? (
+              <button
+                type="button"
+                aria-label="Clear retailer banner filter"
+                onClick={() => startTransition(() => setRetailerFilter(""))}
+                className="absolute right-2 bg-transparent border-0 p-0 cursor-pointer inline-flex items-center"
+                style={META}
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            data-testid="toggle-saved-views-btn"
+            aria-expanded={savedViewsOpen}
+            onClick={() => setSavedViewsOpen((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            style={
+              savedViewsOpen
+                ? {
+                    background: "var(--spark-selected-bg)",
+                    color: "var(--spark-selected-ink)",
+                    border: "1px solid transparent",
+                  }
+                : FIELD_STYLE
+            }
+          >
+            <Bookmark size={13} strokeWidth={1.85} aria-hidden="true" />
+            <span>Saved views</span>
+          </button>
+
+          <div ref={moreFiltersWrapRef} className="relative">
+            <button
+              type="button"
+              data-testid="buyer-more-filters-btn"
+              aria-expanded={moreFiltersOpen}
+              onClick={() => setMoreFiltersOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+              style={
+                moreFiltersOpen || activeMoreFiltersCount > 0
+                  ? {
+                      background: "var(--spark-selected-bg)",
+                      color: "var(--spark-selected-ink)",
+                      border: "1px solid transparent",
+                    }
+                  : FIELD_STYLE
+              }
+            >
+              <SlidersHorizontal size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>More filters</span>
+              {activeMoreFiltersCount > 0 ? (
+                <span
+                  data-testid="buyer-more-filters-badge"
+                  className="px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none tab-num"
+                  style={{
+                    background: "var(--spark-lime)",
+                    color: "var(--spark-on-accent)",
+                  }}
+                >
+                  {activeMoreFiltersCount}
+                </span>
+              ) : null}
+            </button>
+
+            {moreFiltersOpen ? (
+              <div
+                data-testid="buyer-more-filters-popover"
+                role="dialog"
+                aria-label="More buyer report filters"
+                className="absolute right-0 top-full mt-2 z-40 w-72 sm:w-80 rounded-xl p-3.5 space-y-3 text-xs"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  boxShadow: "var(--spark-elev-2, 0 12px 32px rgba(0, 0, 0, 0.22))",
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="font-semibold"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    More filters
+                  </span>
+                  {activeMoreFiltersCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        startTransition(() => {
+                          setMarketFilter("");
+                          setMinVisits(0);
+                          setPosMatchOnly(false);
+                          setNeedsActionOnly(false);
+                        });
+                      }}
+                      className="text-[11px] font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
+                      style={META}
+                    >
+                      Clear all
+                    </button>
+                  ) : null}
+                </div>
+
+                <label className="block space-y-1">
+                  <span className="font-medium" style={META}>
+                    Market / city / state
+                  </span>
+                  <input
+                    value={marketFilter}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      startTransition(() => setMarketFilter(v));
+                    }}
+                    placeholder="Filter by market / city / state…"
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-medium" style={META}>
+                    Min visits
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    aria-label="Min visits"
+                    value={minVisits > 0 ? String(minVisits) : ""}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      const parsed = raw ? Number.parseInt(raw, 10) : 0;
+                      setMinVisits(
+                        Number.isFinite(parsed) && parsed > 0 ? parsed : 0,
+                      );
+                    }}
+                    placeholder="Any (0)"
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs tab-num"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+
+                <div
+                  className="space-y-2 pt-2"
+                  style={{ borderTop: "1px solid var(--spark-border)" }}
+                >
+                  <label className="flex items-center justify-between gap-2 cursor-pointer py-0.5">
+                    <span style={{ color: "var(--spark-text)" }}>
+                      POS match only
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={posMatchOnly}
+                      onChange={(e) => setPosMatchOnly(e.target.checked)}
+                      className="cursor-pointer"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-2 cursor-pointer py-0.5">
+                    <span style={{ color: "var(--spark-text)" }}>
+                      Needs action
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={needsActionOnly}
+                      onChange={(e) => setNeedsActionOnly(e.target.checked)}
+                      className="cursor-pointer"
+                    />
+                  </label>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
 
-      <SavedViewsDigestBar
-        surface="buyer_report"
-        defaultPlaceholder="Texas Whole Foods · Last 90d"
-        currentFilters={{
-          range,
-          ...(customStart ? { customStart } : {}),
-          ...(customEnd ? { customEnd } : {}),
-          ...(retailerFilter ? { retailerFilter } : {}),
-          ...(marketFilter ? { marketFilter } : {}),
-          ...(providerUuid ? { providerUuid } : {}),
-          ...(scope.active && scope.states.length > 0
-            ? { states: scope.states.join(",") }
-            : {}),
-          ...(scope.active && scope.chains.length > 0
-            ? { chains: scope.chains.join(",") }
-            : {}),
-        }}
-        onApply={(f) => {
-          startTransition(() => {
-            if (f.range) {
-              const nextRange = f.range as PilotRangeKey;
-              const norm = normalizeSharedPeriod(nextRange);
-              if (norm) setSharedPeriod(norm);
-              setRange(nextRange);
-            }
-            setCustomStart(f.customStart ?? "");
-            setCustomEnd(f.customEnd ?? "");
-            setRetailerFilter(f.retailerFilter ?? "");
-            setMarketFilter(f.marketFilter ?? "");
-            setProviderUuid(f.providerUuid ?? "");
-            if (f.states !== undefined || f.chains !== undefined) {
-              const nextStates = (f.states ?? "")
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean);
-              const nextChains = (f.chains ?? "")
-                .split(",")
-                .map((c) => c.trim())
-                .filter(Boolean);
-              useTerritoryStore.getState().setTerritory({
-                states: nextStates,
-                chains: nextChains,
-                mode:
-                  nextStates.length > 0 || nextChains.length > 0
-                    ? "territory"
-                    : "national",
+      {savedViewsOpen && (
+        <div className="mb-4">
+          <SavedViewsDigestBar
+            surface="buyer_report"
+            defaultPlaceholder="Texas Whole Foods · Last 90d"
+            currentFilters={{
+              range,
+              ...(customStart ? { customStart } : {}),
+              ...(customEnd ? { customEnd } : {}),
+              ...(retailerFilter ? { retailerFilter } : {}),
+              ...(marketFilter ? { marketFilter } : {}),
+              ...(providerUuid ? { providerUuid } : {}),
+              ...(minVisits > 0 ? { minVisits: String(minVisits) } : {}),
+              ...(posMatchOnly ? { posMatchOnly: "1" } : {}),
+              ...(needsActionOnly ? { needsActionOnly: "1" } : {}),
+              ...(scope.active && scope.states.length > 0
+                ? { states: scope.states.join(",") }
+                : {}),
+              ...(scope.active && scope.chains.length > 0
+                ? { chains: scope.chains.join(",") }
+                : {}),
+            }}
+            onApply={(f) => {
+              startTransition(() => {
+                if (f.range) {
+                  const nextRange = f.range as PilotRangeKey;
+                  const norm = normalizeSharedPeriod(nextRange);
+                  if (norm) setSharedPeriod(norm);
+                  setRange(nextRange);
+                }
+                setCustomStart(f.customStart ?? "");
+                setCustomEnd(f.customEnd ?? "");
+                setRetailerFilter(f.retailerFilter ?? "");
+                setMarketFilter(f.marketFilter ?? "");
+                setProviderUuid(f.providerUuid ?? "");
+                const parsedMin = f.minVisits
+                  ? Number.parseInt(f.minVisits, 10)
+                  : 0;
+                setMinVisits(
+                  Number.isFinite(parsedMin) && parsedMin > 0 ? parsedMin : 0,
+                );
+                setPosMatchOnly(f.posMatchOnly === "1");
+                setNeedsActionOnly(f.needsActionOnly === "1");
+                if (f.states !== undefined || f.chains !== undefined) {
+                  const nextStates = (f.states ?? "")
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  const nextChains = (f.chains ?? "")
+                    .split(",")
+                    .map((c) => c.trim())
+                    .filter(Boolean);
+                  useTerritoryStore.getState().setTerritory({
+                    states: nextStates,
+                    chains: nextChains,
+                    mode:
+                      nextStates.length > 0 || nextChains.length > 0
+                        ? "territory"
+                        : "national",
+                  });
+                }
               });
-            }
-          });
-        }}
-      />
+            }}
+          />
+        </div>
+      )}
 
       {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
 
@@ -2031,6 +2359,14 @@ export const BuyerReportPage: React.FC = () => {
             setMarketFilter={(v) => setMarketFilter(v)}
             providerUuid={providerUuid}
             setProviderUuid={(v) => startTransition(() => setProviderUuid(v))}
+            minVisits={minVisits}
+            posMatchOnly={posMatchOnly}
+            needsActionOnly={needsActionOnly}
+            onResetExtraFilters={() => {
+              setMinVisits(0);
+              setPosMatchOnly(false);
+              setNeedsActionOnly(false);
+            }}
             cacheBreaker={fetchKey}
             fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
             bump={() => startTransition(() => setFetchKey((k) => k + 1))}

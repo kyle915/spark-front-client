@@ -19,6 +19,14 @@ export const MultiBrandPortfolioQuery = graphql`
       overallPacingPct
       totalUpcomingShifts
       totalPendingRecaps
+      priorTotalRecapsApproved
+      priorTotalConsumersSampled
+      priorTotalUnitsSold
+      priorOverallConversionPct
+      recapsDeltaPct
+      consumersSampledDeltaPct
+      unitsSoldDeltaPct
+      conversionDeltaPp
       caveat
       brands {
         tenantId

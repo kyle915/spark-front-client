@@ -9,18 +9,21 @@ import React, {
   useTransition,
 } from "react";
 import { Link, useSearchParams } from "react-router";
-import { fetchQuery } from "relay-runtime";
+import { fetchQuery } from "react-relay";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import {
   AlertTriangle,
   ArrowUpDown,
+  Bookmark,
   Camera,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Download,
   FileText,
   HelpCircle,
   MessageSquare,
+  Printer,
   Search,
   Tag,
   TrendingUp,
@@ -57,13 +60,16 @@ import {
 } from "@/lib/sparkChart";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import SparkEmptyState from "@/shared/SparkEmptyState";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import type { PhotoLightboxItem } from "@/shared/PhotoLightbox";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 
 const PhotoLightbox = lazy(() =>
   import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })),
 );
+import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { TideProgress } from "@/motion/PlanAndTideMoments";
 import {
   KpiDeltaBadge,
@@ -81,6 +87,8 @@ import RegionalAlertsCard from "./RegionalAlertsCard";
 import VoiceIntelligencePanel from "./VoiceIntelligencePanel";
 import { ShelfVoiceHubQuery } from "@/api/queries/ShelfVoiceHubQuery";
 import type { ShelfVoiceHubQuery as ShelfVoiceHubQueryType } from "@api/queries/__generated__/ShelfVoiceHubQuery.graphql";
+import { ShelfVoiceAiBriefQuery } from "@/api/queries/ShelfVoiceAiBriefQuery";
+import type { ShelfVoiceAiBriefQuery as ShelfVoiceAiBriefQueryType } from "@/api/queries/__generated__/ShelfVoiceAiBriefQuery.graphql";
 import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMentionsQuery";
 import {
   aggregateOsaByMarket,
@@ -105,6 +113,11 @@ import {
   buildDistributorShelfFixRows,
   formatDistributorShelfFixDigest,
 } from "./shelfFixPackHelpers";
+import {
+  computeNumericRange,
+  computeRateTintAlpha,
+  rateCellTintStyle,
+} from "./tableMagnitudeMath";
 
 const everyPercentValue = valueLabels("all", percentLabel);
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -286,6 +299,7 @@ const ShelfVoiceBody: React.FC<{
   onHeaderSnapshot,
 }) => {
   const appearance = useAppearance();
+  const relayEnv = useRelayEnvironment();
   const showAlert = useAlertStore((s) => s.showAlert);
   const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
@@ -310,6 +324,87 @@ const ShelfVoiceBody: React.FC<{
   const [beforeAfterMode, setBeforeAfterMode] = useState<"slider" | "side_by_side">(
     "slider",
   );
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    exportMenuOpen,
+    () => setExportMenuOpen(false),
+    exportMenuRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
+
+  type ShelfAiBriefPayload = {
+    readonly ok: boolean;
+    readonly headline: string;
+    readonly summary: string;
+    readonly bullets: readonly string[];
+    readonly generatedAt?: string | null;
+    readonly reason?: string | null;
+  };
+  const [aiBrief, setAiBrief] = useState<ShelfAiBriefPayload | null>(null);
+  const [aiBriefLoading, setAiBriefLoading] = useState(false);
+  const [aiBriefError, setAiBriefError] = useState<string | null>(null);
+  const aiBriefReqIdRef = useRef(0);
+
+  const statesKey = (territoryArgs.states ?? []).join(",");
+  const chainsKey = (territoryArgs.chains ?? []).join(",");
+  useEffect(() => {
+    aiBriefReqIdRef.current += 1;
+    setAiBrief(null);
+    setAiBriefError(null);
+    setAiBriefLoading(false);
+  }, [tenantId, periodStart, periodEnd, statesKey, chainsKey]);
+
+  const effectiveStart = hub?.startDate || periodStart || "";
+  const effectiveEnd = hub?.endDate || periodEnd || "";
+
+  const handleGenerateAiBrief = useCallback(async () => {
+    const reqId = aiBriefReqIdRef.current + 1;
+    aiBriefReqIdRef.current = reqId;
+    setAiBriefLoading(true);
+    setAiBriefError(null);
+    try {
+      const res = await fetchQuery<ShelfVoiceAiBriefQueryType>(
+        relayEnv,
+        ShelfVoiceAiBriefQuery,
+        {
+          tenantId,
+          startDate: effectiveStart || null,
+          endDate: effectiveEnd || null,
+          states: territoryArgs.states ?? null,
+          chains: territoryArgs.chains ?? null,
+        },
+      ).toPromise();
+      if (aiBriefReqIdRef.current !== reqId) return;
+      const brief = res?.shelfVoiceAiBrief;
+      if (!brief || !brief.ok) {
+        setAiBrief(null);
+        setAiBriefError(
+          brief?.reason ||
+            "Not enough audited shelf or shopper-voice data in this window to generate a brief yet.",
+        );
+        return;
+      }
+      setAiBrief(brief);
+    } catch {
+      if (aiBriefReqIdRef.current !== reqId) return;
+      setAiBrief(null);
+      setAiBriefError(
+        "Could not generate the merchandising brief right now. Please try again.",
+      );
+    } finally {
+      if (aiBriefReqIdRef.current === reqId) {
+        setAiBriefLoading(false);
+      }
+    }
+  }, [
+    relayEnv,
+    tenantId,
+    effectiveStart,
+    effectiveEnd,
+    territoryArgs.states,
+    territoryArgs.chains,
+  ]);
 
   const toggleStoreSort = useCallback(
     (nextKey: ShelfStoreSortKey, defaultDir: ShelfSortDir = "desc") => {
@@ -399,7 +494,19 @@ const ShelfVoiceBody: React.FC<{
     [shelfPhotos, photoFilter],
   );
 
-  const marketOsaRows = useMemo(() => aggregateOsaByMarket(stores), [stores]);
+  const marketOsaRows = useMemo(
+    () =>
+      aggregateOsaByMarket(stores).map((m) => ({
+        ...m,
+        visitCount: m.auditedVisits,
+      })),
+    [stores],
+  );
+
+  const osaRange = useMemo(
+    () => computeNumericRange(visibleStores.map((s) => s.osaRatePct)),
+    [visibleStores],
+  );
 
   const osaTargetYPlugin = useMemo(() => {
     void appearance;
@@ -466,9 +573,6 @@ const ShelfVoiceBody: React.FC<{
   }, [hub, periodStart, periodEnd, suggestedStates, onHeaderSnapshot]);
 
   if (!hub) return null;
-
-  const effectiveStart = hub.startDate || periodStart || "";
-  const effectiveEnd = hub.endDate || periodEnd || "";
 
   const openPhotoInLightbox = (fileId: string) => {
     const idx = visiblePhotos.findIndex((p) => p.fileId === fileId);
@@ -682,52 +786,193 @@ const ShelfVoiceBody: React.FC<{
         </div>
       </section>
 
-      {/* 2. Weekly OSA % & Price-Tag Trend + OSA by Market */}
-      {(hub.weeklyTrend?.length ?? 0) > 1 ? (
-        <section className="spark-card p-5 sm:p-6 space-y-2">
-          <ChartBlock
-            title="Weekly OSA % & price-tag compliance trend"
-            height={210}
-            categoryHeader="Week"
-            valueHeader="OSA %"
-            secondaryHeader="Price tag %"
-            tableRows={(hub.weeklyTrend ?? []).map((w) => ({
-              label: w.weekStart,
-              value: w.osaRatePct != null ? `${w.osaRatePct}%` : "—",
-              secondary: w.priceTagRatePct != null ? `${w.priceTagRatePct}%` : "—",
-            }))}
+      {/* 1b. On-demand Merchandising & Shopper Brief */}
+      <section
+        data-testid="shelf-ai-merchandising-brief-card"
+        aria-label="Merchandising and shopper brief"
+        className="spark-data-card space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1.5">
+              <FileText size={14} strokeWidth={1.85} style={META} aria-hidden="true" />
+              <h2 className="display text-base font-bold m-0" style={TEXT}>
+                Merchandising &amp; Shopper Brief
+              </h2>
+            </div>
+            <p className="text-xs mt-0.5 m-0" style={META}>
+              Executive readout synthesizing OSA compliance, MSRP drift, shelf execution, and shopper voice for this window.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {aiBrief?.ok ? (
+              <>
+                <CopyMorphButton
+                  onCopy={async () => {
+                    const text = [
+                      aiBrief.headline,
+                      aiBrief.summary,
+                      ...aiBrief.bullets.slice(0, 3).map((b) => `• ${b}`),
+                    ]
+                      .filter(Boolean)
+                      .join("\n\n");
+                    await navigator.clipboard?.writeText(text);
+                    showAlert("Merchandising brief copied.", "success");
+                  }}
+                  label="Copy brief"
+                  copiedLabel="Copied"
+                  title="Copy merchandising brief to clipboard"
+                  className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rangePart =
+                      effectiveStart && effectiveEnd
+                        ? ` from ${effectiveStart} to ${effectiveEnd}`
+                        : "";
+                    const scopePart = scope.active
+                      ? ` in ${scope.summaryLabel}`
+                      : "";
+                    dispatchOpenAskSpark({
+                      tenantId: String(tenantId),
+                      question: `Follow up on our merchandising & shopper brief${scopePart}${rangePart} ("${aiBrief.headline}"): which stores and distributor actions should we prioritize first?`,
+                    });
+                  }}
+                  className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <MessageSquare size={12.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Ask Spark</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="shelf-generate-ai-brief-btn"
+                  disabled={aiBriefLoading}
+                  onClick={() => void handleGenerateAiBrief()}
+                  className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <FileText size={12.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{aiBriefLoading ? "Refreshing…" : "Refresh brief"}</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                data-testid="shelf-generate-ai-brief-btn"
+                disabled={aiBriefLoading}
+                onClick={() => void handleGenerateAiBrief()}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <FileText size={13} strokeWidth={1.85} aria-hidden="true" />
+                <span>
+                  {aiBriefLoading
+                    ? "Generating brief…"
+                    : "Generate merchandising brief"}
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {aiBriefLoading && !aiBrief ? (
+          <div aria-busy="true" className="space-y-2 pt-1">
+            <div className="h-4 w-2/3 rounded skeleton-block" />
+            <div className="h-3.5 w-full rounded skeleton-block" />
+            <div className="h-3.5 w-5/6 rounded skeleton-block" />
+          </div>
+        ) : null}
+
+        {aiBriefError ? (
+          <div
+            role="alert"
+            className="rounded-lg px-3 py-2 text-xs font-medium"
+            style={WARN_PILL}
           >
-            <Suspense fallback={null}>
-              <LazyLineCanvas
-                data={{
-                  labels: (hub.weeklyTrend ?? []).map((w) => w.weekStart),
-                  datasets: [
-                    lineSeries({
-                      label: "OSA %",
-                      data: (hub.weeklyTrend ?? []).map((w) => w.osaRatePct ?? null),
-                      color: seriesColor(0),
-                    }),
-                    lineSeries({
-                      label: "Price tag %",
-                      data: (hub.weeklyTrend ?? []).map((w) => w.priceTagRatePct ?? null),
-                      color: seriesColor(3),
-                    }),
-                  ],
-                }}
-                options={chartOptions<"line">({
-                  legend: true,
-                  format: percentLabel,
-                  suggestedMax: 100,
-                })}
-                plugins={[hoverCrosshairPlugin, osaTargetYPlugin]}
-              />
-            </Suspense>
-          </ChartBlock>
-          <p className="text-xs" style={META}>
-            Weekly compliance trajectory across audited shelf visits in this date window.
-          </p>
-        </section>
-      ) : null}
+            {aiBriefError}
+          </div>
+        ) : null}
+
+        {aiBrief?.ok ? (
+          <div
+            className="rounded-xl p-4 space-y-2.5"
+            style={{ ...BORDER, background: "var(--spark-surface-2)" }}
+          >
+            <p className="text-sm font-bold m-0" style={TEXT}>
+              {aiBrief.headline}
+            </p>
+            {aiBrief.summary ? (
+              <p className="text-xs leading-relaxed m-0" style={SECONDARY}>
+                {aiBrief.summary}
+              </p>
+            ) : null}
+            {aiBrief.bullets.length > 0 ? (
+              <ul
+                className="space-y-1.5 m-0 pl-4 list-disc text-xs leading-relaxed"
+                style={TEXT}
+              >
+                {aiBrief.bullets.slice(0, 3).map((bullet, idx) => (
+                  <li key={idx}>{bullet}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+
+      {/* 2. Weekly OSA % & Price-Tag Trend + OSA by Market */}
+      <section className="spark-card p-5 sm:p-6 space-y-2">
+        {(hub.weeklyTrend?.length ?? 0) > 1 ? (
+          <>
+            <ChartBlock
+              title="Weekly OSA % & price-tag compliance trend"
+              height={210}
+              categoryHeader="Week"
+              valueHeader="OSA %"
+              secondaryHeader="Price tag %"
+              tableRows={(hub.weeklyTrend ?? []).map((w) => ({
+                label: w.weekStart,
+                value: w.osaRatePct != null ? `${w.osaRatePct}%` : "—",
+                secondary: w.priceTagRatePct != null ? `${w.priceTagRatePct}%` : "—",
+              }))}
+            >
+              <Suspense fallback={null}>
+                <LazyLineCanvas
+                  data={{
+                    labels: (hub.weeklyTrend ?? []).map((w) => w.weekStart),
+                    datasets: [
+                      lineSeries({
+                        label: "OSA %",
+                        data: (hub.weeklyTrend ?? []).map((w) => w.osaRatePct ?? null),
+                        color: seriesColor(0),
+                      }),
+                      lineSeries({
+                        label: "Price tag %",
+                        data: (hub.weeklyTrend ?? []).map((w) => w.priceTagRatePct ?? null),
+                        color: seriesColor(3),
+                      }),
+                    ],
+                  }}
+                  options={chartOptions<"line">({
+                    legend: true,
+                    format: percentLabel,
+                    suggestedMax: 100,
+                  })}
+                  plugins={[hoverCrosshairPlugin, osaTargetYPlugin]}
+                />
+              </Suspense>
+            </ChartBlock>
+            <p className="text-xs" style={META}>
+              Weekly compliance trajectory across audited shelf visits in this date window.
+            </p>
+          </>
+        ) : (
+          <SparkEmptyState
+            className="!py-6"
+            title="Not enough weekly audits for a trend yet"
+            body="At least two weeks of audited shelf visits in this window are needed to plot the weekly OSA % and price-tag trajectory."
+          />
+        )}
+      </section>
 
       {marketOsaRows.length > 1 ? (
         <section className="spark-card p-5 sm:p-6 space-y-2">
@@ -737,14 +982,16 @@ const ShelfVoiceBody: React.FC<{
             categoryHeader="Market"
             valueHeader="OSA %"
             tableRows={marketOsaRows.map((m) => ({
-              label: `${m.market} (${m.stores} ${m.stores === 1 ? "store" : "stores"})`,
+              label: `${m.market} (${m.stores} ${m.stores === 1 ? "store" : "stores"}, n=${m.visitCount})`,
               value: m.osaRatePct,
             }))}
           >
             <Suspense fallback={null}>
               <LazyBarCanvas
                 data={{
-                  labels: marketOsaRows.slice(0, 10).map((m) => m.market),
+                  labels: marketOsaRows
+                    .slice(0, 10)
+                    .map((m) => `${m.market} (n=${m.visitCount})`),
                   datasets: [
                     barSeries({
                       label: "OSA %",
@@ -800,157 +1047,238 @@ const ShelfVoiceBody: React.FC<{
                 style={FIELD_STYLE}
               />
             </label>
-            <button
-              type="button"
-              data-testid="shelf-copy-fix-digest-btn"
-              disabled={fixPackRows.length === 0}
-              onClick={() => {
-                const digest = formatDistributorShelfFixDigest({
-                  brandName: tenantSlug || "Brand",
-                  startDate: effectiveStart,
-                  endDate: effectiveEnd,
-                  targetMsrp,
-                  rows: fixPackRows,
-                });
-                void navigator.clipboard
-                  ?.writeText(digest)
-                  .then(() => {
-                    showAlert(
-                      `Distributor shelf fix digest copied (${fixPackRows.length} flagged ${fixPackRows.length === 1 ? "door" : "doors"}).`,
-                      "success",
-                    );
-                  })
-                  .catch(() => {
-                    showAlert("Could not copy digest to clipboard.", "warning");
+            <span data-testid="shelf-copy-fix-digest" className="inline-flex">
+              <button
+                type="button"
+                data-testid="shelf-copy-fix-digest-btn"
+                disabled={fixPackRows.length === 0}
+                onClick={() => {
+                  const digest = formatDistributorShelfFixDigest({
+                    brandName: tenantSlug || "Brand",
+                    startDate: effectiveStart,
+                    endDate: effectiveEnd,
+                    targetMsrp,
+                    rows: fixPackRows,
                   });
-              }}
-              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
-              title="Copy a Slack/email punch list of flagged doors for UNFI, KeHE, or broker reps"
-            >
-              <Copy size={12.5} aria-hidden="true" />
-              <span className="tab-num">
-                Copy Fix Digest ({fixPackRows.length})
-              </span>
-            </button>
-            <button
-              type="button"
-              data-testid="shelf-export-flagged-csv-btn"
-              disabled={fixPackRows.length === 0}
-              onClick={() => {
-                const csv = buildDistributorShelfFixCsv(fixPackRows, targetMsrp);
-                downloadShelfCsv(
-                  `distributor-shelf-fix-pack-${effectiveEnd || "latest"}.csv`,
-                  csv.headers,
-                  csv.rows,
-                );
-              }}
-              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
-              title="Download CSV of flagged doors only"
-            >
-              <Download size={12.5} aria-hidden="true" />
-              <span>Export Flagged CSV</span>
-            </button>
-            <button
-              type="button"
-              data-testid="shelf-copy-merchandising-brief-btn"
-              disabled={visibleStores.length === 0}
-              onClick={() => {
-                const brief = formatShelfMerchandisingBrief({
-                  brandName: tenantSlug || "Brand",
-                  startDate: effectiveStart,
-                  endDate: effectiveEnd,
-                  targetMsrp,
-                  stores: visibleStores,
-                  beforeAfterCount: beforeAfterPairs.length,
-                });
-                void navigator.clipboard
-                  ?.writeText(brief)
-                  .then(() => {
-                    showAlert("Merchandising & pricing brief copied.", "success");
-                  })
-                  .catch(() => {
-                    showAlert("Could not copy brief to clipboard.", "warning");
-                  });
-              }}
-              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
-              title="Copy executive shelf compliance and pricing summary"
-            >
-              <Copy size={12.5} aria-hidden="true" />
-              <span>Copy Merchandising Brief</span>
-            </button>
-            <button
-              type="button"
-              data-testid="shelf-build-buyer-deck-btn"
-              disabled={visibleStores.length === 0}
-              onClick={() =>
-                useBuyerPackStore.getState().openBuyerPack({
-                  tenantId: String(tenantId),
-                  retailer: primaryShelfRetailer || undefined,
-                  market: scope.states.length === 1 ? scope.states[0] : undefined,
-                  startDate: effectiveStart || undefined,
-                  endDate: effectiveEnd || undefined,
-                })
-              }
-              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
-              title="Package shelf compliance and pricing proof into a Retail Buyer Deck"
-            >
-              <FileText size={12.5} aria-hidden="true" />
-              <span>
-                {primaryShelfRetailer
-                  ? `Buyer Deck · ${primaryShelfRetailer}`
-                  : "Package into Buyer Deck"}
-              </span>
-            </button>
-            <button
-              type="button"
-              disabled={visibleStores.length === 0}
-              onClick={() =>
-                downloadShelfCsv(
-                  `shelf-compliance-${effectiveStart || "all"}-to-${effectiveEnd || "now"}.csv`,
-                  [
-                    "Store",
-                    "Market",
-                    "State",
-                    "Visits",
-                    "Latest Date",
-                    "Latest Status",
-                    "OSA %",
-                    "Latest Facings",
-                    "Avg Facings",
-                    "Latest Shelf Price ($)",
-                    "Price Drift %",
-                    "Missing Tags",
-                    "OOS Gaps",
-                    "Stockout Signal",
-                    "Competitor Promo",
-                  ],
-                  visibleStores.map((row) => {
-                    const drift = computePriceDrift(row.latestPrice, targetMsrp);
-                    return [
-                      row.storeName,
-                      row.market,
-                      row.stateCode,
-                      row.visitCount,
-                      row.latestDate,
-                      row.latestStatus,
-                      row.osaRatePct,
-                      row.latestFacings,
-                      row.avgFacings,
-                      row.latestPrice,
-                      drift ? drift.deltaPct : row.priceDriftPct,
-                      row.missingTagVisits,
-                      row.oosGapVisits,
-                      row.stockoutSignal,
-                      row.competitorPromo,
-                    ];
-                  }),
-                )
-              }
-              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download size={12.5} aria-hidden="true" />
-              <span>Export CSV</span>
-            </button>
+                  void navigator.clipboard
+                    ?.writeText(digest)
+                    .then(() => {
+                      showAlert(
+                        `Distributor shelf fix digest copied (${fixPackRows.length} flagged ${fixPackRows.length === 1 ? "door" : "doors"}).`,
+                        "success",
+                      );
+                    })
+                    .catch(() => {
+                      showAlert("Could not copy digest to clipboard.", "warning");
+                    });
+                }}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                title="Copy a Slack/email punch list of flagged doors for UNFI, KeHE, or broker reps"
+              >
+                <Copy size={12.5} aria-hidden="true" />
+                <span className="tab-num">
+                  Copy Fix Digest ({fixPackRows.length})
+                </span>
+              </button>
+            </span>
+
+            <div ref={exportMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="shelf-export-share-menu-btn"
+                aria-haspopup="menu"
+                aria-expanded={exportMenuOpen}
+                aria-controls={exportMenuOpen ? "shelf-export-share-menu" : undefined}
+                onClick={() => setExportMenuOpen((open) => !open)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setExportMenuOpen(true);
+                  }
+                }}
+                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download size={12.5} strokeWidth={1.85} aria-hidden="true" />
+                <span>Export &amp; share</span>
+                <ChevronDown
+                  size={12}
+                  strokeWidth={2}
+                  className={`transition-transform duration-150 ${exportMenuOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {exportMenuOpen ? (
+                <div
+                  id="shelf-export-share-menu"
+                  role="menu"
+                  aria-label="Shelf audit export and share actions"
+                  className="absolute right-0 mt-1.5 w-60 rounded-[12px] p-1.5 z-40 space-y-0.5"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                    boxShadow: "var(--spark-elev-2, 0 10px 28px rgba(0, 0, 0, 0.16))",
+                  }}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="shelf-copy-buyer-brief-btn"
+                    disabled={visibleStores.length === 0}
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      const brief = formatShelfMerchandisingBrief({
+                        brandName: tenantSlug || "Brand",
+                        startDate: effectiveStart,
+                        endDate: effectiveEnd,
+                        targetMsrp,
+                        stores: visibleStores,
+                        beforeAfterCount: beforeAfterPairs.length,
+                      });
+                      void navigator.clipboard
+                        ?.writeText(brief)
+                        .then(() => {
+                          showAlert("Merchandising & pricing brief copied.", "success");
+                        })
+                        .catch(() => {
+                          showAlert("Could not copy brief to clipboard.", "warning");
+                        });
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
+                    style={TEXT}
+                    title="Copy executive shelf compliance and pricing summary"
+                  >
+                    <Copy size={13} strokeWidth={1.85} style={META} aria-hidden="true" />
+                    <span>Copy buyer brief</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="shelf-build-buyer-deck-btn"
+                    disabled={visibleStores.length === 0}
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      useBuyerPackStore.getState().openBuyerPack({
+                        tenantId: String(tenantId),
+                        retailer: primaryShelfRetailer || undefined,
+                        market: scope.states.length === 1 ? scope.states[0] : undefined,
+                        startDate: effectiveStart || undefined,
+                        endDate: effectiveEnd || undefined,
+                      });
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
+                    style={TEXT}
+                    title="Package shelf compliance and pricing proof into a Retail Buyer Deck"
+                  >
+                    <FileText size={13} strokeWidth={1.85} style={META} aria-hidden="true" />
+                    <span className="truncate">
+                      {primaryShelfRetailer
+                        ? `Build Buyer Deck · ${primaryShelfRetailer}`
+                        : "Build Buyer Deck"}
+                    </span>
+                  </button>
+
+                  <div
+                    className="my-1 border-t"
+                    style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+                  />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="shelf-export-csv-btn"
+                    disabled={visibleStores.length === 0}
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      downloadShelfCsv(
+                        `shelf-compliance-${effectiveStart || "all"}-to-${effectiveEnd || "now"}.csv`,
+                        [
+                          "Store",
+                          "Market",
+                          "State",
+                          "Visits",
+                          "Latest Date",
+                          "Latest Status",
+                          "OSA %",
+                          "Latest Facings",
+                          "Avg Facings",
+                          "Latest Shelf Price ($)",
+                          "Price Drift %",
+                          "Missing Tags",
+                          "OOS Gaps",
+                          "Stockout Signal",
+                          "Competitor Promo",
+                        ],
+                        visibleStores.map((row) => {
+                          const drift = computePriceDrift(row.latestPrice, targetMsrp);
+                          return [
+                            row.storeName,
+                            row.market,
+                            row.stateCode,
+                            row.visitCount,
+                            row.latestDate,
+                            row.latestStatus,
+                            row.osaRatePct,
+                            row.latestFacings,
+                            row.avgFacings,
+                            row.latestPrice,
+                            drift ? drift.deltaPct : row.priceDriftPct,
+                            row.missingTagVisits,
+                            row.oosGapVisits,
+                            row.stockoutSignal,
+                            row.competitorPromo,
+                          ];
+                        }),
+                      );
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
+                    style={TEXT}
+                  >
+                    <Download size={13} strokeWidth={1.85} style={META} aria-hidden="true" />
+                    <span>Export CSV</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="shelf-export-flagged-csv-btn"
+                    disabled={fixPackRows.length === 0}
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      const csv = buildDistributorShelfFixCsv(fixPackRows, targetMsrp);
+                      downloadShelfCsv(
+                        `distributor-shelf-fix-pack-${effectiveEnd || "latest"}.csv`,
+                        csv.headers,
+                        csv.rows,
+                      );
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
+                    style={TEXT}
+                    title="Download CSV of flagged doors only"
+                  >
+                    <Download size={13} strokeWidth={1.85} style={META} aria-hidden="true" />
+                    <span>Export Flagged CSV ({fixPackRows.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="shelf-print-btn"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      window.setTimeout(() => window.print(), 80);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]"
+                    style={TEXT}
+                    title="Print or save this shelf compliance view as PDF"
+                  >
+                    <Printer size={13} strokeWidth={1.85} style={META} aria-hidden="true" />
+                    <span>Print / PDF</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -981,11 +1309,33 @@ const ShelfVoiceBody: React.FC<{
         </div>
 
         {visibleStores.length === 0 ? (
-          <p className="text-xs py-2" style={META}>
-            {stores.length === 0
-              ? "No audited shelf readings in this date window yet. Shelf photos filed on approved retail recaps appear here automatically."
-              : "No stores match the current filter."}
-          </p>
+          <SparkEmptyState
+            className="!py-6"
+            title={
+              stores.length === 0
+                ? "No audited shelf readings yet"
+                : "No stores match the current filter"
+            }
+            body={
+              stores.length === 0
+                ? "Shelf photos filed on approved retail recaps appear here automatically."
+                : "Try clearing the search query or switching back to All audited doors."
+            }
+            action={
+              stores.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStoreFilter("all");
+                    setStoreQuery("");
+                  }}
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer"
+                >
+                  Reset filters
+                </button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -1045,12 +1395,20 @@ const ShelfVoiceBody: React.FC<{
                 </tr>
               </thead>
               <tbody>
-                {visibleStores.map((row) => {
-                  const statusBadge = shelfStatusBadge(row.latestStatus);
-                  const drift = computePriceDrift(row.latestPrice, targetMsrp);
+                {visibleStores.map((store) => {
+                  const statusBadge = shelfStatusBadge(store.latestStatus);
+                  const drift = computePriceDrift(store.latestPrice, targetMsrp);
+                  const knownVisits = store.onShelfVisits + store.notFoundVisits;
+                  const isLowSample = knownVisits > 0 && knownVisits < 3;
+                  const osaTint = isLowSample
+                    ? undefined
+                    : rateCellTintStyle(
+                        computeRateTintAlpha(store.osaRatePct, osaRange),
+                        true,
+                      );
                   return (
                     <tr
-                      key={`${row.storeKey || row.storeName}-${row.latestDate}`}
+                      key={`${store.storeKey || store.storeName}-${store.latestDate}`}
                       style={{
                         borderTop: "1px solid var(--spark-border)",
                         contentVisibility: "auto",
@@ -1065,20 +1423,20 @@ const ShelfVoiceBody: React.FC<{
                           type="button"
                           onClick={() =>
                             openStoreSheet({
-                              storeKey: row.storeKey || undefined,
-                              recapId: row.latestRecapUuid || undefined,
-                              storeName: row.storeName,
-                              fallbackTitle: row.storeName,
+                              storeKey: store.storeKey || undefined,
+                              recapId: store.latestRecapUuid || undefined,
+                              storeName: store.storeName,
+                              fallbackTitle: store.storeName,
                             })
                           }
                           className="font-semibold text-left hover:underline cursor-pointer"
                           style={TEXT}
                         >
-                          {row.storeName}
+                          {store.storeName}
                         </button>
                         <div className="text-[11px] tab-num" style={META}>
-                          {row.market} · {row.visitCount}{" "}
-                          {row.visitCount === 1 ? "visit" : "visits"}
+                          {store.market} · {store.visitCount}{" "}
+                          {store.visitCount === 1 ? "visit" : "visits"}
                         </div>
                       </td>
                       <td className="py-2.5 pr-3">
@@ -1089,23 +1447,45 @@ const ShelfVoiceBody: React.FC<{
                           >
                             {statusBadge.label}
                           </span>
-                          {row.latestDate ? (
+                          {store.latestDate ? (
                             <span className="text-[11px] tab-num" style={META}>
-                              {row.latestDate}
+                              {store.latestDate}
                             </span>
                           ) : null}
                         </div>
                       </td>
-                      <td className="py-2.5 pr-3 text-right tab-num font-semibold">
-                        {row.osaRatePct != null ? `${row.osaRatePct}%` : "—"}
+                      <td
+                        className="py-2.5 pr-3 text-right tab-num font-semibold align-top"
+                        style={osaTint}
+                      >
+                        <div>
+                          {store.osaRatePct != null ? `${store.osaRatePct}%` : "—"}
+                        </div>
+                        {knownVisits > 0 ? (
+                          <div className="text-[11px] font-normal mt-0.5" style={META}>
+                            ({store.onShelfVisits}/{knownVisits} clear)
+                          </div>
+                        ) : null}
+                        {isLowSample ? (
+                          <div className="mt-0.5">
+                            <span
+                              data-testid="shelf-low-sample-badge"
+                              className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                              style={MUTED_PILL}
+                              title="Small sample (fewer than 3 audited visits)"
+                            >
+                              Low sample
+                            </span>
+                          </div>
+                        ) : null}
                       </td>
                       <td className="py-2.5 pr-3 text-right tab-num">
-                        {row.latestFacings != null ? (
+                        {store.latestFacings != null ? (
                           <span>
-                            <strong>{row.latestFacings}</strong>
-                            {row.avgFacings != null &&
-                            row.avgFacings !== row.latestFacings ? (
-                              <span style={META}> (avg {row.avgFacings})</span>
+                            <strong>{store.latestFacings}</strong>
+                            {store.avgFacings != null &&
+                            store.avgFacings !== store.latestFacings ? (
+                              <span style={META}> (avg {store.avgFacings})</span>
                             ) : null}
                           </span>
                         ) : (
@@ -1113,8 +1493,8 @@ const ShelfVoiceBody: React.FC<{
                         )}
                       </td>
                       <td className="py-2.5 pr-3 text-right tab-num">
-                        {row.latestPrice ? (
-                          <span className="font-semibold">${row.latestPrice}</span>
+                        {store.latestPrice ? (
+                          <span className="font-semibold">${store.latestPrice}</span>
                         ) : (
                           <span style={META}>—</span>
                         )}
@@ -1133,12 +1513,12 @@ const ShelfVoiceBody: React.FC<{
                         )}
                       </td>
                       <td className="py-2.5 pr-3 text-right tab-num">
-                        {row.missingTagVisits > 0 ? (
+                        {store.missingTagVisits > 0 ? (
                           <span
                             className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
                             style={WARN_PILL}
                           >
-                            {row.missingTagVisits} missing
+                            {store.missingTagVisits} missing
                           </span>
                         ) : (
                           <span style={META}>0</span>
@@ -1146,33 +1526,33 @@ const ShelfVoiceBody: React.FC<{
                       </td>
                       <td className="py-2.5 text-right">
                         <div className="inline-flex items-center justify-end gap-1 flex-wrap">
-                          {row.oosGapVisits > 0 ? (
+                          {store.oosGapVisits > 0 ? (
                             <span
                               className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
                               style={WARN_PILL}
                             >
-                              OOS gap ({row.oosGapVisits})
+                              OOS gap ({store.oosGapVisits})
                             </span>
                           ) : null}
-                          {row.stockoutSignal ? (
+                          {store.stockoutSignal ? (
                             <span
                               className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
                               style={WARN_PILL}
-                              title={row.stockoutSignal}
+                              title={store.stockoutSignal}
                             >
                               Stockout note
                             </span>
                           ) : null}
-                          {row.competitorPromo ? (
+                          {store.competitorPromo ? (
                             <span
                               className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
                               style={MUTED_PILL}
-                              title={row.competitorPromo}
+                              title={store.competitorPromo}
                             >
                               Comp promo
                             </span>
                           ) : null}
-                          {row.hasBeforeAfter ? (
+                          {store.hasBeforeAfter ? (
                             <span
                               className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
                               style={OK_PILL}
@@ -1180,15 +1560,15 @@ const ShelfVoiceBody: React.FC<{
                               Before/After
                             </span>
                           ) : null}
-                          {shelfLevelLabel(row.shelfLevel) ? (
+                          {shelfLevelLabel(store.shelfLevel) ? (
                             <span
                               className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
                               style={MUTED_PILL}
                             >
-                              {shelfLevelLabel(row.shelfLevel)}
+                              {shelfLevelLabel(store.shelfLevel)}
                             </span>
                           ) : null}
-                          {(row.adjacentCompetitors ?? []).slice(0, 2).map((comp) => (
+                          {(store.adjacentCompetitors ?? []).slice(0, 2).map((comp) => (
                             <span
                               key={comp}
                               className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
@@ -1198,12 +1578,12 @@ const ShelfVoiceBody: React.FC<{
                               Next to {comp}
                             </span>
                           ))}
-                          {!row.oosGapVisits &&
-                          !row.stockoutSignal &&
-                          !row.competitorPromo &&
-                          !row.hasBeforeAfter &&
-                          !shelfLevelLabel(row.shelfLevel) &&
-                          !(row.adjacentCompetitors?.length) ? (
+                          {!store.oosGapVisits &&
+                          !store.stockoutSignal &&
+                          !store.competitorPromo &&
+                          !store.hasBeforeAfter &&
+                          !shelfLevelLabel(store.shelfLevel) &&
+                          !(store.adjacentCompetitors?.length) ? (
                             <span style={META}>—</span>
                           ) : null}
                         </div>
@@ -1600,10 +1980,11 @@ const ShelfVoiceBody: React.FC<{
           </div>
 
           {competitorMarkets.length === 0 ? (
-            <p className="text-xs py-2" style={META}>
-              No market-attributed competitor mentions recorded in this window
-              yet.
-            </p>
+            <SparkEmptyState
+              className="!py-6"
+              title="No market competitor mentions yet"
+              body="No market-attributed competitor mentions were recorded in this window. Shopper mentions filed in approved recaps appear here automatically."
+            />
           ) : (
             <div className="space-y-2.5">
               {competitorMarkets.slice(0, 12).map((cm) => {
@@ -1794,6 +2175,7 @@ export const ShelfVoicePage: React.FC = () => {
   const [msrpInput, setMsrpInput] = useState("");
   const [storeFilter, setStoreFilter] = useState<ShelfStoreFilter>("all");
   const [storeQuery, setStoreQuery] = useState("");
+  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [headerSnap, setHeaderSnap] = useState<ShelfHeaderSnapshot | null>(null);
 
   const handleRangeChange = useCallback(
@@ -1859,9 +2241,11 @@ export const ShelfVoicePage: React.FC = () => {
     <div className="space-y-5 w-full max-w-[1600px] spark-scale">
       <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
       {!tenantId ? (
-        <p className="text-sm" style={META}>
-          Select a brand workspace to view shelf compliance and competitor voice.
-        </p>
+        <SparkEmptyState
+          illustration="reports-pos"
+          title="Select a workspace"
+          body="Select a brand workspace to view shelf compliance and competitor voice."
+        />
       ) : (
         <>
           <SparkPageHeader
@@ -1905,6 +2289,29 @@ export const ShelfVoicePage: React.FC = () => {
                 />
                 <button
                   type="button"
+                  data-testid="toggle-saved-views-btn"
+                  aria-expanded={savedViewsOpen}
+                  onClick={() => setSavedViewsOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition whitespace-nowrap"
+                  style={
+                    savedViewsOpen
+                      ? {
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text)",
+                          border: "1px solid var(--spark-text)",
+                        }
+                      : {
+                          background: "var(--spark-surface)",
+                          color: "var(--spark-text-secondary)",
+                          border: "1px solid var(--spark-border)",
+                        }
+                  }
+                >
+                  <Bookmark size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Saved views</span>
+                </button>
+                <button
+                  type="button"
                   data-testid="shelf-voice-ask-spark-btn"
                   onClick={() => {
                     const rangePart =
@@ -1939,26 +2346,30 @@ export const ShelfVoicePage: React.FC = () => {
             onResetToNational={handleResetToNational}
           />
 
-          <SavedViewsDigestBar
-            surface="shelf_voice"
-            defaultPlaceholder="Shelf OOS & MSRP Drift · Last 90d"
-            currentFilters={{
-              range: uiRange,
-              ...(uiCustomStart ? { customStart: uiCustomStart } : {}),
-              ...(uiCustomEnd ? { customEnd: uiCustomEnd } : {}),
-              ...(storeFilter !== "all" ? { storeFilter } : {}),
-              ...(storeQuery ? { storeQuery } : {}),
-              ...(msrpInput.trim() ? { targetMsrp: msrpInput.trim() } : {}),
-            }}
-            onApply={(f) => {
-              if (f.range) handleRangeChange(f.range as PilotRangeKey);
-              handleCustomStartChange(f.customStart ?? "");
-              handleCustomEndChange(f.customEnd ?? "");
-              setStoreFilter((f.storeFilter as ShelfStoreFilter) || "all");
-              setStoreQuery(f.storeQuery ?? "");
-              setMsrpInput(f.targetMsrp ?? "");
-            }}
-          />
+          {savedViewsOpen && (
+            <div className="mb-4">
+              <SavedViewsDigestBar
+                surface="shelf_voice"
+                defaultPlaceholder="Shelf OOS & MSRP Drift · Last 90d"
+                currentFilters={{
+                  range: uiRange,
+                  ...(uiCustomStart ? { customStart: uiCustomStart } : {}),
+                  ...(uiCustomEnd ? { customEnd: uiCustomEnd } : {}),
+                  ...(storeFilter !== "all" ? { storeFilter } : {}),
+                  ...(storeQuery ? { storeQuery } : {}),
+                  ...(msrpInput.trim() ? { targetMsrp: msrpInput.trim() } : {}),
+                }}
+                onApply={(f) => {
+                  if (f.range) handleRangeChange(f.range as PilotRangeKey);
+                  handleCustomStartChange(f.customStart ?? "");
+                  handleCustomEndChange(f.customEnd ?? "");
+                  setStoreFilter((f.storeFilter as ShelfStoreFilter) || "all");
+                  setStoreQuery(f.storeQuery ?? "");
+                  setMsrpInput(f.targetMsrp ?? "");
+                }}
+              />
+            </div>
+          )}
 
           <Suspense fallback={null}>
             <RegionalAlertsCard

@@ -152,7 +152,7 @@ const RecommendationActionDrawer: React.FC<{
 
   return (
     <form
-      className="mt-3 p-4 rounded-2xl space-y-3 text-xs"
+      className="mt-3 p-4 rounded-xl space-y-3 text-xs"
       style={{
         ...BORDER,
         background: "var(--spark-surface-2)",
@@ -530,7 +530,7 @@ export const WhereToGoNextCard: React.FC<{
   if (!items.length) return null;
   const { goBack, fix } = groupRecommendations(items);
   return (
-    <section className="spark-card p-6 lg:p-8" style={{ borderRadius: 22 }}>
+    <section className="spark-card spark-data-card rounded-xl">
       <div className="flex items-baseline justify-between mb-4 flex-wrap gap-x-4 gap-y-1">
         <h2
           className="display text-lg lg:text-xl font-bold"
@@ -567,7 +567,7 @@ export const AlertsCard: React.FC<{ items: readonly AlertItem[] }> = ({
 }) => {
   if (!items.length) return null;
   return (
-    <section className="spark-card p-6 lg:p-8" style={{ borderRadius: 22 }}>
+    <section className="spark-card spark-data-card rounded-xl">
       <div className="flex items-baseline justify-between mb-4 flex-wrap gap-x-4 gap-y-1">
         <h2
           className="display text-lg lg:text-xl font-bold"

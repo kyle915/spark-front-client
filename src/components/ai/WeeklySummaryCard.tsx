@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -156,37 +156,80 @@ const Body: React.FC<{
   const [fetchedArchive, setFetchedArchive] = useState<
     WeeklySummaryArchiveItem[]
   >([]);
+  const [archiveLoaded, setArchiveLoaded] = useState(false);
+  const [archiveLoading, setArchiveLoading] = useState(false);
   const [fallbackNarration, setFallbackNarration] =
     useState<WeeklyNarrationFallback | null>(null);
   const [weekIndex, setWeekIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
 
+  const archiveLoadedRef = useRef(false);
+  const archivePromiseRef = useRef<Promise<WeeklySummaryArchiveItem[]> | null>(
+    null,
+  );
+  const pendingStepOlderRef = useRef(false);
+  const fetchedArchiveRef = useRef<WeeklySummaryArchiveItem[]>([]);
+  const activeTenantRef = useRef(tenantId);
+  activeTenantRef.current = tenantId;
+
   useEffect(() => {
     setWeekIndex(0);
     setExpanded(false);
     setFetchedArchive([]);
+    setArchiveLoaded(false);
+    setArchiveLoading(false);
     setFallbackNarration(null);
-    let cancelled = false;
-    executeAuthenticatedGraphQL<{
+    archiveLoadedRef.current = false;
+    archivePromiseRef.current = null;
+    pendingStepOlderRef.current = false;
+    fetchedArchiveRef.current = [];
+  }, [tenantId]);
+
+  const loadArchive = useCallback((): Promise<WeeklySummaryArchiveItem[]> => {
+    if (archiveLoadedRef.current) {
+      return Promise.resolve(fetchedArchiveRef.current);
+    }
+    if (archivePromiseRef.current) {
+      return archivePromiseRef.current;
+    }
+    const requestedTenantId = tenantId;
+    setArchiveLoading(true);
+    const promise = executeAuthenticatedGraphQL<{
       tenantWeeklySummaries?: ReadonlyArray<WeeklySummaryArchiveItem> | null;
     }>(
       WEEKLY_SUMMARY_ARCHIVE_QUERY,
-      { tenantId, limit: 12 },
+      { tenantId: requestedTenantId, limit: 12 },
       { operationKind: "query" },
     )
       .then((res) => {
-        if (cancelled) return;
-        const rows = res.data?.tenantWeeklySummaries;
-        if (Array.isArray(rows) && rows.length > 0) {
-          setFetchedArchive([...rows]);
+        const rows = Array.isArray(res.data?.tenantWeeklySummaries)
+          ? [...res.data.tenantWeeklySummaries]
+          : [];
+        if (activeTenantRef.current === requestedTenantId) {
+          archiveLoadedRef.current = true;
+          fetchedArchiveRef.current = rows;
+          setArchiveLoaded(true);
+          setFetchedArchive(rows);
         }
+        return rows;
       })
       .catch(() => {
-        /* graceful fallback to primary latest summary */
+        if (activeTenantRef.current === requestedTenantId) {
+          archiveLoadedRef.current = true;
+          setArchiveLoaded(true);
+        }
+        return [] as WeeklySummaryArchiveItem[];
+      })
+      .finally(() => {
+        if (activeTenantRef.current === requestedTenantId) {
+          setArchiveLoading(false);
+        }
+        if (archivePromiseRef.current === promise) {
+          archivePromiseRef.current = null;
+        }
       });
-    return () => {
-      cancelled = true;
-    };
+    archivePromiseRef.current = promise;
+    return promise;
   }, [tenantId]);
 
   const archive = useMemo(
@@ -197,7 +240,7 @@ const Body: React.FC<{
   // When a brand has no manually reviewed weekly summary yet, gracefully
   // surface the automated tenantWeeklyNarration compiled from approved recaps.
   useEffect(() => {
-    if (archive.length > 0) return;
+    if (latest !== null) return;
     let cancelled = false;
     executeAuthenticatedGraphQL<{
       tenantWeeklyNarration?: WeeklyNarrationFallback | null;
@@ -219,7 +262,7 @@ const Body: React.FC<{
     return () => {
       cancelled = true;
     };
-  }, [tenantId, archive.length]);
+  }, [tenantId, latest]);
 
   const isAutomatedFallback = archive.length === 0 && Boolean(fallbackNarration);
   if (archive.length === 0 && !fallbackNarration) return null;
@@ -239,8 +282,31 @@ const Body: React.FC<{
 
   const isArchiveView =
     safeIndex > 0 || summaryIsStale(summary.weekEnd, new Date());
-  const canStepOlder = safeIndex < archive.length - 1;
+  const showStepper = latest !== null && !isAutomatedFallback;
+  const canStepOlder = !archiveLoaded || safeIndex < archive.length - 1;
   const canStepNewer = safeIndex > 0;
+
+  const handleStepOlder = () => {
+    if (!archiveLoadedRef.current) {
+      if (pendingStepOlderRef.current) return;
+      pendingStepOlderRef.current = true;
+      const requestedTenantId = tenantId;
+      void loadArchive().then((rows) => {
+        pendingStepOlderRef.current = false;
+        if (activeTenantRef.current !== requestedTenantId) return;
+        const merged = mergeSummaryArchive(latest, rows, forClient);
+        if (merged.length > 1) {
+          setWeekIndex((i) => Math.min(merged.length - 1, i + 1));
+          setExpanded(false);
+        }
+      });
+      return;
+    }
+    if (safeIndex < archive.length - 1) {
+      setWeekIndex((i) => Math.min(archive.length - 1, i + 1));
+      setExpanded(false);
+    }
+  };
 
   const shareText = formatWeeklySummaryForShare({
     brandName,
@@ -297,14 +363,18 @@ const Body: React.FC<{
         </div>
 
         <div className="flex items-center gap-1.5">
-          {archive.length > 1 ? (
+          {showStepper ? (
             <button
               type="button"
               disabled={!canStepOlder}
-              onClick={() => {
-                setWeekIndex((i) => Math.min(archive.length - 1, i + 1));
-                setExpanded(false);
+              aria-busy={archiveLoading || undefined}
+              onMouseEnter={() => {
+                void loadArchive();
               }}
+              onFocus={() => {
+                void loadArchive();
+              }}
+              onClick={handleStepOlder}
               aria-label="Previous week summary"
               title="Previous reviewed week"
               className="p-1 rounded-md cursor-pointer disabled:opacity-35 transition"
@@ -320,7 +390,7 @@ const Body: React.FC<{
           <p className="text-xs tab-num m-0 px-0.5" style={META}>
             {weekLabel(summary.weekStart, summary.weekEnd)}
           </p>
-          {archive.length > 1 ? (
+          {showStepper ? (
             <button
               type="button"
               disabled={!canStepNewer}

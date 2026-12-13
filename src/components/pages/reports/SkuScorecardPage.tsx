@@ -11,6 +11,7 @@ import { useSearchParams } from "react-router";
 import {
   ArrowDownUp,
   Award,
+  Bookmark,
   Check,
   Copy,
   Download,
@@ -76,6 +77,16 @@ import {
   computeSkuTableFooter,
   rateCellTintStyle,
 } from "./tableMagnitudeMath";
+
+export type SkuScorecardItemWithBases = SkuScorecardItemLike & {
+  readonly conversionSampledBase?: number | null | undefined;
+  readonly firstTimeBase?: number | null | undefined;
+};
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function isLowSampleDemoCount(demosCount: number): boolean {
+  return demosCount > 0 && demosCount < 3;
+}
 
 const RANGE_OPTIONS: ReadonlyArray<{
   key: SkuScorecardRangeKey;
@@ -201,7 +212,7 @@ const VolumeMicroBar: React.FC<{ pct: number; accent?: boolean }> = ({
  * across horizontal rows instead of nesting each stat inside separate boxes.
  */
 export const SkuComparisonMatrix: React.FC<{
-  items: readonly SkuScorecardItemLike[];
+  items: readonly SkuScorecardItemWithBases[];
   winners: DeckWinners;
   showRateColors?: boolean;
 }> = ({ items, winners, showRateColors = true }) => {
@@ -374,10 +385,14 @@ export const SkuComparisonMatrix: React.FC<{
             </th>
             {items.map((sku) => {
               const isLeader = winners.conversionMaxId === sku.productId;
-              const tint = rateCellTintStyle(
-                computeRateTintAlpha(sku.conversionPct, convRange),
-                showRateColors,
-              );
+              const lowSample = isLowSampleDemoCount(sku.demosCount);
+              const tint = lowSample
+                ? undefined
+                : rateCellTintStyle(
+                    computeRateTintAlpha(sku.conversionPct, convRange),
+                    showRateColors,
+                  );
+              const sampledBase = sku.conversionSampledBase ?? 0;
               return (
                 <td
                   key={sku.productId}
@@ -417,6 +432,30 @@ export const SkuComparisonMatrix: React.FC<{
                       {isLeader ? <LeaderPill /> : null}
                     </div>
                   </div>
+                  {sampledBase > 0 ? (
+                    <div
+                      className="text-[11px] font-normal mt-0.5"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      of {sampledBase.toLocaleString("en-US")} sampled
+                    </div>
+                  ) : null}
+                  {lowSample ? (
+                    <div className="mt-1">
+                      <span
+                        data-testid="sku-low-sample-badge"
+                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text-meta)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                        title="Low sample (fewer than 3 demos)"
+                      >
+                        Low sample · n={sku.demosCount}
+                      </span>
+                    </div>
+                  ) : null}
                 </td>
               );
             })}
@@ -436,10 +475,14 @@ export const SkuComparisonMatrix: React.FC<{
             </th>
             {items.map((sku) => {
               const isLeader = winners.firstTimeMaxId === sku.productId;
-              const tint = rateCellTintStyle(
-                computeRateTintAlpha(sku.firstTimePct, firstTimeRange),
-                showRateColors,
-              );
+              const lowSample = isLowSampleDemoCount(sku.demosCount);
+              const tint = lowSample
+                ? undefined
+                : rateCellTintStyle(
+                    computeRateTintAlpha(sku.firstTimePct, firstTimeRange),
+                    showRateColors,
+                  );
+              const firstTimeBase = sku.firstTimeBase ?? 0;
               return (
                 <td
                   key={sku.productId}
@@ -465,6 +508,30 @@ export const SkuComparisonMatrix: React.FC<{
                     </span>
                     {isLeader ? <LeaderPill /> : null}
                   </div>
+                  {firstTimeBase > 0 ? (
+                    <div
+                      className="text-[11px] font-normal mt-0.5"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      n={firstTimeBase.toLocaleString("en-US")}
+                    </div>
+                  ) : null}
+                  {lowSample ? (
+                    <div className="mt-1">
+                      <span
+                        data-testid="sku-low-sample-badge"
+                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text-meta)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                        title="Low sample (fewer than 3 demos)"
+                      >
+                        Low sample · n={sku.demosCount}
+                      </span>
+                    </div>
+                  ) : null}
                 </td>
               );
             })}
@@ -755,7 +822,7 @@ export const SkuComparisonMatrix: React.FC<{
  * Samples & Sold, and a sticky `Total / Avg` footer row.
  */
 export const SkuScorecardTable: React.FC<{
-  items: readonly SkuScorecardItemLike[];
+  items: readonly SkuScorecardItemWithBases[];
   totalCount: number;
   activeComparisonIds: readonly string[];
   sortKey: SkuSortKey;
@@ -1160,14 +1227,21 @@ export const SkuScorecardTable: React.FC<{
                 maxSamples,
               );
               const soldBarPct = computeMicroBarPct(item.unitsSold, maxSold);
-              const convTint = rateCellTintStyle(
-                computeRateTintAlpha(item.conversionPct, convRange),
-                showRateColors,
-              );
-              const firstTimeTint = rateCellTintStyle(
-                computeRateTintAlpha(item.firstTimePct, firstTimeRange),
-                showRateColors,
-              );
+              const lowSample = isLowSampleDemoCount(item.demosCount);
+              const convTint = lowSample
+                ? undefined
+                : rateCellTintStyle(
+                    computeRateTintAlpha(item.conversionPct, convRange),
+                    showRateColors,
+                  );
+              const firstTimeTint = lowSample
+                ? undefined
+                : rateCellTintStyle(
+                    computeRateTintAlpha(item.firstTimePct, firstTimeRange),
+                    showRateColors,
+                  );
+              const sampledBase = item.conversionSampledBase ?? 0;
+              const firstTimeBase = item.firstTimeBase ?? 0;
               return (
                 <tr
                   key={item.productId}
@@ -1203,18 +1277,6 @@ export const SkuScorecardTable: React.FC<{
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap align-top">
                     <span>{item.demosCount.toLocaleString("en-US")}</span>
-                    {item.demosCount > 0 && item.demosCount < 3 ? (
-                      <span
-                        className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
-                        style={{
-                          background: "var(--spark-warn-soft, rgba(245,158,11,0.12))",
-                          color: "var(--spark-warn-ink, var(--spark-text-meta))",
-                        }}
-                        title="Small sample (fewer than 3 demos)"
-                      >
-                        n={item.demosCount} demos
-                      </span>
-                    ) : null}
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap align-top">
                     <div>{item.samplesCount.toLocaleString("en-US")}</div>
@@ -1278,14 +1340,64 @@ export const SkuScorecardTable: React.FC<{
                         {item.conversionDeltaPp.toFixed(1)}pp
                       </div>
                     ) : null}
+                    {sampledBase > 0 ? (
+                      <div
+                        className="text-[11px] font-normal mt-0.5"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        of {sampledBase.toLocaleString("en-US")} sampled
+                      </div>
+                    ) : null}
+                    {lowSample ? (
+                      <div className="mt-1">
+                        <span
+                          data-testid="sku-low-sample-badge"
+                          className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text-meta)",
+                            border: "1px solid var(--spark-border)",
+                          }}
+                          title="Low sample (fewer than 3 demos)"
+                        >
+                          Low sample · n={item.demosCount}
+                        </span>
+                      </div>
+                    ) : null}
                   </td>
                   <td
                     className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top"
                     style={firstTimeTint}
                   >
-                    {item.firstTimePct != null
-                      ? `${item.firstTimePct.toFixed(1)}%`
-                      : "—"}
+                    <div>
+                      {item.firstTimePct != null
+                        ? `${item.firstTimePct.toFixed(1)}%`
+                        : "—"}
+                    </div>
+                    {firstTimeBase > 0 ? (
+                      <div
+                        className="text-[11px] font-normal mt-0.5"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        n={firstTimeBase.toLocaleString("en-US")}
+                      </div>
+                    ) : null}
+                    {lowSample ? (
+                      <div className="mt-1">
+                        <span
+                          data-testid="sku-low-sample-badge"
+                          className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text-meta)",
+                            border: "1px solid var(--spark-border)",
+                          }}
+                          title="Low sample (fewer than 3 demos)"
+                        >
+                          Low sample · n={item.demosCount}
+                        </span>
+                      </div>
+                    ) : null}
                   </td>
                   <td
                     className="px-2.5 lg:px-3 py-2.5 max-w-[10.5rem] align-top"
@@ -1797,6 +1909,7 @@ export default function SkuScorecardPage() {
   const [queryCustomFrom, setQueryCustomFrom] = useState("");
   const [uiCustomTo, setUiCustomTo] = useState("");
   const [queryCustomTo, setQueryCustomTo] = useState("");
+  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [exportFn, setExportFn] = useState<(() => void) | null>(null);
 
   const registerExportFn = useCallback((fn: (() => void) | null) => {
@@ -1880,6 +1993,29 @@ export default function SkuScorecardPage() {
                       </button>
                     ))}
                   </div>
+                  <button
+                    type="button"
+                    data-testid="toggle-saved-views-btn"
+                    aria-expanded={savedViewsOpen}
+                    onClick={() => setSavedViewsOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap"
+                    style={
+                      savedViewsOpen
+                        ? {
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text)",
+                            border: "1px solid var(--spark-text)",
+                          }
+                        : {
+                            background: "var(--spark-surface)",
+                            color: "var(--spark-text-secondary)",
+                            border: "1px solid var(--spark-border)",
+                          }
+                    }
+                  >
+                    <Bookmark size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                    <span>Saved views</span>
+                  </button>
                   <SparkGhostButton
                     data-testid="sku-scorecard-ask-spark-btn"
                     onClick={() => {
@@ -1906,26 +2042,30 @@ export default function SkuScorecardPage() {
               }
             />
 
-            <SavedViewsDigestBar
-              surface="sku_scorecard"
-              defaultPlaceholder="SKU Scorecard · Last 90 days"
-              currentFilters={{
-                range: uiRangeKey,
-                ...(uiCustomFrom ? { customFrom: uiCustomFrom } : {}),
-                ...(uiCustomTo ? { customTo: uiCustomTo } : {}),
-                ...(scope.active && scope.states.length > 0
-                  ? { states: scope.states.join(",") }
-                  : {}),
-                ...(scope.active && scope.chains.length > 0
-                  ? { chains: scope.chains.join(",") }
-                  : {}),
-              }}
-              onApply={(f) => {
-                if (f.range) handleRangeKey(f.range as SkuScorecardRangeKey);
-                if (f.customFrom !== undefined) handleCustomFrom(f.customFrom);
-                if (f.customTo !== undefined) handleCustomTo(f.customTo);
-              }}
-            />
+            {savedViewsOpen && (
+              <div className="mb-4">
+                <SavedViewsDigestBar
+                  surface="sku_scorecard"
+                  defaultPlaceholder="SKU Scorecard · Last 90 days"
+                  currentFilters={{
+                    range: uiRangeKey,
+                    ...(uiCustomFrom ? { customFrom: uiCustomFrom } : {}),
+                    ...(uiCustomTo ? { customTo: uiCustomTo } : {}),
+                    ...(scope.active && scope.states.length > 0
+                      ? { states: scope.states.join(",") }
+                      : {}),
+                    ...(scope.active && scope.chains.length > 0
+                      ? { chains: scope.chains.join(",") }
+                      : {}),
+                  }}
+                  onApply={(f) => {
+                    if (f.range) handleRangeKey(f.range as SkuScorecardRangeKey);
+                    if (f.customFrom !== undefined) handleCustomFrom(f.customFrom);
+                    if (f.customTo !== undefined) handleCustomTo(f.customTo);
+                  }}
+                />
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-3">
               <TerritoryScopeBadge

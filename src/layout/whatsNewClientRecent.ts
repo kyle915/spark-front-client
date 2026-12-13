@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-12s57",
+    date: "December 12, 2026",
+    title: "Grounded Executive & Merchandising Briefs, Clearer Shelf & Sample Confidence, Inline Table Bars, Account Map Triage Filters & Faster Loading",
+    items: [
+      "Program Report and Shelf & Price Check now offer 1-click Executive Readouts and Merchandising Briefs grounded strictly in your approved window numbers, complete with copy and Ask Spark follow-up actions.",
+      "Per-store On-Shelf Availability now excludes unclear photos to match your headline score, displays the clear-visit denominator right beneath each store rate, labels market bars with visit counts, and mutes low-sample cells on SKU Scorecard, Shelf & Price Check, and Multi-Brand Portfolio.",
+      "Buyer Report and Retailer POS tables now feature proportional inline magnitude bars, row hover highlights, sticky store headers, and smooth layout-matched loading skeletons; Multi-Brand Portfolio headlines now show prior-period changes.",
+      "Sub-reports tuck Saved Views behind a tidy toolbar button to bring KPIs higher on the screen, Shelf & Price Check groups secondary exports into one Export & share menu, Program Report inside Home stays cleanly in sync with your Overview date range, and Account Map adds 1-click Overdue and Field Signals filters alongside full signal expansion.",
+    ],
+  },
+  {
     id: "2026-12-12s56",
     date: "December 12, 2026",
     title: "High-Agency Studio Polish: Single-Row KPIs, Topbar Ask Spark, Driver Ledgers & Editorial Recap Cards",

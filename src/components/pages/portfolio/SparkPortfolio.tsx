@@ -17,7 +17,13 @@ import {
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
+import {
+  FusedKpiHeaderBand,
+  type FusedKpiTile,
+} from "@/components/charts/FusedKpiHeaderBand";
+import type { FusedKpiDelta } from "@/components/charts/fusedKpiTabs";
+import type { KpiDirection } from "@/motion/StudioKpiCard";
+import { ABSURD_PCT_THRESHOLD } from "@/lib/periodDelta";
 import {
   RankedBarList,
   RankedBarModeToggle,
@@ -79,6 +85,14 @@ export interface PortfolioDataLike {
   readonly overallPacingPct?: number | null;
   readonly totalUpcomingShifts: number;
   readonly totalPendingRecaps: number;
+  readonly priorTotalRecapsApproved?: number | null;
+  readonly priorTotalConsumersSampled?: number | null;
+  readonly priorTotalUnitsSold?: number | null;
+  readonly priorOverallConversionPct?: number | null;
+  readonly recapsDeltaPct?: number | null;
+  readonly consumersSampledDeltaPct?: number | null;
+  readonly unitsSoldDeltaPct?: number | null;
+  readonly conversionDeltaPp?: number | null;
   readonly caveat: string;
   readonly brands: ReadonlyArray<PortfolioBrandRow>;
 }
@@ -104,6 +118,8 @@ const VELOCITY_METRICS: ReadonlyArray<{
 const LOW_PACING_THRESHOLD = 50;
 const OVER_BUDGET_THRESHOLD = 100;
 const COMPARISON_VISIBLE_LIMIT = 8;
+const MIN_CONVERSION_RECAPS = 3;
+const MIN_CONVERSION_SAMPLED = 25;
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
@@ -128,6 +144,43 @@ function money(n: number): string {
     currency: "USD",
     maximumFractionDigits: 0,
   });
+}
+
+function formatPortfolioPctDelta(
+  pct: number | null | undefined,
+): FusedKpiDelta | null {
+  if (typeof pct !== "number" || !Number.isFinite(pct)) return null;
+  if (Math.abs(pct) > ABSURD_PCT_THRESHOLD) {
+    return {
+      direction: pct > 0 ? "up" : "down",
+      label:
+        pct > 0 ? `>+${ABSURD_PCT_THRESHOLD}%` : `<-${ABSURD_PCT_THRESHOLD}%`,
+      sublabel: "vs prior",
+    };
+  }
+  const rounded = Math.round(pct * 10) / 10;
+  const direction: KpiDirection =
+    rounded > 0 ? "up" : rounded < 0 ? "down" : "flat";
+  const sign = rounded > 0 ? "+" : "";
+  const label = Number.isInteger(rounded)
+    ? `${sign}${rounded}%`
+    : `${sign}${rounded.toFixed(1)}%`;
+  return { direction, label, sublabel: "vs prior" };
+}
+
+function formatPortfolioPpDelta(
+  pp: number | null | undefined,
+): FusedKpiDelta | null {
+  if (typeof pp !== "number" || !Number.isFinite(pp)) return null;
+  const rounded = Math.round(pp * 10) / 10;
+  const direction: KpiDirection =
+    rounded > 0 ? "up" : rounded < 0 ? "down" : "flat";
+  const sign = rounded > 0 ? "+" : "";
+  return {
+    direction,
+    label: `${sign}${rounded.toFixed(1)} pp`,
+    sublabel: "conv vs prior",
+  };
 }
 
 /** Average consumers sampled per approved recap/event for a brand. */
@@ -176,6 +229,7 @@ function attentionSeverityScore(b: PortfolioBrandRow): number {
 
 export interface PortfolioTakeaways {
   topConverting: PortfolioBrandRow | null;
+  topConvertingLowSample: boolean;
   topVolume: PortfolioBrandRow | null;
   attentionBrands: Array<{ brand: PortfolioBrandRow; reasons: string[] }>;
 }
@@ -186,15 +240,27 @@ export function computePortfolioTakeaways(
   brands: ReadonlyArray<PortfolioBrandRow>,
 ): PortfolioTakeaways {
   const withConversion = brands.filter(
-    (b) => typeof b.conversionPct === "number" && b.conversionPct > 0,
+    (b) =>
+      typeof b.conversionPct === "number" &&
+      Number.isFinite(b.conversionPct) &&
+      b.conversionPct > 0,
   );
+  const qualifiedConversion = withConversion.filter(
+    (b) =>
+      b.recapsApproved >= MIN_CONVERSION_RECAPS &&
+      b.consumersSampled >= MIN_CONVERSION_SAMPLED,
+  );
+  const conversionPool =
+    qualifiedConversion.length > 0 ? qualifiedConversion : withConversion;
   const topConverting =
-    [...withConversion].sort(
+    [...conversionPool].sort(
       (a, b) =>
         (b.conversionPct ?? 0) - (a.conversionPct ?? 0) ||
         b.unitsSold - a.unitsSold ||
         b.consumersSampled - a.consumersSampled,
     )[0] ?? null;
+  const topConvertingLowSample =
+    topConverting !== null && qualifiedConversion.length === 0;
 
   const withVolume = brands.filter((b) => b.consumersSampled > 0);
   const topVolume =
@@ -212,7 +278,12 @@ export function computePortfolioTakeaways(
         a.brand.tenantName.localeCompare(b.brand.tenantName),
     );
 
-  return { topConverting, topVolume, attentionBrands };
+  return {
+    topConverting,
+    topConvertingLowSample,
+    topVolume,
+    attentionBrands,
+  };
 }
 
 /** Filters and sorts portfolio brand rows cleanly, sinking null metrics to the bottom. */
@@ -502,11 +573,17 @@ export const PortfolioBodyView: React.FC<{
     );
   }
 
-  const kpiItems = [
+  const sampledDelta = formatPortfolioPctDelta(p.consumersSampledDeltaPct);
+  const soldDelta = formatPortfolioPctDelta(p.unitsSoldDeltaPct);
+  const recapsDelta = formatPortfolioPctDelta(p.recapsDeltaPct);
+  const convDelta = formatPortfolioPpDelta(p.conversionDeltaPp);
+
+  const kpiItems: FusedKpiTile[] = [
     {
       key: "sampled",
       label: "Consumers sampled",
       figure: p.totalConsumersSampled.toLocaleString("en-US"),
+      delta: sampledDelta,
       note: `${p.brandCount} active brand${p.brandCount === 1 ? "" : "s"}`,
       infoTip:
         "Total consumers sampled across all client-approved recaps in your connected brands for this window.",
@@ -515,9 +592,12 @@ export const PortfolioBodyView: React.FC<{
       key: "sold",
       label: "Units sold",
       figure: p.totalUnitsSold.toLocaleString("en-US"),
+      delta: soldDelta ?? convDelta,
       note:
         p.overallConversionPct != null
-          ? `${p.overallConversionPct.toFixed(1)}% retail conversion`
+          ? `${p.overallConversionPct.toFixed(1)}% retail conversion${
+              convDelta ? ` (${convDelta.label} vs prior)` : ""
+            }`
           : "Retail & on-premise",
       infoTip:
         "Total product units sold across retail and on-premise activations. Conversion % equals units sold divided by consumers sampled.",
@@ -537,6 +617,7 @@ export const PortfolioBodyView: React.FC<{
       key: "approved",
       label: "Approved recaps",
       figure: p.totalRecapsApproved.toLocaleString("en-US"),
+      delta: recapsDelta,
       note:
         p.totalPendingRecaps > 0
           ? `${p.totalPendingRecaps} awaiting review`
@@ -635,6 +716,9 @@ export const PortfolioBodyView: React.FC<{
                       conversion ·{" "}
                       {takeaways.topConverting.unitsSold.toLocaleString("en-US")}{" "}
                       units sold
+                      {takeaways.topConvertingLowSample
+                        ? ` (n=${takeaways.topConverting.recapsApproved} recaps)`
+                        : ""}
                     </p>
                   </>
                 ) : (
@@ -1404,6 +1488,84 @@ export const PortfolioBodyView: React.FC<{
   );
 };
 
+export const PortfolioSkeleton: React.FC = () => (
+  <div
+    data-testid="portfolio-loading-skeleton"
+    aria-busy="true"
+    aria-label="Loading multi-brand portfolio"
+    className="space-y-6"
+  >
+    {/* 5-up fused KPI header skeleton */}
+    <section className="spark-card overflow-hidden">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+        {[0, 1, 2, 3, 4].map((idx) => (
+          <div
+            key={idx}
+            className={`px-3.5 py-3 sm:px-4 sm:py-3.5 space-y-2.5 ${
+              idx >= 2 ? "lg:!border-t-0" : ""
+            }`.trim()}
+            style={{
+              borderLeft:
+                idx > 0
+                  ? "1px solid var(--spark-hairline, var(--spark-border))"
+                  : undefined,
+              borderTop:
+                idx >= 2
+                  ? "1px solid var(--spark-hairline, var(--spark-border))"
+                  : undefined,
+            }}
+          >
+            <div className="skeleton-block h-3 w-24 rounded" />
+            <div className="skeleton-block h-7 w-24 rounded-md" />
+            <div className="skeleton-block h-4 w-20 rounded-md" />
+            <div className="skeleton-block h-3 w-28 rounded" />
+          </div>
+        ))}
+      </div>
+    </section>
+
+    {/* 6-row brand comparison table skeleton */}
+    <section className="spark-card overflow-hidden">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+        style={{ borderBottom: "1px solid var(--spark-border)" }}
+      >
+        <div className="skeleton-block h-4 w-56 rounded" />
+        <div className="flex items-center gap-2">
+          <div className="skeleton-block h-7 w-44 rounded-lg" />
+          <div className="skeleton-block h-7 w-28 rounded-lg" />
+          <div className="skeleton-block h-7 w-24 rounded-lg" />
+        </div>
+      </div>
+      <div>
+        {[0, 1, 2, 3, 4, 5].map((row) => (
+          <div
+            key={row}
+            className="flex items-center justify-between gap-4 px-5 py-3.5"
+            style={{
+              borderBottom:
+                row < 5 ? "1px solid var(--spark-border)" : undefined,
+            }}
+          >
+            <div className="space-y-1.5 min-w-0">
+              <div className="skeleton-block h-4 w-40 rounded" />
+              <div className="skeleton-block h-2.5 w-24 rounded" />
+            </div>
+            <div className="flex items-center gap-5 shrink-0">
+              <div className="skeleton-block h-4 w-10 rounded hidden sm:block" />
+              <div className="skeleton-block h-4 w-16 rounded" />
+              <div className="skeleton-block h-4 w-16 rounded" />
+              <div className="skeleton-block h-4 w-12 rounded hidden md:block" />
+              <div className="skeleton-block h-4 w-24 rounded hidden lg:block" />
+              <div className="skeleton-block h-7 w-20 rounded-lg" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  </div>
+);
+
 const PortfolioBody: React.FC<{ preset: RangePreset }> = ({ preset }) => {
   const navigate = useNavigate();
   const setTenant = useAuthStore((s) => s.setTenant);
@@ -1471,13 +1633,7 @@ export const SparkPortfolio: React.FC = () => {
           }
         />
 
-        <Suspense
-          fallback={
-            <div className="spark-card p-6 text-sm">
-              Loading multi-brand portfolio…
-            </div>
-          }
-        >
+        <Suspense fallback={<PortfolioSkeleton />}>
           <PortfolioBody preset={preset} />
         </Suspense>
       </div>

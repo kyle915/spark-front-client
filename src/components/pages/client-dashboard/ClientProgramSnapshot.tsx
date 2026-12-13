@@ -469,22 +469,24 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
           ) : null}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <CopyBrandedCardButton
-            card={{
-              kind: "kpi-snapshot",
-              periodLabel: heading,
-              comparisonLabel: showComparisonSubtitle
-                ? `vs ${priorLabel}${priorRangeDisplay ? ` (${priorRangeDisplay})` : ""}`
-                : null,
-              tiles: cardTiles.map((t) => ({
-                label: t.label,
-                value: t.value,
-                delta: t.delta ? splitDeltaLabel(t.delta.text).figure : null,
-                direction: t.delta?.direction,
-                sublabel: t.priorFigure ?? t.sub,
-              })),
-            }}
-          />
+          {!hideDuplicateKpis || !embeddedInCard ? (
+            <CopyBrandedCardButton
+              card={{
+                kind: "kpi-snapshot",
+                periodLabel: heading,
+                comparisonLabel: showComparisonSubtitle
+                  ? `vs ${priorLabel}${priorRangeDisplay ? ` (${priorRangeDisplay})` : ""}`
+                  : null,
+                tiles: cardTiles.map((t) => ({
+                  label: t.label,
+                  value: t.value,
+                  delta: t.delta ? splitDeltaLabel(t.delta.text).figure : null,
+                  direction: t.delta?.direction,
+                  sublabel: t.priorFigure ?? t.sub,
+                })),
+              }}
+            />
+          ) : null}
           <Link
             to="/reports"
             className="px-3.5 py-1.5 rounded-[8px] text-xs font-semibold no-underline transition hover:opacity-90"

@@ -154,6 +154,26 @@ const dayKey = (d: Date) => {
 
 const isoDay = (d: Date) => dayKey(d);
 
+function parseClientHorizonParam(
+  raw: string | null | undefined,
+): ClientSnapshotHorizon | null {
+  const clean = (raw ?? "").trim().toLowerCase();
+  if (clean === "30d" || clean === "90d" || clean === "ytd") {
+    return clean;
+  }
+  return null;
+}
+
+function readClientHorizonFromUrl(): ClientSnapshotHorizon | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return parseClientHorizonParam(params.get("horizon"));
+  } catch {
+    return null;
+  }
+}
+
 const WeekAheadPanel: React.FC<{
   tenantId: string | null;
   horizonDays: ClientAheadHorizon;
@@ -588,22 +608,64 @@ const ClientInner: React.FC = () => {
   };
 
   // Shared Overview date horizon (30d / 90d / YTD) driving ClientProgramSnapshot,
-  // WeekAheadPanel, and ClientFieldProofStrip together, synced across reporting routes.
+  // WeekAheadPanel, and ClientFieldProofStrip together, synced 2-way across reporting routes.
   // Intentionally NOT RequestsQuery first:2000 — that pulls products,
   // openShifts, nested location trees this page never renders.
   const storedPeriod = useReportingPeriodStore((s) => s.period);
-  const [horizon, setHorizon] = useState<ClientSnapshotHorizon>(() =>
-    storedPeriod ? periodToClientHorizon(storedPeriod) : "30d",
+  const initialUrlHorizonRef = useRef<ClientSnapshotHorizon | null>(
+    readClientHorizonFromUrl(),
   );
+  const [horizon, setHorizon] = useState<ClientSnapshotHorizon>(() => {
+    if (initialUrlHorizonRef.current) return initialUrlHorizonRef.current;
+    return storedPeriod ? periodToClientHorizon(storedPeriod) : "30d";
+  });
   const [isHorizonPending, startHorizonTransition] = useTransition();
   const [purchaseIntentSummary, setPurchaseIntentSummary] =
     useState<ClientPurchaseIntentSummary | null>(null);
-  const handleHorizonChange = useCallback((next: ClientSnapshotHorizon) => {
-    useReportingPeriodStore.getState().setPeriod(next);
-    startHorizonTransition(() => {
-      setHorizon(next);
-    });
+  const syncHorizonUrl = useCallback((next: ClientSnapshotHorizon) => {
+    if (typeof window === "undefined") return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("horizon") === next) return;
+      url.searchParams.set("horizon", next);
+      window.history.replaceState(null, "", url.toString());
+    } catch {
+      /* ignore history errors in non-browser environments */
+    }
   }, []);
+  const prevStoredPeriodRef = useRef(storedPeriod);
+  useEffect(() => {
+    const urlHorizon = initialUrlHorizonRef.current;
+    if (urlHorizon && useReportingPeriodStore.getState().period !== urlHorizon) {
+      prevStoredPeriodRef.current = urlHorizon;
+      useReportingPeriodStore.getState().setPeriod(urlHorizon);
+    }
+  }, []);
+  useEffect(() => {
+    if (storedPeriod === prevStoredPeriodRef.current) return;
+    prevStoredPeriodRef.current = storedPeriod;
+    if (
+      storedPeriod === "30d" ||
+      storedPeriod === "90d" ||
+      storedPeriod === "ytd"
+    ) {
+      startHorizonTransition(() => {
+        setHorizon((prev) => (prev === storedPeriod ? prev : storedPeriod));
+      });
+      syncHorizonUrl(storedPeriod);
+    }
+  }, [storedPeriod, syncHorizonUrl]);
+  const handleHorizonChange = useCallback(
+    (next: ClientSnapshotHorizon) => {
+      prevStoredPeriodRef.current = next;
+      useReportingPeriodStore.getState().setPeriod(next);
+      syncHorizonUrl(next);
+      startHorizonTransition(() => {
+        setHorizon(next);
+      });
+    },
+    [syncHorizonUrl],
+  );
   const handlePurchaseIntentChange = useCallback(
     (next: ClientPurchaseIntentSummary | null) => {
       setPurchaseIntentSummary((prev) => {
@@ -744,10 +806,12 @@ const ClientInner: React.FC = () => {
         </ErrorBoundary>
       ) : null}
 
-      <ClientWelcomeBanner
-        brandName={brandLabel}
-        hasLiveProgram={hasLiveProgram}
-      />
+      {activeTab === "overview" ? (
+        <ClientWelcomeBanner
+          brandName={brandLabel}
+          hasLiveProgram={hasLiveProgram}
+        />
+      ) : null}
 
       {/* Tab content */}
       {activeTab === "overview" && (<>
