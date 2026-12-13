@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s59",
+    date: "December 13, 2026",
+    title: "Head-to-Head Banner Compare, Executive Activation Plan Readouts, SKU-Prefilled Booking Intelligence, Interactive Buyer Pitch Decks & Faster Reporting",
+    items: [
+      "Reports & ROI now includes a 2-row Head-to-Head Compare mode on the Banner and Market matrix to benchmark any two retailers or regions side-by-side across conversion, units per demo, on-shelf availability, pricing, and POS lift, complete with 1-click Copy Brief and Buyer Proof Pack links.",
+      "Activation Plans add on-demand Executive Plan Readouts grounded in your approved program results, 1-click Copy Plan Brief and CSV export, sortable market and venue tables, and a 1-click Schedule remaining stops as Wave action scoped directly to your plan's target banners and markets.",
+      "Repeat Demo links now prefill your top SKUs automatically on the New Request form alongside a live Door & Sample Stock context card flagging store reorder leads, shelf stock alerts, and low market sample stock before you submit.",
+      "Shared Buyer Pitch Decks now let buyers filter shopper quotes and field photos by theme, click Instant Buyer Q&A chips for top SKUs and display or POS lift, and step cleanly through slides on phones; shared Campaign Reports show honest market-filter empty states with active section scroll-spy, and Field Sampling, Sample Stock, and Billing pages upgrade to synced reporting windows, proportional table bars, and faster page loads.",
+    ],
+  },
+  {
     id: "2026-12-12s58",
     date: "December 12, 2026",
     title: "Timing & Velocity Insights, Repeat-Visit Fatigue, Banner Scorecard Matrix, Unified Store Timeline, Smarter Ask Spark & Closed-Loop Rebooking",

@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, useSearchParams } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
@@ -66,9 +66,10 @@ import ShelfOosRadarCard from "@/components/reports/ShelfOosRadarCard";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
-import SparkSheet from "@/shared/SparkSheet";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import PresentModeControl from "@/shared/PresentModeControl";
+
+const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
 import {
   REPORTS_HUB_TABS,
   STORE_BUYER_SUBTABS,
@@ -1684,141 +1685,143 @@ const BuyerReportBody: React.FC<{
         markets={reportMarkets}
       />
 
-      {canManageDigest ? (
-        <SparkSheet
-          open={digestSheetOpen}
-          onOpenChange={setDigestSheetOpen}
-          side="right"
-          eyebrow={`Buyer report · ${ws.tenantName}`}
-          title="Monday weekly buyer digest"
-        >
-          <div className="space-y-5">
-            <div
-              className="rounded-xl p-4 flex items-start justify-between gap-3"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              <div className="space-y-1">
-                <p
-                  className="text-sm font-semibold m-0"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  Weekly Monday email with CSV
-                </p>
-                <p className="text-xs m-0" style={META}>
-                  Opt-in email with this store-by-store buyer table attached as
-                  CSV every Monday morning. Separate from the field-marketing
-                  client weekly digest.
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={digestEnabled}
-                aria-label="Enable Monday weekly buyer digest"
-                disabled={savingDigest}
-                onClick={() => {
-                  const next = !digestEnabled;
-                  commitDigest({
-                    variables: {
-                      enabled: next,
-                      recipientEmails: digestEmails.trim() || null,
-                    },
-                    onCompleted: (r) => {
-                      if (r.setBuyerWeeklyDigest.ok) {
-                        setDigestEnabled(next);
-                        setBanner(
-                          next
-                            ? "Weekly buyer digest enabled for Monday mornings."
-                            : "Weekly buyer digest turned off.",
-                        );
-                        bump();
-                      } else {
-                        setBanner(
-                          r.setBuyerWeeklyDigest.error ??
-                            "Could not update buyer digest.",
-                        );
-                      }
-                    },
-                  });
-                }}
-                className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer"
+      {canManageDigest && digestSheetOpen ? (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={digestSheetOpen}
+            onOpenChange={setDigestSheetOpen}
+            side="right"
+            eyebrow={`Buyer report · ${ws.tenantName}`}
+            title="Monday weekly buyer digest"
+          >
+            <div className="space-y-5">
+              <div
+                className="rounded-xl p-4 flex items-start justify-between gap-3"
                 style={{
-                  background: digestEnabled
-                    ? "var(--spark-ok-ink)"
-                    : "var(--spark-border)",
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
                 }}
               >
-                <span
-                  className="inline-block h-5 w-5 rounded-full bg-white transition-transform"
-                  style={{
-                    transform: digestEnabled
-                      ? "translateX(1.4rem)"
-                      : "translateX(0.2rem)",
+                <div className="space-y-1">
+                  <p
+                    className="text-sm font-semibold m-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    Weekly Monday email with CSV
+                  </p>
+                  <p className="text-xs m-0" style={META}>
+                    Opt-in email with this store-by-store buyer table attached as
+                    CSV every Monday morning. Separate from the field-marketing
+                    client weekly digest.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={digestEnabled}
+                  aria-label="Enable Monday weekly buyer digest"
+                  disabled={savingDigest}
+                  onClick={() => {
+                    const next = !digestEnabled;
+                    commitDigest({
+                      variables: {
+                        enabled: next,
+                        recipientEmails: digestEmails.trim() || null,
+                      },
+                      onCompleted: (r) => {
+                        if (r.setBuyerWeeklyDigest.ok) {
+                          setDigestEnabled(next);
+                          setBanner(
+                            next
+                              ? "Weekly buyer digest enabled for Monday mornings."
+                              : "Weekly buyer digest turned off.",
+                          );
+                          bump();
+                        } else {
+                          setBanner(
+                            r.setBuyerWeeklyDigest.error ??
+                              "Could not update buyer digest.",
+                          );
+                        }
+                      },
+                    });
                   }}
+                  className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer"
+                  style={{
+                    background: digestEnabled
+                      ? "var(--spark-ok-ink)"
+                      : "var(--spark-border)",
+                  }}
+                >
+                  <span
+                    className="inline-block h-5 w-5 rounded-full bg-white transition-transform"
+                    style={{
+                      transform: digestEnabled
+                        ? "translateX(1.4rem)"
+                        : "translateX(0.2rem)",
+                    }}
+                  />
+                </button>
+              </div>
+
+              <label className="block text-xs space-y-1.5">
+                <span className="font-medium" style={{ color: "var(--spark-text)" }}>
+                  Recipients
+                </span>
+                <p className="text-xs m-0" style={META}>
+                  Optional override — leave blank to send to brand admins and
+                  finance reviewers.
+                </p>
+                <input
+                  value={digestEmails}
+                  onChange={(e) => setDigestEmails(e.target.value)}
+                  placeholder="buyer@brand.com, finance@brand.com"
+                  className="w-full px-3 py-2 rounded-lg text-xs"
+                  style={FIELD_STYLE}
                 />
-              </button>
-            </div>
+              </label>
 
-            <label className="block text-xs space-y-1.5">
-              <span className="font-medium" style={{ color: "var(--spark-text)" }}>
-                Recipients
-              </span>
-              <p className="text-xs m-0" style={META}>
-                Optional override — leave blank to send to brand admins and
-                finance reviewers.
-              </p>
-              <input
-                value={digestEmails}
-                onChange={(e) => setDigestEmails(e.target.value)}
-                placeholder="buyer@brand.com, finance@brand.com"
-                className="w-full px-3 py-2 rounded-lg text-xs"
-                style={FIELD_STYLE}
-              />
-            </label>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDigestSheetOpen(false)}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
-                style={FIELD_STYLE}
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                disabled={savingDigest}
-                onClick={() => {
-                  commitDigest({
-                    variables: {
-                      enabled: digestEnabled,
-                      recipientEmails: digestEmails.trim(),
-                    },
-                    onCompleted: (r) => {
-                      if (r.setBuyerWeeklyDigest.ok) {
-                        setBanner("Saved buyer digest recipients.");
-                        bump();
-                        setDigestSheetOpen(false);
-                      } else {
-                        setBanner(
-                          r.setBuyerWeeklyDigest.error ??
-                            "Could not save recipients.",
-                        );
-                      }
-                    },
-                  });
-                }}
-                className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
-                style={PRIMARY_BTN_STYLE}
-              >
-                {savingDigest ? "Saving…" : "Save recipients"}
-              </button>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDigestSheetOpen(false)}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                  style={FIELD_STYLE}
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={savingDigest}
+                  onClick={() => {
+                    commitDigest({
+                      variables: {
+                        enabled: digestEnabled,
+                        recipientEmails: digestEmails.trim(),
+                      },
+                      onCompleted: (r) => {
+                        if (r.setBuyerWeeklyDigest.ok) {
+                          setBanner("Saved buyer digest recipients.");
+                          bump();
+                          setDigestSheetOpen(false);
+                        } else {
+                          setBanner(
+                            r.setBuyerWeeklyDigest.error ??
+                              "Could not save recipients.",
+                          );
+                        }
+                      },
+                    });
+                  }}
+                  className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
+                  style={PRIMARY_BTN_STYLE}
+                >
+                  {savingDigest ? "Saving…" : "Save recipients"}
+                </button>
+              </div>
             </div>
-          </div>
-        </SparkSheet>
+          </SparkSheet>
+        </Suspense>
       ) : null}
     </div>
   );

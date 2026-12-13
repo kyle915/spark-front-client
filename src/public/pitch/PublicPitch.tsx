@@ -12,6 +12,7 @@ import {
   FileDown,
   FileSpreadsheet,
   FileText,
+  HelpCircle,
   LayoutGrid,
   Maximize2,
   Minimize2,
@@ -19,7 +20,9 @@ import {
   Presentation,
   Search,
   Table2,
+  X,
 } from "lucide-react";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { SparkIllustration } from "@/shared/SparkIllustration";
@@ -65,6 +68,244 @@ function sectionLabel(section: string): string {
   if (section === "asked") return "Shopper questions";
   if (section === "passed") return "Objections noted";
   return "Shopper feedback";
+}
+
+export interface InstantBuyerQaItem {
+  id: string;
+  question: string;
+  headline: string;
+  answer: string;
+  supporting?: string;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildInstantBuyerQaItems(
+  deck: PitchPayload,
+): InstantBuyerQaItem[] {
+  const items: InstantBuyerQaItem[] = [];
+  const skus = deck.winningSkus ?? [];
+  if (skus.length > 0) {
+    const byConv = [...skus].sort((a, b) => {
+      const ac = a.conversionPct ?? -1;
+      const bc = b.conversionPct ?? -1;
+      if (bc !== ac) return bc - ac;
+      const au = a.unitsPerDemo ?? -1;
+      const bu = b.unitsPerDemo ?? -1;
+      if (bu !== au) return bu - au;
+      return b.unitsSold - a.unitsSold;
+    });
+    const topSku = byConv[0];
+    const parts = [
+      topSku.conversionPct != null
+        ? `${fmtPitchPct(topSku.conversionPct)} sample-to-purchase conversion`
+        : null,
+      topSku.unitsPerDemo != null
+        ? `${topSku.unitsPerDemo} units/demo`
+        : null,
+      `${fmtPitchNum(topSku.unitsSold)} units sold across ${fmtPitchNum(topSku.demosCount)} demos`,
+      topSku.sharePct != null
+        ? `${fmtPitchPct(topSku.sharePct)} unit share`
+        : null,
+    ].filter(Boolean);
+    items.push({
+      id: "top-sku",
+      question: "Top converting SKU",
+      headline: topSku.skuName,
+      answer: `${topSku.skuName} led the scorecard with ${parts.join(", ")}.`,
+      supporting: topSku.topQuote ? `Shopper note: “${topSku.topQuote}”` : undefined,
+    });
+  }
+
+  const merch = deck.merchandisingLift;
+  const shelf = deck.shelfCompliance;
+  if (merch?.available) {
+    const topPlacement = [...(merch.placements ?? [])].sort(
+      (a, b) => (b.avgUnitsPerDemo ?? -1) - (a.avgUnitsPerDemo ?? -1),
+    )[0];
+    const detailParts: string[] = [];
+    if (merch.secondaryDisplayMultiplier != null) {
+      detailParts.push(
+        `Secondary displays (cooler/endcap) delivered ${merch.secondaryDisplayMultiplier.toFixed(2)}x velocity vs. main aisle${
+          merch.aisleAvgUnits != null
+            ? ` (${merch.aisleAvgUnits} avg units/demo baseline)`
+            : ""
+        }.`,
+      );
+    } else if (topPlacement) {
+      detailParts.push(
+        `${topPlacement.label} led placement velocity at ${
+          topPlacement.avgUnitsPerDemo ?? "—"
+        } units/demo${
+          topPlacement.liftVsAislePct != null
+            ? ` (${fmtPitchPct(topPlacement.liftVsAislePct, true)} vs. main aisle)`
+            : ""
+        }.`,
+      );
+    }
+    if (merch.promoTag?.unitsMultiplier != null) {
+      detailParts.push(
+        `Visible promo tags added ${merch.promoTag.unitsMultiplier.toFixed(2)}x units/demo${
+          merch.promoTag.conversionDeltaPts != null
+            ? ` (${merch.promoTag.conversionDeltaPts > 0 ? "+" : ""}${merch.promoTag.conversionDeltaPts} pp conversion)`
+            : ""
+        }.`,
+      );
+    }
+    if (detailParts.length > 0) {
+      items.push({
+        id: "display-lift",
+        question: "Secondary display lift",
+        headline:
+          merch.secondaryDisplayMultiplier != null
+            ? `${merch.secondaryDisplayMultiplier.toFixed(2)}x velocity`
+            : topPlacement?.label || "Merchandising lift",
+        answer: detailParts.join(" "),
+        supporting:
+          merch.auditedVisits > 0
+            ? `Measured across ${fmtPitchNum(merch.auditedVisits)} audited placement demos.`
+            : undefined,
+      });
+    }
+  } else if (shelf?.available && shelf.auditedVisits > 0) {
+    items.push({
+      id: "display-lift",
+      question: "Shelf OSA & compliance",
+      headline: fmtPitchPct(shelf.osaRatePct),
+      answer: `On-shelf availability measured ${fmtPitchPct(shelf.osaRatePct)} (${shelf.onShelfCount} of ${shelf.auditedVisits} audited visits) with ${fmtPitchPct(shelf.priceTagRatePct)} price-tag compliance.`,
+      supporting:
+        shelf.avgFacings != null || shelf.medianPrice
+          ? [
+              shelf.avgFacings != null ? `${shelf.avgFacings} avg facings` : null,
+              shelf.medianPrice ? `$${shelf.medianPrice} median shelf price` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : undefined,
+    });
+  }
+
+  const halo = deck.posHalo;
+  const kpis = deck.kpis || {};
+  if (halo?.available && (halo.postDemoHaloPct != null || halo.demoWeekLiftPct != null)) {
+    const haloParts: string[] = [];
+    if (halo.demoWeekLiftPct != null) {
+      haloParts.push(
+        `demo-week register sales jumped ${fmtPitchPct(halo.demoWeekLiftPct, true)}`,
+      );
+    }
+    if (halo.postDemoHaloPct != null) {
+      haloParts.push(
+        `Weeks +1–+4 sustained a ${fmtPitchPct(halo.postDemoHaloPct, true)} post-demo halo`,
+      );
+    }
+    items.push({
+      id: "pos-halo",
+      question: "2–4 wk POS halo",
+      headline:
+        halo.postDemoHaloPct != null
+          ? fmtPitchPct(halo.postDemoHaloPct, true)
+          : fmtPitchPct(halo.demoWeekLiftPct, true),
+      answer: `Across ${fmtPitchNum(halo.matchedStores)} matched POS doors${
+        halo.baselineAvgUnits != null
+          ? ` (${halo.baselineAvgUnits} u/wk baseline)`
+          : ""
+      }, ${haloParts.join(" and ")}.`,
+      supporting: halo.note || undefined,
+    });
+  } else if (kpis.samplingLiftPct != null) {
+    items.push({
+      id: "pos-halo",
+      question: "2–4 wk POS halo",
+      headline: fmtPitchPct(kpis.samplingLiftPct, true),
+      answer: `Matched retailer register sales showed ${fmtPitchPct(kpis.samplingLiftPct, true)} POS lift${
+        kpis.adjustedRegisterUnits != null
+          ? ` (${fmtPitchNum(kpis.adjustedRegisterUnits)} register POS units)`
+          : ""
+      }.`,
+    });
+  }
+
+  const topStores = deck.topStoreWins ?? [];
+  if (topStores.length > 0) {
+    const sortedStores = [...topStores].sort(
+      (a, b) =>
+        Number(b.adjustedRegisterUnits ?? b.repObservedUnits ?? 0) -
+        Number(a.adjustedRegisterUnits ?? a.repObservedUnits ?? 0),
+    );
+    const best = sortedStores[0];
+    const bestUnits = Number(
+      best.adjustedRegisterUnits ?? best.repObservedUnits ?? 0,
+    );
+    const unitKind =
+      best.adjustedRegisterUnits != null ? "register POS units" : "rep units";
+    const locSuffix = [best.retailerBanner, best.market]
+      .filter(Boolean)
+      .join(" · ");
+    items.push({
+      id: "top-store",
+      question: "Top store velocity",
+      headline: `${best.storeLabel || "Top door"} · ${fmtPitchNum(bestUnits)} units`,
+      answer: `${best.storeLabel || "Top door"}${
+        locSuffix ? ` (${locSuffix})` : ""
+      } led velocity with ${fmtPitchNum(bestUnits)} ${unitKind} across ${fmtPitchNum(
+        best.visits,
+      )} ${Number(best.visits) === 1 ? "demo" : "demos"} and ${fmtPitchNum(
+        best.samplesDistributed,
+      )} samples.`,
+      supporting: best.highlight || undefined,
+    });
+  } else if ((deck.retailerBreakdown ?? []).length > 0) {
+    const topRet = [...(deck.retailerBreakdown ?? [])].sort(
+      (a, b) =>
+        Number(b.adjustedRegisterUnits ?? b.repObservedUnits ?? 0) -
+        Number(a.adjustedRegisterUnits ?? a.repObservedUnits ?? 0),
+    )[0];
+    const retUnits = Number(
+      topRet.adjustedRegisterUnits ?? topRet.repObservedUnits ?? 0,
+    );
+    items.push({
+      id: "top-store",
+      question: "Top banner velocity",
+      headline: `${topRet.retailerBanner || "Top banner"} · ${fmtPitchNum(retUnits)} units`,
+      answer: `${topRet.retailerBanner || "Top banner"} led with ${fmtPitchNum(retUnits)} units across ${fmtPitchNum(topRet.storesCount)} doors and ${fmtPitchNum(topRet.visits)} demos.`,
+    });
+  }
+
+  if (items.length === 0 && (kpis.totalVisits || kpis.repObservedUnits)) {
+    items.push({
+      id: "program-summary",
+      question: "Program headline",
+      headline: `${fmtPitchNum(kpis.storesActivated)} doors · ${fmtPitchNum(kpis.totalVisits)} demos`,
+      answer: `Verified field execution across ${fmtPitchNum(kpis.storesActivated)} doors delivered ${fmtPitchNum(kpis.totalSamplesDistributed)} samples and ${fmtPitchNum(kpis.repObservedUnits)} units sold.`,
+    });
+  }
+
+  return items;
+}
+
+function PitchMicroBar({
+  pct,
+  color,
+  kind,
+}: {
+  pct: number;
+  color: string;
+  kind: string;
+}) {
+  if (pct <= 0) return null;
+  return (
+    <span
+      aria-hidden="true"
+      data-pitch-microbar={kind}
+      className="block w-full h-1 rounded-full mt-1 overflow-hidden"
+      style={{ background: "#e8eae1" }}
+    >
+      <span
+        className="block h-full rounded-full"
+        style={{ width: `${pct}%`, background: color }}
+      />
+    </span>
+  );
 }
 
 function buildPitchGalleryItems(
@@ -654,6 +895,11 @@ const PublicPitch: React.FC = () => {
   );
   const [activeSlide, setActiveSlide] = useState(0);
   const [merchPairIdx, setMerchPairIdx] = useState(0);
+  const [voiceThemeFilter, setVoiceThemeFilter] = useState<string | null>(null);
+  const [photoCategoryFilter, setPhotoCategoryFilter] = useState<string | null>(
+    null,
+  );
+  const [activeBuyerQaId, setActiveBuyerQaId] = useState<string | null>(null);
   const [exportingPptx, setExportingPptx] = useState(false);
   const [pptxNotice, setPptxNotice] = useState<string | null>(null);
   const [presenting, setPresenting] = useState(false);
@@ -720,6 +966,9 @@ const PublicPitch: React.FC = () => {
           setError(null);
           setData(payload);
           setActiveSlide(0);
+          setVoiceThemeFilter(null);
+          setPhotoCategoryFilter(null);
+          setActiveBuyerQaId(null);
         })
         .catch(() => {
           setError(
@@ -1422,6 +1671,151 @@ const PublicPitch: React.FC = () => {
 
   const clampedSlide = Math.min(activeSlide, Math.max(0, slides.length - 1));
 
+  // Column maximums for proportional horizontal micro-bars across buyer tables
+  const retailerMaxSamples = Math.max(
+    0,
+    ...sortedRetailers.map((r) => Number(r.samplesDistributed ?? 0)),
+  );
+  const retailerMaxRepUnits = Math.max(
+    0,
+    ...sortedRetailers.map((r) => Number(r.repObservedUnits ?? 0)),
+  );
+  const retailerMaxRegisterUnits = Math.max(
+    0,
+    ...sortedRetailers.map((r) => Number(r.adjustedRegisterUnits ?? 0)),
+  );
+  const footprintMaxVisits = Math.max(
+    0,
+    ...sortedFootprintStates.map((st) => Number(st.visits ?? 0)),
+  );
+  const footprintMaxUnits = Math.max(
+    0,
+    ...sortedFootprintStates.map((st) =>
+      Number(st.registerUnits ?? st.repUnits ?? 0),
+    ),
+  );
+  const placementMaxUnits = Math.max(
+    0,
+    ...sortedPlacements.map((pl) => Number(pl.avgUnitsPerDemo ?? 0)),
+  );
+  const placementMaxConv = Math.max(
+    0,
+    ...sortedPlacements.map((pl) => Number(pl.conversionPct ?? 0)),
+  );
+  const skuMaxSamples = Math.max(
+    0,
+    ...sortedWinningSkus.map((s) => Number(s.samplesCount ?? 0)),
+  );
+  const skuMaxUnits = Math.max(
+    0,
+    ...sortedWinningSkus.map((s) => Number(s.unitsSold ?? 0)),
+  );
+  const skuMaxUnitsPerDemo = Math.max(
+    0,
+    ...sortedWinningSkus.map((s) => Number(s.unitsPerDemo ?? 0)),
+  );
+  const doorMaxSamples = Math.max(
+    0,
+    ...filteredSortedDoors.map((d) => Number(d.samplesDistributed ?? 0)),
+  );
+  const doorMaxUnits = Math.max(
+    0,
+    ...filteredSortedDoors.map((d) =>
+      Number(d.adjustedRegisterUnits ?? d.repObservedUnits ?? 0),
+    ),
+  );
+  const haloMaxAvgUnits = Math.max(
+    0,
+    ...(data.posHalo?.weeks ?? []).map((w) => Number(w.avgUnits ?? 0)),
+  );
+
+  // Interactive Shopper Voice quote list + theme filter
+  const allVoiceQuotes = (() => {
+    const voice = data.shopperVoice;
+    if (!voice) return [];
+    if (voice.quotes && voice.quotes.length > 0) return voice.quotes;
+    return (voice.themes ?? [])
+      .filter((t) => Boolean(t.quote))
+      .map((t) => ({
+        section: t.section,
+        label: t.label,
+        quote: t.quote || "",
+      }));
+  })();
+  const filteredVoiceQuotes = (() => {
+    if (!voiceThemeFilter) return allVoiceQuotes;
+    const needle = voiceThemeFilter.trim().toLowerCase();
+    const matched = allVoiceQuotes.filter(
+      (q) => (q.label || "").trim().toLowerCase() === needle,
+    );
+    if (matched.length > 0) return matched;
+    const themeFallback = (data.shopperVoice?.themes ?? []).find(
+      (t) => (t.label || "").trim().toLowerCase() === needle && Boolean(t.quote),
+    );
+    return themeFallback
+      ? [
+          {
+            section: themeFallback.section,
+            label: themeFallback.label,
+            quote: themeFallback.quote || "",
+          },
+        ]
+      : [];
+  })();
+
+  // Interactive Field Photography category/group filter
+  const photoFilterMeta = (() => {
+    const catCounts = new Map<string, number>();
+    let explicitCats = 0;
+    for (const p of photos) {
+      const cat = (p.category || "").trim();
+      if (cat) {
+        explicitCats += 1;
+        catCounts.set(cat, (catCounts.get(cat) ?? 0) + 1);
+      }
+    }
+    if (explicitCats > 0) {
+      const entries = Array.from(catCounts.entries());
+      if (explicitCats < photos.length) {
+        entries.push(["Other", photos.length - explicitCats]);
+      }
+      return {
+        mode: "category" as const,
+        pills: entries.map(([label, count]) => ({ label, count })),
+      };
+    }
+    const locCounts = new Map<string, number>();
+    for (const p of photos) {
+      const loc = (p.market || p.retailer || "").trim();
+      if (loc) locCounts.set(loc, (locCounts.get(loc) ?? 0) + 1);
+    }
+    return {
+      mode: "location" as const,
+      pills: Array.from(locCounts.entries()).map(([label, count]) => ({
+        label,
+        count,
+      })),
+    };
+  })();
+
+  const matchesPhotoFilter = (p: PitchPhoto, activeFilter: string | null) => {
+    if (!activeFilter) return true;
+    if (photoFilterMeta.mode === "category") {
+      const cat = (p.category || "").trim() || "Other";
+      return cat === activeFilter;
+    }
+    const loc = (p.market || p.retailer || "").trim();
+    return loc === activeFilter;
+  };
+
+  const filteredReadoutPhotos = photoCategoryFilter
+    ? photos.filter((p) => matchesPhotoFilter(p, photoCategoryFilter))
+    : photos;
+
+  const buyerQaItems = buildInstantBuyerQaItems(data);
+  const activeBuyerQa =
+    buyerQaItems.find((item) => item.id === activeBuyerQaId) ?? null;
+
   const renderSlideCard = (slide: PitchSlideDescriptor, idx: number) => {
     const isHiddenInDeck = viewMode === "deck" && idx !== clampedSlide;
     return (
@@ -1810,15 +2204,49 @@ const PublicPitch: React.FC = () => {
                                 {fmtPitchNum(row.visits)}
                               </td>
                               <td className="py-2.5 px-3 text-right tab-num">
-                                {fmtPitchNum(row.samplesDistributed)}
+                                <div className="inline-flex flex-col items-end min-w-[54px]">
+                                  <span>{fmtPitchNum(row.samplesDistributed)}</span>
+                                  <PitchMicroBar
+                                    pct={computeMicroBarPct(
+                                      Number(row.samplesDistributed ?? 0),
+                                      retailerMaxSamples,
+                                    )}
+                                    color="rgba(20, 22, 15, 0.32)"
+                                    kind="retailer-samples"
+                                  />
+                                </div>
                               </td>
                               <td className="py-2.5 px-3 text-right tab-num font-semibold">
-                                {fmtPitchNum(row.repObservedUnits)}
+                                <div className="inline-flex flex-col items-end min-w-[54px]">
+                                  <span>{fmtPitchNum(row.repObservedUnits)}</span>
+                                  <PitchMicroBar
+                                    pct={computeMicroBarPct(
+                                      Number(row.repObservedUnits ?? 0),
+                                      retailerMaxRepUnits,
+                                    )}
+                                    color={accentHex}
+                                    kind="retailer-units"
+                                  />
+                                </div>
                               </td>
                               <td className="py-2.5 px-3 text-right tab-num">
-                                {row.adjustedRegisterUnits != null
-                                  ? fmtPitchNum(row.adjustedRegisterUnits)
-                                  : "—"}
+                                {row.adjustedRegisterUnits != null ? (
+                                  <div className="inline-flex flex-col items-end min-w-[54px]">
+                                    <span>
+                                      {fmtPitchNum(row.adjustedRegisterUnits)}
+                                    </span>
+                                    <PitchMicroBar
+                                      pct={computeMicroBarPct(
+                                        Number(row.adjustedRegisterUnits),
+                                        retailerMaxRegisterUnits,
+                                      )}
+                                      color={okInk}
+                                      kind="retailer-register"
+                                    />
+                                  </div>
+                                ) : (
+                                  "—"
+                                )}
                               </td>
                               {data.includeCosts ? (
                                 <td className="py-2.5 pl-3 text-right tab-num">
@@ -1951,13 +2379,35 @@ const PublicPitch: React.FC = () => {
                                   {fmtPitchNum(st.stores)}
                                 </td>
                                 <td className="py-2 px-2 text-right tab-num">
-                                  {fmtPitchNum(st.visits)}
+                                  <div className="inline-flex flex-col items-end min-w-[44px]">
+                                    <span>{fmtPitchNum(st.visits)}</span>
+                                    <PitchMicroBar
+                                      pct={computeMicroBarPct(
+                                        st.visits,
+                                        footprintMaxVisits,
+                                      )}
+                                      color="rgba(20, 22, 15, 0.32)"
+                                      kind="footprint-visits"
+                                    />
+                                  </div>
                                 </td>
                                 <td className="py-2 px-2 text-right tab-num">
                                   {fmtPitchNum(st.samples)}
                                 </td>
                                 <td className="py-2 pl-2 text-right tab-num font-semibold">
-                                  {fmtPitchNum(st.registerUnits ?? st.repUnits)}
+                                  <div className="inline-flex flex-col items-end min-w-[48px]">
+                                    <span>
+                                      {fmtPitchNum(st.registerUnits ?? st.repUnits)}
+                                    </span>
+                                    <PitchMicroBar
+                                      pct={computeMicroBarPct(
+                                        Number(st.registerUnits ?? st.repUnits ?? 0),
+                                        footprintMaxUnits,
+                                      )}
+                                      color={accentHex}
+                                      kind="footprint-units"
+                                    />
+                                  </div>
                                 </td>
                               </tr>
                             ))}
@@ -2125,10 +2575,7 @@ const PublicPitch: React.FC = () => {
                                   r.repObservedUnits ??
                                   0,
                               );
-                              const widthPct = Math.max(
-                                6,
-                                Math.round((units / maxU) * 100),
-                              );
+                              const widthPct = computeMicroBarPct(units, maxU);
                               return (
                                 <div
                                   key={`${r.storeLabel}-${rIdx}`}
@@ -2459,10 +2906,34 @@ const PublicPitch: React.FC = () => {
                                     {fmtPitchNum(pl.visits)}
                                   </td>
                                   <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
-                                    {pl.avgUnitsPerDemo != null ? pl.avgUnitsPerDemo : "—"}
+                                    <div className="inline-flex flex-col items-end min-w-[56px]">
+                                      <span>
+                                        {pl.avgUnitsPerDemo != null
+                                          ? pl.avgUnitsPerDemo
+                                          : "—"}
+                                      </span>
+                                      <PitchMicroBar
+                                        pct={computeMicroBarPct(
+                                          pl.avgUnitsPerDemo,
+                                          placementMaxUnits,
+                                        )}
+                                        color={accentHex}
+                                        kind="placement-units"
+                                      />
+                                    </div>
                                   </td>
                                   <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
-                                    {fmtPitchPct(pl.conversionPct)}
+                                    <div className="inline-flex flex-col items-end min-w-[52px]">
+                                      <span>{fmtPitchPct(pl.conversionPct)}</span>
+                                      <PitchMicroBar
+                                        pct={computeMicroBarPct(
+                                          pl.conversionPct,
+                                          placementMaxConv,
+                                        )}
+                                        color={okInk}
+                                        kind="placement-conv"
+                                      />
+                                    </div>
                                   </td>
                                   <td
                                     className="py-2.5 px-3 text-right tab-num font-semibold"
@@ -2770,13 +3241,45 @@ const PublicPitch: React.FC = () => {
                             {fmtPitchNum(sku.demosCount)}
                           </td>
                           <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
-                            {fmtPitchNum(sku.samplesCount)}
+                            <div className="inline-flex flex-col items-end min-w-[54px]">
+                              <span>{fmtPitchNum(sku.samplesCount)}</span>
+                              <PitchMicroBar
+                                pct={computeMicroBarPct(
+                                  sku.samplesCount,
+                                  skuMaxSamples,
+                                )}
+                                color="rgba(20, 22, 15, 0.32)"
+                                kind="sku-samples"
+                              />
+                            </div>
                           </td>
                           <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
-                            {fmtPitchNum(sku.unitsSold)}
+                            <div className="inline-flex flex-col items-end min-w-[54px]">
+                              <span>{fmtPitchNum(sku.unitsSold)}</span>
+                              <PitchMicroBar
+                                pct={computeMicroBarPct(
+                                  sku.unitsSold,
+                                  skuMaxUnits,
+                                )}
+                                color={accentHex}
+                                kind="sku-units"
+                              />
+                            </div>
                           </td>
                           <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: okInk }}>
-                            {sku.unitsPerDemo != null ? sku.unitsPerDemo : "—"}
+                            <div className="inline-flex flex-col items-end min-w-[48px]">
+                              <span>
+                                {sku.unitsPerDemo != null ? sku.unitsPerDemo : "—"}
+                              </span>
+                              <PitchMicroBar
+                                pct={computeMicroBarPct(
+                                  sku.unitsPerDemo,
+                                  skuMaxUnitsPerDemo,
+                                )}
+                                color={okInk}
+                                kind="sku-velocity"
+                              />
+                            </div>
                           </td>
                           <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
                             {fmtPitchPct(sku.conversionPct)}
@@ -2823,43 +3326,106 @@ const PublicPitch: React.FC = () => {
               {slide.id === "voice" && data.shopperVoice ? (
                 <div className="space-y-4">
                   {data.shopperVoice.themes.length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {data.shopperVoice.themes.map((t, tIdx) => (
-                        <span
-                          key={`${t.label}-${tIdx}`}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium"
-                          style={{
-                            background: t.section === "liked" ? okBg : "#f4f5ef",
-                            color: t.section === "liked" ? okInk : ink,
-                            border: `1px solid ${
-                              t.section === "liked" ? okBorder : border
-                            }`,
-                          }}
-                        >
-                          <span>{t.label}</span>
-                          {t.recapCount > 0 ? (
-                            <span className="tab-num opacity-75">
-                              · {t.recapCount}
-                            </span>
-                          ) : null}
+                    <div
+                      className="flex flex-wrap items-center gap-2"
+                      role="group"
+                      aria-label="Filter shopper quotes by theme"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={voiceThemeFilter === null}
+                        onClick={() => setVoiceThemeFilter(null)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                        style={
+                          voiceThemeFilter === null
+                            ? {
+                                background: ink,
+                                color: "#ffffff",
+                                border: `1px solid ${ink}`,
+                              }
+                            : {
+                                background: "#ffffff",
+                                color: ink,
+                                border: `1px solid ${border}`,
+                              }
+                        }
+                      >
+                        <span>All</span>
+                        <span className="tab-num opacity-75">
+                          · {allVoiceQuotes.length}
                         </span>
-                      ))}
+                      </button>
+                      {data.shopperVoice.themes.map((t, tIdx) => {
+                        const active = voiceThemeFilter === t.label;
+                        return (
+                          <button
+                            key={`${t.label}-${tIdx}`}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              setVoiceThemeFilter((prev) =>
+                                prev === t.label ? null : t.label,
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition"
+                            style={
+                              active
+                                ? {
+                                    background: ink,
+                                    color: "#ffffff",
+                                    border: `1px solid ${ink}`,
+                                  }
+                                : {
+                                    background: t.section === "liked" ? okBg : "#f4f5ef",
+                                    color: t.section === "liked" ? okInk : ink,
+                                    border: `1px solid ${
+                                      t.section === "liked" ? okBorder : border
+                                    }`,
+                                  }
+                            }
+                          >
+                            <span>{t.label}</span>
+                            {t.recapCount > 0 ? (
+                              <span className="tab-num opacity-75">
+                                · {t.recapCount}
+                              </span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                      {voiceThemeFilter ? (
+                        <button
+                          type="button"
+                          onClick={() => setVoiceThemeFilter(null)}
+                          className="text-xs font-semibold underline bg-transparent border-0 p-0 ml-1 cursor-pointer"
+                          style={{ color: muted }}
+                        >
+                          Clear ({filteredVoiceQuotes.length} of {allVoiceQuotes.length})
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {(data.shopperVoice.quotes.length > 0
-                      ? data.shopperVoice.quotes
-                      : data.shopperVoice.themes
-                          .filter((t) => t.quote)
-                          .map((t) => ({
-                            section: t.section,
-                            label: t.label,
-                            quote: t.quote || "",
-                          }))
-                    )
-                      .slice(0, 6)
-                      .map((q, qIdx) => (
+                  {filteredVoiceQuotes.length === 0 ? (
+                    <div
+                      className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      style={{ background: "#fafaf6", border: `1px solid ${border}` }}
+                    >
+                      <span style={{ color: muted }}>
+                        No verbatim quotes tagged to “{voiceThemeFilter}”.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setVoiceThemeFilter(null)}
+                        className="font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
+                        style={{ color: ink }}
+                      >
+                        Show all quotes
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {filteredVoiceQuotes.slice(0, 6).map((q, qIdx) => (
                         <blockquote
                           key={`${q.label}-${qIdx}`}
                           className="rounded-xl p-4 space-y-2 m-0"
@@ -2884,8 +3450,12 @@ const PublicPitch: React.FC = () => {
                           </p>
                         </blockquote>
                       ))}
-                  </div>
+                    </div>
+                  )}
                   <p className="text-xs tab-num" style={{ color: muted }}>
+                    {voiceThemeFilter
+                      ? `Showing ${filteredVoiceQuotes.length} of ${allVoiceQuotes.length} quotes · `
+                      : ""}
                     Synthesized from {fmtPitchNum(data.shopperVoice.commentCount)}{" "}
                     verified shopper comments across{" "}
                     {fmtPitchNum(data.shopperVoice.recapCount)} approved recaps.
@@ -2894,57 +3464,161 @@ const PublicPitch: React.FC = () => {
               ) : null}
 
               {slide.id.startsWith("photos-") && "photos" in slide ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {slide.photos.map((p) => {
-                    const globalIdx = photos.findIndex(
-                      (all) =>
-                        (p.id && all.id === p.id) || all.url === p.url,
-                    );
-                    return (
+                <div className="space-y-3">
+                  {photoFilterMeta.pills.length > 0 ? (
+                    <div
+                      className="no-print print:hidden flex flex-wrap items-center gap-1.5"
+                      role="group"
+                      aria-label="Filter proof photos by category"
+                    >
                       <button
-                        key={p.id || p.url}
                         type="button"
-                        className="rounded-xl overflow-hidden text-left transition hover:opacity-95 cursor-pointer"
-                        style={{
-                          border: `1px solid ${border}`,
-                          background: "#ffffff",
-                        }}
-                        onClick={() =>
-                          setLightboxIndex(globalIdx >= 0 ? globalIdx : 0)
+                        aria-pressed={photoCategoryFilter === null}
+                        onClick={() => setPhotoCategoryFilter(null)}
+                        className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                        style={
+                          photoCategoryFilter === null
+                            ? {
+                                background: ink,
+                                color: "#ffffff",
+                                border: `1px solid ${ink}`,
+                              }
+                            : {
+                                background: "#ffffff",
+                                color: ink,
+                                border: `1px solid ${border}`,
+                              }
                         }
                       >
-                        <RecapPhotoImg
-                          displayUrl={p.url}
-                          rawUrl={p.url}
-                          width={800}
-                          alt={p.caption || p.store || "Demo photo"}
-                          className="w-full aspect-[4/3]"
-                        />
-                        <div className="p-2.5 space-y-0.5">
-                          <p
-                            className="text-xs font-semibold"
+                        All ({photos.length})
+                      </button>
+                      {photoFilterMeta.pills.map((pill) => {
+                        const active = photoCategoryFilter === pill.label;
+                        return (
+                          <button
+                            key={pill.label}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              setPhotoCategoryFilter((prev) =>
+                                prev === pill.label ? null : pill.label,
+                              )
+                            }
+                            className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition tab-num"
+                            style={
+                              active
+                                ? {
+                                    background: ink,
+                                    color: "#ffffff",
+                                    border: `1px solid ${ink}`,
+                                  }
+                                : {
+                                    background: "#f4f5ef",
+                                    color: ink,
+                                    border: `1px solid ${border}`,
+                                  }
+                            }
+                          >
+                            {pill.label} ({pill.count})
+                          </button>
+                        );
+                      })}
+                      {photoCategoryFilter ? (
+                        <button
+                          type="button"
+                          onClick={() => setPhotoCategoryFilter(null)}
+                          className="text-xs font-semibold underline bg-transparent border-0 p-0 ml-1 cursor-pointer"
+                          style={{ color: muted }}
+                        >
+                          Clear
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {(() => {
+                    const slideVisiblePhotos = photoCategoryFilter
+                      ? filteredReadoutPhotos
+                      : slide.photos;
+                    if (slideVisiblePhotos.length === 0) {
+                      return (
+                        <div
+                          className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
+                          style={{
+                            background: "#fafaf6",
+                            border: `1px solid ${border}`,
+                          }}
+                        >
+                          <span style={{ color: muted }}>
+                            No photos tagged to “{photoCategoryFilter}”.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setPhotoCategoryFilter(null)}
+                            className="font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
                             style={{ color: ink }}
                           >
-                            {p.store || p.retailer || "Store"}
-                          </p>
-                          {p.caption ? (
-                            <p
-                              className="text-[11px] leading-snug"
-                              style={{ color: ink }}
-                            >
-                              {p.caption}
-                            </p>
-                          ) : null}
-                          <p
-                            className="text-[11px] tab-num"
-                            style={{ color: muted }}
-                          >
-                            {[p.market, p.eventDate].filter(Boolean).join(" · ")}
-                          </p>
+                            Show all photos
+                          </button>
                         </div>
-                      </button>
+                      );
+                    }
+                    return (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {slideVisiblePhotos.map((p) => {
+                          const globalIdx = photos.findIndex(
+                            (all) =>
+                              (p.id && all.id === p.id) || all.url === p.url,
+                          );
+                          return (
+                            <button
+                              key={p.id || p.url}
+                              type="button"
+                              className="rounded-xl overflow-hidden text-left transition hover:opacity-95 cursor-pointer"
+                              style={{
+                                border: `1px solid ${border}`,
+                                background: "#ffffff",
+                              }}
+                              onClick={() =>
+                                setLightboxIndex(globalIdx >= 0 ? globalIdx : 0)
+                              }
+                            >
+                              <RecapPhotoImg
+                                displayUrl={p.url}
+                                rawUrl={p.url}
+                                width={800}
+                                alt={p.caption || p.store || "Demo photo"}
+                                className="w-full aspect-[4/3]"
+                              />
+                              <div className="p-2.5 space-y-0.5">
+                                <p
+                                  className="text-xs font-semibold"
+                                  style={{ color: ink }}
+                                >
+                                  {p.store || p.retailer || "Store"}
+                                </p>
+                                {p.caption ? (
+                                  <p
+                                    className="text-[11px] leading-snug"
+                                    style={{ color: ink }}
+                                  >
+                                    {p.caption}
+                                  </p>
+                                ) : null}
+                                <p
+                                  className="text-[11px] tab-num"
+                                  style={{ color: muted }}
+                                >
+                                  {[p.market, p.eventDate]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
                     );
-                  })}
+                  })()}
                 </div>
               ) : null}
             </>
@@ -2976,12 +3650,12 @@ const PublicPitch: React.FC = () => {
             {viewMode === "readout" ? (
               <>
                 <Presentation size={13} strokeWidth={1.85} />
-                <span className="hidden sm:inline">Deck</span>
+                <span>Deck</span>
               </>
             ) : (
               <>
                 <FileText size={13} strokeWidth={1.85} />
-                <span className="hidden sm:inline">Readout</span>
+                <span>Readout</span>
               </>
             )}
           </button>
@@ -3170,6 +3844,115 @@ const PublicPitch: React.FC = () => {
           >
             {pptxNotice}
           </div>
+        ) : null}
+
+        {!presenting && buyerQaItems.length > 0 ? (
+          <section
+            data-testid="public-pitch-buyer-qa"
+            aria-label="Instant buyer Q&A"
+            className="no-print print:hidden rounded-xl p-3.5 sm:p-4 space-y-3"
+            style={{
+              background: "#ffffff",
+              border: `1px solid ${border}`,
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5">
+                <HelpCircle
+                  size={13.5}
+                  strokeWidth={2}
+                  style={{ color: muted }}
+                  aria-hidden="true"
+                />
+                <span
+                  className="mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: muted }}
+                >
+                  Instant Buyer Q&amp;A
+                </span>
+              </div>
+              <span className="text-[11px]" style={{ color: muted }}>
+                Computed directly from verified deck numbers
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick buyer questions">
+              {buyerQaItems.map((item) => {
+                const active = activeBuyerQaId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setActiveBuyerQaId((prev) =>
+                        prev === item.id ? null : item.id,
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
+                    style={
+                      active
+                        ? {
+                            background: ink,
+                            color: "#ffffff",
+                            border: `1px solid ${ink}`,
+                          }
+                        : {
+                            background: "#f8f8f4",
+                            color: ink,
+                            border: `1px solid ${border}`,
+                          }
+                    }
+                  >
+                    {item.question}
+                  </button>
+                );
+              })}
+            </div>
+            {activeBuyerQa ? (
+              <div
+                data-testid="public-pitch-buyer-qa-answer"
+                className="rounded-lg p-3.5 space-y-1.5"
+                style={{
+                  background: okBg,
+                  border: `1px solid ${okBorder}`,
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p
+                      className="mono text-[11px] font-semibold uppercase tracking-wider m-0"
+                      style={{ color: okInk }}
+                    >
+                      {activeBuyerQa.question} · {activeBuyerQa.headline}
+                    </p>
+                    <p
+                      className="text-sm leading-relaxed m-0 mt-1 tab-num"
+                      style={{ color: ink }}
+                    >
+                      {activeBuyerQa.answer}
+                    </p>
+                    {activeBuyerQa.supporting ? (
+                      <p
+                        className="text-xs m-0 mt-1"
+                        style={{ color: muted }}
+                      >
+                        {activeBuyerQa.supporting}
+                      </p>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close buyer answer"
+                    onClick={() => setActiveBuyerQaId(null)}
+                    className="p-1 rounded-md bg-transparent border-0 cursor-pointer shrink-0"
+                    style={{ color: muted }}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </section>
         ) : null}
 
         {viewMode === "readout" ? (
@@ -3398,13 +4181,35 @@ const PublicPitch: React.FC = () => {
                                   {fmtPitchNum(st.stores)}
                                 </td>
                                 <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
-                                  {fmtPitchNum(st.visits)}
+                                  <div className="inline-flex flex-col items-end min-w-[44px]">
+                                    <span>{fmtPitchNum(st.visits)}</span>
+                                    <PitchMicroBar
+                                      pct={computeMicroBarPct(
+                                        st.visits,
+                                        footprintMaxVisits,
+                                      )}
+                                      color="rgba(20, 22, 15, 0.32)"
+                                      kind="readout-state-visits"
+                                    />
+                                  </div>
                                 </td>
                                 <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
                                   {fmtPitchNum(st.samples)}
                                 </td>
                                 <td className="py-2 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
-                                  {fmtPitchNum(st.registerUnits ?? st.repUnits)}
+                                  <div className="inline-flex flex-col items-end min-w-[48px]">
+                                    <span>
+                                      {fmtPitchNum(st.registerUnits ?? st.repUnits)}
+                                    </span>
+                                    <PitchMicroBar
+                                      pct={computeMicroBarPct(
+                                        Number(st.registerUnits ?? st.repUnits ?? 0),
+                                        footprintMaxUnits,
+                                      )}
+                                      color={accentHex}
+                                      kind="readout-state-units"
+                                    />
+                                  </div>
                                 </td>
                               </tr>
                             ))}
@@ -3533,6 +4338,14 @@ const PublicPitch: React.FC = () => {
                             >
                               <div className="truncate" style={{ color: muted }}>{w.label}</div>
                               <div className="font-bold mt-0.5" style={{ color: ink }}>{w.avgUnits} u</div>
+                              <PitchMicroBar
+                                pct={computeMicroBarPct(
+                                  w.avgUnits,
+                                  haloMaxAvgUnits,
+                                )}
+                                color={w.offset >= 0 ? accentHex : "#c8ccbe"}
+                                kind="readout-halo-week"
+                              />
                               {w.offset >= 0 && w.liftPct != null ? (
                                 <div style={{ color: w.liftPct >= 0 ? okInk : warnInk }}>
                                   {fmtPitchPct(w.liftPct, true)}
@@ -3742,15 +4555,49 @@ const PublicPitch: React.FC = () => {
                               {fmtPitchNum(row.visits)}
                             </td>
                             <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
-                              {fmtPitchNum(row.samplesDistributed)}
+                              <div className="inline-flex flex-col items-end min-w-[54px]">
+                                <span>{fmtPitchNum(row.samplesDistributed)}</span>
+                                <PitchMicroBar
+                                  pct={computeMicroBarPct(
+                                    Number(row.samplesDistributed ?? 0),
+                                    retailerMaxSamples,
+                                  )}
+                                  color="rgba(20, 22, 15, 0.32)"
+                                  kind="readout-retailer-samples"
+                                />
+                              </div>
                             </td>
                             <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
-                              {fmtPitchNum(row.repObservedUnits)}
+                              <div className="inline-flex flex-col items-end min-w-[54px]">
+                                <span>{fmtPitchNum(row.repObservedUnits)}</span>
+                                <PitchMicroBar
+                                  pct={computeMicroBarPct(
+                                    Number(row.repObservedUnits ?? 0),
+                                    retailerMaxRepUnits,
+                                  )}
+                                  color={accentHex}
+                                  kind="readout-retailer-units"
+                                />
+                              </div>
                             </td>
                             <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
-                              {row.adjustedRegisterUnits != null
-                                ? fmtPitchNum(row.adjustedRegisterUnits)
-                                : "—"}
+                              {row.adjustedRegisterUnits != null ? (
+                                <div className="inline-flex flex-col items-end min-w-[54px]">
+                                  <span>
+                                    {fmtPitchNum(row.adjustedRegisterUnits)}
+                                  </span>
+                                  <PitchMicroBar
+                                    pct={computeMicroBarPct(
+                                      Number(row.adjustedRegisterUnits),
+                                      retailerMaxRegisterUnits,
+                                    )}
+                                    color={okInk}
+                                    kind="readout-retailer-register"
+                                  />
+                                </div>
+                              ) : (
+                                "—"
+                              )}
                             </td>
                             {data.includeCosts ? (
                               <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
@@ -3919,10 +4766,34 @@ const PublicPitch: React.FC = () => {
                                 {fmtPitchNum(pl.visits)}
                               </td>
                               <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
-                                {pl.avgUnitsPerDemo != null ? pl.avgUnitsPerDemo : "—"}
+                                <div className="inline-flex flex-col items-end min-w-[56px]">
+                                  <span>
+                                    {pl.avgUnitsPerDemo != null
+                                      ? pl.avgUnitsPerDemo
+                                      : "—"}
+                                  </span>
+                                  <PitchMicroBar
+                                    pct={computeMicroBarPct(
+                                      pl.avgUnitsPerDemo,
+                                      placementMaxUnits,
+                                    )}
+                                    color={accentHex}
+                                    kind="readout-placement-units"
+                                  />
+                                </div>
                               </td>
                               <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
-                                {fmtPitchPct(pl.conversionPct)}
+                                <div className="inline-flex flex-col items-end min-w-[52px]">
+                                  <span>{fmtPitchPct(pl.conversionPct)}</span>
+                                  <PitchMicroBar
+                                    pct={computeMicroBarPct(
+                                      pl.conversionPct,
+                                      placementMaxConv,
+                                    )}
+                                    color={okInk}
+                                    kind="readout-placement-conv"
+                                  />
+                                </div>
                               </td>
                               <td
                                 className="py-2.5 px-3 text-right tab-num font-semibold"
@@ -4065,13 +4936,45 @@ const PublicPitch: React.FC = () => {
                               {fmtPitchNum(sku.demosCount)}
                             </td>
                             <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
-                              {fmtPitchNum(sku.samplesCount)}
+                              <div className="inline-flex flex-col items-end min-w-[54px]">
+                                <span>{fmtPitchNum(sku.samplesCount)}</span>
+                                <PitchMicroBar
+                                  pct={computeMicroBarPct(
+                                    sku.samplesCount,
+                                    skuMaxSamples,
+                                  )}
+                                  color="rgba(20, 22, 15, 0.32)"
+                                  kind="readout-sku-samples"
+                                />
+                              </div>
                             </td>
                             <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
-                              {fmtPitchNum(sku.unitsSold)}
+                              <div className="inline-flex flex-col items-end min-w-[54px]">
+                                <span>{fmtPitchNum(sku.unitsSold)}</span>
+                                <PitchMicroBar
+                                  pct={computeMicroBarPct(
+                                    sku.unitsSold,
+                                    skuMaxUnits,
+                                  )}
+                                  color={accentHex}
+                                  kind="readout-sku-units"
+                                />
+                              </div>
                             </td>
                             <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: okInk }}>
-                              {sku.unitsPerDemo != null ? sku.unitsPerDemo : "—"}
+                              <div className="inline-flex flex-col items-end min-w-[48px]">
+                                <span>
+                                  {sku.unitsPerDemo != null ? sku.unitsPerDemo : "—"}
+                                </span>
+                                <PitchMicroBar
+                                  pct={computeMicroBarPct(
+                                    sku.unitsPerDemo,
+                                    skuMaxUnitsPerDemo,
+                                  )}
+                                  color={okInk}
+                                  kind="readout-sku-velocity"
+                                />
+                              </div>
                             </td>
                             <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
                               {fmtPitchPct(sku.conversionPct)}
@@ -4279,12 +5182,41 @@ const PublicPitch: React.FC = () => {
                                     {fmtPitchNum(row.visits)}
                                   </td>
                                   <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
-                                    {fmtPitchNum(row.samplesDistributed)}
+                                    <div className="inline-flex flex-col items-end min-w-[48px]">
+                                      <span>
+                                        {fmtPitchNum(row.samplesDistributed)}
+                                      </span>
+                                      <PitchMicroBar
+                                        pct={computeMicroBarPct(
+                                          Number(row.samplesDistributed ?? 0),
+                                          doorMaxSamples,
+                                        )}
+                                        color="rgba(20, 22, 15, 0.32)"
+                                        kind="readout-door-samples"
+                                      />
+                                    </div>
                                   </td>
                                   <td className="py-2 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
-                                    {fmtPitchNum(
-                                      row.adjustedRegisterUnits ?? row.repObservedUnits,
-                                    )}
+                                    <div className="inline-flex flex-col items-end min-w-[48px]">
+                                      <span>
+                                        {fmtPitchNum(
+                                          row.adjustedRegisterUnits ??
+                                            row.repObservedUnits,
+                                        )}
+                                      </span>
+                                      <PitchMicroBar
+                                        pct={computeMicroBarPct(
+                                          Number(
+                                            row.adjustedRegisterUnits ??
+                                              row.repObservedUnits ??
+                                              0,
+                                          ),
+                                          doorMaxUnits,
+                                        )}
+                                        color={accentHex}
+                                        kind="readout-door-units"
+                                      />
+                                    </div>
                                   </td>
                                 </tr>
                               ))}
@@ -4388,49 +5320,120 @@ const PublicPitch: React.FC = () => {
 
                   {data.shopperVoice?.available ? (
                     <section className="space-y-3 break-inside-avoid">
-                      <h2
-                        className="display text-lg font-semibold"
-                        style={{ color: ink, letterSpacing: "-0.02em" }}
-                      >
-                        Real shopper feedback
-                      </h2>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h2
+                          className="display text-lg font-semibold m-0"
+                          style={{ color: ink, letterSpacing: "-0.02em" }}
+                        >
+                          Real shopper feedback
+                        </h2>
+                        {voiceThemeFilter ? (
+                          <span className="text-xs tab-num" style={{ color: muted }}>
+                            {filteredVoiceQuotes.length} of {allVoiceQuotes.length} quotes
+                          </span>
+                        ) : null}
+                      </div>
                       {data.shopperVoice.themes.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          {data.shopperVoice.themes.slice(0, 5).map((t, idx) => (
-                            <span
-                              key={`${t.label}-${idx}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium"
-                              style={{
-                                background: t.section === "liked" ? okBg : "#f4f5ef",
-                                color: t.section === "liked" ? okInk : ink,
-                                border: `1px solid ${
-                                  t.section === "liked" ? okBorder : border
-                                }`,
-                              }}
+                        <div
+                          className="flex flex-wrap items-center gap-1.5"
+                          role="group"
+                          aria-label="Filter shopper feedback by theme"
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={voiceThemeFilter === null}
+                            onClick={() => setVoiceThemeFilter(null)}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold cursor-pointer transition"
+                            style={
+                              voiceThemeFilter === null
+                                ? {
+                                    background: ink,
+                                    color: "#ffffff",
+                                    border: `1px solid ${ink}`,
+                                  }
+                                : {
+                                    background: "#ffffff",
+                                    color: ink,
+                                    border: `1px solid ${border}`,
+                                  }
+                            }
+                          >
+                            All
+                          </button>
+                          {data.shopperVoice.themes.slice(0, 5).map((t, idx) => {
+                            const active = voiceThemeFilter === t.label;
+                            return (
+                              <button
+                                key={`${t.label}-${idx}`}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() =>
+                                  setVoiceThemeFilter((prev) =>
+                                    prev === t.label ? null : t.label,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer transition"
+                                style={
+                                  active
+                                    ? {
+                                        background: ink,
+                                        color: "#ffffff",
+                                        border: `1px solid ${ink}`,
+                                      }
+                                    : {
+                                        background:
+                                          t.section === "liked" ? okBg : "#f4f5ef",
+                                        color: t.section === "liked" ? okInk : ink,
+                                        border: `1px solid ${
+                                          t.section === "liked" ? okBorder : border
+                                        }`,
+                                      }
+                                }
+                              >
+                                <span>{t.label}</span>
+                                {t.recapCount > 0 ? (
+                                  <span className="tab-num opacity-75">
+                                    · {t.recapCount}
+                                  </span>
+                                ) : null}
+                              </button>
+                            );
+                          })}
+                          {voiceThemeFilter ? (
+                            <button
+                              type="button"
+                              onClick={() => setVoiceThemeFilter(null)}
+                              className="text-xs font-semibold underline bg-transparent border-0 p-0 ml-1 cursor-pointer"
+                              style={{ color: muted }}
                             >
-                              <span>{t.label}</span>
-                              {t.recapCount > 0 ? (
-                                <span className="tab-num opacity-75">
-                                  · {t.recapCount}
-                                </span>
-                              ) : null}
-                            </span>
-                          ))}
+                              Clear
+                            </button>
+                          ) : null}
                         </div>
                       ) : null}
-                      <div className="space-y-2.5">
-                        {(data.shopperVoice.quotes.length > 0
-                          ? data.shopperVoice.quotes
-                          : data.shopperVoice.themes
-                              .filter((t) => t.quote)
-                              .map((t) => ({
-                                section: t.section,
-                                label: t.label,
-                                quote: t.quote || "",
-                              }))
-                        )
-                          .slice(0, 4)
-                          .map((q, idx) => (
+                      {filteredVoiceQuotes.length === 0 ? (
+                        <div
+                          className="rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                          style={{
+                            background: "#fafaf6",
+                            border: `1px solid ${border}`,
+                          }}
+                        >
+                          <span style={{ color: muted }}>
+                            No quotes tagged to “{voiceThemeFilter}”.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setVoiceThemeFilter(null)}
+                            className="font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
+                            style={{ color: ink }}
+                          >
+                            Show all
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {filteredVoiceQuotes.slice(0, 4).map((q, idx) => (
                             <blockquote
                               key={`${q.label}-${idx}`}
                               className="rounded-lg px-3.5 py-2.5 m-0"
@@ -4453,7 +5456,8 @@ const PublicPitch: React.FC = () => {
                               </p>
                             </blockquote>
                           ))}
-                      </div>
+                        </div>
+                      )}
                     </section>
                   ) : null}
                 </div>
@@ -4529,7 +5533,10 @@ const PublicPitch: React.FC = () => {
                         In-store &amp; shelf proof
                       </h2>
                       <span className="text-xs tab-num" style={{ color: muted }}>
-                        {photos.length} verified activation{" "}
+                        {photoCategoryFilter
+                          ? `${filteredReadoutPhotos.length} of ${photos.length}`
+                          : photos.length}{" "}
+                        verified activation{" "}
                         {photos.length === 1 ? "photo" : "photos"}
                       </span>
                     </div>
@@ -4547,78 +5554,177 @@ const PublicPitch: React.FC = () => {
                       {photos.length === 1 ? "photo" : "photos"}
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {photos.slice(0, 6).map((p, idx) => {
-                      const overflowCount = Math.max(0, photos.length - 6);
-                      const isOverflowTile = idx === 5 && overflowCount > 0;
-                      return (
-                        <button
-                          key={p.id || p.url}
-                          type="button"
-                          onClick={() =>
-                            isOverflowTile
-                              ? setGalleryOpen(true)
-                              : setLightboxIndex(idx)
-                          }
-                          aria-label={
-                            isOverflowTile
-                              ? `View all ${photos.length} photos (${overflowCount} more)`
-                              : p.caption ||
-                                p.store ||
-                                "In-store activation photo"
-                          }
-                          className="rounded-lg overflow-hidden editorial-photo-frame text-left transition hover:opacity-95 cursor-pointer break-inside-avoid"
-                          style={{
-                            border: `1px solid ${border}`,
-                            background: "#ffffff",
-                          }}
-                        >
-                          <div className="relative">
-                            <RecapPhotoImg
-                              displayUrl={p.url}
-                              rawUrl={p.url}
-                              width={800}
-                              alt={
-                                p.caption ||
-                                p.store ||
-                                "In-store activation photo"
+                  {photoFilterMeta.pills.length > 0 ? (
+                    <div
+                      className="no-print print:hidden flex flex-wrap items-center gap-1.5"
+                      role="group"
+                      aria-label="Filter field photos by category"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={photoCategoryFilter === null}
+                        onClick={() => setPhotoCategoryFilter(null)}
+                        className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                        style={
+                          photoCategoryFilter === null
+                            ? {
+                                background: ink,
+                                color: "#ffffff",
+                                border: `1px solid ${ink}`,
                               }
-                              className="w-full aspect-[4/3]"
-                            />
-                            {isOverflowTile ? (
-                              <span
-                                className="no-print print:hidden absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
-                                style={{
-                                  background: "rgba(20, 22, 15, 0.58)",
-                                  backdropFilter: "blur(4px)",
-                                  WebkitBackdropFilter: "blur(4px)",
-                                  color: "#ffffff",
-                                }}
-                              >
-                                +{overflowCount} more
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className="p-2.5 space-y-0.5">
-                            <p
-                              className="text-xs font-semibold truncate"
-                              style={{ color: ink }}
-                            >
-                              {p.store || p.retailer || "Verified retail door"}
-                            </p>
-                            <p
-                              className="text-[11px] tab-num truncate"
-                              style={{ color: muted }}
-                            >
-                              {[p.market, p.eventDate]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
-                          </div>
+                            : {
+                                background: "#ffffff",
+                                color: ink,
+                                border: `1px solid ${border}`,
+                              }
+                        }
+                      >
+                        All ({photos.length})
+                      </button>
+                      {photoFilterMeta.pills.map((pill) => {
+                        const active = photoCategoryFilter === pill.label;
+                        return (
+                          <button
+                            key={pill.label}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              setPhotoCategoryFilter((prev) =>
+                                prev === pill.label ? null : pill.label,
+                              )
+                            }
+                            className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition tab-num"
+                            style={
+                              active
+                                ? {
+                                    background: ink,
+                                    color: "#ffffff",
+                                    border: `1px solid ${ink}`,
+                                  }
+                                : {
+                                    background: "#f4f5ef",
+                                    color: ink,
+                                    border: `1px solid ${border}`,
+                                  }
+                            }
+                          >
+                            {pill.label} ({pill.count})
+                          </button>
+                        );
+                      })}
+                      {photoCategoryFilter ? (
+                        <button
+                          type="button"
+                          onClick={() => setPhotoCategoryFilter(null)}
+                          className="text-xs font-semibold underline bg-transparent border-0 p-0 ml-1 cursor-pointer"
+                          style={{ color: muted }}
+                        >
+                          Clear
                         </button>
-                      );
-                    })}
-                  </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {filteredReadoutPhotos.length === 0 ? (
+                    <div
+                      className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      style={{
+                        background: "#fafaf6",
+                        border: `1px solid ${border}`,
+                      }}
+                    >
+                      <span style={{ color: muted }}>
+                        No photos tagged to “{photoCategoryFilter}”.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPhotoCategoryFilter(null)}
+                        className="font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
+                        style={{ color: ink }}
+                      >
+                        Show all photos
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {filteredReadoutPhotos.slice(0, 6).map((p, idx) => {
+                        const overflowCount = Math.max(
+                          0,
+                          filteredReadoutPhotos.length - 6,
+                        );
+                        const isOverflowTile = idx === 5 && overflowCount > 0;
+                        const globalIdx = photos.findIndex(
+                          (all) =>
+                            (p.id && all.id === p.id) || all.url === p.url,
+                        );
+                        return (
+                          <button
+                            key={p.id || p.url}
+                            type="button"
+                            onClick={() =>
+                              isOverflowTile
+                                ? setGalleryOpen(true)
+                                : setLightboxIndex(globalIdx >= 0 ? globalIdx : idx)
+                            }
+                            aria-label={
+                              isOverflowTile
+                                ? `View all ${filteredReadoutPhotos.length} photos (${overflowCount} more)`
+                                : p.caption ||
+                                  p.store ||
+                                  "In-store activation photo"
+                            }
+                            className="rounded-lg overflow-hidden editorial-photo-frame text-left transition hover:opacity-95 cursor-pointer break-inside-avoid"
+                            style={{
+                              border: `1px solid ${border}`,
+                              background: "#ffffff",
+                            }}
+                          >
+                            <div className="relative">
+                              <RecapPhotoImg
+                                displayUrl={p.url}
+                                rawUrl={p.url}
+                                width={800}
+                                alt={
+                                  p.caption ||
+                                  p.store ||
+                                  "In-store activation photo"
+                                }
+                                className="w-full aspect-[4/3]"
+                              />
+                              {isOverflowTile ? (
+                                <span
+                                  className="no-print print:hidden absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
+                                  style={{
+                                    background: "rgba(20, 22, 15, 0.58)",
+                                    backdropFilter: "blur(4px)",
+                                    WebkitBackdropFilter: "blur(4px)",
+                                    color: "#ffffff",
+                                  }}
+                                >
+                                  +{overflowCount} more
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="p-2.5 space-y-0.5">
+                              <p
+                                className="text-xs font-semibold truncate"
+                                style={{ color: ink }}
+                              >
+                                {p.store || p.retailer || "Verified retail door"}
+                              </p>
+                              <p
+                                className="text-[11px] tab-num truncate"
+                                style={{ color: muted }}
+                              >
+                                {[p.market, p.eventDate]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </section>
               ) : null}
 
@@ -4857,6 +5963,57 @@ const PublicPitch: React.FC = () => {
                     onTogglePresent={handleTogglePresent}
                     stageTheme={presenting ? "dark" : "light"}
                   />
+                </div>
+              ) : null}
+
+              {viewMode === "deck" && slides.length > 1 && !presenting ? (
+                <div
+                  data-testid="public-pitch-mobile-slide-bar"
+                  role="region"
+                  aria-label="Mobile slide controls"
+                  className="sm:hidden no-print print:hidden sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-20 rounded-full px-2.5 py-2 flex items-center justify-between gap-2"
+                  style={{
+                    background: "#ffffff",
+                    border: `1px solid ${border}`,
+                    boxShadow: "0 10px 24px rgba(20, 22, 15, 0.12)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    disabled={clampedSlide <= 0}
+                    onClick={() => setActiveSlide((i) => Math.max(0, i - 1))}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold disabled:opacity-35 cursor-pointer"
+                    style={{
+                      background: "#f6f6f2",
+                      border: `1px solid ${border}`,
+                      color: ink,
+                    }}
+                  >
+                    <ChevronLeft size={14} aria-hidden="true" />
+                    <span>Prev</span>
+                  </button>
+                  <span
+                    className="mono text-xs font-semibold tab-num"
+                    style={{ color: ink }}
+                  >
+                    Slide {clampedSlide + 1} / {slides.length}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={clampedSlide >= slides.length - 1}
+                    onClick={() =>
+                      setActiveSlide((i) => Math.min(slides.length - 1, i + 1))
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold disabled:opacity-35 cursor-pointer"
+                    style={{
+                      background: "#14160f",
+                      border: "1px solid #14160f",
+                      color: "#ffffff",
+                    }}
+                  >
+                    <span>Next</span>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>
                 </div>
               ) : null}
             </div>

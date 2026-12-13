@@ -38,6 +38,10 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { BILLING_HUB_TABS } from "@/shared/sparkHubNav";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { LeafTabs } from "@/motion/LeafTabs";
 
 const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
@@ -724,11 +728,22 @@ const InvoiceFormModal: React.FC<{
 const InvoiceRow: React.FC<{
   invoice: Invoice;
   readOnly?: boolean;
+  maxInvoiceAmount: number;
+  maxInvoiceBalance: number;
   onEdit: () => void;
   onSetStatus: (status: string) => void;
   onDelete: () => void;
   busy: boolean;
-}> = ({ invoice, readOnly = false, onEdit, onSetStatus, onDelete, busy }) => {
+}> = ({
+  invoice,
+  readOnly = false,
+  maxInvoiceAmount,
+  maxInvoiceBalance,
+  onEdit,
+  onSetStatus,
+  onDelete,
+  busy,
+}) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [expanded, setExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -742,7 +757,12 @@ const InvoiceRow: React.FC<{
   const overdue = isInvoiceOverdue(invoice);
   const pastDueDays = overdue ? overdueDaysCount(invoice.dueDate) : 0;
   const badge = statusBadgeStyle(invoice.status, overdue);
-  const total = formatMoney(num(invoice.total), invoice.currency);
+  const totalValue = num(invoice.total);
+  const balanceValue = invoice.status === "sent" ? totalValue : 0;
+  const total = formatMoney(totalValue, invoice.currency);
+  const balance = formatMoney(balanceValue, invoice.currency);
+  const amountBarPct = computeMicroBarPct(totalValue, maxInvoiceAmount);
+  const balanceBarPct = computeMicroBarPct(balanceValue, maxInvoiceBalance);
   const subtotal = formatMoney(num(invoice.subtotal), invoice.currency);
   const taxAmount = formatMoney(num(invoice.taxAmount), invoice.currency);
   const status = invoice.status;
@@ -750,6 +770,10 @@ const InvoiceRow: React.FC<{
   const sortedLineItems = useMemo(
     () => [...invoice.lineItems].sort((a, b) => a.sortOrder - b.sortOrder),
     [invoice.lineItems],
+  );
+  const maxLineAmount = useMemo(
+    () => sortedLineItems.reduce((m, li) => Math.max(m, num(li.amount)), 0),
+    [sortedLineItems],
   );
 
   const handleCopyShareLink = async () => {
@@ -901,15 +925,71 @@ const InvoiceRow: React.FC<{
           </div>
         </div>
 
-        {/* Right: amount + contextual action + ... overflow menu */}
+        {/* Right: amount + AR balance exposure bars + contextual action + ... overflow menu */}
         <div className="flex items-center gap-2.5 sm:gap-3 ml-auto shrink-0">
-          <div className="text-right">
-            <p
-              className="display text-lg sm:text-xl font-bold tabular-nums m-0"
-              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
-            >
-              {total}
-            </p>
+          <div className="flex items-center gap-3">
+            <div className="text-right min-w-[96px]">
+              <p
+                className="text-[11px] font-medium m-0 leading-none mb-1"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Amount
+              </p>
+              <div className="relative py-0.5 px-1.5 rounded-sm">
+                {amountBarPct > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    data-magnitude-bar="invoice-amount"
+                    className="pointer-events-none absolute inset-y-0 left-0 rounded-sm"
+                    style={{
+                      width: `${amountBarPct}%`,
+                      background: "rgba(var(--spark-ink-rgb), 0.06)",
+                    }}
+                  />
+                ) : null}
+                <p
+                  className="relative z-[1] display text-base sm:text-lg font-bold tabular-nums m-0 leading-tight"
+                  style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+                >
+                  {total}
+                </p>
+              </div>
+            </div>
+            <div className="hidden sm:block text-right min-w-[96px]">
+              <p
+                className="text-[11px] font-medium m-0 leading-none mb-1"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Balance
+              </p>
+              <div className="relative py-0.5 px-1.5 rounded-sm">
+                {balanceBarPct > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    data-magnitude-bar="invoice-balance"
+                    className="pointer-events-none absolute inset-y-0 left-0 rounded-sm"
+                    style={{
+                      width: `${balanceBarPct}%`,
+                      background: overdue
+                        ? "rgba(225, 29, 72, 0.14)"
+                        : "rgba(31, 127, 192, 0.12)",
+                    }}
+                  />
+                ) : null}
+                <p
+                  className="relative z-[1] mono text-xs sm:text-sm font-semibold tabular-nums m-0 leading-tight"
+                  style={{
+                    color: overdue
+                      ? "var(--spark-flag-ink, #be123c)"
+                      : balanceValue > 0
+                        ? "var(--spark-text)"
+                        : "var(--spark-text-meta)",
+                  }}
+                >
+                  {balance}
+                </p>
+              </div>
+            </div>
           </div>
 
           {readOnly ? (
@@ -1191,10 +1271,11 @@ const InvoiceRow: React.FC<{
           }}
         >
           {sortedLineItems.length > 0 ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto max-h-[320px] overflow-y-auto">
               <table className="w-full text-xs text-left border-collapse">
-                <thead>
+                <thead className="spark-sticky-thead">
                   <tr
+                    className="text-[11px]"
                     style={{
                       color: "var(--spark-text-meta)",
                       borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -1207,7 +1288,12 @@ const InvoiceRow: React.FC<{
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedLineItems.map((li) => (
+                  {sortedLineItems.map((li) => {
+                    const lineBarPct = computeMicroBarPct(
+                      num(li.amount),
+                      maxLineAmount,
+                    );
+                    return (
                     <tr
                       key={li.id}
                       style={{
@@ -1236,10 +1322,26 @@ const InvoiceRow: React.FC<{
                         className="py-2 pl-2 text-right mono font-medium tabular-nums"
                         style={{ color: "var(--spark-text)" }}
                       >
-                        {formatMoney(num(li.amount), invoice.currency)}
+                        <div className="relative py-0.5 px-1.5">
+                          {lineBarPct > 0 ? (
+                            <span
+                              aria-hidden="true"
+                              data-magnitude-bar="line-amount"
+                              className="pointer-events-none absolute inset-y-0 left-0 rounded-sm"
+                              style={{
+                                width: `${lineBarPct}%`,
+                                background: "rgba(var(--spark-ink-rgb), 0.06)",
+                              }}
+                            />
+                          ) : null}
+                          <span className="relative z-[1]">
+                            {formatMoney(num(li.amount), invoice.currency)}
+                          </span>
+                        </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1361,6 +1463,7 @@ const BillingLedgerBody: React.FC<{
   onSearchChange: (q: string) => void;
   readOnly: boolean;
   refreshKey: number;
+  unbilledSlot?: React.ReactNode;
   onEdit: (inv: Invoice) => void;
   onChanged: () => void;
   onMeta: (m: {
@@ -1377,6 +1480,7 @@ const BillingLedgerBody: React.FC<{
   onSearchChange,
   readOnly,
   refreshKey,
+  unbilledSlot,
   onEdit,
   onChanged,
   onMeta,
@@ -1553,135 +1657,106 @@ const BillingLedgerBody: React.FC<{
     });
   };
 
+  const { maxInvoiceAmount, maxInvoiceBalance } = useMemo(() => {
+    let maxAmt = 0;
+    let maxBal = 0;
+    for (const inv of sortedInvoices) {
+      const amt = num(inv.total);
+      if (amt > maxAmt) maxAmt = amt;
+      if (inv.status === "sent" && amt > maxBal) maxBal = amt;
+    }
+    return { maxInvoiceAmount: maxAmt, maxInvoiceBalance: maxBal };
+  }, [sortedInvoices]);
+
   const visibleTabs = readOnly ? CLIENT_STATUS_TABS : STATUS_TABS;
   const countForTab = (key: StatusFilter): number =>
     countForInvoiceTab(key, allInvoices.length, kpis);
 
-  const kpiCards: Array<{
-    key: StatusFilter;
-    label: string;
-    total: string;
-    count: number;
-    tone: "neutral" | "overdue" | "paid" | "draft";
-  }> = [
-    {
-      key: "sent",
-      label: "Open",
-      total: formatMoney(kpis.openSum, currency),
-      count: kpis.openCount,
-      tone: "neutral",
-    },
-    {
-      key: "overdue",
-      label: "Overdue",
-      total: formatMoney(kpis.overdueSum, currency),
-      count: kpis.overdueCount,
-      tone: "overdue",
-    },
-    {
-      key: "paid",
-      label: "Paid",
-      total: formatMoney(kpis.paidSum, currency),
-      count: kpis.paidCount,
-      tone: "paid",
-    },
-    readOnly
-      ? {
-          key: "void",
-          label: "Void",
-          total: formatMoney(kpis.voidSum, currency),
-          count: kpis.voidCount,
-          tone: "draft",
-        }
-      : {
-          key: "draft",
-          label: "Draft",
-          total: formatMoney(kpis.draftSum, currency),
-          count: kpis.draftCount,
-          tone: "draft",
-        },
-  ];
+  const totalBilledSum = kpis.paidSum + kpis.openSum;
+  const totalBilledCount = kpis.paidCount + kpis.openCount;
+  const activeKpiKey: StatusFilter | null =
+    status === "all" ||
+    status === "paid" ||
+    status === "sent" ||
+    status === "overdue"
+      ? status
+      : null;
 
   const busy = settingStatus;
 
   return (
     <div className="space-y-5">
-      {/* Top 4-card billing status KPI strip (Midday / Stripe pattern) */}
-      <div
-        className="grid grid-cols-2 lg:grid-cols-4 gap-3"
-        role="region"
-        aria-label="Billing status summary"
-      >
-        {kpiCards.map((card) => {
-          const active = status === card.key;
-          const isOverdueAlert = card.tone === "overdue" && card.count > 0;
-          return (
-            <button
-              key={card.key}
-              type="button"
-              onClick={() => onStatusChange(active ? "all" : card.key)}
-              aria-pressed={active}
-              className="spark-card p-4 text-left cursor-pointer transition hover:opacity-95 active:scale-[0.99]"
-              style={{
-                borderColor: active
-                  ? "var(--spark-text)"
-                  : isOverdueAlert
-                    ? "rgba(225, 29, 72, 0.36)"
-                    : undefined,
-                boxShadow: active ? "inset 0 0 0 1px var(--spark-text)" : undefined,
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
+      {/* Fused 4-KPI billing status header band */}
+      <section className="spark-card overflow-hidden">
+        <FusedKpiHeaderBand
+          ariaLabel="Billing status summary"
+          className="!border-b-0"
+          activeKey={activeKpiKey}
+          onSelect={(nextKey) => {
+            const target = nextKey as StatusFilter;
+            onStatusChange(
+              target !== "all" && status === target ? "all" : target,
+            );
+          }}
+          items={[
+            {
+              key: "all",
+              label: "Total Billed",
+              figure: formatMoney(totalBilledSum, currency),
+              note: `${totalBilledCount} issued${!readOnly && kpis.draftCount > 0 ? ` · ${kpis.draftCount} draft` : ""}`,
+              title: "Show all invoices",
+            },
+            {
+              key: "paid",
+              label: "Collected",
+              figure: (
                 <span
-                  className="text-xs font-medium"
                   style={{
-                    color: isOverdueAlert
-                      ? "var(--spark-flag-ink, #be123c)"
-                      : "var(--spark-text-secondary)",
+                    color:
+                      kpis.paidCount > 0
+                        ? "var(--spark-ok-ink)"
+                        : "var(--spark-text)",
                   }}
                 >
-                  {card.label}
+                  {formatMoney(kpis.paidSum, currency)}
                 </span>
+              ),
+              note: `${kpis.paidCount} ${kpis.paidCount === 1 ? "paid invoice" : "paid invoices"}`,
+              title: "Filter to collected (paid) invoices",
+            },
+            {
+              key: "sent",
+              label: "Outstanding AR",
+              figure: formatMoney(kpis.openSum, currency),
+              note: `${kpis.openCount} ${kpis.openCount === 1 ? "open invoice" : "open invoices"}`,
+              title: "Filter to open AR invoices",
+            },
+            {
+              key: "overdue",
+              label: "Overdue",
+              figure: (
                 <span
-                  className="mono text-[11px] font-semibold tab-num px-1.5 py-0.5 rounded-md"
-                  style={
-                    isOverdueAlert
-                      ? {
-                          background: "rgba(225, 29, 72, 0.12)",
-                          color: "var(--spark-flag-ink, #be123c)",
-                        }
-                      : card.tone === "paid" && card.count > 0
-                        ? {
-                            background: "var(--spark-ok-bg)",
-                            color: "var(--spark-ok-ink)",
-                          }
-                        : {
-                            background: "var(--spark-surface-2)",
-                            color: "var(--spark-text-meta)",
-                          }
-                  }
+                  style={{
+                    color:
+                      kpis.overdueCount > 0
+                        ? "var(--spark-flag-ink, #be123c)"
+                        : "var(--spark-text)",
+                  }}
                 >
-                  {card.count}
+                  {formatMoney(kpis.overdueSum, currency)}
                 </span>
-              </div>
-              <p
-                className="display text-2xl font-bold tabular-nums mt-2 mb-0.5"
-                style={{
-                  color: isOverdueAlert
-                    ? "var(--spark-flag-ink, #be123c)"
-                    : "var(--spark-text)",
-                  letterSpacing: "-0.025em",
-                }}
-              >
-                {card.total}
-              </p>
-              <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
-                {card.count} {card.count === 1 ? "invoice" : "invoices"}
-              </p>
-            </button>
-          );
-        })}
-      </div>
+              ),
+              note:
+                kpis.overdueCount > 0
+                  ? `${kpis.overdueCount} past due — follow up`
+                  : "Zero overdue invoices",
+              title: "Filter to overdue invoices",
+            },
+          ]}
+        />
+      </section>
+
+      {unbilledSlot}
 
       {/* Segmented status filter tabs + search bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1698,7 +1773,7 @@ const BillingLedgerBody: React.FC<{
                 <span className="inline-flex items-center gap-1.5">
                   <span>{t.label}</span>
                   {cnt > 0 ? (
-                    <span className="mono text-[10.5px] opacity-70 tab-num">
+                    <span className="mono text-[11px] opacity-70 tab-num">
                       {cnt}
                     </span>
                   ) : null}
@@ -1851,6 +1926,8 @@ const BillingLedgerBody: React.FC<{
               key={inv.id}
               invoice={inv}
               readOnly={readOnly}
+              maxInvoiceAmount={maxInvoiceAmount}
+              maxInvoiceBalance={maxInvoiceBalance}
               busy={busy && busyId === inv.id}
               onEdit={() => onEdit(inv)}
               onSetStatus={(next) => setStatus(inv, next)}
@@ -2014,6 +2091,14 @@ const UnbilledRevenueRollupCard: React.FC<{
 
   const visibleTotals = useMemo(
     () => summarizeUnbilledRollup(visibleRollupRows),
+    [visibleRollupRows],
+  );
+  const maxEstimatedRevenue = useMemo(
+    () =>
+      visibleRollupRows.reduce(
+        (m, r) => (Number.isFinite(r.estimatedRevenue) && r.estimatedRevenue > m ? r.estimatedRevenue : m),
+        0,
+      ),
     [visibleRollupRows],
   );
 
@@ -2359,7 +2444,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                   type="button"
                   aria-pressed={active}
                   onClick={() => onChangeWindow(p.key)}
-                  className="mono text-[10.5px] font-semibold px-2 py-1 rounded-md border-0 cursor-pointer transition"
+                  className="mono text-[11px] font-semibold px-2 py-1 rounded-md border-0 cursor-pointer transition"
                   style={
                     active
                       ? {
@@ -2548,13 +2633,12 @@ const UnbilledRevenueRollupCard: React.FC<{
         >
           <table className="w-full text-xs border-collapse">
             <thead
-              className="sticky top-0 z-10"
+              className="spark-sticky-thead"
               style={{
-                background: "var(--spark-surface)",
                 borderBottom: "1px solid var(--spark-border)",
               }}
             >
-              <tr style={{ color: "var(--spark-text-meta)" }}>
+              <tr className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
                 <th className="w-10 py-2 pl-4 pr-1 text-left">
                   <input
                     ref={selectAllRef}
@@ -2721,9 +2805,24 @@ const UnbilledRevenueRollupCard: React.FC<{
                             : "var(--spark-warn-badge-ink, var(--spark-gold))",
                       }}
                     >
-                      {row.estimatedRevenue > 0
-                        ? formatMoney(row.estimatedRevenue, "USD")
-                        : "Rate card needed"}
+                      {row.estimatedRevenue > 0 ? (
+                        <div className="relative py-0.5 px-1.5">
+                          <span
+                            aria-hidden="true"
+                            data-magnitude-bar="unbilled-revenue"
+                            className="pointer-events-none absolute inset-y-0 left-0 rounded-sm"
+                            style={{
+                              width: `${computeMicroBarPct(row.estimatedRevenue, maxEstimatedRevenue)}%`,
+                              background: "rgba(var(--spark-ink-rgb), 0.06)",
+                            }}
+                          />
+                          <span className="relative z-[1]">
+                            {formatMoney(row.estimatedRevenue, "USD")}
+                          </span>
+                        </div>
+                      ) : (
+                        "Rate card needed"
+                      )}
                     </td>
                     <td className="py-2.5 px-4 text-right">
                       <button
@@ -3130,25 +3229,7 @@ export default function SparkBilling() {
           }
         />
 
-        {!readOnly ? (
-          <ErrorBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <UnbilledRevenueRollupCard
-                windowPreset={rollupWindow}
-                onChangeWindow={setRollupWindow}
-                refreshKey={refreshKey}
-                onGenerateForBrand={(target) => setGenerateTarget(target)}
-                onBatchGenerated={refresh}
-                batchSummary={batchSummary}
-                onBatchSummaryChange={setBatchSummary}
-                onInspectDraftInvoice={(invoiceNumber) => {
-                  setStatus("draft");
-                  setSearchQuery(invoiceNumber);
-                }}
-              />
-            </Suspense>
-          </ErrorBoundary>
-        ) : null}
+        <SparkHubTabs tabs={BILLING_HUB_TABS} ariaLabel="Billing views" />
 
         <Suspense fallback={<PanelSkeleton label="Loading invoices" />}>
           <BillingLedgerBody
@@ -3160,6 +3241,44 @@ export default function SparkBilling() {
             onSearchChange={setSearchQuery}
             readOnly={readOnly}
             refreshKey={refreshKey}
+            unbilledSlot={
+              !readOnly ? (
+                <ErrorBoundary fallback={null}>
+                  <Suspense
+                    fallback={
+                      <div
+                        className="min-h-[88px] spark-card p-4 flex items-center justify-between gap-4"
+                        aria-busy="true"
+                        aria-label="Loading unbilled completed shifts"
+                      >
+                        <div className="space-y-2">
+                          <div className="spark-skeleton h-3.5 w-44 rounded" />
+                          <div className="spark-skeleton h-3 w-64 rounded" />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="spark-skeleton h-7 w-28 rounded-lg" />
+                          <div className="spark-skeleton h-7 w-36 rounded-lg" />
+                        </div>
+                      </div>
+                    }
+                  >
+                    <UnbilledRevenueRollupCard
+                      windowPreset={rollupWindow}
+                      onChangeWindow={setRollupWindow}
+                      refreshKey={refreshKey}
+                      onGenerateForBrand={(target) => setGenerateTarget(target)}
+                      onBatchGenerated={refresh}
+                      batchSummary={batchSummary}
+                      onBatchSummaryChange={setBatchSummary}
+                      onInspectDraftInvoice={(invoiceNumber) => {
+                        setStatus("draft");
+                        setSearchQuery(invoiceNumber);
+                      }}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              ) : null
+            }
             onEdit={openEdit}
             onChanged={refresh}
             onMeta={onMeta}

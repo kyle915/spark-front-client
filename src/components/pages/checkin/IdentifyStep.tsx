@@ -286,6 +286,7 @@ export default function IdentifyStep({
   programPickerTitle = "",
   storeNameRequiredByDefault = false,
   onPreviewRecap,
+  onPastRecapModeChange,
 }: {
   code: string;
   accent: string;
@@ -305,6 +306,8 @@ export default function IdentifyStep({
    * a multi-program link, else null.
    */
   onPreviewRecap?: (programId: string | null) => void;
+  /** Keeps the outer check-in step bar synced when past-recap mode toggles. */
+  onPastRecapModeChange?: (active: boolean) => void;
 }) {
   // Repeat BAs are the norm on a standing link — the same crew works these
   // stores week after week. Remember who they said they were so the second
@@ -456,6 +459,16 @@ export default function IdentifyStep({
   }, [needsEventDetails, recapOnly]);
   const [unfiled, setUnfiled] = useState<UnfiledShift[]>([]);
   const [openShift, setOpenShift] = useState<OpenShift | null>(null);
+  const [startingNewStoreShift, setStartingNewStoreShift] = useState(false);
+  useEffect(() => {
+    setStartingNewStoreShift(false);
+  }, [phone]);
+  useEffect(() => {
+    onPastRecapModeChange?.(pastRecap);
+  }, [onPastRecapModeChange, pastRecap]);
+  const activeOpenShift = pastRecap || startingNewStoreShift ? null : openShift;
+  const isPastOrNoClock =
+    pastRecap || recapOnly || (Boolean(eventDate) && eventDate < todayISO());
   const [planGigs, setPlanGigs] = useState<PlanGig[]>([]);
   const [planGigAnswer, setPlanGigAnswer] = useState("");
   const [planGigMissing, setPlanGigMissing] = useState(false);
@@ -548,6 +561,11 @@ export default function IdentifyStep({
     return "confirm";
   };
   const chooseStore = (hit: StoreSuggestion) => {
+    if (isPastOrNoClock) {
+      setErr(null);
+      applyStoreSelection(hit);
+      return;
+    }
     void (async () => {
       setErr(null);
       setProximityChecking(true);
@@ -578,6 +596,27 @@ export default function IdentifyStep({
   };
   const addressHits = rankMatchingStores(recentLocations, address, gpsFix);
   const nameHits = rankMatchingStores(recentLocations, storeName, gpsFix);
+  const nearestGpsStore = (() => {
+    if (
+      !gpsFix ||
+      pastRecap ||
+      recapOnly ||
+      address.trim() ||
+      marketPicker ||
+      typedStore ||
+      skipWorkLocation
+    ) {
+      return null;
+    }
+    let best: { hit: StoreSuggestion; miles: number } | null = null;
+    for (const hit of recentLocations) {
+      const miles = storeDistanceMiles(hit, gpsFix);
+      if (miles !== null && miles <= 0.35 && (!best || miles < best.miles)) {
+        best = { hit, miles };
+      }
+    }
+    return best;
+  })();
   // Once the BA has entered or GPS-located a street address, typing a chain
   // name like "Circle K" into Store name must name THAT store rather than pop
   // a dropdown that overwrites the address with another city's Circle K.
@@ -816,9 +855,11 @@ export default function IdentifyStep({
       }
     }
     // Far-from-GPS store pick (suggestion or typed after location) must confirm
-    // before identify — same gate as tapping a suggestion.
+    // before identify — same gate as tapping a suggestion. Past-day and
+    // no-clock recaps skip the live GPS gate so BAs filing from home are never blocked.
     if (
       needsEventDetails &&
+      !isPastOrNoClock &&
       !omitPlace &&
       !onGig &&
       !marketPicker &&
@@ -868,6 +909,7 @@ export default function IdentifyStep({
           ...(opts?.shiftIsToday || (pastRecap && date === today) ? { shiftIsToday: true } : {}),
           // Only after "No, I'm new here" for this exact name + number.
           ...(newIdentityFor.current === identityKey ? { newIdentityConfirmed: true } : {}),
+          ...(startingNewStoreShift ? { forceNewStore: true } : {}),
           ...(hasPrograms ? { eventTypeId } : {}),
           ...(onGig
             ? { planEventId: onGig.id }
@@ -904,6 +946,7 @@ export default function IdentifyStep({
           phone,
           email,
           ...(newIdentityFor.current === identityKey ? { newIdentityConfirmed: true } : {}),
+          ...(startingNewStoreShift ? { forceNewStore: true } : {}),
         };
     setBusy(true);
     try {
@@ -986,10 +1029,22 @@ export default function IdentifyStep({
     }
   };
 
+  const applyPickedDate = (next: string) => {
+    setEventDate(next);
+    const today = todayISO();
+    const cal = eventCalendarDate(next);
+    if (cal && cal !== today) writeChosenShiftDate(code, { date: cal, chosenOn: today });
+    else if (cal === today) clearChosenShiftDate(code);
+    if (cal && cal < today) setPendingProximity(null);
+    setErr(null);
+  };
+
   const beginPastRecap = () => {
     writePastRecapIntent(code);
     setPastRecap(true);
+    onPastRecapModeChange?.(true);
     setEventDate("");
+    setPendingProximity(null);
     setErr(null);
     window.setTimeout(() => {
       dateInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1001,6 +1056,7 @@ export default function IdentifyStep({
     clearPastRecapIntent(code);
     clearChosenShiftDate(code);
     setPastRecap(false);
+    onPastRecapModeChange?.(false);
     setEventDate(todayISO());
     setErr(null);
   };
@@ -1032,6 +1088,141 @@ export default function IdentifyStep({
     };
   }, [code, onDone]);
 
+  const todayDateStr = todayISO();
+  const daysSinceSaturday = (new Date().getDay() + 1) % 7;
+  const pastRecapQuickDates = [
+    { key: "yesterday", label: "Yesterday", value: shiftedISO(-1) },
+    { key: "two-days-ago", label: "2 days ago", value: shiftedISO(-2) },
+    { key: "last-saturday", label: "Last Saturday", value: shiftedISO(-daysSinceSaturday) },
+    { key: "today", label: "Earlier today", value: todayDateStr },
+  ];
+
+  const dateFieldSection = (
+    <div style={{ marginTop: pastRecap || recapOnly ? 0 : 12 }}>
+      <label htmlFor="checkin-work-date" style={{ ...label, marginTop: 0 }}>
+        {pastRecap || recapOnly ? "Date of this recap" : "Date you're working"}
+      </label>
+      <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "0 0 6px" }}>
+        {pastRecap
+          ? `Pick the day you worked (today or any day in the last ${CHECKIN_MAX_PAST_DAYS} days). ${TODAY_RECAP_ELSEWHERE}`
+          : recapOnly
+            ? `The day the sampling happened. You can pick any day in the last ${CHECKIN_MAX_PAST_DAYS} days.`
+            : `Working a past shift? Change this to the day you actually worked. You can pick any day in the last ${CHECKIN_MAX_PAST_DAYS} days.`}
+      </p>
+      {pastRecap ? (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 6,
+            marginBottom: 8,
+          }}
+        >
+          {pastRecapQuickDates.map((pill) => {
+            const active = eventDate === pill.value;
+            return (
+              <button
+                key={pill.key}
+                type="button"
+                data-testid={`past-recap-quick-date-${pill.key}`}
+                aria-pressed={active}
+                onClick={() => applyPickedDate(pill.value)}
+                style={{
+                  borderRadius: 999,
+                  padding: "6px 11px",
+                  minHeight: 34,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  border: active
+                    ? `1.5px solid ${safeButtonAccent(accent)}`
+                    : "1px solid rgba(28, 25, 23, 0.18)",
+                  background: active ? "#1c1917" : "#fafaf9",
+                  color: active ? "#ffffff" : "#1c1917",
+                }}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <div
+        style={
+          pastRecap && eventDate === ""
+            ? {
+                padding: "10px 12px 12px",
+                borderRadius: 12,
+                border: "1.5px solid #1c1917",
+                background: "#fafaf9",
+                boxShadow: "0 0 0 3px rgba(28, 25, 23, 0.06)",
+              }
+            : undefined
+        }
+      >
+        {pastRecap && eventDate === "" ? (
+          <div
+            data-testid="past-recap-date-prompt"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              marginBottom: 8,
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: "#1c1917",
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <Calendar size={14} strokeWidth={2} aria-hidden />
+              <span>Tap below to choose the date you worked</span>
+            </span>
+            <span
+              style={{
+                flexShrink: 0,
+                fontSize: 11,
+                fontWeight: 700,
+                padding: "2px 7px",
+                borderRadius: 999,
+                background: "#fff7ed",
+                color: "#9a3412",
+                border: "1px solid rgba(239, 90, 42, 0.3)",
+              }}
+            >
+              Required
+            </span>
+          </div>
+        ) : null}
+        <input
+          id="checkin-work-date"
+          ref={dateInputRef}
+          data-empty={eventDate === "" ? "true" : "false"}
+          data-placeholder="Tap to pick shift date"
+          style={{
+            ...input,
+            marginTop: 0,
+            ...(pastRecap && eventDate !== ""
+              ? { border: "2px solid #1c1917", boxShadow: "0 0 0 3px rgba(28,25,23,0.08)" }
+              : {}),
+          }}
+          type="date"
+          min={shiftedISO(-CHECKIN_MAX_PAST_DAYS)}
+          max={pastRecap ? todayDateStr : shiftedISO(CHECKIN_MAX_FUTURE_DAYS)}
+          value={eventDate}
+          onClick={(e) => {
+            try {
+              (e.currentTarget as HTMLInputElement).showPicker?.();
+            } catch {
+              /* Safari fallback */
+            }
+          }}
+          onChange={(e) => applyPickedDate(e.target.value)}
+        />
+      </div>
+    </div>
+  );
+
   return (
     <div style={card}>
       {pastRecap ? (
@@ -1054,6 +1245,29 @@ export default function IdentifyStep({
             ← Back to today's check-in
           </button>
         </div>
+      ) : startingNewStoreShift && openShift ? (
+        <div style={{ marginBottom: 10 }}>
+          <button
+            type="button"
+            data-testid="checkin-back-to-active-shift"
+            onClick={() => {
+              setErr(null);
+              setStartingNewStoreShift(false);
+            }}
+            style={{
+              background: "#fafaf9",
+              border: "1px solid rgba(28, 25, 23, 0.22)",
+              borderRadius: 999,
+              padding: "7px 13px",
+              fontSize: 13,
+              fontWeight: 700,
+              color: "#1c1917",
+              cursor: "pointer",
+            }}
+          >
+            ← Back to active shift
+          </button>
+        </div>
       ) : null}
       <h2 style={h2}>
         {pastRecap ? "File a past-day recap" : recapOnly ? "Your name" : "Who's working?"}
@@ -1065,11 +1279,14 @@ export default function IdentifyStep({
             ? "Your name on this recap. Phone is optional."
             : "Tell us who you are so your lead can confirm your hours. Already clocked in? Use the same phone number to pick up your shift."}
       </p>
-      {onPreviewRecap && !hasPrograms && !openShift && !pastRecap ? (
+      {onPreviewRecap && !hasPrograms && !activeOpenShift && !pastRecap ? (
         <div style={{ margin: "0 0 14px" }}>
           <RecapPreviewButton onClick={() => onPreviewRecap(null)} />
           <p style={previewHint}>{PREVIEW_BUTTON_HINT}</p>
         </div>
+      ) : null}
+      {!activeOpenShift && needsEventDetails && (pastRecap || recapOnly) ? (
+        <div style={{ marginBottom: 14 }}>{dateFieldSection}</div>
       ) : null}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 140px", minWidth: 0 }}>
@@ -1084,7 +1301,7 @@ export default function IdentifyStep({
       <label htmlFor="checkin-phone" style={{ ...label, marginTop: 12 }}>
         {recapOnly ? "Mobile phone (optional)" : "Mobile phone (10 digits)"}
       </label>
-      <input id="checkin-phone" ref={phoneRef} style={{ ...input, marginTop: 0 }} placeholder={recapOnly ? "Mobile phone (optional)" : "Mobile phone (10 digits)"} inputMode="tel" autoComplete="tel-national" value={phone} onChange={(e) => { setPhone(e.target.value); setIdentityAsk(null); }} />
+      <input id="checkin-phone" ref={phoneRef} style={{ ...input, marginTop: 0 }} placeholder={recapOnly ? "Mobile phone (optional)" : "Mobile phone (10 digits)"} inputMode="tel" autoComplete="tel-national" value={phone} onChange={(e) => { setPhone(e.target.value); setIdentityAsk(null); setStartingNewStoreShift(false); }} />
       {recapOnly ? null : (
         <p style={{ fontSize: 12, lineHeight: 1.45, margin: "6px 0 0", color: "#57534e" }}>
           Ignite may text this number about your shift and recap. Msg frequency varies; msg &amp; data rates may
@@ -1102,7 +1319,7 @@ export default function IdentifyStep({
       <label htmlFor="checkin-email" style={{ ...label, marginTop: 12 }}>Email (optional)</label>
       <input id="checkin-email" style={{ ...input, marginTop: 0 }} placeholder="Email (optional)" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
 
-      {openShift ? (
+      {activeOpenShift ? (
         <div
           role="status"
           style={{
@@ -1126,13 +1343,13 @@ export default function IdentifyStep({
             You're on the clock
           </p>
           <p style={{ fontSize: 17, fontWeight: 800, margin: "0 0 2px", color: "#1c1917" }}>
-            {openShift.clockInAt
-              ? `Clocked in at ${fmtTime(openShift.clockInAt)}`
+            {activeOpenShift.clockInAt
+              ? `Clocked in at ${fmtTime(activeOpenShift.clockInAt)}`
               : "Clocked in today"}
           </p>
-          {openShift.address || openShift.name ? (
+          {activeOpenShift.address || activeOpenShift.name ? (
             <p style={{ fontSize: 13, margin: "0 0 12px", color: "#57534e" }}>
-              {openShift.address || openShift.name}
+              {activeOpenShift.address || activeOpenShift.name}
             </p>
           ) : null}
           <button
@@ -1143,13 +1360,37 @@ export default function IdentifyStep({
           >
             {busy ? "Opening your shift…" : "Continue my shift"}
           </button>
+          <button
+            type="button"
+            data-testid="checkin-open-shift-different-store"
+            disabled={busy}
+            onClick={() => {
+              setErr(null);
+              setStartingNewStoreShift(true);
+            }}
+            style={{
+              ...secondaryBtn,
+              width: "100%",
+              flex: "none",
+              marginTop: 10,
+              minHeight: 44,
+              padding: "10px 14px",
+              fontSize: 13.5,
+              fontWeight: 600,
+              lineHeight: 1.35,
+              background: "#fafaf9",
+              whiteSpace: "normal",
+            }}
+          >
+            Working a second or different store? Start new store check-in
+          </button>
           <p style={{ fontSize: 12, margin: "8px 0 0", color: "#78716c" }}>
             Your hours are saved. No need to clock in again.
           </p>
         </div>
       ) : null}
 
-      {!openShift && needsEventDetails && hasPrograms ? (
+      {!activeOpenShift && needsEventDetails && hasPrograms ? (
         <>
           {/* Asked before the store, because this is the answer that picks the
               BA's recap form and their photo buckets — a retail demo and an
@@ -1271,7 +1512,7 @@ export default function IdentifyStep({
         </>
       ) : null}
 
-      {!openShift && needsEventDetails ? (
+      {!activeOpenShift && needsEventDetails ? (
         <>
           {planGigs.length > 0 ? (
             <Suspense fallback={null}>
@@ -1282,8 +1523,9 @@ export default function IdentifyStep({
                 accent={accent}
                 missing={planGigMissing}
                 eventDate={eventDate}
-                today={todayISO()}
+                today={todayDateStr}
                 pickerRef={planGigRef}
+                gps={pastRecap || recapOnly ? null : gpsFix}
               />
             </Suspense>
           ) : null}
@@ -1351,6 +1593,37 @@ export default function IdentifyStep({
                 ? "Type the store's name or address. If it shows in the list, tap it. If it doesn't, type the full address, then the store name below: new locations are fine."
                 : "Type the store's name or address. If it shows in the list, tap it. If it doesn't, type the full address and continue: new locations are fine."}
           </p>
+          {nearestGpsStore ? (
+            <button
+              type="button"
+              data-testid="checkin-nearby-gps-chip"
+              onClick={() => chooseStore(nearestGpsStore.hit)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                width: "100%",
+                textAlign: "left",
+                padding: "10px 12px",
+                marginBottom: 10,
+                borderRadius: 12,
+                border: "1px solid rgba(63, 92, 18, 0.32)",
+                background: "rgba(63, 92, 18, 0.08)",
+                color: "#2b4c08",
+                fontSize: 13,
+                fontWeight: 600,
+                lineHeight: 1.35,
+                cursor: "pointer",
+              }}
+            >
+              <MapPin size={15} strokeWidth={2} style={{ flexShrink: 0 }} aria-hidden />
+              <span>
+                {`Nearby right now: ${storeLabelOf(nearestGpsStore.hit)} · ${
+                  nearestGpsStore.miles < 0.1 ? "<0.1" : nearestGpsStore.miles.toFixed(1)
+                } mi — Tap to use`}
+              </span>
+            </button>
+          ) : null}
           <label htmlFor="checkin-place" style={label}>
             {atVenue ? "Event / venue name or address" : "Store name or address"}
           </label>
@@ -1544,89 +1817,7 @@ export default function IdentifyStep({
             </div>
           ) : null}
 
-          <label htmlFor="checkin-work-date" style={{ ...label, marginTop: 12 }}>
-            {pastRecap || recapOnly ? "Date of this recap" : "Date you're working"}
-          </label>
-          <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "0 0 6px" }}>
-            {pastRecap
-              ? `Pick the day you worked (today or any day in the last ${CHECKIN_MAX_PAST_DAYS} days). ${TODAY_RECAP_ELSEWHERE}`
-              : recapOnly
-                ? `The day the sampling happened. You can pick any day in the last ${CHECKIN_MAX_PAST_DAYS} days.`
-                : `Working a past shift? Change this to the day you actually worked. You can pick any day in the last ${CHECKIN_MAX_PAST_DAYS} days.`}
-          </p>
-          <div
-            style={
-              pastRecap && eventDate === ""
-                ? {
-                    padding: "10px 12px 12px",
-                    borderRadius: 12,
-                    border: "1.5px solid #1c1917",
-                    background: "#fafaf9",
-                    boxShadow: "0 0 0 3px rgba(28, 25, 23, 0.06)",
-                  }
-                : undefined
-            }
-          >
-            {pastRecap && eventDate === "" ? (
-              <div
-                data-testid="past-recap-date-prompt"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                  marginBottom: 8,
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  color: "#1c1917",
-                }}
-              >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Calendar size={14} strokeWidth={2} aria-hidden />
-                  <span>Tap below to choose the date you worked</span>
-                </span>
-                <span
-                  style={{
-                    flexShrink: 0,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    padding: "2px 7px",
-                    borderRadius: 999,
-                    background: "#fff7ed",
-                    color: "#9a3412",
-                    border: "1px solid rgba(239, 90, 42, 0.3)",
-                  }}
-                >
-                  Required
-                </span>
-              </div>
-            ) : null}
-            <input
-              id="checkin-work-date"
-              ref={dateInputRef}
-              data-empty={eventDate === "" ? "true" : "false"}
-              data-placeholder="Tap to pick shift date"
-              style={{
-                ...input,
-                marginTop: 0,
-                ...(pastRecap && eventDate !== ""
-                  ? { border: "2px solid #1c1917", boxShadow: "0 0 0 3px rgba(28,25,23,0.08)" }
-                  : {}),
-              }}
-              type="date"
-              min={shiftedISO(-CHECKIN_MAX_PAST_DAYS)}
-              max={pastRecap ? todayISO() : shiftedISO(CHECKIN_MAX_FUTURE_DAYS)}
-              value={eventDate}
-              onChange={(e) => {
-                const next = e.target.value;
-                setEventDate(next);
-                const today = todayISO();
-                const cal = eventCalendarDate(next);
-                if (cal && cal !== today) writeChosenShiftDate(code, { date: cal, chosenOn: today });
-                else if (cal === today) clearChosenShiftDate(code);
-              }}
-            />
-          </div>
+          {!pastRecap && !recapOnly ? dateFieldSection : null}
         </>
       ) : null}
 
@@ -1740,7 +1931,7 @@ export default function IdentifyStep({
           </button>
         </div>
       ) : null}
-      {openShift || shiftDayAsk || shiftLater || identityAsk ? null : (
+      {activeOpenShift || shiftDayAsk || shiftLater || identityAsk ? null : (
         <button
           style={{ ...primaryBtn(accent), width: "100%", marginTop: 16 }}
           disabled={busy}
@@ -1757,7 +1948,7 @@ export default function IdentifyStep({
       {/* Standing tenant links (date pickable): discoverable past-day path that
           skips hours / clock-in after identify. Hidden once that path is on,
           and on per-event codes that have no date picker. */}
-      {!pastRecap && !openShift && !shiftDayAsk && !shiftLater && !identityAsk && needsEventDetails ? (
+      {!pastRecap && !activeOpenShift && !shiftDayAsk && !shiftLater && !identityAsk && needsEventDetails ? (
         <button
           type="button"
           style={{
@@ -1781,7 +1972,7 @@ export default function IdentifyStep({
           {FORGOT_PAST_RECAP_CTA}
         </button>
       ) : null}
-      {pastRecap && !openShift && !shiftDayAsk && !shiftLater && !identityAsk ? (
+      {pastRecap && !activeOpenShift && !shiftDayAsk && !shiftLater && !identityAsk ? (
         <button
           type="button"
           data-testid="checkin-switch-to-today"

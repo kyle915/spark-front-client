@@ -120,6 +120,10 @@ import {
   type PlanStopBriefRow,
 } from "@/plans/planDetailBriefHelpers";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import {
+  US_STATE_CODES,
+  extractStateCodeFromAddress,
+} from "@/shared/usStates";
 import "@/plans/plans.css";
 
 const BuyerProofPackSheet = lazy(
@@ -156,6 +160,223 @@ type DetailTab = "schedule" | "results";
 type ScheduleViewMode = "roster" | "calendar" | "map";
 type ChannelFilter = "all" | PlanChannelKey;
 type StatusFilter = "all" | "pending" | "approved" | "scheduled" | "done";
+
+/**
+ * Extracts deduplicated 2-letter US state codes from activation plan market labels
+ * (e.g. `"Phoenix, AZ"` -> `"AZ"`, `"TX"` -> `"TX"`, `"NY / NJ"` -> `["NY", "NJ"]`).
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function extractPlanMarketStateCodes(
+  markets: readonly (string | null | undefined)[] | null | undefined,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const pushCode = (code: string) => {
+    if (US_STATE_CODES.has(code) && !seen.has(code)) {
+      seen.add(code);
+      out.push(code);
+    }
+  };
+  for (const raw of markets ?? []) {
+    const trimmed = (raw ?? "").trim();
+    if (!trimmed) continue;
+    const direct = trimmed.toUpperCase();
+    if (/^[A-Z]{2}$/.test(direct)) {
+      pushCode(direct);
+      continue;
+    }
+    const fromAddr = extractStateCodeFromAddress(trimmed);
+    if (fromAddr) {
+      pushCode(fromAddr);
+      continue;
+    }
+    for (const seg of trimmed.split(/[,/|()-]+/)) {
+      const clean = seg.trim().toUpperCase();
+      if (/^[A-Z]{2}$/.test(clean)) {
+        pushCode(clean);
+      }
+    }
+  }
+  return out;
+}
+
+export interface PlanWaveHrefInput {
+  planId?: string | null;
+  planUuid?: string | null;
+  remainingCount: number;
+  focusRetailers?: readonly (string | null | undefined)[] | null;
+  markets?: readonly (string | null | undefined)[] | null;
+}
+
+/**
+ * Builds the scoped Account Map Wave URL for scheduling remaining plan stops,
+ * carrying plan context, wave count, focus retailers, and market state codes.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildPlanWaveHref(input: PlanWaveHrefInput): string {
+  const count = Math.max(
+    1,
+    Math.min(50, Math.round(input.remainingCount || 1)),
+  );
+  const planKey = (input.planId || input.planUuid || "").trim();
+  const params: string[] = [
+    `planId=${encodeURIComponent(planKey)}`,
+    `waveCount=${count}`,
+    "openSheet=1",
+    "planWave=1",
+    `count=${count}`,
+  ];
+  const retailers = (input.focusRetailers ?? [])
+    .map((r) => (r ?? "").trim())
+    .filter(Boolean);
+  if (retailers.length > 0) {
+    params.push(`retailers=${encodeURIComponent(retailers.join(","))}`);
+    if (retailers.length === 1) {
+      params.push(`retailer=${encodeURIComponent(retailers[0])}`);
+    }
+  }
+  const states = extractPlanMarketStateCodes(input.markets);
+  if (states.length > 0) {
+    params.push(`states=${encodeURIComponent(states.join(","))}`);
+  }
+  return `/account-map?${params.join("&")}`;
+}
+
+const PlanScheduleSkeleton: React.FC = () => (
+  <div
+    className="space-y-4"
+    aria-busy="true"
+    aria-label="Loading schedule"
+    data-testid="plan-schedule-skeleton"
+  >
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="spark-skeleton skeleton-block h-8 w-44 rounded-lg" />
+        <div className="spark-skeleton skeleton-block h-8 w-24 rounded-full" />
+        <div className="spark-skeleton skeleton-block h-8 w-24 rounded-full" />
+      </div>
+      <div className="spark-skeleton skeleton-block h-8 w-36 rounded-lg" />
+    </div>
+    <div className="space-y-2.5">
+      {[0, 1, 2, 3, 4].map((idx) => (
+        <div
+          key={idx}
+          className="flex items-center justify-between gap-3 py-3"
+          style={{ borderBottom: "1px solid var(--spark-border)" }}
+        >
+          <div className="space-y-1.5 flex-1 min-w-0">
+            <div className="spark-skeleton skeleton-block h-4 w-56 max-w-full rounded" />
+            <div className="spark-skeleton skeleton-block h-3 w-36 rounded" />
+          </div>
+          <div className="spark-skeleton skeleton-block h-5 w-20 rounded-full shrink-0" />
+          <div className="spark-skeleton skeleton-block h-4 w-24 rounded shrink-0 hidden sm:block" />
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+const PlanResultsFallbackSkeleton: React.FC = () => (
+  <div
+    className="space-y-6"
+    aria-busy="true"
+    aria-label="Loading campaign results"
+    data-testid="plan-results-skeleton"
+  >
+    <div className="spark-card p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="space-y-1.5">
+          <div className="spark-skeleton skeleton-block h-4 w-44 rounded" />
+          <div className="spark-skeleton skeleton-block h-3 w-64 rounded" />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="spark-skeleton skeleton-block h-8 w-36 rounded-lg" />
+          <div className="spark-skeleton skeleton-block h-8 w-28 rounded-lg" />
+        </div>
+      </div>
+    </div>
+    <div className="spark-card overflow-hidden">
+      <div
+        className="grid grid-cols-2 lg:grid-cols-5 gap-px"
+        style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+      >
+        {[0, 1, 2, 3, 4].map((idx) => (
+          <div
+            key={idx}
+            className="px-4 py-3.5 space-y-2"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <div className="spark-skeleton skeleton-block h-3 w-24 rounded" />
+            <div className="spark-skeleton skeleton-block h-7 w-20 rounded" />
+            <div className="spark-skeleton skeleton-block h-3 w-32 rounded" />
+          </div>
+        ))}
+      </div>
+    </div>
+    <div className="grid lg:grid-cols-2 gap-5">
+      {[0, 1].map((col) => (
+        <div key={col} className="spark-card p-5 sm:p-6 space-y-3">
+          <div className="spark-skeleton skeleton-block h-4 w-40 rounded" />
+          {[0, 1, 2, 3].map((row) => (
+            <div
+              key={row}
+              className="flex items-center justify-between gap-3 py-2"
+              style={{ borderBottom: "1px solid var(--spark-border)" }}
+            >
+              <div className="spark-skeleton skeleton-block h-3.5 w-36 rounded" />
+              <div className="spark-skeleton skeleton-block h-3.5 w-20 rounded" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+const PlanDetailSkeleton: React.FC = () => (
+  <div
+    className="plans-shell space-y-6"
+    aria-busy="true"
+    aria-label="Loading plan"
+    data-testid="plan-detail-skeleton"
+  >
+    <div className="space-y-3">
+      <div className="spark-skeleton skeleton-block h-3 w-24 rounded" />
+      <div className="spark-skeleton skeleton-block h-8 w-72 max-w-full rounded" />
+      <div className="spark-skeleton skeleton-block h-4 w-96 max-w-full rounded" />
+      <div className="flex flex-wrap gap-2 pt-1">
+        <div className="spark-skeleton skeleton-block h-9 w-36 rounded-lg" />
+        <div className="spark-skeleton skeleton-block h-9 w-24 rounded-lg" />
+        <div className="spark-skeleton skeleton-block h-9 w-28 rounded-lg" />
+      </div>
+    </div>
+    <div className="spark-card overflow-hidden">
+      <div
+        className="grid grid-cols-2 lg:grid-cols-5 gap-px"
+        style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+      >
+        {[0, 1, 2, 3, 4].map((idx) => (
+          <div
+            key={idx}
+            className="px-4 py-3.5 space-y-2"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <div className="spark-skeleton skeleton-block h-3 w-20 rounded" />
+            <div className="spark-skeleton skeleton-block h-7 w-16 rounded" />
+            <div className="spark-skeleton skeleton-block h-3 w-28 rounded" />
+          </div>
+        ))}
+      </div>
+      <div className="p-5 sm:p-6 space-y-3">
+        <div className="spark-skeleton skeleton-block h-3 w-full rounded-full" />
+        <div className="spark-skeleton skeleton-block h-12 w-full rounded-xl" />
+      </div>
+    </div>
+    <div className="spark-card p-5 sm:p-6">
+      <PlanScheduleSkeleton />
+    </div>
+  </div>
+);
 
 const STAGE_ORDER: readonly PlanStageKey[] = [
   "draft",
@@ -2711,12 +2932,21 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
   const trackerHref = `/requests/list?plan=${encodeURIComponent(plan.id)}`;
   const createHref = `/requests/create?plan=${encodeURIComponent(plan.id)}`;
   const aiWaveHref = `/requests/create?plan=${encodeURIComponent(plan.id)}&mode=wave`;
-  const remainingTarget =
+  const remainingToSchedule =
     plan.targetCount && plan.targetCount > plan.pipeline.planned
       ? plan.targetCount - plan.pipeline.planned
-      : 10;
-  const waveCount = Math.max(1, Math.min(50, remainingTarget));
-  const mapWaveHref = `/account-map?planWave=1&count=${waveCount}&planId=${encodeURIComponent(plan.id)}`;
+      : 0;
+  const waveCount = Math.max(
+    1,
+    Math.min(50, remainingToSchedule > 0 ? remainingToSchedule : 10),
+  );
+  const mapWaveHref = buildPlanWaveHref({
+    planId: plan.id,
+    planUuid: plan.uuid,
+    remainingCount: waveCount,
+    focusRetailers: plan.focusRetailers,
+    markets: plan.markets,
+  });
 
   const health = planHealthForChannels(plan.pipeline, planChannels, plan.stage);
   const windowKind = planWindowKind(plan.startDate, plan.endDate);
@@ -3280,15 +3510,37 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                   {runRate.detail}
                 </p>
               </div>
-              {plan.targetCount ? (
-                <span className="text-sm font-semibold tab-num">
-                  {Math.min(
-                    100,
-                    Math.round((plan.pipeline.planned / plan.targetCount) * 100),
-                  )}
-                  % booked
-                </span>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-3">
+                {plan.targetCount ? (
+                  <span className="text-sm font-semibold tab-num">
+                    {Math.min(
+                      100,
+                      Math.round(
+                        (plan.pipeline.planned / plan.targetCount) * 100,
+                      ),
+                    )}
+                    % booked
+                  </span>
+                ) : null}
+                {canEditPlan && remainingToSchedule > 0 ? (
+                  <Link
+                    to={mapWaveHref}
+                    data-testid="plan-pacing-schedule-wave-btn"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-90 active:scale-[0.98]"
+                    style={{
+                      background: "var(--spark-lime)",
+                      color: "var(--spark-on-accent)",
+                      border: "1px solid var(--spark-lime)",
+                    }}
+                  >
+                    <MapIcon size={13} strokeWidth={2} aria-hidden="true" />
+                    <span>
+                      Schedule remaining {remainingToSchedule}{" "}
+                      {remainingToSchedule === 1 ? "stop" : "stops"} as Wave
+                    </span>
+                  </Link>
+                ) : null}
+              </div>
             </div>
           ) : null}
 
@@ -3314,9 +3566,18 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
           </div>
           <Suspense
             fallback={
-              <p className="text-sm" style={{ color: "var(--plan-muted)" }}>
-                Loading…
-              </p>
+              <div
+                className="space-y-2.5 py-2"
+                aria-busy="true"
+                aria-label="Loading unplanned requests"
+              >
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="spark-skeleton skeleton-block h-10 w-full rounded-lg"
+                  />
+                ))}
+              </div>
             }
           >
             <AttachUnplannedPanel
@@ -3372,16 +3633,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
       {activeTab === "schedule" ? (
         <div className="spark-card p-5 sm:p-6">
           {tenantId ? (
-            <Suspense
-              fallback={
-                <p
-                  className="text-sm py-6 text-center"
-                  style={{ color: "var(--plan-muted)" }}
-                >
-                  Loading schedule…
-                </p>
-              }
-            >
+            <Suspense fallback={<PlanScheduleSkeleton />}>
               <PlanScheduleSection
                 planId={plan.id}
                 planUuid={plan.uuid}
@@ -3402,16 +3654,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
           ) : null}
         </div>
       ) : (
-        <Suspense
-          fallback={
-            <div
-              className="spark-card p-10 text-center text-sm"
-              style={{ color: "var(--plan-muted)" }}
-            >
-              Aggregating campaign results…
-            </div>
-          }
-        >
+        <Suspense fallback={<PlanResultsFallbackSkeleton />}>
           <PlanResultsTab
             planUuid={plan.uuid}
             refreshKey={refreshKey}
@@ -3529,18 +3772,7 @@ export default function PlanDetail() {
       {!uuid ? (
         <p style={{ color: "var(--plan-muted)" }}>Missing plan id.</p>
       ) : (
-        <Suspense
-          fallback={
-            <div className="plans-shell">
-              <div
-                className="spark-card p-10 text-center text-sm"
-                style={{ color: "var(--plan-muted)" }}
-              >
-                Loading plan…
-              </div>
-            </div>
-          }
-        >
+        <Suspense fallback={<PlanDetailSkeleton />}>
           <PlanDetailInner uuid={uuid} />
         </Suspense>
       )}

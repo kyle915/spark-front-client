@@ -17,6 +17,7 @@ export interface RepeatDemoHrefOptions {
   address?: string | null;
   state?: string | null;
   skuNames?: readonly (string | null | undefined)[];
+  productIds?: readonly (string | null | undefined)[];
   sourceLabel?: string | null;
 }
 
@@ -29,6 +30,11 @@ export function buildRepeatDemoHref(opts: RepeatDemoHrefOptions): string | null 
     .filter(Boolean)
     .filter((v, i, arr) => arr.indexOf(v) === i)
     .slice(0, 5);
+  const cleanProductIds = (opts.productIds ?? [])
+    .map((id) => (id || "").trim())
+    .filter(Boolean)
+    .filter((v, i, arr) => arr.indexOf(v) === i)
+    .slice(0, 10);
 
   const source = (opts.sourceLabel || "recap").trim();
   const noteParts = [
@@ -42,6 +48,10 @@ export function buildRepeatDemoHref(opts: RepeatDemoHrefOptions): string | null 
   if (venue) qs.set("venue", venue);
   if (address) qs.set("address", address);
   if (opts.isAuthenticated && state) qs.set("state", state);
+  if (cleanSkus.length > 0) qs.set("skus", cleanSkus.join(","));
+  if (opts.isAuthenticated && cleanProductIds.length > 0) {
+    qs.set("productIds", cleanProductIds.join(","));
+  }
   qs.set("notes", noteParts.join(" · "));
 
   if (opts.isAuthenticated) {

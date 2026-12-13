@@ -20,7 +20,6 @@ import type { PitchDeckMutationsCreateDeckMutation as CreateDeckType } from "@/a
 import type { PitchDeckMutationsRevokeDeckMutation as RevokeDeckType } from "@/api/mutations/__generated__/PitchDeckMutationsRevokeDeckMutation.graphql";
 import { pitchPublicUrl } from "@/utils/publicHosts";
 import { thumbUrl } from "@/utils/thumb";
-import { downloadBuyerDeckPptx } from "@/public/pitch/buyerDeckPptx";
 import { fetchPublicPitchPayload } from "@/public/pitch/pitchDeckTypes";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 
@@ -263,6 +262,9 @@ const DecksList: React.FC<
         );
         return;
       }
+      const { downloadBuyerDeckPptx } = await import(
+        "@/public/pitch/buyerDeckPptx"
+      );
       const slideCount = await downloadBuyerDeckPptx(payload);
       setBanner(`Downloaded ${slideCount}-slide PowerPoint (.pptx).`);
     } catch {

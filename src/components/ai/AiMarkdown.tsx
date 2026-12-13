@@ -1,6 +1,5 @@
-import { memo, useMemo, useState } from "react";
+import React, { memo, useMemo, useState } from "react";
 import { Link } from "react-router";
-import ReactMarkdown, { type Components } from "react-markdown";
 import { Check, Copy, Download } from "lucide-react";
 import {
   isNumericTableColumn,
@@ -10,25 +9,15 @@ import {
 } from "./aiMarkdownTableParser";
 
 /**
- * Shared renderer for AI-generated answers.
+ * Shared zero-dependency CommonMark renderer for AI-generated answers.
  *
- * The Ask-AI surfaces (the tenant Ask-AI modal in <AskAiButton> and the
- * campaign Q&A card in CampaignReportAdminView) get markdown back from the
- * model — `##`/`###` headings, `**bold**`, and `-`/`*` bullet lists. Rendered
- * as raw text the user sees literal `**` and `###`, so we run the answer
- * through react-markdown here instead.
- *
- * Styling is scoped to the answer block only (every node is styled inline /
- * with a local class — we never touch global element styles) and tuned for the
- * dark workspace theme: readable body text in --spark-text, sensibly-sized
- * headings, real bullet/number lists with hanging indents, and comfortable
- * line spacing. Both surfaces render through this one component so the pop-up
- * and the campaign Ask format identically.
- *
- * Only CommonMark is needed for the shapes the model emits (headings, bold,
- * emphasis, bullet/ordered lists, links, code) so no remark/rehype plugins are
- * pulled in.
+ * Renders headings, paragraphs, bold/italic/strikethrough, inline code,
+ * fenced code blocks, blockquotes, horizontal rules, ordered/unordered lists,
+ * links (strictly validated against unsafe schemes), and GFM pipe tables
+ * directly into React elements without any external Markdown runtime or raw HTML injection.
  */
+
+export type AiMarkdownLinkMode = "all" | "internal" | "none";
 
 const headingStyle: React.CSSProperties = {
   color: "var(--spark-text)",
@@ -36,131 +25,718 @@ const headingStyle: React.CSSProperties = {
   lineHeight: 1.25,
 };
 
-const components: Components = {
-  // Headings — scaled down from browser defaults so an `##`/`###` reads as a
-  // section label inside the answer card, not a page title.
-  h1: ({ children }) => (
-    <h3
-      className="text-lg font-bold mt-4 mb-1.5 first:mt-0"
-      style={headingStyle}
-    >
-      {children}
-    </h3>
-  ),
-  h2: ({ children }) => (
-    <h4
-      className="text-base font-bold mt-4 mb-1.5 first:mt-0"
-      style={headingStyle}
-    >
-      {children}
-    </h4>
-  ),
-  h3: ({ children }) => (
-    <h5
-      className="text-sm font-bold mt-3 mb-1 first:mt-0"
-      style={headingStyle}
-    >
-      {children}
-    </h5>
-  ),
-  h4: ({ children }) => (
-    <h6
-      className="text-sm font-semibold mt-3 mb-1 first:mt-0"
-      style={headingStyle}
-    >
-      {children}
-    </h6>
-  ),
-  h5: ({ children }) => (
-    <h6
-      className="text-sm font-semibold mt-3 mb-1 first:mt-0"
-      style={headingStyle}
-    >
-      {children}
-    </h6>
-  ),
-  h6: ({ children }) => (
-    <h6
-      className="text-sm font-semibold mt-3 mb-1 first:mt-0"
-      style={headingStyle}
-    >
-      {children}
-    </h6>
-  ),
-  p: ({ children }) => (
-    <p className="text-sm leading-relaxed my-2 first:mt-0 last:mb-0">
-      {children}
-    </p>
-  ),
-  strong: ({ children }) => (
-    <strong className="font-bold" style={{ color: "var(--spark-text)" }}>
-      {children}
-    </strong>
-  ),
-  em: ({ children }) => <em className="italic">{children}</em>,
-  ul: ({ children }) => (
-    <ul className="list-disc pl-5 my-2 space-y-1 text-sm leading-relaxed">
-      {children}
-    </ul>
-  ),
-  ol: ({ children }) => (
-    <ol className="list-decimal pl-5 my-2 space-y-1 text-sm leading-relaxed">
-      {children}
-    </ol>
-  ),
-  li: ({ children }) => <li className="pl-1">{children}</li>,
-  a: ({ children, href }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="underline underline-offset-2 font-medium transition hover:opacity-80"
-      style={{
-        color: "var(--spark-ok-ink, var(--spark-text))",
-        textDecorationColor: "var(--spark-border-strong, var(--spark-border))",
-      }}
-    >
-      {children}
-    </a>
-  ),
-  blockquote: ({ children }) => (
-    <blockquote
-      className="my-2 pl-3 text-sm italic"
-      style={{
-        borderLeft: "2px solid var(--spark-border)",
-        color: "var(--spark-text-secondary)",
-      }}
-    >
-      {children}
-    </blockquote>
-  ),
-  code: ({ children }) => (
-    <code
-      className="mono text-[12px] px-1 py-0.5 rounded"
-      style={{ background: "rgba(var(--spark-ink-rgb),0.08)" }}
-    >
-      {children}
-    </code>
-  ),
-  hr: () => (
-    <hr className="my-3" style={{ borderColor: "var(--spark-border)" }} />
-  ),
+const EXTERNAL_LINK_STYLE: React.CSSProperties = {
+  color: "var(--spark-ok-ink, var(--spark-text))",
+  textDecorationColor: "var(--spark-border-strong, var(--spark-border))",
 };
 
-// Brand chat shows no links or images the model wrote: links into Spark
-// come as source chips built on the server.
-const plainComponents: Components = {
-  ...components,
-  a: ({ children }) => <span>{children}</span>,
-  img: () => null,
+const INTERNAL_ONLY_LINK_STYLE: React.CSSProperties = {
+  color: "var(--spark-text)",
 };
+
+const INLINE_CODE_STYLE: React.CSSProperties = {
+  background: "rgba(var(--spark-ink-rgb),0.08)",
+};
+
+const CODE_BLOCK_STYLE: React.CSSProperties = {
+  background: "rgba(var(--spark-ink-rgb),0.06)",
+  border: "1px solid var(--spark-border)",
+  color: "var(--spark-text)",
+};
+
+const MAX_INLINE_DEPTH = 6;
+const MAX_BLOCK_DEPTH = 4;
+
+const ESCAPABLE_CHARS = new Set([
+  "\\",
+  "`",
+  "*",
+  "_",
+  "{",
+  "}",
+  "[",
+  "]",
+  "(",
+  ")",
+  "#",
+  "+",
+  "-",
+  ".",
+  "!",
+  "~",
+  "|",
+  ">",
+]);
+
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+/**
+ * Allows only relative in-app paths (`/foo`, `/store/123?tab=1`) and blocks
+ * protocol-relative URLs (`//evil.com`, `/\evil.com`) and control characters.
+ */
+function isSafeInternalHref(raw: string): boolean {
+  const href = raw.trim();
+  if (!href || hasControlChars(href)) return false;
+  return href.startsWith("/") && !href.startsWith("//") && !href.startsWith("/\\");
+}
+
+/**
+ * Allows only explicit `http://`, `https://`, or `mailto:` external URLs.
+ * Blocks `javascript:`, `data:`, `vbscript:`, `file:`, and malformed schemes.
+ */
+function isSafeExternalHref(raw: string): boolean {
+  const href = raw.trim();
+  if (!href || hasControlChars(href)) return false;
+  const lower = href.toLowerCase();
+  if (lower.startsWith("mailto:")) {
+    return /^mailto:[^\s<>]+$/i.test(href);
+  }
+  if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
+    return false;
+  }
+  try {
+    const parsed = new URL(href);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function isWordChar(ch: string | undefined): boolean {
+  return Boolean(ch && /[A-Za-z0-9]/.test(ch));
+}
+
+function findClosingBracket(text: string, openIdx: number): number {
+  let depth = 0;
+  for (let i = openIdx; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === "\\" && i + 1 < text.length) {
+      i += 1;
+      continue;
+    }
+    if (ch === "[") depth += 1;
+    else if (ch === "]") {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function findClosingParen(text: string, openIdx: number): number {
+  let depth = 0;
+  for (let i = openIdx; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === "\\" && i + 1 < text.length) {
+      i += 1;
+      continue;
+    }
+    if (ch === "(") depth += 1;
+    else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function extractLinkHref(rawTarget: string): string {
+  const trimmed = rawTarget.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("<")) {
+    const endAngle = trimmed.indexOf(">");
+    if (endAngle > 1) return trimmed.slice(1, endAngle).trim();
+  }
+  // Drop optional Markdown link title: `url "title"` or `url 'title'`
+  const spaceIdx = trimmed.search(/\s/);
+  return spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx);
+}
+
+function findClosingDelimiter(
+  text: string,
+  fromIdx: number,
+  delim: string,
+  requireBoundary: boolean,
+): number {
+  const len = delim.length;
+  for (let i = fromIdx; i <= text.length - len; i += 1) {
+    if (text[i] === "\\" && i + 1 < text.length) {
+      i += 1;
+      continue;
+    }
+    if (text.startsWith(delim, i)) {
+      if (i === fromIdx) continue;
+      // Do not close when immediately preceded by whitespace.
+      if (/\s/.test(text[i - 1] ?? "")) continue;
+      // Avoid closing a single `*` or `_` inside a double delimiter run.
+      if (len === 1 && text[i + 1] === delim[0]) continue;
+      if (requireBoundary && isWordChar(text[i + len])) continue;
+      return i;
+    }
+  }
+  return -1;
+}
+
+function renderInline(
+  text: string,
+  linkMode: AiMarkdownLinkMode,
+  onInternalNavigate?: () => void,
+  depth = 0,
+): React.ReactNode {
+  if (!text) return null;
+  if (depth >= MAX_INLINE_DEPTH) return text;
+
+  const nodes: React.ReactNode[] = [];
+  let textBuf = "";
+  let keySeq = 0;
+
+  const flushText = () => {
+    if (!textBuf) return;
+    nodes.push(textBuf);
+    textBuf = "";
+  };
+
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+
+    // Backslash escape
+    if (ch === "\\" && i + 1 < text.length && ESCAPABLE_CHARS.has(text[i + 1])) {
+      textBuf += text[i + 1];
+      i += 2;
+      continue;
+    }
+
+    // Inline code span (`...` or ``...``)
+    if (ch === "`") {
+      let tickCount = 1;
+      while (text[i + tickCount] === "`") tickCount += 1;
+      const closing = "`".repeat(tickCount);
+      const endIdx = text.indexOf(closing, i + tickCount);
+      if (endIdx !== -1) {
+        flushText();
+        let codeContent = text.slice(i + tickCount, endIdx);
+        if (
+          codeContent.length >= 2 &&
+          codeContent.startsWith(" ") &&
+          codeContent.endsWith(" ") &&
+          codeContent.trim().length > 0
+        ) {
+          codeContent = codeContent.slice(1, -1);
+        }
+        nodes.push(
+          <code
+            key={`c-${keySeq++}`}
+            className="mono text-[12px] px-1 py-0.5 rounded"
+            style={INLINE_CODE_STYLE}
+          >
+            {codeContent}
+          </code>,
+        );
+        i = endIdx + tickCount;
+        continue;
+      }
+    }
+
+    // Image ![alt](url) — never renders arbitrary unverified external <img>
+    if (ch === "!" && text[i + 1] === "[") {
+      const closeBracket = findClosingBracket(text, i + 1);
+      if (closeBracket !== -1 && text[closeBracket + 1] === "(") {
+        const closeParen = findClosingParen(text, closeBracket + 1);
+        if (closeParen !== -1) {
+          flushText();
+          const alt = text.slice(i + 2, closeBracket).trim();
+          if (linkMode === "all" && alt) {
+            nodes.push(<span key={`img-${keySeq++}`}>{alt}</span>);
+          }
+          i = closeParen + 1;
+          continue;
+        }
+      }
+    }
+
+    // Markdown link [label](href)
+    if (ch === "[") {
+      const closeBracket = findClosingBracket(text, i);
+      if (closeBracket !== -1 && text[closeBracket + 1] === "(") {
+        const closeParen = findClosingParen(text, closeBracket + 1);
+        if (closeParen !== -1) {
+          flushText();
+          const rawLabel = text.slice(i + 1, closeBracket);
+          const rawTarget = text.slice(closeBracket + 2, closeParen);
+          const href = extractLinkHref(rawTarget);
+          const labelNodes = renderInline(
+            rawLabel,
+            "none",
+            onInternalNavigate,
+            depth + 1,
+          );
+
+          if (linkMode === "all") {
+            if (isSafeInternalHref(href)) {
+              nodes.push(
+                <Link
+                  key={`lnk-${keySeq++}`}
+                  to={href}
+                  onClick={onInternalNavigate}
+                  className="underline underline-offset-2 font-medium transition hover:opacity-80"
+                  style={EXTERNAL_LINK_STYLE}
+                >
+                  {labelNodes}
+                </Link>,
+              );
+            } else if (isSafeExternalHref(href)) {
+              nodes.push(
+                <a
+                  key={`a-${keySeq++}`}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2 font-medium transition hover:opacity-80"
+                  style={EXTERNAL_LINK_STYLE}
+                >
+                  {labelNodes}
+                </a>,
+              );
+            } else {
+              nodes.push(<span key={`sp-${keySeq++}`}>{labelNodes}</span>);
+            }
+          } else if (linkMode === "internal" && isSafeInternalHref(href)) {
+            nodes.push(
+              <Link
+                key={`ilnk-${keySeq++}`}
+                to={href}
+                onClick={onInternalNavigate}
+                className="underline underline-offset-2 font-medium transition hover:opacity-80"
+                style={INTERNAL_ONLY_LINK_STYLE}
+              >
+                {labelNodes}
+              </Link>,
+            );
+          } else {
+            nodes.push(<span key={`sp-${keySeq++}`}>{labelNodes}</span>);
+          }
+
+          i = closeParen + 1;
+          continue;
+        }
+      }
+    }
+
+    // Bold + italic (***...*** or ___...___)
+    if (
+      (text.startsWith("***", i) ||
+        (text.startsWith("___", i) && !isWordChar(text[i - 1]))) &&
+      !/\s/.test(text[i + 3] ?? "")
+    ) {
+      const delim = text.slice(i, i + 3);
+      const endIdx = findClosingDelimiter(text, i + 3, delim, delim === "___");
+      if (endIdx !== -1) {
+        flushText();
+        const inner = renderInline(
+          text.slice(i + 3, endIdx),
+          linkMode,
+          onInternalNavigate,
+          depth + 1,
+        );
+        nodes.push(
+          <strong
+            key={`bi-${keySeq++}`}
+            className="font-bold"
+            style={{ color: "var(--spark-text)" }}
+          >
+            <em className="italic">{inner}</em>
+          </strong>,
+        );
+        i = endIdx + 3;
+        continue;
+      }
+    }
+
+    // Bold (**...** or __...__)
+    if (
+      (text.startsWith("**", i) ||
+        (text.startsWith("__", i) && !isWordChar(text[i - 1]))) &&
+      !/\s/.test(text[i + 2] ?? "")
+    ) {
+      const delim = text.slice(i, i + 2);
+      const endIdx = findClosingDelimiter(text, i + 2, delim, delim === "__");
+      if (endIdx !== -1) {
+        flushText();
+        const inner = renderInline(
+          text.slice(i + 2, endIdx),
+          linkMode,
+          onInternalNavigate,
+          depth + 1,
+        );
+        nodes.push(
+          <strong
+            key={`b-${keySeq++}`}
+            className="font-bold"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {inner}
+          </strong>,
+        );
+        i = endIdx + 2;
+        continue;
+      }
+    }
+
+    // Strikethrough (~~...~~)
+    if (text.startsWith("~~", i) && !/\s/.test(text[i + 2] ?? "")) {
+      const endIdx = findClosingDelimiter(text, i + 2, "~~", false);
+      if (endIdx !== -1) {
+        flushText();
+        const inner = renderInline(
+          text.slice(i + 2, endIdx),
+          linkMode,
+          onInternalNavigate,
+          depth + 1,
+        );
+        nodes.push(
+          <del key={`d-${keySeq++}`} className="line-through opacity-80">
+            {inner}
+          </del>,
+        );
+        i = endIdx + 2;
+        continue;
+      }
+    }
+
+    // Italic (*...* or _..._)
+    if (
+      (ch === "*" || (ch === "_" && !isWordChar(text[i - 1]))) &&
+      text[i + 1] !== ch &&
+      !/\s/.test(text[i + 1] ?? "")
+    ) {
+      const endIdx = findClosingDelimiter(text, i + 1, ch, ch === "_");
+      if (endIdx !== -1) {
+        flushText();
+        const inner = renderInline(
+          text.slice(i + 1, endIdx),
+          linkMode,
+          onInternalNavigate,
+          depth + 1,
+        );
+        nodes.push(
+          <em key={`em-${keySeq++}`} className="italic">
+            {inner}
+          </em>,
+        );
+        i = endIdx + 1;
+        continue;
+      }
+    }
+
+    textBuf += ch;
+    i += 1;
+  }
+
+  flushText();
+  return nodes.length === 1 ? nodes[0] : nodes;
+}
+
+const FENCE_OPEN_RE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
+const ATX_HEADING_RE = /^\s{0,3}(#{1,6})(?:\s+(.*?))?\s*#*\s*$/;
+const HR_RE = /^\s{0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/;
+const BLOCKQUOTE_RE = /^\s{0,3}>\s?(.*)$/;
+const UL_ITEM_RE = /^\s{0,3}[-*+]\s+(.*)$/;
+const OL_ITEM_RE = /^\s{0,3}(\d+)\.\s+(.*)$/;
+
+function isBlockStart(line: string): boolean {
+  return (
+    FENCE_OPEN_RE.test(line) ||
+    ATX_HEADING_RE.test(line) ||
+    HR_RE.test(line) ||
+    BLOCKQUOTE_RE.test(line) ||
+    UL_ITEM_RE.test(line) ||
+    OL_ITEM_RE.test(line)
+  );
+}
+
+function renderParagraphLines(
+  lines: readonly string[],
+  linkMode: AiMarkdownLinkMode,
+  onInternalNavigate?: () => void,
+): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    const raw = lines[idx];
+    const hasHardBreak = raw.endsWith("  ") || raw.endsWith("\\");
+    const cleaned = raw.endsWith("\\") ? raw.slice(0, -1) : raw.trimEnd();
+    parts.push(
+      <React.Fragment key={`pl-${idx}`}>
+        {renderInline(cleaned, linkMode, onInternalNavigate)}
+      </React.Fragment>,
+    );
+    if (idx < lines.length - 1) {
+      parts.push(hasHardBreak ? <br key={`br-${idx}`} /> : " ");
+    }
+  }
+  return parts;
+}
+
+function renderBlocks(
+  markdown: string,
+  linkMode: AiMarkdownLinkMode,
+  onInternalNavigate?: () => void,
+  depth = 0,
+): React.ReactNode[] {
+  if (!markdown) return [];
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+  let keySeq = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    if (!line.trim()) {
+      i += 1;
+      continue;
+    }
+
+    // Fenced code block (``` or ~~~)
+    const fenceMatch = FENCE_OPEN_RE.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1];
+      const fenceChar = marker[0];
+      const fenceLen = marker.length;
+      const codeLines: string[] = [];
+      i += 1;
+      while (i < lines.length) {
+        const closeLine = lines[i].trim();
+        if (
+          closeLine.length >= fenceLen &&
+          closeLine.split("").every((c) => c === fenceChar)
+        ) {
+          i += 1;
+          break;
+        }
+        codeLines.push(lines[i]);
+        i += 1;
+      }
+      blocks.push(
+        <pre
+          key={`pre-${keySeq++}`}
+          className="my-2 p-2.5 rounded-lg overflow-x-auto text-[12px] mono"
+          style={CODE_BLOCK_STYLE}
+        >
+          <code>{codeLines.join("\n")}</code>
+        </pre>,
+      );
+      continue;
+    }
+
+    // Horizontal rule (check before unordered list so `---` / `***` never become a list)
+    if (HR_RE.test(line)) {
+      blocks.push(
+        <hr
+          key={`hr-${keySeq++}`}
+          className="my-3"
+          style={{ borderColor: "var(--spark-border)" }}
+        />,
+      );
+      i += 1;
+      continue;
+    }
+
+    // ATX headings (# .. ######)
+    const headingMatch = ATX_HEADING_RE.exec(line);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const content = renderInline(
+        (headingMatch[2] ?? "").trim(),
+        linkMode,
+        onInternalNavigate,
+      );
+      if (level === 1) {
+        blocks.push(
+          <h3
+            key={`h-${keySeq++}`}
+            className="text-lg font-bold mt-4 mb-1.5 first:mt-0"
+            style={headingStyle}
+          >
+            {content}
+          </h3>,
+        );
+      } else if (level === 2) {
+        blocks.push(
+          <h4
+            key={`h-${keySeq++}`}
+            className="text-base font-bold mt-4 mb-1.5 first:mt-0"
+            style={headingStyle}
+          >
+            {content}
+          </h4>,
+        );
+      } else if (level === 3) {
+        blocks.push(
+          <h5
+            key={`h-${keySeq++}`}
+            className="text-sm font-bold mt-3 mb-1 first:mt-0"
+            style={headingStyle}
+          >
+            {content}
+          </h5>,
+        );
+      } else {
+        blocks.push(
+          <h6
+            key={`h-${keySeq++}`}
+            className="text-sm font-semibold mt-3 mb-1 first:mt-0"
+            style={headingStyle}
+          >
+            {content}
+          </h6>,
+        );
+      }
+      i += 1;
+      continue;
+    }
+
+    // Blockquotes (consecutive `> ` lines)
+    if (BLOCKQUOTE_RE.test(line)) {
+      const quoteLines: string[] = [];
+      while (i < lines.length) {
+        const qm = BLOCKQUOTE_RE.exec(lines[i]);
+        if (!qm) break;
+        quoteLines.push(qm[1]);
+        i += 1;
+      }
+      const inner =
+        depth < MAX_BLOCK_DEPTH
+          ? renderBlocks(
+              quoteLines.join("\n"),
+              linkMode,
+              onInternalNavigate,
+              depth + 1,
+            )
+          : renderParagraphLines(quoteLines, linkMode, onInternalNavigate);
+      blocks.push(
+        <blockquote
+          key={`bq-${keySeq++}`}
+          className="my-2 pl-3 text-sm italic"
+          style={{
+            borderLeft: "2px solid var(--spark-border)",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          {inner}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    // Unordered list (-, *, +)
+    if (UL_ITEM_RE.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length) {
+        const um = UL_ITEM_RE.exec(lines[i]);
+        if (um) {
+          items.push(um[1]);
+          i += 1;
+          while (
+            i < lines.length &&
+            lines[i].trim() !== "" &&
+            /^\s{2,}/.test(lines[i]) &&
+            !isBlockStart(lines[i])
+          ) {
+            items[items.length - 1] += ` ${lines[i].trim()}`;
+            i += 1;
+          }
+          continue;
+        }
+        break;
+      }
+      blocks.push(
+        <ul
+          key={`ul-${keySeq++}`}
+          className="list-disc pl-5 my-2 space-y-1 text-sm leading-relaxed"
+        >
+          {items.map((itemText, idx) => (
+            <li key={idx} className="pl-1">
+              {renderInline(itemText, linkMode, onInternalNavigate)}
+            </li>
+          ))}
+        </ul>,
+      );
+      continue;
+    }
+
+    // Ordered list (1., 2., ...)
+    const olFirst = OL_ITEM_RE.exec(line);
+    if (olFirst) {
+      const startNum = Number.parseInt(olFirst[1], 10);
+      const items: string[] = [];
+      while (i < lines.length) {
+        const om = OL_ITEM_RE.exec(lines[i]);
+        if (om) {
+          items.push(om[2]);
+          i += 1;
+          while (
+            i < lines.length &&
+            lines[i].trim() !== "" &&
+            /^\s{2,}/.test(lines[i]) &&
+            !isBlockStart(lines[i])
+          ) {
+            items[items.length - 1] += ` ${lines[i].trim()}`;
+            i += 1;
+          }
+          continue;
+        }
+        break;
+      }
+      blocks.push(
+        <ol
+          key={`ol-${keySeq++}`}
+          start={Number.isFinite(startNum) && startNum !== 1 ? startNum : undefined}
+          className="list-decimal pl-5 my-2 space-y-1 text-sm leading-relaxed"
+        >
+          {items.map((itemText, idx) => (
+            <li key={idx} className="pl-1">
+              {renderInline(itemText, linkMode, onInternalNavigate)}
+            </li>
+          ))}
+        </ol>,
+      );
+      continue;
+    }
+
+    // Paragraph (grouped non-blank lines until next blank or block start)
+    const paraLines: string[] = [line];
+    i += 1;
+    while (i < lines.length && lines[i].trim() !== "" && !isBlockStart(lines[i])) {
+      paraLines.push(lines[i]);
+      i += 1;
+    }
+    blocks.push(
+      <p
+        key={`p-${keySeq++}`}
+        className="text-sm leading-relaxed my-2 first:mt-0 last:mb-0"
+      >
+        {renderParagraphLines(paraLines, linkMode, onInternalNavigate)}
+      </p>,
+    );
+  }
+
+  return blocks;
+}
 
 const MarkdownTableCard: React.FC<{
   headers: readonly string[];
   alignments: ReadonlyArray<"left" | "center" | "right">;
   rows: ReadonlyArray<ReadonlyArray<string>>;
-  inlineComponents: Components;
-}> = ({ headers, alignments, rows, inlineComponents }) => {
+  linkMode: AiMarkdownLinkMode;
+  onInternalNavigate?: () => void;
+}> = ({ headers, alignments, rows, linkMode, onInternalNavigate }) => {
   const [copied, setCopied] = useState(false);
   const numericCols = useMemo(
     () =>
@@ -206,7 +782,7 @@ const MarkdownTableCard: React.FC<{
         }}
       >
         <span
-          className="text-[10.5px] font-medium tab-num"
+          className="text-[11px] font-medium tab-num"
           style={{ color: "var(--spark-text-meta)" }}
         >
           {rows.length} {rows.length === 1 ? "row" : "rows"}
@@ -215,7 +791,7 @@ const MarkdownTableCard: React.FC<{
           <button
             type="button"
             onClick={() => void handleCopyTsv()}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-medium cursor-pointer transition hover:opacity-80"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium cursor-pointer transition hover:opacity-80"
             style={{
               background: "var(--spark-surface)",
               color: "var(--spark-text-secondary)",
@@ -237,7 +813,7 @@ const MarkdownTableCard: React.FC<{
           <button
             type="button"
             onClick={handleDownloadCsv}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-medium cursor-pointer transition hover:opacity-80"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium cursor-pointer transition hover:opacity-80"
             style={{
               background: "var(--spark-surface)",
               color: "var(--spark-text-secondary)",
@@ -261,7 +837,7 @@ const MarkdownTableCard: React.FC<{
               {headers.map((h, idx) => (
                 <th
                   key={`${idx}-${h}`}
-                  className={`px-2.5 py-2 font-semibold whitespace-nowrap ${
+                  className={`px-2.5 py-2 text-[11px] font-semibold whitespace-nowrap ${
                     numericCols[idx]
                       ? "text-right"
                       : alignments[idx] === "center"
@@ -269,7 +845,7 @@ const MarkdownTableCard: React.FC<{
                         : "text-left"
                   }`}
                 >
-                  <ReactMarkdown components={inlineComponents}>{h}</ReactMarkdown>
+                  {renderInline(h, linkMode, onInternalNavigate)}
                 </th>
               ))}
             </tr>
@@ -299,9 +875,7 @@ const MarkdownTableCard: React.FC<{
                     }`}
                     style={{ color: "var(--spark-text)" }}
                   >
-                    <ReactMarkdown components={inlineComponents}>
-                      {cell}
-                    </ReactMarkdown>
+                    {renderInline(cell, linkMode, onInternalNavigate)}
                   </td>
                 ))}
               </tr>
@@ -324,40 +898,11 @@ const AiMarkdown: React.FC<{
   allowInternalLinks = false,
   onInternalNavigate,
 }) => {
-  const activeComponents = useMemo<Components>(() => {
-    if (links) return components;
-    if (!allowInternalLinks) return plainComponents;
-    return {
-      ...plainComponents,
-      a: ({ children: linkChildren, href }) => {
-        if (
-          typeof href === "string" &&
-          href.startsWith("/") &&
-          !href.startsWith("//")
-        ) {
-          return (
-            <Link
-              to={href}
-              onClick={onInternalNavigate}
-              className="underline underline-offset-2 font-medium transition hover:opacity-80"
-              style={{ color: "var(--spark-text)" }}
-            >
-              {linkChildren}
-            </Link>
-          );
-        }
-        return <span>{linkChildren}</span>;
-      },
-    };
-  }, [links, allowInternalLinks, onInternalNavigate]);
-
-  const inlineCellComponents = useMemo<Components>(
-    () => ({
-      ...activeComponents,
-      p: ({ children: cellChildren }) => <>{cellChildren}</>,
-    }),
-    [activeComponents],
-  );
+  const linkMode: AiMarkdownLinkMode = links
+    ? "all"
+    : allowInternalLinks
+      ? "internal"
+      : "none";
 
   const segments = useMemo(() => parseMarkdownWithTables(children), [children]);
 
@@ -370,12 +915,13 @@ const AiMarkdown: React.FC<{
             headers={seg.headers}
             alignments={seg.alignments}
             rows={seg.rows}
-            inlineComponents={inlineCellComponents}
+            linkMode={linkMode}
+            onInternalNavigate={onInternalNavigate}
           />
         ) : (
-          <ReactMarkdown key={`md-${idx}`} components={activeComponents}>
-            {seg.content}
-          </ReactMarkdown>
+          <React.Fragment key={`md-${idx}`}>
+            {renderBlocks(seg.content, linkMode, onInternalNavigate)}
+          </React.Fragment>
         ),
       )}
     </div>

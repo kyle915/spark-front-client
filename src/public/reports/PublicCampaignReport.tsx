@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { ArrowDownToLine, Download, ImageDown } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ChevronDown,
+  Download,
+  FileJson,
+  ImageDown,
+  Printer,
+} from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import CampaignReportView from "@/reports/CampaignReportView";
 import type { CampaignReportData } from "@/reports/CampaignReportView";
 import { buildCampaignFunnel } from "@/reports/campaignFunnel";
@@ -121,30 +129,55 @@ type ReportSectionKey =
 
 interface ReportSectionJump {
   key: ReportSectionKey;
+  id: string;
   label: string;
 }
+
+const REPORT_SECTION_IDS: Record<ReportSectionKey, string> = {
+  overview: "campaign-report-overview",
+  funnel: "campaign-report-funnel",
+  activations: "campaign-report-activations",
+  photos: "campaign-report-photos",
+  map: "campaign-report-map",
+  ambassadors: "campaign-report-ambassadors",
+  highlights: "campaign-report-highlights",
+};
 
 function buildReportJumpSections(
   report: ReportPayload,
 ): ReportSectionJump[] {
-  const items: ReportSectionJump[] = [{ key: "overview", label: "Overview" }];
+  const items: ReportSectionJump[] = [
+    { key: "overview", id: REPORT_SECTION_IDS.overview, label: "Overview" },
+  ];
   if (buildCampaignFunnel(report.kpis).length > 1) {
-    items.push({ key: "funnel", label: "Funnel" });
+    items.push({ key: "funnel", id: REPORT_SECTION_IDS.funnel, label: "Funnel" });
   }
   if (report.events.length > 0) {
-    items.push({ key: "activations", label: "Activations" });
+    items.push({
+      key: "activations",
+      id: REPORT_SECTION_IDS.activations,
+      label: "Activations",
+    });
   }
   if (report.photos.length > 0) {
-    items.push({ key: "photos", label: "Photos" });
+    items.push({ key: "photos", id: REPORT_SECTION_IDS.photos, label: "Photos" });
   }
   if (report.events.length > 0) {
-    items.push({ key: "map", label: "Map" });
+    items.push({ key: "map", id: REPORT_SECTION_IDS.map, label: "Map" });
   }
   if (report.ambassadors.length > 0) {
-    items.push({ key: "ambassadors", label: "Team" });
+    items.push({
+      key: "ambassadors",
+      id: REPORT_SECTION_IDS.ambassadors,
+      label: "Team",
+    });
   }
   if (report.highlights.length > 0) {
-    items.push({ key: "highlights", label: "Highlights" });
+    items.push({
+      key: "highlights",
+      id: REPORT_SECTION_IDS.highlights,
+      label: "Highlights",
+    });
   }
   return items;
 }
@@ -166,10 +199,69 @@ const PublicCampaignReport: React.FC = () => {
   const [activeSection, setActiveSection] =
     useState<ReportSectionKey>("overview");
   const reportBodyRef = useRef<HTMLDivElement | null>(null);
+  const [mobileExportOpen, setMobileExportOpen] = useState(false);
+  const mobileExportRef = useRef<HTMLDivElement | null>(null);
   const [zipProgress, setZipProgress] = useState<{
     done: number;
     total: number;
   } | null>(null);
+
+  useDismissableLayer(
+    mobileExportOpen,
+    () => setMobileExportOpen(false),
+    mobileExportRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
+
+  const jumpSections = useMemo(
+    () => (report ? buildReportJumpSections(report) : []),
+    [report],
+  );
+
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof IntersectionObserver === "undefined" ||
+      !report ||
+      jumpSections.length <= 1
+    ) {
+      return;
+    }
+    const container = reportBodyRef.current;
+    if (!container) return;
+    const keyById = new Map<string, ReportSectionKey>(
+      jumpSections.map((s) => [s.id, s.key]),
+    );
+    const targets = jumpSections
+      .map((s) => container.querySelector<HTMLElement>(`#${s.id}`))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (targets.length === 0) return;
+
+    const visibleMap = new Map<string, IntersectionObserverEntry>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = (entry.target as HTMLElement).id;
+          if (!id) continue;
+          if (entry.isIntersecting) {
+            visibleMap.set(id, entry);
+          } else {
+            visibleMap.delete(id);
+          }
+        }
+        if (visibleMap.size > 0) {
+          const topmost = Array.from(visibleMap.values()).sort(
+            (a, b) => a.boundingClientRect.top - b.boundingClientRect.top,
+          )[0];
+          const nextKey = keyById.get((topmost.target as HTMLElement).id);
+          if (nextKey) setActiveSection(nextKey);
+        }
+      },
+      { rootMargin: "-15% 0px -65% 0px", threshold: 0 },
+    );
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [report, jumpSections]);
 
   const scrollToSection = useCallback((key: ReportSectionKey) => {
     setActiveSection(key);
@@ -181,28 +273,31 @@ const PublicCampaignReport: React.FC = () => {
     const container = reportBodyRef.current;
     if (!container) return;
 
-    let target: HTMLElement | null = null;
-    if (key === "photos") {
-      target = container.querySelector<HTMLElement>("#campaign-report-photos");
-    } else if (key === "funnel") {
-      target = container.querySelector<HTMLElement>(
-        'section[aria-label="Trial and conversion funnel"]',
-      );
-    } else {
-      const headingNeedle: Record<
-        Exclude<ReportSectionKey, "overview" | "photos" | "funnel">,
-        string
-      > = {
-        activations: "Activations in this report",
-        map: "Activation map",
-        ambassadors: "Brand ambassadors",
-        highlights: "Shopper & field highlights",
-      };
-      const expected = headingNeedle[key];
-      const heading = Array.from(container.querySelectorAll("h2")).find(
-        (h) => h.textContent?.trim() === expected,
-      );
-      target = (heading?.closest("section") as HTMLElement | null) ?? heading ?? null;
+    let target: HTMLElement | null = container.querySelector<HTMLElement>(
+      `#${REPORT_SECTION_IDS[key]}`,
+    );
+    if (!target) {
+      if (key === "funnel") {
+        target = container.querySelector<HTMLElement>(
+          'section[aria-label="Trial and conversion funnel"]',
+        );
+      } else if (key !== "photos") {
+        const headingNeedle: Record<
+          Exclude<ReportSectionKey, "overview" | "photos" | "funnel">,
+          string
+        > = {
+          activations: "Activations in this report",
+          map: "Activation map",
+          ambassadors: "Brand ambassadors",
+          highlights: "Shopper & field highlights",
+        };
+        const expected = headingNeedle[key];
+        const heading = Array.from(container.querySelectorAll("h2")).find(
+          (h) => h.textContent?.trim() === expected,
+        );
+        target =
+          (heading?.closest("section") as HTMLElement | null) ?? heading ?? null;
+      }
     }
 
     if (target) {
@@ -382,7 +477,17 @@ const PublicCampaignReport: React.FC = () => {
       csv,
     );
   };
-  const jumpSections = buildReportJumpSections(report);
+  const handleDownloadReportJson = () => {
+    const blob = new Blob([JSON.stringify(report, null, 2)], {
+      type: "application/json;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${sanitizeCsvFilename(report.title || report.brandName, "report").replace(/\.csv$/i, "")}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   const brandLogoUrl = report.brandName
     ? (tenantLogoCandidates({ name: report.brandName })[0] ?? null)
     : null;
@@ -434,23 +539,11 @@ const PublicCampaignReport: React.FC = () => {
           {jumpSections.length > 1
             ? renderJumpPills("hidden xl:inline-flex mr-1")
             : null}
-          <CopyMorphButton
-            text={shareUrl}
-            label="Copy link"
-            copiedLabel="Copied"
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-            style={{
-              border: "1px solid var(--recap-border, #e2e4d8)",
-              background: "transparent",
-              color: "var(--recap-text, #14160f)",
-            }}
-          />
-          <span data-testid="public-report-copy-brief-btn" className="inline-flex">
+          <div className="hidden sm:inline-flex items-center gap-2 flex-wrap">
             <CopyMorphButton
-              text={executiveBriefText}
-              label="Copy brief"
-              copiedLabel="Brief copied"
-              title="Copy a plain-text executive summary of KPIs, rebates, and highlights"
+              text={shareUrl}
+              label="Copy link"
+              copiedLabel="Copied"
               className="px-3 py-1.5 rounded-lg text-xs font-semibold"
               style={{
                 border: "1px solid var(--recap-border, #e2e4d8)",
@@ -458,47 +551,188 @@ const PublicCampaignReport: React.FC = () => {
                 color: "var(--recap-text, #14160f)",
               }}
             />
-          </span>
-          {report.events.length > 0 ? (
+            <span data-testid="public-report-copy-brief-btn" className="inline-flex">
+              <CopyMorphButton
+                text={executiveBriefText}
+                label="Copy brief"
+                copiedLabel="Brief copied"
+                title="Copy a plain-text executive summary of KPIs, rebates, and highlights"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                style={{
+                  border: "1px solid var(--recap-border, #e2e4d8)",
+                  background: "transparent",
+                  color: "var(--recap-text, #14160f)",
+                }}
+              />
+            </span>
+            {report.events.length > 0 ? (
+              <button
+                type="button"
+                data-testid="public-report-activations-csv-btn"
+                onClick={handleDownloadActivationsCsv}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer"
+                style={{
+                  border: "1px solid var(--recap-border, #e2e4d8)",
+                  background: "transparent",
+                  color: "var(--recap-text, #14160f)",
+                  transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
+                }}
+                title="Download activations table as CSV"
+              >
+                <Download size={13} strokeWidth={1.6} aria-hidden />
+                <span>Activations CSV</span>
+              </button>
+            ) : null}
+            {report.photos.length > 0 ? (
+              <button
+                type="button"
+                disabled={Boolean(zipProgress)}
+                onClick={() => void handleDownloadPhotosZip()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-60"
+                style={{
+                  border: "1px solid var(--recap-border, #e2e4d8)",
+                  background: "transparent",
+                  color: "var(--recap-text, #14160f)",
+                  transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
+                }}
+                title="Download field photos in this report as a .zip archive"
+              >
+                <ImageDown size={13} strokeWidth={1.6} aria-hidden />
+                <span>
+                  {zipProgress
+                    ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
+                    : `Photos .zip (${report.photos.length})`}
+                </span>
+              </button>
+            ) : null}
+          </div>
+
+          <div ref={mobileExportRef} className="relative sm:hidden">
             <button
               type="button"
-              data-testid="public-report-activations-csv-btn"
-              onClick={handleDownloadActivationsCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer"
+              data-testid="public-report-mobile-export-btn"
+              aria-haspopup="menu"
+              aria-expanded={mobileExportOpen}
+              onClick={() => setMobileExportOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
               style={{
                 border: "1px solid var(--recap-border, #e2e4d8)",
-                background: "transparent",
+                background: "#ffffff",
                 color: "var(--recap-text, #14160f)",
-                transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
               }}
-              title="Download activations table as CSV"
             >
-              <Download size={13} strokeWidth={1.6} aria-hidden />
-              <span>Activations CSV</span>
+              <Download size={13} strokeWidth={1.7} aria-hidden />
+              <span>Export</span>
+              <ChevronDown
+                size={12}
+                strokeWidth={2}
+                className={`transition-transform duration-150 ${mobileExportOpen ? "rotate-180" : ""}`}
+                aria-hidden
+              />
             </button>
-          ) : null}
-          {report.photos.length > 0 ? (
-            <button
-              type="button"
-              disabled={Boolean(zipProgress)}
-              onClick={() => void handleDownloadPhotosZip()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-60"
-              style={{
-                border: "1px solid var(--recap-border, #e2e4d8)",
-                background: "transparent",
-                color: "var(--recap-text, #14160f)",
-                transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
-              }}
-              title="Download field photos in this report as a .zip archive"
-            >
-              <ImageDown size={13} strokeWidth={1.6} aria-hidden />
-              <span>
-                {zipProgress
-                  ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
-                  : `Photos .zip (${report.photos.length})`}
-              </span>
-            </button>
-          ) : null}
+            {mobileExportOpen ? (
+              <div
+                role="menu"
+                aria-label="Export report actions"
+                data-testid="public-report-mobile-export-menu"
+                className="absolute right-0 mt-1.5 w-52 rounded-xl p-1.5 z-30 space-y-0.5"
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid var(--recap-border, #e2e4d8)",
+                  boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
+                }}
+              >
+                <div role="none">
+                  <CopyMorphButton
+                    text={shareUrl}
+                    label="Copy link"
+                    copiedLabel="Copied"
+                    className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      color: "var(--recap-text, #14160f)",
+                    }}
+                  />
+                </div>
+                <div role="none">
+                  <CopyMorphButton
+                    text={executiveBriefText}
+                    label="Copy brief"
+                    copiedLabel="Brief copied"
+                    className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      color: "var(--recap-text, #14160f)",
+                    }}
+                  />
+                </div>
+                {report.events.length > 0 ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileExportOpen(false);
+                      handleDownloadActivationsCsv();
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    style={{ color: "var(--recap-text, #14160f)" }}
+                  >
+                    <Download size={13} strokeWidth={1.7} aria-hidden />
+                    <span>Activations CSV</span>
+                  </button>
+                ) : null}
+                {report.photos.length > 0 ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={Boolean(zipProgress)}
+                    onClick={() => {
+                      setMobileExportOpen(false);
+                      void handleDownloadPhotosZip();
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-60"
+                    style={{ color: "var(--recap-text, #14160f)" }}
+                  >
+                    <ImageDown size={13} strokeWidth={1.7} aria-hidden />
+                    <span>
+                      {zipProgress
+                        ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
+                        : `Photos .zip (${report.photos.length})`}
+                    </span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMobileExportOpen(false);
+                    window.print();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                  style={{ color: "var(--recap-text, #14160f)" }}
+                >
+                  <Printer size={13} strokeWidth={1.7} aria-hidden />
+                  <span>Print</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMobileExportOpen(false);
+                    handleDownloadReportJson();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                  style={{ color: "var(--recap-text, #14160f)" }}
+                >
+                  <FileJson size={13} strokeWidth={1.7} aria-hidden />
+                  <span>JSON</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
+
           <a
             href={pdfUrl}
             target="_blank"
@@ -525,7 +759,7 @@ const PublicCampaignReport: React.FC = () => {
       }
     >
       {jumpSections.length > 1
-        ? renderJumpPills("flex xl:hidden overflow-x-auto pb-4 -mt-1")
+        ? renderJumpPills("flex xl:hidden sticky top-14 z-20 overflow-x-auto py-2.5 -mt-1 mb-2 bg-[#f6f6f2]/95")
         : null}
       <div ref={reportBodyRef}>
         <CampaignReportView report={report} />

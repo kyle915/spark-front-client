@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useRelayEnvironment } from "react-relay/hooks";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   CalendarPlus,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   ExternalLink,
@@ -35,7 +37,6 @@ import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import { useAlertStore } from "@/store/alertStore";
 import { buyerProofReadoutUrl, pitchPublicUrl } from "@/utils/publicHosts";
-import { downloadBuyerDeckPptx } from "@/public/pitch/buyerDeckPptx";
 import {
   fetchPublicPitchPayload,
   pitchApiOrigin,
@@ -45,6 +46,8 @@ import { inputColorScheme } from "@/theme/inputColorScheme";
 import { fetchBrandKitStudioStatus } from "@/components/pages/brand-kit/brandKitStudioClient";
 import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import { formatDeckOpenStatus } from "./programReportHelpers";
+import { normalizeCrossFilterStateCode } from "./cohortAndRepeatHelpers";
+import useSparkRole from "@/hooks/useSparkRole";
 
 const BUYER_PACK_BOOTSTRAP_QUERY = `
   query BuyerProofPackBootstrap($tenantId: ID) {
@@ -145,6 +148,89 @@ const BUYER_PACK_LIFT_SIGNALS_QUERY = `
         promoVsPremiumMultiplier
         optimalTierLabel
       }
+    }
+  }
+`;
+
+const BUYER_PACK_READINESS_CLIENT_QUERY = `
+  query BuyerProofPackReadinessClient(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $retailer: String
+    $market: String
+    $chains: [String!]
+    $states: [String!]
+  ) {
+    photoWall(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      retailer: $retailer
+      market: $market
+      sku: null
+      category: null
+      search: null
+      pinnedOnly: false
+      first: 1
+      offset: 0
+    ) {
+      total
+    }
+    tenantConsumerBreakdown(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      chains: $chains
+      states: $states
+    ) {
+      recaps
+    }
+  }
+`;
+
+const BUYER_PACK_READINESS_STAFF_QUERY = `
+  query BuyerProofPackReadinessStaff(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $retailer: String
+    $market: String
+    $chains: [String!]
+    $states: [String!]
+  ) {
+    photoWall(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      retailer: $retailer
+      market: $market
+      sku: null
+      category: null
+      search: null
+      pinnedOnly: false
+      first: 1
+      offset: 0
+    ) {
+      total
+    }
+    tenantConsumerBreakdown(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      chains: $chains
+      states: $states
+    ) {
+      recaps
+    }
+    tenantProgramHealth(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+    ) {
+      filed
+      approved
+      missing
     }
   }
 `;
@@ -424,6 +510,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   const navigate = useNavigate();
   const relayEnv = useRelayEnvironment();
   const showAlert = useAlertStore((s) => s.showAlert);
+  const { isClient } = useSparkRole();
 
   const [deckType, setDeckType] = useState<"qbr" | "post_wave_followup">("qbr");
   const [retailer, setRetailer] = useState(initialRetailer);
@@ -479,6 +566,19 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   const [liftPreview, setLiftPreview] = useState<LiftSignalsPreview | null>(
     null,
   );
+  const [readiness, setReadiness] = useState<{
+    loading: boolean;
+    demoCount: number | null;
+    photoCount: number | null;
+    unapprovedRecaps: number;
+    missingRecaps: number;
+  }>({
+    loading: false,
+    demoCount: null,
+    photoCount: null,
+    unapprovedRecaps: 0,
+    missingRecaps: 0,
+  });
   const [studioShelfConcept, setStudioShelfConcept] = useState<{
     imageUrl: string;
     format?: string | null;
@@ -656,6 +756,73 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       cancelled = true;
     };
   }, [open, tenantId, startDate, endDate, effectiveRetailer]);
+
+  useEffect(() => {
+    if (!open || !tenantId) return;
+    let cancelled = false;
+    const normalizedState = effectiveMarket
+      ? normalizeCrossFilterStateCode(effectiveMarket)
+      : null;
+    setReadiness((prev) => ({ ...prev, loading: true }));
+    executeAuthenticatedGraphQL<{
+      photoWall?: { total?: number | null } | null;
+      tenantConsumerBreakdown?: { recaps?: number | null } | null;
+      tenantProgramHealth?: {
+        filed?: number | null;
+        approved?: number | null;
+        missing?: number | null;
+      } | null;
+    }>(
+      isClient
+        ? BUYER_PACK_READINESS_CLIENT_QUERY
+        : BUYER_PACK_READINESS_STAFF_QUERY,
+      {
+        tenantId,
+        startDate: startDate || null,
+        endDate: endDate || null,
+        retailer: effectiveRetailer || null,
+        market: effectiveMarket || null,
+        chains: effectiveRetailer ? [effectiveRetailer] : null,
+        states: normalizedState ? [normalizedState] : null,
+      },
+      { operationKind: "query" },
+    )
+      .then((res) => {
+        if (cancelled) return;
+        const photoTotal = res.data?.photoWall?.total;
+        const demoTotal = res.data?.tenantConsumerBreakdown?.recaps;
+        const health = !isClient ? res.data?.tenantProgramHealth : null;
+        const unapproved =
+          !isClient && health
+            ? Math.max(0, (health.filed ?? 0) - (health.approved ?? 0))
+            : 0;
+        const missing =
+          !isClient && health ? Math.max(0, health.missing ?? 0) : 0;
+        setReadiness({
+          loading: false,
+          demoCount: typeof demoTotal === "number" ? demoTotal : null,
+          photoCount: typeof photoTotal === "number" ? photoTotal : null,
+          unapprovedRecaps: unapproved,
+          missingRecaps: missing,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setReadiness((prev) => ({ ...prev, loading: false }));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    open,
+    tenantId,
+    startDate,
+    endDate,
+    effectiveRetailer,
+    effectiveMarket,
+    isClient,
+  ]);
 
   const proofSignalBadges = useMemo(() => {
     if (!liftPreview) return [];
@@ -918,6 +1085,9 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
         );
         return;
       }
+      const { downloadBuyerDeckPptx } = await import(
+        "@/public/pitch/buyerDeckPptx"
+      );
       const slideCount = await downloadBuyerDeckPptx(payload);
       showAlert(`Downloaded ${slideCount}-slide PowerPoint (.pptx).`, "success");
     } catch {
@@ -1791,6 +1961,141 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
               </div>
             ) : null}
           </div>
+
+          {tenantId ? (() => {
+            const lowSample =
+              readiness.demoCount !== null && readiness.demoCount < 5;
+            const zeroPhotos = readiness.photoCount === 0;
+            const staffUnapproved = !isClient ? readiness.unapprovedRecaps : 0;
+            const staffMissing = !isClient ? readiness.missingRecaps : 0;
+            const hasStaffQueueNotice =
+              !isClient && (staffUnapproved > 0 || staffMissing > 0);
+            const hasWarnings = lowSample || zeroPhotos || hasStaffQueueNotice;
+
+            if (readiness.loading && !hasWarnings) {
+              return (
+                <div
+                  data-testid="pre-share-readiness-guardrail"
+                  className="rounded-xl px-3.5 py-2.5 text-xs"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  Checking slice readiness…
+                </div>
+              );
+            }
+
+            if (!hasWarnings) {
+              return (
+                <div
+                  data-testid="pre-share-readiness-guardrail"
+                  className="rounded-xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium"
+                  style={{
+                    background: "var(--spark-ok-bg)",
+                    border: "1px solid var(--spark-ok-border)",
+                    color: "var(--spark-ok-ink)",
+                  }}
+                >
+                  <CheckCircle2
+                    size={14}
+                    strokeWidth={2}
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Ready to share — metrics and photos verified for this window.
+                  </span>
+                </div>
+              );
+            }
+
+            const staffNoticeParts = [
+              staffUnapproved > 0
+                ? `${staffUnapproved} unapproved ${staffUnapproved === 1 ? "recap" : "recaps"}`
+                : null,
+              staffMissing > 0
+                ? `${staffMissing} missing ${staffMissing === 1 ? "recap" : "recaps"}`
+                : null,
+            ].filter(Boolean);
+
+            return (
+              <div
+                data-testid="pre-share-readiness-guardrail"
+                className="rounded-xl p-3.5 space-y-2 text-xs"
+                style={{
+                  background:
+                    "color-mix(in srgb, var(--spark-orange) 8%, var(--spark-surface))",
+                  border:
+                    "1px solid color-mix(in srgb, var(--spark-orange) 32%, var(--spark-border))",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <div
+                  className="flex items-center gap-1.5 font-semibold"
+                  style={{ color: "var(--spark-orange)" }}
+                >
+                  <AlertTriangle
+                    size={13.5}
+                    strokeWidth={2}
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>Pre-share readiness check</span>
+                </div>
+                <ul className="m-0 pl-4 list-disc space-y-1.5">
+                  {lowSample && readiness.demoCount !== null ? (
+                    <li className="leading-snug tab-num">
+                      <span>
+                        Small sample slice ({readiness.demoCount}{" "}
+                        {readiness.demoCount === 1 ? "demo" : "demos"}) — consider widening to 90d before sharing externally.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => applyQuickWindow(90)}
+                        className="ml-1.5 font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        Widen to 90d
+                      </button>
+                    </li>
+                  ) : null}
+                  {zeroPhotos ? (
+                    <li className="leading-snug">
+                      No activation photos in this filtered slice.
+                    </li>
+                  ) : null}
+                  {hasStaffQueueNotice ? (
+                    <li className="leading-snug tab-num">
+                      <span>
+                        {staffNoticeParts.join(" / ")} in this window aren&apos;t yet reflected in external client links.
+                      </span>{" "}
+                      <span className="inline-flex items-center gap-2 ml-1">
+                        <Link
+                          to="/recaps?tab=triage"
+                          onClick={() => onOpenChange(false)}
+                          className="font-semibold underline"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          Recap triage →
+                        </Link>
+                        <Link
+                          to="/approvals"
+                          onClick={() => onOpenChange(false)}
+                          className="font-semibold underline"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          Approvals →
+                        </Link>
+                      </span>
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
+            );
+          })() : null}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button

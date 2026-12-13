@@ -6,6 +6,12 @@ import {
   planGigTimes,
   type PlanGig,
 } from "./planGigs";
+import {
+  formatMilesForConfirm,
+  haversineMiles,
+  isFiniteLatLng,
+  type LatLng,
+} from "./storeProximity";
 
 const option = (selected: boolean, accent: string): CSSProperties => ({
   display: "block",
@@ -18,6 +24,14 @@ const option = (selected: boolean, accent: string): CSSProperties => ({
   cursor: "pointer",
 });
 
+function gigDistanceMiles(gig: PlanGig, gps: LatLng | null | undefined): number | null {
+  if (!isFiniteLatLng(gps)) return null;
+  if (gig.lat == null || gig.lng == null) return null;
+  const point = { lat: Number(gig.lat), lng: Number(gig.lng) };
+  if (!isFiniteLatLng(point)) return null;
+  return haversineMiles(gps, point);
+}
+
 /** "Is this one of today's scheduled events?" — required once listed. */
 export default function PlanGigPicker({
   gigs,
@@ -28,6 +42,7 @@ export default function PlanGigPicker({
   eventDate,
   today,
   pickerRef,
+  gps = null,
 }: {
   gigs: PlanGig[];
   value: string;
@@ -37,8 +52,13 @@ export default function PlanGigPicker({
   eventDate: string;
   today: string;
   pickerRef: RefObject<HTMLDivElement | null>;
+  gps?: LatLng | null;
 }) {
   if (!gigs.length) return null;
+  const selectedGig = value && value !== PLAN_GIG_NONE
+    ? gigs.find((g) => g.id === value) ?? null
+    : null;
+  const selectedDist = selectedGig ? gigDistanceMiles(selectedGig, gps) : null;
   return (
     <div
       ref={pickerRef}
@@ -71,6 +91,9 @@ export default function PlanGigPicker({
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {gigs.map((gig) => {
           const selected = value === gig.id;
+          const dist = gigDistanceMiles(gig, gps);
+          const distLabel =
+            dist !== null ? `${dist < 0.1 ? "<0.1" : formatMilesForConfirm(dist)} mi` : null;
           const detail = [planGigTimes(gig), gig.area, gig.typeLabel].filter(Boolean).join(" · ");
           return (
             <button
@@ -82,8 +105,39 @@ export default function PlanGigPicker({
               style={option(selected, accent)}
             >
               <div style={{ fontSize: 15, fontWeight: 700, color: "#1c1917" }}>{gig.name}</div>
-              {detail ? (
-                <div style={{ fontSize: 13, color: "#57534e", marginTop: 2 }}>{detail}</div>
+              {detail || distLabel ? (
+                <div
+                  style={{
+                    fontSize: 13,
+                    color: "#57534e",
+                    marginTop: 2,
+                    display: "flex",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 6,
+                  }}
+                >
+                  {detail ? <span>{detail}</span> : null}
+                  {distLabel ? (
+                    <span
+                      data-testid={`plan-gig-distance-${gig.id}`}
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: "1px 7px",
+                        borderRadius: 999,
+                        background:
+                          dist !== null && dist <= 2
+                            ? "rgba(63, 92, 18, 0.11)"
+                            : "rgba(180, 83, 9, 0.12)",
+                        color: dist !== null && dist <= 2 ? "#2b4c08" : "#92400e",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {distLabel}
+                    </span>
+                  ) : null}
+                </div>
               ) : null}
             </button>
           );
@@ -100,6 +154,24 @@ export default function PlanGigPicker({
           </div>
         </button>
       </div>
+      {selectedDist !== null && selectedDist > 2 ? (
+        <div
+          role="status"
+          data-testid="plan-gig-distance-warning"
+          style={{
+            marginTop: 10,
+            padding: "10px 12px",
+            borderRadius: 12,
+            background: "#fffbeb",
+            border: "1px solid rgba(180, 83, 9, 0.35)",
+            color: "#92400e",
+            fontSize: 13,
+            lineHeight: 1.45,
+          }}
+        >
+          {`This scheduled stop looks ~${formatMilesForConfirm(selectedDist)} mi from your current GPS — double-check it's the right store.`}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -17,7 +17,6 @@ import {
   Users,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
-import { PanelSkeleton } from "@/layout/PageSkeletons";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useAuthStore } from "@/store/authStore";
 import { isTorchTenant } from "@/field/torch";
@@ -875,9 +874,9 @@ const PortfolioInner: React.FC<{
         <div className="spark-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <thead>
+              <thead className="spark-sticky-thead">
                 <tr
-                  className="text-xs"
+                  className="text-[11px] uppercase tracking-wider"
                   style={{
                     color: "var(--plan-faint)",
                     borderBottom: "1px solid var(--spark-border)",
@@ -1023,6 +1022,91 @@ const PortfolioInner: React.FC<{
     </div>
   );
 };
+
+const PlansPortfolioSkeleton: React.FC = () => (
+  <div
+    className="space-y-6"
+    aria-busy="true"
+    aria-label="Loading plans"
+    data-testid="plans-portfolio-skeleton"
+  >
+    {/* Portfolio KPI + pipeline card */}
+    <div className="spark-card overflow-hidden">
+      <div
+        className="grid grid-cols-2 lg:grid-cols-5 gap-px"
+        style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+      >
+        {[0, 1, 2, 3, 4].map((idx) => (
+          <div
+            key={idx}
+            className="px-4 py-3.5 space-y-2"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <div className="spark-skeleton skeleton-block h-3 w-24 rounded" />
+            <div className="spark-skeleton skeleton-block h-7 w-16 rounded" />
+            <div className="spark-skeleton skeleton-block h-3 w-28 rounded" />
+          </div>
+        ))}
+      </div>
+      <div className="p-5 sm:p-6 space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="spark-skeleton skeleton-block h-3 w-40 rounded" />
+          <div className="spark-skeleton skeleton-block h-3 w-24 rounded" />
+        </div>
+        <div className="spark-skeleton skeleton-block h-3 w-full rounded-full" />
+      </div>
+    </div>
+
+    {/* 4-channel strip */}
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {[0, 1, 2, 3].map((idx) => (
+        <div
+          key={idx}
+          className="spark-card px-3.5 py-3 flex items-center gap-3"
+        >
+          <div className="spark-skeleton skeleton-block h-8 w-8 rounded-lg shrink-0" />
+          <div className="space-y-1.5 flex-1">
+            <div className="spark-skeleton skeleton-block h-3.5 w-24 rounded" />
+            <div className="spark-skeleton skeleton-block h-3 w-14 rounded" />
+          </div>
+        </div>
+      ))}
+    </div>
+
+    {/* Filter bar */}
+    <div className="spark-card p-3 flex flex-wrap items-center gap-2">
+      <div className="spark-skeleton skeleton-block h-8 w-56 rounded-lg" />
+      <div className="spark-skeleton skeleton-block h-8 w-24 rounded-full" />
+      <div className="spark-skeleton skeleton-block h-8 w-24 rounded-full" />
+      <div className="spark-skeleton skeleton-block h-8 w-24 rounded-full ml-auto" />
+    </div>
+
+    {/* 3-column plan cards grid */}
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+      {[0, 1, 2, 3, 4, 5].map((idx) => (
+        <div key={idx} className="spark-card p-5 sm:p-6 space-y-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <div className="spark-skeleton skeleton-block h-5 w-16 rounded-full" />
+              <div className="spark-skeleton skeleton-block h-5 w-20 rounded-full" />
+            </div>
+            <div className="spark-skeleton skeleton-block h-5 w-3/4 rounded" />
+            <div className="spark-skeleton skeleton-block h-3 w-1/2 rounded" />
+          </div>
+          <div className="spark-skeleton skeleton-block h-2 w-full rounded-full" />
+          <div className="spark-skeleton skeleton-block h-3 w-full rounded" />
+          <div
+            className="pt-3 flex items-center justify-between"
+            style={{ borderTop: "1px solid var(--spark-border)" }}
+          >
+            <div className="spark-skeleton skeleton-block h-3 w-32 rounded" />
+            <div className="spark-skeleton skeleton-block h-3 w-12 rounded" />
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 export default function PlansList() {
   const [refreshKey, setRefreshKey] = useState(0);
@@ -1201,7 +1285,7 @@ export default function PlansList() {
         ) : null}
 
         <ErrorBoundary>
-          <Suspense fallback={<PanelSkeleton label="Loading plans" />}>
+          <Suspense fallback={<PlansPortfolioSkeleton />}>
             <PortfolioInner
               refreshKey={refreshKey}
               canCreatePlan={canCreatePlan}

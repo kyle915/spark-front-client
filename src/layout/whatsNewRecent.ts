@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s59o",
+    date: "December 13, 2026",
+    title: "Wave 21 Platform Upgrade: Walk-Up Wrong-Store & Past-Day Recap Fixes, Grounded Plan AI Readout, Head-to-Head Compare, Pre-Share Guardrails & ASGI/Bundle Speed Sweep",
+    staffOnly: true,
+    items: [
+      "Field Walk-Up Wrong-Store Guards & Past-Day Recap Step-1 UX (`jobboard/checkin.py`, `events/checkin_views.py`, `IdentifyStep.tsx`, `SparkCheckin.tsx`, `PlanGigPicker.tsx`): stopped `booked_event_for` from silently falling back to `matches[0]` on conflicting store addresses/GPS and added `forceNewStore` / GPS-conflict open-shift bypasses on `/identify`, surfaced a \"Start new store check-in\" escape on active shifts, 1-tap passive GPS nearby-store chips, PlanGig GPS distance heads-ups, and in-place `StoreFix` expansion on geofence mismatches; moved \"Date of this recap\" + 1-tap quick-date pills to the top of Step 1 for past-day recaps, skipped live GPS proximity gates for past-day/no-clock submissions, kept `openShift` from hiding past-day recaps, and switched `CheckinStepBar` to 2 honest steps (`Your info -> Recap`).",
+      "Booking Loop, Activation Plans & Studio Reports (`SparkRequestCreate.tsx`, `repeatDemoUrl.ts`, `ai_report_briefs.py`, `activation_plans.py`, `PlanDetail.tsx`, `PlanResultsTab.tsx`, `SparkFieldSamplingReport.tsx`, `SparkPnl.tsx`, `SparkCampaignCost.tsx`): wired case-insensitive `?skus=` prefill + non-blocking Door & Sample Stock guardrails on `/requests/create`, shipped cached `activationPlanAiBrief` (`gpt-6.2-sol` + `unsupported_numbers` + Claude failover, zero migrations) + scoped 1-click Wave booking on `PlanDetail`, synced Field Sampling, P&L, and Campaign Cost 2-way with `useReportingPeriodStore` (removing `SparkCampaignCost`'s state-wiping Run remount), passed server-side territory filters on Field Sampling, and upgraded all three to skeletons, sticky headers/footers, sorting, CSV export, low-sample guards, and proportional bars.",
+      "Compare Mode, Pre-Share Guardrails, Public Pitch/Reports, Ops Polish & Speed (`CohortAndRepeatSection.tsx`, `SparkReports.tsx`, `BuyerProofPackSheet.tsx`, `PublicPitch.tsx`, `CampaignReportView.tsx`, `PublicCampaignReport.tsx`, `MasterTracker.tsx`, `SparkInventory.tsx`, `ClientSampleStockPage.tsx`, `SparkBilling.tsx`, `AiMarkdown.tsx`, `TodayAttentionPanels.tsx`, `report_cache.py` & ASGI resolvers): added 2-row Head-to-Head Compare, Pre-Share Readiness checks (strictly gating unapproved/missing recap alerts to `!isClient`), interactive `/pitch/:token` filters + Instant Buyer Q&A, fixed `CampaignReportView`'s false cross-market fallback, upgraded Master Tracker/Inventory/Billing (`<SparkHubTabs>`, `<LeafTabs>`, `FusedKpiHeaderBand`, in-place refresh, `/upcoming` stock deep-links), moved heavy read/AI resolvers off-thread via `run_offthread` + expanded `cached_tenant_report` with inventory invalidation, replaced `react-markdown` in `AiMarkdown.tsx` with a dependency-free React-element CommonMark renderer (-97% chunk diet), and lazy-loaded dashboard/buyer modals & `.pptx` export.",
+    ],
+  },
+  {
     id: "2026-12-12s58o",
     date: "December 12, 2026",
     title: "Wave 20 Platform Upgrade: OpenAI Strict JSON & Flex Sweep, 5 Ask Spark Tools, Admin Recap Triage 2.0, Timing/Fatigue Views & Closed-Loop Closer Kit",
@@ -671,6 +682,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-13s59o",
+  "2026-12-13s59",
   "2026-12-12s58o",
   "2026-12-12s58",
   "2026-12-12s57o",

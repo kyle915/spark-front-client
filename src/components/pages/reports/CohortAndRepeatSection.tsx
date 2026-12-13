@@ -3,12 +3,14 @@ import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   ArrowDownUp,
+  ArrowLeftRight,
   ArrowUpRight,
   CalendarPlus,
   Check,
   Copy,
   Download,
   Layers,
+  Presentation,
   Repeat,
   Search,
   TrendingDown,
@@ -25,6 +27,7 @@ import {
   formatCohortAndCadenceBrief,
   normalizeCrossFilterStateCode,
   sortAndFilterCohortRows,
+  type CohortRowLike,
   type CohortSortDir,
   type CohortSortKey,
 } from "./cohortAndRepeatHelpers";
@@ -61,6 +64,271 @@ const TEXT = { color: "var(--spark-text)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const allLabels = valueLabels("all");
 
+export interface CohortHeadToHeadMetricRow {
+  key: string;
+  label: string;
+  formattedA: string;
+  formattedB: string;
+  deltaLabel: string | null;
+  winner: "A" | "B" | "tie" | null;
+  higherIsBetter: boolean | null;
+}
+
+export interface CohortHeadToHeadComparison {
+  metrics: CohortHeadToHeadMetricRow[];
+  winsA: number;
+  winsB: number;
+  leader: "A" | "B";
+  leaderRow: CohortRowLike;
+}
+
+function roundTo1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+function deriveAvgSampledPerDemo(row: CohortRowLike): number | null {
+  if (
+    typeof row.avgConsumersPerDemo === "number" &&
+    Number.isFinite(row.avgConsumersPerDemo)
+  ) {
+    return roundTo1(row.avgConsumersPerDemo);
+  }
+  if (row.visits > 0 && row.consumers > 0) {
+    return roundTo1(row.consumers / row.visits);
+  }
+  return null;
+}
+
+function deriveAvgUnitsPerDemo(row: CohortRowLike): number | null {
+  if (
+    typeof row.avgUnitsPerDemo === "number" &&
+    Number.isFinite(row.avgUnitsPerDemo)
+  ) {
+    return roundTo1(row.avgUnitsPerDemo);
+  }
+  if (row.visits > 0 && row.unitsSold > 0) {
+    return roundTo1(row.unitsSold / row.visits);
+  }
+  return null;
+}
+
+function deriveRepeatDemoSharePct(row: CohortRowLike): number | null {
+  if (
+    typeof row.visits !== "number" ||
+    !Number.isFinite(row.visits) ||
+    row.visits <= 0 ||
+    typeof row.uniqueStores !== "number" ||
+    !Number.isFinite(row.uniqueStores)
+  ) {
+    return null;
+  }
+  const repeatDemos = Math.max(0, row.visits - row.uniqueStores);
+  return roundTo1((repeatDemos / row.visits) * 100);
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function computeCohortHeadToHead(
+  rowA: CohortRowLike,
+  rowB: CohortRowLike,
+): CohortHeadToHeadComparison {
+  const specs: Array<{
+    key: string;
+    label: string;
+    valA: number | null | undefined;
+    valB: number | null | undefined;
+    formatVal: (v: number) => string;
+    formatDelta: (signedDiff: number) => string;
+    higherIsBetter: boolean | null;
+    optional?: boolean;
+  }> = [
+    {
+      key: "visits",
+      label: "Demos",
+      valA: rowA.visits,
+      valB: rowB.visits,
+      formatVal: (v) => v.toLocaleString("en-US"),
+      formatDelta: (d) =>
+        `${d > 0 ? "+" : ""}${Math.round(d).toLocaleString("en-US")} ${Math.abs(Math.round(d)) === 1 ? "demo" : "demos"}`,
+      higherIsBetter: true,
+    },
+    {
+      key: "avgSampled",
+      label: "Avg Sampled",
+      valA: deriveAvgSampledPerDemo(rowA),
+      valB: deriveAvgSampledPerDemo(rowB),
+      formatVal: (v) => v.toFixed(1),
+      formatDelta: (d) => `${d > 0 ? "+" : ""}${d.toFixed(1)}/demo`,
+      higherIsBetter: true,
+    },
+    {
+      key: "avgUnitsPerDemo",
+      label: "Avg Units / Demo",
+      valA: deriveAvgUnitsPerDemo(rowA),
+      valB: deriveAvgUnitsPerDemo(rowB),
+      formatVal: (v) => v.toFixed(1),
+      formatDelta: (d) => `${d > 0 ? "+" : ""}${d.toFixed(1)} units/demo`,
+      higherIsBetter: true,
+    },
+    {
+      key: "conversionPct",
+      label: "Conversion %",
+      valA: rowA.conversionPct,
+      valB: rowB.conversionPct,
+      formatVal: (v) => `${v.toFixed(1).replace(/\.0$/, "")}%`,
+      formatDelta: (d) => `${d > 0 ? "+" : ""}${d.toFixed(1)} pts`,
+      higherIsBetter: true,
+    },
+    {
+      key: "repeatDemoShare",
+      label: "Repeat Demo Share",
+      valA: deriveRepeatDemoSharePct(rowA),
+      valB: deriveRepeatDemoSharePct(rowB),
+      formatVal: (v) => `${v.toFixed(1).replace(/\.0$/, "")}%`,
+      formatDelta: (d) => `${d > 0 ? "+" : ""}${d.toFixed(1)} pts`,
+      higherIsBetter: true,
+    },
+    {
+      key: "osaRatePct",
+      label: "OSA %",
+      valA: rowA.osaRatePct,
+      valB: rowB.osaRatePct,
+      formatVal: (v) => `${v.toFixed(1).replace(/\.0$/, "")}%`,
+      formatDelta: (d) => `${d > 0 ? "+" : ""}${d.toFixed(1)} pts`,
+      higherIsBetter: true,
+    },
+    {
+      key: "avgShelfPrice",
+      label: "Avg Shelf Price",
+      valA: rowA.avgShelfPrice,
+      valB: rowB.avgShelfPrice,
+      formatVal: (v) => `$${v.toFixed(2)}`,
+      formatDelta: (d) => `${d >= 0 ? "+" : "-"}$${Math.abs(d).toFixed(2)}`,
+      higherIsBetter: null,
+    },
+    {
+      key: "posLiftPct",
+      label: "POS Lift %",
+      valA: rowA.posLiftPct,
+      valB: rowB.posLiftPct,
+      formatVal: (v) => `${v > 0 ? "+" : ""}${v.toFixed(1).replace(/\.0$/, "")}%`,
+      formatDelta: (d) => `${d > 0 ? "+" : ""}${d.toFixed(1)} pts`,
+      higherIsBetter: true,
+      optional: true,
+    },
+    {
+      key: "costPerUnit",
+      label: "Cost / Unit",
+      valA: rowA.costPerUnit,
+      valB: rowB.costPerUnit,
+      formatVal: (v) => `$${v.toFixed(2)}`,
+      formatDelta: (d) => `${d >= 0 ? "+" : "-"}$${Math.abs(d).toFixed(2)}/unit`,
+      higherIsBetter: false,
+      optional: true,
+    },
+  ];
+
+  const metrics: CohortHeadToHeadMetricRow[] = [];
+  let winsA = 0;
+  let winsB = 0;
+
+  for (const s of specs) {
+    const aOk = typeof s.valA === "number" && Number.isFinite(s.valA);
+    const bOk = typeof s.valB === "number" && Number.isFinite(s.valB);
+    if (s.optional && !aOk && !bOk) continue;
+
+    const formattedA = aOk ? s.formatVal(s.valA!) : "—";
+    const formattedB = bOk ? s.formatVal(s.valB!) : "—";
+
+    let winner: "A" | "B" | "tie" | null = null;
+    let deltaLabel: string | null = null;
+
+    if (aOk && bOk) {
+      const diff = s.valA! - s.valB!;
+      if (Math.abs(diff) < 0.005) {
+        winner = "tie";
+        deltaLabel = "Even";
+      } else if (s.higherIsBetter === true) {
+        winner = diff > 0 ? "A" : "B";
+        deltaLabel = s.formatDelta(Math.abs(diff));
+        if (winner === "A") winsA += 1;
+        else winsB += 1;
+      } else if (s.higherIsBetter === false) {
+        winner = diff < 0 ? "A" : "B";
+        // Negative delta highlights the cost savings of the winning lower cost/unit
+        deltaLabel = s.formatDelta(-Math.abs(diff));
+        if (winner === "A") winsA += 1;
+        else winsB += 1;
+      } else {
+        winner = null;
+        deltaLabel = s.formatDelta(diff);
+      }
+    }
+
+    metrics.push({
+      key: s.key,
+      label: s.label,
+      formattedA,
+      formattedB,
+      deltaLabel,
+      winner,
+      higherIsBetter: s.higherIsBetter,
+    });
+  }
+
+  let leader: "A" | "B" = "A";
+  if (winsB > winsA) {
+    leader = "B";
+  } else if (winsA === winsB) {
+    const uA = deriveAvgUnitsPerDemo(rowA) ?? -1;
+    const uB = deriveAvgUnitsPerDemo(rowB) ?? -1;
+    if (uB > uA) leader = "B";
+    else if (uA === uB && rowB.unitsSold > rowA.unitsSold) leader = "B";
+  }
+
+  return {
+    metrics,
+    winsA,
+    winsB,
+    leader,
+    leaderRow: leader === "A" ? rowA : rowB,
+  };
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildHeadToHeadBriefText(
+  rowA: CohortRowLike,
+  rowB: CohortRowLike,
+  dimension: "retailer" | "market",
+  windowLabel?: string,
+): string {
+  const cmp = computeCohortHeadToHead(rowA, rowB);
+  const noun = dimension === "market" ? "Market" : "Banner";
+  const header = `Head-to-Head ${noun} Comparison: ${rowA.label} vs. ${rowB.label}${
+    windowLabel ? ` (${windowLabel})` : ""
+  }`;
+  const lines: string[] = [
+    header,
+    `Leading ${noun.toLowerCase()}: ${cmp.leaderRow.label} (${cmp.winsA}–${cmp.winsB} across tracked KPIs)`,
+    "",
+  ];
+  for (const m of cmp.metrics) {
+    const leaderSuffix =
+      m.winner === "A" && m.deltaLabel
+        ? ` — ${rowA.label} leads (${m.deltaLabel})`
+        : m.winner === "B" && m.deltaLabel
+          ? ` — ${rowB.label} leads (${m.deltaLabel})`
+          : m.winner === "tie"
+            ? " — Even"
+            : m.deltaLabel
+              ? ` (${m.deltaLabel} diff)`
+              : "";
+    lines.push(
+      `- ${m.label}: ${rowA.label} ${m.formattedA} vs. ${rowB.label} ${m.formattedB}${leaderSuffix}`,
+    );
+  }
+  return lines.join("\n");
+}
+
 function downloadCsvText(filename: string, csvText: string) {
   const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -92,6 +360,7 @@ const CohortMatrixBody: React.FC<{
   extraStates?: string[];
   onCrossFilterChain?: (chain: string) => void;
   onCrossFilterState?: (state: string) => void;
+  onOpenProofPack?: (scope: { retailer?: string; market?: string }) => void;
 }> = ({
   tenantId,
   startDate,
@@ -101,6 +370,7 @@ const CohortMatrixBody: React.FC<{
   extraStates,
   onCrossFilterChain,
   onCrossFilterState,
+  onOpenProofPack,
 }) => {
   const scope = useActiveTerritoryScope();
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -123,6 +393,8 @@ const CohortMatrixBody: React.FC<{
   const [sortKey, setSortKey] = useState<CohortSortKey>("unitsSold");
   const [sortDir, setSortDir] = useState<CohortSortDir>("desc");
   const [briefCopied, setBriefCopied] = useState(false);
+  const [compareKeys, setCompareKeys] = useState<string[]>([]);
+  const [h2hBriefCopied, setH2hBriefCopied] = useState(false);
 
   const data = useLazyLoadQuery<CohortQueryType>(
     TenantCohortMatrixQuery,
@@ -197,6 +469,79 @@ const CohortMatrixBody: React.FC<{
       showAlert("Could not copy brief to clipboard.", "warning");
     }
   }, [matrix, startDate, endDate, groupBy, showAlert]);
+
+  const toggleCompareKey = useCallback((key: string) => {
+    setCompareKeys((prev) => {
+      if (prev.includes(key)) {
+        return prev.filter((k) => k !== key);
+      }
+      if (prev.length >= 2) {
+        return [prev[1], key];
+      }
+      return [...prev, key];
+    });
+  }, []);
+
+  const selectedCompareRows = useMemo(() => {
+    if (compareKeys.length === 0) return [];
+    const byKey = new Map(allRows.map((r) => [r.cohortKey, r]));
+    return compareKeys
+      .map((k) => byKey.get(k))
+      .filter((r): r is (typeof allRows)[number] => Boolean(r));
+  }, [allRows, compareKeys]);
+
+  const h2hPair = useMemo(
+    () =>
+      selectedCompareRows.length === 2
+        ? ([selectedCompareRows[0], selectedCompareRows[1]] as const)
+        : null,
+    [selectedCompareRows],
+  );
+
+  const h2hComparison = useMemo(
+    () => (h2hPair ? computeCohortHeadToHead(h2hPair[0], h2hPair[1]) : null),
+    [h2hPair],
+  );
+
+  const topTwoKeys = useMemo<[string, string] | null>(
+    () =>
+      rows.length >= 2 ? [rows[0].cohortKey, rows[1].cohortKey] : null,
+    [rows],
+  );
+
+  const isComparingTopTwo = Boolean(
+    topTwoKeys &&
+      h2hPair &&
+      h2hPair[0].cohortKey === topTwoKeys[0] &&
+      h2hPair[1].cohortKey === topTwoKeys[1],
+  );
+
+  const handleToggleCompareTopTwo = useCallback(() => {
+    if (!topTwoKeys) return;
+    if (isComparingTopTwo) {
+      setCompareKeys([]);
+    } else {
+      setCompareKeys([topTwoKeys[0], topTwoKeys[1]]);
+    }
+  }, [topTwoKeys, isComparingTopTwo]);
+
+  const handleCopyH2hBrief = useCallback(async () => {
+    if (!h2hPair) return;
+    const text = buildHeadToHeadBriefText(
+      h2hPair[0],
+      h2hPair[1],
+      groupBy,
+      `${startDate} to ${endDate}`,
+    );
+    try {
+      await navigator.clipboard.writeText(text);
+      setH2hBriefCopied(true);
+      window.setTimeout(() => setH2hBriefCopied(false), 2000);
+      showAlert("Head-to-head brief copied.", "success");
+    } catch {
+      showAlert("Could not copy brief to clipboard.", "warning");
+    }
+  }, [h2hPair, groupBy, startDate, endDate, showAlert]);
 
   if (!matrix || allRows.length === 0) {
     return (
@@ -314,6 +659,27 @@ const CohortMatrixBody: React.FC<{
               </button>
             ) : null}
           </div>
+          {rows.length >= 2 ? (
+            <button
+              type="button"
+              data-testid="cohort-compare-top2-btn"
+              aria-pressed={isComparingTopTwo}
+              onClick={handleToggleCompareTopTwo}
+              className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              style={
+                isComparingTopTwo
+                  ? {
+                      background: "var(--spark-ok-bg)",
+                      color: "var(--spark-ok-ink)",
+                      borderColor: "var(--spark-ok-border)",
+                    }
+                  : undefined
+              }
+            >
+              <ArrowLeftRight size={12.5} aria-hidden="true" />
+              <span>Compare top 2</span>
+            </button>
+          ) : null}
           <button
             type="button"
             data-testid="cohort-copy-brief-btn"
@@ -342,6 +708,256 @@ const CohortMatrixBody: React.FC<{
           </button>
         </div>
       </div>
+
+      {selectedCompareRows.length === 1 ? (
+        <div
+          className="rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <span style={META}>
+            Comparing <strong style={TEXT}>{selectedCompareRows[0].label}</strong> — select 1 more{" "}
+            {groupBy === "market" ? "market" : "banner"} to open the Head-to-Head Scorecard.
+          </span>
+          <button
+            type="button"
+            onClick={() => setCompareKeys([])}
+            className="text-xs font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
+            style={META}
+          >
+            Clear compare
+          </button>
+        </div>
+      ) : null}
+
+      {h2hPair && h2hComparison ? (
+        <div
+          data-testid="cohort-h2h-compare"
+          className="rounded-xl p-4 space-y-3"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  className="mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={META}
+                >
+                  Head-to-Head {groupBy === "market" ? "Market" : "Banner"} Scorecard
+                </span>
+                <span
+                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+                  style={{
+                    background: "var(--spark-ok-bg)",
+                    color: "var(--spark-ok-ink)",
+                    border: "1px solid var(--spark-ok-border)",
+                  }}
+                >
+                  {h2hComparison.leaderRow.label} leads ({h2hComparison.winsA}–{h2hComparison.winsB})
+                </span>
+              </div>
+              <p className="text-sm font-semibold m-0" style={TEXT}>
+                {h2hPair[0].label}{" "}
+                <span className="font-normal" style={META}>
+                  vs.
+                </span>{" "}
+                {h2hPair[1].label}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                data-testid="cohort-h2h-copy-brief-btn"
+                onClick={() => void handleCopyH2hBrief()}
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                {h2hBriefCopied ? (
+                  <>
+                    <Check size={12.5} aria-hidden="true" />
+                    <span>Copied brief</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={12.5} aria-hidden="true" />
+                    <span>Copy Head-to-Head Brief</span>
+                  </>
+                )}
+              </button>
+              {onOpenProofPack ? (
+                <button
+                  type="button"
+                  data-testid="cohort-h2h-proof-pack-btn"
+                  onClick={() =>
+                    onOpenProofPack(
+                      groupBy === "market"
+                        ? { market: h2hComparison.leaderRow.label }
+                        : { retailer: h2hComparison.leaderRow.label },
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer whitespace-nowrap transition hover:opacity-90"
+                  style={{
+                    background: "var(--spark-text)",
+                    color: "var(--spark-surface)",
+                    border: "1px solid var(--spark-text)",
+                  }}
+                  title={`Open Buyer Proof Pack scoped to ${h2hComparison.leaderRow.label}`}
+                >
+                  <Presentation size={12.5} aria-hidden="true" />
+                  <span>Open Buyer Proof Pack</span>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                data-testid="cohort-h2h-clear-btn"
+                onClick={() => setCompareKeys([])}
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <X size={12} aria-hidden="true" />
+                <span>Clear compare</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="overflow-x-auto rounded-lg"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <table
+              className="w-full text-xs sm:text-sm"
+              style={{ borderCollapse: "collapse" }}
+            >
+              <thead>
+                <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
+                  <th className="py-2 px-3 text-left font-medium text-xs" style={META}>
+                    Metric
+                  </th>
+                  <th className="py-2 px-3 text-right font-semibold text-xs" style={TEXT}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>{h2hPair[0].label}</span>
+                      {h2hComparison.leader === "A" ? (
+                        <span
+                          className="px-1.5 py-0.5 rounded text-[10.5px] font-semibold"
+                          style={{
+                            background: "var(--spark-ok-bg)",
+                            color: "var(--spark-ok-ink)",
+                          }}
+                        >
+                          Leader
+                        </span>
+                      ) : null}
+                    </span>
+                  </th>
+                  <th className="py-2 px-3 text-right font-semibold text-xs" style={TEXT}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>{h2hPair[1].label}</span>
+                      {h2hComparison.leader === "B" ? (
+                        <span
+                          className="px-1.5 py-0.5 rounded text-[10.5px] font-semibold"
+                          style={{
+                            background: "var(--spark-ok-bg)",
+                            color: "var(--spark-ok-ink)",
+                          }}
+                        >
+                          Leader
+                        </span>
+                      ) : null}
+                    </span>
+                  </th>
+                  <th className="py-2 px-3 text-right font-medium text-xs" style={META}>
+                    Delta / Edge
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {h2hComparison.metrics.map((metric, mIdx) => {
+                  const winnerName =
+                    metric.winner === "A"
+                      ? h2hPair[0].label
+                      : metric.winner === "B"
+                        ? h2hPair[1].label
+                        : null;
+                  return (
+                    <tr
+                      key={metric.key}
+                      style={
+                        mIdx > 0
+                          ? { borderTop: "1px solid var(--spark-hairline)" }
+                          : undefined
+                      }
+                    >
+                      <td className="py-2 px-3 font-medium" style={META}>
+                        {metric.label}
+                      </td>
+                      <td
+                        className={`py-2 px-3 text-right tab-num ${
+                          metric.winner === "A" ? "font-semibold" : ""
+                        }`}
+                        style={{
+                          color:
+                            metric.winner === "A"
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-text)",
+                        }}
+                      >
+                        {metric.formattedA}
+                      </td>
+                      <td
+                        className={`py-2 px-3 text-right tab-num ${
+                          metric.winner === "B" ? "font-semibold" : ""
+                        }`}
+                        style={{
+                          color:
+                            metric.winner === "B"
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-text)",
+                        }}
+                      >
+                        {metric.formattedB}
+                      </td>
+                      <td className="py-2 px-3 text-right tab-num whitespace-nowrap">
+                        {winnerName && metric.deltaLabel ? (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                            style={{
+                              background: "var(--spark-ok-bg)",
+                              color: "var(--spark-ok-ink)",
+                              border: "1px solid var(--spark-ok-border)",
+                            }}
+                          >
+                            <span className="max-w-[110px] truncate">{winnerName}</span>
+                            <span>{metric.deltaLabel}</span>
+                          </span>
+                        ) : metric.deltaLabel ? (
+                          <span
+                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium"
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              color: "var(--spark-text-meta)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            {metric.deltaLabel}
+                          </span>
+                        ) : (
+                          <span style={META}>—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
 
       <div className="overflow-x-auto max-h-[440px] overflow-y-auto spark-table-scroll">
         <table
@@ -447,17 +1063,21 @@ const CohortMatrixBody: React.FC<{
                   r.unitsSold,
                   maxUnitsSold,
                 );
+                const isSelectedForCompare = compareKeys.includes(r.cohortKey);
                 return (
                   <tr
                     key={r.cohortKey}
-                    style={
-                      idx > 0
+                    style={{
+                      ...(idx > 0
                         ? { borderTop: "1px solid var(--spark-hairline)" }
-                        : undefined
-                    }
+                        : {}),
+                      ...(isSelectedForCompare
+                        ? { background: "var(--spark-ok-bg)" }
+                        : {}),
+                    }}
                   >
                     <td
-                      className="sticky left-0 z-[1] py-2.5 pr-3 font-medium max-w-[220px]"
+                      className="sticky left-0 z-[1] py-2.5 pr-3 font-medium max-w-[240px]"
                       style={{
                         ...TEXT,
                         background: "var(--spark-surface)",
@@ -468,6 +1088,14 @@ const CohortMatrixBody: React.FC<{
                       title={r.label}
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={isSelectedForCompare}
+                          onChange={() => toggleCompareKey(r.cohortKey)}
+                          aria-label={`Compare ${r.label}`}
+                          className="checkbox checkbox-xs shrink-0 cursor-pointer"
+                          style={{ accentColor: "var(--spark-ok-ink)" }}
+                        />
                         {groupBy === "retailer" && onCrossFilterChain ? (
                           <button
                             type="button"
@@ -1357,6 +1985,7 @@ export const CohortAndRepeatSection: React.FC<{
   extraStates?: string[];
   onCrossFilterChain?: (chain: string) => void;
   onCrossFilterState?: (state: string) => void;
+  onOpenProofPack?: (scope: { retailer?: string; market?: string }) => void;
 }> = ({
   tenantId,
   startDate,
@@ -1365,6 +1994,7 @@ export const CohortAndRepeatSection: React.FC<{
   extraStates,
   onCrossFilterChain,
   onCrossFilterState,
+  onOpenProofPack,
 }) => {
   const [tab, setTab] = useState<"cohort" | "repeat">("cohort");
   const [groupBy, setGroupBy] = useState<"retailer" | "market">("retailer");
@@ -1467,6 +2097,7 @@ export const CohortAndRepeatSection: React.FC<{
               extraStates={extraStates}
               onCrossFilterChain={onCrossFilterChain}
               onCrossFilterState={onCrossFilterState}
+              onOpenProofPack={onOpenProofPack}
             />
           ) : (
             <RepeatVisitBody

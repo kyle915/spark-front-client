@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, ChevronDown, Plus, X } from "lucide-react";
+import { AlertTriangle, Bookmark, ChevronDown, MapPin, Package, Plus, X } from "lucide-react";
 import {
   useLazyLoadQuery,
   useMutation,
@@ -47,6 +47,10 @@ import {
 } from "@/components/inputs/googlePlacesHelpers";
 import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import type { AccountMapQuery as AccountMapQueryType } from "@api/queries/__generated__/AccountMapQuery.graphql";
+import { AccountMapStoreSignalsQuery } from "@/api/queries/AccountMapStoreSignalsQuery";
+import type { AccountMapStoreSignalsQuery as AccountMapStoreSignalsQueryType } from "@api/queries/__generated__/AccountMapStoreSignalsQuery.graphql";
+import { InventoryWorkspaceQuery } from "@/api/queries/InventoryQueries";
+import type { InventoryQueriesWorkspaceQuery as InventoryWorkspaceQueryType } from "@api/queries/__generated__/InventoryQueriesWorkspaceQuery.graphql";
 import { fetchAccountList } from "@/components/pages/map/accountListApi";
 import { CoverageMark } from "@/components/pages/map/AccountMapView";
 import {
@@ -278,6 +282,424 @@ const VenueIndexLoader: React.FC<{
       mapQueryRef={mapQueryRef}
       onLoaded={onLoaded}
     />
+  );
+};
+
+type StoreSignalRow =
+  AccountMapStoreSignalsQueryType["response"]["accountMapStoreSignals"][number];
+type InventoryStockRow = NonNullable<
+  InventoryWorkspaceQueryType["response"]["inventoryWorkspace"]
+>["stockItems"][number];
+
+const US_STATE_NAMES: Record<string, string> = {
+  AL: "alabama", AK: "alaska", AZ: "arizona", AR: "arkansas", CA: "california",
+  CO: "colorado", CT: "connecticut", DE: "delaware", DC: "district of columbia",
+  FL: "florida", GA: "georgia", HI: "hawaii", ID: "idaho", IL: "illinois",
+  IN: "indiana", IA: "iowa", KS: "kansas", KY: "kentucky", LA: "louisiana",
+  ME: "maine", MD: "maryland", MA: "massachusetts", MI: "michigan", MN: "minnesota",
+  MS: "mississippi", MO: "missouri", MT: "montana", NE: "nebraska", NV: "nevada",
+  NH: "new hampshire", NJ: "new jersey", NM: "new mexico", NY: "new york",
+  NC: "north carolina", ND: "north dakota", OH: "ohio", OK: "oklahoma",
+  OR: "oregon", PA: "pennsylvania", RI: "rhode island", SC: "south carolina",
+  SD: "south dakota", TN: "tennessee", TX: "texas", UT: "utah", VT: "vermont",
+  VA: "virginia", WA: "washington", WV: "west virginia", WI: "wisconsin",
+  WY: "wyoming",
+};
+
+function normContextText(value: string | null | undefined): string {
+  return (value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function extractStateCodeForContext(address: string, fallbackState: string): string {
+  const fromAddr = marketFromAddress(address).state;
+  if (fromAddr) return fromAddr.toUpperCase();
+  const m = address.match(/,\s*([A-Za-z]{2})(?:\s+\d{5}(?:-\d{4})?|\s*,|\s*$)/);
+  if (m?.[1]) return m[1].toUpperCase();
+  return fallbackState.trim().toUpperCase();
+}
+
+function findMatchingStoreSignal(
+  signals: ReadonlyArray<StoreSignalRow>,
+  venue: string,
+  address: string,
+  stateCode: string,
+): StoreSignalRow | null {
+  const normVenue = normContextText(venue);
+  const normAddr = normContextText(address);
+  const addrStreet = normContextText(address.split(",")[0] ?? "");
+  const targetState = stateCode.trim().toUpperCase();
+  if (!normVenue && !normAddr) return null;
+
+  let best: { row: StoreSignalRow; score: number } | null = null;
+  for (const row of signals) {
+    const hasIntel = Boolean(
+      row.stockoutRisk.trim() ||
+        row.reorderOpportunity.trim() ||
+        row.competitorBrand.trim() ||
+        row.competitorPromo.trim() ||
+        row.managerNote.trim() ||
+        row.managerContact.trim(),
+    );
+    if (!hasIntel) continue;
+
+    const sigState = (row.stateCode ?? "").trim().toUpperCase();
+    if (targetState && sigState && targetState !== sigState) continue;
+
+    const sigAddr = normContextText(row.address);
+    const sigStreet = normContextText((row.address ?? "").split(",")[0] ?? "");
+    const sigName = normContextText(row.storeName || row.chain);
+
+    let score = 0;
+    if (addrStreet.length >= 5 && sigStreet && addrStreet === sigStreet) {
+      score = 100;
+    } else if (
+      normAddr.length >= 8 &&
+      sigAddr.length >= 8 &&
+      (sigAddr.includes(normAddr) || normAddr.includes(sigAddr))
+    ) {
+      score = 90;
+    } else if (normVenue.length >= 3 && sigName && sigName === normVenue) {
+      score = targetState && sigState === targetState ? 80 : 70;
+    } else if (
+      normVenue.length >= 4 &&
+      sigName.length >= 4 &&
+      (sigName.includes(normVenue) || normVenue.includes(sigName))
+    ) {
+      score = targetState && sigState === targetState ? 55 : 40;
+    }
+
+    if (score > 0) {
+      if (
+        !best ||
+        score > best.score ||
+        (score === best.score && (row.eventDate || "") > (best.row.eventDate || ""))
+      ) {
+        best = { row, score };
+      }
+    }
+  }
+  return best?.row ?? null;
+}
+
+function findLowStockGuardrails(
+  stockItems: ReadonlyArray<InventoryStockRow>,
+  address: string,
+  stateCode: string,
+  selectedProductIds: ReadonlySet<string>,
+  selectedProductNames: ReadonlyArray<string>,
+): InventoryStockRow[] {
+  if (stockItems.length === 0) return [];
+  const parsed = marketFromAddress(address);
+  const cityNorm = normContextText(parsed.city);
+  const stateUpper = (parsed.state || stateCode).trim().toUpperCase();
+  const stateFull = stateUpper ? US_STATE_NAMES[stateUpper] ?? "" : "";
+
+  const matchesMarket = (item: InventoryStockRow): boolean => {
+    const hay = `${item.market} ${item.storageAddress}`.toLowerCase();
+    const hayNorm = normContextText(hay);
+    if (cityNorm.length >= 3 && hayNorm.includes(cityNorm)) return true;
+    if (stateFull && hayNorm.includes(stateFull)) return true;
+    if (stateUpper) {
+      const stateWord = new RegExp(`\\b${stateUpper.toLowerCase()}\\b`);
+      if (stateWord.test(hay)) return true;
+    }
+    return false;
+  };
+
+  let scoped = stockItems.filter(matchesMarket);
+  if (scoped.length === 0) {
+    const distinctMarkets = new Set(
+      stockItems.map((i) => normContextText(i.market)).filter(Boolean),
+    );
+    if (distinctMarkets.size === 1) {
+      scoped = [...stockItems];
+    } else {
+      return [];
+    }
+  }
+
+  const selectedNormNames = selectedProductNames
+    .map((n) => normContextText(n))
+    .filter(Boolean);
+  if (selectedProductIds.size > 0 || selectedNormNames.length > 0) {
+    const matchedSkus = scoped.filter((item) => {
+      if (item.productId && selectedProductIds.has(String(item.productId))) {
+        return true;
+      }
+      const itemNorm = normContextText(item.productName || item.skuLabel);
+      if (!itemNorm) return false;
+      return selectedNormNames.some(
+        (n) => itemNorm === n || itemNorm.includes(n) || n.includes(itemNorm),
+      );
+    });
+    if (matchedSkus.length > 0) {
+      scoped = matchedSkus;
+    }
+  }
+
+  return scoped
+    .filter(
+      (item) =>
+        item.quantityOnHand <= 0 ||
+        item.isLowStock ||
+        (item.estimatedWeeksOfSupply != null &&
+          Number.isFinite(item.estimatedWeeksOfSupply) &&
+          item.estimatedWeeksOfSupply < 2),
+    )
+    .sort((a, b) => {
+      if (a.quantityOnHand <= 0 !== b.quantityOnHand <= 0) {
+        return a.quantityOnHand <= 0 ? -1 : 1;
+      }
+      const wa = a.estimatedWeeksOfSupply ?? Number.POSITIVE_INFINITY;
+      const wb = b.estimatedWeeksOfSupply ?? Number.POSITIVE_INFINITY;
+      if (wa !== wb) return wa - wb;
+      return a.quantityOnHand - b.quantityOnHand;
+    });
+}
+
+const DoorSignalsContextReader: React.FC<{
+  tenantId: string;
+  onLoaded: (rows: ReadonlyArray<StoreSignalRow>) => void;
+}> = ({ tenantId, onLoaded }) => {
+  const data = useLazyLoadQuery<AccountMapStoreSignalsQueryType>(
+    AccountMapStoreSignalsQuery,
+    { tenantId },
+    { fetchPolicy: "store-or-network" },
+  );
+  useEffect(() => {
+    onLoaded(data?.accountMapStoreSignals ?? []);
+  }, [data, onLoaded]);
+  return null;
+};
+
+const InventoryStockContextReader: React.FC<{
+  tenantId: string;
+  onLoaded: (rows: ReadonlyArray<InventoryStockRow>) => void;
+}> = ({ tenantId, onLoaded }) => {
+  const data = useLazyLoadQuery<InventoryWorkspaceQueryType>(
+    InventoryWorkspaceQuery,
+    { tenantId },
+    { fetchPolicy: "store-or-network" },
+  );
+  useEffect(() => {
+    onLoaded(data?.inventoryWorkspace?.stockItems ?? []);
+  }, [data, onLoaded]);
+  return null;
+};
+
+const DoorAndStockContextCard: React.FC<{
+  tenantId: string;
+  venue: string;
+  address: string;
+  stateCode: string;
+  selectedProductIds: ReadonlySet<string>;
+  selectedProductNames: ReadonlyArray<string>;
+}> = ({
+  tenantId,
+  venue,
+  address,
+  stateCode,
+  selectedProductIds,
+  selectedProductNames,
+}) => {
+  const [signals, setSignals] = useState<ReadonlyArray<StoreSignalRow>>([]);
+  const [stockItems, setStockItems] = useState<ReadonlyArray<InventoryStockRow>>([]);
+
+  const handleSignals = useCallback(
+    (rows: ReadonlyArray<StoreSignalRow>) => setSignals(rows),
+    [],
+  );
+  const handleStock = useCallback(
+    (rows: ReadonlyArray<InventoryStockRow>) => setStockItems(rows),
+    [],
+  );
+
+  const effectiveState = useMemo(
+    () => extractStateCodeForContext(address, stateCode),
+    [address, stateCode],
+  );
+  const matchedSignal = useMemo(
+    () => findMatchingStoreSignal(signals, venue, address, effectiveState),
+    [signals, venue, address, effectiveState],
+  );
+  const lowStockItems = useMemo(
+    () =>
+      findLowStockGuardrails(
+        stockItems,
+        address,
+        effectiveState,
+        selectedProductIds,
+        selectedProductNames,
+      ),
+    [stockItems, address, effectiveState, selectedProductIds, selectedProductNames],
+  );
+
+  return (
+    <>
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <DoorSignalsContextReader tenantId={tenantId} onLoaded={handleSignals} />
+        </Suspense>
+      </ErrorBoundary>
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <InventoryStockContextReader tenantId={tenantId} onLoaded={handleStock} />
+        </Suspense>
+      </ErrorBoundary>
+
+      {matchedSignal || lowStockItems.length > 0 ? (
+        <div
+          data-testid="request-create-door-stock-context"
+          className="space-y-2.5 text-xs"
+          style={{
+            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+            paddingTop: "0.75rem",
+          }}
+        >
+          <p
+            className="text-xs font-semibold flex items-center gap-1.5"
+            style={{ color: "var(--spark-text)" }}
+          >
+            <MapPin size={12} strokeWidth={2} aria-hidden />
+            <span>Door &amp; Stock Context</span>
+          </p>
+
+          {matchedSignal ? (
+            <div
+              className="rounded-lg p-2.5 space-y-1.5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className="font-semibold truncate"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {matchedSignal.storeName || matchedSignal.chain || "Matched door"}
+                </span>
+                {matchedSignal.eventDate ? (
+                  <span
+                    className="tab-num shrink-0 text-[10.5px]"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {matchedSignal.eventDate.slice(0, 10)}
+                  </span>
+                ) : null}
+              </div>
+              {matchedSignal.stockoutRisk.trim() ? (
+                <p
+                  className="leading-snug font-medium"
+                  style={{ color: "var(--spark-warn-badge-ink, #9a3412)" }}
+                >
+                  Out-of-stock alert: {matchedSignal.stockoutRisk.trim()}
+                </p>
+              ) : null}
+              {matchedSignal.reorderOpportunity.trim() ? (
+                <p
+                  className="leading-snug font-medium"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                >
+                  Buyer reorder lead: {matchedSignal.reorderOpportunity.trim()}
+                </p>
+              ) : null}
+              {matchedSignal.competitorBrand.trim() ||
+              matchedSignal.competitorPromo.trim() ? (
+                <p
+                  className="leading-snug"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  Competitor:{" "}
+                  {[
+                    matchedSignal.competitorBrand.trim(),
+                    matchedSignal.competitorPromo.trim(),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
+              {matchedSignal.managerNote.trim() ? (
+                <p
+                  className="leading-snug line-clamp-2"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Note: {matchedSignal.managerNote.trim()}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {lowStockItems.length > 0 ? (
+            <div
+              role="status"
+              className="rounded-lg p-2.5 space-y-1.5"
+              style={{
+                background: "var(--spark-warn-bg, rgba(239, 90, 42, 0.08))",
+                border: "1px solid var(--spark-warn-border, rgba(239, 90, 42, 0.35))",
+              }}
+            >
+              <p
+                className="font-semibold flex items-center gap-1.5"
+                style={{ color: "var(--spark-warn-badge-ink, #9a3412)" }}
+              >
+                <AlertTriangle size={12} strokeWidth={2} aria-hidden />
+                <span>Low sample stock guardrail</span>
+              </p>
+              <div className="space-y-1">
+                {lowStockItems.slice(0, 3).map((item) => {
+                  const weeks =
+                    item.estimatedWeeksOfSupply != null &&
+                    Number.isFinite(item.estimatedWeeksOfSupply)
+                      ? item.estimatedWeeksOfSupply < 1
+                        ? "<1 wk cover"
+                        : `${item.estimatedWeeksOfSupply.toFixed(1)} wks cover`
+                      : item.quantityOnHand <= 0
+                        ? "Out of stock"
+                        : "Low stock";
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between gap-2 leading-snug"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      <span className="truncate flex items-center gap-1 min-w-0">
+                        <Package size={11} strokeWidth={1.9} className="shrink-0" aria-hidden />
+                        <span className="truncate">
+                          {item.productName || item.skuLabel}
+                          {item.market ? ` (${item.market})` : ""}
+                        </span>
+                      </span>
+                      <span
+                        className="tab-num shrink-0 font-semibold"
+                        style={{ color: "var(--spark-warn-badge-ink, #9a3412)" }}
+                      >
+                        {item.quantityOnHand <= 0
+                          ? "0 on hand"
+                          : `${item.quantityOnHand} · ${weeks}`}
+                      </span>
+                    </div>
+                  );
+                })}
+                {lowStockItems.length > 3 ? (
+                  <p
+                    className="text-[11px] tab-num"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    +{lowStockItems.length - 3} more low-stock{" "}
+                    {lowStockItems.length - 3 === 1 ? "SKU" : "SKUs"} in market
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 };
 
@@ -837,6 +1259,15 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  const qpSkusRaw = searchParams.get("skus") ?? "";
+  const qpSkus = useMemo(
+    () =>
+      qpSkusRaw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    [qpSkusRaw],
+  );
   // Activation Plan deep-link from Plan detail / Tracker (?plan=<id>).
   const activationPlanId = searchParams.get("plan") || null;
   // Field marketing / duplicate deep-link date (YYYY-MM-DD).
@@ -965,6 +1396,62 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
   const [notes, setNotes] = useState(qpNotes);
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(
     new Set(qpProducts),
+  );
+  const skusPrefilledRef = useRef(false);
+  const [prefilledSkuCount, setPrefilledSkuCount] = useState(0);
+  useEffect(() => {
+    if (skusPrefilledRef.current || qpSkus.length === 0 || products.length === 0) {
+      return;
+    }
+    skusPrefilledRef.current = true;
+    const matchedIds: string[] = [];
+    for (const rawSku of qpSkus) {
+      const lower = rawSku.trim().toLowerCase();
+      if (!lower) continue;
+      const exact = products.find(
+        (p) => (p.name ?? "").trim().toLowerCase() === lower,
+      );
+      if (exact) {
+        matchedIds.push(String(exact.id));
+        continue;
+      }
+      const needleNorm = normContextText(rawSku);
+      if (!needleNorm) continue;
+      const exactNorm = products.filter(
+        (p) => normContextText(p.name) === needleNorm,
+      );
+      if (exactNorm.length === 1) {
+        matchedIds.push(String(exactNorm[0].id));
+        continue;
+      }
+      const partial = products.filter((p) => {
+        const candidate = normContextText(p.name);
+        return (
+          candidate.length > 0 &&
+          (candidate.includes(needleNorm) || needleNorm.includes(candidate))
+        );
+      });
+      if (partial.length === 1) {
+        matchedIds.push(String(partial[0].id));
+      }
+    }
+    const uniqueMatched = Array.from(new Set(matchedIds));
+    if (uniqueMatched.length > 0) {
+      setSelectedProducts((prev) => {
+        const next = new Set(prev);
+        for (const id of uniqueMatched) next.add(id);
+        return next;
+      });
+      setPrefilledSkuCount(uniqueMatched.length);
+    }
+  }, [qpSkus, products]);
+  const selectedProductNames = useMemo(
+    () =>
+      products
+        .filter((p) => selectedProducts.has(String(p.id)))
+        .map((p) => p.name ?? "")
+        .filter(Boolean),
+    [products, selectedProducts],
   );
   const showTorchNonActiveFields = useMemo(() => {
     if (!isTorch) return false;
@@ -1171,7 +1658,8 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
     searchParams.has("venue") ||
     searchParams.has("notes") ||
     searchParams.has("requestTypeId") ||
-    searchParams.has("productIds");
+    searchParams.has("productIds") ||
+    searchParams.has("skus");
   const [draftRestored, setDraftRestored] = useState(false);
 
   // Restore once on mount when there's no URL prefill.
@@ -3065,13 +3553,26 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
           return (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <label className="label-mini">
-                Products to sample · {selectedProducts.size} selected
-              </label>
+              <div className="flex items-center gap-2 flex-wrap">
+                <label className="label-mini">
+                  Products to sample · {selectedProducts.size} selected
+                </label>
+                {prefilledSkuCount > 0 ? (
+                  <span
+                    data-testid="request-create-skus-prefill-pill"
+                    className="chip chip-lime tab-num"
+                  >
+                    {`Prefilled ${prefilledSkuCount} ${prefilledSkuCount === 1 ? "SKU" : "SKUs"} from recap`}
+                  </span>
+                ) : null}
+              </div>
               {selectedProducts.size > 0 && (
                 <button
                   type="button"
-                  onClick={() => setSelectedProducts(new Set())}
+                  onClick={() => {
+                    setSelectedProducts(new Set());
+                    setPrefilledSkuCount(0);
+                  }}
                   className="mono text-[10px] transition cursor-pointer"
                   style={{
                     letterSpacing: "0.14em",
@@ -3360,6 +3861,17 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               )}
             </div>
           ) : null}
+
+          {tenantId && (venue.trim() || address.trim() || qpState) ? (
+            <DoorAndStockContextCard
+              tenantId={tenantId}
+              venue={venue}
+              address={address}
+              stateCode={qpState}
+              selectedProductIds={selectedProducts}
+              selectedProductNames={selectedProductNames}
+            />
+          ) : null}
         </div>
       </aside>
       </div>
@@ -3455,10 +3967,85 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
 
 const LOADING_FORM_FALLBACK = (
   <div
-    className="spark-card p-8 text-center text-sm max-w-5xl mx-auto"
-    style={{ color: "var(--spark-text-meta)" }}
+    className="max-w-5xl mx-auto space-y-6"
+    aria-busy="true"
+    aria-label="Loading activation form"
   >
-    Loading form…
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="space-y-2.5 flex-1 min-w-[220px]">
+        <div className="spark-skeleton skeleton-block h-3 w-36 rounded-md" />
+        <div className="spark-skeleton skeleton-block h-9 w-72 max-w-full rounded-lg" />
+        <div className="spark-skeleton skeleton-block h-4 w-96 max-w-full rounded-md" />
+      </div>
+      <div className="spark-skeleton skeleton-block h-10 w-64 rounded-full" />
+    </div>
+    <div className="spark-skeleton skeleton-block h-11 w-full rounded-lg" />
+    <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
+      <div className="spark-card p-6 lg:p-8 space-y-6">
+        <div className="space-y-2">
+          <div className="spark-skeleton skeleton-block h-3 w-20 rounded-md" />
+          <div className="spark-skeleton skeleton-block h-11 w-full rounded-xl" />
+        </div>
+        <div className="space-y-2">
+          <div className="spark-skeleton skeleton-block h-3 w-24 rounded-md" />
+          <div className="spark-skeleton skeleton-block h-11 w-full rounded-xl" />
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <div className="spark-skeleton skeleton-block h-3 w-16 rounded-md" />
+            <div className="spark-skeleton skeleton-block h-11 w-full rounded-xl" />
+          </div>
+          <div className="space-y-2">
+            <div className="spark-skeleton skeleton-block h-3 w-24 rounded-md" />
+            <div className="spark-skeleton skeleton-block h-11 w-full rounded-xl" />
+          </div>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <div className="spark-skeleton skeleton-block h-3 w-28 rounded-md" />
+            <div className="spark-skeleton skeleton-block h-11 w-full rounded-xl" />
+          </div>
+          <div className="space-y-2">
+            <div className="spark-skeleton skeleton-block h-3 w-24 rounded-md" />
+            <div className="spark-skeleton skeleton-block h-11 w-full rounded-xl" />
+          </div>
+        </div>
+        <div className="space-y-2.5">
+          <div className="spark-skeleton skeleton-block h-3 w-40 rounded-md" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="spark-skeleton skeleton-block h-28 rounded-xl" />
+            ))}
+          </div>
+        </div>
+        <div className="space-y-2">
+          <div className="spark-skeleton skeleton-block h-3 w-24 rounded-md" />
+          <div className="spark-skeleton skeleton-block h-24 w-full rounded-xl" />
+        </div>
+      </div>
+      <aside
+        aria-hidden="true"
+        className="hidden lg:block spark-card p-5 space-y-4"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="spark-skeleton skeleton-block h-4 w-36 rounded-md" />
+          <div className="spark-skeleton skeleton-block h-5 w-14 rounded-full" />
+        </div>
+        {[0, 1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className="space-y-2 pt-3"
+            style={{
+              borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+            }}
+          >
+            <div className="spark-skeleton skeleton-block h-3 w-24 rounded-md" />
+            <div className="spark-skeleton skeleton-block h-4 w-44 rounded-md" />
+            <div className="spark-skeleton skeleton-block h-3 w-36 rounded-md" />
+          </div>
+        ))}
+      </aside>
+    </div>
   </div>
 );
 

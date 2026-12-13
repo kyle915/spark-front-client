@@ -1,6 +1,14 @@
-import { Suspense, useMemo, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { AlertTriangle, Download } from "lucide-react";
+import { AlertTriangle, Download, FileText, RefreshCw } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -9,11 +17,19 @@ import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import {
+  useReportingPeriodStore,
+  type SharedReportingPeriod,
+} from "@/store/reportingPeriodStore";
+import {
   matchesTerritoryScope,
+  territoryFilterArgs,
   useActiveTerritoryScope,
   useTerritoryStore,
   type ActiveTerritoryScope,
 } from "@/store/territoryStore";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
+import type { FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { EventTypeQuery } from "@/api/queries/EventTypeQuery";
 import type { EventTypeQuery as EventTypeQueryType } from "@api/queries/__generated__/EventTypeQuery.graphql";
 import { TenantMetroBreakdownQuery } from "@/api/queries/TenantMetroBreakdownQuery";
@@ -48,12 +64,52 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const toIsoDate = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-const weeksAgoRange = (weeks: number): { start: string; end: string } => {
-  const end = new Date();
-  const start = new Date();
+// eslint-disable-next-line react-refresh/only-export-components
+export const weeksAgoRange = (
+  weeks: number,
+  now: Date = new Date(),
+): { start: string; end: string } => {
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(end);
   start.setDate(start.getDate() - (weeks * 7 - 1));
   return { start: toIsoDate(start), end: toIsoDate(end) };
 };
+
+function rangeFromSharedPeriod(
+  period: SharedReportingPeriod | null,
+  now: Date = new Date(),
+): { start: string; end: string } {
+  if (!period) return weeksAgoRange(1, now);
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const endIso = toIsoDate(end);
+  if (period === "ytd") {
+    return { start: `${end.getFullYear()}-01-01`, end: endIso };
+  }
+  const days = period === "30d" ? 29 : period === "90d" ? 89 : 179;
+  const start = new Date(end);
+  start.setDate(start.getDate() - days);
+  return { start: toIsoDate(start), end: endIso };
+}
+
+function inferSharedPeriodFromDates(
+  start: string,
+  end: string,
+  now: Date = new Date(),
+): SharedReportingPeriod {
+  const todayIso = toIsoDate(now);
+  if (start === `${now.getFullYear()}-01-01` && end === todayIso) {
+    return "ytd";
+  }
+  const sMs = Date.parse(start);
+  const eMs = Date.parse(end);
+  if (Number.isFinite(sMs) && Number.isFinite(eMs) && eMs >= sMs) {
+    const days = Math.round((eMs - sMs) / 86_400_000) + 1;
+    if (days <= 45) return "30d";
+    if (days <= 135) return "90d";
+    return "180d";
+  }
+  return "30d";
+}
 
 // Plain "YYYY-MM-DD" -> "Jul 2", parsed as a local wall date (no UTC
 // shift) — same construction as MetroBreakdownCard.tsx's shortDate.
@@ -80,13 +136,28 @@ const fmtDateTime = (iso: string | null | undefined): string => {
   });
 };
 
-const fmtNum = (v: number) => v.toLocaleString();
+const fmtNum = (v: number) => v.toLocaleString("en-US");
 
-const PRESETS: { key: string; label: string; weeks: number }[] = [
+const PRESETS: { key: "1w" | "4w" | "8w"; label: string; weeks: number }[] = [
   { key: "1w", label: "This week", weeks: 1 },
   { key: "4w", label: "Last 4 weeks", weeks: 4 },
   { key: "8w", label: "Last 8 weeks", weeks: 8 },
 ];
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function resolveActiveFieldSamplingPreset(
+  startDate: string,
+  endDate: string,
+  now: Date = new Date(),
+): "1w" | "4w" | "8w" | null {
+  for (const preset of PRESETS) {
+    const expected = weeksAgoRange(preset.weeks, now);
+    if (startDate === expected.start && endDate === expected.end) {
+      return preset.key;
+    }
+  }
+  return null;
+}
 
 // A function so the colour scheme is read at render, not at import.
 const inputStyle = (): React.CSSProperties => ({
@@ -98,15 +169,87 @@ const inputStyle = (): React.CSSProperties => ({
   colorScheme: inputColorScheme(),
 });
 
-const eyebrow: React.CSSProperties = {
-  color: "var(--spark-text-meta)",
-};
-
 const dim: React.CSSProperties = { color: "var(--spark-text-meta)" };
 const dimmer: React.CSSProperties = { color: "var(--spark-text-meta)" };
 
 const modeLabel = (mode: string): string =>
-  mode === "quantity" ? "Units" : mode === "sessions" ? "Sessions (approx.)" : "No data";
+  mode === "quantity"
+    ? "Units"
+    : mode === "sessions"
+      ? "Sessions (approx.)"
+      : "No data";
+
+const FieldSamplingReportSkeleton: React.FC = () => (
+  <div
+    className="space-y-5"
+    aria-busy="true"
+    aria-label="Loading field sampling report"
+    data-testid="field-sampling-skeleton"
+  >
+    {/* Controls skeleton */}
+    <div className="spark-card p-4 flex flex-wrap items-center gap-2">
+      <div className="spark-skeleton skeleton-block h-7 w-24 rounded-full" />
+      <div className="spark-skeleton skeleton-block h-7 w-28 rounded-full" />
+      <div className="spark-skeleton skeleton-block h-7 w-28 rounded-full" />
+      <div className="spark-skeleton skeleton-block h-8 w-36 rounded-lg" />
+      <div className="spark-skeleton skeleton-block h-8 w-36 rounded-lg" />
+      <div className="spark-skeleton skeleton-block h-8 w-32 rounded-lg ml-auto" />
+    </div>
+
+    {/* 4-tile fused KPI band skeleton */}
+    <div className="spark-card overflow-hidden">
+      <div
+        className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+        style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+      >
+        {[0, 1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className="px-4 py-3.5 space-y-2"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <div className="spark-skeleton skeleton-block h-3 w-28 rounded" />
+            <div className="spark-skeleton skeleton-block h-7 w-20 rounded" />
+            <div className="spark-skeleton skeleton-block h-3 w-24 rounded" />
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* 2-column SKU breakdowns skeleton */}
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {[0, 1].map((col) => (
+        <div key={col} className="spark-card p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="spark-skeleton skeleton-block h-4 w-44 rounded" />
+            <div className="spark-skeleton skeleton-block h-5 w-16 rounded-full" />
+          </div>
+          {[0, 1, 2, 3].map((row) => (
+            <div
+              key={row}
+              className="flex items-center justify-between gap-3 py-2"
+              style={{ borderBottom: "1px solid var(--spark-border)" }}
+            >
+              <div className="spark-skeleton skeleton-block h-3.5 w-40 rounded" />
+              <div className="spark-skeleton skeleton-block h-3.5 w-16 rounded" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+
+    {/* Locations hit skeleton */}
+    <div className="spark-card p-5 space-y-3">
+      <div className="spark-skeleton skeleton-block h-4 w-32 rounded" />
+      {[0, 1, 2, 3].map((row) => (
+        <div
+          key={row}
+          className="spark-skeleton skeleton-block h-8 w-full rounded"
+        />
+      ))}
+    </div>
+  </div>
+);
 
 const SkuBreakdownCard: React.FC<{
   title: string;
@@ -115,6 +258,7 @@ const SkuBreakdownCard: React.FC<{
   items: readonly { readonly product: string; readonly total: number }[];
 }> = ({ title, subtitle, mode, items }) => {
   const total = items.reduce((sum, i) => sum + i.total, 0);
+  const maxItem = Math.max(0, ...items.map((i) => i.total));
   return (
     <div className="spark-card p-5">
       <div className="flex items-start justify-between gap-3 mb-1">
@@ -139,58 +283,101 @@ const SkuBreakdownCard: React.FC<{
           No SKU data in this window.
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="spark-table-scroll max-h-[380px] overflow-y-auto">
           <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
+            <thead className="spark-sticky-thead">
+              <tr
+                className="text-[11px] uppercase tracking-wider"
+                style={{
+                  color: "var(--spark-text-meta)",
+                  borderBottom: "1px solid var(--spark-border)",
+                }}
+              >
+                <th scope="col" className="text-left py-2 pr-3 font-semibold">
+                  SKU
+                </th>
+                <th
+                  scope="col"
+                  className="text-right py-2 px-2 font-semibold whitespace-nowrap"
+                >
+                  Share
+                </th>
+                <th
+                  scope="col"
+                  className="text-right py-2 pl-2 font-semibold whitespace-nowrap"
+                >
+                  {mode === "sessions" ? "Sessions" : "Total"}
+                </th>
+              </tr>
+            </thead>
             <tbody>
-              {(() => {
-                const maxItem = Math.max(1, ...items.map((i) => i.total));
-                return items.map((item) => {
-                  const barPct = Math.min(100, Math.round((item.total / maxItem) * 100));
-                  const sharePct = total > 0 ? Math.round((item.total / total) * 100) : 0;
-                  return (
-                    <tr
-                      key={item.product}
-                      style={{ borderBottom: "1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb),0.06))" }}
+              {items.map((item) => {
+                const barPct = computeMicroBarPct(item.total, maxItem);
+                const sharePct =
+                  total > 0 ? Math.round((item.total / total) * 100) : 0;
+                return (
+                  <tr
+                    key={item.product}
+                    style={{
+                      borderBottom:
+                        "1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb),0.06))",
+                    }}
+                  >
+                    <td
+                      className="py-2 pr-3 font-medium"
+                      style={{ color: "var(--spark-text)" }}
                     >
-                      <td className="py-2 pr-3" style={{ color: "var(--spark-text)" }}>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-medium">{item.product}</span>
-                          <span className="tab-num text-xs shrink-0" style={dim}>
-                            {sharePct}%
-                          </span>
-                        </div>
-                        <div
-                          className="mt-1 h-1.5 rounded-sm overflow-hidden"
-                          style={{ background: "rgba(var(--spark-ink-rgb),0.06)" }}
-                        >
-                          <div
-                            className="h-full rounded-sm"
+                      <span className="block truncate">{item.product}</span>
+                    </td>
+                    <td
+                      className="py-2 px-2 text-right tab-num whitespace-nowrap"
+                      style={dim}
+                    >
+                      {sharePct}%
+                    </td>
+                    <td className="py-2 pl-2 text-right tab-num font-semibold whitespace-nowrap">
+                      <div className="relative inline-flex min-w-[76px] justify-end px-1.5 py-0.5 rounded-[4px] overflow-hidden">
+                        {barPct > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-y-0 right-0 rounded-[4px]"
                             style={{
                               width: `${barPct}%`,
-                              background: "rgba(var(--spark-ink-rgb),0.45)",
+                              background: "rgba(var(--spark-ink-rgb), 0.13)",
                             }}
                           />
-                        </div>
-                      </td>
-                      <td className="py-2 text-right tabular-nums font-semibold align-top">
-                        {fmtNum(item.total)}
-                      </td>
-                    </tr>
-                  );
-                });
-              })()}
-              <tr>
-                <td className="pt-2 font-semibold" style={dim}>
+                        ) : null}
+                        <span className="relative z-[1]">
+                          {fmtNum(item.total)}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr
+                className="font-semibold tab-num"
+                style={{
+                  borderTop: "1px solid var(--spark-border)",
+                  background: "var(--spark-surface)",
+                }}
+              >
+                <td className="pt-2.5 pb-1 pr-3" style={dim}>
                   Total
                 </td>
+                <td className="pt-2.5 pb-1 px-2 text-right" style={dim}>
+                  100%
+                </td>
                 <td
-                  className="pt-2 text-right tabular-nums font-semibold"
+                  className="pt-2.5 pb-1 pl-2 text-right"
                   style={{ color: "var(--spark-text)" }}
                 >
                   {fmtNum(total)}
                 </td>
               </tr>
-            </tbody>
+            </tfoot>
           </table>
         </div>
       )}
@@ -198,13 +385,20 @@ const SkuBreakdownCard: React.FC<{
   );
 };
 
-function downloadFieldSamplingCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+function downloadFieldSamplingCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number | null | undefined)[][],
+) {
   const esc = (v: string | number | null | undefined) => {
     const s = v == null ? "" : String(v);
     const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
     return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const csv = [
+    headers.map(esc).join(","),
+    ...rows.map((r) => r.map(esc).join(",")),
+  ].join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -214,11 +408,36 @@ function downloadFieldSamplingCsv(filename: string, headers: string[], rows: (st
   URL.revokeObjectURL(url);
 }
 
-const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = ({ tenantId, scope }) => {
+const ReportBody: React.FC<{
+  tenantId: string;
+  scope: ActiveTerritoryScope;
+}> = ({ tenantId, scope }) => {
   const { showAlert } = useAlertStore();
-  const initial = weeksAgoRange(1);
-  const [startDate, setStartDate] = useState(initial.start);
-  const [endDate, setEndDate] = useState(initial.end);
+  const sharedPeriod = useReportingPeriodStore((s) => s.period);
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
+  const prevSharedPeriodRef = useRef<SharedReportingPeriod | null>(sharedPeriod);
+
+  const initialRange = useMemo(
+    () => rangeFromSharedPeriod(useReportingPeriodStore.getState().period),
+    [],
+  );
+  const [startDate, setStartDate] = useState(initialRange.start);
+  const [endDate, setEndDate] = useState(initialRange.end);
+  const [isPending, startTransition] = useTransition();
+  const [refreshNonce, setRefreshNonce] = useState(0);
+
+  // 2-way sync when shared reporting period changes externally (Overview / Reports)
+  useEffect(() => {
+    if (sharedPeriod === prevSharedPeriodRef.current) return;
+    prevSharedPeriodRef.current = sharedPeriod;
+    if (!sharedPeriod) return;
+    const next = rangeFromSharedPeriod(sharedPeriod);
+    startTransition(() => {
+      setStartDate(next.start);
+      setEndDate(next.end);
+    });
+  }, [sharedPeriod]);
+
   // undefined = auto-detect "Field Sampling"; null = user picked "All
   // event types" — same three-state convention as MetroBreakdownCard.
   const [eventTypeOverride, setEventTypeOverride] = useState<
@@ -226,10 +445,16 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
   >(undefined);
   const [market, setMarket] = useState<string | null>(null);
 
+  const queryPolicy =
+    refreshNonce > 0 ? "network-only" : "store-and-network";
+
   const eventTypesData = useLazyLoadQuery<EventTypeQueryType>(
     EventTypeQuery,
     { filters: { tenantId: tenantId ?? "" }, first: 50 },
-    { fetchPolicy: "store-or-network" },
+    {
+      fetchPolicy: queryPolicy,
+      fetchKey: `fs-event-types|${tenantId}|${refreshNonce}`,
+    },
   );
   const eventTypes = useMemo(
     () =>
@@ -248,11 +473,7 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
     eventTypeOverride !== undefined ? eventTypeOverride : defaultEventTypeId;
 
   // A fixed, wide (~2-year) probe window purely to populate the market
-  // dropdown's options — independent of the report's own date range, same
-  // "fetch options once" posture as the event-type query above. The
-  // FieldSamplingReport type has no standalone "known markets" field, so
-  // this reuses tenantMetroBreakdown's `metros` list instead of adding a
-  // redundant backend query.
+  // dropdown's options — independent of the report's own date range.
   const marketProbeRange = useMemo(() => weeksAgoRange(104), []);
   const marketsData = useLazyLoadQuery<TenantMetroBreakdownQueryType>(
     TenantMetroBreakdownQuery,
@@ -262,14 +483,29 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
       endDate: marketProbeRange.end,
       eventTypeId: effectiveEventTypeId,
     },
-    { fetchPolicy: "store-or-network" },
+    {
+      fetchPolicy: queryPolicy,
+      fetchKey: `fs-markets|${tenantId}|${effectiveEventTypeId ?? ""}|${refreshNonce}`,
+    },
   );
   const markets = marketsData?.tenantMetroBreakdown?.metros ?? [];
 
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+
   const data = useLazyLoadQuery<TenantFieldSamplingReportQueryType>(
     TenantFieldSamplingReportQuery,
-    { tenantId, startDate, endDate, eventTypeId: effectiveEventTypeId, market },
-    { fetchPolicy: "network-only" },
+    {
+      tenantId,
+      startDate,
+      endDate,
+      eventTypeId: effectiveEventTypeId,
+      market,
+      ...territoryArgs,
+    },
+    {
+      fetchPolicy: queryPolicy,
+      fetchKey: `fs-report|${tenantId}|${startDate}|${endDate}|${effectiveEventTypeId ?? ""}|${market ?? ""}|${refreshNonce}`,
+    },
   );
   const report = data.tenantFieldSamplingReport;
 
@@ -312,6 +548,66 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
     [report.callouts, scope],
   );
 
+  // Market stop density for inline micro-bars in Locations Hit
+  const { marketStopCounts, maxMarketStops } = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const loc of visibleLocations) {
+      const key = (loc.market ?? "Unspecified").trim() || "Unspecified";
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    let maxCount = 0;
+    for (const c of counts.values()) {
+      if (c > maxCount) maxCount = c;
+    }
+    return { marketStopCounts: counts, maxMarketStops: maxCount };
+  }, [visibleLocations]);
+
+  const kpiItems = useMemo<FusedKpiTabItem[]>(
+    () => [
+      {
+        key: "perHour",
+        label: basisLabels.perHour,
+        figure:
+          report.samplesPerHour.perHour != null
+            ? report.samplesPerHour.perHour.toFixed(2)
+            : "—",
+        note: report.samplesPerHour.estimated
+          ? "Includes scheduled shift duration"
+          : "Clocked sampling velocity",
+      },
+      {
+        key: "windowSamples",
+        label: basisLabels.total,
+        figure: fmtNum(report.samplesPerHour.samples),
+        note: `${shortDate(startDate)} – ${shortDate(endDate)}`,
+      },
+      {
+        key: "hours",
+        label: "Hours (window)",
+        figure: report.samplesPerHour.hours.toFixed(1),
+        note: `${visibleLocations.length} stop${visibleLocations.length === 1 ? "" : "s"} in window`,
+      },
+      {
+        key: "ytd",
+        label: "Samples YTD",
+        figure: fmtNum(ytdTotal),
+        note: "Jan 1 – Today",
+      },
+    ],
+    [
+      basisLabels.perHour,
+      basisLabels.total,
+      report.samplesPerHour.perHour,
+      report.samplesPerHour.estimated,
+      report.samplesPerHour.samples,
+      report.samplesPerHour.hours,
+      startDate,
+      endDate,
+      visibleLocations.length,
+      ytdTotal,
+    ],
+  );
+
   const [commitSummary, summaryInFlight] =
     useMutation<GenerateFieldSamplingCalloutSummaryMutationType>(
       GenerateFieldSamplingCalloutSummaryMutation,
@@ -323,7 +619,13 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
 
   const requestSummary = () => {
     commitSummary({
-      variables: { tenantId, startDate, endDate, eventTypeId: effectiveEventTypeId, market },
+      variables: {
+        tenantId,
+        startDate,
+        endDate,
+        eventTypeId: effectiveEventTypeId,
+        market,
+      },
       onCompleted: (res) => {
         const summary = res.generateFieldSamplingCalloutSummary?.summary ?? null;
         setAiSummary(summary);
@@ -335,54 +637,108 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
           );
         }
       },
-      onError: (err) => showAlert(`Couldn't generate summary: ${err.message}`, "error"),
+      onError: (err) =>
+        showAlert(`Couldn't generate summary: ${err.message}`, "error"),
     });
   };
 
-  const applyPreset = (n: number) => {
-    const r = weeksAgoRange(n);
-    setStartDate(r.start);
-    setEndDate(r.end);
+  const commitDateRange = useCallback(
+    (nextStart: string, nextEnd: string) => {
+      const inferred = inferSharedPeriodFromDates(nextStart, nextEnd);
+      prevSharedPeriodRef.current = inferred;
+      setSharedPeriod(inferred);
+      startTransition(() => {
+        setStartDate(nextStart);
+        setEndDate(nextEnd);
+      });
+    },
+    [setSharedPeriod],
+  );
+
+  const applyPreset = (weeks: number) => {
+    const r = weeksAgoRange(weeks);
+    commitDateRange(r.start, r.end);
   };
 
+  const activePreset = useMemo(
+    () => resolveActiveFieldSamplingPreset(startDate, endDate),
+    [startDate, endDate],
+  );
+
   return (
-    <>
+    <div className={isPending ? "space-y-5 spark-pending-dim" : "space-y-5"}>
       {/* Controls */}
       <div className="spark-card p-4 flex flex-wrap items-center gap-2">
-        {PRESETS.map((p) => (
-          <button
-            key={p.key}
-            type="button"
-            onClick={() => applyPreset(p.weeks)}
-            className="text-xs px-2.5 py-1 rounded-full transition spark-row-hover"
-            style={{ border: "1px solid rgba(var(--spark-ink-rgb),0.14)", color: "var(--spark-text-secondary)" }}
-          >
-            {p.label}
-          </button>
-        ))}
-        <span className="mono text-[10px] mx-1" style={dimmer}>
+        <div
+          className="inline-flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Quick date range presets"
+        >
+          {PRESETS.map((p) => {
+            const isActive = activePreset === p.key;
+            return (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={isActive}
+                data-testid={`field-sampling-preset-${p.key}`}
+                onClick={() => applyPreset(p.weeks)}
+                className={`text-xs px-2.5 py-1 rounded-full transition cursor-pointer ${
+                  isActive ? "font-semibold" : "font-medium spark-row-hover"
+                }`}
+                style={
+                  isActive
+                    ? {
+                        background: "var(--spark-lime)",
+                        border: "1px solid var(--spark-lime)",
+                        color: "var(--spark-on-accent)",
+                      }
+                    : {
+                        background: "transparent",
+                        border: "1px solid rgba(var(--spark-ink-rgb),0.14)",
+                        color: "var(--spark-text-secondary)",
+                      }
+                }
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+        <span className="mono text-[11px] mx-1" style={dimmer}>
           OR
         </span>
         <input
           type="date"
+          aria-label="Start date"
           value={startDate}
           max={endDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          className="text-xs"
+          onChange={(e) => {
+            const nextStart = e.target.value;
+            if (nextStart) commitDateRange(nextStart, endDate);
+          }}
+          className="text-xs tab-num"
           style={inputStyle()}
         />
         <span style={dimmer}>–</span>
         <input
           type="date"
+          aria-label="End date"
           value={endDate}
           min={startDate}
-          onChange={(e) => setEndDate(e.target.value)}
-          className="text-xs"
+          onChange={(e) => {
+            const nextEnd = e.target.value;
+            if (nextEnd) commitDateRange(startDate, nextEnd);
+          }}
+          className="text-xs tab-num"
           style={inputStyle()}
         />
         <select
+          aria-label="Filter by market"
           value={market ?? ""}
-          onChange={(e) => setMarket(e.target.value || null)}
+          onChange={(e) =>
+            startTransition(() => setMarket(e.target.value || null))
+          }
           className="text-xs ml-auto"
           style={inputStyle()}
         >
@@ -395,8 +751,13 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
         </select>
         {eventTypes.length > 1 && (
           <select
+            aria-label="Filter by event type"
             value={effectiveEventTypeId ?? ""}
-            onChange={(e) => setEventTypeOverride(e.target.value || null)}
+            onChange={(e) =>
+              startTransition(() =>
+                setEventTypeOverride(e.target.value || null),
+              )
+            }
             className="text-xs"
             style={inputStyle()}
           >
@@ -410,10 +771,30 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
         )}
         <button
           type="button"
+          onClick={() => startTransition(() => setRefreshNonce((n) => n + 1))}
+          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          title="Refresh report from server"
+          data-testid="field-sampling-refresh-btn"
+        >
+          <RefreshCw
+            size={12.5}
+            className={isPending ? "animate-spin" : ""}
+            aria-hidden="true"
+          />
+          <span>Refresh</span>
+        </button>
+        <button
+          type="button"
           onClick={() =>
             downloadFieldSamplingCsv(
               `field-sampling-${startDate}-to-${endDate}.csv`,
-              ["Section", "Date / SKU", "Market", "Corridor / Value", "Address / Notes"],
+              [
+                "Section",
+                "Date / SKU",
+                "Market",
+                "Corridor / Value",
+                "Address / Notes",
+              ],
               [
                 ...report.weekSkuBreakdown.items.map((item) => [
                   "Window SKU",
@@ -446,38 +827,28 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
         </button>
       </div>
 
-      {/* KPI strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          {
-            label: basisLabels.perHour,
-            value: report.samplesPerHour.perHour != null ? report.samplesPerHour.perHour.toFixed(2) : "—",
-          },
-          { label: basisLabels.total, value: fmtNum(report.samplesPerHour.samples) },
-          { label: "Hours (window)", value: report.samplesPerHour.hours.toFixed(1) },
-          { label: "Samples YTD", value: fmtNum(ytdTotal) },
-        ].map((t) => (
-          <div
-            key={t.label}
-            className="spark-card rounded-2xl px-4 py-3"
-          >
-            <p className="text-xs font-medium" style={eyebrow}>
-              {t.label}
-            </p>
-            <p className="text-xl font-bold tabular-nums mt-1">{t.value}</p>
-          </div>
-        ))}
+      {/* Fused KPI Header Band */}
+      <div className="spark-card overflow-hidden">
+        <FusedKpiHeaderBand
+          items={kpiItems}
+          ariaLabel="Field sampling summary metrics"
+        />
       </div>
+
       {basisLabels.note ? (
         <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
           {basisLabels.note}
         </p>
       ) : null}
       {report.samplesPerHour.estimated && (
-        <p className="text-xs inline-flex items-center gap-1.5" style={{ color: "var(--spark-flag-ink)" }}>
+        <p
+          className="text-xs inline-flex items-center gap-1.5"
+          style={{ color: "var(--spark-flag-ink)" }}
+        >
           <AlertTriangle size={14} strokeWidth={1.75} className="shrink-0" />
           <span>
-            At least one shift in this window has no real clock-in/out pair — scheduled duration was used for hours.
+            At least one shift in this window has no real clock-in/out pair —
+            scheduled duration was used for hours.
           </span>
         </p>
       )}
@@ -501,47 +872,111 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
       {/* Locations hit */}
       <div className="spark-card p-5">
         <h3 className="font-bold text-sm mb-1">Locations Hit</h3>
-        <p className="text-xs mb-3" style={dimmer}>
-          {visibleLocations.length} stop{visibleLocations.length === 1 ? "" : "s"} in window
+        <p className="text-xs mb-3 tab-num" style={dimmer}>
+          {visibleLocations.length} stop
+          {visibleLocations.length === 1 ? "" : "s"} in window
         </p>
         {visibleLocations.length === 0 ? (
           <p className="text-xs py-4 text-center" style={dim}>
             No stops recorded in this window.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="spark-table-scroll max-h-[420px] overflow-y-auto">
             <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
-              <thead>
-                <tr style={{ borderBottom: "1px solid var(--spark-border, #1f2418)" }}>
-                  <th className="text-left py-2 pr-3 font-normal mono" style={{ ...dim, letterSpacing: "0.06em" }}>
+              <thead className="spark-sticky-thead">
+                <tr
+                  className="text-[11px] uppercase tracking-wider"
+                  style={{
+                    borderBottom: "1px solid var(--spark-border, #1f2418)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  <th
+                    scope="col"
+                    className="text-left py-2 pr-3 font-semibold mono"
+                  >
                     DATE
                   </th>
-                  <th className="text-left py-2 pr-3 font-normal mono" style={{ ...dim, letterSpacing: "0.06em" }}>
+                  <th
+                    scope="col"
+                    className="text-left py-2 pr-3 font-semibold mono"
+                  >
                     MARKET
                   </th>
-                  <th className="text-left py-2 pr-3 font-normal mono" style={{ ...dim, letterSpacing: "0.06em" }}>
+                  <th
+                    scope="col"
+                    className="text-left py-2 pr-3 font-semibold mono"
+                  >
                     CORRIDOR
                   </th>
-                  <th className="text-left py-2 font-normal mono" style={{ ...dim, letterSpacing: "0.06em" }}>
+                  <th
+                    scope="col"
+                    className="text-left py-2 pr-3 font-semibold mono"
+                  >
                     ADDRESS
+                  </th>
+                  <th
+                    scope="col"
+                    className="text-right py-2 pl-2 font-semibold mono whitespace-nowrap"
+                  >
+                    MARKET STOPS
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {visibleLocations.map((loc, i) => (
-                  <tr key={i} style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)" }}>
-                    <td className="py-1.5 pr-3" style={{ color: "var(--spark-text-secondary)" }}>
-                      {shortDate(loc.date)}
-                    </td>
-                    <td className="py-1.5 pr-3 font-semibold">{loc.market ?? "—"}</td>
-                    <td className="py-1.5 pr-3" style={{ color: "var(--spark-text)" }}>
-                      {loc.corridor ?? "—"}
-                    </td>
-                    <td className="py-1.5" style={dim}>
-                      {loc.address ?? "—"}
-                    </td>
-                  </tr>
-                ))}
+                {visibleLocations.map((loc, i) => {
+                  const marketKey =
+                    (loc.market ?? "Unspecified").trim() || "Unspecified";
+                  const marketCount = marketStopCounts.get(marketKey) ?? 0;
+                  const barPct = computeMicroBarPct(
+                    marketCount,
+                    maxMarketStops,
+                  );
+                  return (
+                    <tr
+                      key={i}
+                      style={{
+                        borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)",
+                      }}
+                    >
+                      <td
+                        className="py-2 pr-3 tab-num whitespace-nowrap"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {shortDate(loc.date)}
+                      </td>
+                      <td className="py-2 pr-3 font-semibold">
+                        {loc.market ?? "—"}
+                      </td>
+                      <td
+                        className="py-2 pr-3"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {loc.corridor ?? "—"}
+                      </td>
+                      <td className="py-2 pr-3" style={dim}>
+                        {loc.address ?? "—"}
+                      </td>
+                      <td className="py-2 pl-2 text-right tab-num whitespace-nowrap">
+                        <div className="relative inline-flex min-w-[54px] justify-end px-1.5 py-0.5 rounded-[4px] overflow-hidden">
+                          {barPct > 0 ? (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-y-0 right-0 rounded-[4px]"
+                              style={{
+                                width: `${barPct}%`,
+                                background: "rgba(var(--spark-ink-rgb), 0.11)",
+                              }}
+                            />
+                          ) : null}
+                          <span className="relative z-[1] font-semibold">
+                            {marketCount}
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -553,13 +988,14 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
         <div className="flex items-baseline justify-between mb-1">
           <h3 className="font-bold text-sm">Coming Up — Next 7 Days</h3>
           {report.upcoming.total > report.upcoming.items.length && (
-            <span className="mono text-[10px]" style={dimmer}>
+            <span className="mono text-[11px] tab-num" style={dimmer}>
               +{report.upcoming.total - report.upcoming.items.length} MORE
             </span>
           )}
         </div>
-        <p className="mono text-[10px] mb-3" style={dimmer}>
-          {report.upcoming.total} SHIFT{report.upcoming.total === 1 ? "" : "S"} SCHEDULED
+        <p className="mono text-[11px] mb-3 tab-num" style={dimmer}>
+          {report.upcoming.total} SHIFT{report.upcoming.total === 1 ? "" : "S"}{" "}
+          SCHEDULED
         </p>
         {visibleUpcoming.length === 0 ? (
           <p className="text-xs py-4 text-center" style={dim}>
@@ -571,10 +1007,14 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
               <li
                 key={i}
                 className="flex flex-wrap items-baseline justify-between gap-2 py-2"
-                style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)" }}
+                style={{
+                  borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)",
+                }}
               >
                 <div>
-                  <span className="font-semibold text-xs">{shift.market ?? shift.name ?? "—"}</span>
+                  <span className="font-semibold text-xs">
+                    {shift.market ?? shift.name ?? "—"}
+                  </span>
                   {shift.corridor && (
                     <span className="text-xs ml-2" style={dim}>
                       {shift.corridor}
@@ -586,7 +1026,10 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
                     </div>
                   )}
                 </div>
-                <span className="mono text-[10px]" style={{ color: "var(--spark-lime, #f2f3ee)" }}>
+                <span
+                  className="mono text-[11px] tab-num"
+                  style={{ color: "var(--spark-lime, #f2f3ee)" }}
+                >
                   {fmtDateTime(shift.startTime)}
                 </span>
               </li>
@@ -600,8 +1043,9 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
         <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
           <div>
             <h3 className="font-bold text-sm">Field Call-Outs</h3>
-            <p className="mono text-[10px] mt-1" style={dimmer}>
-              {report.callouts.length} NOTE{report.callouts.length === 1 ? "" : "S"} IN WINDOW
+            <p className="mono text-[11px] mt-1 tab-num" style={dimmer}>
+              {report.callouts.length} NOTE
+              {report.callouts.length === 1 ? "" : "S"} IN WINDOW
             </p>
           </div>
           <button
@@ -613,10 +1057,16 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
                 ? "No field call-outs in this window to summarize."
                 : undefined
             }
-            className="text-xs px-3 py-1.5 rounded-lg font-semibold disabled:opacity-40"
-            style={{ background: "var(--spark-lime, #f2f3ee)", color: "var(--spark-on-accent)" }}
+            className="text-xs px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            style={{
+              background: "var(--spark-lime, #f2f3ee)",
+              color: "var(--spark-on-accent)",
+            }}
           >
-            {summaryInFlight ? "Summarizing…" : "Summarize with AI"}
+            <FileText size={13} strokeWidth={2} aria-hidden="true" />
+            <span>
+              {summaryInFlight ? "Summarizing…" : "Summarize with AI"}
+            </span>
           </button>
         </div>
 
@@ -629,8 +1079,17 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
               color: "var(--spark-text)",
             }}
           >
-            <p className="mono text-[9px] mb-2" style={{ color: "var(--spark-lime, #f2f3ee)", letterSpacing: "0.1em" }}>
-              AI SUMMARY{summaryIsStale ? " · FROM A PREVIOUS WINDOW — RE-SUMMARIZE FOR THIS ONE" : ""}
+            <p
+              className="mono text-[11px] mb-2"
+              style={{
+                color: "var(--spark-lime, #f2f3ee)",
+                letterSpacing: "0.08em",
+              }}
+            >
+              AI SUMMARY
+              {summaryIsStale
+                ? " · FROM A PREVIOUS WINDOW — RE-SUMMARIZE FOR THIS ONE"
+                : ""}
             </p>
             {aiSummary}
           </div>
@@ -643,9 +1102,16 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
         ) : (
           <ul className="space-y-2">
             {visibleCallouts.map((c, i) => (
-              <li key={i} className="py-2" style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)" }}>
-                <p className="mono text-[9px] mb-1" style={dimmer}>
-                  {[c.market, c.corridor].filter(Boolean).join(" · ") || "FIELD NOTE"}
+              <li
+                key={i}
+                className="py-2"
+                style={{
+                  borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)",
+                }}
+              >
+                <p className="mono text-[11px] mb-1" style={dimmer}>
+                  {[c.market, c.corridor].filter(Boolean).join(" · ") ||
+                    "FIELD NOTE"}
                   {c.date ? ` · ${shortDate(c.date).toUpperCase()}` : ""}
                 </p>
                 <p className="text-sm" style={{ color: "var(--spark-text)" }}>
@@ -656,7 +1122,7 @@ const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = 
           </ul>
         )}
       </div>
-    </>
+    </div>
   );
 };
 
@@ -679,13 +1145,7 @@ const SparkFieldSamplingReport: React.FC = () => {
           onResetToNational={() => setMode("national")}
         />
         {tenantId ? (
-          <Suspense
-            fallback={
-              <div className="text-sm py-8" style={dim}>
-                Building report…
-              </div>
-            }
-          >
+          <Suspense fallback={<FieldSamplingReportSkeleton />}>
             <ReportBody tenantId={tenantId} scope={scope} />
           </Suspense>
         ) : (

@@ -25,6 +25,8 @@ export const TenantFieldSamplingReportQuery = graphql`
     $endDate: String!
     $eventTypeId: ID
     $market: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantFieldSamplingReport(
       tenantId: $tenantId
@@ -32,6 +34,8 @@ export const TenantFieldSamplingReportQuery = graphql`
       endDate: $endDate
       eventTypeId: $eventTypeId
       market: $market
+      states: $states
+      chains: $chains
     ) {
       samplesPerHour {
         samples

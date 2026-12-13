@@ -322,26 +322,36 @@ const CampaignReportView: React.FC<{
   };
   const visiblePhotos = useMemo(() => {
     if (!isFiltering) return report.photos;
-    const matched = filterCampaignReportPhotos(report.photos, visibleEvents, {
+    return filterCampaignReportPhotos(report.photos, visibleEvents, {
       state: selectedState,
       query: venueQuery,
     });
-    return matched.length > 0 ? matched : report.photos;
   }, [isFiltering, report.photos, visibleEvents, selectedState, venueQuery]);
   const visibleHighlights = useMemo(() => {
     if (!isFiltering) return report.highlights;
-    const matched = filterCampaignReportHighlights(
+    return filterCampaignReportHighlights(
       report.highlights,
       visibleEvents,
       { state: selectedState, query: venueQuery },
     );
-    return matched.length > 0 ? matched : report.highlights;
   }, [isFiltering, report.highlights, visibleEvents, selectedState, venueQuery]);
+  const activeFilterLabel =
+    [selectedState || null, venueQuery.trim() ? `“${venueQuery.trim()}”` : null]
+      .filter(Boolean)
+      .join(" · ") || "this market";
+  const photosEmptyForFilter =
+    isFiltering && report.photos.length > 0 && visiblePhotos.length === 0;
+  const highlightsEmptyForFilter =
+    isFiltering && report.highlights.length > 0 && visibleHighlights.length === 0;
+  const clearMarketFilter = () => {
+    setSelectedState("");
+    setVenueQuery("");
+  };
 
   return (
     <div className="space-y-6" style={{ color: C.text }}>
       {/* Editorial masthead (RecapDocument above already carries Brand × Spark mark) */}
-      <header className="px-1 pt-1">
+      <header id="campaign-report-overview" className="px-1 pt-1">
         <p className="text-xs font-medium m-0" style={{ color: C.muted }}>
           Campaign report
           {report.brandName ? ` · ${report.brandName}` : ""}
@@ -377,6 +387,7 @@ const CampaignReportView: React.FC<{
       {/* Visual Trial & Conversion Funnel */}
       {funnel.length > 1 ? (
         <section
+          id="campaign-report-funnel"
           aria-label="Trial and conversion funnel"
           style={{ ...cardStyle, padding: "1.25rem 1.35rem" }}
           className="spark-print-keep"
@@ -426,6 +437,7 @@ const CampaignReportView: React.FC<{
       {/* Consumer Rebate Redemption & Trial Attribution */}
       {report.rebates && report.rebates.submitted > 0 ? (
         <section
+          id="campaign-report-rebates"
           aria-label="Consumer rebate redemptions"
           style={{ ...cardStyle, padding: "1.25rem 1.35rem" }}
           className="spark-print-keep"
@@ -485,7 +497,7 @@ const CampaignReportView: React.FC<{
       ) : null}
 
       {/* Event table */}
-      <section className="spark-print-keep">
+      <section id="campaign-report-activations" className="spark-print-keep">
         <div className="flex items-end justify-between gap-3 flex-wrap mb-3">
           <SectionHeading
             title="Activations in this report"
@@ -743,17 +755,50 @@ const CampaignReportView: React.FC<{
       </section>
 
       {/* Photo highlights gallery */}
-      <CampaignPhotoHighlights photos={visiblePhotos} />
+      {photosEmptyForFilter ? (
+        <section
+          id="campaign-report-photos"
+          data-testid="campaign-report-empty-market-filter"
+          data-empty-market-filter="true"
+          className="spark-print-keep"
+          style={{ ...cardStyle, padding: "1.15rem 1.25rem" }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold m-0" style={{ color: C.text }}>
+                No photos tagged to {activeFilterLabel} in this window
+              </p>
+              <p className="text-xs m-0" style={{ color: C.muted }}>
+                Photos from other markets are hidden to keep attribution accurate.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={clearMarketFilter}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-85"
+              style={{
+                background: "#14160f",
+                color: "#f6f6f2",
+                border: "1px solid #14160f",
+              }}
+            >
+              Show all markets
+            </button>
+          </div>
+        </section>
+      ) : (
+        <CampaignPhotoHighlights photos={visiblePhotos} />
+      )}
 
       {/* Activation map */}
-      <section className="spark-print-keep">
+      <section id="campaign-report-map" className="spark-print-keep">
         <SectionHeading title="Activation map" />
         <ActivationMap events={visibleEvents} apiKey={mapApiKey} />
       </section>
 
       {/* BA roster */}
       {report.ambassadors.length > 0 && (
-        <section className="spark-print-keep">
+        <section id="campaign-report-ambassadors" className="spark-print-keep">
           <SectionHeading title="Brand ambassadors" />
           <div
             style={{
@@ -819,8 +864,8 @@ const CampaignReportView: React.FC<{
       )}
 
       {/* Consumer-quote highlights */}
-      {visibleHighlights.length > 0 && (
-        <section className="spark-print-keep">
+      {visibleHighlights.length > 0 ? (
+        <section id="campaign-report-highlights" className="spark-print-keep">
           <SectionHeading title="Shopper & field highlights" />
           <div
             style={{
@@ -864,7 +909,42 @@ const CampaignReportView: React.FC<{
             ))}
           </div>
         </section>
-      )}
+      ) : highlightsEmptyForFilter ? (
+        <section
+          id="campaign-report-highlights"
+          data-testid={
+            photosEmptyForFilter
+              ? "campaign-report-empty-market-filter-quotes"
+              : "campaign-report-empty-market-filter"
+          }
+          data-empty-market-filter="true"
+          className="spark-print-keep"
+          style={{ ...cardStyle, padding: "1.15rem 1.25rem" }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold m-0" style={{ color: C.text }}>
+                No shopper quotes tagged to {activeFilterLabel} in this window
+              </p>
+              <p className="text-xs m-0" style={{ color: C.muted }}>
+                Quotes from other markets are hidden to keep attribution accurate.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={clearMarketFilter}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-85"
+              style={{
+                background: "#14160f",
+                color: "#f6f6f2",
+                border: "1px solid #14160f",
+              }}
+            >
+              Show all markets
+            </button>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { RefreshCw, User } from "lucide-react";
@@ -8,12 +8,15 @@ import { PayrollTimesheetQuery } from "@/api/queries/PayrollTimesheetQuery";
 import type { PayrollTimesheetQuery as PayrollTimesheetQueryType } from "@api/queries/__generated__/PayrollTimesheetQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { LeafTabs } from "@/motion/LeafTabs";
-import BAProfileModal from "@/components/pages/talent/BAProfileModal";
 import {
   AUTO_SYNC_INTERVAL_MS,
   formatElapsedSince,
   formatSyncAge,
 } from "./clockSummaryHelpers";
+
+const BAProfileModal = lazy(
+  () => import("@/components/pages/talent/BAProfileModal"),
+);
 
 /**
  * Who's working, and what it adds up to — on the dashboard rather than a click
@@ -501,11 +504,13 @@ const ClockSummaryCard: React.FC = () => {
       </Suspense>
 
       {selectedBa ? (
-        <BAProfileModal
-          ambassadorUuid={selectedBa.uuid}
-          fallbackName={selectedBa.name}
-          onClose={() => setSelectedBa(null)}
-        />
+        <Suspense fallback={null}>
+          <BAProfileModal
+            ambassadorUuid={selectedBa.uuid}
+            fallbackName={selectedBa.name}
+            onClose={() => setSelectedBa(null)}
+          />
+        </Suspense>
       ) : null}
     </>
   );

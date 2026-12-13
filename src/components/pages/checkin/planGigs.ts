@@ -12,6 +12,8 @@ export type PlanGig = {
   startTime: string | null;
   endTime: string | null;
   timeZone: string;
+  lat?: number | null;
+  lng?: number | null;
 };
 
 /** Sent as `planEventId` when the BA says it isn't a scheduled event. */

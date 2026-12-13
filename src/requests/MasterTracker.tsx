@@ -15,7 +15,6 @@ import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate, fetchQuery } from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
-import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import { TrackerListQuery } from "@/api/queries/TrackerListQuery";
 import type { TrackerListQuery as TrackerListQueryType } from "@api/queries/__generated__/TrackerListQuery.graphql";
 import { TrackerStatusCountsQuery } from "@/api/queries/TrackerStatusCountsQuery";
@@ -50,6 +49,9 @@ import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkFilterBar from "@/shared/SparkFilterBar";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ArrowUpRight,
   Check,
   Copy,
@@ -236,6 +238,22 @@ const STATUS_FILTERS: { key: string; label: string; dotColor?: string }[] = [
 ];
 
 type RecapStatus = "submitted" | "due" | "none";
+
+type TrackerHeaderSortMode =
+  | "date-desc"
+  | "date-asc"
+  | "venue"
+  | "venue-desc"
+  | "status"
+  | "status-desc";
+
+function toServerSortMode(
+  mode: TrackerHeaderSortMode,
+): "date-desc" | "date-asc" | "venue" | "status" {
+  if (mode === "venue-desc") return "venue";
+  if (mode === "status-desc") return "status";
+  return mode;
+}
 
 type PlanOption = {
   id: string;
@@ -818,10 +836,103 @@ export const TrackerRowOverflowMenu: React.FC<TrackerRowOverflowMenuProps> = ({
   return menuNode;
 };
 
+const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+
+const TrackerTableSkeleton: React.FC<{ selectionEnabled?: boolean }> = ({
+  selectionEnabled = false,
+}) => (
+  <div
+    className="spark-card spark-tracker-shell overflow-hidden"
+    aria-busy="true"
+    aria-label="Loading schedule"
+    data-testid="tracker-table-skeleton"
+  >
+    <div className="md:hidden divide-y" style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}>
+      {SKELETON_ROWS.slice(0, 6).map((idx) => (
+        <div key={idx} className="px-3 py-3 space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="spark-skeleton h-3.5 w-28 rounded" />
+            <div className="spark-skeleton h-5 w-20 rounded-full" />
+          </div>
+          <div className="spark-skeleton h-4 w-52 rounded" />
+          <div className="spark-skeleton h-3 w-40 rounded" />
+        </div>
+      ))}
+    </div>
+    <div className="hidden md:block overflow-auto max-h-[75vh] spark-table-scroll">
+      <table
+        className="table table-sm table-pin-rows spark-tracker-table w-full"
+        style={{ minWidth: 860 }}
+      >
+        <thead className="spark-sticky-thead">
+          <tr className="text-left mono">
+            {selectionEnabled ? (
+              <th className="w-10 spark-table-sticky-select" aria-label="Select" />
+            ) : null}
+            <th
+              className={
+                selectionEnabled
+                  ? "spark-table-sticky-date spark-table-sticky-date--with-select"
+                  : "spark-table-sticky-date"
+              }
+            >
+              When
+            </th>
+            <th className="spark-table-sticky-bg">Venue</th>
+            <th className="spark-table-sticky-bg">Status</th>
+            <th className="spark-table-sticky-bg">Recap</th>
+            <th className="spark-table-sticky-actions" aria-label="Actions" />
+          </tr>
+        </thead>
+        <tbody>
+          {SKELETON_ROWS.map((idx) => (
+            <tr key={idx} className={idx % 2 === 1 ? "spark-zebra" : undefined}>
+              {selectionEnabled ? (
+                <td className="align-top spark-table-sticky-select">
+                  <div className="spark-skeleton h-4 w-4 rounded" />
+                </td>
+              ) : null}
+              <td
+                className={`align-top whitespace-nowrap ${
+                  selectionEnabled
+                    ? "spark-table-sticky-date spark-table-sticky-date--with-select"
+                    : "spark-table-sticky-date"
+                }`}
+              >
+                <div className="spark-skeleton h-3.5 w-24 rounded" />
+                <div className="spark-skeleton h-3 w-16 rounded mt-1.5" />
+              </td>
+              <td>
+                <div className="flex items-center gap-2">
+                  <div className="spark-skeleton h-4 w-48 rounded" />
+                  <div className="spark-skeleton h-4 w-20 rounded" />
+                </div>
+                <div className="spark-skeleton h-3 w-64 rounded mt-1.5" />
+              </td>
+              <td className="align-top">
+                <div className="spark-skeleton h-5 w-20 rounded-full" />
+                <div className="spark-skeleton h-3 w-28 rounded mt-1.5" />
+              </td>
+              <td className="whitespace-nowrap">
+                <div className="spark-skeleton h-5 w-16 rounded-full" />
+              </td>
+              <td className="align-top whitespace-nowrap spark-table-sticky-actions">
+                <div className="spark-skeleton h-7 w-7 rounded-md ml-auto" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+);
+
 const TrackerTable: React.FC<{
   rows: Row[];
   mentionables: Mentionable[];
   groupBy: TrackerGroupBy;
+  sortMode: TrackerHeaderSortMode;
+  onSortColumn?: (col: "when" | "venue" | "status") => void;
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
   onToggleSelectAllVisible?: () => void;
@@ -838,6 +949,8 @@ const TrackerTable: React.FC<{
   rows,
   mentionables,
   groupBy,
+  sortMode,
+  onSortColumn,
   selectedIds,
   onToggleSelect,
   onToggleSelectAllVisible,
@@ -1253,7 +1366,7 @@ const TrackerTable: React.FC<{
                         {r.dateLabel}
                         {r.timeLabel ? (
                           <span
-                            className="mono block text-[10px] mt-0.5 tracking-[0.08em]"
+                            className="mono block text-[11px] mt-0.5 tracking-[0.08em]"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             Requested {r.timeLabel}
@@ -1274,7 +1387,7 @@ const TrackerTable: React.FC<{
                       {r.type && r.type !== "—" ? ` · ${r.type}` : ""}
                     </span>
                     <span
-                      className="mono block text-[10px] mt-1"
+                      className="mono block text-[11px] mt-1"
                       style={{
                         letterSpacing: "0.12em",
                         color: "var(--spark-orange)",
@@ -1296,7 +1409,7 @@ const TrackerTable: React.FC<{
                             fallbackTitle: r.venue,
                           });
                         }}
-                        className="mono text-[10px] underline underline-offset-2 cursor-pointer"
+                        className="mono text-[11px] underline underline-offset-2 cursor-pointer"
                         style={{
                           letterSpacing: "0.1em",
                           color: "var(--spark-text-secondary)",
@@ -1345,7 +1458,7 @@ const TrackerTable: React.FC<{
             ) : null}
           </div>
           {focusedIndex >= 0 ? (
-            <span className="mono text-[10px] tab-num">
+            <span className="mono text-[11px] tab-num">
               Row {focusedIndex + 1} of {rows.length}
             </span>
           ) : null}
@@ -1388,11 +1501,79 @@ const TrackerTable: React.FC<{
                     : "spark-table-sticky-date"
                 }
                 title="Event date and requested hours"
+                aria-sort={
+                  sortMode === "date-asc"
+                    ? "ascending"
+                    : sortMode === "date-desc"
+                      ? "descending"
+                      : "none"
+                }
               >
-                When
+                <button
+                  type="button"
+                  onClick={() => onSortColumn?.("when")}
+                  className="inline-flex items-center gap-1 font-inherit uppercase tracking-inherit text-inherit bg-transparent border-0 p-0 cursor-pointer hover:opacity-80"
+                >
+                  <span>When</span>
+                  {sortMode === "date-asc" ? (
+                    <ArrowUp size={11} strokeWidth={2} aria-hidden="true" />
+                  ) : sortMode === "date-desc" ? (
+                    <ArrowDown size={11} strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <ArrowUpDown size={11} strokeWidth={1.75} className="opacity-45" aria-hidden="true" />
+                  )}
+                </button>
               </th>
-              <th className="spark-table-sticky-bg">Venue</th>
-              <th className="spark-table-sticky-bg">Status</th>
+              <th
+                className="spark-table-sticky-bg"
+                aria-sort={
+                  sortMode === "venue"
+                    ? "ascending"
+                    : sortMode === "venue-desc"
+                      ? "descending"
+                      : "none"
+                }
+              >
+                <button
+                  type="button"
+                  onClick={() => onSortColumn?.("venue")}
+                  className="inline-flex items-center gap-1 font-inherit uppercase tracking-inherit text-inherit bg-transparent border-0 p-0 cursor-pointer hover:opacity-80"
+                >
+                  <span>Venue</span>
+                  {sortMode === "venue" ? (
+                    <ArrowUp size={11} strokeWidth={2} aria-hidden="true" />
+                  ) : sortMode === "venue-desc" ? (
+                    <ArrowDown size={11} strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <ArrowUpDown size={11} strokeWidth={1.75} className="opacity-45" aria-hidden="true" />
+                  )}
+                </button>
+              </th>
+              <th
+                className="spark-table-sticky-bg"
+                aria-sort={
+                  sortMode === "status"
+                    ? "ascending"
+                    : sortMode === "status-desc"
+                      ? "descending"
+                      : "none"
+                }
+              >
+                <button
+                  type="button"
+                  onClick={() => onSortColumn?.("status")}
+                  className="inline-flex items-center gap-1 font-inherit uppercase tracking-inherit text-inherit bg-transparent border-0 p-0 cursor-pointer hover:opacity-80"
+                >
+                  <span>Status</span>
+                  {sortMode === "status" ? (
+                    <ArrowUp size={11} strokeWidth={2} aria-hidden="true" />
+                  ) : sortMode === "status-desc" ? (
+                    <ArrowDown size={11} strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <ArrowUpDown size={11} strokeWidth={1.75} className="opacity-45" aria-hidden="true" />
+                  )}
+                </button>
+              </th>
               <th className="spark-table-sticky-bg">Recap</th>
               <th className="spark-table-sticky-actions" aria-label="Actions" />
             </tr>
@@ -1559,94 +1740,103 @@ const TrackerTable: React.FC<{
                     ) : null}
                   </td>
                   <td>
-                    {r.venue && r.venue !== "—" ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openStoreSheet({
-                            requestId: r.id,
-                            storeName: r.venue,
-                            address: r.address,
-                            fallbackTitle: r.venue,
-                          });
-                        }}
-                        title={`Open store profile for ${r.venue}`}
-                        className="font-semibold text-[13px] leading-tight spark-tracker-cell-primary text-left hover:underline underline-offset-2 cursor-pointer"
-                        style={{ background: "none", border: 0, padding: 0 }}
-                      >
-                        {r.venue}
-                      </button>
-                    ) : (
-                      <span className="font-semibold text-[13px] leading-tight spark-tracker-cell-primary">
-                        {r.venue}
-                      </span>
-                    )}
-                    {r.market || r.address ? (
-                      <span
-                        className="flex items-center gap-1 text-[12px] mt-0.5 spark-tracker-cell-muted max-w-[440px]"
-                        title={[r.market, r.address].filter(Boolean).join(" · ")}
-                      >
-                        <span className="truncate">
-                          {[r.market, r.address].filter(Boolean).join(" · ")}
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                      {r.venue && r.venue !== "—" ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openStoreSheet({
+                              requestId: r.id,
+                              storeName: r.venue,
+                              address: r.address,
+                              fallbackTitle: r.venue,
+                            });
+                          }}
+                          title={`Open store profile for ${r.venue}`}
+                          className="font-semibold text-[13px] leading-tight spark-tracker-cell-primary text-left hover:underline underline-offset-2 cursor-pointer truncate max-w-[300px]"
+                          style={{ background: "none", border: 0, padding: 0 }}
+                        >
+                          {r.venue}
+                        </button>
+                      ) : (
+                        <span className="font-semibold text-[13px] leading-tight spark-tracker-cell-primary">
+                          {r.venue}
                         </span>
-                        {r.address ? (
-                          <CopyMicroButton
-                            value={r.address}
-                            label="Copy venue address"
-                          />
-                        ) : null}
-                      </span>
-                    ) : null}
-                    <span
-                      className="inline-flex items-center gap-1 text-[10px] mt-0.5 spark-tracker-cell-muted tracking-wide"
-                      style={{ fontVariantNumeric: "tabular-nums" }}
-                      title="Request number — search the tracker by this (e.g. REQ-925)"
-                    >
-                      <span>REQ-{reqCodeOf(r.id)}</span>
-                      <CopyMicroButton
-                        value={`REQ-${reqCodeOf(r.id)}`}
-                        label="Copy request code"
-                      />
-                    </span>
-                    {r.planName ? (
-                      <span
-                        className="block mono text-[9px] mt-0.5 truncate max-w-[160px] spark-tracker-cell-muted tracking-[0.1em]"
-                        title={`Plan: ${r.planName}`}
-                      >
-                        ▸ {r.planName}
-                      </span>
-                    ) : null}
-                    {venueMetaParts.length > 0 ? (
-                      <span
-                        className="block text-[11px] mt-0.5 spark-tracker-cell-muted"
-                        title={
+                      )}
+                      {r.planName ? (
+                        <span
+                          className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium truncate max-w-[160px] spark-tracker-cell-muted"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            border: "1px solid var(--spark-border)",
+                          }}
+                          title={`Plan: ${r.planName}`}
+                        >
+                          {r.planName}
+                        </span>
+                      ) : null}
+                      {r.schedulingStatus === "needs_scheduling" ? (
+                        <span
+                          className="chip chip-orange chip-sm !text-[11px]"
+                          style={{ display: "inline-flex" }}
+                          title="Ignite still needs to schedule this with the account"
+                        >
+                          Needs scheduling
+                        </span>
+                      ) : null}
+                      {r.openShiftsOpen > 0 ? (
+                        <span
+                          className="chip chip-orange chip-sm !text-[11px]"
+                          style={{ display: "inline-flex" }}
+                          title={r.openShiftsTooltip || "A booked shift was dropped and is open to claim"}
+                        >
+                          {r.openShiftsOpen} open shift{r.openShiftsOpen > 1 ? "s" : ""}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div
+                      className="flex items-center gap-1.5 text-[11px] mt-0.5 spark-tracker-cell-muted max-w-[460px]"
+                      title={
+                        [
+                          r.market && r.market !== "—" ? r.market : "",
+                          r.address,
+                          ...venueMetaParts,
                           r.openShiftsTotal > 0 && r.openShiftsTooltip
                             ? r.openShiftsTooltip
-                            : venueMetaParts.join(" · ")
-                        }
-                      >
-                        {venueMetaParts.join(" · ")}
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || undefined
+                      }
+                    >
+                      <span className="truncate">
+                        {[
+                          r.market && r.market !== "—" ? r.market : r.address || "",
+                          ...venueMetaParts,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "—"}
                       </span>
-                    ) : null}
-                    {r.schedulingStatus === "needs_scheduling" ? (
+                      {r.address ? (
+                        <CopyMicroButton
+                          value={r.address}
+                          label="Copy venue address"
+                        />
+                      ) : null}
+                      <span aria-hidden="true" className="opacity-50">·</span>
                       <span
-                        className="chip chip-orange chip-sm mt-1"
-                        style={{ display: "inline-flex" }}
-                        title="Ignite still needs to schedule this with the account"
+                        className="inline-flex items-center gap-1 mono text-[11px] shrink-0 tracking-wide"
+                        style={{ fontVariantNumeric: "tabular-nums" }}
+                        title="Request number — search the tracker by this (e.g. REQ-925)"
                       >
-                        Needs scheduling
+                        <span>REQ-{reqCodeOf(r.id)}</span>
+                        <CopyMicroButton
+                          value={`REQ-${reqCodeOf(r.id)}`}
+                          label="Copy request code"
+                        />
                       </span>
-                    ) : null}
-                    {r.openShiftsOpen > 0 ? (
-                      <span
-                        className="chip chip-orange chip-sm mt-1"
-                        style={{ display: "inline-flex" }}
-                        title={r.openShiftsTooltip || "A booked shift was dropped and is open to claim"}
-                      >
-                        {r.openShiftsOpen} open shift{r.openShiftsOpen > 1 ? "s" : ""}
-                      </span>
-                    ) : null}
+                    </div>
                   </td>
                   <td className="align-top">
                     <div className="flex flex-col items-start gap-0.5">
@@ -1725,7 +1915,7 @@ const TrackerTable: React.FC<{
                         Recap due
                       </span>
                     ) : (
-                      <span className="mono text-[10px] tracking-[0.14em] spark-tracker-cell-muted">
+                      <span className="mono text-[11px] tracking-[0.14em] spark-tracker-cell-muted">
                         —
                       </span>
                     )}
@@ -2197,7 +2387,8 @@ const MasterTrackerInner: React.FC<{
   groupBy: TrackerGroupBy;
   dateRange: TrackerDateRange;
   customRange: TrackerCustomRange | null;
-  sortMode: "date-desc" | "date-asc" | "venue" | "status";
+  sortMode: TrackerHeaderSortMode;
+  onSortColumn?: (col: "when" | "venue" | "status") => void;
   marketFilter: string;
   schedulingFilter: string;
   recapFilter: TrackerRecapFilter;
@@ -2229,6 +2420,7 @@ const MasterTrackerInner: React.FC<{
   dateRange,
   customRange,
   sortMode,
+  onSortColumn,
   marketFilter,
   schedulingFilter,
   recapFilter,
@@ -2275,7 +2467,7 @@ const MasterTrackerInner: React.FC<{
       ? {}
       : trackerDateRangeToServer(dateRange, customRange);
     const statusBounds = reqNeedle ? {} : trackerStatusToServer(activeStatus);
-    const sortBounds = reqNeedle ? {} : trackerSortToServer(sortMode);
+    const sortBounds = reqNeedle ? {} : trackerSortToServer(toServerSortMode(sortMode));
     return {
       tenantId,
       rmmAsigned: rmmFilter === "all" ? null : rmmFilter,
@@ -2551,7 +2743,11 @@ const MasterTrackerInner: React.FC<{
       case "venue":
         out.sort((a, b) => (a.venue ?? "").localeCompare(b.venue ?? ""));
         break;
-      case "status": {
+      case "venue-desc":
+        out.sort((a, b) => (b.venue ?? "").localeCompare(a.venue ?? ""));
+        break;
+      case "status":
+      case "status-desc": {
         const rank: Record<string, number> = {
           pending: 0,
           queue: 1,
@@ -2563,9 +2759,10 @@ const MasterTrackerInner: React.FC<{
           cancelled: 6,
           canceled: 6,
         };
+        const dir = sortMode === "status-desc" ? -1 : 1;
         out.sort(
           (a, b) =>
-            (rank[a.statusSlug] ?? 99) - (rank[b.statusSlug] ?? 99),
+            ((rank[a.statusSlug] ?? 99) - (rank[b.statusSlug] ?? 99)) * dir,
         );
         break;
       }
@@ -2600,6 +2797,8 @@ const MasterTrackerInner: React.FC<{
         rows={patchedRows}
         mentionables={mentionables}
         groupBy={groupBy}
+        sortMode={sortMode}
+        onSortColumn={onSortColumn}
         selectedIds={selectedIds}
         onToggleSelect={onToggleSelect}
         onToggleSelectAllVisible={onToggleSelectAllVisible}
@@ -2616,7 +2815,7 @@ const MasterTrackerInner: React.FC<{
       {hasMore && (
         <div ref={loadMoreRef} className="py-3 text-center">
           <p
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{ letterSpacing: "0.16em", color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))" }}
           >
             {loadingMore ? "Loading more…" : "Scroll for more"}
@@ -2741,9 +2940,19 @@ export default function MasterTracker() {
   const [customRange, setCustomRange] =
     useState<TrackerCustomRange | null>(initialUrlState.customRange);
   // Client-side sort for venue / status urgency; date sort is server-side.
-  const [sortMode, setSortMode] = useState<
-    "date-desc" | "date-asc" | "venue" | "status"
-  >("date-desc");
+  const [sortMode, setSortMode] = useState<TrackerHeaderSortMode>("date-desc");
+  const handleSortColumn = useCallback(
+    (col: "when" | "venue" | "status") => {
+      startFilterTransition(() => {
+        setSortMode((prev) => {
+          if (col === "when") return prev === "date-desc" ? "date-asc" : "date-desc";
+          if (col === "venue") return prev === "venue" ? "venue-desc" : "venue";
+          return prev === "status" ? "status-desc" : "status";
+        });
+      });
+    },
+    [],
+  );
   // Market filter — options come from trackerStatusCounts.marketCodes.
   // `?market=CA` from Insights geo drill pre-selects a state.
   // `?plan=<id>` from Activation Plan detail scopes rows to that plan.
@@ -2900,9 +3109,14 @@ export default function MasterTracker() {
       setRmmFilter(v.rmmFilter ?? "all");
       setDateRange(nextRange);
       setSortMode(
-        (["date-desc", "date-asc", "venue", "status"] as const).find(
-          (m) => m === v.sortMode,
-        ) ?? "date-desc",
+        ([
+          "date-desc",
+          "date-asc",
+          "venue",
+          "venue-desc",
+          "status",
+          "status-desc",
+        ] as const).find((m) => m === v.sortMode) ?? "date-desc",
       );
       setMarketFilter(nextMarket);
       setCustomRange(null);
@@ -2944,15 +3158,20 @@ export default function MasterTracker() {
   // Bump to force MasterTrackerInner + TrackerStatusCounts to refetch after a
   // clone, inline/bulk approval, or request decision in another view/tab.
   const [refetchTick, setRefetchTick] = useState(0);
+  const bumpRefetch = useCallback(() => {
+    startFilterTransition(() => {
+      setRefetchTick((t) => t + 1);
+    });
+  }, []);
   useEffect(() => {
     return subscribeRequestApprovalChanged(
       (detail) => {
         if (detail?.source === "tracker-quick-edit") return;
-        setRefetchTick((t) => t + 1);
+        bumpRefetch();
       },
       { ignoreSource: "tracker-bulk" },
     );
-  }, []);
+  }, [bumpRefetch]);
   // Multi-select for bulk actions + Add/Remove from plan.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -3726,9 +3945,9 @@ export default function MasterTracker() {
                   <X size={12} strokeWidth={2} aria-hidden />
                 </button>
               ) : (
-                <kbd
-                  aria-hidden
-                  className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono absolute right-2"
+                  <kbd
+                    aria-hidden
+                    className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono absolute right-2"
                   style={{
                     color: "var(--spark-text-meta)",
                     border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -3990,13 +4209,17 @@ export default function MasterTracker() {
                 value={sortMode}
                 defaultValue="date-desc"
                 onChange={(v) =>
-                  setSortMode(v as "date-desc" | "date-asc" | "venue" | "status")
+                  startFilterTransition(() =>
+                    setSortMode(v as TrackerHeaderSortMode),
+                  )
                 }
                 options={[
                   { value: "date-desc", label: "Date · newest" },
                   { value: "date-asc", label: "Date · oldest" },
                   { value: "venue", label: "Venue · A → Z" },
+                  { value: "venue-desc", label: "Venue · Z → A" },
                   { value: "status", label: "Status · urgency" },
+                  { value: "status-desc", label: "Status · completed first" },
                 ]}
               />
               <LeafTabs
@@ -4041,7 +4264,7 @@ export default function MasterTracker() {
             }}
           >
             <p
-              className="mono text-[10px]"
+              className="mono text-[11px]"
               style={{
                 letterSpacing: "0.14em",
                 color: "var(--spark-ok-ink)",
@@ -4052,7 +4275,7 @@ export default function MasterTracker() {
             <div className="flex gap-2">
               <Link
                 to={torchProgram ? "/field-marketing" : "/plans"}
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
@@ -4063,7 +4286,7 @@ export default function MasterTracker() {
               <button
                 type="button"
                 onClick={clearPlanFilter}
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
@@ -4127,7 +4350,7 @@ export default function MasterTracker() {
           >
             <div className="spark-tracker-slice-metrics">
               <span
-                className="mono text-[10px] uppercase tracking-[0.14em]"
+                className="mono text-[11px] uppercase tracking-[0.14em]"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Slice · {sliceScopeText}
@@ -4282,15 +4505,16 @@ export default function MasterTracker() {
 
         {/* Table */}
         <Suspense
-          fallback={
-            <div className="spark-card p-8 flex items-center justify-center">
-              <SparkWorkingIndicator label="Loading schedule" delayMs={150} />
-            </div>
-          }
+          fallback={<TrackerTableSkeleton selectionEnabled={isAdmin} />}
         >
-          <div className={isFilterPending ? "spark-pending-dim" : undefined}>
+          <div
+            className={
+              isFilterPending
+                ? "spark-pending-dim opacity-75 transition-opacity"
+                : "transition-opacity"
+            }
+          >
           <MasterTrackerInner
-            key={refetchTick}
             listRefreshKey={refetchTick}
             activeStatus={activeStatus}
             search={search}
@@ -4300,6 +4524,7 @@ export default function MasterTracker() {
             dateRange={dateRange}
             customRange={customRange}
             sortMode={sortMode}
+            onSortColumn={handleSortColumn}
             marketFilter={marketFilter}
             schedulingFilter={schedulingFilter}
             recapFilter={recapFilter}
@@ -4382,7 +4607,7 @@ export default function MasterTracker() {
               onClear={clearSelection}
               onDone={() => {
                 clearSelection();
-                setRefetchTick((t) => t + 1);
+                bumpRefetch();
               }}
               planSlot={
                 tenantId ? (
@@ -4395,7 +4620,7 @@ export default function MasterTracker() {
                       onClear={clearSelection}
                       onDone={() => {
                         clearSelection();
-                        setRefetchTick((t) => t + 1);
+                        bumpRefetch();
                       }}
                     />
                   </Suspense>
@@ -4417,7 +4642,7 @@ export default function MasterTracker() {
             onClose={() => setCloneSource(null)}
             onCloned={() => {
               setCloneSource(null);
-              setRefetchTick((t) => t + 1);
+              bumpRefetch();
             }}
           />
         </Suspense>
@@ -4456,7 +4681,7 @@ export default function MasterTracker() {
             onInvited={() => {
               setAssignBaSource(null);
               // Refetch so the row shows the newly assigned BA.
-              setRefetchTick((t) => t + 1);
+              bumpRefetch();
             }}
           />
         </Suspense>
@@ -4473,7 +4698,7 @@ export default function MasterTracker() {
             onClose={() => setPostBoardSource(null)}
             onPosted={() => {
               setPostBoardSource(null);
-              setRefetchTick((t) => t + 1);
+              bumpRefetch();
             }}
           />
         </Suspense>
@@ -4490,7 +4715,7 @@ export default function MasterTracker() {
             onClose={() => setDeleteSource(null)}
             onDeleted={() => {
               setDeleteSource(null);
-              setRefetchTick((t) => t + 1);
+              bumpRefetch();
             }}
           />
         </Suspense>
@@ -4594,7 +4819,7 @@ export default function MasterTracker() {
           <CancelDemoDialog
             open={cancelDemoOpen}
             onClose={() => setCancelDemoOpen(false)}
-            onSent={() => setRefetchTick((t) => t + 1)}
+            onSent={bumpRefetch}
           />
         </Suspense>
       )}

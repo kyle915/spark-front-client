@@ -1,4 +1,12 @@
-import { Suspense, useMemo, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   AlertTriangle,
@@ -16,6 +24,12 @@ import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { EventPnlQuery } from "@/api/queries/EventPnlQuery";
 import type { EventPnlQuery as EventPnlQueryType } from "@api/queries/__generated__/EventPnlQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import {
+  normalizeSharedPeriod,
+  useReportingPeriodStore,
+  type SharedReportingPeriod,
+} from "@/store/reportingPeriodStore";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { inputColorScheme } from "@/theme/inputColorScheme";
 import { cleanEventName, formatEventDate } from "@/utils/eventLabel";
 import {
@@ -46,9 +60,41 @@ export type { PnlRow, PnlSortKey, PnlSortState };
  * invoiced line items or active rate-card estimate.
  */
 
+type PnlPeriodPreset = "30d" | "90d" | "ytd" | "custom";
+
+const PNL_PERIOD_OPTIONS: ReadonlyArray<{
+  key: PnlPeriodPreset;
+  label: string;
+}> = [
+  { key: "30d", label: "30d" },
+  { key: "90d", label: "90d" },
+  { key: "ytd", label: "YTD" },
+  { key: "custom", label: "Custom" },
+];
+
+function presetFromSharedPeriod(
+  period: SharedReportingPeriod | null | undefined,
+): PnlPeriodPreset {
+  if (period === "90d" || period === "180d") return "90d";
+  if (period === "ytd") return "ytd";
+  return "30d";
+}
+
+function datesForPnlPreset(
+  preset: Exclude<PnlPeriodPreset, "custom">,
+  now: Date = new Date(),
+): { start: string; end: string } {
+  const end = isoLocal(now);
+  if (preset === "ytd") {
+    return { start: `${now.getFullYear()}-01-01`, end };
+  }
+  const days = preset === "90d" ? 89 : 29;
+  return { start: isoLocal(daysAgo(days, now)), end };
+}
+
 // A function so the colour scheme is read at render, not at import.
 const inputStyle = (): React.CSSProperties => ({
-  padding: "8px 10px",
+  padding: "6px 10px",
   borderRadius: 8,
   background: "rgba(var(--spark-ink-rgb),0.04)",
   border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
@@ -67,7 +113,14 @@ const SortGlyph: React.FC<{
       <ArrowDown size={12} strokeWidth={2} aria-hidden />
     );
   }
-  return <ArrowUpDown size={11} strokeWidth={1.75} className="opacity-45" aria-hidden />;
+  return (
+    <ArrowUpDown
+      size={11}
+      strokeWidth={1.75}
+      className="opacity-45"
+      aria-hidden
+    />
+  );
 };
 
 function billingBadgeMeta(row: PnlRow): {
@@ -112,6 +165,83 @@ function billingBadgeMeta(row: PnlRow): {
   return null;
 }
 
+const EventPnlSkeleton: React.FC = () => (
+  <div
+    className="space-y-4"
+    aria-busy="true"
+    aria-label="Loading event P&L"
+    data-testid="pnl-skeleton"
+  >
+    {/* Fused KPI strip skeleton */}
+    <div className="spark-card overflow-hidden">
+      <div
+        className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+        style={{
+          background: "var(--spark-hairline, var(--spark-border))",
+          borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+        }}
+      >
+        {[0, 1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className="px-4 py-3.5 space-y-2"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <div className="spark-skeleton skeleton-block h-3 w-24 rounded" />
+            <div className="spark-skeleton skeleton-block h-7 w-24 rounded" />
+            <div className="spark-skeleton skeleton-block h-3 w-32 rounded" />
+          </div>
+        ))}
+      </div>
+      <div
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px"
+        style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+      >
+        {[0, 1, 2, 3, 4].map((idx) => (
+          <div
+            key={idx}
+            className="px-4 py-3 space-y-1.5"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <div className="spark-skeleton skeleton-block h-3 w-16 rounded" />
+            <div className="spark-skeleton skeleton-block h-5 w-20 rounded" />
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* Filter bar skeleton */}
+    <div className="flex items-center justify-between gap-2.5 flex-wrap">
+      <div className="spark-skeleton skeleton-block h-8 w-64 rounded-lg" />
+      <div className="spark-skeleton skeleton-block h-8 w-28 rounded-lg" />
+    </div>
+
+    {/* Tabular rows skeleton */}
+    <div
+      className="rounded-xl p-4 space-y-3"
+      style={{
+        border: "1px solid var(--spark-border)",
+        background: "var(--spark-surface)",
+      }}
+    >
+      <div className="spark-skeleton skeleton-block h-7 w-full rounded" />
+      {[0, 1, 2, 3, 4, 5].map((row) => (
+        <div
+          key={row}
+          className="grid grid-cols-6 gap-3 py-2"
+          style={{ borderTop: "1px solid rgba(var(--spark-ink-rgb),0.05)" }}
+        >
+          <div className="spark-skeleton skeleton-block h-4 w-20 rounded" />
+          <div className="spark-skeleton skeleton-block h-4 col-span-2 w-4/5 rounded" />
+          <div className="spark-skeleton skeleton-block h-4 w-16 rounded ml-auto" />
+          <div className="spark-skeleton skeleton-block h-4 w-20 rounded ml-auto" />
+          <div className="spark-skeleton skeleton-block h-4 w-16 rounded ml-auto" />
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
 export const EventPnlView: React.FC<{
   rows: readonly PnlRow[];
   start: string;
@@ -155,6 +285,18 @@ export const EventPnlView: React.FC<{
 
   const totals = useMemo(() => computePnlTotals(sortedRows), [sortedRows]);
 
+  const { maxTotalCost, maxAbsMargin } = useMemo(() => {
+    let maxCost = 0;
+    let maxMargin = 0;
+    for (const r of sortedRows) {
+      if (r.totalCost > maxCost) maxCost = r.totalCost;
+      if (r.grossMargin != null && Math.abs(r.grossMargin) > maxMargin) {
+        maxMargin = Math.abs(r.grossMargin);
+      }
+    }
+    return { maxTotalCost: maxCost, maxAbsMargin: maxMargin };
+  }, [sortedRows]);
+
   const { avgPerHour, avgPerEvent } = totals;
   const isFiltered = search.trim().length > 0 || flaggedOnly || unbilledOnly;
 
@@ -177,14 +319,14 @@ export const EventPnlView: React.FC<{
     <th
       scope="col"
       aria-sort={ariaSortFor(key)}
-      className={`${align === "left" ? "text-left" : "text-right"} px-3 py-2 font-medium whitespace-nowrap`}
+      className={`${align === "left" ? "text-left" : "text-right"} px-3 py-2.5 text-[11px] uppercase tracking-wider font-semibold whitespace-nowrap`}
     >
       <button
         type="button"
         onClick={() => toggleSort(key)}
         className={`inline-flex items-center ${
           align === "left" ? "justify-start" : "justify-end"
-        } gap-1 font-medium cursor-pointer transition-colors hover:text-[var(--spark-text)]`}
+        } gap-1 font-semibold uppercase tracking-wider cursor-pointer bg-transparent border-0 p-0 transition-colors hover:text-[var(--spark-text)]`}
         style={{
           color:
             sort?.key === key ? "var(--spark-text)" : "var(--spark-text-meta)",
@@ -238,7 +380,9 @@ export const EventPnlView: React.FC<{
       value:
         totals.grossMargin != null
           ? `${money(totals.grossMargin)}${
-              totals.grossMarginPct != null ? ` (${fmtPct(totals.grossMarginPct)})` : ""
+              totals.grossMarginPct != null
+                ? ` (${fmtPct(totals.grossMarginPct)})`
+                : ""
             }`
           : "—",
       sub:
@@ -303,7 +447,7 @@ export const EventPnlView: React.FC<{
                 {stat.value}
               </p>
               <p
-                className="mono text-[10.5px] mt-1 mb-0"
+                className="mono text-[11px] mt-1 mb-0"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {stat.sub}
@@ -345,7 +489,9 @@ export const EventPnlView: React.FC<{
         >
           <AlertTriangle size={14} strokeWidth={1.75} className="shrink-0" />
           <span>
-            {totals.missing} booked BA(s) in this range have no booked rate — labor totals are incomplete for their events. Set rates on the gig bookings to close the gap.
+            {totals.missing} booked BA(s) in this range have no booked rate —
+            labor totals are incomplete for their events. Set rates on the gig
+            bookings to close the gap.
           </span>
         </p>
       )}
@@ -458,13 +604,12 @@ export const EventPnlView: React.FC<{
       </div>
 
       <div
-        className="rounded-xl overflow-x-auto"
+        className="spark-table-scroll max-h-[72vh] overflow-y-auto rounded-xl"
         style={{ border: "1px solid var(--spark-border)" }}
       >
         <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
-          <thead>
+          <thead className="spark-sticky-thead">
             <tr
-              className="text-xs"
               style={{
                 background: "rgba(var(--spark-ink-rgb),0.04)",
                 color: "var(--spark-text-meta)",
@@ -479,7 +624,10 @@ export const EventPnlView: React.FC<{
               {renderSortTh("totalCost", "Total", "right")}
               {renderSortTh("billableRevenue", "Revenue", "right")}
               {renderSortTh("grossMargin", "Margin", "right")}
-              <th scope="col" className="text-left px-3 py-2 font-medium whitespace-nowrap">
+              <th
+                scope="col"
+                className="text-left px-3 py-2.5 text-[11px] uppercase tracking-wider font-semibold whitespace-nowrap"
+              >
                 Billing
               </th>
             </tr>
@@ -503,6 +651,14 @@ export const EventPnlView: React.FC<{
                   totals.total > 0 && r.totalCost > 0
                     ? Math.min(100, (r.totalCost / totals.total) * 100)
                     : 0;
+                const costBarPct = computeMicroBarPct(
+                  r.totalCost,
+                  maxTotalCost,
+                );
+                const marginBarPct = computeMicroBarPct(
+                  r.grossMargin != null ? Math.abs(r.grossMargin) : 0,
+                  maxAbsMargin,
+                );
                 const badge = billingBadgeMeta(r);
                 const rowMarginColor =
                   r.grossMargin == null
@@ -529,7 +685,7 @@ export const EventPnlView: React.FC<{
                       {cleanEventName(r.name) || r.name}
                       {r.estimated && (
                         <span
-                          className="mono text-[9px] ml-2"
+                          className="mono text-[11px] ml-2"
                           style={{ color: "var(--spark-flag-ink)" }}
                           title="No clock pair for at least one BA — scheduled duration used"
                         >
@@ -538,7 +694,7 @@ export const EventPnlView: React.FC<{
                       )}
                       {r.missingRates > 0 && (
                         <span
-                          className="mono text-[9px] ml-2"
+                          className="mono text-[11px] ml-2"
                           style={{ color: "var(--spark-orange)" }}
                           title="BAs without a booked rate — labor incomplete"
                         >
@@ -560,12 +716,12 @@ export const EventPnlView: React.FC<{
                     </td>
                     <td className="px-3 py-2 text-right tab-num font-semibold whitespace-nowrap min-w-[132px]">
                       <div className="relative inline-flex w-full items-center justify-end gap-1.5 px-1.5 py-0.5 rounded-[4px] overflow-hidden">
-                        {sharePct > 0 ? (
+                        {costBarPct > 0 ? (
                           <span
                             aria-hidden
                             className="pointer-events-none absolute inset-y-0 right-0 rounded-[4px]"
                             style={{
-                              width: `${Math.min(100, Math.max(4, sharePct))}%`,
+                              width: `${costBarPct}%`,
                               background: "rgba(var(--spark-ink-rgb), 0.14)",
                             }}
                           />
@@ -575,7 +731,7 @@ export const EventPnlView: React.FC<{
                         </span>
                         {totals.total > 0 ? (
                           <span
-                            className="relative z-[1] text-[10px] font-normal"
+                            className="relative z-[1] text-[11px] font-normal"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {Math.round(sharePct)}%
@@ -587,25 +743,42 @@ export const EventPnlView: React.FC<{
                       {r.billableRevenue != null ? (
                         money(r.billableRevenue)
                       ) : (
-                        <span style={{ color: "var(--spark-text-meta)" }}>—</span>
+                        <span style={{ color: "var(--spark-text-meta)" }}>
+                          —
+                        </span>
                       )}
                     </td>
                     <td
-                      className="px-3 py-2 text-right tab-num font-semibold whitespace-nowrap"
+                      className="px-3 py-2 text-right tab-num font-semibold whitespace-nowrap min-w-[130px]"
                       style={{ color: rowMarginColor }}
                     >
                       {r.grossMargin != null ? (
-                        <>
-                          <span>{money(r.grossMargin)}</span>
+                        <div className="relative inline-flex w-full items-center justify-end gap-1.5 px-1.5 py-0.5 rounded-[4px] overflow-hidden">
+                          {marginBarPct > 0 ? (
+                            <span
+                              aria-hidden
+                              className="pointer-events-none absolute inset-y-0 right-0 rounded-[4px]"
+                              style={{
+                                width: `${marginBarPct}%`,
+                                background:
+                                  r.grossMargin >= 0
+                                    ? "rgba(var(--spark-ok-rgb), 0.14)"
+                                    : "rgba(239, 90, 42, 0.14)",
+                              }}
+                            />
+                          ) : null}
+                          <span className="relative z-[1]">
+                            {money(r.grossMargin)}
+                          </span>
                           {r.grossMarginPct != null ? (
                             <span
-                              className="mono text-[10px] font-normal ml-1.5"
+                              className="relative z-[1] mono text-[11px] font-normal"
                               style={{ opacity: 0.85 }}
                             >
                               {fmtPct(r.grossMarginPct)}
                             </span>
                           ) : null}
-                        </>
+                        </div>
                       ) : (
                         "—"
                       )}
@@ -614,7 +787,7 @@ export const EventPnlView: React.FC<{
                       {badge ? (
                         <span
                           title={badge.title}
-                          className="mono text-[10px] font-semibold px-2 py-0.5 rounded-full inline-block"
+                          className="mono text-[11px] font-semibold px-2 py-0.5 rounded-full inline-block"
                           style={badge.style}
                         >
                           {badge.label}
@@ -638,37 +811,96 @@ export const EventPnlView: React.FC<{
               <tr
                 className="font-bold tab-num"
                 style={{
-                  borderTop: "1px solid var(--spark-border)",
-                  background: "rgba(var(--spark-ink-rgb),0.04)",
                   color: "var(--spark-text)",
                 }}
               >
-                <td className="px-3 py-2.5 text-left text-xs tracking-wider uppercase">
+                <td
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-left text-xs tracking-wider uppercase"
+                  style={{
+                    background: "var(--spark-surface-2, var(--spark-surface))",
+                    boxShadow: "inset 0 1px 0 var(--spark-border)",
+                  }}
+                >
                   TOTAL
                 </td>
                 <td
-                  className="px-3 py-2.5 text-left text-xs font-medium"
-                  style={{ color: "var(--spark-text-meta)" }}
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-left text-xs font-medium"
+                  style={{
+                    color: "var(--spark-text-meta)",
+                    background: "var(--spark-surface-2, var(--spark-surface))",
+                    boxShadow: "inset 0 1px 0 var(--spark-border)",
+                  }}
                 >
-                  {sortedRows.length} {sortedRows.length === 1 ? "event" : "events"}
+                  {sortedRows.length}{" "}
+                  {sortedRows.length === 1 ? "event" : "events"}
                 </td>
-                <td className="px-3 py-2.5 text-right">{totals.baCount}</td>
-                <td className="px-3 py-2.5 text-right">{totals.hours.toFixed(1)}</td>
-                <td className="px-3 py-2.5 text-right">{money(totals.labor)}</td>
-                <td className="px-3 py-2.5 text-right">{money(totals.spend)}</td>
-                <td className="px-3 py-2.5 text-right">{money(totals.total)}</td>
-                <td className="px-3 py-2.5 text-right">
+                <td
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
+                  style={{
+                    background: "var(--spark-surface-2, var(--spark-surface))",
+                    boxShadow: "inset 0 1px 0 var(--spark-border)",
+                  }}
+                >
+                  {totals.baCount}
+                </td>
+                <td
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
+                  style={{
+                    background: "var(--spark-surface-2, var(--spark-surface))",
+                    boxShadow: "inset 0 1px 0 var(--spark-border)",
+                  }}
+                >
+                  {totals.hours.toFixed(1)}
+                </td>
+                <td
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
+                  style={{
+                    background: "var(--spark-surface-2, var(--spark-surface))",
+                    boxShadow: "inset 0 1px 0 var(--spark-border)",
+                  }}
+                >
+                  {money(totals.labor)}
+                </td>
+                <td
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
+                  style={{
+                    background: "var(--spark-surface-2, var(--spark-surface))",
+                    boxShadow: "inset 0 1px 0 var(--spark-border)",
+                  }}
+                >
+                  {money(totals.spend)}
+                </td>
+                <td
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
+                  style={{
+                    background: "var(--spark-surface-2, var(--spark-surface))",
+                    boxShadow: "inset 0 1px 0 var(--spark-border)",
+                  }}
+                >
+                  {money(totals.total)}
+                </td>
+                <td
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
+                  style={{
+                    background: "var(--spark-surface-2, var(--spark-surface))",
+                    boxShadow: "inset 0 1px 0 var(--spark-border)",
+                  }}
+                >
                   {totals.hasRevenue ? money(totals.billableRevenue) : "—"}
                 </td>
                 <td
-                  className="px-3 py-2.5 text-right whitespace-nowrap"
-                  style={{ color: marginToneColor }}
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right whitespace-nowrap"
+                  style={{
+                    color: marginToneColor,
+                    background: "var(--spark-surface-2, var(--spark-surface))",
+                    boxShadow: "inset 0 1px 0 var(--spark-border)",
+                  }}
                 >
                   {totals.grossMargin != null ? (
                     <>
                       <span>{money(totals.grossMargin)}</span>
                       {totals.grossMarginPct != null ? (
-                        <span className="mono text-[10px] font-normal ml-1.5">
+                        <span className="mono text-[11px] font-normal ml-1.5">
                           {fmtPct(totals.grossMarginPct)}
                         </span>
                       ) : null}
@@ -678,12 +910,14 @@ export const EventPnlView: React.FC<{
                   )}
                 </td>
                 <td
-                  className="px-3 py-2.5 text-left mono text-[10.5px] font-medium"
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-left mono text-[11px] font-medium"
                   style={{
                     color:
                       totals.unbilledCount > 0
                         ? "var(--spark-orange)"
                         : "var(--spark-text-meta)",
+                    background: "var(--spark-surface-2, var(--spark-surface))",
+                    boxShadow: "inset 0 1px 0 var(--spark-border)",
                   }}
                 >
                   {totals.unbilledCount > 0
@@ -707,7 +941,7 @@ const Table: React.FC<{ tenantId: string; start: string; end: string }> = ({
   const data = useLazyLoadQuery<EventPnlQueryType>(
     EventPnlQuery,
     { tenantId, startDate: start, endDate: end },
-    { fetchPolicy: "network-only" },
+    { fetchPolicy: "store-and-network" },
   );
   const rows = useMemo(() => data.eventPnl ?? [], [data.eventPnl]);
   return <EventPnlView rows={rows} start={start} end={end} />;
@@ -715,53 +949,143 @@ const Table: React.FC<{ tenantId: string; start: string; end: string }> = ({
 
 const SparkPnl: React.FC = () => {
   const { tenantId } = useAuthStore();
-  const [start, setStart] = useState(isoLocal(daysAgo(30)));
-  const [end, setEnd] = useState(isoLocal(new Date()));
+  const sharedPeriod = useReportingPeriodStore((s) => s.period);
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
+  const prevSharedPeriodRef = useRef<SharedReportingPeriod | null>(sharedPeriod);
+
+  const initialPreset = useMemo<PnlPeriodPreset>(
+    () => presetFromSharedPeriod(useReportingPeriodStore.getState().period),
+    [],
+  );
+  const initialDates = useMemo(
+    () =>
+      datesForPnlPreset(initialPreset === "custom" ? "30d" : initialPreset),
+    [initialPreset],
+  );
+
+  const [preset, setPreset] = useState<PnlPeriodPreset>(initialPreset);
+  const [start, setStart] = useState(initialDates.start);
+  const [end, setEnd] = useState(initialDates.end);
+  const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (sharedPeriod === prevSharedPeriodRef.current) return;
+    prevSharedPeriodRef.current = sharedPeriod;
+    if (!sharedPeriod || preset === "custom") return;
+    const nextPreset = presetFromSharedPeriod(sharedPeriod);
+    const nextDates = datesForPnlPreset(
+      nextPreset === "custom" ? "30d" : nextPreset,
+    );
+    startTransition(() => {
+      setPreset(nextPreset);
+      setStart(nextDates.start);
+      setEnd(nextDates.end);
+    });
+  }, [sharedPeriod, preset]);
+
+  const handlePresetChange = useCallback(
+    (next: PnlPeriodPreset) => {
+      if (next === "custom") {
+        startTransition(() => setPreset("custom"));
+        return;
+      }
+      const norm = normalizeSharedPeriod(next);
+      if (norm) {
+        prevSharedPeriodRef.current = norm;
+        setSharedPeriod(norm);
+      }
+      const nextDates = datesForPnlPreset(next);
+      startTransition(() => {
+        setPreset(next);
+        setStart(nextDates.start);
+        setEnd(nextDates.end);
+      });
+    },
+    [setSharedPeriod],
+  );
 
   return (
     <Layout>
       <div className="w-full max-w-[1600px] space-y-5 spark-scale">
         <div className="flex flex-wrap items-center gap-2">
           <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
-          <SparkHubTabs tabs={BUDGET_PNL_SUBTABS} ariaLabel="Budget & P&L views" />
+          <SparkHubTabs
+            tabs={BUDGET_PNL_SUBTABS}
+            ariaLabel="Budget & P&L views"
+          />
         </div>
         <SparkPageHeader
           eyebrow="Budget & P&L · Internal"
           title="Event P&L"
           support="Labor (clock-in to clock-out × booked rate), expense-receipt spend, billable revenue, and live agency gross margin per event."
           action={
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={start}
-                onChange={(e) => setStart(e.target.value)}
-                style={inputStyle()}
-              />
-              <span style={{ color: "var(--spark-text-meta)" }}>→</span>
-              <input
-                type="date"
-                value={end}
-                onChange={(e) => setEnd(e.target.value)}
-                style={inputStyle()}
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="pill-group"
+                role="group"
+                aria-label="P&L reporting window"
+              >
+                {PNL_PERIOD_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={preset === opt.key}
+                    onClick={() => handlePresetChange(opt.key)}
+                    className={`pill-btn ${preset === opt.key ? "on" : ""}`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <div className="inline-flex items-center gap-1.5 text-xs">
+                <input
+                  type="date"
+                  aria-label="Start date"
+                  value={start}
+                  max={end}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) return;
+                    startTransition(() => {
+                      setPreset("custom");
+                      setStart(val);
+                    });
+                  }}
+                  className="tab-num"
+                  style={inputStyle()}
+                />
+                <span style={{ color: "var(--spark-text-meta)" }}>→</span>
+                <input
+                  type="date"
+                  aria-label="End date"
+                  value={end}
+                  min={start}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) return;
+                    startTransition(() => {
+                      setPreset("custom");
+                      setEnd(val);
+                    });
+                  }}
+                  className="tab-num"
+                  style={inputStyle()}
+                />
+              </div>
             </div>
           }
         />
         {tenantId ? (
-          <Suspense
-            fallback={
-              <div
-                className="text-sm py-8"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                Crunching costs…
-              </div>
-            }
-          >
-            <Table tenantId={tenantId} start={start} end={end} />
-          </Suspense>
+          <div className={isPending ? "spark-pending-dim" : undefined}>
+            <Suspense fallback={<EventPnlSkeleton />}>
+              <Table tenantId={tenantId} start={start} end={end} />
+            </Suspense>
+          </div>
         ) : (
-          <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+          <p
+            className="text-sm"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
             Pick a tenant first (top-left switcher).
           </p>
         )}

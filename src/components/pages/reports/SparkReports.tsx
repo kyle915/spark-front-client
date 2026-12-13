@@ -19,10 +19,12 @@ import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import { Link, useSearchParams } from "react-router";
 import {
+  AlertTriangle,
   ArrowRight,
   Bookmark,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -35,6 +37,7 @@ import {
   Share2,
   X,
 } from "lucide-react";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import {
   buildReportsUrlParams,
@@ -1278,6 +1281,317 @@ function parseYmdLocal(ymd: string): Date | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
+const SHARE_READINESS_CLIENT_QUERY = `
+  query SparkReportsShareReadinessClient(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantPhotoGallery(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+      first: 1
+      offset: 0
+      picksOnly: false
+    ) {
+      total
+    }
+    tenantConsumerBreakdown(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+    ) {
+      recaps
+    }
+  }
+`;
+
+const SHARE_READINESS_STAFF_QUERY = `
+  query SparkReportsShareReadinessStaff(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantPhotoGallery(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+      first: 1
+      offset: 0
+      picksOnly: false
+    ) {
+      total
+    }
+    tenantConsumerBreakdown(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+    ) {
+      recaps
+    }
+    tenantProgramHealth(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+    ) {
+      filed
+      approved
+      missing
+    }
+  }
+`;
+
+interface ShareReadinessResult {
+  tenantPhotoGallery?: { total?: number | null } | null;
+  tenantConsumerBreakdown?: { recaps?: number | null } | null;
+  tenantProgramHealth?: {
+    filed?: number | null;
+    approved?: number | null;
+    missing?: number | null;
+  } | null;
+}
+
+const ShareReadinessGuardrail: React.FC<{
+  open: boolean;
+  tenantId: string | null;
+  startDate: string;
+  endDate: string;
+  states?: string[];
+  chains?: string[];
+  isClient: boolean;
+  fallbackDemosCount: number | null;
+  canWidenTo90d: boolean;
+  onWidenTo90d: () => void;
+  onNavigateAway: () => void;
+}> = ({
+  open,
+  tenantId,
+  startDate,
+  endDate,
+  states,
+  chains,
+  isClient,
+  fallbackDemosCount,
+  canWidenTo90d,
+  onWidenTo90d,
+  onNavigateAway,
+}) => {
+  const [state, setState] = useState<{
+    loading: boolean;
+    demoCount: number | null;
+    photoCount: number | null;
+    unapprovedRecaps: number;
+    missingRecaps: number;
+  }>({
+    loading: false,
+    demoCount: fallbackDemosCount,
+    photoCount: null,
+    unapprovedRecaps: 0,
+    missingRecaps: 0,
+  });
+
+  const statesKey = (states ?? []).join(",");
+  const chainsKey = (chains ?? []).join(",");
+
+  useEffect(() => {
+    if (!open || !tenantId) return;
+    let cancelled = false;
+    setState((prev) => ({
+      ...prev,
+      loading: true,
+      demoCount: fallbackDemosCount,
+    }));
+    executeAuthenticatedGraphQL<ShareReadinessResult>(
+      isClient ? SHARE_READINESS_CLIENT_QUERY : SHARE_READINESS_STAFF_QUERY,
+      {
+        tenantId,
+        startDate,
+        endDate,
+        states: states && states.length > 0 ? states : null,
+        chains: chains && chains.length > 0 ? chains : null,
+      },
+      { operationKind: "query" },
+    )
+      .then((res) => {
+        if (cancelled) return;
+        const galleryTotal = res.data?.tenantPhotoGallery?.total;
+        const bdRecaps = res.data?.tenantConsumerBreakdown?.recaps;
+        const health = !isClient ? res.data?.tenantProgramHealth : null;
+        const unapproved =
+          !isClient && health
+            ? Math.max(0, (health.filed ?? 0) - (health.approved ?? 0))
+            : 0;
+        const missing =
+          !isClient && health ? Math.max(0, health.missing ?? 0) : 0;
+        setState({
+          loading: false,
+          demoCount:
+            typeof bdRecaps === "number" ? bdRecaps : fallbackDemosCount,
+          photoCount: typeof galleryTotal === "number" ? galleryTotal : null,
+          unapprovedRecaps: unapproved,
+          missingRecaps: missing,
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setState((prev) => ({
+          ...prev,
+          loading: false,
+          demoCount: fallbackDemosCount,
+        }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    open,
+    tenantId,
+    startDate,
+    endDate,
+    statesKey,
+    chainsKey,
+    isClient,
+    fallbackDemosCount,
+    states,
+    chains,
+  ]);
+
+  if (!tenantId) return null;
+
+  const effectiveDemos = state.demoCount ?? fallbackDemosCount;
+  const lowSample = effectiveDemos !== null && effectiveDemos < 5;
+  const zeroPhotos = state.photoCount === 0;
+  const staffUnapproved = !isClient ? state.unapprovedRecaps : 0;
+  const staffMissing = !isClient ? state.missingRecaps : 0;
+  const hasStaffQueueNotice = !isClient && (staffUnapproved > 0 || staffMissing > 0);
+  const hasWarnings = lowSample || zeroPhotos || hasStaffQueueNotice;
+
+  if (state.loading && !hasWarnings) {
+    return (
+      <div
+        data-testid="pre-share-readiness-guardrail"
+        className="rounded-xl px-3.5 py-2.5 text-xs"
+        style={{
+          background: "var(--spark-surface-2)",
+          border: "1px solid var(--spark-border)",
+          color: "var(--spark-text-meta)",
+        }}
+      >
+        Checking readiness for this window…
+      </div>
+    );
+  }
+
+  if (!hasWarnings) {
+    return (
+      <div
+        data-testid="pre-share-readiness-guardrail"
+        className="rounded-xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium"
+        style={{
+          background: "var(--spark-ok-bg)",
+          border: "1px solid var(--spark-ok-border)",
+          color: "var(--spark-ok-ink)",
+        }}
+      >
+        <CheckCircle2 size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+        <span>Ready to share — metrics and photos verified for this window.</span>
+      </div>
+    );
+  }
+
+  const staffNoticeParts = [
+    staffUnapproved > 0
+      ? `${staffUnapproved} unapproved ${staffUnapproved === 1 ? "recap" : "recaps"}`
+      : null,
+    staffMissing > 0
+      ? `${staffMissing} missing ${staffMissing === 1 ? "recap" : "recaps"}`
+      : null,
+  ].filter(Boolean);
+
+  return (
+    <div
+      data-testid="pre-share-readiness-guardrail"
+      className="rounded-xl p-3.5 space-y-2 text-xs"
+      style={{
+        background: "color-mix(in srgb, var(--spark-orange) 8%, var(--spark-surface))",
+        border: "1px solid color-mix(in srgb, var(--spark-orange) 32%, var(--spark-border))",
+        color: "var(--spark-text)",
+      }}
+    >
+      <div
+        className="flex items-center gap-1.5 font-semibold"
+        style={{ color: "var(--spark-orange)" }}
+      >
+        <AlertTriangle size={13.5} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+        <span>Pre-share readiness check</span>
+      </div>
+      <ul className="m-0 pl-4 list-disc space-y-1.5">
+        {lowSample && effectiveDemos !== null ? (
+          <li className="leading-snug tab-num">
+            <span>
+              Small sample slice ({effectiveDemos}{" "}
+              {effectiveDemos === 1 ? "demo" : "demos"}) — consider widening to 90d before sharing externally.
+            </span>
+            {canWidenTo90d ? (
+              <button
+                type="button"
+                onClick={onWidenTo90d}
+                className="ml-1.5 font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Widen to 90d
+              </button>
+            ) : null}
+          </li>
+        ) : null}
+        {zeroPhotos ? (
+          <li className="leading-snug">
+            No activation photos in this filtered slice.
+          </li>
+        ) : null}
+        {hasStaffQueueNotice ? (
+          <li className="leading-snug tab-num">
+            <span>
+              {staffNoticeParts.join(" / ")} in this window aren&apos;t yet reflected in external client links.
+            </span>{" "}
+            <span className="inline-flex items-center gap-2 ml-1">
+              <Link
+                to="/recaps?tab=triage"
+                onClick={onNavigateAway}
+                className="font-semibold underline"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Recap triage →
+              </Link>
+              <Link
+                to="/approvals"
+                onClick={onNavigateAway}
+                className="font-semibold underline"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Approvals →
+              </Link>
+            </span>
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  );
+};
+
 export function ProgramReportBody({
   embedded = false,
   initialRange,
@@ -1287,7 +1601,7 @@ export function ProgramReportBody({
   initialRange?: SharedReportHorizon;
 } = {}) {
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
-  const { isAdmin: isStaffView } = useSparkRole();
+  const { isAdmin: isStaffView, isClient } = useSparkRole();
   const environment = useRelayEnvironment();
   const [searchParams, setSearchParams] = useSearchParams();
   const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
@@ -1382,6 +1696,10 @@ export function ProgramReportBody({
     setShareSheetOpen(open);
   }, []);
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
+  const [buyerPackScope, setBuyerPackScope] = useState<{
+    retailer?: string;
+    market?: string;
+  } | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [rangePopoverOpen, setRangePopoverOpen] = useState(false);
   const [sectionMenuOpen, setSectionMenuOpen] = useState(false);
@@ -2034,7 +2352,10 @@ export function ProgramReportBody({
 
       <SparkPrimaryButton
         className={embedded ? "!py-1 !px-2.5 !text-xs" : ""}
-        onClick={() => setBuyerPackOpen(true)}
+        onClick={() => {
+          setBuyerPackScope(null);
+          setBuyerPackOpen(true);
+        }}
         disabled={!tenantId}
         title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
       >
@@ -3598,6 +3919,10 @@ export function ProgramReportBody({
                   extraStates={territoryArgs.states}
                   onCrossFilterChain={toggleCrossChain}
                   onCrossFilterState={toggleCrossState}
+                  onOpenProofPack={(packScope) => {
+                    setBuyerPackScope(packScope);
+                    setBuyerPackOpen(true);
+                  }}
                 />
               </Suspense>
             </DeferredReportBand>
@@ -3745,6 +4070,25 @@ export function ProgramReportBody({
               title="Share & monthly schedule"
             >
               <div className="space-y-5">
+                <ShareReadinessGuardrail
+                  open={shareSheetOpen}
+                  tenantId={tenantId ? String(tenantId) : null}
+                  startDate={startYmd}
+                  endDate={endYmd}
+                  states={territoryArgs.states}
+                  chains={territoryArgs.chains}
+                  isClient={isClient}
+                  fallbackDemosCount={
+                    loadedConsumers?.recaps ?? m.totalEvents ?? null
+                  }
+                  canWidenTo90d={rangeKey !== "90"}
+                  onWidenTo90d={() => {
+                    setSharedPeriod("90d");
+                    startTransition(() => setRangeKey("90"));
+                  }}
+                  onNavigateAway={() => openShareSheet(false)}
+                />
+
                 <Suspense fallback={<PanelSkeleton label="Loading share link" />}>
                   <ProgramShareControl tenantId={tenantId || null} />
                 </Suspense>
@@ -3792,11 +4136,16 @@ export function ProgramReportBody({
           <Suspense fallback={null}>
             <BuyerProofPackSheet
               open={buyerPackOpen}
-              onOpenChange={setBuyerPackOpen}
+              onOpenChange={(nextOpen) => {
+                setBuyerPackOpen(nextOpen);
+                if (!nextOpen) setBuyerPackScope(null);
+              }}
               tenantId={tenantId ? String(tenantId) : null}
               brandName={brandTitle}
               initialStartDate={startYmd}
               initialEndDate={endYmd}
+              initialRetailer={buyerPackScope?.retailer || crossChain || ""}
+              initialMarket={buyerPackScope?.market || crossState || ""}
             />
           </Suspense>
         ) : null}

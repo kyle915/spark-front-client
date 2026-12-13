@@ -1,7 +1,8 @@
 /**
  * The check-in journey as a short step list, so a BA always knows where they
  * are and what's left: Your info → Clock in → Recap → Clock out.
- * Recap-only links have no clock, so they show just Your info → Recap.
+ * Recap-only links (and past-day / skip-clock recaps) have no clock, so they
+ * show just Your info → Recap.
  * Time-sheet-only links have no recap: Your info → Clock in → Clock out.
  */
 export type CheckinStepState = "done" | "current" | "todo";

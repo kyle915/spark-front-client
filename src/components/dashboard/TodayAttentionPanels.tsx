@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { CheckCircle2, Eye, MessageSquare, UserPlus } from "lucide-react";
@@ -9,11 +9,14 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { SheetShiftsQuery } from "@/api/queries/SheetShiftsQuery";
 import type { SheetShiftsQuery as SheetShiftsQueryType } from "@api/queries/__generated__/SheetShiftsQuery.graphql";
-import SparkSheet from "@/shared/SparkSheet";
-import BAProfileModal from "@/components/pages/talent/BAProfileModal";
-import InviteBAModal from "@/requests/InviteBAModal";
-import EventQuickPeekSheet from "./EventQuickPeekSheet";
 import { fetchEventPeekDetail, type EventPeekDetail } from "./eventPeekClient";
+
+const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
+const BAProfileModal = lazy(
+  () => import("@/components/pages/talent/BAProfileModal"),
+);
+const InviteBAModal = lazy(() => import("@/requests/InviteBAModal"));
+const EventQuickPeekSheet = lazy(() => import("./EventQuickPeekSheet"));
 import { sheetRows } from "./sheetStaffing";
 import {
   attentionRows,
@@ -396,62 +399,66 @@ const NeedsAttention: React.FC<{
         )}
       </Panel>
 
-      <SparkSheet
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
-        side="right"
-        eyebrow="Ops triage queue"
-        title={`Needs attention · ${rows.length}`}
-      >
-        <div className="space-y-4">
-          <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-            Triage open punches, missed check-ins, and unbooked shifts inline
-            without leaving the dashboard.
-          </p>
-          <div
-            className="rounded-xl overflow-hidden"
-            style={{
-              border: "1px solid var(--spark-border)",
-              background: "var(--spark-surface)",
-            }}
+      {drawerOpen ? (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={drawerOpen}
+            onOpenChange={setDrawerOpen}
+            side="right"
+            eyebrow="Ops triage queue"
+            title={`Needs attention · ${rows.length}`}
           >
-            {rows.map((r) => (
-              <AttentionRowItem
-                key={r.key}
-                row={r}
-                staff={staff}
-                onNudgeBa={onNudgeBa}
-                onAssignEvent={onAssignEvent}
-                onPeekEvent={(uuid) => {
-                  setDrawerOpen(false);
-                  onPeekEvent?.(uuid);
+            <div className="space-y-4">
+              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                Triage open punches, missed check-ins, and unbooked shifts inline
+                without leaving the dashboard.
+              </p>
+              <div
+                className="rounded-xl overflow-hidden"
+                style={{
+                  border: "1px solid var(--spark-border)",
+                  background: "var(--spark-surface)",
                 }}
-                onAfterNavigate={() => setDrawerOpen(false)}
-              />
-            ))}
-          </div>
-          {staff ? (
-            <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-              <Link
-                to="/live-board"
-                onClick={() => setDrawerOpen(false)}
-                className="font-semibold no-underline hover:underline"
-                style={{ color: "var(--spark-lime)" }}
               >
-                Open On the Clock →
-              </Link>
-              <Link
-                to="/schedule?filter=unstaffed"
-                onClick={() => setDrawerOpen(false)}
-                className="font-medium no-underline hover:underline"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                Unstaffed shifts →
-              </Link>
+                {rows.map((r) => (
+                  <AttentionRowItem
+                    key={r.key}
+                    row={r}
+                    staff={staff}
+                    onNudgeBa={onNudgeBa}
+                    onAssignEvent={onAssignEvent}
+                    onPeekEvent={(uuid) => {
+                      setDrawerOpen(false);
+                      onPeekEvent?.(uuid);
+                    }}
+                    onAfterNavigate={() => setDrawerOpen(false)}
+                  />
+                ))}
+              </div>
+              {staff ? (
+                <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                  <Link
+                    to="/live-board"
+                    onClick={() => setDrawerOpen(false)}
+                    className="font-semibold no-underline hover:underline"
+                    style={{ color: "var(--spark-lime)" }}
+                  >
+                    Open On the Clock →
+                  </Link>
+                  <Link
+                    to="/schedule?filter=unstaffed"
+                    onClick={() => setDrawerOpen(false)}
+                    className="font-medium no-underline hover:underline"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    Unstaffed shifts →
+                  </Link>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </div>
-      </SparkSheet>
+          </SparkSheet>
+        </Suspense>
+      ) : null}
     </>
   );
 };
@@ -638,39 +645,47 @@ const StaffPanels: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
         </div>
       )}
 
-      <EventQuickPeekSheet
-        open={peekEventUuid !== null}
-        onOpenChange={(next) => {
-          if (!next) setPeekEventUuid(null);
-        }}
-        shift={peekShift}
-        eventUuid={peekEventUuid}
-        onNudgeBa={(uuid, name) => setNudgeTarget({ uuid, name })}
-        onAssignBa={(detail) => {
-          setPeekEventUuid(null);
-          setAssignTarget(detail);
-        }}
-      />
+      {peekEventUuid !== null ? (
+        <Suspense fallback={null}>
+          <EventQuickPeekSheet
+            open={peekEventUuid !== null}
+            onOpenChange={(next) => {
+              if (!next) setPeekEventUuid(null);
+            }}
+            shift={peekShift}
+            eventUuid={peekEventUuid}
+            onNudgeBa={(uuid, name) => setNudgeTarget({ uuid, name })}
+            onAssignBa={(detail) => {
+              setPeekEventUuid(null);
+              setAssignTarget(detail);
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       {assignTarget ? (
-        <InviteBAModal
-          eventId={assignTarget.id}
-          eventDate={assignTarget.date}
-          eventAddress={assignTarget.address}
-          onClose={() => setAssignTarget(null)}
-          onInvited={() => {
-            setRefreshKey((k) => k + 1);
-          }}
-        />
+        <Suspense fallback={null}>
+          <InviteBAModal
+            eventId={assignTarget.id}
+            eventDate={assignTarget.date}
+            eventAddress={assignTarget.address}
+            onClose={() => setAssignTarget(null)}
+            onInvited={() => {
+              setRefreshKey((k) => k + 1);
+            }}
+          />
+        </Suspense>
       ) : null}
 
       {nudgeTarget ? (
-        <BAProfileModal
-          ambassadorUuid={nudgeTarget.uuid}
-          fallbackName={nudgeTarget.name}
-          autoOpenDm
-          onClose={() => setNudgeTarget(null)}
-        />
+        <Suspense fallback={null}>
+          <BAProfileModal
+            ambassadorUuid={nudgeTarget.uuid}
+            fallbackName={nudgeTarget.name}
+            autoOpenDm
+            onClose={() => setNudgeTarget(null)}
+          />
+        </Suspense>
       ) : null}
     </>
   );

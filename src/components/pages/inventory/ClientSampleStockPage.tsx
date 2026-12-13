@@ -26,6 +26,7 @@ import {
   type SampleStockSortDir,
   type SampleStockSortKey,
 } from "./sampleStockRunwayHelpers";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const FIELD_STYLE = {
@@ -133,6 +134,17 @@ const SampleStockBody: React.FC<{
     () => summarizeSampleStockTotals(sortedVisibleItems),
     [sortedVisibleItems],
   );
+
+  const { maxOnHand, maxUpcomingDemos } = useMemo(() => {
+    let onHand = 0;
+    let demos = 0;
+    for (const item of sortedVisibleItems) {
+      if (item.quantityOnHand > onHand) onHand = item.quantityOnHand;
+      const upcoming = item.upcomingDemosInMarket || 0;
+      if (upcoming > demos) demos = upcoming;
+    }
+    return { maxOnHand: onHand, maxUpcomingDemos: demos };
+  }, [sortedVisibleItems]);
 
   const toggleSort = (key: SampleStockSortKey) => {
     if (sortKey === key) {
@@ -431,8 +443,11 @@ const SampleStockBody: React.FC<{
         ) : (
         <div className="overflow-x-auto max-h-[68vh] overflow-y-auto">
           <table className="w-full text-xs">
-            <thead>
-              <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
+            <thead className="spark-sticky-thead">
+              <tr
+                className="text-[11px]"
+                style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}
+              >
                 <th
                   className="text-left py-2 pr-3"
                   aria-sort={
@@ -514,7 +529,19 @@ const SampleStockBody: React.FC<{
               </tr>
             </thead>
             <tbody>
-              {sortedVisibleItems.map((item, idx) => (
+              {sortedVisibleItems.map((item, idx) => {
+                const onHandBarPct = computeMicroBarPct(
+                  item.quantityOnHand,
+                  maxOnHand,
+                );
+                const upcomingBarPct = computeMicroBarPct(
+                  item.upcomingDemosInMarket,
+                  maxUpcomingDemos,
+                );
+                const upcomingHref = item.market
+                  ? `/upcoming?days=30&q=${encodeURIComponent(item.market)}`
+                  : "/upcoming?days=30";
+                return (
                 <tr
                   key={item.uuid}
                   style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
@@ -526,7 +553,7 @@ const SampleStockBody: React.FC<{
                       <span>{item.skuLabel || item.productName || "Sample stock"}</span>
                       {item.isLowStock ? (
                         <span
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold"
                           style={{
                             background: "rgba(239, 90, 42, 0.12)",
                             color: "var(--spark-flag-ink, #a8340f)",
@@ -540,10 +567,42 @@ const SampleStockBody: React.FC<{
                     </div>
                   </td>
                   <td className="py-2.5 px-2 text-right tab-num font-semibold">
-                    {item.quantityOnHand} {item.unitType}
+                    <div className="relative py-1 px-1.5">
+                      {onHandBarPct > 0 ? (
+                        <span
+                          aria-hidden="true"
+                          data-magnitude-bar="on-hand"
+                          className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                          style={{
+                            width: `${onHandBarPct}%`,
+                            background: item.isLowStock
+                              ? "rgba(239, 90, 42, 0.12)"
+                              : "rgba(var(--spark-ink-rgb), 0.06)",
+                          }}
+                        />
+                      ) : null}
+                      <span className="relative z-[1]">
+                        {item.quantityOnHand} {item.unitType}
+                      </span>
+                    </div>
                   </td>
                   <td className="py-2.5 px-2 text-right tab-num">
-                    {item.upcomingDemosInMarket} demos
+                    <div className="relative py-1 px-1.5">
+                      {upcomingBarPct > 0 ? (
+                        <span
+                          aria-hidden="true"
+                          data-magnitude-bar="upcoming-demos"
+                          className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                          style={{
+                            width: `${upcomingBarPct}%`,
+                            background: "rgba(var(--spark-ink-rgb), 0.06)",
+                          }}
+                        />
+                      ) : null}
+                      <span className="relative z-[1]">
+                        {item.upcomingDemosInMarket} demos
+                      </span>
+                    </div>
                   </td>
                   <td className="py-2.5 px-2 text-right tab-num">
                     {item.estimatedCasesNeeded != null ? `${item.estimatedCasesNeeded} cs` : "—"}
@@ -590,7 +649,7 @@ const SampleStockBody: React.FC<{
                     <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
                       {item.isLowStock ? (
                         <Link
-                          to="/today"
+                          to={upcomingHref}
                           className="inline-flex items-center gap-0.5 text-[11px] font-semibold underline underline-offset-2 whitespace-nowrap"
                           style={{ color: "var(--spark-flag-ink, #a8340f)" }}
                         >
@@ -627,7 +686,8 @@ const SampleStockBody: React.FC<{
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
             <tfoot
               className="sticky bottom-0 z-[2]"
@@ -788,8 +848,11 @@ const SampleStockBody: React.FC<{
           <h2 className="display text-base font-bold m-0">Recent Inventory Movements</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead>
-                <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
+              <thead className="spark-sticky-thead">
+                <tr
+                  className="text-[11px]"
+                  style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}
+                >
                   <th className="text-left py-2 pr-3">Date</th>
                   <th className="text-left py-2 pr-3">Market / SKU</th>
                   <th className="text-left py-2 pr-3">Type</th>

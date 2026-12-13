@@ -157,6 +157,7 @@ import {
   offerFinishPriorRecap,
   PAST_DAY_NO_CLOCK,
   readChosenShiftDate,
+  readPastRecapIntent,
   readSkipClockSession,
   showNewDayGate,
   START_OVER_LINK,
@@ -623,13 +624,65 @@ export default function SparkCheckin() {
   // Collapsible "Shift prep & resources" drawer below the active shift action.
   const [prepOpen, setPrepOpen] = useState(false);
   const [prepViewed, setPrepViewed] = useState(false);
+  const [pastRecapIntent, setPastRecapIntent] = useState(() =>
+    readPastRecapIntent(code),
+  );
+  // In-place store switch triggered from the clock-in geofence dialog when
+  // storeChange is allowed — opens <StoreFix> without wiping the session.
+  const [storeFixInitialOpen, setStoreFixInitialOpen] = useState(0);
+  const [storeFixSeedCoords, setStoreFixSeedCoords] = useState<{
+    latitude?: number;
+    longitude?: number;
+  } | null>(null);
+  const storeFixWrapRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     setPrepOpen(false);
     setPrepViewed(false);
+    setStoreFixInitialOpen(0);
+    setStoreFixSeedCoords(null);
   }, [code]);
+  useEffect(() => {
+    setPastRecapIntent(readPastRecapIntent(code));
+  }, [code, identified]);
   useEffect(() => {
     if (!priorDaySession) setPriorRecapOpen(false);
   }, [priorDaySession]);
+  useEffect(() => {
+    if (storeFixInitialOpen <= 0 || !identified) return;
+    let cancelled = false;
+    let attempts = 0;
+    let timer: number | undefined;
+    const tryOpen = () => {
+      if (cancelled) return;
+      const wrapEl = storeFixWrapRef.current;
+      if (wrapEl) {
+        wrapEl.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        const storeFixNode = wrapEl.querySelector('[data-testid="store-fix"]');
+        const alreadyExpanded = Boolean(
+          storeFixNode?.querySelector("#store-fix-search, #store-fix-name"),
+        );
+        if (storeFixNode && !alreadyExpanded) {
+          const trigger = Array.from(
+            storeFixNode.querySelectorAll<HTMLButtonElement>("button"),
+          ).find((btn) => /wrong\s+(store|location|venue)\?/i.test(btn.textContent || ""));
+          if (trigger) {
+            trigger.click();
+            return;
+          }
+        }
+        if (alreadyExpanded) return;
+      }
+      if (attempts < 12) {
+        attempts += 1;
+        timer = window.setTimeout(tryOpen, 80);
+      }
+    };
+    tryOpen();
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [storeFixInitialOpen, identified]);
 
   if (loadErr) {
     return (
@@ -749,6 +802,19 @@ export default function SparkCheckin() {
     (hasPrepKit ? 1 : 0) +
     (hasBrandReadiness ? 1 : 0) +
     (hasRecapPreview ? 1 : 0);
+  const pastDay =
+    identified &&
+    !ctx.timesheetOnly &&
+    !ctx.photosOnly &&
+    clockState === "not_started" &&
+    isPastDayWalkupSession(ctx.event?.date, ctx.event?.startTime);
+  const skipClockToday =
+    identified &&
+    !ctx.timesheetOnly &&
+    !ctx.photosOnly &&
+    clockState === "not_started" &&
+    !pastDay &&
+    readSkipClockSession(code, token);
 
   return (
     <Shell brand={ctx.brand}>
@@ -761,7 +827,11 @@ export default function SparkCheckin() {
               identified,
               clockState: ctx.session?.clock.state,
               hasRecap,
-              recapOnly: Boolean(ctx.recapOnly),
+              recapOnly:
+                Boolean(ctx.recapOnly) ||
+                pastDay ||
+                skipClockToday ||
+                (!identified && pastRecapIntent),
               timesheetOnly: Boolean(ctx.timesheetOnly),
               photosOnly: Boolean(ctx.photosOnly),
             })}
@@ -794,6 +864,7 @@ export default function SparkCheckin() {
               eventTypes={ctx.eventTypes || []}
               programPickerTitle={ctx.programPickerTitle || ""}
               storeNameRequiredByDefault={Boolean(ctx.storeNameRequired)}
+              onPastRecapModeChange={setPastRecapIntent}
               onPreviewRecap={
                 ctx.recapOnly || ctx.timesheetOnly
                   ? undefined
@@ -813,15 +884,38 @@ export default function SparkCheckin() {
                 }}
               >
                 {hasStoreFix ? (
-                  <Suspense fallback={null}>
-                    <StoreFix
-                      code={code}
-                      token={token as string}
-                      ctx={ctx}
-                      accent={accent}
-                      onMoved={refresh}
-                    />
-                  </Suspense>
+                  <div ref={storeFixWrapRef}>
+                    {storeFixInitialOpen > 0 &&
+                    storeFixSeedCoords &&
+                    typeof storeFixSeedCoords.latitude === "number" &&
+                    typeof storeFixSeedCoords.longitude === "number" ? (
+                      <p
+                        role="status"
+                        data-testid="geofence-inplace-storefix-note"
+                        style={{
+                          margin: "0 0 6px",
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          color: "#92400e",
+                        }}
+                      >
+                        Switching your store in place using your current GPS — your check-in stays open.
+                      </p>
+                    ) : null}
+                    <Suspense fallback={null}>
+                      <StoreFix
+                        code={code}
+                        token={token as string}
+                        ctx={ctx}
+                        accent={accent}
+                        onMoved={async () => {
+                          setStoreFixInitialOpen(0);
+                          setStoreFixSeedCoords(null);
+                          await refresh();
+                        }}
+                      />
+                    </Suspense>
+                  </div>
                 ) : null}
                 {hasProgramSwitch ? (
                   <Suspense fallback={null}>
@@ -853,6 +947,14 @@ export default function SparkCheckin() {
               onRefresh={refresh}
               onStartAnother={startAnother}
               onPriorRecapOpen={setPriorRecapOpen}
+              onOpenStoreFixInPlace={
+                hasStoreFix && ctx.session?.storeChange?.allowed
+                  ? (coords) => {
+                      setStoreFixSeedCoords(coords ?? null);
+                      setStoreFixInitialOpen((n) => n + 1);
+                    }
+                  : undefined
+              }
               programSwitching={programSwitching}
               programEpoch={programEpoch}
             />
@@ -1275,6 +1377,7 @@ function CheckedInFlow({
   onRefresh,
   onStartAnother,
   onPriorRecapOpen,
+  onOpenStoreFixInPlace,
   programSwitching = false,
   programEpoch = 0,
 }: {
@@ -1288,6 +1391,8 @@ function CheckedInFlow({
   hasRecap: boolean;
   onRefresh: () => Promise<void>;
   onPriorRecapOpen: (open: boolean) => void;
+  /** Opens <StoreFix> in place from the geofence prompt when storeChange is allowed. */
+  onOpenStoreFixInPlace?: (coords?: { latitude?: number; longitude?: number }) => void;
   /** A program switch is running: keep the recap form closed. */
   programSwitching?: boolean;
   /** Bumped after a switch so the recap form remounts on the new form. */
@@ -3641,8 +3746,13 @@ function CheckedInFlow({
                   data-testid="geofence-change-store-btn"
                   disabled={busy === "in"}
                   onClick={() => {
+                    const promptCoords = geofencePrompt?.coords;
                     setGeofencePrompt(null);
-                    requestStartAnother();
+                    if (ctx.session?.storeChange?.allowed && onOpenStoreFixInPlace) {
+                      onOpenStoreFixInPlace(promptCoords);
+                    } else {
+                      requestStartAnother();
+                    }
                   }}
                   style={{
                     ...secondaryBtn,

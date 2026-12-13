@@ -27,6 +27,9 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkSheet from "@/shared/SparkSheet";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
+import { LeafTabs } from "@/motion/LeafTabs";
+import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuthStore } from "@/store/authStore";
 import { downloadCsvFile, sanitizeCsvFilename } from "@/public/pitch/pitchCsvExport";
@@ -72,6 +75,7 @@ const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 const LazyRequestRestockSheet = lazy(() => import("./RequestRestockSheet"));
 
 type InventoryTab = "stock" | "kits" | "movements";
+type StockKpiFilter = "all" | "on_hand" | "low_stock" | "est_needed";
 type StockItemRow = NonNullable<
   InventoryWorkspaceQueryType["response"]["inventoryWorkspace"]
 >["stockItems"][number];
@@ -173,7 +177,7 @@ const AmbassadorSelectInner: React.FC<{
         ))}
       </select>
       {totalCount > options.length ? (
-        <p className="text-[10.5px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+        <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
           Showing {options.length} of {totalCount} active BAs — type a name above to narrow.
         </p>
       ) : null}
@@ -219,6 +223,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const [marketFilter, setMarketFilter] = useState("all");
   const [lowOnly, setLowOnly] = useState(false);
   const [lowRunwayOnly, setLowRunwayOnly] = useState(false);
+  const [kpiFilter, setKpiFilter] = useState<StockKpiFilter>("all");
   const [kitFilter, setKitFilter] = useState<DemoKitQuickFilter>("all");
   const [nudgingKitUuid, setNudgingKitUuid] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ ok: boolean; text: string } | null>(null);
@@ -333,6 +338,17 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     return (ws?.stockItems ?? []).filter((item) => {
       if (marketFilter !== "all" && item.market !== marketFilter) return false;
       if (lowOnly && !item.isLowStock) return false;
+      if (kpiFilter === "on_hand" && item.quantityOnHand <= 0) return false;
+      if (kpiFilter === "low_stock" && !item.isLowStock && item.quantityOnHand > 0) {
+        return false;
+      }
+      if (
+        kpiFilter === "est_needed" &&
+        (item.estimatedCasesNeeded ?? 0) <= 0 &&
+        (item.upcomingDemosInMarket ?? 0) <= 0
+      ) {
+        return false;
+      }
       if (
         lowRunwayOnly &&
         !(
@@ -348,7 +364,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       }
       return true;
     });
-  }, [ws, marketFilter, lowOnly, lowRunwayOnly, normalizedSearch]);
+  }, [ws, marketFilter, lowOnly, lowRunwayOnly, kpiFilter, normalizedSearch]);
 
   const sortedStock = useMemo(
     () =>
@@ -362,6 +378,62 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     () => summarizeSampleStockTotals(sortedStock),
     [sortedStock],
   );
+
+  const kpiSummary = useMemo(() => {
+    const items = ws?.stockItems ?? [];
+    let estNeeded = 0;
+    let upcomingDemos = 0;
+    let lowOrOut = 0;
+    for (const item of items) {
+      if (item.estimatedCasesNeeded != null && item.estimatedCasesNeeded > 0) {
+        estNeeded += item.estimatedCasesNeeded;
+      }
+      upcomingDemos += item.upcomingDemosInMarket ?? 0;
+      if (item.isLowStock || item.quantityOnHand <= 0) lowOrOut += 1;
+    }
+    return {
+      estNeeded: Number(estNeeded.toFixed(1)),
+      upcomingDemos,
+      lowOrOut: Math.max(ws?.lowStockCount ?? 0, lowOrOut),
+    };
+  }, [ws]);
+
+  const { maxOnHand, maxEstNeeded } = useMemo(() => {
+    let onHand = 0;
+    let needed = 0;
+    for (const item of sortedStock) {
+      if (item.quantityOnHand > onHand) onHand = item.quantityOnHand;
+      if (item.estimatedCasesNeeded != null && item.estimatedCasesNeeded > needed) {
+        needed = item.estimatedCasesNeeded;
+      }
+    }
+    return { maxOnHand: onHand, maxEstNeeded: needed };
+  }, [sortedStock]);
+
+  const handleSelectKpiFilter = (key: string) => {
+    const next = key as StockKpiFilter;
+    setTab("stock");
+    if (next === "all" || next === kpiFilter) {
+      setKpiFilter("all");
+      setLowOnly(false);
+      setLowRunwayOnly(false);
+      return;
+    }
+    setKpiFilter(next);
+    setLowRunwayOnly(false);
+    if (next === "low_stock") {
+      setLowOnly(true);
+    } else {
+      setLowOnly(false);
+    }
+    if (next === "on_hand") {
+      setStockSortKey("on_hand");
+      setStockSortDir("desc");
+    } else if (next === "est_needed") {
+      setStockSortKey("est_needed");
+      setStockSortDir("desc");
+    }
+  };
 
   const toggleStockSort = (key: SampleStockSortKey) => {
     if (stockSortKey === key) {
@@ -733,20 +805,20 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const tabs: Array<{ id: InventoryTab; label: string; icon: React.ReactNode; count?: number }> = [
     {
       id: "stock",
-      label: "Sample Stock",
-      icon: <Package size={14} />,
+      label: "Stock & Forecast",
+      icon: <Package size={14} aria-hidden="true" />,
       count: ws.stockItems.length,
     },
     {
       id: "kits",
-      label: "Demo Kit Custody",
-      icon: <Box size={14} />,
+      label: "Ambassador Kits",
+      icon: <Box size={14} aria-hidden="true" />,
       count: ws.kits.length,
     },
     {
       id: "movements",
-      label: "Movement Ledger",
-      icon: <History size={14} />,
+      label: "Ledger",
+      icon: <History size={14} aria-hidden="true" />,
       count: ws.recentMovements.length,
     },
   ];
@@ -784,65 +856,62 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         }
       />
 
-      {/* Fused 4-KPI Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          {
-            label: "Cases on hand",
-            value: ws.totalCasesOnHand.toLocaleString(),
-            sub: `${ws.stockItems.length} tracked SKU-market rows`,
-            tone: "var(--spark-text)",
-          },
-          {
-            label: "Low stock alerts",
-            value: String(ws.lowStockCount),
-            sub:
-              ws.lowStockCount > 0
-                ? "At or below threshold — replenish soon"
-                : "All markets above threshold",
-            tone:
-              ws.lowStockCount > 0
-                ? "var(--spark-warn-ink)"
-                : "var(--spark-ok-ink)",
-          },
-          {
-            label: "Kits held by BAs",
-            value: String(ws.activeBaKits),
-            sub: "Boosted automatically in Smart BA Match",
-            tone: "var(--spark-text)",
-          },
-          {
-            label: "Returns requested",
-            value: String(ws.returnPendingKits),
-            sub: "Awaiting check-in back to storage",
-            tone:
-              ws.returnPendingKits > 0
-                ? "var(--spark-warn-badge-ink)"
-                : "var(--spark-text-meta)",
-          },
-        ].map((card) => (
-          <div key={card.label} className="spark-card p-4">
-            <p
-              className="text-[11px] font-semibold uppercase tracking-wide"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              {card.label}
-            </p>
-            <p
-              className="display text-2xl font-bold tab-num mt-1"
-              style={{ color: card.tone }}
-            >
-              {card.value}
-            </p>
-            <p
-              className="text-xs mt-1"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              {card.sub}
-            </p>
-          </div>
-        ))}
-      </div>
+      {/* Fused 4-KPI Summary Strip (clickable stock filters) */}
+      <section className="spark-card overflow-hidden">
+        <FusedKpiHeaderBand
+          ariaLabel="Inventory summary filters"
+          className="!border-b-0"
+          activeKey={tab === "stock" ? kpiFilter : null}
+          onSelect={handleSelectKpiFilter}
+          items={[
+            {
+              key: "all",
+              label: "All SKUs",
+              figure: ws.stockItems.length.toLocaleString(),
+              note: `${markets.length} ${markets.length === 1 ? "market" : "markets"} · ${ws.activeBaKits} kits with BAs`,
+              title: "Show all tracked SKU-market rows",
+            },
+            {
+              key: "on_hand",
+              label: "Units On Hand",
+              figure: ws.totalCasesOnHand.toLocaleString(),
+              note: `Cases across ${ws.stockItems.length} tracked rows`,
+              title: "Filter to in-stock rows sorted by quantity on hand",
+            },
+            {
+              key: "low_stock",
+              label: "Low / Out of Stock",
+              figure: (
+                <span
+                  style={{
+                    color:
+                      kpiSummary.lowOrOut > 0
+                        ? "var(--spark-warn-ink)"
+                        : "var(--spark-ok-ink)",
+                  }}
+                >
+                  {kpiSummary.lowOrOut}
+                </span>
+              ),
+              note:
+                kpiSummary.lowOrOut > 0
+                  ? "At or below threshold — click to filter"
+                  : "All markets above threshold",
+              title: "Filter to low-stock and out-of-stock SKUs",
+            },
+            {
+              key: "est_needed",
+              label: "60d Est. Needed",
+              figure: `${kpiSummary.estNeeded.toFixed(1).replace(/\.0$/, "")} cs`,
+              note:
+                kpiSummary.upcomingDemos > 0
+                  ? `${kpiSummary.upcomingDemos.toLocaleString()} upcoming demos · ${ws.returnPendingKits} kit returns`
+                  : `${ws.returnPendingKits} kit returns awaiting check-in`,
+              title: "Filter to SKUs with projected 60-day demo demand",
+            },
+          ]}
+        />
+      </section>
 
       {banner ? (
         <div
@@ -867,44 +936,26 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
       {/* Tabs + unified cross-tab search */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="flex flex-wrap items-center gap-2"
-          role="tablist"
-          aria-label="Inventory sections"
-        >
-          {tabs.map((t) => {
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTab(t.id)}
-                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer transition"
-                style={
-                  active
-                    ? {
-                        background: "var(--spark-lime)",
-                        color: "var(--spark-on-accent)",
-                        border: "1px solid var(--spark-lime)",
-                      }
-                    : {
-                        background: "var(--spark-surface-2)",
-                        color: "var(--spark-text-secondary)",
-                        border: "1px solid var(--spark-border)",
-                      }
-                }
-              >
+        <LeafTabs
+          ariaLabel="Inventory sections"
+          className="overflow-x-auto max-w-full spark-scroll-fade"
+          value={tab}
+          onChange={setTab}
+          options={tabs.map((t) => ({
+            key: t.id,
+            label: (
+              <span className="inline-flex items-center gap-1.5">
                 {t.icon}
-                {t.label}
+                <span>{t.label}</span>
                 {t.count != null ? (
-                  <span className="mono text-[10px] opacity-80">({t.count})</span>
+                  <span className="mono text-[11px] opacity-80 tab-num">
+                    ({t.count})
+                  </span>
                 ) : null}
-              </button>
-            );
-          })}
-        </div>
+              </span>
+            ),
+          }))}
+        />
         <div
           className="flex items-center gap-2 rounded-xl px-3 py-1.5 min-w-[230px] flex-1 sm:flex-initial"
           style={FIELD_STYLE}
@@ -1093,7 +1144,13 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 <input
                   type="checkbox"
                   checked={lowOnly}
-                  onChange={(e) => setLowOnly(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setLowOnly(checked);
+                    if (!checked && kpiFilter === "low_stock") {
+                      setKpiFilter("all");
+                    }
+                  }}
                 />
                 <span>Low stock only</span>
               </label>
@@ -1179,6 +1236,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                       setMarketFilter("all");
                       setLowOnly(false);
                       setLowRunwayOnly(false);
+                      setKpiFilter("all");
                     }}
                     className="rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer"
                     style={FIELD_STYLE}
@@ -1197,8 +1255,9 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           ) : (
             <div className="spark-card overflow-x-auto max-h-[68vh] overflow-y-auto">
               <table className="w-full text-xs">
-                <thead>
+                <thead className="spark-sticky-thead">
                   <tr
+                    className="text-[11px]"
                     style={{
                       color: "var(--spark-text-meta)",
                       borderBottom: "1px solid var(--spark-border)",
@@ -1285,6 +1344,14 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 <tbody>
                   {sortedStock.map((item) => {
                     const isMoving = movingItemUuid === item.uuid;
+                    const onHandBarPct = computeMicroBarPct(
+                      item.quantityOnHand,
+                      maxOnHand,
+                    );
+                    const estNeededBarPct = computeMicroBarPct(
+                      item.estimatedCasesNeeded,
+                      maxEstNeeded,
+                    );
                     return (
                       <React.Fragment key={item.uuid}>
                         <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
@@ -1312,21 +1379,53 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                             </p>
                           </td>
                           <td className="p-3 text-right font-bold tab-num text-sm">
-                            {item.quantityOnHand.toLocaleString()} {item.unitType}
-                            <span
-                              className="block text-[10.5px] font-normal"
-                              style={{ color: "var(--spark-text-meta)" }}
-                            >
-                              Min {item.lowStockThreshold}
-                            </span>
+                            <div className="relative py-1 px-1.5">
+                              {onHandBarPct > 0 ? (
+                                <span
+                                  aria-hidden="true"
+                                  data-magnitude-bar="on-hand"
+                                  className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                                  style={{
+                                    width: `${onHandBarPct}%`,
+                                    background: item.isLowStock
+                                      ? "rgba(239, 90, 42, 0.12)"
+                                      : "rgba(var(--spark-ink-rgb), 0.06)",
+                                  }}
+                                />
+                              ) : null}
+                              <div className="relative z-[1]">
+                                {item.quantityOnHand.toLocaleString()} {item.unitType}
+                                <span
+                                  className="block text-[11px] font-normal"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  Min {item.lowStockThreshold}
+                                </span>
+                              </div>
+                            </div>
                           </td>
                           <td className="p-3 text-right tab-num">
                             {item.upcomingDemosInMarket ?? 0} demos
                           </td>
                           <td className="p-3 text-right tab-num">
-                            {item.estimatedCasesNeeded != null
-                              ? `${item.estimatedCasesNeeded.toFixed(1)} cases`
-                              : "—"}
+                            <div className="relative py-1 px-1.5">
+                              {estNeededBarPct > 0 ? (
+                                <span
+                                  aria-hidden="true"
+                                  data-magnitude-bar="est-needed"
+                                  className="pointer-events-none absolute inset-y-1 left-0 rounded-sm"
+                                  style={{
+                                    width: `${estNeededBarPct}%`,
+                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
+                                  }}
+                                />
+                              ) : null}
+                              <span className="relative z-[1]">
+                                {item.estimatedCasesNeeded != null
+                                  ? `${item.estimatedCasesNeeded.toFixed(1)} cases`
+                                  : "—"}
+                              </span>
+                            </div>
                           </td>
                           <td className="p-3 min-w-[132px]">
                             {(() => {
@@ -1345,7 +1444,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                                     </span>
                                     {item.projectedRunoutDate ? (
                                       <span
-                                        className="text-[10.5px] tab-num"
+                                        className="text-[11px] tab-num"
                                         style={{ color: "var(--spark-text-meta)" }}
                                       >
                                         Out ~{item.projectedRunoutDate}
@@ -2053,10 +2152,11 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 Export Movements CSV
               </button>
             </div>
-            <div className="spark-card overflow-x-auto">
+            <div className="spark-card overflow-x-auto max-h-[68vh] overflow-y-auto">
             <table className="w-full text-xs">
-              <thead>
+              <thead className="spark-sticky-thead">
                 <tr
+                  className="text-[11px]"
                   style={{
                     color: "var(--spark-text-meta)",
                     borderBottom: "1px solid var(--spark-border)",

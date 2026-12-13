@@ -216,6 +216,43 @@ function errorCopy(status: number, code: string, serverMessage?: string): string
 const fmtNum = (v: number | null | undefined) =>
   typeof v === "number" ? v.toLocaleString() : "—";
 
+const SKU_FIELD_NAME_RE =
+  /\b(?:sku|skus|product|products|flavor|flavors|varieties|items sampled)\b/i;
+const NON_SKU_VALUE_RE = /^(?:yes|no|n\/a|none|null|true|false|\d+(?:\.\d+)?)$/i;
+
+function extractTopRecapSkuNames(recap: PublicRecapPayload): string[] {
+  const fromSamples = [...(recap.samples ?? [])]
+    .sort((a, b) => Number(b.quantity ?? 0) - Number(a.quantity ?? 0))
+    .map((s) => (s.name || "").trim())
+    .filter(Boolean);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const name of fromSamples) {
+    const k = name.toLowerCase();
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(name);
+    }
+    if (out.length >= 5) return out;
+  }
+  if (out.length === 0) {
+    for (const field of recap.fields ?? []) {
+      if (!field.value || !SKU_FIELD_NAME_RE.test(field.name || "")) continue;
+      for (const part of field.value.split(/[,;\n]+/)) {
+        const clean = part.trim();
+        if (!clean || clean.length < 2 || NON_SKU_VALUE_RE.test(clean)) continue;
+        const k = clean.toLowerCase();
+        if (!seen.has(k)) {
+          seen.add(k);
+          out.push(clean);
+        }
+        if (out.length >= 5) return out;
+      }
+    }
+  }
+  return out;
+}
+
 const fmtDate = (raw: string | null | undefined) => {
   if (!raw) return "—";
   try {
@@ -871,7 +908,7 @@ const PublicRecap: React.FC = () => {
                     )}
                     <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
                       <p
-                        className="mono text-[10px] m-0"
+                        className="mono text-[11px] m-0"
                         style={{
                           letterSpacing: "0.14em",
                           color: "var(--recap-muted, #5c6154)",
@@ -899,7 +936,7 @@ const PublicRecap: React.FC = () => {
                 {videos.length > 0 ? (
                   <section aria-label="Recap videos" className="space-y-2">
                     <p
-                      className="mono text-[10px]"
+                      className="mono text-[11px]"
                       style={{
                         letterSpacing: "0.14em",
                         color: "var(--recap-muted, #5c6154)",
@@ -1006,31 +1043,39 @@ const PublicRecap: React.FC = () => {
           className="no-print print:hidden flex items-center gap-2 flex-wrap"
         >
           {(() => {
+            const topSkuNames = extractTopRecapSkuNames(recap);
             const repeatHref = buildRepeatDemoHref({
               isAuthenticated: false,
               requestUrlName: recap.brand?.requestUrlName,
               tenantSlug: recap.brand?.tenantSlug,
               storeName: recap.venue || recap.retailer || displayTitle,
               address: recap.address,
-              skuNames: (recap.samples ?? [])
-                .map((s) => s.name)
-                .filter((n): n is string => Boolean(n)),
+              skuNames: topSkuNames,
               sourceLabel: recap.date || "shared recap",
             });
             return repeatHref ? (
-              <a
-                href={repeatHref}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85 whitespace-nowrap"
-                style={{
-                  background: "#ffffff",
-                  border: "1px solid var(--recap-border, #e2e4d8)",
-                  color: "var(--recap-text, #14160f)",
-                }}
-                title="Request a follow-up demo at this store pre-filled with store and SKU details"
-              >
-                <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
-                <span>Book Repeat Demo</span>
-              </a>
+              <div className="inline-flex flex-col items-start gap-0.5">
+                <a
+                  href={repeatHref}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85 whitespace-nowrap"
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid var(--recap-border, #e2e4d8)",
+                    color: "var(--recap-text, #14160f)",
+                  }}
+                  title="Request a follow-up demo at this store pre-filled with store and SKU details"
+                >
+                  <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
+                  <span>Book Repeat Demo</span>
+                </a>
+                <span
+                  data-testid="public-recap-repeat-hint"
+                  className="text-[11px] leading-tight pl-0.5"
+                  style={{ color: "var(--recap-muted, #5c6154)" }}
+                >
+                  Sign in to prefill venue &amp; SKUs
+                </span>
+              </div>
             ) : (
               <CopyMorphButton
                 text={shareUrl}
