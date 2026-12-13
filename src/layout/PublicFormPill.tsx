@@ -1,7 +1,11 @@
-import { ClipboardIcon, ArrowTopRightOnSquareIcon } from "@heroicons/react/24/outline";
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy, ExternalLink } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
 import { sparkFormUrl } from "@/utils/publicHosts";
 import { publicFormCtaLabel, type PublicFormKind } from "./publicFormCtaLabel";
+
+// eslint-disable-next-line react-refresh/only-export-components
+export { publicFormCtaLabel };
 
 const PUBLIC_PILL_HINT =
   "Public / external requests — for people who aren’t logged into Spark (non-Spark accounts)";
@@ -23,6 +27,17 @@ export function PublicFormPill({
 }) {
   const trimmed = slug?.trim() ?? "";
   const { showAlert } = useAlertStore();
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
   if (!trimmed) return null;
 
   const href = url?.trim() || sparkFormUrl(trimmed);
@@ -40,6 +55,11 @@ export function PublicFormPill({
     e.stopPropagation();
     try {
       await navigator.clipboard.writeText(href);
+      setCopied(true);
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+      timerRef.current = window.setTimeout(() => setCopied(false), 1500);
       showAlert("Public link copied to clipboard", "success");
     } catch {
       showAlert("Error copying link", "error");
@@ -54,9 +74,9 @@ export function PublicFormPill({
 
   return (
     <div
-      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs ${className}`}
+      className={`inline-flex items-center gap-2 h-8 px-2.5 rounded-[8px] text-xs ${className}`}
       style={{
-        background: "rgba(var(--spark-ink-rgb),0.05)",
+        background: "var(--spark-surface)",
         border: "1px solid var(--spark-border)",
       }}
       title={PUBLIC_PILL_HINT}
@@ -66,7 +86,7 @@ export function PublicFormPill({
       </span>
       <span
         className="mono font-medium truncate max-w-[160px]"
-        style={{ color: "var(--spark-lime)" }}
+        style={{ color: "var(--spark-text)" }}
         title={href}
       >
         {trimmed}
@@ -74,22 +94,26 @@ export function PublicFormPill({
       <button
         type="button"
         onClick={copy}
-        className="transition hover:opacity-80"
-        style={{ color: "var(--spark-lime)" }}
+        className="inline-flex items-center justify-center transition hover:opacity-80 cursor-pointer"
+        style={{ color: copied ? "var(--spark-ok-ink)" : "var(--spark-text-secondary)" }}
         title={copyTitle}
         aria-label={copyTitle}
       >
-        <ClipboardIcon className="w-3.5 h-3.5" />
+        {copied ? (
+          <Check size={13} strokeWidth={2} aria-hidden="true" />
+        ) : (
+          <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
+        )}
       </button>
       <button
         type="button"
         onClick={open}
-        className="transition hover:opacity-80"
-        style={{ color: "var(--spark-lime)" }}
+        className="inline-flex items-center justify-center transition hover:opacity-80 cursor-pointer"
+        style={{ color: "var(--spark-text-secondary)" }}
         title={openTitle}
         aria-label={openTitle}
       >
-        <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+        <ExternalLink size={13} strokeWidth={1.85} aria-hidden="true" />
       </button>
     </div>
   );

@@ -1,10 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import Layout from "@/layout/Layout";
 import { useAllEventPages } from "@/hooks/useAllEventPages";
 import { venueDayOf } from "@/utils/venueDay";
@@ -37,8 +37,10 @@ import {
   ChevronRight,
   Copy,
   Download,
+  MoreHorizontal,
   PanelRight,
   Plus,
+  Search,
 } from "lucide-react";
 import CalendarSubscribeModal from "./CalendarSubscribeModal";
 import { layoutOverlappingShifts } from "./layoutOverlappingShifts";
@@ -90,7 +92,7 @@ const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
  * Spark v2 — Shifts Board, Studio Calendar.
  *
  * Hourly time column on the left, day columns across, concurrent shift packing,
- * live operational micro-badges (LIVE clock-in, UNSTAFFED, ✓ RECAP), hover
+ * live operational micro-badges (LIVE clock-in, UNSTAFFED, RECAP), hover
  * ghost-slot scheduling previews, and in-place EventQuickPeekSheet stepping (j / k).
  */
 
@@ -145,17 +147,21 @@ const isShiftDraggable = (s: Shift): boolean =>
 const HOUR_PX = 56;
 
 const monthLabel = (d: Date) =>
-  d.toLocaleString("en-US", { month: "long", year: "numeric" }).toUpperCase();
+  d.toLocaleString("en-US", { month: "long", year: "numeric" });
 
 const dayHeaderLabel = (d: Date) =>
-  d
-    .toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "long",
-      day: "numeric",
-      year: "numeric",
-    })
-    .toUpperCase();
+  d.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+const sentenceCaseWeekHeading = (days: readonly Date[]) =>
+  formatWeekRangeHeading(days).replace(
+    /\b([A-Z])([A-Z]{2})\b/g,
+    (_, first: string, rest: string) => `${first}${rest.toLowerCase()}`,
+  );
 
 const isSameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() &&
@@ -254,13 +260,14 @@ const OpsStateBadge: React.FC<{ state: ShiftOpsState }> = ({ state }) => {
   if (state === "recap_filed") {
     return (
       <span
-        className="inline-flex items-center px-1 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+        className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
         style={{
           background: "rgba(var(--spark-ink-rgb), 0.06)",
           color: "var(--spark-ok-ink, var(--spark-text-secondary))",
         }}
       >
-        ✓ RECAP
+        <Check size={11} strokeWidth={2.2} aria-hidden />
+        <span>RECAP</span>
       </span>
     );
   }
@@ -276,6 +283,7 @@ const TimeGrid: React.FC<{
   hourEnd: number;
   canReschedule: boolean;
   reschedulingUuid: string | null;
+  headerBar?: React.ReactNode;
   onScheduleSlot: (day: Date, hour?: number) => void;
   onOpenShift: (uuid: string, e: React.MouseEvent) => void;
   onDropShift: (shiftId: string, targetDayYmd: string, targetHour?: number) => void;
@@ -286,6 +294,7 @@ const TimeGrid: React.FC<{
   hourEnd,
   canReschedule,
   reschedulingUuid,
+  headerBar,
   onScheduleSlot,
   onOpenShift,
   onDropShift,
@@ -304,9 +313,10 @@ const TimeGrid: React.FC<{
 
   return (
     <div className="spark-card overflow-hidden">
+      {headerBar}
       <div className="overflow-x-auto">
         <div style={{ minWidth: days.length === 1 ? 360 : 720 }}>
-          {/* Day headers */}
+          {/* Day headers — single flat 44px row */}
           <div
             className="grid"
             style={{
@@ -314,22 +324,54 @@ const TimeGrid: React.FC<{
               borderBottom: "1px solid var(--spark-border)",
             }}
           >
-            <div />
+            <div className="h-[44px]" />
             {days.map((d, i) => {
               const isToday = isSameDay(d, today);
               return (
                 <div
                   key={i}
-                  className="px-3 py-3 text-center relative group"
+                  aria-current={isToday ? "date" : undefined}
+                  className="h-[44px] px-2 flex items-center justify-center gap-1.5 relative group"
                   style={{
                     borderLeft: "1px solid var(--spark-border)",
                   }}
                 >
+                  <span
+                    className="text-xs font-medium"
+                    style={{
+                      color: isToday
+                        ? "var(--spark-ok-ink)"
+                        : "var(--spark-text-meta)",
+                    }}
+                  >
+                    {d.toLocaleDateString("en-US", { weekday: "short" })}
+                  </span>
+                  <span
+                    className={
+                      isToday
+                        ? "inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-full text-xs font-semibold tab-num"
+                        : "text-xs font-semibold tab-num"
+                    }
+                    style={
+                      isToday
+                        ? {
+                            background:
+                              "var(--spark-ok-bg, rgba(var(--spark-accent-rgb), 0.14))",
+                            color: "var(--spark-ok-ink)",
+                            border:
+                              "1px solid var(--spark-ok-border, rgba(var(--spark-accent-rgb), 0.35))",
+                          }
+                        : { color: "var(--spark-text)" }
+                    }
+                  >
+                    {d.getDate()}
+                  </span>
                   <button
                     type="button"
                     onClick={() => onScheduleSlot(d)}
                     title={`Schedule demo on ${ymdOf(d)}`}
-                    className="absolute top-2 right-2 w-6 h-6 rounded-full grid place-items-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition cursor-pointer"
+                    aria-label={`Schedule demo on ${ymdOf(d)}`}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full grid place-items-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition cursor-pointer"
                     style={{
                       border: "1px solid var(--spark-border)",
                       color: "var(--spark-text-secondary)",
@@ -337,42 +379,6 @@ const TimeGrid: React.FC<{
                   >
                     <Plus size={12} />
                   </button>
-                  <p
-                    className="mono"
-                    style={{
-                      fontSize: 10,
-                      letterSpacing: "0.18em",
-                      color: isToday
-                        ? "var(--spark-ok-ink)"
-                        : "rgba(var(--spark-ink-rgb),0.45)",
-                    }}
-                  >
-                    {d.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()}
-                  </p>
-                  <p
-                    className="display tab-num font-bold mt-0.5"
-                    style={{
-                      fontSize: 22,
-                      letterSpacing: "-0.03em",
-                      color: isToday
-                        ? "var(--spark-ok-ink)"
-                        : "var(--spark-text)",
-                    }}
-                  >
-                    {d.getDate()}
-                  </p>
-                  {isToday && (
-                    <p
-                      className="mono mt-0.5"
-                      style={{
-                        fontSize: 9,
-                        letterSpacing: "0.18em",
-                        color: "var(--spark-ok-ink)",
-                      }}
-                    >
-                      TODAY
-                    </p>
-                  )}
                 </div>
               );
             })}
@@ -597,16 +603,16 @@ const TimeGrid: React.FC<{
                           justifyContent: "flex-start",
                           gap: 1,
                           minWidth: 0,
-                          transition: "transform 150ms ease, box-shadow 150ms ease",
+                          transition: "background-color 140ms ease, box-shadow 140ms ease",
                         }}
                         onMouseEnter={(e) => {
-                          e.currentTarget.style.transform = "scale(1.02)";
+                          e.currentTarget.style.background = "var(--spark-surface-2)";
                           e.currentTarget.style.boxShadow =
-                            "0 4px 16px rgba(0,0,0,0.18), inset 0 0 0 1px var(--spark-border)";
+                            "var(--spark-elev-1), inset 0 0 0 1px var(--spark-border)";
                           e.currentTarget.style.zIndex = "5";
                         }}
                         onMouseLeave={(e) => {
-                          e.currentTarget.style.transform = "scale(1)";
+                          e.currentTarget.style.background = "var(--spark-surface)";
                           e.currentTarget.style.boxShadow =
                             "inset 0 0 0 1px var(--spark-border)";
                           e.currentTarget.style.zIndex = "1";
@@ -685,6 +691,7 @@ const MonthGrid: React.FC<{
   shifts: Shift[];
   canReschedule: boolean;
   reschedulingUuid: string | null;
+  headerBar?: React.ReactNode;
   onSelectDay: (day: Date) => void;
   onScheduleSlot: (day: Date) => void;
   onOpenShift: (uuid: string, e: React.MouseEvent) => void;
@@ -695,6 +702,7 @@ const MonthGrid: React.FC<{
   shifts,
   canReschedule,
   reschedulingUuid,
+  headerBar,
   onSelectDay,
   onScheduleSlot,
   onOpenShift,
@@ -703,10 +711,11 @@ const MonthGrid: React.FC<{
   const today = new Date();
   const activeMonth = anchor.getMonth();
   const [dragOverYmd, setDragOverYmd] = useState<string | null>(null);
-  const weekdays = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+  const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   return (
     <div className="spark-card overflow-hidden">
+      {headerBar}
       <div className="overflow-x-auto">
         <div style={{ minWidth: 720 }}>
           <div
@@ -716,9 +725,8 @@ const MonthGrid: React.FC<{
             {weekdays.map((w, idx) => (
               <div
                 key={w}
-                className="px-3 py-2.5 text-center mono text-[10px]"
+                className="h-[40px] px-3 flex items-center justify-center text-xs font-medium"
                 style={{
-                  letterSpacing: "0.18em",
                   color: "var(--spark-text-meta)",
                   borderLeft: idx === 0 ? "none" : "1px solid var(--spark-border)",
                 }}
@@ -777,10 +785,23 @@ const MonthGrid: React.FC<{
                     <button
                       type="button"
                       onClick={() => onSelectDay(day)}
-                      className="display tab-num text-sm font-bold hover:underline cursor-pointer"
-                      style={{
-                        color: isToday ? "var(--spark-ok-ink)" : "var(--spark-text)",
-                      }}
+                      aria-current={isToday ? "date" : undefined}
+                      className={
+                        isToday
+                          ? "inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-full text-xs font-semibold tab-num cursor-pointer"
+                          : "text-xs font-semibold tab-num hover:underline cursor-pointer"
+                      }
+                      style={
+                        isToday
+                          ? {
+                              background:
+                                "var(--spark-ok-bg, rgba(var(--spark-accent-rgb), 0.14))",
+                              color: "var(--spark-ok-ink)",
+                              border:
+                                "1px solid var(--spark-ok-border, rgba(var(--spark-accent-rgb), 0.35))",
+                            }
+                          : { color: "var(--spark-text)" }
+                      }
                     >
                       {day.getDate()}
                     </button>
@@ -815,7 +836,7 @@ const MonthGrid: React.FC<{
                         onDragEnd={() => setDragOverYmd(null)}
                         onClick={(e) => onOpenShift(s.uuid, e)}
                         title={`${s.startLabel} ${s.title}${s.market ? " · " + s.market : ""}${canDrag ? " (drag onto another day to reschedule)" : ""}`}
-                        className="w-full text-left px-1.5 py-1 rounded text-[11px] flex items-center gap-1 transition hover:opacity-85 cursor-pointer"
+                        className="w-full text-left px-1.5 py-1 rounded text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
                         style={{
                           background: "var(--spark-surface)",
                           borderLeft:
@@ -825,6 +846,16 @@ const MonthGrid: React.FC<{
                           boxShadow: "inset 0 0 0 1px var(--spark-border)",
                           color: "var(--spark-text)",
                           opacity: reschedulingUuid === s.uuid ? 0.55 : 1,
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = "var(--spark-surface-2)";
+                          e.currentTarget.style.boxShadow =
+                            "var(--spark-elev-1), inset 0 0 0 1px var(--spark-border)";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background = "var(--spark-surface)";
+                          e.currentTarget.style.boxShadow =
+                            "inset 0 0 0 1px var(--spark-border)";
                         }}
                       >
                         {s.opsState === "live" ? (
@@ -839,10 +870,11 @@ const MonthGrid: React.FC<{
                         <span className="truncate flex-1">{s.title}</span>
                         {s.opsState === "recap_filed" ? (
                           <span
-                            className="mono text-[9px] shrink-0"
+                            className="inline-flex items-center shrink-0"
                             style={{ color: "var(--spark-ok-ink, var(--spark-text-meta))" }}
+                            aria-label="Recap filed"
                           >
-                            ✓
+                            <Check size={11} strokeWidth={2.2} aria-hidden />
                           </span>
                         ) : null}
                       </button>
@@ -893,6 +925,7 @@ const SparkCalendarInner: React.FC<{
   peekUuid: string | null;
   coverageRailOpen: boolean;
   staffingData: CalendarStaffingWeekWithConflicts | null;
+  headerBar?: React.ReactNode;
   onPeekUuidChange: (uuid: string | null) => void;
   onAssignTarget: (target: CalendarAssignTarget) => void;
   onOpenBaProfile: (target: BaProfileTarget) => void;
@@ -908,6 +941,7 @@ const SparkCalendarInner: React.FC<{
   peekUuid,
   coverageRailOpen,
   staffingData,
+  headerBar,
   onPeekUuidChange,
   onAssignTarget,
   onOpenBaProfile,
@@ -1226,6 +1260,7 @@ const SparkCalendarInner: React.FC<{
           shifts={shifts}
           canReschedule={canReschedule}
           reschedulingUuid={reschedulingUuid}
+          headerBar={headerBar}
           onSelectDay={onSelectDay}
           onScheduleSlot={handleScheduleSlot}
           onOpenShift={handleOpenShift}
@@ -1246,6 +1281,7 @@ const SparkCalendarInner: React.FC<{
             hourEnd={hourEnd}
             canReschedule={canReschedule}
             reschedulingUuid={reschedulingUuid}
+            headerBar={headerBar}
             onScheduleSlot={handleScheduleSlot}
             onOpenShift={handleOpenShift}
             onDropShift={handleDropShift}
@@ -1354,6 +1390,7 @@ const SparkCalendarInner: React.FC<{
           hourEnd={hourEnd}
           canReschedule={canReschedule}
           reschedulingUuid={reschedulingUuid}
+          headerBar={headerBar}
           onScheduleSlot={handleScheduleSlot}
           onOpenShift={handleOpenShift}
           onDropShift={handleDropShift}
@@ -1475,10 +1512,16 @@ export default function SparkCalendar() {
   const [searchQuery, setSearchQuery] = useState("");
   const [unstaffedOnly, setUnstaffedOnly] = useState(false);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const [visibleGridShifts, setVisibleGridShifts] = useState<Shift[]>([]);
   const [briefCopied, setBriefCopied] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const showAlert = useAlertStore((s) => s.showAlert);
+
+  useDismissableLayer(moreMenuOpen, () => setMoreMenuOpen(false), moreMenuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1684,7 +1727,7 @@ export default function SparkCalendar() {
     effectiveView === "day"
       ? dayHeaderLabel(anchor)
       : effectiveView === "by_ba"
-        ? formatWeekRangeHeading(byBaWeekDays)
+        ? sentenceCaseWeekHeading(byBaWeekDays)
         : monthLabel(anchor);
   const stepUnitLabel = effectiveView === "by_ba" ? "week" : effectiveView;
   const filtersActive = Boolean(searchQuery.trim() || unstaffedOnly);
@@ -1762,130 +1805,19 @@ export default function SparkCalendar() {
     showAlert(`Exported ${exportRows.length} shifts to CSV.`, "success");
   }, [exportRows, anchor, showAlert]);
 
-  return (
-    <Layout>
-      <div className="space-y-5 w-full spark-scale">
-        <SparkHubTabs tabs={SCHEDULE_HUB_TABS} ariaLabel="Schedule views" />
-        <SparkPageHeader
-          title="Calendar"
-          support={rangeHeading}
-          action={
-            <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => stepAnchor(-1)}
-                  className="w-9 h-9 rounded-lg grid place-items-center transition cursor-pointer"
-                  style={{
-                    background: "transparent",
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                  }}
-                  title={`Previous ${stepUnitLabel}`}
-                  aria-label={`Previous ${stepUnitLabel}`}
-                >
-                  <ChevronLeft size={16} strokeWidth={1.75} />
-                </button>
-                <button
-                  onClick={() => setAnchor(new Date())}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
-                  style={{
-                    background: "transparent",
-                    color: "var(--spark-text)",
-                    border: "1px solid var(--spark-border)",
-                  }}
-                >
-                  Today
-                </button>
-                <button
-                  onClick={() => stepAnchor(1)}
-                  className="w-9 h-9 rounded-lg grid place-items-center transition cursor-pointer"
-                  style={{
-                    background: "transparent",
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                  }}
-                  title={`Next ${stepUnitLabel}`}
-                  aria-label={`Next ${stepUnitLabel}`}
-                >
-                  <ChevronRight size={16} strokeWidth={1.75} />
-                </button>
-              </div>
-              <LeafTabs
-                options={viewTabs}
-                value={effectiveView}
-                onChange={handleViewChange}
-                ariaLabel="Calendar grid view"
-              />
-              {isAdmin ? (
-                <button
-                  type="button"
-                  onClick={handleToggleCoverageRail}
-                  aria-expanded={coverageRailOpen}
-                  aria-controls="calendar-coverage-rail-slot"
-                  className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
-                  style={{
-                    background: coverageRailOpen
-                      ? "var(--spark-surface-2)"
-                      : "var(--spark-surface)",
-                    border: `1px solid ${coverageRailOpen ? "var(--spark-text-meta)" : "var(--spark-border)"}`,
-                    color: "var(--spark-text)",
-                  }}
-                >
-                  <PanelRight size={14} strokeWidth={1.8} aria-hidden />
-                  <span>Coverage</span>
-                  {openCoverCount > 0 ? (
-                    <span
-                      className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold tab-num"
-                      style={
-                        urgentCoverCount > 0
-                          ? {
-                              background: "var(--spark-badge-alert-bg)",
-                              color: "var(--spark-badge-alert-ink)",
-                            }
-                          : {
-                              background: "var(--spark-warn-bg)",
-                              color: "var(--spark-warn-badge-ink)",
-                              border: "1px solid var(--spark-warn-border)",
-                            }
-                      }
-                    >
-                      {openCoverCount}
-                    </span>
-                  ) : null}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setSubscribeOpen(true)}
-                className="spark-btn-ghost px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
-                style={{
-                  background: "var(--spark-surface)",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text)",
-                }}
-              >
-                <CalendarPlus size={14} strokeWidth={1.85} />
-                Subscribe / Sync Calendar
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate(buildScheduleHref(anchor))}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
-                style={{
-                  background: "var(--spark-text)",
-                  color: "var(--spark-surface)",
-                }}
-              >
-                <Plus size={14} strokeWidth={1.75} />
-                Schedule demo
-              </button>
-            </div>
-          }
-        />
-
-        {/* Compact search + unstaffed filter toolbar */}
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap">
+  const calendarFilterSubBar = (
+    <div
+      className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 flex-wrap"
+      style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}
+    >
+      <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+        <div className="relative flex-1 sm:flex-none min-w-[200px] max-w-[300px]">
+          <Search
+            size={13}
+            aria-hidden="true"
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            style={{ color: "var(--spark-text-meta)" }}
+          />
           <input
             ref={searchInputRef}
             type="search"
@@ -1897,66 +1829,237 @@ export default function SparkCalendar() {
                 : "Search store or event… (/)"
             }
             aria-label="Search calendar by store or event"
-            className="px-3 py-1.5 rounded-xl text-xs"
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs"
             style={{
-              background: "var(--spark-surface)",
+              background: "var(--spark-field-bg, var(--spark-bg))",
               border: "1px solid var(--spark-border)",
               color: "var(--spark-text)",
-              minWidth: 210,
             }}
           />
-          {!isClient ? (
-            <button
-              type="button"
-              onClick={() => setUnstaffedOnly((v) => !v)}
-              aria-pressed={unstaffedOnly}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
+        </div>
+        {!isClient ? (
+          <button
+            type="button"
+            onClick={() => setUnstaffedOnly((v) => !v)}
+            aria-pressed={unstaffedOnly}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+            style={{
+              background: unstaffedOnly
+                ? "var(--spark-orange)"
+                : "transparent",
+              color: unstaffedOnly
+                ? "var(--spark-on-accent)"
+                : "var(--spark-text-secondary)",
+              border: `1px solid ${unstaffedOnly ? "var(--spark-orange)" : "var(--spark-border)"}`,
+            }}
+          >
+            Unstaffed only
+          </button>
+        ) : null}
+        {filtersActive ? (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery("");
+              setUnstaffedOnly(false);
+            }}
+            className="text-xs underline px-1.5 py-1 cursor-pointer"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Reset
+          </button>
+        ) : null}
+      </div>
+      <span
+        className="mono text-[11px] tab-num shrink-0"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        {exportRows.length} {exportRows.length === 1 ? "shift" : "shifts"}
+      </span>
+    </div>
+  );
+
+  return (
+    <Layout>
+      <div className="space-y-5 w-full spark-scale">
+        <SparkHubTabs tabs={SCHEDULE_HUB_TABS} ariaLabel="Schedule views" />
+
+        {/* Unified control bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-wrap">
+            <div
+              className="inline-flex items-center rounded-lg overflow-hidden shrink-0"
               style={{
-                background: unstaffedOnly
-                  ? "var(--spark-orange)"
-                  : "var(--spark-surface)",
-                color: unstaffedOnly
-                  ? "var(--spark-on-accent)"
-                  : "var(--spark-text-secondary)",
-                border: `1px solid ${unstaffedOnly ? "var(--spark-orange)" : "var(--spark-border)"}`,
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
               }}
             >
-              Unstaffed only
-            </button>
-          ) : null}
-          {filtersActive ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setUnstaffedOnly(false);
-              }}
-              className="text-xs underline px-1.5 py-1 cursor-pointer"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Reset
-            </button>
-          ) : null}
+              <button
+                type="button"
+                onClick={() => stepAnchor(-1)}
+                className="w-8 h-8 grid place-items-center transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                style={{ color: "var(--spark-text)" }}
+                title={`Previous ${stepUnitLabel}`}
+                aria-label={`Previous ${stepUnitLabel}`}
+              >
+                <ChevronLeft size={15} strokeWidth={1.85} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnchor(new Date())}
+                className="h-8 px-3 text-xs font-semibold transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                style={{
+                  color: "var(--spark-text)",
+                  borderLeft: "1px solid var(--spark-border)",
+                  borderRight: "1px solid var(--spark-border)",
+                }}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => stepAnchor(1)}
+                className="w-8 h-8 grid place-items-center transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                style={{ color: "var(--spark-text)" }}
+                title={`Next ${stepUnitLabel}`}
+                aria-label={`Next ${stepUnitLabel}`}
+              >
+                <ChevronRight size={15} strokeWidth={1.85} />
+              </button>
+            </div>
+            <h1 className="spark-title font-semibold tab-num truncate">
+              {rangeHeading}
+            </h1>
           </div>
+
           <div className="flex items-center gap-2 flex-wrap">
+            <LeafTabs
+              options={viewTabs}
+              value={effectiveView}
+              onChange={handleViewChange}
+              ariaLabel="Calendar grid view"
+            />
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={handleToggleCoverageRail}
+                aria-expanded={coverageRailOpen}
+                aria-controls="calendar-coverage-rail-slot"
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                style={{
+                  background: coverageRailOpen
+                    ? "var(--spark-surface-2)"
+                    : "var(--spark-surface)",
+                  border: `1px solid ${coverageRailOpen ? "var(--spark-text-meta)" : "var(--spark-border)"}`,
+                  color: "var(--spark-text)",
+                }}
+              >
+                <PanelRight size={14} strokeWidth={1.8} aria-hidden />
+                <span>Coverage</span>
+                {openCoverCount > 0 ? (
+                  <span
+                    className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold tab-num"
+                    style={
+                      urgentCoverCount > 0
+                        ? {
+                            background: "var(--spark-badge-alert-bg)",
+                            color: "var(--spark-badge-alert-ink)",
+                          }
+                        : {
+                            background: "var(--spark-warn-bg)",
+                            color: "var(--spark-warn-badge-ink)",
+                            border: "1px solid var(--spark-warn-border)",
+                          }
+                    }
+                  >
+                    {openCoverCount}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
             <button
               type="button"
-              onClick={handleCopyCalendarBrief}
-              disabled={exportRows.length === 0}
-              className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
+              onClick={() => navigate(buildScheduleHref(anchor))}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+              style={{
+                background: "var(--spark-text)",
+                color: "var(--spark-surface)",
+              }}
             >
-              {briefCopied ? <Check size={13} /> : <Copy size={13} />}
-              {briefCopied ? "Brief copied" : "Copy Calendar Brief"}
+              <Plus size={14} strokeWidth={1.85} />
+              Schedule demo
             </button>
-            <button
-              type="button"
-              onClick={handleExportCalendarCsv}
-              disabled={exportRows.length === 0}
-              className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
-            >
-              <Download size={13} />
-              Export CSV
-            </button>
+            <div ref={moreMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMoreMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={moreMenuOpen}
+                aria-label="More calendar actions"
+                title="Calendar actions & export"
+                className="w-8 h-8 rounded-lg grid place-items-center transition-colors cursor-pointer"
+                style={{
+                  background: moreMenuOpen
+                    ? "var(--spark-surface-2)"
+                    : "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <MoreHorizontal size={15} strokeWidth={1.85} aria-hidden />
+              </button>
+              {moreMenuOpen ? (
+                <div
+                  role="menu"
+                  aria-label="Calendar actions"
+                  className="spark-row-overflow-menu absolute right-0 top-full mt-1.5 z-30 min-w-[220px]"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      setSubscribeOpen(true);
+                    }}
+                    className="spark-row-overflow-item"
+                  >
+                    <CalendarPlus size={13} strokeWidth={1.85} aria-hidden />
+                    <span>Subscribe / Sync Calendar</span>
+                  </button>
+                  <div className="spark-row-overflow-divider" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={exportRows.length === 0}
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      handleCopyCalendarBrief();
+                    }}
+                    className="spark-row-overflow-item disabled:opacity-45"
+                  >
+                    {briefCopied ? (
+                      <Check size={13} strokeWidth={2.1} aria-hidden />
+                    ) : (
+                      <Copy size={13} strokeWidth={1.85} aria-hidden />
+                    )}
+                    <span>{briefCopied ? "Brief copied" : "Copy Calendar Brief"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={exportRows.length === 0}
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      handleExportCalendarCsv();
+                    }}
+                    className="spark-row-overflow-item disabled:opacity-45"
+                  >
+                    <Download size={13} strokeWidth={1.85} aria-hidden />
+                    <span>Export CSV</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -1975,21 +2078,26 @@ export default function SparkCalendar() {
           <div className="min-w-0">
             {effectiveView === "by_ba" ? (
               <>
-                <Suspense fallback={<CalendarGridSkeleton />}>
-                  <CalendarByBaGrid
-                    days={byBaWeekDays}
-                    data={filteredStaffingData}
-                    loading={staffingLoading}
-                    filtersActive={filtersActive}
-                    onAssignOpenShift={handleAssignOpenShift}
-                    onOpenBaProfile={(uuid, name) =>
-                      setBaProfileTarget({ uuid, name, autoOpenDm: false })
-                    }
-                    onOpenShift={handleOpenExternalShift}
-                    onScheduleSlot={(day) => navigate(buildScheduleHref(day))}
-                    onRetry={() => setRefreshKey((k) => k + 1)}
-                  />
-                </Suspense>
+                <div className="spark-card overflow-hidden">
+                  {calendarFilterSubBar}
+                  <div className="[&>.spark-card]:border-0 [&>.spark-card]:shadow-none [&>.spark-card]:rounded-none">
+                    <Suspense fallback={<CalendarGridSkeleton />}>
+                      <CalendarByBaGrid
+                        days={byBaWeekDays}
+                        data={filteredStaffingData}
+                        loading={staffingLoading}
+                        filtersActive={filtersActive}
+                        onAssignOpenShift={handleAssignOpenShift}
+                        onOpenBaProfile={(uuid, name) =>
+                          setBaProfileTarget({ uuid, name, autoOpenDm: false })
+                        }
+                        onOpenShift={handleOpenExternalShift}
+                        onScheduleSlot={(day) => navigate(buildScheduleHref(day))}
+                        onRetry={() => setRefreshKey((k) => k + 1)}
+                      />
+                    </Suspense>
+                  </div>
+                </div>
                 <EventQuickPeekSheet
                   open={peekUuid !== null}
                   onOpenChange={(next) => {
@@ -2027,6 +2135,7 @@ export default function SparkCalendar() {
                   peekUuid={peekUuid}
                   coverageRailOpen={coverageRailOpen}
                   staffingData={staffingData}
+                  headerBar={calendarFilterSubBar}
                   onPeekUuidChange={setPeekUuid}
                   onAssignTarget={setAssignTarget}
                   onOpenBaProfile={setBaProfileTarget}
@@ -2089,8 +2198,12 @@ export default function SparkCalendar() {
           </Suspense>
         ) : null}
 
-        {/* Legend — channel tones + operational status markers */}
-        <div className="flex items-center gap-2 px-1 flex-wrap">
+        {/* Quiet borderless inline dot-legend footer */}
+        <footer
+          aria-label="Calendar legend"
+          className="flex items-center gap-x-4 gap-y-1.5 px-1 flex-wrap text-xs"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
           {(
             [
               { label: "Retail", color: KIND_COLOR.retail },
@@ -2098,43 +2211,43 @@ export default function SparkCalendar() {
               { label: "Event", color: KIND_COLOR.event },
             ] as const
           ).map((k) => (
-            <span
-              key={k.label}
-              className="chip chip-sm"
-              style={{ color: k.color, borderColor: k.color }}
-            >
+            <span key={k.label} className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: 9999,
-                  background: k.color,
-                  display: "inline-block",
-                }}
+                className="w-2 h-2 rounded-full inline-block shrink-0"
+                style={{ background: k.color }}
               />
-              {k.label}
+              <span>{k.label}</span>
             </span>
           ))}
           {!isClient ? (
             <>
-              <span className="chip chip-sm chip-muted inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5">
                 <span className="spark-live-clock-dot" aria-hidden />
-                On the clock
+                <span>On the clock</span>
               </span>
-              <span
-                className="chip chip-sm"
-                style={{
-                  color: "var(--spark-orange)",
-                  borderColor: "rgba(239, 90, 42, 0.45)",
-                }}
-              >
-                Open / Unstaffed
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden
+                  className="w-2 h-2 rounded-full inline-block shrink-0"
+                  style={{
+                    border: "1.5px dashed var(--spark-orange)",
+                  }}
+                />
+                <span>Open / Unstaffed</span>
               </span>
             </>
           ) : null}
-          <span className="chip chip-sm chip-muted">✓ Recap filed</span>
-        </div>
+          <span className="inline-flex items-center gap-1">
+            <Check
+              size={11}
+              strokeWidth={2.2}
+              style={{ color: "var(--spark-ok-ink, var(--spark-text-secondary))" }}
+              aria-hidden
+            />
+            <span>Recap filed</span>
+          </span>
+        </footer>
 
         <CalendarSubscribeModal
           open={subscribeOpen}

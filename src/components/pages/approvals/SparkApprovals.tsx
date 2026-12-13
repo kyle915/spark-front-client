@@ -17,7 +17,7 @@ import type { RecapOpsQaMutationsBulkApproveCleanMutation as BulkApproveCleanMut
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
-import { useAlertStore } from "@/store/alertStore";
+import { UNDO_WINDOW_MS, useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import {
@@ -54,7 +54,11 @@ const RequestQuickPeekSheet = lazy(
   () => import("@/requests/RequestQuickPeekSheet"),
 );
 const ApprovalStoreTriagePane = lazy(() => import("./ApprovalStoreTriagePane"));
-import { runBoundedConcurrentApprovals } from "./clientApprovalTriage";
+import {
+  REQUEST_DECLINE_QUICK_REASONS,
+  resolveQuickReasonShortcut,
+  runBoundedConcurrentApprovals,
+} from "./clientApprovalTriage";
 import { decodeReqLabel } from "./decodeReqLabel";
 
 /**
@@ -195,19 +199,23 @@ const ApprovalRow: React.FC<{
         selected
           ? "spark-row-selected cursor-pointer transition-colors"
           : focused
-            ? "cursor-pointer transition-colors bg-[rgba(95,184,239,0.08)]"
+            ? "cursor-pointer transition-colors"
             : zebra
               ? "cursor-pointer transition-colors spark-zebra spark-row-hover"
               : "cursor-pointer transition-colors spark-row-hover"
       }
       style={{
-        borderBottom: "1px solid var(--spark-border)",
-        outline: selected
-          ? "2px solid rgba(239,90,42,0.65)"
+        borderColor: "var(--spark-border)",
+        background: selected
+          ? "rgba(239,90,42,0.05)"
           : focused
-            ? "2px solid var(--spark-sky)"
-            : "none",
-        outlineOffset: -1,
+            ? "rgba(var(--spark-ink-rgb),0.035)"
+            : undefined,
+        boxShadow: focused
+          ? "inset 2.5px 0 0 var(--spark-text)"
+          : selected
+            ? "inset 2.5px 0 0 var(--spark-orange)"
+            : undefined,
         padding: rowPad,
       }}
     >
@@ -718,10 +726,13 @@ const ApprovalsInner: React.FC<{
     return () => onRegisterActions(null);
   }, [onRegisterActions, rows, horizonTab, slaOnly, search, showAlert, todayIso]);
   const [busyId, setBusyId] = useState<string | null>(null);
-  // Confirmation modals — Spark chrome, not browser-native.
-  const [approving, setApproving] = useState<Row | null>(null);
   const [declining, setDeclining] = useState<Row | null>(null);
   const [declineReason, setDeclineReason] = useState("");
+  const mountedRef = useRef(true);
+  const pendingApprovalsRef = useRef<
+    Map<string, { alertId: number; flush: () => void }>
+  >(new Map());
+  const undoOrderRef = useRef<number[]>([]);
 
   // Bulk-select state. Selected IDs are tracked separately from the
   // displayed rows so a search-filtered list doesn't deselect.
@@ -938,42 +949,125 @@ const ApprovalsInner: React.FC<{
     }
   };
 
-  const approveRowNow = async (r: Row) => {
-    if (busyId === r.id) return;
-    setBusyId(r.id);
-    try {
-      const result = await callApprovalMutation("approveRequest", {
-        input: { id: r.id },
-      });
-      if (!result.success) throw new Error(result.message || "Approve failed.");
-      showAlert(`Approved ${r.reqId} — event queued for staffing.`, "success");
-      setRemovedIds((prev) => {
-        const next = new Set(prev);
-        next.add(r.id);
-        return next;
-      });
-      commitLocalUpdate(environment, (store) =>
-        applyRequestDecisionToStore(store, [r.id], "approved"),
-      );
-      notifyRequestApprovalChanged({
-        ids: [r.id],
-        uuids: r.uuid ? [r.uuid] : [],
-        decision: "approved",
-        source: "approvals-queue",
-      });
-      refreshAfterDecision(environment, tenantId);
-    } catch (e) {
-      showAlert(`Couldn't approve: ${(e as Error).message}`, "error");
-    } finally {
-      setBusyId(null);
+  const flushPendingApprovals = () => {
+    const entries = [...pendingApprovalsRef.current.values()];
+    pendingApprovalsRef.current.clear();
+    undoOrderRef.current = [];
+    for (const entry of entries) {
+      entry.flush();
     }
   };
 
-  const confirmApprove = async () => {
-    if (!approving) return;
-    const r = approving;
-    await approveRowNow(r);
-    setApproving(null);
+  useEffect(() => {
+    mountedRef.current = true;
+    const onPageHide = () => flushPendingApprovals();
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener("pagehide", onPageHide);
+      flushPendingApprovals();
+    };
+  }, []);
+
+  const undoLastPendingApproval = (): boolean => {
+    while (undoOrderRef.current.length > 0) {
+      const nextId = undoOrderRef.current.pop();
+      if (nextId != null && useAlertStore.getState().undo(nextId)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const approveRowOptimistic = (r: Row) => {
+    if (busyId === r.id || pendingApprovalsRef.current.has(r.id)) return;
+    setRemovedIds((prev) => {
+      const next = new Set(prev);
+      next.add(r.id);
+      return next;
+    });
+    setSelectedIds((prev) => {
+      if (!prev.has(r.id)) return prev;
+      const next = new Set(prev);
+      next.delete(r.id);
+      return next;
+    });
+
+    let settled = false;
+    let flushing = false;
+    let alertId = -1;
+
+    const cleanupTracking = () => {
+      pendingApprovalsRef.current.delete(r.id);
+      if (alertId !== -1) {
+        undoOrderRef.current = undoOrderRef.current.filter((id) => id !== alertId);
+      }
+    };
+
+    const restoreRow = () => {
+      if (!mountedRef.current) return;
+      setRemovedIds((prev) => {
+        if (!prev.has(r.id)) return prev;
+        const next = new Set(prev);
+        next.delete(r.id);
+        return next;
+      });
+    };
+
+    const commitNow = () => {
+      if (settled) return;
+      settled = true;
+      cleanupTracking();
+      void callApprovalMutation("approveRequest", {
+        input: { id: r.id },
+      })
+        .then((result) => {
+          if (!result.success) {
+            throw new Error(result.message || "Approve failed.");
+          }
+          commitLocalUpdate(environment, (store) =>
+            applyRequestDecisionToStore(store, [r.id], "approved"),
+          );
+          notifyRequestApprovalChanged({
+            ids: [r.id],
+            uuids: r.uuid ? [r.uuid] : [],
+            decision: "approved",
+            source: "approvals-queue",
+          });
+          refreshAfterDecision(environment, tenantId);
+        })
+        .catch((e) => {
+          restoreRow();
+          useAlertStore
+            .getState()
+            .showAlert(`Couldn't approve ${r.reqId}: ${(e as Error).message}`, "error");
+        });
+    };
+
+    alertId = useAlertStore.getState().showUndoable(
+      `Approved ${r.reqId} (${r.venue}) — Undo (Z)`,
+      commitNow,
+      {
+        durationMs: UNDO_WINDOW_MS,
+        onUndo: () => {
+          if (flushing || settled) return;
+          settled = true;
+          cleanupTracking();
+          restoreRow();
+        },
+      },
+    );
+
+    undoOrderRef.current.push(alertId);
+    pendingApprovalsRef.current.set(r.id, {
+      alertId,
+      flush: () => {
+        if (settled) return;
+        flushing = true;
+        useAlertStore.getState().undo(alertId);
+        commitNow();
+      },
+    });
   };
 
   const submitDecline = async () => {
@@ -1021,6 +1115,13 @@ const ApprovalsInner: React.FC<{
 
   const slaLabel = stats.slaPct === null ? "—" : `${stats.slaPct}%`;
 
+  const activeTriageIdx =
+    focusedIdx >= 0 && focusedIdx < rows.length
+      ? focusedIdx
+      : rows.length > 0
+        ? 0
+        : -1;
+
   // Keep the focused index in range as rows change (removed/filtered).
   useEffect(() => {
     if (rows.length === 0) {
@@ -1029,6 +1130,42 @@ const ApprovalsInner: React.FC<{
     }
     if (focusedIdx >= rows.length) setFocusedIdx(rows.length - 1);
   }, [rows.length, focusedIdx]);
+
+  // 1-5 quick-reason shortcuts & Cmd/Ctrl+Enter submit while Decline composer is open.
+  useEffect(() => {
+    if (!declining && !bulkDeclineOpen) return;
+    const onComposerKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (declining && busyId === null && declineReason.trim().length >= 8) {
+            void submitDecline();
+          } else if (
+            bulkDeclineOpen &&
+            !bulkBusy &&
+            ((bulkSilent && isAdmin) || bulkDeclineReason.trim().length >= 8)
+          ) {
+            void confirmBulkDecline();
+          }
+        }
+        return;
+      }
+      if (e.altKey) return;
+      const preset = resolveQuickReasonShortcut(e.key, REQUEST_DECLINE_QUICK_REASONS);
+      if (!preset) return;
+      const target = e.target;
+      const inField =
+        target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement;
+      const currentVal = declining ? declineReason : bulkDeclineReason;
+      if (inField && currentVal.trim().length > 0) return;
+      e.preventDefault();
+      if (declining) setDeclineReason(preset.text);
+      else setBulkDeclineReason(preset.text);
+    };
+    document.addEventListener("keydown", onComposerKey);
+    return () => document.removeEventListener("keydown", onComposerKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [declining, bulkDeclineOpen, declineReason, bulkDeclineReason, busyId, bulkBusy, bulkSilent, isAdmin]);
 
   // Keyboard shortcuts. Skip when a modal is open or the user is typing
   // into an input/textarea (so 'a' in the decline reason field doesn't
@@ -1047,7 +1184,6 @@ const ApprovalsInner: React.FC<{
     const onKey = (e: KeyboardEvent) => {
       // Modal-open guards (Escape dismissal is handled by SparkOverlay LIFO)
       if (
-        approving ||
         declining ||
         bulkConfirm ||
         bulkDeclineOpen ||
@@ -1073,13 +1209,19 @@ const ApprovalsInner: React.FC<{
         }
         return;
       }
+      if ((e.key === "z" || e.key === "Z") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (undoLastPendingApproval()) {
+          e.preventDefault();
+        }
+        return;
+      }
       if (rows.length === 0) return;
-      const focused = focusedIdx >= 0 ? rows[focusedIdx] : null;
+      const focused = activeTriageIdx >= 0 ? rows[activeTriageIdx] : null;
       switch (e.key) {
         case "j":
         case "ArrowDown":
           e.preventDefault();
-          setFocusedIdx((i) => Math.min(rows.length - 1, i + 1 < 0 ? 0 : i + 1));
+          setFocusedIdx((i) => Math.min(rows.length - 1, (i < 0 ? 0 : i) + 1));
           break;
         case "k":
         case "ArrowUp":
@@ -1090,20 +1232,14 @@ const ApprovalsInner: React.FC<{
         case "A":
           if (focused) {
             e.preventDefault();
-            if (e.shiftKey) {
-              void approveRowNow(focused);
-            } else {
-              setApproving(focused);
-            }
+            approveRowOptimistic(focused);
           }
           break;
         case "d":
         case "D":
           if (focused) {
             e.preventDefault();
-            if (e.shiftKey) {
-              setDeclineReason("");
-            }
+            setDeclineReason("");
             setDeclining(focused);
           }
           break;
@@ -1140,8 +1276,8 @@ const ApprovalsInner: React.FC<{
   }, [
     rows,
     focusedIdx,
+    activeTriageIdx,
     peekOpen,
-    approving,
     declining,
     bulkConfirm,
     bulkDeclineOpen,
@@ -1159,7 +1295,7 @@ const ApprovalsInner: React.FC<{
           <p className="label-mini">Pending</p>
           <p
             className="tab-num text-3xl font-bold mt-1"
-            style={{ color: "var(--spark-orange)" }}
+            style={{ color: "var(--spark-text)" }}
           >
             <CountReel value={stats.pending} />
           </p>
@@ -1168,7 +1304,7 @@ const ApprovalsInner: React.FC<{
           <p className="label-mini">Approved · 30d</p>
           <p
             className="tab-num text-3xl font-bold mt-1"
-            style={{ color: "var(--spark-lime)" }}
+            style={{ color: "var(--spark-text)" }}
           >
             <CountReel value={stats.approvedLast30} />
           </p>
@@ -1177,7 +1313,7 @@ const ApprovalsInner: React.FC<{
           <p className="label-mini">Declined · 30d</p>
           <p
             className="tab-num text-3xl font-bold mt-1"
-            style={{ color: "var(--spark-orange)" }}
+            style={{ color: "var(--spark-text)" }}
           >
             <CountReel value={stats.declinedLast30} />
           </p>
@@ -1190,9 +1326,9 @@ const ApprovalsInner: React.FC<{
               color:
                 stats.slaPct === null
                   ? "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))"
-                  : stats.slaPct >= 80
-                    ? "var(--spark-lime)"
-                    : "var(--spark-orange)",
+                  : stats.slaPct < 80
+                    ? "var(--spark-orange)"
+                    : "var(--spark-text)",
             }}
           >
             {slaLabel}
@@ -1579,12 +1715,6 @@ const ApprovalsInner: React.FC<{
     </div>
   );
 
-  const activeTriageIdx =
-    focusedIdx >= 0 && focusedIdx < rows.length
-      ? focusedIdx
-      : rows.length > 0
-        ? 0
-        : -1;
   const focusedRow = activeTriageIdx >= 0 ? rows[activeTriageIdx] : null;
   const triageItem: TriagePaneItem | null = focusedRow
     ? {
@@ -1663,30 +1793,35 @@ const ApprovalsInner: React.FC<{
                 : `${rows.length} pending`}
             </span>
           </div>
-          {rows.map((r, idx) => (
-            <ApprovalRow
-              key={r.uuid}
-              row={r}
-              zebra={idx % 2 === 1}
-              busy={busyId === r.id}
-              selected={selectedIds.has(r.id)}
-              focused={activeTriageIdx === idx}
-              onFocus={() => {
-                setFocusedIdx(idx);
-                if (typeof window !== "undefined" && window.innerWidth < 1024) {
-                  setPeekOpen(true);
+          <div className="divide-y" style={{ borderColor: "var(--spark-border)" }}>
+            {rows.map((r, idx) => (
+              <ApprovalRow
+                key={r.uuid}
+                row={r}
+                zebra={idx % 2 === 1}
+                busy={busyId === r.id}
+                selected={selectedIds.has(r.id)}
+                focused={activeTriageIdx === idx}
+                onFocus={() => {
+                  setFocusedIdx(idx);
+                  if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                    setPeekOpen(true);
+                  }
+                }}
+                onToggleSelect={() => toggleSelected(r.id)}
+                onApprove={() => approveRowOptimistic(r)}
+                onDecline={() => {
+                  setDeclineReason("");
+                  setDeclining(r);
+                }}
+                onView={() =>
+                  navigate(`/request/view/${r.uuid}`, {
+                    state: { from: "/approvals" },
+                  })
                 }
-              }}
-              onToggleSelect={() => toggleSelected(r.id)}
-              onApprove={() => setApproving(r)}
-              onDecline={() => setDeclining(r)}
-              onView={() =>
-                navigate(`/request/view/${r.uuid}`, {
-                  state: { from: "/approvals" },
-                })
-              }
-            />
-          ))}
+              />
+            ))}
+          </div>
         </div>
 
         {splitInspect && Boolean(peekItem) ? (
@@ -1716,10 +1851,13 @@ const ApprovalsInner: React.FC<{
                 navigate(item.editHref, { state: { from: "/approvals" } });
               }}
               onApprove={() => {
-                if (focusedRow) setApproving(focusedRow);
+                if (focusedRow) approveRowOptimistic(focusedRow);
               }}
               onDecline={() => {
-                if (focusedRow) setDeclining(focusedRow);
+                if (focusedRow) {
+                  setDeclineReason("");
+                  setDeclining(focusedRow);
+                }
               }}
             />
           </Suspense>
@@ -1779,10 +1917,13 @@ const ApprovalsInner: React.FC<{
               navigate(item.editHref, { state: { from: "/approvals" } });
             }}
             onApprove={() => {
-              if (focusedRow) setApproving(focusedRow);
+              if (focusedRow) approveRowOptimistic(focusedRow);
             }}
             onDecline={() => {
-              if (focusedRow) setDeclining(focusedRow);
+              if (focusedRow) {
+                setDeclineReason("");
+                setDeclining(focusedRow);
+              }
             }}
           />
         </Suspense>
@@ -1821,10 +1962,9 @@ const ApprovalsInner: React.FC<{
           {[
             ["j / ↓", "Next request"],
             ["k / ↑", "Previous request"],
-            ["a", "Approve focused (confirm)"],
-            ["shift + a", "Approve focused now"],
-            ["d", "Decline focused (confirm)"],
-            ["shift + d", "Decline focused (reason)"],
+            ["a", "Approve focused (instant, 6s undo)"],
+            ["d", "Decline focused (1–5 quick reasons)"],
+            ["z", "Undo last approval"],
             ["space / x", "Toggle bulk-select"],
             ["enter", "Open full view"],
             ["/", "Focus search"],
@@ -2073,29 +2213,40 @@ const ApprovalsInner: React.FC<{
             </span>
           </label>
         )}
-        {/* Common-reason chips — same presets as the single-row
-            decline. Speed up the common case of inventory/timing. */}
-        <div className="flex flex-wrap gap-2 mt-4">
-          {[
-            "No inventory in these markets right now — please re-pitch for Q3.",
-            "Dates don't work for this batch — could you push by 1-2 weeks?",
-            "These accounts aren't on our priority list this quarter.",
-          ].map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => setBulkDeclineReason(preset)}
-              className="mono text-[10px] px-2.5 py-1.5 rounded-lg transition"
-              style={{
-                letterSpacing: "0.12em",
-                background: "rgba(239,90,42,0.08)",
-                border: "1px solid rgba(239,90,42,0.25)",
-                color: "var(--spark-text-secondary)",
-              }}
-            >
-              {preset.split(" — ")[0].toUpperCase()}
-            </button>
-          ))}
+        {/* 1–5 keyed quick-reason pills */}
+        <div className="flex flex-wrap gap-1.5 mt-4" role="group" aria-label="Quick decline reasons">
+          {REQUEST_DECLINE_QUICK_REASONS.map((preset) => {
+            const active = bulkDeclineReason.trim() === preset.text;
+            return (
+              <button
+                key={preset.key}
+                type="button"
+                onClick={() => setBulkDeclineReason(preset.text)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                style={{
+                  background: active
+                    ? "rgba(239,90,42,0.16)"
+                    : "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))",
+                  border: active
+                    ? "1px solid var(--spark-orange)"
+                    : "1px solid var(--spark-border)",
+                  color: active ? "var(--spark-text)" : "var(--spark-text-secondary)",
+                }}
+              >
+                <kbd
+                  className="mono text-[10px] px-1 py-0.2 rounded"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  {preset.key}
+                </kbd>
+                <span>{preset.label}</span>
+              </button>
+            );
+          })}
         </div>
         <textarea
           autoFocus
@@ -2177,72 +2328,6 @@ const ApprovalsInner: React.FC<{
         </Suspense>
       ) : null}
 
-      {/* Approve confirmation — in Spark chrome instead of browser-native
-          confirm(). Surfaces what actually happens downstream so kyle
-          isn't flying blind on a "yes" click. */}
-      {approving && (
-        <Suspense fallback={null}>
-          <SparkOverlay
-            onClose={() => {
-              if (!busyId) setApproving(null);
-            }}
-            priority={LAYER_PRIORITY.TOP}
-            saving={Boolean(busyId)}
-            size="md"
-            label={`Approve ${approving.reqId}?`}
-          >
-            <p className="spark-overlay-kicker" style={{ color: "var(--spark-ok-ink)" }}>
-              Approve request
-            </p>
-            <h2 className="spark-overlay-title">
-              Approve {approving.reqId}?
-            </h2>
-            <p className="spark-overlay-copy">
-              <strong style={{ color: "var(--spark-text)" }}>{approving.venue}</strong>
-              {" · "}
-              {approving.locationDate}
-            </p>
-            <div
-              className="mt-4 p-4 rounded-xl text-xs"
-              style={{
-                background: "rgba(var(--spark-accent-rgb),0.06)",
-                border: "1px solid rgba(var(--spark-accent-rgb),0.18)",
-                color: "var(--spark-text-secondary)",
-                lineHeight: 1.6,
-              }}
-            >
-              <p className="mono text-[10px] mb-1" style={{ letterSpacing: "0.16em", color: "var(--spark-ok-ink)" }}>
-                WHAT HAPPENS
-              </p>
-              1. Event row is created and queued for staffing.
-              <br />
-              2. <strong>{approving.requester}</strong> gets the branded approval email + calendar invite.
-              <br />
-              3. Ignite staffs a BA and a clock-in link goes out the day of.
-            </div>
-            <div className="spark-overlay-actions">
-              <button
-                onClick={confirmApprove}
-                disabled={busyId !== null}
-                className="spark-overlay-action spark-overlay-action-primary"
-              >
-                {busyId ? "Approving…" : "Approve + notify"}
-              </button>
-              <button
-                disabled={busyId !== null}
-                onClick={() => {
-                  if (busyId) return;
-                  setApproving(null);
-                }}
-                className="spark-overlay-action spark-overlay-action-cancel disabled:opacity-50"
-              >
-                Cancel
-              </button>
-            </div>
-          </SparkOverlay>
-        </Suspense>
-      )}
-
       {/* Decline modal — requires a comment per Kyle's spec. The
           comment goes back to the requestor in the branded decline
           email so they can revise/resubmit. */}
@@ -2275,43 +2360,44 @@ const ApprovalsInner: React.FC<{
             style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
           >
             This goes to <strong>{declining.requester}</strong> in the
-            decline email so they can revise and resubmit. Be specific —
-            "out of inventory in this market" beats "no".
+            decline email so they can revise and resubmit. Press{" "}
+            <kbd className="mono text-[11px]">1</kbd>–<kbd className="mono text-[11px]">5</kbd>{" "}
+            for a quick reason or type a custom note.
           </p>
-          {/* Common-reason chips — kyle can tap one to seed the textarea
-              and tweak from there. Speeds up the "no inventory in market"
-              case (the most common decline) without skipping the required
-              comment. */}
-          <div className="flex flex-wrap gap-2 mt-4">
-            {[
-              "No inventory in this market right now — please re-pitch for Q3.",
-              "Date doesn't work — could you push by 1–2 weeks?",
-              "Wrong activation type for this account — let's regroup.",
-              "Account isn't on our priority list this quarter.",
-            ].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setDeclineReason(preset)}
-                className="mono text-[10px] px-2.5 py-1.5 rounded-lg transition"
-                style={{
-                  letterSpacing: "0.12em",
-                  background: "rgba(239,90,42,0.08)",
-                  border: "1px solid rgba(239,90,42,0.25)",
-                  color: "var(--spark-text-secondary)",
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.background =
-                    "rgba(239,90,42,0.16)")
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background =
-                    "rgba(239,90,42,0.08)")
-                }
-              >
-                {preset.split(" — ")[0].toUpperCase()}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-1.5 mt-4" role="group" aria-label="Quick decline reasons">
+            {REQUEST_DECLINE_QUICK_REASONS.map((preset) => {
+              const active = declineReason.trim() === preset.text;
+              return (
+                <button
+                  key={preset.key}
+                  type="button"
+                  data-testid={`decline-quick-reason-${preset.key}`}
+                  onClick={() => setDeclineReason(preset.text)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                  style={{
+                    background: active
+                      ? "rgba(239,90,42,0.16)"
+                      : "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))",
+                    border: active
+                      ? "1px solid var(--spark-orange)"
+                      : "1px solid var(--spark-border)",
+                    color: active ? "var(--spark-text)" : "var(--spark-text-secondary)",
+                  }}
+                >
+                  <kbd
+                    className="mono text-[10px] px-1 py-0.2 rounded"
+                    style={{
+                      background: "var(--spark-surface)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    {preset.key}
+                  </kbd>
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
           </div>
           <textarea
             autoFocus

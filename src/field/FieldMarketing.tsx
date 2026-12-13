@@ -1,7 +1,8 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { MoreHorizontal } from "lucide-react";
+import { Copy, Download, ExternalLink, MoreHorizontal, Send, Trash2, X } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { InkSwitch } from "@/motion/InkSwitch";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -337,6 +338,7 @@ export default function FieldMarketing() {
     searchParams.get("dir") === "asc" ? "asc" : "desc",
   );
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const loadSeq = useRef(0);
   const formRef = useRef<HTMLDivElement | null>(null);
 
@@ -371,10 +373,16 @@ export default function FieldMarketing() {
   ]);
 
   useEffect(() => {
-    if (!openActionMenuId) return;
-    const onDocClick = () => setOpenActionMenuId(null);
+    if (!openActionMenuId && !exportMenuOpen) return;
+    const onDocClick = () => {
+      setOpenActionMenuId(null);
+      setExportMenuOpen(false);
+    };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenActionMenuId(null);
+      if (e.key === "Escape") {
+        setOpenActionMenuId(null);
+        setExportMenuOpen(false);
+      }
     };
     document.addEventListener("click", onDocClick);
     document.addEventListener("keydown", onKeyDown);
@@ -382,7 +390,7 @@ export default function FieldMarketing() {
       document.removeEventListener("click", onDocClick);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [openActionMenuId]);
+  }, [openActionMenuId, exportMenuOpen]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -678,6 +686,22 @@ export default function FieldMarketing() {
     }
   }
 
+  function openLogEditor(row: FmEvent) {
+    setForecastId(null);
+    if (loggingId === row.id) {
+      setLoggingId(null);
+      return;
+    }
+    setLoggingId(row.id);
+    setLogDraft({
+      cans: row.loggedFullCans != null ? String(row.loggedFullCans) : "",
+      pours: row.loggedPourSamples != null ? String(row.loggedPourSamples) : "",
+      emails: row.loggedEmails != null ? String(row.loggedEmails) : "",
+      days: row.loggedDays != null ? String(row.loggedDays) : "",
+      cases: row.loggedCases != null ? String(row.loggedCases) : "",
+    });
+  }
+
   function openForecast(row: FmEvent) {
     if (forecastId === row.id) {
       setForecastId(null);
@@ -908,15 +932,41 @@ export default function FieldMarketing() {
           </p>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <p className="spark-title text-lg font-semibold">
-              {month ? board?.monthLabel || month : "All plans"}
-            </p>
-            <label className="text-sm flex items-center gap-2">
-              <span style={{ color: "var(--spark-text-meta)" }}>Month</span>
+        {/* 2-row Linear command bar */}
+        <section
+          data-testid="field-command-bar"
+          aria-label="Field marketing filters and actions"
+          className="spark-card p-3 space-y-2.5"
+        >
+          {/* Row 1: View, scope selectors, search, export, primary CTA */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="pill-group" role="tablist" aria-label="Plan view">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "list"}
+                  className={`pill-btn ${view === "list" ? "on" : ""}`}
+                  onClick={() => setView("list")}
+                >
+                  List
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "calendar"}
+                  className={`pill-btn ${view === "calendar" ? "on" : ""}`}
+                  onClick={() => {
+                    setView("calendar");
+                    if (!month) setMonth(currentMonthKey());
+                  }}
+                >
+                  Calendar
+                </button>
+              </div>
               <select
-                className="select select-bordered select-sm"
+                aria-label="Filter by month"
+                className="spark-input rounded-lg px-2.5 py-1.5 text-xs font-medium"
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
               >
@@ -937,110 +987,202 @@ export default function FieldMarketing() {
                   );
                 })}
               </select>
-            </label>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
-              {loading ? "Loading…" : summaryLine}
-            </p>
-            <div className="pill-group" role="tablist" aria-label="Plan view">
+              <select
+                aria-label="Filter by market"
+                className="spark-input rounded-lg px-2.5 py-1.5 text-xs font-medium"
+                value={marketFilter}
+                onChange={(e) => setMarketFilter(e.target.value)}
+              >
+                <option value="">All markets</option>
+                {managers.map((manager) => (
+                  <option key={manager.market} value={manager.market}>
+                    {manager.marketLabel}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter by tactic"
+                className="spark-input rounded-lg px-2.5 py-1.5 text-xs font-medium"
+                value={tactic}
+                onChange={(e) => setTactic(e.target.value)}
+              >
+                {TACTICS.map((row) => (
+                  <option key={row.id || "all"} value={row.id}>
+                    {row.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="search"
+                data-testid="field-plan-search-input"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search venue, RMM, SKU, or REQ-…"
+                aria-label="Search field marketing plans"
+                className="spark-input rounded-lg px-2.5 py-1.5 text-xs w-48 sm:w-56"
+              />
               <button
                 type="button"
-                role="tab"
-                aria-selected={view === "list"}
-                className={`pill-btn ${view === "list" ? "on" : ""}`}
-                onClick={() => setView("list")}
+                className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs inline-flex items-center gap-1.5"
+                data-testid="field-plan-copy-brief-btn"
+                disabled={loading || visibleEvents.length === 0}
+                onClick={() => void copyRmmBrief()}
+                title="Copy a plain-text summary of visible scorecard totals and priority plan follow-ups"
               >
-                List
+                <Copy size={12.5} aria-hidden="true" />
+                <span>{briefCopied ? "Copied brief" : "Copy RMM Brief"}</span>
               </button>
+              <div
+                className="relative"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs inline-flex items-center gap-1.5"
+                  aria-expanded={exportMenuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => {
+                    setOpenActionMenuId(null);
+                    setExportMenuOpen((prev) => !prev);
+                  }}
+                >
+                  <Download size={12.5} aria-hidden="true" />
+                  <span>{exporting ? "Exporting…" : "Export"}</span>
+                </button>
+                {exportMenuOpen ? (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-1.5 w-56 rounded-xl p-3 z-30 space-y-2.5 shadow-lg"
+                    style={{
+                      background: "var(--spark-surface)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <label className="block space-y-1">
+                      <span
+                        className="label-mini block"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Export range
+                      </span>
+                      <select
+                        className="spark-input rounded-lg px-2.5 py-1.5 text-xs w-full"
+                        value={exportQuarter}
+                        onChange={(e) => setExportQuarter(e.target.value)}
+                        aria-label="Export range"
+                      >
+                        <option value="">
+                          {month ? "Selected month" : "All dates"}
+                        </option>
+                        {[0, 1].flatMap((offset) => {
+                          const year = new Date().getFullYear() + offset;
+                          return [1, 2, 3, 4].map((q) => (
+                            <option key={`${year}-Q${q}`} value={`${year}-Q${q}`}>
+                              {year} Q{q}
+                            </option>
+                          ));
+                        })}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="spark-btn-primary w-full !py-1.5 !text-xs"
+                      disabled={exporting}
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        void exportPlan();
+                      }}
+                    >
+                      <Download size={12.5} aria-hidden="true" />
+                      <span>{exporting ? "Exporting…" : "Download CSV"}</span>
+                    </button>
+                  </div>
+                ) : null}
+              </div>
               <button
                 type="button"
-                role="tab"
-                aria-selected={view === "calendar"}
-                className={`pill-btn ${view === "calendar" ? "on" : ""}`}
-                onClick={() => {
-                  setView("calendar");
-                  if (!month) setMonth(currentMonthKey());
-                }}
+                className="spark-btn-primary !px-3 !py-1.5 !text-xs"
+                onClick={openNewForm}
               >
-                Calendar
+                {showPlanForm && !editingId ? "Close form" : "+ Add to plan"}
               </button>
             </div>
-            <label className="text-sm flex items-center gap-2">
-              <span style={{ color: "var(--spark-text-meta)" }}>Export</span>
-              <select
-                className="select select-bordered select-sm"
-                value={exportQuarter}
-                onChange={(e) => setExportQuarter(e.target.value)}
-                aria-label="Export range"
-              >
-                <option value="">
-                  {month ? "Selected month" : "All dates"}
-                </option>
-                {[0, 1].flatMap((offset) => {
-                  const year = new Date().getFullYear() + offset;
-                  return [1, 2, 3, 4].map((q) => (
-                    <option key={`${year}-Q${q}`} value={`${year}-Q${q}`}>
-                      {year} Q{q}
-                    </option>
-                  ));
-                })}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="spark-btn-ghost"
-              data-testid="field-plan-copy-brief-btn"
-              disabled={loading || visibleEvents.length === 0}
-              onClick={() => void copyRmmBrief()}
-              title="Copy a plain-text summary of visible scorecard totals and priority plan follow-ups"
-            >
-              {briefCopied ? "Copied brief" : "Copy RMM Brief"}
-            </button>
-            <button
-              type="button"
-              className="spark-btn-ghost"
-              disabled={exporting}
-              onClick={() => void exportPlan()}
-            >
-              {exporting ? "Exporting…" : "Export CSV"}
-            </button>
-            <button
-              type="button"
-              className={
-                selectedDraftIds.length === 0 ? "spark-btn-primary" : "spark-btn-ghost"
-              }
-              onClick={openNewForm}
-            >
-              {showPlanForm && !editingId ? "Close form" : "+ Add to plan"}
-            </button>
-            {selectedDraftIds.length ? (
-              <button
-                type="button"
-                className="spark-btn-ghost"
-                style={{ color: DANGER_INK, borderColor: "rgba(210, 72, 27, 0.35)" }}
-                disabled={deleting}
-                onClick={() => setConfirmBulk(true)}
-              >
-                Delete {selectedDraftIds.length}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className={
-                selectedDraftIds.length > 0 ? "spark-btn-primary" : "spark-btn-ghost"
-              }
-              disabled={submitting || selectedDraftIds.length === 0}
-              onClick={() => void pushToIgnite(selectedDraftIds)}
-            >
-              {submitting
-                ? "Booking…"
-                : selectedDraftIds.length
-                  ? `Book ${selectedDraftIds.length} with Ignite`
-                  : "Book with Ignite"}
-            </button>
           </div>
-        </div>
+
+          {/* Row 2: Status quick-filters + live summary / RMM contact */}
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t"
+            style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="pill-group flex-wrap"
+                role="group"
+                aria-label="Plan status filter"
+              >
+                {(
+                  [
+                    { id: "all", label: "All", count: filterCounts.all },
+                    { id: "draft", label: "Draft / Unbooked", count: filterCounts.draft },
+                    { id: "booked", label: "Booked", count: filterCounts.booked },
+                    { id: "needs_results", label: "Needs Results", count: filterCounts.needs_results },
+                    { id: "missing_address", label: "Missing Address", count: filterCounts.missing_address },
+                  ] as ReadonlyArray<{ id: FieldPlanQuickFilter; label: string; count: number }>
+                ).map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    aria-pressed={statusFilter === pill.id}
+                    className={`pill-btn tab-num ${statusFilter === pill.id ? "on" : ""}`}
+                    onClick={() => setStatusFilter(pill.id)}
+                  >
+                    {pill.label} ({pill.count})
+                  </button>
+                ))}
+              </div>
+              {hasLocalFilter || marketFilter || tactic || month ? (
+                <button
+                  type="button"
+                  className="spark-btn-ghost !px-2.5 !py-1 !text-xs"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setStatusFilter("all");
+                    setMarketFilter("");
+                    setTactic("");
+                    setMonth("");
+                  }}
+                >
+                  Reset
+                </button>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              <span className="font-medium tab-num">
+                {loading ? "Loading…" : summaryLine}
+              </span>
+              {activeManager ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span style={{ color: "var(--spark-text-secondary)" }}>
+                    RMM <span className="font-medium" style={{ color: "var(--spark-text)" }}>{activeManager.name}</span>{" "}
+                    <a
+                      href={`mailto:${activeManager.email}`}
+                      className="underline underline-offset-2"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {activeManager.email}
+                    </a>
+                  </span>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </section>
 
         {showPlanForm ? (
           <div ref={formRef}>
@@ -1066,148 +1208,57 @@ export default function FieldMarketing() {
           </div>
         ) : null}
 
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap gap-2 items-center" role="tablist" aria-label="Market">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!marketFilter}
-              className={`pill-btn ${!marketFilter ? "on" : ""}`}
-              onClick={() => setMarketFilter("")}
+        {kpis.length > 0 ? (
+          <div className="space-y-2">
+            <section
+              data-testid="field-kpi-band"
+              className="spark-kpi-band"
+              aria-label="Field marketing scorecard"
             >
-              All markets
-            </button>
-            {managers.map((manager) => (
-              <button
-                key={manager.market}
-                type="button"
-                role="tab"
-                aria-selected={marketFilter === manager.market}
-                className={`pill-btn ${marketFilter === manager.market ? "on" : ""}`}
-                onClick={() => setMarketFilter(manager.market)}
-                title={`${manager.name} · ${manager.email}`}
+              <div
+                className="grid sm:grid-cols-2 xl:grid-cols-5 gap-px"
+                style={{ background: "var(--spark-hairline, var(--spark-border))" }}
               >
-                {manager.marketLabel}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2 items-center" role="tablist" aria-label="Tactic">
-            {TACTICS.map((row) => (
-              <button
-                key={row.id || "all"}
-                type="button"
-                role="tab"
-                aria-selected={tactic === row.id}
-                className={`pill-btn ${tactic === row.id ? "on" : ""}`}
-                onClick={() => setTactic(row.id)}
+                {kpis.map((kpi) => (
+                  <ScorecardKpiCard
+                    key={kpi.key}
+                    kpi={kpi}
+                    showTarget={Boolean(month) && !tactic}
+                    className="p-4 flex flex-col justify-between bg-[var(--spark-surface)]"
+                  />
+                ))}
+              </div>
+            </section>
+            <details className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              <summary className="cursor-pointer select-none inline-flex items-center gap-1.5 font-medium hover:underline underline-offset-2">
+                How scorecard numbers work
+              </summary>
+              <p
+                className="mt-2 rounded-lg px-3.5 py-2.5 leading-relaxed max-w-4xl"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-hairline)",
+                  color: "var(--spark-text-secondary)",
+                }}
               >
-                {row.label}
-              </button>
-            ))}
+                Big number is the actual for the current filter
+                {marketFilter ? " and market" : ""}
+                {tactic ? " and tactic" : ""}: a plan's logged result, else the
+                approved recaps attached to it. It stays a dash until one of those
+                comes in.
+                {month && !tactic
+                  ? " Targets are the monthly scorecard for the selected month."
+                  : tactic
+                    ? " One tactic isn't scored against the whole monthly target."
+                    : " All months isn't scored against one month's targets (1,152 cans / 3,456 pours / …)."}{" "}
+                Planned is the plan forecast (blank = not forecast). Full cans and
+                4oz pours come from each recap's own counts — cans are never
+                converted into pours. Setup / load-in plans aren't event days.
+                Deleted plans never count.
+              </p>
+            </details>
           </div>
-          <div className="flex flex-wrap gap-2 items-center justify-between pt-0.5">
-            <div className="flex flex-wrap gap-1.5 items-center" role="group" aria-label="Plan status filter">
-              {(
-                [
-                  { id: "all", label: "All", count: filterCounts.all },
-                  { id: "draft", label: "Draft / Unbooked", count: filterCounts.draft },
-                  { id: "booked", label: "Booked", count: filterCounts.booked },
-                  { id: "needs_results", label: "Needs Results", count: filterCounts.needs_results },
-                  { id: "missing_address", label: "Missing Address", count: filterCounts.missing_address },
-                ] as ReadonlyArray<{ id: FieldPlanQuickFilter; label: string; count: number }>
-              ).map((pill) => (
-                <button
-                  key={pill.id}
-                  type="button"
-                  aria-pressed={statusFilter === pill.id}
-                  className={`pill-btn tab-num ${statusFilter === pill.id ? "on" : ""}`}
-                  onClick={() => setStatusFilter(pill.id)}
-                >
-                  {pill.label} ({pill.count})
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="search"
-                data-testid="field-plan-search-input"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search venue, RMM, SKU, or REQ-…"
-                aria-label="Search field marketing plans"
-                className="input input-bordered input-sm min-w-[220px]"
-              />
-              {hasLocalFilter ? (
-                <button
-                  type="button"
-                  className="spark-btn-ghost !px-2.5 !py-1 !text-xs"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setStatusFilter("all");
-                  }}
-                >
-                  Reset
-                </button>
-              ) : null}
-            </div>
-          </div>
-          {activeManager ? (
-            <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
-              RMM · <span className="font-medium" style={{ color: "var(--spark-text)" }}>{activeManager.name}</span> · {activeManager.phone} ·{" "}
-              <a
-                href={`mailto:${activeManager.email}`}
-                className="underline underline-offset-2"
-                style={{ color: "var(--spark-text)" }}
-              >
-                {activeManager.email}
-              </a>
-            </p>
-          ) : (
-            <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-              Filter by market to scope the plan and projected totals to that RMM.
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {kpis.map((kpi) => (
-              <ScorecardKpiCard
-                key={kpi.key}
-                kpi={kpi}
-                showTarget={Boolean(month) && !tactic}
-              />
-            ))}
-          </section>
-          <details className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-            <summary className="cursor-pointer select-none inline-flex items-center gap-1.5 font-medium hover:underline underline-offset-2">
-              How scorecard numbers work
-            </summary>
-            <p
-              className="mt-2 rounded-lg px-3.5 py-2.5 leading-relaxed max-w-4xl"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-hairline)",
-                color: "var(--spark-text-secondary)",
-              }}
-            >
-              Big number is the actual for the current filter
-              {marketFilter ? " and market" : ""}
-              {tactic ? " and tactic" : ""}: a plan's logged result, else the
-              approved recaps attached to it. It stays a dash until one of those
-              comes in.
-              {month && !tactic
-                ? " Targets are the monthly scorecard for the selected month."
-                : tactic
-                  ? " One tactic isn't scored against the whole monthly target."
-                  : " All months isn't scored against one month's targets (1,152 cans / 3,456 pours / …)."}{" "}
-              Planned is the plan forecast (blank = not forecast). Full cans and
-              4oz pours come from each recap's own counts — cans are never
-              converted into pours. Setup / load-in plans aren't event days.
-              Deleted plans never count.
-            </p>
-          </details>
-        </div>
+        ) : null}
 
         {view === "calendar" ? (
           <Suspense
@@ -1226,7 +1277,7 @@ export default function FieldMarketing() {
         ) : (
         <section className="spark-card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="table table-sm w-full border-collapse">
+            <table className="w-full border-collapse text-sm">
               <thead>
                 <tr
                   className="text-left text-[11px] font-semibold uppercase tracking-[0.08em]"
@@ -1239,7 +1290,8 @@ export default function FieldMarketing() {
                   <th className="px-3.5 py-2.5 w-10">
                     <input
                       type="checkbox"
-                      className="checkbox checkbox-xs"
+                      className="h-3.5 w-3.5 rounded cursor-pointer align-middle"
+                      style={{ accentColor: "var(--spark-lime)" }}
                       checked={
                         draftRows.length > 0 &&
                         selectedDraftIds.length === draftRows.length
@@ -1447,7 +1499,8 @@ export default function FieldMarketing() {
                         {isDraft ? (
                           <input
                             type="checkbox"
-                            className="checkbox checkbox-xs mt-0.5"
+                            className="h-3.5 w-3.5 rounded mt-0.5 cursor-pointer"
+                            style={{ accentColor: "var(--spark-lime)" }}
                             checked={selected.has(row.id)}
                             onChange={() => toggleRow(row.id)}
                             aria-label={`Select ${row.name}`}
@@ -1677,7 +1730,7 @@ export default function FieldMarketing() {
                         </div>
                       </td>
                       <td className="px-3 py-3 align-top text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap relative">
+                        <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap relative">
                           {row.canBook ? (
                             <button
                               type="button"
@@ -1696,79 +1749,24 @@ export default function FieldMarketing() {
                                   : "Book Ignite"
                                 : "Confirm"}
                             </button>
-                          ) : null}
-                          {!booked ? (
-                            <button
-                              type="button"
-                              className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
-                              onClick={() => openEdit(row)}
-                            >
-                              Edit
-                            </button>
                           ) : (
                             <button
                               type="button"
                               className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
-                              aria-expanded={isForecastOpen}
+                              aria-expanded={isLogOpen}
                               style={
-                                isForecastOpen
+                                isLogOpen
                                   ? {
                                       background: "var(--spark-surface-2)",
                                       borderColor: "var(--spark-text)",
                                     }
                                   : undefined
                               }
-                              onClick={() => openForecast(row)}
-                              title="Planned full cans / 4oz pours / emails for the scorecard"
+                              onClick={() => openLogEditor(row)}
                             >
-                              Forecast
+                              Log
                             </button>
                           )}
-                          <button
-                            type="button"
-                            className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
-                            aria-expanded={isLogOpen}
-                            style={
-                              isLogOpen
-                                ? {
-                                    background: "var(--spark-surface-2)",
-                                    borderColor: "var(--spark-text)",
-                                  }
-                                : undefined
-                            }
-                            onClick={() => {
-                              setForecastId(null);
-                              if (loggingId === row.id) {
-                                setLoggingId(null);
-                                return;
-                              }
-                              setLoggingId(row.id);
-                              setLogDraft({
-                                cans:
-                                  row.loggedFullCans != null
-                                    ? String(row.loggedFullCans)
-                                    : "",
-                                pours:
-                                  row.loggedPourSamples != null
-                                    ? String(row.loggedPourSamples)
-                                    : "",
-                                emails:
-                                  row.loggedEmails != null
-                                    ? String(row.loggedEmails)
-                                    : "",
-                                days:
-                                  row.loggedDays != null
-                                    ? String(row.loggedDays)
-                                    : "",
-                                cases:
-                                  row.loggedCases != null
-                                    ? String(row.loggedCases)
-                                    : "",
-                              });
-                            }}
-                          >
-                            Log
-                          </button>
                           <div
                             className="relative inline-block"
                             onClick={(e) => e.stopPropagation()}
@@ -1778,18 +1776,19 @@ export default function FieldMarketing() {
                               className="spark-btn-ghost !px-2 !py-1 !text-xs inline-flex items-center justify-center"
                               aria-label={`More actions for ${row.name}`}
                               aria-expanded={isMenuOpen}
-                              onClick={() =>
+                              onClick={() => {
+                                setExportMenuOpen(false);
                                 setOpenActionMenuId((cur) =>
                                   cur === row.id ? null : row.id,
-                                )
-                              }
+                                );
+                              }}
                             >
                               <MoreHorizontal size={14} aria-hidden="true" />
                             </button>
                             {isMenuOpen ? (
                               <div
                                 role="menu"
-                                className={`absolute right-0 ${flipMenuUp ? "bottom-full mb-1" : "top-full mt-1"} w-40 rounded-lg py-1 z-30 text-left shadow-lg`}
+                                className={`absolute right-0 ${flipMenuUp ? "bottom-full mb-1" : "top-full mt-1"} w-44 rounded-lg py-1 z-30 text-left shadow-lg`}
                                 style={{
                                   background: "var(--spark-surface)",
                                   border: "1px solid var(--spark-border)",
@@ -1799,31 +1798,62 @@ export default function FieldMarketing() {
                                   <button
                                     type="button"
                                     role="menuitem"
-                                    className="w-full px-3 py-1.5 text-xs text-left hover:bg-[var(--spark-surface-2)] cursor-pointer bg-transparent border-0"
+                                    className="w-full px-3 py-1.5 text-xs text-left spark-row-hover cursor-pointer bg-transparent border-0"
                                     style={{ color: "var(--spark-text)" }}
                                     onClick={() => {
                                       setOpenActionMenuId(null);
-                                      openEdit(row);
+                                      openForecast(row);
                                     }}
                                   >
-                                    Edit details
+                                    {isForecastOpen ? "Close forecast" : "Forecast"}
                                   </button>
                                 ) : null}
-                                {row.canBook && booksWithIgnite(row) ? (
-                                  <a
+                                {row.canBook ? (
+                                  <button
+                                    type="button"
                                     role="menuitem"
-                                    className="block w-full px-3 py-1.5 text-xs text-left no-underline hover:bg-[var(--spark-surface-2)]"
+                                    className="w-full px-3 py-1.5 text-xs text-left spark-row-hover cursor-pointer bg-transparent border-0"
                                     style={{ color: "var(--spark-text)" }}
-                                    href={requestFormHref(row)}
-                                    onClick={() => setOpenActionMenuId(null)}
+                                    onClick={() => {
+                                      setOpenActionMenuId(null);
+                                      openLogEditor(row);
+                                    }}
                                   >
-                                    Open full form ↗
-                                  </a>
+                                    {isLogOpen ? "Close log" : "Log results"}
+                                  </button>
                                 ) : null}
                                 <button
                                   type="button"
                                   role="menuitem"
-                                  className="w-full px-3 py-1.5 text-xs text-left font-medium hover:bg-[var(--spark-surface-2)] cursor-pointer bg-transparent border-0"
+                                  className="w-full px-3 py-1.5 text-xs text-left spark-row-hover cursor-pointer bg-transparent border-0"
+                                  style={{ color: "var(--spark-text)" }}
+                                  onClick={() => {
+                                    setOpenActionMenuId(null);
+                                    openEdit(row);
+                                  }}
+                                >
+                                  Edit details
+                                </button>
+                                {row.canBook && booksWithIgnite(row) ? (
+                                  <a
+                                    role="menuitem"
+                                    className="flex items-center justify-between w-full px-3 py-1.5 text-xs text-left no-underline spark-row-hover"
+                                    style={{ color: "var(--spark-text)" }}
+                                    href={requestFormHref(row)}
+                                    onClick={() => setOpenActionMenuId(null)}
+                                  >
+                                    <span>Open full form</span>
+                                    <ExternalLink size={11.5} aria-hidden="true" />
+                                  </a>
+                                ) : null}
+                                <div
+                                  className="my-1 border-t"
+                                  style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+                                />
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="w-full px-3 py-1.5 text-xs text-left font-medium spark-row-hover cursor-pointer bg-transparent border-0"
                                   style={{ color: DANGER_INK }}
                                   disabled={deleting}
                                   onClick={() => {
@@ -1880,7 +1910,7 @@ export default function FieldMarketing() {
                                   Planned full cans
                                 </span>
                                 <input
-                                  className="input input-bordered input-sm w-32"
+                                  className="spark-input rounded-lg px-2.5 py-1.5 text-xs w-32"
                                   inputMode="numeric"
                                   value={forecastDraft.cans}
                                   onChange={(e) =>
@@ -1901,7 +1931,7 @@ export default function FieldMarketing() {
                                   Planned 4oz pours
                                 </span>
                                 <input
-                                  className="input input-bordered input-sm w-32"
+                                  className="spark-input rounded-lg px-2.5 py-1.5 text-xs w-32"
                                   inputMode="numeric"
                                   value={forecastDraft.pours}
                                   onChange={(e) =>
@@ -1921,7 +1951,7 @@ export default function FieldMarketing() {
                                 Planned emails
                               </span>
                               <input
-                                className="input input-bordered input-sm w-32"
+                                className="spark-input rounded-lg px-2.5 py-1.5 text-xs w-32"
                                 inputMode="numeric"
                                 value={forecastDraft.emails}
                                 onChange={(e) =>
@@ -1933,23 +1963,25 @@ export default function FieldMarketing() {
                               />
                             </label>
                             {showsDays(row.activity) ? (
-                              <label
-                                className="text-xs inline-flex items-center gap-2 pb-2"
-                                style={{ color: "var(--spark-text-secondary)" }}
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="checkbox checkbox-xs"
+                              <div className="pb-1.5">
+                                <InkSwitch
                                   checked={forecastDraft.setupDay}
-                                  onChange={(e) =>
+                                  onChange={(next) =>
                                     setForecastDraft({
                                       ...forecastDraft,
-                                      setupDay: e.target.checked,
+                                      setupDay: next,
                                     })
                                   }
+                                  label={
+                                    <span
+                                      className="text-xs"
+                                      style={{ color: "var(--spark-text-secondary)" }}
+                                    >
+                                      Setup / load-in day (doesn't count as an event day)
+                                    </span>
+                                  }
                                 />
-                                Setup / load-in day (doesn't count as an event day)
-                              </label>
+                              </div>
                             ) : null}
                             <div className="flex items-center gap-2 ml-auto">
                               <button type="submit" className="spark-btn-primary">
@@ -2007,7 +2039,7 @@ export default function FieldMarketing() {
                                   Cans logged
                                 </span>
                                 <input
-                                  className="input input-bordered input-sm w-32"
+                                  className="spark-input rounded-lg px-2.5 py-1.5 text-xs w-32"
                                   inputMode="numeric"
                                   placeholder="Cans logged"
                                   value={logDraft.cans}
@@ -2026,7 +2058,7 @@ export default function FieldMarketing() {
                                   Pours logged
                                 </span>
                                 <input
-                                  className="input input-bordered input-sm w-32"
+                                  className="spark-input rounded-lg px-2.5 py-1.5 text-xs w-32"
                                   inputMode="numeric"
                                   placeholder="Pours logged"
                                   value={logDraft.pours}
@@ -2048,7 +2080,7 @@ export default function FieldMarketing() {
                                   Cases seeded
                                 </span>
                                 <input
-                                  className="input input-bordered input-sm w-32"
+                                  className="spark-input rounded-lg px-2.5 py-1.5 text-xs w-32"
                                   inputMode="numeric"
                                   placeholder="Cases seeded"
                                   value={logDraft.cases}
@@ -2070,7 +2102,7 @@ export default function FieldMarketing() {
                                   Days logged
                                 </span>
                                 <input
-                                  className="input input-bordered input-sm w-28"
+                                  className="spark-input rounded-lg px-2.5 py-1.5 text-xs w-28"
                                   inputMode="numeric"
                                   placeholder="Days logged"
                                   value={logDraft.days}
@@ -2088,7 +2120,7 @@ export default function FieldMarketing() {
                                 Emails logged
                               </span>
                               <input
-                                className="input input-bordered input-sm w-32"
+                                className="spark-input rounded-lg px-2.5 py-1.5 text-xs w-32"
                                 inputMode="numeric"
                                 placeholder="Emails logged"
                                 value={logDraft.emails}
@@ -2211,18 +2243,18 @@ export default function FieldMarketing() {
 
         {board?.canRestore ? (
           <div className="space-y-2.5">
-            <label
-              className="text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              <input
-                type="checkbox"
-                className="checkbox checkbox-xs"
-                checked={showDeleted}
-                onChange={(e) => setShowDeleted(e.target.checked)}
-              />
-              Show deleted plans (Ignite admins)
-            </label>
+            <InkSwitch
+              checked={showDeleted}
+              onChange={setShowDeleted}
+              label={
+                <span
+                  className="text-xs font-medium"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  Show deleted plans (Ignite admins)
+                </span>
+              }
+            />
             {showDeleted ? (
               <section className="spark-card overflow-hidden">
                 <p
@@ -2233,7 +2265,7 @@ export default function FieldMarketing() {
                   cancelled — book the plan again if it's back on.
                 </p>
                 <div className="overflow-x-auto">
-                  <table className="table table-sm w-full border-collapse">
+                  <table className="w-full border-collapse text-sm">
                     <thead>
                       <tr
                         className="text-left text-[11px] font-semibold uppercase tracking-[0.08em]"
@@ -2397,6 +2429,52 @@ export default function FieldMarketing() {
           />
         </Suspense>
       ) : null}
+      {selectedDraftIds.length > 0 ? (
+        <div
+          className="spark-floating-bulk-bar"
+          role="region"
+          aria-label="Bulk actions for selected field plans"
+        >
+          <div className="spark-floating-bulk-pill">
+            <span className="spark-floating-bulk-count tab-num">
+              {selectedDraftIds.length} draft{selectedDraftIds.length === 1 ? "" : "s"} selected
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelected(new Set())}
+              disabled={submitting || deleting}
+              aria-label="Clear selection"
+              title="Clear selection"
+              className="spark-floating-bulk-clear"
+            >
+              <X size={13} strokeWidth={2} aria-hidden="true" />
+            </button>
+            <span className="spark-floating-bulk-divider" aria-hidden="true" />
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setConfirmBulk(true)}
+              className="spark-floating-bulk-danger"
+            >
+              <Trash2 size={13.5} strokeWidth={1.75} aria-hidden="true" />
+              <span className="tab-num">Delete {selectedDraftIds.length}</span>
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void pushToIgnite(selectedDraftIds)}
+              className="spark-floating-bulk-primary"
+            >
+              <Send size={13.5} strokeWidth={1.75} aria-hidden="true" />
+              <span className="tab-num">
+                {submitting
+                  ? "Booking…"
+                  : `Book ${selectedDraftIds.length} with Ignite`}
+              </span>
+            </button>
+          </div>
+        </div>
+      ) : null}
       {toast ? (
         <div
           className="spark-toast fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-1/2 -translate-x-1/2 z-40 px-4 py-3 flex items-center gap-3 max-w-[min(92vw,520px)]"
@@ -2415,11 +2493,11 @@ export default function FieldMarketing() {
           ) : null}
           <button
             type="button"
-            className="text-xs opacity-55 shrink-0"
+            className="h-6 w-6 rounded inline-flex items-center justify-center opacity-65 hover:opacity-100 shrink-0 cursor-pointer bg-transparent border-0"
             aria-label="Dismiss"
             onClick={() => setToast(null)}
           >
-            ✕
+            <X size={13} aria-hidden="true" />
           </button>
         </div>
       ) : null}

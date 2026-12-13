@@ -170,6 +170,11 @@ import {
   type CachedRecapListKinds,
 } from "./recapListKindsCache";
 import { formatClientSafeRecapTitle } from "./clientRecapTitle";
+import {
+  classifyRecapChannelBadge,
+  recapChannelBadgeStyle,
+  resolveRecapChannelStats,
+} from "./recapChannelHelpers";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 
 const loadRecapQuickPeekSheet = () => import("./RecapQuickPeekSheet");
@@ -725,6 +730,11 @@ export const RecapCard: React.FC<{
   const statusText = status.text;
   const convValue = conversionStr(recap, "—");
   const convLive = convValue !== "—";
+  const channelBadge = classifyRecapChannelBadge(recap.recapType);
+  const channelStats = resolveRecapChannelStats(
+    { ...recap, fileCount: visiblePhotoCount },
+    { convValue, convLive },
+  );
   const displayDate = formatRecapDisplayDate(recap.eventDate, recap.date);
   const dateKindLabel = recap.eventDate ? "Event" : "Filed";
   const completeness = emptyShell
@@ -922,27 +932,36 @@ export const RecapCard: React.FC<{
           R-{recap.uuid.slice(-4).toUpperCase()}
         </span>
       </div>
-      {displayDate ? (
-        <div
-          className="mt-1 flex items-center gap-1.5 text-[11px] font-medium shrink-0 whitespace-nowrap tab-num"
-          style={{ color: "var(--spark-text-secondary)" }}
-          data-testid="recap-card-event-date"
+      <div className="mt-1 flex items-center justify-between gap-1.5 flex-wrap">
+        {displayDate ? (
+          <div
+            className="flex items-center gap-1.5 text-[11px] font-medium shrink-0 whitespace-nowrap tab-num"
+            style={{ color: "var(--spark-text-secondary)" }}
+            data-testid="recap-card-event-date"
+          >
+            <Calendar
+              size={12}
+              strokeWidth={1.85}
+              className="shrink-0 opacity-75"
+              aria-hidden
+            />
+            <span className="mono text-[10px] uppercase tracking-[0.08em] opacity-75">
+              {dateKindLabel}
+            </span>
+            <span aria-hidden className="opacity-50">
+              ·
+            </span>
+            <span className="shrink-0 whitespace-nowrap">{displayDate}</span>
+          </div>
+        ) : null}
+        <span
+          data-testid="recap-channel-badge"
+          className="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-[10.5px] font-medium leading-tight shrink-0 whitespace-nowrap"
+          style={recapChannelBadgeStyle(channelBadge.tone)}
         >
-          <Calendar
-            size={12}
-            strokeWidth={1.85}
-            className="shrink-0 opacity-75"
-            aria-hidden
-          />
-          <span className="mono text-[10px] uppercase tracking-[0.08em] opacity-75">
-            {dateKindLabel}
-          </span>
-          <span aria-hidden className="opacity-50">
-            ·
-          </span>
-          <span className="shrink-0 whitespace-nowrap">{displayDate}</span>
-        </div>
-      ) : null}
+          {channelBadge.label}
+        </span>
+      </div>
       {recap.isThirdParty ? (
         <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
           <ThirdPartyRecapBadge notInTotals={recap.excludeFromAggregates} />
@@ -1055,31 +1074,14 @@ export const RecapCard: React.FC<{
       >
         {!emptyShell ? (
           <div className="grid grid-cols-3 gap-2 flex-1 min-w-0">
-            <SparkStat
-              value={
-                recap.engagements != null
-                  ? recap.engagements.toLocaleString()
-                  : "—"
-              }
-              label={
-                recap.consumersSampled != null && !recap.isDryDemo
-                  ? "Sampled"
-                  : "Reached"
-              }
-            />
-            <SparkStat
-              value={
-                recap.productsSold != null
-                  ? recap.productsSold.toLocaleString()
-                  : "—"
-              }
-              label="Sold"
-            />
-            <SparkStat
-              tone={convLive ? "lime" : undefined}
-              value={convValue}
-              label="Conv"
-            />
+            {channelStats.map((stat, idx) => (
+              <SparkStat
+                key={`${stat.label}-${idx}`}
+                tone={stat.tone}
+                value={stat.value}
+                label={stat.label}
+              />
+            ))}
           </div>
         ) : (
           <span

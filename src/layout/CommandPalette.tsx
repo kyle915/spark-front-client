@@ -10,16 +10,23 @@ import { fetchQuery } from "relay-runtime";
 import environment from "@/api/relay/environment";
 import { JumpSearchQuery } from "@/api/queries/JumpSearchQuery";
 import type { JumpSearchQuery as JumpSearchQueryType } from "@api/queries/__generated__/JumpSearchQuery.graphql";
+import { MyPreferencesQuery } from "@/api/queries/MyPreferencesQuery";
+import type { MyPreferencesQuery as MyPreferencesQueryType } from "@api/queries/__generated__/MyPreferencesQuery.graphql";
+import { SavedReportViewsQuery } from "@/api/queries/SavedViewsWebhooksQueries";
+import type { SavedViewsWebhooksQueriesSavedReportViewsQuery as SavedReportViewsQueryType } from "@api/queries/__generated__/SavedViewsWebhooksQueriesSavedReportViewsQuery.graphql";
 import {
   Aperture,
   ArrowLeftRight,
+  Bookmark,
   Building2,
   LayoutDashboard,
   Link2,
   ListChecks,
   Calendar,
+  CalendarRange,
   MapPin,
   CheckCircle2,
+  Globe,
   Hammer,
   Users,
   FileText,
@@ -33,6 +40,8 @@ import {
   CalendarClock,
   Clock,
   AlertCircle,
+  Moon,
+  Search,
   Sun,
   Store,
   MessageSquare,
@@ -66,18 +75,30 @@ import { storeHref } from "@/lib/storeProfile";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import { useBuyerPackStore } from "@/store/buyerPackStore";
+import {
+  useReportingPeriodStore,
+  type SharedReportingPeriod,
+} from "@/store/reportingPeriodStore";
+import { useTerritoryStore } from "@/store/territoryStore";
+import { setAppearance, useAppearance } from "@/theme/appearance";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { checkinUrl, sparkFormUrl } from "@/utils/publicHosts";
 import {
   JUMP_GROUP_LABEL,
   JUMP_GROUP_ORDER,
+  isNaturalLanguageQuestion,
   jumpGroupOf,
   loadJumpRecents,
   loadWorkspaceJumpRecents,
   rememberJumpRecent,
   rememberWorkspaceJumpRecent,
+  scoreJumpEntry,
+  type JumpGroupId,
   type JumpRecent,
 } from "./jumpRecents";
+
+// eslint-disable-next-line react-refresh/only-export-components
+export { isNaturalLanguageQuestion };
 import { tenantMatchesQuery } from "./tenantPickerPrefs";
 import { switchWorkspace } from "./workspaceSwitch";
 import {
@@ -184,17 +205,194 @@ const ENTRIES: CommandEntry[] = [
   { id: "create", label: "Create Request", hint: "Submit a new request for the current tenant", to: "/requests/create", Icon: Plus, keywords: "new request submit" },
 ];
 
-const score = (entry: CommandEntry, q: string) => {
-  if (!q) return 1;
-  const target = `${entry.label} ${entry.hint} ${entry.keywords ?? ""}`.toLowerCase();
-  if (target.includes(q)) return 2;
-  let i = 0;
-  for (const c of target) {
-    if (c === q[i]) i++;
-    if (i === q.length) return 1;
-  }
-  return 0;
+const score = (
+  entry: Pick<CommandEntry, "label" | "hint" | "keywords">,
+  rawQuery: string,
+): number => scoreJumpEntry(entry, rawQuery);
+
+const SAVED_REPORT_SURFACE_META: Record<string, { path: string; label: string }> = {
+  buyer_report: { path: "/buyer-report", label: "Buyer Report" },
+  shelf_voice: { path: "/shelf-voice", label: "Shelf & Voice" },
+  program_report: { path: "/reports", label: "Program Report" },
+  retailer_pos: { path: "/retailer-pos", label: "Retailer POS" },
+  sku_scorecard: { path: "/reports/sku-scorecard", label: "SKU Scorecard" },
+  roi_pacing: { path: "/roi-pacing", label: "Budget Pacing & ROI" },
 };
+
+const REPORTING_WINDOW_OPTIONS: readonly {
+  period: SharedReportingPeriod;
+  label: string;
+  shortLabel: string;
+  keywords: string;
+}[] = [
+  {
+    period: "30d",
+    label: "Reporting window: Last 30 days (30d)",
+    shortLabel: "Last 30 days (30d)",
+    keywords: "reporting window period range last 30 days 30d month",
+  },
+  {
+    period: "90d",
+    label: "Reporting window: Last 90 days (90d)",
+    shortLabel: "Last 90 days (90d)",
+    keywords: "reporting window period range last 90 days 90d quarter qtd",
+  },
+  {
+    period: "180d",
+    label: "Reporting window: Last 180 days (180d)",
+    shortLabel: "Last 180 days (180d)",
+    keywords: "reporting window period range last 180 days 180d 6 months",
+  },
+  {
+    period: "ytd",
+    label: "Reporting window: Year to date (YTD)",
+    shortLabel: "Year to date (YTD)",
+    keywords: "reporting window period range year to date ytd annual",
+  },
+];
+
+function buildSavedReportViewHref(surface: string, filtersJson: string): string {
+  const basePath = SAVED_REPORT_SURFACE_META[surface]?.path ?? "/reports";
+  try {
+    const parsed = JSON.parse(filtersJson || "{}") as Record<string, unknown>;
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v !== "string") continue;
+      const clean = v.trim();
+      if (!clean || clean === "all") continue;
+      params.set(k, clean);
+    }
+    const qs = params.toString();
+    return qs ? `${basePath}?${qs}` : basePath;
+  } catch {
+    return basePath;
+  }
+}
+
+function buildTrackerSavedViewHref(snapshot: Record<string, unknown>): string {
+  const params = new URLSearchParams();
+  const status = typeof snapshot.activeStatus === "string" ? snapshot.activeStatus.trim() : "";
+  const when = typeof snapshot.dateRange === "string" ? snapshot.dateRange.trim() : "";
+  const market = typeof snapshot.marketFilter === "string" ? snapshot.marketFilter.trim() : "";
+  const q = typeof snapshot.search === "string" ? snapshot.search.trim() : "";
+  if (status && status !== "active") params.set("status", status);
+  if (when && when !== "all") params.set("when", when);
+  if (market && market !== "all") params.set("market", market);
+  if (q) params.set("q", q);
+  const qs = params.toString();
+  return qs ? `/requests/list?${qs}` : "/requests/list";
+}
+
+function buildRecapSavedViewHref(view: Record<string, unknown>): string {
+  const params = new URLSearchParams();
+  const setIf = (key: string, val: unknown, skipDefault?: string) => {
+    if (typeof val !== "string") return;
+    const clean = val.trim();
+    if (!clean || (skipDefault && clean === skipDefault)) return;
+    params.set(key, clean);
+  };
+  setIf("status", view.statusFilter);
+  setIf("q", view.search);
+  setIf("retailer", view.retailerFilter, "all");
+  setIf("state", view.stateFilter, "all");
+  setIf("ba", view.baName);
+  setIf("activation", view.activationFilter, "all");
+  setIf("from", view.dateFrom);
+  setIf("to", view.dateTo);
+  const qs = params.toString();
+  return qs ? `/recaps/list?${qs}` : "/recaps/list";
+}
+
+function readLocalSavedViewEntries(
+  tenantId: string | null | undefined,
+): CommandEntry[] {
+  if (
+    typeof localStorage === "undefined" ||
+    typeof localStorage.getItem !== "function"
+  ) {
+    return [];
+  }
+  const out: CommandEntry[] = [];
+  const seen = new Set<string>();
+  const tenantKey = tenantId ? String(tenantId) : "none";
+
+  // 1. Recaps saved views persisted in localStorage (`spark.recapFilterViews.<tenantId>`)
+  try {
+    const rawRecaps = localStorage.getItem(`spark.recapFilterViews.${tenantKey}`);
+    if (rawRecaps) {
+      const parsed = JSON.parse(rawRecaps) as unknown;
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (!item || typeof item !== "object") continue;
+          const row = item as Record<string, unknown>;
+          const name = typeof row.name === "string" ? row.name.trim() : "";
+          if (!name) continue;
+          const id = `view-recaps-${name.toLowerCase()}`;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const to = buildRecapSavedViewHref(row);
+          out.push({
+            id,
+            label: name,
+            hint: "Saved view · Recaps",
+            to,
+            Icon: Bookmark,
+            keywords: `saved view recaps filter ${name}`,
+            actionBadge: "↵ Open",
+          });
+        }
+      }
+    }
+  } catch {
+    /* ignore malformed storage */
+  }
+
+  // 2. LocalStorage tracker views fallback (if cached locally)
+  for (const key of [
+    `spark.trackerViews.${tenantKey}`,
+    "spark.trackerViews",
+    "trackerViews",
+  ]) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) continue;
+      for (const item of parsed) {
+        if (!item || typeof item !== "object") continue;
+        const row = item as Record<string, unknown>;
+        const name = typeof row.name === "string" ? row.name.trim() : "";
+        if (!name) continue;
+        const id = `view-tracker-${name.toLowerCase()}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const snap =
+          row.v && typeof row.v === "object"
+            ? (row.v as Record<string, unknown>)
+            : row;
+        out.push({
+          id,
+          label: name,
+          hint: "Saved view · Master Tracker",
+          to: buildTrackerSavedViewHref(snap),
+          Icon: Bookmark,
+          keywords: `saved view tracker filter requests ${name}`,
+          actionBadge: "↵ Open",
+        });
+      }
+    } catch {
+      /* ignore malformed storage */
+    }
+  }
+
+  return out;
+}
+
+const SAVED_VIEWS_CACHE_TTL_MS = 60_000;
+const remoteSavedViewsCache = new Map<
+  string,
+  { fetchedAt: number; entries: CommandEntry[] }
+>();
 
 const formatShortDate = (raw: string | null | undefined): string => {
   if (!raw) return "";
@@ -279,6 +477,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const optionRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const keyboardNavRef = useRef(false);
+  const appearance = useAppearance();
+  const activePeriod = useReportingPeriodStore((s) => s.period);
+  const setReportingPeriod = useReportingPeriodStore((s) => s.setPeriod);
+  const territory = useTerritoryStore((s) => s.territory);
+  const setTerritoryMode = useTerritoryStore((s) => s.setMode);
+  const hasPinnedTerritory =
+    territory.states.length > 0 || territory.chains.length > 0;
 
   useEscapeClose(open, () => setOpen(false), { priority: LAYER_PRIORITY.TOP });
 
@@ -335,6 +540,122 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       cancelled = true;
     };
   }, [open, user?.uuid]);
+
+  // Saved Views (localStorage recaps/tracker views + cached Relay preferences & savedReportViews).
+  // Never blocks palette open and degrades silently when offline/unmocked.
+  const [savedViewEntries, setSavedViewEntries] = useState<CommandEntry[]>(() =>
+    open ? readLocalSavedViewEntries(tenantId) : [],
+  );
+  useEffect(() => {
+    if (!open) return;
+    const localEntries = readLocalSavedViewEntries(tenantId);
+    const cacheKey = `${tenantId ? String(tenantId) : "none"}:${user?.uuid ?? "anon"}`;
+    const cached = remoteSavedViewsCache.get(cacheKey);
+    const mergeUnique = (
+      primary: CommandEntry[],
+      secondary: CommandEntry[],
+    ): CommandEntry[] => {
+      const seen = new Set(primary.map((e) => e.id));
+      const merged = [...primary];
+      for (const item of secondary) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+      return merged;
+    };
+
+    if (cached && Date.now() - cached.fetchedAt < SAVED_VIEWS_CACHE_TTL_MS) {
+      setSavedViewEntries(mergeUnique(localEntries, cached.entries));
+      return;
+    }
+
+    setSavedViewEntries(localEntries);
+    let cancelled = false;
+
+    const loadRemote = async () => {
+      const remote: CommandEntry[] = [];
+      const [prefsRes, reportViewsRes] = await Promise.all([
+        fetchQuery<MyPreferencesQueryType>(
+          environment,
+          MyPreferencesQuery,
+          {},
+          { fetchPolicy: "store-or-network" },
+        )
+          .toPromise()
+          .catch(() => null),
+        tenantId
+          ? fetchQuery<SavedReportViewsQueryType>(
+              environment,
+              SavedReportViewsQuery,
+              { surface: null, tenantId },
+              { fetchPolicy: "store-or-network" },
+            )
+              .toPromise()
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      if (cancelled) return;
+
+      const rawPrefs = (prefsRes?.myPreferences?.prefs ?? {}) as {
+        trackerViews?: Array<{ name?: string; v?: Record<string, unknown> }>;
+      };
+      if (Array.isArray(rawPrefs.trackerViews)) {
+        for (const item of rawPrefs.trackerViews) {
+          const name = typeof item?.name === "string" ? item.name.trim() : "";
+          if (!name) continue;
+          const snap =
+            item.v && typeof item.v === "object"
+              ? item.v
+              : ({} as Record<string, unknown>);
+          remote.push({
+            id: `view-tracker-${name.toLowerCase()}`,
+            label: name,
+            hint: "Saved view · Master Tracker",
+            to: buildTrackerSavedViewHref(snap),
+            Icon: Bookmark,
+            keywords: `saved view tracker requests filter ${name}`,
+            actionBadge: "↵ Open",
+          });
+        }
+      }
+
+      const reportViews = reportViewsRes?.savedReportViews ?? [];
+      for (const v of reportViews) {
+        const name = (v.name ?? "").trim();
+        if (!name) continue;
+        const surfaceLabel =
+          SAVED_REPORT_SURFACE_META[v.surface]?.label ?? "Reports";
+        const detail =
+          (v.filterSummary ?? "").trim() ||
+          (v.scheduleEnabled && v.scheduleDayLabel
+            ? `Scheduled ${v.scheduleDayLabel}`
+            : "Saved report view");
+        remote.push({
+          id: `view-report-${v.uuid}`,
+          label: name,
+          hint: `${surfaceLabel} · ${detail}`,
+          to: buildSavedReportViewHref(v.surface, v.filtersJson),
+          Icon: Bookmark,
+          keywords: `saved view report ${surfaceLabel} ${v.filterSummary ?? ""} ${name}`,
+          actionBadge: "↵ Open",
+        });
+      }
+
+      remoteSavedViewsCache.set(cacheKey, {
+        fetchedAt: Date.now(),
+        entries: remote,
+      });
+      setSavedViewEntries(mergeUnique(localEntries, remote));
+    };
+
+    void loadRemote();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, tenantId, user?.uuid]);
 
   // Single composite GraphQL search replacing 6 parallel queries per keystroke.
   const [searchBuckets, setSearchBuckets] = useState<SearchBuckets>(EMPTY_BUCKETS);
@@ -426,7 +747,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   .join(" · "),
                 to: `/requests/create?${reqParams.toString()}`,
                 Icon: Plus,
-                actionBadge: "↵ CREATE",
+                actionBadge: "↵ Create",
               };
             });
 
@@ -521,9 +842,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       [tenantMeta, activeTenantNode],
     );
 
-  const actionEntries = useMemo(() => {
+  const {
+    actionEntries,
+    askSparkEntry,
+    canAskSpark,
+    bestActionScore,
+  } = useMemo(() => {
     const q = query.toLowerCase().trim();
     const out: CommandEntry[] = [];
+    let bestScore = 0;
+    const recordScore = (s: number) => {
+      if (s > bestScore) bestScore = s;
+    };
+
+    const pushScored = (entry: CommandEntry, showWhenEmpty: boolean) => {
+      if (!q) {
+        if (showWhenEmpty) out.push(entry);
+        return;
+      }
+      const s = score(entry, q);
+      if (s > 0) {
+        recordScore(s);
+        out.push(entry);
+      }
+    };
 
     const approvePendingEntry: CommandEntry = {
       id: "action-approve-pending",
@@ -534,11 +876,76 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       to: "",
       Icon: CheckCircle2,
       keywords: "approve pending requests review approvals queue",
-      actionBadge: "↵ OPEN",
+      actionBadge: "↵ Open",
       run: () => navigate(isClient ? "/my-approvals" : "/approvals"),
     };
-    if (!q || score(approvePendingEntry, q) > 0) {
-      out.push(approvePendingEntry);
+    pushScored(approvePendingEntry, true);
+
+    // Quick triage deep-links
+    if (isClient) {
+      pushScored(
+        {
+          id: "action-triage-my-approvals",
+          label: "My Approvals",
+          hint: "Triage · Review requests & recaps awaiting your call",
+          to: "/my-approvals",
+          Icon: CheckCircle2,
+          keywords: "my approvals pending review triage queue",
+          actionBadge: "↵ Open",
+        },
+        true,
+      );
+      pushScored(
+        {
+          id: "action-triage-upcoming-schedule",
+          label: "Upcoming schedule",
+          hint: "Triage · Next scheduled demos & field activations",
+          to: "/upcoming",
+          Icon: Calendar,
+          keywords: "upcoming schedule demos calendar triage next week",
+          actionBadge: "↵ Open",
+        },
+        true,
+      );
+    } else {
+      pushScored(
+        {
+          id: "action-triage-pending-approvals",
+          label: "Pending approvals",
+          hint: "Triage · Review pending requests awaiting approval",
+          to: "/approvals",
+          Icon: CheckCircle2,
+          keywords: "pending approvals queue triage review",
+          actionBadge: "↵ Open",
+        },
+        true,
+      );
+      if (missingRecapsOn) {
+        pushScored(
+          {
+            id: "action-triage-missing-recaps",
+            label: "Missing recaps",
+            hint: "Triage · Completed events with no recap filed",
+            to: "/recaps/missing",
+            Icon: AlertCircle,
+            keywords: "missing recaps due overdue triage",
+            actionBadge: "↵ Open",
+          },
+          true,
+        );
+      }
+      pushScored(
+        {
+          id: "action-triage-live-shift-board",
+          label: "Live shift board",
+          hint: "Triage · Ambassadors on the clock right now",
+          to: "/live-board",
+          Icon: Clock,
+          keywords: "live shift board clock working active shifts triage",
+          actionBadge: "↵ Open",
+        },
+        true,
+      );
     }
 
     const trackerPendingEntry: CommandEntry = {
@@ -548,11 +955,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       to: "",
       Icon: ListChecks,
       keywords: "pending requests tracker filter status",
-      actionBadge: "↵ FILTER",
+      actionBadge: "↵ Run",
       run: () => navigate("/requests/list?status=pending"),
     };
-    if (q.length >= 2 && score(trackerPendingEntry, q) > 0) {
-      out.push(trackerPendingEntry);
+    if (q.length >= 2) {
+      pushScored(trackerPendingEntry, false);
     }
 
     const isOnTrackerList =
@@ -566,7 +973,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       to: "",
       Icon: Download,
       keywords: "export tracker csv download spreadsheet requests",
-      actionBadge: "↵ EXPORT",
+      actionBadge: "↵ Run",
       run: () => {
         if (isOnTrackerList) {
           dispatchTrackerExportCsv();
@@ -575,9 +982,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         }
       },
     };
-    if (!q || score(exportCsvEntry, q) > 0) {
-      out.push(exportCsvEntry);
-    }
+    pushScored(exportCsvEntry, true);
 
     const buyerPackEntry: CommandEntry = {
       id: "action-build-buyer-pack",
@@ -586,7 +991,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       to: "",
       Icon: Briefcase,
       keywords: "buyer proof pack deck pdf pptx powerpoint qbr presentation slides retailer pitch readout",
-      actionBadge: "↵ BUILD",
+      actionBadge: "↵ Create",
       run: () => {
         if (!tenantId) {
           useAlertStore
@@ -601,9 +1006,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         });
       },
     };
-    if (!q || score(buyerPackEntry, q) > 0) {
-      out.push(buyerPackEntry);
-    }
+    pushScored(buyerPackEntry, true);
 
     const isOnReports = location.pathname.replace(/\/+$/, "") === "/reports";
     const exportReportCsvEntry: CommandEntry = {
@@ -615,7 +1018,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       to: "",
       Icon: Download,
       keywords: "export program report csv 30 day download analytics spreadsheet",
-      actionBadge: "↵ EXPORT",
+      actionBadge: "↵ Run",
       run: () => {
         if (isOnReports) {
           window.dispatchEvent(new CustomEvent("spark:reports-export-csv"));
@@ -624,8 +1027,89 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         }
       },
     };
-    if (q.length >= 2 && score(exportReportCsvEntry, q) > 0) {
-      out.push(exportReportCsvEntry);
+    if (q.length >= 2) {
+      pushScored(exportReportCsvEntry, false);
+    }
+
+    // Instant workspace state commands: appearance, reporting window, territory reset
+    const switchToLightEntry: CommandEntry = {
+      id: "action-appearance-light",
+      label: "Switch to Light mode",
+      hint:
+        appearance === "light"
+          ? "Workspace · Light appearance is currently active"
+          : "Workspace · Switch Spark interface to Light mode",
+      to: "",
+      Icon: Sun,
+      keywords: "switch light mode theme appearance day bright",
+      actionBadge: "↵ Run",
+      run: () => {
+        setAppearance("light");
+        useAlertStore.getState().showAlert("Switched to Light mode.", "info");
+      },
+    };
+    const switchToDarkEntry: CommandEntry = {
+      id: "action-appearance-dark",
+      label: "Switch to Dark mode",
+      hint:
+        appearance === "dark"
+          ? "Workspace · Dark appearance is currently active"
+          : "Workspace · Switch Spark interface to Dark mode",
+      to: "",
+      Icon: Moon,
+      keywords: "switch dark mode theme appearance night obsidian",
+      actionBadge: "↵ Run",
+      run: () => {
+        setAppearance("dark");
+        useAlertStore.getState().showAlert("Switched to Dark mode.", "info");
+      },
+    };
+    pushScored(switchToLightEntry, appearance === "dark");
+    pushScored(switchToDarkEntry, appearance === "light");
+
+    for (const opt of REPORTING_WINDOW_OPTIONS) {
+      const isCurrent = activePeriod === opt.period;
+      pushScored(
+        {
+          id: `action-reporting-window-${opt.period}`,
+          label: opt.label,
+          hint: isCurrent
+            ? "Workspace · Currently active reporting window"
+            : "Workspace · Apply reporting window across dashboards & reports",
+          to: "",
+          Icon: CalendarRange,
+          keywords: opt.keywords,
+          actionBadge: "↵ Run",
+          run: () => {
+            setReportingPeriod(opt.period);
+            useAlertStore
+              .getState()
+              .showAlert(`Reporting window set to ${opt.shortLabel}.`, "info");
+          },
+        },
+        q.length >= 2,
+      );
+    }
+
+    if (hasPinnedTerritory && territory.mode === "territory") {
+      pushScored(
+        {
+          id: "action-reset-territory-national",
+          label: "Reset Territory to All National",
+          hint: "Workspace · Switch pinned territory scope back to All National",
+          to: "",
+          Icon: Globe,
+          keywords: "reset territory all national clear scope states chains",
+          actionBadge: "↵ Run",
+          run: () => {
+            setTerritoryMode("national");
+            useAlertStore
+              .getState()
+              .showAlert("Territory reset to All National.", "info");
+          },
+        },
+        true,
+      );
     }
 
     const powerActions: CommandEntry[] = [
@@ -636,7 +1120,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         to: "",
         Icon: Aperture,
         keywords: "studio packshots cutouts zip pitch cover table setup brand kit visual assets",
-        actionBadge: "↵ STUDIO",
+        actionBadge: "↵ Open",
         run: () => navigate("/brand-kit"),
       },
       {
@@ -646,7 +1130,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         to: "",
         Icon: CalendarPlus,
         keywords: "book demo repeat tasting request store activation schedule visit",
-        actionBadge: "↵ BOOK",
+        actionBadge: "↵ Create",
         run: () => navigate("/requests/create"),
       },
       {
@@ -656,7 +1140,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         to: "",
         Icon: FileText,
         keywords: "approved recaps export csv photos proof field reports",
-        actionBadge: "↵ OPEN",
+        actionBadge: "↵ Open",
         run: () => navigate("/recaps/list?status=approved"),
       },
       {
@@ -668,13 +1152,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         to: "",
         Icon: QrCode,
         keywords: "rebates receipts qr table tent sign coupon trial cash back",
-        actionBadge: "↵ QR",
+        actionBadge: "↵ Open",
         run: () => navigate(isClient ? "/reports/rebates" : "/receipts"),
       },
     ];
     for (const entry of powerActions) {
-      if (q.length >= 2 && score(entry, q) > 0) {
-        out.push(entry);
+      if (q.length >= 2) {
+        pushScored(entry, false);
       }
     }
 
@@ -689,7 +1173,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         to: "",
         Icon: Eye,
         keywords: "switch client admin view preview role toggle perspective",
-        actionBadge: "↵ VIEW",
+        actionBadge: "↵ Run",
         run: () => {
           setRole(nextRole);
           useAlertStore
@@ -702,14 +1186,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             );
         },
       };
-      if (q.length >= 2 && score(toggleRoleEntry, q) > 0) {
-        out.push(toggleRoleEntry);
+      if (q.length >= 2) {
+        pushScored(toggleRoleEntry, false);
       }
     }
 
     const recapCodeMatch = query.trim().match(/^r-?(\d{2,})$/i);
     if (recapCodeMatch) {
       const normalizedCode = `R-${recapCodeMatch[1]}`;
+      recordScore(95);
       out.push({
         id: `action-jump-recap-code-${recapCodeMatch[1]}`,
         label: `Open recap ${normalizedCode}`,
@@ -717,7 +1202,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         to: "",
         Icon: FileText,
         keywords: `recap ${normalizedCode}`,
-        actionBadge: "↵ JUMP",
+        actionBadge: "↵ Open",
         run: () =>
           navigate(`/recaps/list?search=${encodeURIComponent(normalizedCode)}`),
       });
@@ -732,18 +1217,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         to: "",
         Icon: QrCode,
         keywords: "copy standing check-in checkin link walkup qr ba",
-        actionBadge: "↵ COPY",
+        actionBadge: "↵ Run",
         run: () => copyLinkToClipboard(url, "Copied standing check-in link."),
       };
-      if (!q || score(entry, q) > 0) out.push(entry);
+      pushScored(entry, true);
     } else if (q.length >= 2 && /(copy|check-?in|walkup|qr)/i.test(q)) {
+      recordScore(76);
       out.push({
         id: "action-copy-checkin-link-unavailable",
         label: "Copy standing check-in link (unavailable)",
         hint: "Action · No standing check-in code configured for this brand",
         to: "",
         Icon: QrCode,
-        actionBadge: "INFO",
+        actionBadge: "Info",
         run: () =>
           useAlertStore
             .getState()
@@ -763,21 +1249,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         to: "",
         Icon: Link2,
         keywords: "copy public request link spark-form external form url",
-        actionBadge: "↵ COPY",
+        actionBadge: "↵ Run",
         run: () => copyLinkToClipboard(url, "Copied public request link."),
       };
-      if (!q || score(entry, q) > 0) out.push(entry);
+      pushScored(entry, true);
     } else if (
       q.length >= 2 &&
       /(copy|public\s*request|spark-form|intake)/i.test(q)
     ) {
+      recordScore(76);
       out.push({
         id: "action-copy-public-request-link-unavailable",
         label: "Copy public request link (unavailable)",
         hint: "Action · No public request link configured for this brand",
         to: "",
         Icon: Link2,
-        actionBadge: "INFO",
+        actionBadge: "Info",
         run: () =>
           useAlertStore
             .getState()
@@ -813,6 +1300,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     );
     for (const match of brandRouteMatches) {
+      recordScore(92);
       out.push({
         id: match.id,
         label: match.label,
@@ -820,7 +1308,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         to: "",
         Icon: ArrowLeftRight,
         keywords: `switch brand ${match.tenant.name ?? ""} ${match.route.label}`,
-        actionBadge: "↵ SWITCH",
+        actionBadge: "↵ Run",
         run: () => {
           switchWorkspace(match.tenant, {
             pathname: location.pathname,
@@ -854,6 +1342,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       const seenSwitchUuids = new Set<string>();
       for (const t of matchedTenants) {
         seenSwitchUuids.add(t.uuid);
+        recordScore(85);
         out.push({
           id: `action-switch-client-${t.uuid}`,
           label: `Switch client: ${t.name}`,
@@ -866,7 +1355,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           to: "",
           Icon: ArrowLeftRight,
           keywords: `switch client workspace ${t.name ?? ""} ${t.tenantSlug ?? ""}`,
-          actionBadge: "↵ SWITCH",
+          actionBadge: "↵ Run",
           run: () => {
             switchWorkspace(t, {
               pathname: location.pathname,
@@ -882,6 +1371,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       for (const ct of searchBuckets.clientTenants.slice(0, 3)) {
         if (ct.uuid !== tenantUuid && !seenSwitchUuids.has(ct.uuid)) {
           seenSwitchUuids.add(ct.uuid);
+          recordScore(85);
           out.push({
             id: `action-switch-client-${ct.uuid}`,
             label: `Switch client: ${ct.name}`,
@@ -891,7 +1381,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             to: "",
             Icon: ArrowLeftRight,
             keywords: `switch client workspace ${ct.name} ${ct.slug ?? ""}`,
-            actionBadge: "↵ SWITCH",
+            actionBadge: "↵ Run",
             run: () => {
               switchWorkspace(
                 {
@@ -922,7 +1412,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             to: "",
             Icon: QrCode,
             keywords: `copy standing check-in checkin link ${ct.name} ${ct.checkinCode}`,
-            actionBadge: "↵ COPY",
+            actionBadge: "↵ Run",
             run: () =>
               copyLinkToClipboard(
                 url,
@@ -939,7 +1429,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             to: "",
             Icon: Link2,
             keywords: `copy public request link spark-form ${ct.name} ${ct.slug}`,
-            actionBadge: "↵ COPY",
+            actionBadge: "↵ Run",
             run: () =>
               copyLinkToClipboard(
                 url,
@@ -950,11 +1440,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       }
     }
 
-    const smartHandoffs: CommandEntry[] = [];
     const trimmedPrompt = query.trim();
+    const canAskSpark = Boolean(tenantId) || !isClient;
+    let askEntry: CommandEntry | null = null;
+    const waveHandoff: CommandEntry[] = [];
     if (trimmedPrompt.length >= 3) {
-      const canAskSpark = Boolean(tenantId) || !isClient;
-      smartHandoffs.push({
+      askEntry = {
         id: "action-ask-spark-query",
         label: `Ask Spark: “${trimmedPrompt}”`,
         hint: tenantId
@@ -978,15 +1469,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             tenantId: tenantId || undefined,
           });
         },
-      });
-      smartHandoffs.push({
+      };
+      waveHandoff.push({
         id: "action-schedule-wave-query",
         label: `Schedule in plain English: “${trimmedPrompt}”`,
         hint: "Match Account Map stores and preview a multi-store wave",
         to: "",
         Icon: CalendarPlus,
         keywords: `schedule wave plain english bulk ${trimmedPrompt}`,
-        actionBadge: "↵ Wave",
+        actionBadge: "↵ Create",
         run: () => {
           navigate(
             `/requests/create?mode=wave&prompt=${encodeURIComponent(trimmedPrompt)}`,
@@ -995,7 +1486,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       });
     }
 
-    return [...out, ...searchBuckets.storeRequestActions, ...smartHandoffs];
+    return {
+      actionEntries: [
+        ...out,
+        ...searchBuckets.storeRequestActions,
+        ...waveHandoff,
+      ],
+      askSparkEntry: askEntry,
+      canAskSpark,
+      bestActionScore: bestScore,
+    };
   }, [
     query,
     activeCheckinCode,
@@ -1014,10 +1514,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     navigate,
     searchBuckets.clientTenants,
     searchBuckets.storeRequestActions,
+    appearance,
+    activePeriod,
+    setReportingPeriod,
+    hasPinnedTerritory,
+    territory.mode,
+    setTerritoryMode,
+    missingRecapsOn,
   ]);
 
-  const filtered = useMemo(() => {
-    const q = query.toLowerCase().trim();
+  const { grouped, filtered } = useMemo(() => {
+    const trimmed = query.trim();
+    const q = trimmed.toLowerCase();
     const visible = ENTRIES.filter(
       (e) =>
         !(isClient && (e.adminOnly || e.staffOnly)) &&
@@ -1026,15 +1534,29 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     ).map((e) =>
       isClient && e.clientTo ? { ...e, to: e.clientTo } : e,
     );
-    const pages = visible
+    const scoredPages = visible
       .map((e) => ({ entry: e, s: score(e, q) }))
       .filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .map((x) => x.entry);
+      .sort((a, b) => b.s - a.s);
+    const pages = scoredPages.map((x) => x.entry);
+    const bestPageScore = q ? (scoredPages[0]?.s ?? 0) : 0;
+
+    const scoredViews = savedViewEntries
+      .map((e) => ({ entry: e, s: score(e, q) }))
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s);
+    const matchedViews = (q ? scoredViews : scoredViews.slice(0, 6)).map(
+      (x) => x.entry,
+    );
+    const bestViewScore = q ? (scoredViews[0]?.s ?? 0) : 0;
+
     const recentEntries: CommandEntry[] = recents
       .filter((row) => {
         if (!q) return true;
-        return `${row.label} ${row.hint} ${row.to}`.toLowerCase().includes(q);
+        return score(
+          { label: row.label, hint: row.hint, keywords: row.to },
+          q,
+        ) > 0;
       })
       .map((row) => {
         const rawId = row.id.replace(/^recent-/, "");
@@ -1053,9 +1575,29 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           Icon: RecentIcon,
         };
       });
-    return [
+
+    const bestCommandScore = Math.max(
+      bestActionScore,
+      bestPageScore,
+      bestViewScore,
+    );
+    const hasStrongCommandHit = bestCommandScore >= 72;
+    const hasExactCommandHit = bestCommandScore >= 84;
+    const promoteAskSpark =
+      Boolean(askSparkEntry) &&
+      canAskSpark &&
+      isNaturalLanguageQuestion(trimmed, { hasStrongCommandHit }) &&
+      !hasExactCommandHit;
+
+    const actionsWithAsk =
+      askSparkEntry && !promoteAskSpark
+        ? [...actionEntries, askSparkEntry]
+        : actionEntries;
+
+    const pool: CommandEntry[] = [
       ...recentEntries,
-      ...actionEntries,
+      ...actionsWithAsk,
+      ...matchedViews,
       ...searchBuckets.recaps,
       ...searchBuckets.events,
       ...searchBuckets.stores,
@@ -1064,28 +1606,52 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ...searchBuckets.people,
       ...pages,
     ];
-  }, [
-    query,
-    actionEntries,
-    searchBuckets,
-    recents,
-    isClient,
-    isAgencyUser,
-    missingRecapsOn,
-  ]);
 
-  const grouped = useMemo(
-    () =>
-      JUMP_GROUP_ORDER.map((id) => ({
+    const groups: Array<{
+      id: JumpGroupId | "ask";
+      label: string;
+      items: CommandEntry[];
+    }> = [];
+
+    if (promoteAskSpark && askSparkEntry) {
+      groups.push({
+        id: "ask",
+        label: "Ask Spark",
+        items: [askSparkEntry],
+      });
+    }
+
+    for (const id of JUMP_GROUP_ORDER) {
+      const items = pool.filter((entry) => jumpGroupOf(entry.id) === id);
+      if (items.length === 0) continue;
+      groups.push({
         id,
         label:
           id === "recents" && tenantId
             ? "Recent in this workspace"
             : JUMP_GROUP_LABEL[id],
-        items: filtered.filter((entry) => jumpGroupOf(entry.id) === id),
-      })).filter((group) => group.items.length > 0),
-    [filtered, tenantId],
-  );
+        items,
+      });
+    }
+
+    return {
+      grouped: groups,
+      filtered: groups.flatMap((g) => g.items),
+    };
+  }, [
+    query,
+    actionEntries,
+    askSparkEntry,
+    canAskSpark,
+    bestActionScore,
+    savedViewEntries,
+    searchBuckets,
+    recents,
+    isClient,
+    isAgencyUser,
+    missingRecapsOn,
+    tenantId,
+  ]);
 
   const select = (entry: CommandEntry) => {
     if (entry.run) {
@@ -1193,7 +1759,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           transformOrigin: jumpOriginCss(origin),
         }}
       >
-        <div className="flex items-center gap-2 pr-2.5 sm:pr-3">
+        <div className="flex items-center gap-2.5 pl-3.5 pr-2.5 sm:pr-3">
+          <Search
+            size={16}
+            strokeWidth={1.85}
+            className="shrink-0"
+            style={{ color: "var(--spark-text-meta)" }}
+            aria-hidden="true"
+          />
           <input
             ref={inputRef}
             value={query}
@@ -1204,14 +1777,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             }}
             onKeyDown={onKey}
             placeholder="Jump anywhere, ask Spark a question, or schedule in plain English…"
-            className="flex-1 min-w-0 text-base"
+            className="flex-1 min-w-0 text-[15px]"
             style={{
               background: "transparent",
               border: "none",
               outline: "none",
               color: "var(--spark-text)",
-              padding: "0.95rem 0.5rem 0.95rem 1.15rem",
-              fontFamily: "Space Grotesk, sans-serif",
+              padding: "0.9rem 0.25rem",
+              fontFamily: "var(--spark-font-sans, var(--font-body))",
             }}
           />
           {searching ? (
@@ -1274,7 +1847,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           }}
         />
         <div
-          className="max-h-[60vh] overflow-y-auto p-2 hide-scroll space-y-3"
+          className="max-h-[60vh] overflow-y-auto py-2 hide-scroll space-y-2.5"
           style={{ scrollbarWidth: "none" }}
         >
           {filtered.length === 0 && !searching && (
@@ -1295,9 +1868,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             </p>
           )}
           {grouped.map((group) => (
-            <div key={group.id}>
-              <p className="spark-inset-label">{group.label}</p>
-              <div className="spark-inset-group">
+            <div key={group.id} className="px-1.5">
+              <p
+                className="px-2.5 pt-1 pb-1 text-[11px] font-medium select-none"
+                style={{
+                  color: "var(--spark-text-meta)",
+                  fontFamily: "var(--spark-font-sans, var(--font-body))",
+                }}
+              >
+                {group.label}
+              </p>
+              <div className="space-y-0.5">
                 {group.items.map((entry) => {
                   const i = filtered.indexOf(entry);
                   const on = i === active;
@@ -1319,17 +1900,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           setActive(i);
                         }}
                         onClick={() => select(entry)}
-                        className="spark-inset-row w-full text-left transition-colors duration-75"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[42px] rounded-[8px] text-left transition-colors duration-75 cursor-pointer"
                         style={{
                           background: on
-                            ? "rgba(var(--spark-ink-rgb),0.06)"
+                            ? "var(--spark-selected-row)"
                             : "transparent",
                           color: "var(--spark-text)",
-                          borderRadius: 0,
+                          border: "none",
                         }}
                       >
                         <Icon
-                          size={16}
+                          size={15}
                           className="shrink-0"
                           style={{
                             color: on
@@ -1338,7 +1919,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           }}
                         />
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">
+                          <p className="text-[13.5px] font-medium truncate leading-snug">
                             {splitHighlightSegments(entry.label, query).map(
                               (seg, sIdx) =>
                                 seg.match ? (
@@ -1381,7 +1962,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         </div>
                         {on && (
                           <kbd
-                            className="mono text-[10px] shrink-0 px-1.5 py-0.5 rounded"
+                            className="mono text-[11px] shrink-0 px-1.5 py-0.5 rounded-[6px]"
                             style={{
                               border: "1px solid var(--spark-border)",
                               background: "var(--spark-surface)",

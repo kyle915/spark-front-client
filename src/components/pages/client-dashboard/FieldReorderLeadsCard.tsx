@@ -21,12 +21,39 @@ import {
 export interface FieldReorderLeadsCardProps {
   tenantId: string;
   brandName?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
   embedded?: boolean;
+}
+
+/**
+ * Filters field signal lead rows to an inclusive YYYY-MM-DD reporting window
+ * when `startDate` and/or `endDate` are provided. Rows without a valid ISO
+ * date are retained so undated signals are never silently dropped.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function filterLeadsByDateWindow(
+  rows: ReadonlyArray<FieldSignalLeadRow>,
+  startDate?: string | null,
+  endDate?: string | null,
+): FieldSignalLeadRow[] {
+  const start = (startDate ?? "").trim().slice(0, 10);
+  const end = (endDate ?? "").trim().slice(0, 10);
+  if (!start && !end) return [...rows];
+  return rows.filter((row) => {
+    const ymd = (row.eventDate ?? "").trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return true;
+    if (start && ymd < start) return false;
+    if (end && ymd > end) return false;
+    return true;
+  });
 }
 
 export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
   tenantId,
   brandName,
+  startDate,
+  endDate,
   embedded = false,
 }) => {
   const [filter, setFilter] = useState<FieldLeadFilterKey>("all");
@@ -64,32 +91,42 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
     [data.accountMapStoreSignals],
   );
 
+  const windowedRows = useMemo(
+    () => filterLeadsByDateWindow(allRows, startDate, endDate),
+    [allRows, startDate, endDate],
+  );
+
   const scopedAll = useMemo(
-    () => filterFieldSignalLeads(allRows, "all", scope),
-    [allRows, scope],
+    () => filterFieldSignalLeads(windowedRows, "all", scope),
+    [windowedRows, scope],
   );
   const reorderCount = useMemo(
-    () => filterFieldSignalLeads(allRows, "reorder", scope).length,
-    [allRows, scope],
+    () => filterFieldSignalLeads(windowedRows, "reorder", scope).length,
+    [windowedRows, scope],
   );
   const stockoutCount = useMemo(
-    () => filterFieldSignalLeads(allRows, "stockout", scope).length,
-    [allRows, scope],
+    () => filterFieldSignalLeads(windowedRows, "stockout", scope).length,
+    [windowedRows, scope],
   );
   const competitorCount = useMemo(
-    () => filterFieldSignalLeads(allRows, "competitor", scope).length,
-    [allRows, scope],
+    () => filterFieldSignalLeads(windowedRows, "competitor", scope).length,
+    [windowedRows, scope],
   );
   const filteredRows = useMemo(
-    () => filterFieldSignalLeads(allRows, filter, scope),
-    [allRows, filter, scope],
+    () => filterFieldSignalLeads(windowedRows, filter, scope),
+    [windowedRows, filter, scope],
   );
 
   if (scopedAll.length === 0) {
     if (!embedded) return null;
+    const hasWindow = Boolean((startDate ?? "").trim() || (endDate ?? "").trim());
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs" style={{ color: "var(--spark-text-meta)" }}>
-        <span>No reorder leads or competitor shelf promos captured yet.</span>
+        <span>
+          {hasWindow
+            ? "No reorder leads or competitor shelf promos in this date window."
+            : "No reorder leads or competitor shelf promos captured yet."}
+        </span>
         <Link
           to="/account-map"
           className="font-medium underline underline-offset-2"

@@ -3,12 +3,12 @@ import { Link, useLocation } from "react-router";
 import { routeContextLabel } from "@/components/ai/routeAskSparkPrompts";
 import {
   CalendarPlus,
-  ChevronLeft,
-  ChevronRight,
+  Check,
   MessageSquare,
   UserPlus,
 } from "lucide-react";
 import SparkSheet from "@/shared/SparkSheet";
+import QuickPeekQueueStepper from "@/shared/QuickPeekQueueStepper";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -169,6 +169,58 @@ export const EventQuickPeekSheet: React.FC<{
       : null;
 
   const canStep = Boolean(onStep && total && total > 1 && index != null);
+  const canAssign = Boolean(!isClient && detail && onAssignBa);
+
+  const stickyFooter = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {canAssign && detail && onAssignBa ? (
+          <button
+            type="button"
+            onClick={() => onAssignBa(detail)}
+            className="spark-btn-primary !py-2 !px-3.5 !text-xs"
+          >
+            <UserPlus size={13.5} strokeWidth={2} aria-hidden="true" />
+            Assign BA
+          </button>
+        ) : null}
+        {standingCheckin ? (
+          <CopyMorphButton
+            text={standingCheckin}
+            label="Copy check-in link"
+            copiedLabel="Copied"
+            className="spark-btn-ghost !py-2 !px-3 !text-xs"
+          />
+        ) : null}
+        {detail?.id ? (
+          <button
+            type="button"
+            onClick={() => void handleDownloadIcs()}
+            disabled={downloadingIcs}
+            className="spark-btn-ghost !py-2 !px-3 !text-xs disabled:opacity-65"
+          >
+            <CalendarPlus size={13.5} strokeWidth={1.9} aria-hidden="true" />
+            {downloadingIcs ? "Preparing .ics…" : "Add to Calendar (.ics)"}
+          </button>
+        ) : null}
+      </div>
+      <Link
+        to={`/event/view/${activeUuid}`}
+        state={{
+          from: `${location.pathname}${location.search}`,
+          fromLabel: routeContextLabel(location.pathname),
+        }}
+        onClick={() => onOpenChange(false)}
+        className={
+          canAssign
+            ? "spark-btn-ghost !py-2 !px-3 !text-xs no-underline ml-auto"
+            : "spark-btn-primary !py-2 !px-3.5 !text-xs no-underline ml-auto"
+        }
+      >
+        Open full event ↗
+      </Link>
+    </div>
+  );
 
   return (
     <SparkSheet
@@ -183,105 +235,118 @@ export const EventQuickPeekSheet: React.FC<{
             : "Ops quick peek"
       }
       title={title}
+      headerActions={
+        canStep ? (
+          <QuickPeekQueueStepper
+            index={index ?? 0}
+            total={total ?? 0}
+            onPrev={() => onStep?.(-1)}
+            onNext={() => onStep?.(1)}
+            prevAriaLabel="Previous shift (k)"
+            nextAriaLabel="Next shift (j)"
+          />
+        ) : undefined
+      }
+      footer={stickyFooter}
     >
-      <div className="flex flex-col h-full min-h-[60dvh] justify-between gap-5">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
-              {!isClient ? (
-                assigned.length === 0 ? (
-                  <span className="chip chip-orange">Unstaffed</span>
-                ) : assigned.some(
-                    (a) => a.status === "no_show" || a.status === "missed",
-                  ) ? (
-                  <span className="chip chip-orange">No-show flagged</span>
-                ) : assigned.some((a) => a.clockInAt && !a.clockOutAt) ? (
-                  <span className="chip chip-lime inline-flex items-center gap-1.5">
-                    <span className="spark-live-clock-dot" aria-hidden />
-                    On the clock
-                  </span>
-                ) : (
-                  <span className="chip chip-muted">
-                    {assigned.length} booked
-                  </span>
-                )
-              ) : null}
-              {detail && detail.recapsFiledCount > 0 ? (
-                <span className="chip chip-lime">✓ Recap filed</span>
-              ) : null}
-              {hours ? (
-                <span className="chip chip-muted tab-num">{hours}</span>
-              ) : null}
-            </div>
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 flex-wrap">
+          {!isClient ? (
+            assigned.length === 0 ? (
+              <span className="chip chip-orange">Unstaffed</span>
+            ) : assigned.some(
+                (a) => a.status === "no_show" || a.status === "missed",
+              ) ? (
+              <span className="chip chip-orange">No-show flagged</span>
+            ) : assigned.some((a) => a.clockInAt && !a.clockOutAt) ? (
+              <span className="chip chip-lime inline-flex items-center gap-1.5">
+                <span className="spark-live-clock-dot" aria-hidden />
+                On the clock
+              </span>
+            ) : (
+              <span className="chip chip-muted">{assigned.length} booked</span>
+            )
+          ) : null}
+          {detail && detail.recapsFiledCount > 0 ? (
+            <span className="chip chip-lime inline-flex items-center gap-1">
+              <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+              Recap filed
+            </span>
+          ) : null}
+          {hours ? (
+            <span className="chip chip-muted tab-num">{hours}</span>
+          ) : null}
+        </div>
 
-            {canStep ? (
-              <div
-                className="inline-flex items-center gap-1 text-xs tab-num"
-                aria-label="Step between shifts"
+        <dl
+          className="text-sm m-0"
+          style={{
+            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          {detail?.address ? (
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt
+                className="text-xs font-medium pt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
               >
-                <button
-                  type="button"
-                  onClick={() => onStep?.(-1)}
-                  title="Previous shift (k)"
-                  aria-label="Previous shift"
-                  className="w-7 h-7 rounded-lg grid place-items-center cursor-pointer transition"
-                  style={{
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                    background: "var(--spark-surface-2)",
-                  }}
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                <span
-                  className="px-1.5 mono text-[11px]"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {(index ?? 0) + 1} / {total}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onStep?.(1)}
-                  title="Next shift (j)"
-                  aria-label="Next shift"
-                  className="w-7 h-7 rounded-lg grid place-items-center cursor-pointer transition"
-                  style={{
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                    background: "var(--spark-surface-2)",
-                  }}
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            ) : null}
-          </div>
+                Address
+              </dt>
+              <dd
+                className="min-w-0 m-0 font-medium break-words"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {detail.address}
+              </dd>
+            </div>
+          ) : null}
 
-          <div className="spark-inset-group">
-            {detail?.address ? (
-              <div className="spark-inset-row justify-between gap-3 text-sm">
-                <span style={{ color: "var(--spark-text-meta)" }}>Address</span>
-                <span className="text-right font-medium">{detail.address}</span>
-              </div>
-            ) : null}
-            {detail?.onsitePoc || detail?.storeManagerName ? (
-              <div className="spark-inset-row justify-between gap-3 text-sm">
-                <span style={{ color: "var(--spark-text-meta)" }}>
-                  Store contact
-                </span>
-                <span className="text-right font-medium">
-                  {[
-                    detail.onsitePoc || detail.storeManagerName,
-                    detail.storeManagerPhone,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </div>
-            ) : null}
-            {detail?.requestUuid ? (
-              <div className="spark-inset-row justify-between gap-3 text-sm">
-                <span style={{ color: "var(--spark-text-meta)" }}>Request</span>
+          {detail?.onsitePoc || detail?.storeManagerName ? (
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt
+                className="text-xs font-medium pt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Store contact
+              </dt>
+              <dd
+                className="min-w-0 m-0 font-medium"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {[
+                  detail.onsitePoc || detail.storeManagerName,
+                  detail.storeManagerPhone,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </dd>
+            </div>
+          ) : null}
+
+          {detail?.requestUuid ? (
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt
+                className="text-xs font-medium pt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Request
+              </dt>
+              <dd className="min-w-0 m-0">
                 <Link
                   to={`/request/view/${detail.requestUuid}`}
                   onClick={() => onOpenChange(false)}
@@ -290,11 +355,24 @@ export const EventQuickPeekSheet: React.FC<{
                 >
                   Open request ↗
                 </Link>
-              </div>
-            ) : null}
-            {detail?.approvedRecapHref ? (
-              <div className="spark-inset-row justify-between gap-3 text-sm">
-                <span style={{ color: "var(--spark-text-meta)" }}>Recap</span>
+              </dd>
+            </div>
+          ) : null}
+
+          {detail?.approvedRecapHref ? (
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt
+                className="text-xs font-medium pt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Recap
+              </dt>
+              <dd className="min-w-0 m-0">
                 <Link
                   to={detail.approvedRecapHref}
                   onClick={() => onOpenChange(false)}
@@ -303,197 +381,139 @@ export const EventQuickPeekSheet: React.FC<{
                 >
                   Open approved recap ↗
                 </Link>
-              </div>
-            ) : null}
-          </div>
+              </dd>
+            </div>
+          ) : null}
 
           {!isClient ? (
-            <div>
-              <p className="spark-inset-label mb-1.5">
-                Assigned ambassadors ({assigned.length})
-              </p>
-              {assigned.length === 0 ? (
-                <div
-                  className="rounded-xl p-3.5 text-xs flex items-center justify-between gap-3"
-                  style={{
-                    border: "1px dashed var(--spark-border)",
-                    color: "var(--spark-text-meta)",
-                  }}
-                >
-                  <span>Nobody is booked on this shift yet.</span>
-                  {detail && onAssignBa ? (
-                    <button
-                      type="button"
-                      onClick={() => onAssignBa(detail)}
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-                      style={{
-                        background: "var(--spark-lime)",
-                        color: "var(--spark-on-accent)",
-                      }}
-                    >
-                      + Assign BA
-                    </button>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="spark-inset-group">
-                  {assigned.map((a) => {
-                    const inTime = punchTime(a.clockInAt);
-                    const outTime = punchTime(a.clockOutAt);
-                    const stateLabel =
-                      a.clockInAt && !a.clockOutAt
-                        ? `Clocked in ${inTime}`
-                        : a.clockOutAt
-                          ? `${inTime}–${outTime}`
-                          : a.status === "no_show" || a.status === "missed"
-                            ? "No-show"
-                            : a.status === "invited"
-                              ? "Invited · awaiting confirm"
-                              : "Booked";
-                    const flagged =
-                      a.status === "no_show" ||
-                      a.status === "missed" ||
-                      (!a.clockInAt && Boolean(a.registeredAt));
-                    return (
-                      <div
-                        key={a.ambassadorUuid}
-                        className="spark-inset-row justify-between gap-2"
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt
+                className="text-xs font-medium pt-0.5 tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Ambassadors ({assigned.length})
+              </dt>
+              <dd className="min-w-0 m-0">
+                {assigned.length === 0 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span style={{ color: "var(--spark-text-meta)" }}>
+                      Nobody is booked on this shift yet.
+                    </span>
+                    {detail && onAssignBa ? (
+                      <button
+                        type="button"
+                        onClick={() => onAssignBa(detail)}
+                        className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
                       >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold truncate">
-                            {a.name || "Unnamed ambassador"}
-                          </p>
-                          <p
-                            className="text-xs tab-num"
-                            style={{
-                              color: flagged
-                                ? "var(--spark-orange)"
-                                : "var(--spark-text-meta)",
-                            }}
-                          >
-                            {stateLabel}
-                          </p>
-                        </div>
-                        {onNudgeBa ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onNudgeBa(
-                                a.ambassadorUuid,
-                                a.name || "Ambassador",
-                              )
-                            }
-                            className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 shrink-0"
-                            style={{
-                              border: "1px solid var(--spark-border)",
-                              background: "var(--spark-surface-2)",
-                              color: "var(--spark-text)",
-                            }}
-                          >
-                            <MessageSquare size={12} strokeWidth={1.9} />
-                            Nudge BA
-                          </button>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+                        <UserPlus size={12} strokeWidth={1.9} aria-hidden="true" />
+                        Assign BA
+                      </button>
+                    ) : null}
+                  </div>
+                ) : (
+                  <ul
+                    className="m-0 p-0 list-none divide-y"
+                    style={{
+                      borderColor: "var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    {assigned.map((a) => {
+                      const inTime = punchTime(a.clockInAt);
+                      const outTime = punchTime(a.clockOutAt);
+                      const stateLabel =
+                        a.clockInAt && !a.clockOutAt
+                          ? `Clocked in ${inTime}`
+                          : a.clockOutAt
+                            ? `${inTime}–${outTime}`
+                            : a.status === "no_show" || a.status === "missed"
+                              ? "No-show"
+                              : a.status === "invited"
+                                ? "Invited · awaiting confirm"
+                                : "Booked";
+                      const flagged =
+                        a.status === "no_show" ||
+                        a.status === "missed" ||
+                        (!a.clockInAt && Boolean(a.registeredAt));
+                      return (
+                        <li
+                          key={a.ambassadorUuid}
+                          className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p
+                              className="text-sm font-semibold truncate m-0"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {a.name || "Unnamed ambassador"}
+                            </p>
+                            <p
+                              className="text-xs tab-num m-0"
+                              style={{
+                                color: flagged
+                                  ? "var(--spark-orange)"
+                                  : "var(--spark-text-meta)",
+                              }}
+                            >
+                              {stateLabel}
+                            </p>
+                          </div>
+                          {onNudgeBa ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onNudgeBa(
+                                  a.ambassadorUuid,
+                                  a.name || "Ambassador",
+                                )
+                              }
+                              className="spark-btn-ghost !py-1 !px-2.5 !text-xs shrink-0"
+                            >
+                              <MessageSquare size={12} strokeWidth={1.9} aria-hidden="true" />
+                              Nudge BA
+                            </button>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </dd>
             </div>
           ) : null}
 
           {detail?.notes ? (
             <div
-              className="rounded-xl p-3.5 text-xs space-y-1"
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
               style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
               }}
             >
-              <p
-                className="font-semibold uppercase tracking-wider text-[10px]"
+              <dt
+                className="text-xs font-medium pt-0.5"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Shift notes
-              </p>
-              <p className="leading-relaxed whitespace-pre-wrap">
+              </dt>
+              <dd
+                className="min-w-0 m-0 text-xs leading-relaxed whitespace-pre-wrap"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
                 {detail.notes}
-              </p>
+              </dd>
             </div>
-          ) : loading ? (
-            <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-              Loading venue details…
-            </p>
           ) : null}
-        </div>
+        </dl>
 
-        <div
-          className="pt-3 flex flex-wrap items-center gap-2"
-          style={{
-            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-          }}
-        >
-          {!isClient && detail && onAssignBa ? (
-            <button
-              type="button"
-              onClick={() => onAssignBa(detail)}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-              }}
-            >
-              <UserPlus size={13.5} strokeWidth={2} />
-              Assign BA
-            </button>
-          ) : null}
-          {standingCheckin ? (
-            <CopyMorphButton
-              text={standingCheckin}
-              label="Copy check-in link"
-              copiedLabel="Copied"
-              className="px-3 py-2 rounded-lg text-xs font-semibold"
-              style={{
-                border: "1px solid var(--spark-border)",
-                background: "transparent",
-                color: "var(--spark-text)",
-              }}
-            />
-          ) : null}
-          {detail?.id ? (
-            <button
-              type="button"
-              onClick={() => void handleDownloadIcs()}
-              disabled={downloadingIcs}
-              className="px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
-              style={{
-                border: "1px solid var(--spark-border)",
-                background: "var(--spark-surface-2)",
-                color: "var(--spark-text)",
-                opacity: downloadingIcs ? 0.65 : 1,
-              }}
-            >
-              <CalendarPlus size={13.5} strokeWidth={1.9} />
-              {downloadingIcs ? "Preparing .ics…" : "Add to Calendar (.ics)"}
-            </button>
-          ) : null}
-          <Link
-            to={`/event/view/${activeUuid}`}
-            state={{
-              from: `${location.pathname}${location.search}`,
-              fromLabel: routeContextLabel(location.pathname),
-            }}
-            onClick={() => onOpenChange(false)}
-            className="ml-auto px-3.5 py-2 rounded-lg text-xs font-semibold no-underline"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              background: "rgba(var(--spark-ink-rgb),0.04)",
-            }}
-          >
-            Open full event ↗
-          </Link>
-        </div>
+        {loading && !detail ? (
+          <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+            Loading venue details…
+          </p>
+        ) : null}
       </div>
     </SparkSheet>
   );

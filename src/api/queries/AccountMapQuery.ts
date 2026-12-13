@@ -35,6 +35,7 @@ export const AccountMapQuery = graphql`
       storeKey
       locationSource
       lastVisitDate
+      channel
     }
     accountMapCoverage(tenantId: $tenantId) {
       rosterTotal

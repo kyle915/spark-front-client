@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { useNavigate } from "react-router";
-import { Check, Copy, Download, Link2 } from "lucide-react";
+import { Check, Copy, Download, Link2, Trash2, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -85,6 +85,27 @@ const fmtDate = (raw: string | null | undefined) => {
   }
 };
 
+const isUrgentOpenShift = (
+  status: JobRow["status"],
+  startDateIso: string | null | undefined,
+): boolean => {
+  if (status !== "open" || !startDateIso) return false;
+  const raw = String(startDateIso).trim();
+  const now = Date.now();
+  const fortyEightHoursMs = 48 * 60 * 60 * 1000;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split("-").map(Number);
+    if (!y || !m || !d) return false;
+    const startMs = new Date(y, m - 1, d, 0, 0, 0).getTime();
+    const endOfDayMs = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+    return endOfDayMs >= now && startMs - now <= fortyEightHoursMs;
+  }
+  const parsed = Date.parse(raw);
+  if (Number.isNaN(parsed)) return false;
+  const diffMs = parsed - now;
+  return diffMs >= -12 * 60 * 60 * 1000 && diffMs <= fortyEightHoursMs;
+};
+
 const JOBS_PAGE_SIZE = 200;
 
 function mapJobsFromResponse(
@@ -112,7 +133,7 @@ function mapJobsFromResponse(
           endDateIso: n.endDate ?? null,
           role: n.jobTitle?.name ?? "Brand Ambassador",
           status,
-          urgent: !n.closed && !n.ongoing,
+          urgent: isUrgentOpenShift(status, n.startDate),
           relayId: String(n.id),
         };
       }) ?? []
@@ -301,84 +322,102 @@ const JobsInner: React.FC<{
     setStatusFilter((prev) => (key === "all" ? "all" : prev === key ? "all" : key));
   };
 
+  const activeFilterLabels = useMemo(
+    () =>
+      new Map<JobFilterKey, string>([
+        ["all", `All (${jobs.length})`],
+        ["today", `Today (${stats.todayCount})`],
+        ["open", `Open (${stats.open})`],
+        ["filling", `Filling (${stats.filling})`],
+        ["confirmed", `Confirmed (${stats.confirmed})`],
+      ]),
+    [jobs.length, stats.todayCount, stats.open, stats.filling, stats.confirmed],
+  );
+
   const statsStrip = (
     <div
-      className="grid grid-cols-2 lg:grid-cols-5 gap-3"
+      data-testid="jobs-kpi-band"
+      className="spark-kpi-band"
       role="group"
       aria-label="Triage jobs by KPI summary"
     >
-      {(
-        [
-          {
-            key: "open" as const,
-            label: "OPEN",
-            value: stats.open,
-            color: "var(--spark-orange)",
-            sub: "Needs BA",
-          },
-          {
-            key: "filling" as const,
-            label: "FILLING",
-            value: stats.filling,
-            color: undefined,
-            sub: "In progress",
-          },
-          {
-            key: "confirmed" as const,
-            label: "CONFIRMED",
-            value: stats.confirmed,
-            color: "var(--spark-ok-ink)",
-            sub: "Filled shifts",
-          },
-          {
-            key: "today" as const,
-            label: "TODAY",
-            value: stats.todayCount,
-            color: undefined,
-            sub: "Running today",
-          },
-          {
-            key: "all" as const,
-            label: "FILL RATE",
-            value: stats.fillRate,
-            color: "var(--spark-ok-ink)",
-            sub: `All ${jobs.length} shifts`,
-          },
-        ] as const
-      ).map((tile) => {
-        const active = statusFilter === tile.key;
-        return (
-          <button
-            key={tile.label}
-            type="button"
-            aria-pressed={active}
-            onClick={() => toggleKpiFilter(tile.key)}
-            className="spark-card hov p-4 text-left cursor-pointer transition"
-            style={
-              active
-                ? {
-                    borderColor: "var(--spark-lime)",
-                    boxShadow: "0 0 0 1px var(--spark-lime)",
-                  }
-                : undefined
-            }
-          >
-            <p className="label-mini">{tile.label}</p>
-            <p
-              className="tab-num text-3xl font-bold mt-1"
-              style={tile.color ? { color: tile.color } : undefined}
+      <div
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px"
+        style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+      >
+        {(
+          [
+            {
+              key: "open" as const,
+              label: "Open",
+              value: stats.open,
+              color: stats.open > 0 ? "var(--spark-orange)" : "var(--spark-text)",
+              sub: "Needs BA",
+            },
+            {
+              key: "filling" as const,
+              label: "Filling",
+              value: stats.filling,
+              color: "var(--spark-text)",
+              sub: "In progress",
+            },
+            {
+              key: "confirmed" as const,
+              label: "Confirmed",
+              value: stats.confirmed,
+              color: "var(--spark-ok-ink)",
+              sub: "Filled shifts",
+            },
+            {
+              key: "today" as const,
+              label: "Today",
+              value: stats.todayCount,
+              color: "var(--spark-text)",
+              sub: "Running today",
+            },
+            {
+              key: "all" as const,
+              label: "Fill rate",
+              value: stats.fillRate,
+              color: "var(--spark-ok-ink)",
+              sub: `All ${jobs.length} shifts`,
+            },
+          ] as const
+        ).map((tile) => {
+          const active = statusFilter === tile.key;
+          return (
+            <button
+              key={tile.label}
+              type="button"
+              aria-pressed={active}
+              onClick={() => toggleKpiFilter(tile.key)}
+              className="px-4 py-3.5 text-left cursor-pointer transition-colors spark-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2"
+              style={{
+                background: active
+                  ? "var(--spark-surface-2)"
+                  : "var(--spark-surface)",
+                boxShadow: active
+                  ? "inset 0 -2px 0 var(--spark-lime)"
+                  : undefined,
+              }}
             >
-              {tile.value}
-            </p>
-            <p
-              className="text-[11px] mt-1"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              {tile.sub}
-            </p>
-          </button>
-        );
-      })}
+              <p className="label-mini">{tile.label}</p>
+              <p
+                className="tab-num text-2xl font-bold mt-1"
+                style={{ color: tile.color }}
+              >
+                {tile.value}
+              </p>
+              <p
+                className="text-[11px] mt-1"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {tile.sub}
+              </p>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 
@@ -392,30 +431,9 @@ const JobsInner: React.FC<{
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {statsStrip}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="pill-group flex-wrap" role="group" aria-label="Filter jobs by status">
-          {(
-            [
-              ["all", `All (${jobs.length})`],
-              ["today", `Today (${stats.todayCount})`],
-              ["open", `Open (${stats.open})`],
-              ["filling", `Filling (${stats.filling})`],
-              ["confirmed", `Confirmed (${stats.confirmed})`],
-            ] as const
-          ).map(([st, label]) => (
-            <button
-              key={st}
-              type="button"
-              aria-pressed={statusFilter === st}
-              onClick={() => setStatusFilter(st)}
-              className={`pill-btn ${statusFilter === st ? "on" : ""}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={searchRef}
@@ -424,8 +442,38 @@ const JobsInner: React.FC<{
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search venue, code, or role… (/)"
             aria-label="Search posted jobs"
-            className="spark-input text-xs px-3 py-1.5 rounded-xl w-56"
+            className="spark-input text-xs px-3 py-1.5 rounded-lg w-60"
           />
+          {statusFilter !== "all" ? (
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium tab-num"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            >
+              <span>{activeFilterLabels.get(statusFilter)}</span>
+              <button
+                type="button"
+                onClick={() => setStatusFilter("all")}
+                aria-label="Clear KPI filter"
+                className="inline-flex items-center justify-center rounded p-0.5 cursor-pointer bg-transparent border-0 transition-opacity hover:opacity-80"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                <X size={12} aria-hidden />
+              </button>
+            </span>
+          ) : (
+            <span
+              className="text-xs tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {activeFilterLabels.get("all")}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={async () => {
@@ -476,100 +524,134 @@ const JobsInner: React.FC<{
         </div>
       </div>
 
-      <div className="space-y-3">
       {visibleJobs.length === 0 ? (
         <SparkEmptyState title="No jobs match those filters." />
-      ) : null}
-      {visibleJobs.map((j) => (
+      ) : (
         <div
-          key={j.uuid}
-          onClick={() => navigate(`/job/view/${j.uuid}`)}
-          className="spark-card hov p-5 cursor-pointer"
+          className="spark-card overflow-hidden divide-y"
+          style={{ borderColor: "var(--spark-border)" }}
         >
-          <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div className="flex items-start gap-3 min-w-0 flex-1">
-              <span
-                className="spark-dot mt-2"
-                style={
-                  j.urgent
-                    ? { background: "var(--spark-orange)" }
-                    : undefined
-                }
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap mb-1">
-                  <span
-                    className="mono text-[10px]"
-                    style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
-                    {j.code}
-                  </span>
-                  <span
-                    className={`chip ${
-                      j.status === "open"
-                        ? "chip-orange"
-                        : "chip-lime"
-                    }`}
-                  >
-                    {j.status.toUpperCase()}
-                  </span>
-                  {j.urgent && (
-                    <span className="chip chip-orange">URGENT</span>
-                  )}
-                </div>
-                <h3 className="font-bold truncate">{j.venue}</h3>
-                <p
-                  className="text-xs mt-0.5"
+          <div
+            className="hidden md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto_auto] items-center gap-4 px-4 py-2.5 label-mini"
+            style={{
+              background: "var(--spark-surface-2)",
+              borderColor: "var(--spark-border)",
+            }}
+          >
+            <span>Shift / Venue</span>
+            <span>Schedule</span>
+            <span>Role</span>
+            <span>Status</span>
+            <span className="text-right">Actions</span>
+          </div>
+          {visibleJobs.map((j) => (
+            <div
+              key={j.uuid}
+              onClick={() => navigate(`/job/view/${j.uuid}`)}
+              className="px-4 py-3 cursor-pointer transition-colors spark-row-hover md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto_auto] md:items-center gap-3 flex flex-col"
+              style={{
+                borderColor: "var(--spark-hairline, var(--spark-border))",
+                boxShadow: j.urgent
+                  ? "inset 3px 0 0 var(--spark-orange)"
+                  : undefined,
+              }}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className="mono text-[11px] shrink-0 tab-num"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  {j.when}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-6 flex-wrap">
-              <div className="text-right">
-                <p className="label-mini">Role</p>
-                <p className="font-semibold text-sm">{j.role}</p>
-              </div>
-              {isAdmin && (
+                  {j.code}
+                </span>
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setDeleteTarget({
-                      jobId: j.relayId,
-                      label: [j.venue, j.when].filter(Boolean).join(" · "),
-                    });
+                    navigate(`/job/view/${j.uuid}`);
                   }}
-                  title="Delete this gig — removes it from the board + tracker (recoverable)"
-                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold"
-                  style={{
-                    color: "var(--spark-orange, #ef5a2a)",
-                  }}
+                  className="font-semibold text-sm truncate text-left bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                  style={{ color: "var(--spark-text)" }}
                 >
-                  Delete
+                  {j.venue}
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(`/job/view/${j.uuid}`);
-                }}
-                className="spark-btn-primary !py-1.5 !px-3.5 !text-xs"
+              </div>
+              <p
+                className="text-xs tab-num m-0 truncate"
+                style={{ color: "var(--spark-text-secondary)" }}
               >
-                Review
-              </button>
+                {j.when}
+              </p>
+              <p
+                className="text-xs font-medium m-0 truncate"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {j.role}
+              </p>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span
+                  className={`chip chip-sm ${
+                    j.status === "confirmed"
+                      ? "chip-lime"
+                      : j.status === "filling"
+                        ? "chip-sky"
+                        : "chip-muted"
+                  }`}
+                >
+                  {j.status === "open"
+                    ? "Open"
+                    : j.status === "filling"
+                      ? "Filling"
+                      : "Confirmed"}
+                </span>
+                {j.urgent ? (
+                  <span
+                    className="chip chip-sm chip-orange"
+                    title="Open shift starting within 48 hours"
+                  >
+                    Urgent
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex items-center justify-end gap-1.5 shrink-0">
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeleteTarget({
+                        jobId: j.relayId,
+                        label: [j.venue, j.when].filter(Boolean).join(" · "),
+                      });
+                    }}
+                    title="Delete this gig — removes it from the board + tracker (recoverable)"
+                    aria-label={`Delete ${j.venue}`}
+                    className="spark-btn-ghost !py-1 !px-2 !text-xs font-medium inline-flex items-center gap-1"
+                    style={{
+                      color: "var(--spark-danger-ink, var(--spark-orange))",
+                    }}
+                  >
+                    <Trash2 size={12.5} aria-hidden />
+                    <span className="hidden xl:inline">Delete</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/job/view/${j.uuid}`);
+                  }}
+                  className="spark-btn-ghost !py-1 !px-3 !text-xs font-semibold"
+                >
+                  Review
+                </button>
+              </div>
             </div>
-          </div>
+          ))}
         </div>
-      ))}
+      )}
 
       {hasNextPage && endCursor ? (
-        <div className="flex items-center justify-between gap-3 pt-2 flex-wrap">
+        <div className="flex items-center justify-between gap-3 pt-1 flex-wrap">
           <p className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
             Showing {jobs.length} of {totalJobs} jobs
           </p>
@@ -597,7 +679,6 @@ const JobsInner: React.FC<{
           />
         </Suspense>
       )}
-      </div>
     </div>
   );
 };
@@ -735,16 +816,28 @@ export default function SparkJobs() {
 
         <Suspense
           fallback={
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-                {["OPEN", "FILLING", "CONFIRMED", "TODAY", "FILL RATE"].map((label) => (
-                  <div key={label} className="spark-card p-4">
-                    <p className="label-mini">{label}</p>
-                    <p className="tab-num text-3xl font-bold mt-1" style={{ color: "var(--spark-text-meta)" }}>
-                      …
-                    </p>
-                  </div>
-                ))}
+            <div className="space-y-5">
+              <div className="spark-kpi-band">
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px"
+                  style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+                >
+                  {["Open", "Filling", "Confirmed", "Today", "Fill rate"].map((label) => (
+                    <div
+                      key={label}
+                      className="px-4 py-3.5"
+                      style={{ background: "var(--spark-surface)" }}
+                    >
+                      <p className="label-mini">{label}</p>
+                      <p
+                        className="tab-num text-2xl font-bold mt-1"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        …
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
               <PanelSkeleton label="Loading jobs" />
             </div>

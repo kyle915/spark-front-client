@@ -11,9 +11,11 @@ import {
 import { Link, useLocation } from "react-router";
 import {
   ArrowUpRight,
+  Check,
   ChevronDown,
   CornerDownRight,
   History,
+  MessageSquare,
   Plus,
   RotateCcw,
   Square,
@@ -35,10 +37,21 @@ import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame"
 
 const LazyAiChartView = lazy(() => import("./AiChartView"));
 import {
+  AskSparkChannelPill,
+  AskSparkDateWindowPill,
   AskSparkEvidenceBar,
   AskSparkPendingStatus,
   AskSparkTerritoryPill,
+  appendChannelToPath,
+  applyChannelPromptContext,
+  formatAskSparkForSlack,
+  resolveAskSparkDateWindow,
 } from "./AskSparkGroundingBar";
+import {
+  channelLensLabel,
+  useChannelLensStore,
+} from "@/store/channelLensStore";
+import { useReportingPeriodStore } from "@/store/reportingPeriodStore";
 import {
   repairMojibakeText,
   streamBrandChat,
@@ -206,6 +219,48 @@ function CopyReplyButton({ text }: { text: string }) {
   );
 }
 
+function CopySlackReplyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        if (timerRef.current != null) window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {
+      /* ignore clipboard denial */
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      data-testid="ask-spark-copy-slack-btn"
+      onClick={() => void handleCopy()}
+      title="Copy Slack-formatted answer with clickable Spark links"
+      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      style={{ ...META, background: "transparent", border: "none", padding: 0 }}
+    >
+      {copied ? (
+        <Check size={11} strokeWidth={2.2} aria-hidden="true" />
+      ) : (
+        <MessageSquare size={11} strokeWidth={1.85} aria-hidden="true" />
+      )}
+      <span>{copied ? "Copied for Slack" : "Copy for Slack"}</span>
+    </button>
+  );
+}
+
 export const AskAiModal: React.FC<{
   open?: boolean;
   tenantId: string;
@@ -234,6 +289,9 @@ export const AskAiModal: React.FC<{
 }) => {
   const location = useLocation();
   const territoryScope = useActiveTerritoryScope();
+  const reportingPeriod = useReportingPeriodStore((s) => s.period);
+  const channelLens = useChannelLensStore((s) => s.lens);
+  const dateWin = resolveAskSparkDateWindow(reportingPeriod);
   const { isAdmin } = useSparkRole();
   const isOpsAllBrands = scope === "tenant" && !tenantId;
   const effectiveStorageTenant = tenantId || "ops-all-brands";
@@ -464,17 +522,32 @@ export const AskAiModal: React.FC<{
       let shouldRunGraphQlFallback = scope !== "tenant";
 
       // Tenant-scoped & All-Brands Admin Ask Spark use SSE streaming with Ops tools + DB threads.
+      const activeChannel =
+        scope === "tenant" ? useChannelLensStore.getState().lens : "all";
+      const outgoingQuestion =
+        scope === "tenant" ? applyChannelPromptContext(q, activeChannel) : q;
+      const activePath =
+        scope === "tenant"
+          ? appendChannelToPath(location.pathname || "/", activeChannel)
+          : location.pathname;
+
       if (scope === "tenant") {
         streamAbortRef.current?.abort();
         const controller = new AbortController();
         streamAbortRef.current = controller;
+        const activeWindow = resolveAskSparkDateWindow(
+          useReportingPeriodStore.getState().period,
+        );
         const result = await streamBrandChat(
           {
             tenantId: tenantId || null,
-            question: q,
+            question: outgoingQuestion,
             conversationId,
-            currentPath: location.pathname,
+            currentPath: activePath,
             ...territoryFilterArgs(territoryScope),
+            reportingPeriod: activeWindow.reportingPeriod,
+            startDate: activeWindow.startDate,
+            endDate: activeWindow.endDate,
             signal: controller.signal,
           },
           {
@@ -622,7 +695,7 @@ export const AskAiModal: React.FC<{
             TenantAiAnswerQuery,
             {
               tenantId,
-              question: q,
+              question: outgoingQuestion,
               recapId: scope === "recap" ? recapId ?? null : null,
               eventId: scope === "event" ? eventId ?? null : null,
             },
@@ -750,18 +823,19 @@ export const AskAiModal: React.FC<{
   const hasTerritoryScope =
     territoryScope.states.length > 0 || territoryScope.chains.length > 0;
 
-  const headerExtra =
-    dataTurns.length > 0 || sessions.length > 0 || hasTerritoryScope ? (
+  const headerExtra = (
       <div className="space-y-1.5">
-        {hasTerritoryScope ? (
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <AskSparkDateWindowPill />
+          <AskSparkChannelPill />
+          {hasTerritoryScope ? (
             <AskSparkTerritoryPill
               states={territoryScope.states}
               chains={territoryScope.chains}
               summaryLabel={territoryScope.summaryLabel}
             />
-          </div>
-        ) : null}
+          ) : null}
+        </div>
         {dataTurns.length > 0 || sessions.length > 0 ? (
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div ref={threadsMenuRef} className="flex items-center gap-1.5 relative">
@@ -914,7 +988,7 @@ export const AskAiModal: React.FC<{
       </div>
         ) : null}
       </div>
-    ) : null;
+    );
 
   return (
     <AskSparkPopoverFrame
@@ -1121,7 +1195,30 @@ export const AskAiModal: React.FC<{
                             }}
                           >
                             {dt.answer ? (
-                              <CopyReplyButton text={repairMojibakeText(dt.answer)} />
+                              <div className="flex items-center gap-3">
+                                <CopyReplyButton text={repairMojibakeText(dt.answer)} />
+                                <CopySlackReplyButton
+                                  text={formatAskSparkForSlack(
+                                    autolinkEntitiesInMarkdown(
+                                      repairMojibakeText(dt.answer),
+                                      turnMetaById[dt.id]?.links ?? [],
+                                    ),
+                                    {
+                                      brandName: isOpsAllBrands
+                                        ? "All Brands"
+                                        : tenantName,
+                                      windowLabel: dateWin.label,
+                                      channelLabel:
+                                        scope === "tenant" && channelLens !== "all"
+                                          ? channelLensLabel(channelLens)
+                                          : null,
+                                      territoryLabel: territoryScope.active
+                                        ? territoryScope.summaryLabel
+                                        : null,
+                                    },
+                                  )}
+                                />
+                              </div>
                             ) : (
                               <span />
                             )}

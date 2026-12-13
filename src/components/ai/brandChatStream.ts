@@ -244,6 +244,9 @@ export async function streamBrandChat(
     currentPath: string;
     states?: string[] | null;
     chains?: string[] | null;
+    reportingPeriod?: string | null;
+    startDate?: string | null;
+    endDate?: string | null;
     signal?: AbortSignal;
     endpointOverride?: string;
   },
@@ -276,6 +279,15 @@ export async function streamBrandChat(
     }
     if (params.chains && params.chains.length > 0) {
       bodyPayload.chains = params.chains;
+    }
+    if (params.reportingPeriod) {
+      bodyPayload.reportingPeriod = params.reportingPeriod;
+    }
+    if (params.startDate) {
+      bodyPayload.startDate = params.startDate;
+    }
+    if (params.endDate) {
+      bodyPayload.endDate = params.endDate;
     }
     response = await fetch(url, {
       method: "POST",

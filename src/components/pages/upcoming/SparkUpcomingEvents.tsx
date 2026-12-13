@@ -1,18 +1,20 @@
-import { Link, useLocation, useSearchParams } from "react-router";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpDown,
-  CalendarDays,
+  CalendarPlus,
   Check,
   Copy,
   Download,
+  Eye,
+  Search,
   Store,
-  Table2,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
 import { useAllEventPages } from "@/hooks/useAllEventPages";
 import { useAllConnectionPages } from "@/hooks/useAllConnectionPages";
@@ -32,19 +34,27 @@ import {
   useTerritoryStore,
 } from "@/store/territoryStore";
 import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
+import {
+  buildShiftsIcs,
+  downloadShiftsIcs,
+  type BookedShiftCalendarData,
+} from "@/public/jobs/shiftCalendar";
+import { stepQuickPeekIndex, type QuickPeekItem } from "@/requests/quickPeekNav";
+import { isEditableElement } from "@/requests/trackerKeyboardNav";
 import UpcomingList, { UpcomingSkeleton, type UpcomingRow } from "./UpcomingList";
 import {
   filterUpcomingRows,
   rowNeedsAttention,
   UPCOMING_HORIZONS,
-  type UpcomingAttentionFilter,
   type UpcomingHorizonDays,
 } from "./upcomingFilters";
 import {
+  formatUpcomingDayHeading,
   formatUpcomingLocation as locationOf,
   formatUpcomingTimeRange,
   isDayInUpcomingWindow,
   isUpcomingRowReschedulable,
+  parseVenueClock,
   shouldIncludeUpcomingRequest,
   sortUpcomingRows,
 } from "./upcomingHelpers";
@@ -56,11 +66,21 @@ import {
   summarizeUpcomingReadiness,
 } from "./upcomingBriefHelpers";
 
+const RequestQuickPeekSheet = lazy(
+  () => import("@/requests/RequestQuickPeekSheet"),
+);
+
 type UpcomingRequestRow = NonNullable<
   NonNullable<RequestsQueryType["response"]["requests"]["edges"][number]>["node"]
 >;
 
 type UpcomingViewMode = "list" | "table";
+type UpcomingReadinessFilter =
+  | "all"
+  | "confirmed"
+  | "unstaffed"
+  | "pending"
+  | "attention";
 type UpcomingSortKey =
   | "date"
   | "name"
@@ -68,6 +88,134 @@ type UpcomingSortKey =
   | "tactic"
   | "staffing"
   | "status";
+
+const VALID_READINESS_FILTERS = new Set<UpcomingReadinessFilter>([
+  "all",
+  "confirmed",
+  "unstaffed",
+  "pending",
+  "attention",
+]);
+
+function upcomingRowKey(row: Pick<UpcomingRow, "source" | "uuid">): string {
+  return `${row.source}-${row.uuid}`;
+}
+
+function resolveIsoDateTime(
+  dateYmd: string,
+  rawClock: string | null | undefined,
+  fallbackHour = 12,
+): string {
+  const trimmed = (rawClock ?? "").trim();
+  if (trimmed && /^\d{4}-\d{2}-\d{2}/.test(trimmed) && Number.isFinite(Date.parse(trimmed))) {
+    return trimmed;
+  }
+  const clock = parseVenueClock(trimmed);
+  if (clock) {
+    return `${dateYmd}T${String(clock.h).padStart(2, "0")}:${clock.m}:00`;
+  }
+  return `${dateYmd}T${String(fallbackHour).padStart(2, "0")}:00:00`;
+}
+
+function upcomingRowToCalendarShift(row: UpcomingRow): BookedShiftCalendarData {
+  const startsAt = resolveIsoDateTime(row.date, row.startRaw, 12);
+  const endsAt = row.endRaw ? resolveIsoDateTime(row.date, row.endRaw, 16) : undefined;
+  const marketLabel = [row.market, row.stateCode].filter(Boolean).join(", ");
+  const briefParts = [
+    marketLabel ? `Market: ${marketLabel}` : "",
+    row.requestType ? `Tactic: ${row.requestType}` : "",
+    `Staffing: ${staffingReadinessLabel(row)}`,
+    row.status ? `Status: ${row.status}` : "",
+    row.productNames && row.productNames.length > 0
+      ? `Products: ${row.productNames.join(", ")}`
+      : "",
+  ].filter(Boolean);
+  return {
+    id: upcomingRowKey(row),
+    title: row.name,
+    typeLabel: row.requestType ?? undefined,
+    venue: row.name,
+    address: row.address ?? (row.location || undefined),
+    startsAt,
+    endsAt,
+    timezone: row.timezoneLabel ?? undefined,
+    brief: briefParts.join(" · "),
+  };
+}
+
+function downloadMultiShiftIcs(
+  shifts: ReadonlyArray<BookedShiftCalendarData>,
+  filename: string,
+): void {
+  if (typeof document === "undefined" || shifts.length === 0) return;
+  const ics = buildShiftsIcs(shifts);
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.rel = "noopener";
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function upcomingRowToQuickPeekItem(
+  row: UpcomingRow,
+  isClient: boolean,
+): QuickPeekItem {
+  const t = formatUpcomingTimeRange(row.startRaw, row.endRaw);
+  const marketLabel = [row.market, row.stateCode].filter(Boolean).join(", ");
+  const fullHref =
+    row.source === "event"
+      ? `/event/view/${row.uuid}`
+      : `/request/view/${row.uuid}`;
+  return {
+    uuid: row.requestUuid || row.uuid,
+    id: row.globalRequestId || row.eventId || row.uuid,
+    reqLabel:
+      row.requestType || (row.source === "event" ? "Activation" : "Request"),
+    venue: row.name,
+    market: marketLabel || null,
+    address: row.address ?? (row.location || null),
+    dateLabel: formatUpcomingDayHeading(row.date),
+    timeLabel: t.end ? `${t.startFull} – ${t.end}` : t.startFull,
+    statusLabel: row.status || row.statusSlug || "Approved",
+    statusSlug: row.statusSlug || "approved",
+    type: row.requestType ?? null,
+    skus: row.productNames,
+    staffingSummary: staffingReadinessLabel(row),
+    schedulingStatusLabel: row.schedulingStatus ?? null,
+    eventId: row.eventId ?? null,
+    eventUuid: row.eventUuid ?? (row.source === "event" ? row.uuid : null),
+    recapEventUuid: row.recapEventUuid ?? null,
+    recapCount: row.recapsFiledCount,
+    assignedBaCount: row.assignedBaCount,
+    confirmedBaCount: row.confirmedBaCount,
+    openShiftsOpen: row.openShiftsCount,
+    fullHref,
+    editHref:
+      !isClient && row.requestUuid ? `/request/edit/${row.requestUuid}` : null,
+  };
+}
+
+function matchesReadinessFilter(
+  row: UpcomingRow,
+  filter: UpcomingReadinessFilter,
+): boolean {
+  if (filter === "all") return true;
+  if (filter === "attention") return rowNeedsAttention(row);
+  if (filter === "confirmed") {
+    const state = resolveUpcomingStaffingReadiness(row);
+    return state === "confirmed" || state === "staffed";
+  }
+  if (filter === "unstaffed") {
+    return resolveUpcomingStaffingReadiness(row) === "unstaffed";
+  }
+  const slug = (row.statusSlug || "").toLowerCase();
+  return slug === "pending" || slug === "queue" || row.hasAddress === false;
+}
 
 function countOpenShifts(req?: UpcomingRequestRow | null): number {
   if (!req?.openShifts) return 0;
@@ -83,6 +231,12 @@ function extractRequestEnrichment(req?: UpcomingRequestRow | null) {
     .filter(Boolean);
   return {
     globalRequestId: req.id ? String(req.id) : null,
+    requestUuid: req.uuid ? String(req.uuid) : null,
+    eventId: req.event?.id ? String(req.event.id) : null,
+    eventUuid: req.event?.uuid ? String(req.event.uuid) : null,
+    recapsFiledCount:
+      typeof req.recapsFiledCount === "number" ? req.recapsFiledCount : undefined,
+    recapEventUuid: req.recapEventUuid ? String(req.recapEventUuid) : null,
     assignedBaCount:
       typeof req.event?.assignedAmbassadorsCount === "number"
         ? req.event.assignedAmbassadorsCount
@@ -103,12 +257,14 @@ function extractRequestEnrichment(req?: UpcomingRequestRow | null) {
 function UpcomingHeader({
   horizonDays,
   count,
+  onExportIcs,
   onExportCsv,
   onCopyBrief,
   briefCopied,
 }: {
   horizonDays: UpcomingHorizonDays;
   count?: number;
+  onExportIcs?: () => void;
   onExportCsv?: () => void;
   onCopyBrief?: () => void;
   briefCopied?: boolean;
@@ -132,6 +288,16 @@ function UpcomingHeader({
             >
               {briefCopied ? <Check size={13} /> : <Copy size={13} />}
               {briefCopied ? "Brief copied" : "Copy Schedule Brief"}
+            </button>
+          ) : null}
+          {onExportIcs ? (
+            <button
+              type="button"
+              onClick={onExportIcs}
+              className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs"
+            >
+              <CalendarPlus size={13} />
+              Export .ics
             </button>
           ) : null}
           {onExportCsv ? (
@@ -178,6 +344,7 @@ const Inner: React.FC<{
 }> = ({ isClient, horizonDays, onHorizonChange }) => {
   const { tenantId } = useAuthStore();
   const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const scope = useActiveTerritoryScope();
@@ -185,10 +352,12 @@ const Inner: React.FC<{
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [rescheduleRow, setRescheduleRow] = useState<UpcomingRow | null>(null);
-  const [attentionFilter, setAttentionFilter] =
-    useState<UpcomingAttentionFilter>(() =>
-      searchParams.get("filter") === "attention" ? "attention" : "all",
-    );
+  const [peekKey, setPeekKey] = useState<string | null>(null);
+  const [readinessFilter, setReadinessFilter] =
+    useState<UpcomingReadinessFilter>(() => {
+      const raw = searchParams.get("filter") as UpcomingReadinessFilter | null;
+      return raw && VALID_READINESS_FILTERS.has(raw) ? raw : "all";
+    });
   const [searchQuery, setSearchQuery] = useState(
     () => searchParams.get("q") ?? "",
   );
@@ -214,7 +383,7 @@ const Inner: React.FC<{
         };
         setOrDelete("days", horizonDays === 7 ? "" : String(horizonDays));
         setOrDelete("view", viewMode === "list" ? "" : viewMode);
-        setOrDelete("filter", attentionFilter === "all" ? "" : attentionFilter);
+        setOrDelete("filter", readinessFilter === "all" ? "" : readinessFilter);
         setOrDelete("q", searchQuery.trim());
         setOrDelete("sort", sortKey === "date" ? "" : sortKey);
         setOrDelete("dir", sortDir === "asc" ? "" : sortDir);
@@ -225,7 +394,7 @@ const Inner: React.FC<{
   }, [
     horizonDays,
     viewMode,
-    attentionFilter,
+    readinessFilter,
     searchQuery,
     sortKey,
     sortDir,
@@ -302,6 +471,14 @@ const Inner: React.FC<{
         hasAddress: Boolean((n.address ?? "").trim()),
         timezoneLabel: n.timezone?.code ?? n.timezone?.name ?? null,
         ...enriched,
+        requestUuid:
+          enriched.requestUuid ??
+          (n.request?.uuid ? String(n.request.uuid) : null),
+        globalRequestId:
+          enriched.globalRequestId ??
+          (n.request?.id ? String(n.request.id) : null),
+        eventId: n.id ? String(n.id) : enriched.eventId ?? null,
+        eventUuid: String(n.uuid),
       });
     }
 
@@ -342,17 +519,20 @@ const Inner: React.FC<{
     return sortUpcomingRows(out);
   }, [events, requests, today, end, isClient, scope]);
 
-  const attentionCount = useMemo(
-    () => rows.filter(rowNeedsAttention).length,
-    [rows],
-  );
-  const visibleRows = useMemo(
-    () => filterUpcomingRows(rows, attentionFilter, searchQuery),
-    [rows, attentionFilter, searchQuery],
+  const searchFilteredRows = useMemo(
+    () => filterUpcomingRows(rows, "all", searchQuery),
+    [rows, searchQuery],
   );
   const readinessStats = useMemo(
-    () => summarizeUpcomingReadiness(visibleRows),
-    [visibleRows],
+    () => summarizeUpcomingReadiness(searchFilteredRows),
+    [searchFilteredRows],
+  );
+  const visibleRows = useMemo(
+    () =>
+      searchFilteredRows.filter((row) =>
+        matchesReadinessFilter(row, readinessFilter),
+      ),
+    [searchFilteredRows, readinessFilter],
   );
 
   const sortedTableRows = useMemo(() => {
@@ -400,12 +580,85 @@ const Inner: React.FC<{
     }
   };
 
+  const orderedRows = viewMode === "table" ? sortedTableRows : visibleRows;
+
+  const peekIndex = useMemo(
+    () =>
+      peekKey
+        ? orderedRows.findIndex((r) => upcomingRowKey(r) === peekKey)
+        : -1,
+    [orderedRows, peekKey],
+  );
+
+  const peekRow = peekIndex >= 0 ? orderedRows[peekIndex] : null;
+  const peekItem = useMemo(
+    () => (peekRow ? upcomingRowToQuickPeekItem(peekRow, isClient) : null),
+    [peekRow, isClient],
+  );
+  const nextPeekItem = useMemo(() => {
+    if (peekIndex < 0 || peekIndex + 1 >= orderedRows.length) return null;
+    return upcomingRowToQuickPeekItem(orderedRows[peekIndex + 1], isClient);
+  }, [orderedRows, peekIndex, isClient]);
+
+  const handleStepPeek = useCallback(
+    (delta: 1 | -1) => {
+      if (orderedRows.length === 0) return;
+      const cur = peekIndex >= 0 ? peekIndex : 0;
+      const nextIdx = stepQuickPeekIndex(cur, orderedRows.length, delta);
+      const nextRow = orderedRows[nextIdx];
+      if (nextRow) setPeekKey(upcomingRowKey(nextRow));
+    },
+    [orderedRows, peekIndex],
+  );
+
+  const handleOpenPeek = useCallback((row: UpcomingRow) => {
+    setPeekKey(upcomingRowKey(row));
+  }, []);
+
+  // J / K keyboard stepping to open QuickPeek directly from the schedule list.
+  useEffect(() => {
+    if (peekKey !== null || orderedRows.length === 0) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (isEditableElement(e.target)) return;
+      if (
+        typeof document !== "undefined" &&
+        document.querySelector(
+          '[role="dialog"], [aria-modal="true"], [data-vaul-drawer][data-state="open"], [data-spark-command-palette-open="true"]',
+        )
+      ) {
+        return;
+      }
+      if (e.key === "j" || e.key === "J") {
+        e.preventDefault();
+        setPeekKey(upcomingRowKey(orderedRows[0]));
+      } else if (e.key === "k" || e.key === "K") {
+        e.preventDefault();
+        setPeekKey(upcomingRowKey(orderedRows[orderedRows.length - 1]));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [peekKey, orderedRows]);
+
   const handleExportCsv = () => {
     downloadCsvFile(
       `spark-upcoming-${horizonDays}d-${today}.csv`,
       buildUpcomingScheduleCsv(sortedTableRows),
     );
   };
+
+  const handleExportAllIcs = () => {
+    if (orderedRows.length === 0) return;
+    downloadMultiShiftIcs(
+      orderedRows.map(upcomingRowToCalendarShift),
+      `spark-upcoming-${horizonDays}d-${today}.ics`,
+    );
+  };
+
+  const handleExportRowIcs = useCallback((row: UpcomingRow) => {
+    downloadShiftsIcs([upcomingRowToCalendarShift(row)]);
+  }, []);
 
   const handleCopyBrief = async () => {
     const brief = buildUpcomingScheduleBrief(
@@ -432,11 +685,18 @@ const Inner: React.FC<{
       fallbackTitle: row.name,
     });
 
+  const handleSelectReadinessTile = (key: UpcomingReadinessFilter) => {
+    setReadinessFilter((cur) => (cur === key && key !== "all" ? "all" : key));
+  };
+
+  const filtersActive = readinessFilter !== "all" || Boolean(searchQuery.trim());
+
   return (
     <>
       <UpcomingHeader
         horizonDays={horizonDays}
         count={visibleRows.length}
+        onExportIcs={orderedRows.length > 0 ? handleExportAllIcs : undefined}
         onExportCsv={rows.length > 0 ? handleExportCsv : undefined}
         onCopyBrief={rows.length > 0 ? () => void handleCopyBrief() : undefined}
         briefCopied={briefCopied}
@@ -449,133 +709,163 @@ const Inner: React.FC<{
 
       {rows.length > 0 ? (
         <div
-          className="grid grid-cols-2 lg:grid-cols-4 rounded-xl overflow-hidden"
-          style={{
-            border: "1px solid var(--spark-border)",
-            background: "var(--spark-surface)",
-          }}
-          aria-label="Schedule readiness summary"
+          className="spark-kpi-band"
+          data-testid="upcoming-readiness-kpi-band"
+          role="tablist"
+          aria-label="Filter upcoming activations by readiness"
         >
-          {[
-            {
-              label: "Total activations",
-              value: readinessStats.total,
-              tone: "var(--spark-text)",
-            },
-            {
-              label: "Confirmed / staffed",
-              value: readinessStats.confirmedOrStaffed,
-              tone: "var(--spark-ok-ink, #166534)",
-            },
-            {
-              label: "Open shifts / unstaffed",
-              value: readinessStats.unstaffedOrOpen,
-              tone:
-                readinessStats.unstaffedOrOpen > 0
-                  ? "var(--spark-warn-ink, #b45309)"
-                  : "var(--spark-text)",
-            },
-            {
-              label: "Pending / missing address",
-              value: readinessStats.pendingOrMissingAddress,
-              tone:
-                readinessStats.pendingOrMissingAddress > 0
-                  ? "var(--spark-warn-ink, #b45309)"
-                  : "var(--spark-text)",
-            },
-          ].map((stat, idx) => (
-            <div
-              key={stat.label}
-              className={`px-4 py-3 border-[var(--spark-border)] ${
-                idx === 0
-                  ? "border-r border-b lg:border-b-0"
-                  : idx === 1
-                    ? "border-b lg:border-b-0 lg:border-r"
-                    : idx === 2
-                      ? "border-r"
-                      : ""
-              }`}
-            >
-              <div
-                className="text-[11px] font-medium"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                {stat.label}
-              </div>
-              <div
-                className="text-lg font-bold tabular-nums mt-0.5"
-                style={{ color: stat.tone }}
-              >
-                {stat.value.toLocaleString()}
-              </div>
-            </div>
-          ))}
+          <div
+            className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+            style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+          >
+            {(
+              [
+                {
+                  key: "all" as const,
+                  label: "Total activations",
+                  value: readinessStats.total,
+                  tone: "var(--spark-text)",
+                },
+                {
+                  key: "confirmed" as const,
+                  label: "Confirmed / staffed",
+                  value: readinessStats.confirmedOrStaffed,
+                  tone: "var(--spark-ok-ink, #166534)",
+                },
+                {
+                  key: "unstaffed" as const,
+                  label: "Open shifts / unstaffed",
+                  value: readinessStats.unstaffedOrOpen,
+                  tone:
+                    readinessStats.unstaffedOrOpen > 0
+                      ? "var(--spark-warn-ink, #b45309)"
+                      : "var(--spark-text)",
+                },
+                {
+                  key: "pending" as const,
+                  label: "Pending / missing address",
+                  value: readinessStats.pendingOrMissingAddress,
+                  tone:
+                    readinessStats.pendingOrMissingAddress > 0
+                      ? "var(--spark-warn-ink, #b45309)"
+                      : "var(--spark-text)",
+                },
+              ] as const
+            ).map((stat) => {
+              const active = readinessFilter === stat.key;
+              return (
+                <button
+                  key={stat.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleSelectReadinessTile(stat.key)}
+                  className="px-4 py-3 text-left cursor-pointer transition relative"
+                  style={{
+                    background: active
+                      ? "color-mix(in srgb, var(--spark-lime) 8%, var(--spark-surface))"
+                      : "var(--spark-surface)",
+                    boxShadow: active
+                      ? "inset 0 -2px 0 var(--spark-lime)"
+                      : "none",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="text-[11px] font-medium"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {stat.label}
+                    </span>
+                    {active ? (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{ background: "var(--spark-lime)" }}
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </div>
+                  <div
+                    className="text-lg font-bold tabular-nums mt-0.5"
+                    style={{ color: stat.tone }}
+                  >
+                    {stat.value.toLocaleString()}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 
-      <div className="spark-card p-3 flex flex-wrap items-center gap-2.5">
-        <div className="pill-group" role="group" aria-label="Upcoming window">
-          {UPCOMING_HORIZONS.map((opt) => (
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <LeafTabs
+            ariaLabel="Upcoming window"
+            value={String(horizonDays)}
+            onChange={(next) =>
+              onHorizonChange(Number(next) as UpcomingHorizonDays)
+            }
+            options={UPCOMING_HORIZONS.map((opt) => ({
+              key: String(opt.days),
+              label: opt.label,
+            }))}
+          />
+          <LeafTabs
+            ariaLabel="Schedule view mode"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { key: "list", label: "Day List" },
+              { key: "table", label: "Table" },
+            ]}
+          />
+          {filtersActive ? (
             <button
-              key={opt.days}
               type="button"
-              onClick={() => onHorizonChange(opt.days)}
-              className={`pill-btn ${horizonDays === opt.days ? "on" : ""}`}
+              onClick={() => {
+                setReadinessFilter("all");
+                setSearchQuery("");
+              }}
+              className="text-xs underline px-1.5 py-1 cursor-pointer"
+              style={{ color: "var(--spark-text-meta)" }}
             >
-              {opt.label}
+              Reset filter
             </button>
-          ))}
+          ) : null}
         </div>
 
-        <div className="pill-group" role="group" aria-label="Attention filter">
-          <button
-            type="button"
-            onClick={() => setAttentionFilter("all")}
-            className={`pill-btn ${attentionFilter === "all" ? "on" : ""}`}
-          >
-            All ({rows.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setAttentionFilter("attention")}
-            className={`pill-btn ${attentionFilter === "attention" ? "on" : ""}`}
-          >
-            Needs attention ({attentionCount})
-          </button>
+        <div className="flex items-center gap-2.5 flex-1 sm:flex-none justify-end min-w-[200px]">
+          {orderedRows.length > 0 ? (
+            <span
+              className="hidden xl:inline mono text-[11px] shrink-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              J / K quick-peek
+            </span>
+          ) : null}
+          <div className="relative flex-1 sm:flex-none min-w-[200px]">
+            <Search
+              size={13}
+              aria-hidden="true"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              style={{ color: "var(--spark-text-meta)" }}
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search venue, market, SKU…"
+              aria-label="Filter upcoming shifts"
+              className="w-full rounded-lg pl-8 pr-3 py-1.5 text-xs"
+              style={{
+                background: "var(--spark-field-bg, var(--spark-surface))",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            />
+          </div>
         </div>
-
-        <div className="pill-group" role="group" aria-label="Schedule view mode">
-          <button
-            type="button"
-            onClick={() => setViewMode("list")}
-            className={`pill-btn inline-flex items-center gap-1 ${viewMode === "list" ? "on" : ""}`}
-          >
-            <CalendarDays size={12} />
-            Day List
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("table")}
-            className={`pill-btn inline-flex items-center gap-1 ${viewMode === "table" ? "on" : ""}`}
-          >
-            <Table2 size={12} />
-            Table
-          </button>
-        </div>
-
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search venue, market, SKU…"
-          aria-label="Filter upcoming shifts"
-          className="ml-auto rounded-lg px-3 py-1.5 text-xs flex-1 sm:flex-none min-w-[200px]"
-          style={{
-            background: "var(--spark-field-bg, var(--spark-surface))",
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text)",
-          }}
-        />
       </div>
 
       {rows.length === 0 ? (
@@ -622,7 +912,7 @@ const Inner: React.FC<{
           <button
             type="button"
             onClick={() => {
-              setAttentionFilter("all");
+              setReadinessFilter("all");
               setSearchQuery("");
             }}
             className="underline font-semibold cursor-pointer"
@@ -637,6 +927,9 @@ const Inner: React.FC<{
             <UpcomingList
               rows={visibleRows}
               today={today}
+              activeKey={peekKey}
+              onPeek={handleOpenPeek}
+              onDownloadIcs={handleExportRowIcs}
               onReschedule={(row) => setRescheduleRow(row)}
               onPeekStore={peekStore}
             />
@@ -705,10 +998,28 @@ const Inner: React.FC<{
                       const marketLabel = [row.market, row.stateCode]
                         .filter(Boolean)
                         .join(", ");
+                      const rowKey = upcomingRowKey(row);
+                      const isRowActive = peekKey === rowKey;
                       return (
                         <tr
-                          key={`${row.source}-${row.uuid}`}
-                          style={{ borderBottom: "1px solid var(--spark-border)" }}
+                          key={rowKey}
+                          onClick={(e) => {
+                            if (
+                              (e.target as HTMLElement | null)?.closest(
+                                "button, a",
+                              )
+                            ) {
+                              return;
+                            }
+                            handleOpenPeek(row);
+                          }}
+                          className="spark-row-hover cursor-pointer transition-colors"
+                          style={{
+                            borderBottom: "1px solid var(--spark-border)",
+                            background: isRowActive
+                              ? "var(--spark-selected-row, rgba(var(--spark-ink-rgb), 0.05))"
+                              : undefined,
+                          }}
                         >
                           <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">
                             <div
@@ -727,6 +1038,18 @@ const Inner: React.FC<{
                               state={{
                                 from: `${location.pathname}${location.search}`,
                                 fromLabel: "Upcoming",
+                              }}
+                              onClick={(e) => {
+                                if (
+                                  !e.metaKey &&
+                                  !e.ctrlKey &&
+                                  !e.shiftKey &&
+                                  !e.altKey &&
+                                  e.button === 0
+                                ) {
+                                  e.preventDefault();
+                                  handleOpenPeek(row);
+                                }
                               }}
                               className="font-semibold hover:underline"
                               style={{ color: "var(--spark-text)" }}
@@ -788,6 +1111,32 @@ const Inner: React.FC<{
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
+                                onClick={() => handleOpenPeek(row)}
+                                className="p-1.5 rounded-lg cursor-pointer hover:opacity-80"
+                                style={{
+                                  border: "1px solid var(--spark-border)",
+                                  color: "var(--spark-text-secondary)",
+                                }}
+                                aria-label={`Quick peek ${row.name}`}
+                                title="Quick peek (J/K to step)"
+                              >
+                                <Eye size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleExportRowIcs(row)}
+                                className="p-1.5 rounded-lg cursor-pointer hover:opacity-80"
+                                style={{
+                                  border: "1px solid var(--spark-border)",
+                                  color: "var(--spark-text-secondary)",
+                                }}
+                                aria-label={`Download .ics calendar invite for ${row.name}`}
+                                title="Download .ics invite"
+                              >
+                                <CalendarPlus size={13} />
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => peekStore(row)}
                                 className="p-1.5 rounded-lg cursor-pointer hover:opacity-80"
                                 style={{
@@ -818,26 +1167,6 @@ const Inner: React.FC<{
                       );
                     })}
                   </tbody>
-                  <tfoot
-                    className="sticky bottom-0"
-                    style={{
-                      background: "var(--spark-surface-subtle, var(--spark-surface))",
-                      borderTop: "1px solid var(--spark-border)",
-                    }}
-                  >
-                    <tr>
-                      <td
-                        colSpan={7}
-                        className="px-3 py-2 text-xs font-medium tabular-nums"
-                        style={{ color: "var(--spark-text-secondary)" }}
-                      >
-                        {readinessStats.total} shown ·{" "}
-                        {readinessStats.confirmedOrStaffed} confirmed/staffed ·{" "}
-                        {readinessStats.unstaffedOrOpen} unstaffed ·{" "}
-                        {readinessStats.pendingOrMissingAddress} pending/missing address
-                      </td>
-                    </tr>
-                  </tfoot>
                 </table>
               </div>
             </div>
@@ -862,6 +1191,30 @@ const Inner: React.FC<{
                 setRefreshKey((k) => k + 1);
               }}
             />
+          ) : null}
+          {peekItem ? (
+            <Suspense fallback={null}>
+              <RequestQuickPeekSheet
+                open
+                onOpenChange={(next) => {
+                  if (!next) setPeekKey(null);
+                }}
+                item={peekItem}
+                nextItem={nextPeekItem}
+                index={peekIndex >= 0 ? peekIndex : 0}
+                total={orderedRows.length}
+                onStep={handleStepPeek}
+                onOpenFull={(item) => {
+                  setPeekKey(null);
+                  navigate(item.fullHref, {
+                    state: {
+                      from: `${location.pathname}${location.search}`,
+                      fromLabel: "Upcoming",
+                    },
+                  });
+                }}
+              />
+            </Suspense>
           ) : null}
         </>
       )}

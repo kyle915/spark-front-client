@@ -1,9 +1,112 @@
+import type { ChannelLens } from "@/store/channelLensStore";
+
 export type PerformanceKpiTabKey =
   | "sampled"
   | "sold"
   | "conversion"
   | "activations"
   | "avg";
+
+export type StageKpiTabKey =
+  | PerformanceKpiTabKey
+  | "engaged"
+  | "samples_per_hour";
+
+export interface TenantChannelSplitData {
+  readonly hasMultipleChannels: boolean;
+  readonly retailRecaps: number;
+  readonly onpremRecaps: number;
+  readonly fieldRecaps: number;
+  readonly totalRecaps: number;
+  readonly storeEvents: number;
+  readonly storeSampled: number;
+  readonly storeUnitsSold: number;
+  readonly storeConversionBase: number;
+  readonly storeConversionPct?: number | null;
+  readonly storeDoorsHit: number;
+  readonly retailEvents: number;
+  readonly retailSampled: number;
+  readonly retailUnitsSold: number;
+  readonly retailConversionPct?: number | null;
+  readonly retailDoorsHit: number;
+  readonly onpremEvents: number;
+  readonly onpremSampled: number;
+  readonly onpremUnitsSold: number;
+  readonly onpremConversionPct?: number | null;
+  readonly onpremAccountSpend: number;
+  readonly onpremAccountsHit: number;
+  readonly fieldEvents: number;
+  readonly fieldSampled: number;
+  readonly fieldPeopleEngaged: number;
+  readonly fieldHours: number;
+  readonly fieldSamplesPerHour?: number | null;
+  readonly fieldAvgPerEvent?: number | null;
+  readonly fieldPurchaseIntentPct?: number | null;
+  readonly fieldVenuesHit: number;
+}
+
+export interface ChannelLensOption {
+  readonly key: ChannelLens;
+  readonly label: string;
+  readonly count: number;
+  readonly isSubOption?: boolean;
+}
+
+/**
+ * Builds the ordered Channel Lens pill options from `tenantChannelSplit`:
+ * - Primary options: `All`, `In-Store & On-Premise`, `Field Events` (only channels with recaps).
+ * - Store sub-options: `In-Store` & `On-Premise` when both `retailRecaps > 0 && onpremRecaps > 0`.
+ * Returns `[]` when the brand only operates a single channel in this window.
+ */
+export function buildChannelLensOptions(
+  split: TenantChannelSplitData | null | undefined,
+): ChannelLensOption[] {
+  if (!split || !split.hasMultipleChannels) return [];
+  const retailRecaps = Math.max(0, split.retailRecaps ?? 0);
+  const onpremRecaps = Math.max(0, split.onpremRecaps ?? 0);
+  const fieldRecaps = Math.max(0, split.fieldRecaps ?? 0);
+  const storeRecaps = retailRecaps + onpremRecaps;
+  const totalRecaps = Math.max(
+    split.totalRecaps ?? 0,
+    storeRecaps + fieldRecaps,
+  );
+  if (totalRecaps <= 0) return [];
+
+  const options: ChannelLensOption[] = [
+    { key: "all", label: "All", count: totalRecaps },
+  ];
+  if (storeRecaps > 0) {
+    options.push({
+      key: "store",
+      label: "In-Store & On-Premise",
+      count: storeRecaps,
+    });
+  }
+  if (fieldRecaps > 0) {
+    options.push({
+      key: "field",
+      label: "Field Events",
+      count: fieldRecaps,
+    });
+  }
+  if (retailRecaps > 0 && onpremRecaps > 0) {
+    options.push(
+      {
+        key: "retail",
+        label: "In-Store",
+        count: retailRecaps,
+        isSubOption: true,
+      },
+      {
+        key: "onprem",
+        label: "On-Premise",
+        count: onpremRecaps,
+        isSubOption: true,
+      },
+    );
+  }
+  return options;
+}
 
 export type ActivityStageView = "velocity" | "stores" | "states" | "products";
 export type SalesStageView = "products" | "retailers";
@@ -168,11 +271,109 @@ export function normalizeDeltaSublabel(
 }
 
 export function stageHeaderCopy(
-  activeKpi: PerformanceKpiTabKey,
+  activeKpi: StageKpiTabKey,
   activityView: ActivityStageView,
   salesView: SalesStageView,
   friendlyDates: string,
+  channel?: ChannelLens,
 ): { title: string; subtitle: string } {
+  if (channel === "field") {
+    if (activeKpi === "engaged") {
+      if (activityView === "stores") {
+        return {
+          title: "Top venues & metros by consumers sampled",
+          subtitle: `${friendlyDates} · Ranked across approved field event recaps`,
+        };
+      }
+      if (activityView === "states") {
+        return {
+          title: "Field reach by state",
+          subtitle: `${friendlyDates} · Geographic reach from approved field events`,
+        };
+      }
+      return {
+        title: "Field sampling & engagement over time",
+        subtitle: `${friendlyDates} · Approved field events & festivals — hover any week to compare`,
+      };
+    }
+    if (activeKpi === "samples_per_hour") {
+      if (activityView === "stores") {
+        return {
+          title: "Top venues & metros by field sampling",
+          subtitle: `${friendlyDates} · Ranked across approved field event recaps`,
+        };
+      }
+      if (activityView === "states") {
+        return {
+          title: "Field sampling by state",
+          subtitle: `${friendlyDates} · Geographic reach from approved field events`,
+        };
+      }
+      return {
+        title: "Field sampling throughput over time",
+        subtitle: `${friendlyDates} · Weekly samples distributed across approved field event shifts`,
+      };
+    }
+    if (activeKpi === "activations") {
+      if (activityView === "stores") {
+        return {
+          title: "Top venues & metros by field events",
+          subtitle: `${friendlyDates} · Approved field activations completed`,
+        };
+      }
+      if (activityView === "states") {
+        return {
+          title: "Field events by state",
+          subtitle: `${friendlyDates} · Approved field activations completed`,
+        };
+      }
+      return {
+        title: "Field events over time",
+        subtitle: `${friendlyDates} · Approved field activations completed — hover any week to compare`,
+      };
+    }
+    if (activeKpi === "avg") {
+      if (activityView === "stores") {
+        return {
+          title: "Average sampled per field event by venue",
+          subtitle: `${friendlyDates} · Consumers sampled per approved field activation`,
+        };
+      }
+      if (activityView === "states") {
+        return {
+          title: "Average sampled per field event by state",
+          subtitle: `${friendlyDates} · Consumers sampled per approved field activation`,
+        };
+      }
+      return {
+        title: "Average sampled per field event over time",
+        subtitle: `${friendlyDates} · Consumers sampled per approved field activation — hover any week to compare`,
+      };
+    }
+    if (activityView === "stores") {
+      return {
+        title: "Top venues & metros by consumers sampled",
+        subtitle: `${friendlyDates} · Ranked across approved field event recaps`,
+      };
+    }
+    if (activityView === "states") {
+      return {
+        title: "Field consumers sampled by state",
+        subtitle: `${friendlyDates} · Geographic reach from approved field events`,
+      };
+    }
+    if (activityView === "products") {
+      return {
+        title: "Samples distributed by product",
+        subtitle: `${friendlyDates} · Product mix across approved recaps`,
+      };
+    }
+    return {
+      title: "Field consumers sampled over time",
+      subtitle: `${friendlyDates} · Field events & festivals — hover any week to compare`,
+    };
+  }
+
   if (activeKpi === "sold") {
     return {
       title:
@@ -542,4 +743,104 @@ export function unattributedConversionNoteCopy(args: {
     return `Multi-SKU demos logged ${unattributedSold.toLocaleString("en-US")} units sold as combined event totals; each SKU’s conversion rate weights those activations by its share of samples poured.`;
   }
   return `${unattributedSold.toLocaleString("en-US")} of ${productSoldTotal.toLocaleString("en-US")} units sold (${pct}%) came from multi-SKU demos logged as combined totals; conversion weights those activations by each SKU’s sample share alongside ${attributedSold.toLocaleString("en-US")} per-SKU units.`;
+}
+
+export interface ChannelBreakdownRowSource {
+  readonly label: string;
+  readonly kind: string;
+  readonly consumers: number;
+  readonly recaps: number;
+}
+
+/**
+ * Shapes channel-filtered `breakdown.byStore` / `breakdown.byState` rows into
+ * ranked `SalesBreakdownRow[]` items matching the active activity KPI metric.
+ */
+export function buildChannelBreakdownRows(
+  rows: ReadonlyArray<ChannelBreakdownRowSource> | null | undefined,
+  metric: "sampled" | "activations" | "avg",
+  missingLabel: string,
+): { rows: SalesBreakdownRow[]; total: number } {
+  if (!rows || rows.length === 0) {
+    return { rows: [], total: 0 };
+  }
+  const named: SalesBreakdownRow[] = [];
+  let otherVal = 0;
+  let otherRecaps = 0;
+  let missingVal = 0;
+  let missingRecaps = 0;
+
+  for (const r of rows) {
+    const consumers = Math.max(0, r.consumers ?? 0);
+    const recaps = Math.max(0, r.recaps ?? 0);
+    if (r.kind === "other") {
+      otherVal += consumers;
+      otherRecaps += recaps;
+      continue;
+    }
+    if (r.kind === "missing") {
+      missingVal += consumers;
+      missingRecaps += recaps;
+      continue;
+    }
+    const clean = (r.label ?? "").trim();
+    if (!clean) continue;
+    const value =
+      metric === "activations"
+        ? recaps
+        : metric === "avg"
+          ? recaps > 0
+            ? Math.round(consumers / recaps)
+            : 0
+          : consumers;
+    if (value <= 0) continue;
+    named.push({
+      key: `ch-row-${r.kind}-${clean.toLowerCase()}`,
+      label: clean,
+      value,
+      secondary: metric === "activations" ? consumers : recaps,
+      sublabel:
+        r.kind === "venue"
+          ? "venue"
+          : recaps > 0 && metric !== "activations"
+            ? recaps === 1
+              ? "1 recap"
+              : `${recaps.toLocaleString("en-US")} recaps`
+            : undefined,
+    });
+  }
+
+  named.sort(
+    (a, b) =>
+      b.value - a.value ||
+      (b.secondary ?? 0) - (a.secondary ?? 0) ||
+      a.label.localeCompare(b.label),
+  );
+
+  const trailing: SalesBreakdownRow[] = [];
+  if (metric !== "avg") {
+    const otherMetricVal = metric === "activations" ? otherRecaps : otherVal;
+    if (otherMetricVal > 0) {
+      trailing.push({
+        key: "ch-row-other",
+        label: "Other",
+        value: otherMetricVal,
+        quiet: true,
+      });
+    }
+    const missingMetricVal =
+      metric === "activations" ? missingRecaps : missingVal;
+    if (missingMetricVal > 0) {
+      trailing.push({
+        key: "ch-row-missing",
+        label: missingLabel,
+        value: missingMetricVal,
+        quiet: true,
+      });
+    }
+  }
+
+  const combined = [...named, ...trailing];
+  const total = combined.reduce((sum, item) => sum + item.value, 0);
+  return { rows: combined, total };
 }

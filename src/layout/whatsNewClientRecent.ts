@@ -14,6 +14,28 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s62",
+    date: "December 13, 2026",
+    title: "Separate Views for Field Events vs. In-Store & On-Premise Samplings Across Performance, Recaps, Account Map & Ask Spark",
+    items: [
+      "Program Performance now automatically surfaces a Channel Lens (All, In-Store & On-Premise, and Field Events, plus In-Store vs. On-Premise sub-filters) whenever your program spans multiple channels—so high-volume festivals never skew per-store grocery averages or door rankings.",
+      "Viewing All channels adds a clickable 2-lane Channel Comparison Strip directly beneath your headline totals comparing In-Store & On-Premise (sampled, units sold, conversion %, doors hit, and tab spend) side-by-side against Field Events (sampled, people engaged, samples per hour, average per event, and events run).",
+      "Switching to Field Events replaces blank register-sale tiles with reach and throughput metrics (People engaged, Samples / hr, Avg / event, and Top Venues & Metros), while Recap cards and Quick-Peek adapt their metric strip and channel badge automatically to In-Store, On-Premise, or Field Event activations.",
+      "Account Map adds a Store doors / On-Premise / Event venues filter and keeps retail Buyer Proof Packs and Buyer Reports focused strictly on retail and on-premise doors; Weekly Summaries and Ask Spark now also report Store/On-Premise and Field Event scorecards side-by-side.",
+    ],
+  },
+  {
+    id: "2026-12-13s61",
+    date: "December 13, 2026",
+    title: "Clean-Tech Workspace Shell, Smarter Jump ⌘K Command Deck, 2-Column Request Workspace, Instant Approvals with Undo & Synced Ask Spark",
+    items: [
+      "Aligned the sidebar and top bar onto one flush hairline seam with sentence-case breadcrumbs, a unified Jump ⌘K / Ask Spark ⌘J split command pill, a calmer territory scope toggle, and consistent slide-over Store, Recap, and Event drawers with pinned action footers.",
+      "Jump ⌘K upgrades to a flat command deck where typing a natural-language question hands off to Ask Spark in one Enter press, alongside Saved Views and instant Light/Dark, reporting-window (30d/90d/180d/YTD), and Territory commands.",
+      "Request detail pages now open in a clean 2-column layout with a 5-step Activation Lifecycle tracker (Requested → Approved → Staffed → Shift Complete → Recap Approved), hoisted field recaps on completed activations, 1-click .ics / Google Calendar export, and faster page loads.",
+      "Approvals support instant keyboard triage (J/K/A/D/F) with 6-second Undo toasts and quick-reason chips; Schedule & Upcoming gain interactive readiness filters, inline Quick-Peek, and .ics calendar downloads; active brands see a 1-line setup progress pill; Ask Spark stays synced to your active date window with 1-click Copy for Slack; and Multi-Brand Portfolio adds Copy Executive Brief and 1-click drill-downs.",
+    ],
+  },
+  {
     id: "2026-12-13s60",
     date: "December 13, 2026",
     title: "Studio-Grade Visual Polish Across Account Map, Editorial Recaps & Photo Wall, Sharper Charts, Cleaner Forms & Mobile Ergonomics",

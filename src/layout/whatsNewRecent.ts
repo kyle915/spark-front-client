@@ -12,6 +12,27 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s62o",
+    date: "December 13, 2026",
+    title: "Wave 24 Field Events vs. In-Store & On-Premise Channel Split Across Backend Rollups, Performance Stage, Recaps, Account Map, Buyer Packs & Ask Spark",
+    staffOnly: true,
+    items: [
+      "Backend Channel Rollups & Guardrails (`recap_types.py`, `consumer_breakdown.py`, `tenant_overview.py`, `report_types.py`, `weekly_summary.py`, `pitch_qbr_data.py`, `admin_payloads.py`, `spark_mcp/tools.py`, zero DB migrations): added optional `channel` (`all` / `store` / `retail` / `onprem` / `field`) filtering to `tenantConsumerBreakdown` and `tenantConversionKpis`, shipped cached `tenantChannelSplit` separating In-Store, On-Premise (`account_spend_amount`), and Field Events (`people_engaged`, clocked/scheduled `samples_per_hour`, `purchase_intent_pct`), tagged field events without retailer FKs as `KIND_VENUE`, added nullable `channel` on `AccountMapPin` (zero tracker prefetches), scoped `build_native_recap_buyer_rollup` to `CONVERSION_RECAP_TYPES` when retail doors exist, and attached `channel_split` to `week_facts` / `fallback_weekly_summary` and `Ask Spark` MCP tools.",
+      "Frontend Channel Lens, Adaptive Cards & Map Filters (`channelLensStore.ts`, `ProgramPerformanceStageQuery.ts`, `ProgramPerformanceStage.tsx`, `programPerformanceHelpers.ts`, `recapChannelHelpers.ts`, `SparkRecapsList.tsx`, `RecapQuickPeekSheet.tsx`, `AccountMapQuery.ts`, `SparkAccountMap.tsx`, `BuyerReportPage.tsx`, `AskSparkGroundingBar.tsx`, `BrandChatPanel.tsx`, `AskAiModal.tsx`): auto-detected multi-channel lenses with URL & Ask Spark sync, added the clickable 2-lane Channel Comparison Strip, swapped Field Event KPIs to reach/throughput + `Top Venues & Metros` (hiding retail-only Rebook bar), updated Recap cards & Quick-Peek with semantic channel badges and channel-native 3-stat strips, added Account Map's `All locations / Store doors / On-Premise / Event venues` filter (excluding event venues from retail Buyer Packs), and added Buyer Report's retail/on-premise scope badge.",
+    ],
+  },
+  {
+    id: "2026-12-13s61o",
+    date: "December 13, 2026",
+    title: "Wave 23 Clean-Tech Shell, Jump ⌘K Command Deck, 2-Column Requests, Optimistic Approvals, Walk-Up done_30d Fix & Legacy Ops Layout Cleanup",
+    staffOnly: true,
+    items: [
+      "Shell, Command Palette & Studio Drawers (`SparkSidebar.tsx`, `SparkTopbar.tsx`, `PublicFormPill.tsx`, `TerritoryControl.tsx`, `NotificationBell.tsx`, `CommandPalette.tsx`, `jumpRecents.ts`, `SparkSheet.tsx`, `StoreSheet.tsx`, `SparkStoreProfile.tsx`, `RecapQuickPeekSheet.tsx`, `EventQuickPeekSheet.tsx`): locked the flush 58px desktop horizon seam, dropped redundant topbar `PublicFormPill` (last `@heroicons` import in `src/layout/`), fused `Jump ⌘K` + `Ask Spark ⌘J` into an `h-8` split command pill, quieted `TerritoryControl`, rebuilt `CommandPalette` as a flat Raycast deck with word-boundary scoring, 1-Enter NL Ask Spark promotion, Saved Views, and state commands, applied `.spark-scale` + Lucide `X` onto portaled `SparkSheet`, and hoisted sticky footers + flat `<dl>` grids across Store/Recap/Event sheets.",
+      "Requests, Schedule, Finance/Pilot, Jobs/Field & People/Payroll (`SparkRequestView.tsx`, `SparkRequestEdit.tsx`, `SparkCalendar.tsx`, `SparkUpcomingEvents.tsx`, `UpcomingList.tsx`, `FinanceQueuePage.tsx`, `ProviderImportsPage.tsx`, `PlansAndBillingPage.tsx`, `SparkJobs.tsx`, `FieldMarketing.tsx`, `SparkPeople.tsx`, `peopleRoutingControls.tsx`, `BAProfileModal.tsx`, `SparkPayroll.tsx`): rebuilt Request detail as a 2-column Linear workspace with a 5-step Activation Lifecycle Stepper, `.ics` export, and admin-gated lazy `@mention` user loading (eliminating 21 sequential client `UsersQuery` pages); collapsed Calendar to 2 bars + 44px headers and added interactive readiness KPIs + Quick-Peek + `.ics` on Upcoming; stripped 68px double padding from Finance Queue & Provider Imports and moved resolution/billing forms into `SparkSheet`; fused `SparkJobs` KPIs and reserved `Urgent` for <48h shifts; slimmed `FieldMarketing` to a 2-row command bar + 1-CTA rows; merged People/Routing/Compliance/Leaderboard into one glow-free tablist with `<InkSwitch>`; and normalized `BAProfileModal` & `SparkPayroll` onto neutral `.spark-kpi-band` tables.",
+      "Approvals, Setup Pill & Context-Synced AI (`SparkApprovals.tsx`, `SparkClientApprovals.tsx`, `ApprovalStoreTriagePane.tsx`, `clientApprovalTriage.ts`, `events/admin_payloads.py`, `tenants/schema.py`, `SparkClientDashboard.tsx`, `BrandOnboardingProgressCard.tsx`, `brandOnboardingClient.ts`, `SetupChecklistCard.tsx`, `SetupChecklistQuery.ts`, `brand_chat/views.py`, `brand_chat/schema.py`, `brand_chat/service.py`, `BrandChatPanel.tsx`, `AskAiModal.tsx`, `AskSparkGroundingBar.tsx`, `ClientFieldSignalsLedger.tsx`, `FieldReorderLeadsCard.tsx`, `SparkPortfolio.tsx`): fixed `SparkApprovals` row-0 `A`/`D` no-op (`activeTriageIdx`), shipped `<16ms` optimistic approve + 6s `showUndoable` undo + `pagehide` flush + `1`–`5` quick-reason chips across Admin & Client approvals; fixed `done_30d` for walk-up & same-day recaps + `archived_at__isnull=True`, switched `SetupChecklistQuery` from `tenants(first: 500)` to single `tenant(id: $tenantId)` (with UUID fallback) + legacy recaps, restored `bypassCache: false` on onboarding snapshot, collapsed setup cards on active brands to a 1-line pill; synced `Ask Spark` date windows end-to-end + added Copy for Slack, live signal tab counts + auto-select, and removed `/portfolio` double padding with Copy Executive Brief & 1-click drill-downs.",
+    ],
+  },
+  {
     id: "2026-12-13s60o",
     date: "December 13, 2026",
     title: "Wave 22 Front-End Design System & Visual Craft Sweep: App-Wide Scale, 2× Map Rail, Editorial Contact Sheets, 1280px Ops Cockpit & Legacy Surface Parity",
@@ -693,6 +714,10 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-13s62o",
+  "2026-12-13s62",
+  "2026-12-13s61o",
+  "2026-12-13s61",
   "2026-12-13s60o",
   "2026-12-13s60",
   "2026-12-13s59o",

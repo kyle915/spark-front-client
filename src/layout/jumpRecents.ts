@@ -167,6 +167,7 @@ export function clearWorkspaceJumpRecents(
 export type JumpGroupId =
   | "recents"
   | "actions"
+  | "views"
   | "recaps"
   | "events"
   | "stores"
@@ -178,6 +179,7 @@ export type JumpGroupId =
 export const JUMP_GROUP_LABEL: Record<JumpGroupId, string> = {
   recents: "Recents",
   actions: "Actions",
+  views: "Saved Views",
   recaps: "Recaps",
   events: "Events",
   stores: "Stores",
@@ -190,6 +192,7 @@ export const JUMP_GROUP_LABEL: Record<JumpGroupId, string> = {
 export const JUMP_GROUP_ORDER: JumpGroupId[] = [
   "recents",
   "actions",
+  "views",
   "recaps",
   "events",
   "stores",
@@ -202,6 +205,7 @@ export const JUMP_GROUP_ORDER: JumpGroupId[] = [
 export function jumpGroupOf(id: string): JumpGroupId {
   if (id.startsWith("recent-")) return "recents";
   if (id.startsWith("action-")) return "actions";
+  if (id.startsWith("view-")) return "views";
   if (id.startsWith("recap-") || id.startsWith("crecap-")) return "recaps";
   if (id.startsWith("event-")) return "events";
   if (id.startsWith("store-")) return "stores";
@@ -209,4 +213,80 @@ export function jumpGroupOf(id: string): JumpGroupId {
   if (id.startsWith("client-")) return "clients";
   if (id.startsWith("ba-")) return "people";
   return "pages";
+}
+
+const NL_QUESTION_LEAD_RE =
+  /^(?:how|what|why|which|who|when|where|show|compare|summarize|list|tell|explain)\b/i;
+
+/**
+ * Returns true when a Command Palette query reads as a natural-language
+ * question for Ask Spark rather than a short page/record jump.
+ */
+export function isNaturalLanguageQuestion(
+  q: string,
+  options?: { hasStrongCommandHit?: boolean },
+): boolean {
+  const trimmed = q.trim();
+  if (trimmed.length < 3) return false;
+  if (trimmed.endsWith("?")) return true;
+  if (NL_QUESTION_LEAD_RE.test(trimmed)) return true;
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length >= 4 && !options?.hasStrongCommandHit) {
+    return true;
+  }
+  return false;
+}
+
+const tokenizeJumpText = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+/**
+ * Word-boundary & contiguous-token scorer for Command Palette entries
+ * (replaces loose character-scatter subsequence matching).
+ */
+export function scoreJumpEntry(
+  entry: { label: string; hint: string; keywords?: string },
+  rawQuery: string,
+): number {
+  const q = rawQuery.toLowerCase().trim();
+  if (!q) return 1;
+  const label = entry.label.toLowerCase();
+  const hint = entry.hint.toLowerCase();
+  const keywords = (entry.keywords ?? "").toLowerCase();
+  const combined = `${label} ${hint} ${keywords}`;
+
+  if (label === q) return 100;
+  if (label.startsWith(q)) return 88;
+
+  const labelWords = tokenizeJumpText(label);
+  const keywordWords = tokenizeJumpText(keywords);
+  const combinedWords = tokenizeJumpText(combined);
+
+  if (labelWords.some((w) => w === q)) return 84;
+  if (labelWords.some((w) => w.startsWith(q))) return 76;
+  if (label.includes(q)) return 68;
+  if (keywordWords.some((w) => w === q)) return 62;
+  if (combinedWords.some((w) => w.startsWith(q))) return 52;
+  if (combined.includes(q)) return 40;
+
+  const qTokens = q.split(/\s+/).filter(Boolean);
+  if (qTokens.length >= 2) {
+    const allLabelBoundary = qTokens.every((t) =>
+      labelWords.some((w) => w.startsWith(t)),
+    );
+    if (allLabelBoundary) return 72;
+
+    const allCombinedBoundary = qTokens.every((t) =>
+      combinedWords.some((w) => w.startsWith(t)),
+    );
+    if (allCombinedBoundary) return 50;
+
+    const allContiguous = qTokens.every((t) => combined.includes(t));
+    if (allContiguous) return 32;
+  }
+
+  return 0;
 }

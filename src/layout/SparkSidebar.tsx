@@ -643,10 +643,11 @@ const RailMoreFlyout: React.FC<{
                 className="spark-rail-flyout spark-scroll-thin fixed left-[78px] z-[85] w-[252px] max-h-[min(72vh,460px)] overflow-y-auto rounded-xl p-1.5"
                 style={{
                   top: panelTop,
-                  background: "#131519",
-                  border: "1px solid rgba(255, 255, 255, 0.12)",
+                  background: "var(--spark-obsidian-elev, #131519)",
+                  border: "1px solid rgba(255, 255, 255, 0.08)",
+                  fontFamily: "var(--spark-font-sans, var(--font-body))",
                   boxShadow:
-                    "0 20px 48px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.05)",
+                    "0 20px 48px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.04)",
                 }}
               >
                 {sections.map((section, idx) => {
@@ -678,7 +679,7 @@ const RailMoreFlyout: React.FC<{
                           const label =
                             isClient && item.clientLabel ? item.clientLabel : item.label;
                           const rowClass =
-                            "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors cursor-pointer text-left no-underline";
+                            "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[8px] text-[13px] transition-colors cursor-pointer text-left no-underline";
                           const rowStyle: React.CSSProperties = {
                             background: active
                               ? "rgba(255, 255, 255, 0.1)"
@@ -1466,7 +1467,7 @@ export const SparkSidebar: React.FC = () => {
               ? "md:px-0 md:justify-center px-5 justify-between"
               : "px-5 justify-between"
           }`}
-          style={{ borderBottom: "1px solid var(--spark-border)" }}
+          style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}
         >
           <img
             src="/legal/spark-logo.png"
@@ -1537,12 +1538,9 @@ export const SparkSidebar: React.FC = () => {
             or in mobile drawer; compact 38×38 brand avatar + floating flyout
             when collapsed on desktop. */}
         <div
-          className="spark-sidebar-workspace px-3 py-3 shrink-0"
-          style={{ borderBottom: "1px solid var(--spark-border)" }}
+          className="spark-sidebar-workspace px-3 py-2.5 shrink-0"
+          style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}
         >
-          <div className="label-mini mb-1.5 px-1 spark-sidebar-expand-only">
-            Workspace
-          </div>
           <ErrorBoundary fallback={tenantFallback}>
             <Suspense fallback={tenantFallback}>
               <TenantPicker
@@ -1608,7 +1606,7 @@ export const SparkSidebar: React.FC = () => {
             for touch & discoverability alongside the interactive user avatar. */}
         <div
           className="spark-sidebar-footer px-3 py-3 shrink-0 flex items-center gap-3"
-          style={{ borderTop: "1px solid var(--spark-border)" }}
+          style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
         >
           {collapsed ? (
             <button

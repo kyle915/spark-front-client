@@ -7,6 +7,7 @@ import {
   Clock,
   CornerDownRight,
   History,
+  MessageSquare,
   RotateCcw,
   Square,
   Trash2,
@@ -30,13 +31,24 @@ import AiMarkdown from "./LazyAiMarkdown";
 import { autolinkEntitiesInMarkdown } from "./aiMarkdownEntityLinks";
 import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame";
 import {
+  AskSparkChannelPill,
+  AskSparkDateWindowPill,
   AskSparkEvidenceBar,
   AskSparkPendingStatus,
   AskSparkTerritoryPill,
+  appendChannelToPath,
+  applyChannelPromptContext,
+  formatAskSparkForSlack,
+  resolveAskSparkDateWindow,
 } from "./AskSparkGroundingBar";
 import { deriveAskSparkFollowups } from "./askSparkFollowups";
 import { routeContextLabel } from "./routeAskSparkPrompts";
 import { repairMojibakeText, streamBrandChat } from "./brandChatStream";
+import {
+  channelLensLabel,
+  useChannelLensStore,
+} from "@/store/channelLensStore";
+import { useReportingPeriodStore } from "@/store/reportingPeriodStore";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -113,6 +125,48 @@ function CopyReplyButton({ text }: { text: string }) {
       style={{ ...META, background: "transparent", border: "none", padding: 0 }}
       iconSize={11}
     />
+  );
+}
+
+function CopySlackReplyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        if (timerRef.current != null) window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {
+      /* ignore clipboard denial */
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      data-testid="ask-spark-copy-slack-btn"
+      onClick={() => void handleCopy()}
+      title="Copy Slack-formatted answer with clickable Spark links"
+      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      style={{ ...META, background: "transparent", border: "none", padding: 0 }}
+    >
+      {copied ? (
+        <Check size={11} strokeWidth={2.2} aria-hidden="true" />
+      ) : (
+        <MessageSquare size={11} strokeWidth={1.85} aria-hidden="true" />
+      )}
+      <span>{copied ? "Copied for Slack" : "Copy for Slack"}</span>
+    </button>
   );
 }
 
@@ -195,17 +249,36 @@ function SourceChips({ turn, onNavigate }: { turn: Turn; onNavigate: () => void 
 function TurnView({
   turn,
   flagged,
+  brandName,
+  windowLabel,
+  territoryLabel,
+  channelLabel,
   onFlagUnhelpful,
   onNavigate,
 }: {
   turn: PanelTurn;
   flagged: boolean;
+  brandName?: string | null;
+  windowLabel?: string | null;
+  territoryLabel?: string | null;
+  channelLabel?: string | null;
   onFlagUnhelpful: (turnId: string) => void;
   onNavigate: () => void;
 }) {
   const answered = turn.status === "answered";
   const cleanQuestion = repairMojibakeText(turn.question);
   const cleanAnswer = repairMojibakeText(turn.answer);
+  const linkedAnswer = answered
+    ? autolinkEntitiesInMarkdown(cleanAnswer, turn.links)
+    : cleanAnswer;
+  const slackText = answered && cleanAnswer
+    ? formatAskSparkForSlack(linkedAnswer, {
+        brandName,
+        windowLabel,
+        territoryLabel,
+        channelLabel,
+      })
+    : "";
   const canFlagUnhelpful =
     !turn.stopped &&
     !String(turn.id).startsWith("stopped-") &&
@@ -238,7 +311,7 @@ function TurnView({
             allowInternalLinks
             onInternalNavigate={onNavigate}
           >
-            {autolinkEntitiesInMarkdown(cleanAnswer, turn.links)}
+            {linkedAnswer}
           </AiMarkdown>
         ) : (
           <p className="text-[13px]" style={META}>
@@ -255,7 +328,14 @@ function TurnView({
             className="mt-2.5 pt-2 flex items-center justify-between gap-3"
             style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
           >
-            {answered && cleanAnswer ? <CopyReplyButton text={cleanAnswer} /> : <span />}
+            {answered && cleanAnswer ? (
+              <div className="flex items-center gap-3">
+                <CopyReplyButton text={cleanAnswer} />
+                <CopySlackReplyButton text={slackText} />
+              </div>
+            ) : (
+              <span />
+            )}
             {!canFlagUnhelpful ? null : flagged ? (
               <span className="text-[11px]" style={META}>
                 Flagged for your Ignite team — thanks!
@@ -295,6 +375,9 @@ export default function BrandChatPanel({
 }) {
   const location = useLocation();
   const territoryScope = useActiveTerritoryScope();
+  const reportingPeriod = useReportingPeriodStore((s) => s.period);
+  const channelLens = useChannelLensStore((s) => s.lens);
+  const dateWin = resolveAskSparkDateWindow(reportingPeriod);
   const [view, setView] = useState<View | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -502,21 +585,33 @@ export default function BrandChatPanel({
       streamAbortRef.current?.abort();
       const controller = new AbortController();
       streamAbortRef.current = controller;
-      const activePath = location.pathname || "/";
+      const activeChannel = useChannelLensStore.getState().lens;
+      const activePath = appendChannelToPath(
+        location.pathname || "/",
+        activeChannel,
+      );
+      const outgoingQuestion = applyChannelPromptContext(q, activeChannel);
       const tArgs = territoryFilterArgs(territoryScope);
+      const activeWindow = resolveAskSparkDateWindow(
+        useReportingPeriodStore.getState().period,
+      );
 
       const runGraphQlFallback = () => {
         setStreamStatus(null);
         setStreamText("");
+        const askVariables = {
+          tenantId,
+          question: outgoingQuestion,
+          conversationId,
+          currentPath: activePath,
+          ...tArgs,
+          reportingPeriod: activeWindow.reportingPeriod,
+          startDate: activeWindow.startDate,
+          endDate: activeWindow.endDate,
+        } as BrandChatMutationsAskMutation["variables"];
         commitMutation<BrandChatMutationsAskMutation>(environment, {
           mutation: AskBrandChatMutation,
-          variables: {
-            tenantId,
-            question: q,
-            conversationId,
-            currentPath: activePath,
-            ...tArgs,
-          },
+          variables: askVariables,
           onCompleted: (res) => {
             const reply = res.askBrandChat;
             setPending(null);
@@ -545,10 +640,13 @@ export default function BrandChatPanel({
       void streamBrandChat(
         {
           tenantId,
-          question: q,
+          question: outgoingQuestion,
           conversationId,
           currentPath: activePath,
           ...tArgs,
+          reportingPeriod: activeWindow.reportingPeriod,
+          startDate: activeWindow.startDate,
+          endDate: activeWindow.endDate,
           signal: controller.signal,
         },
         {
@@ -774,18 +872,19 @@ export default function BrandChatPanel({
   const hasTerritoryScope =
     territoryScope.states.length > 0 || territoryScope.chains.length > 0;
 
-  const headerActions =
-    turns.length > 0 || sessions.length > 0 || hasTerritoryScope ? (
+  const headerActions = (
       <div className="space-y-1.5">
-        {hasTerritoryScope ? (
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <AskSparkDateWindowPill />
+          <AskSparkChannelPill />
+          {hasTerritoryScope ? (
             <AskSparkTerritoryPill
               states={territoryScope.states}
               chains={territoryScope.chains}
               summaryLabel={territoryScope.summaryLabel}
             />
-          </div>
-        ) : null}
+          ) : null}
+        </div>
         {turns.length > 0 || sessions.length > 0 ? (
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -971,7 +1070,7 @@ export default function BrandChatPanel({
       </div>
         ) : null}
       </div>
-    ) : null;
+    );
 
   return (
     <AskSparkPopoverFrame
@@ -1070,6 +1169,14 @@ export default function BrandChatPanel({
                       <TurnView
                         turn={t}
                         flagged={Boolean(flaggedIds[String(t.id)])}
+                        brandName={view?.brandName}
+                        windowLabel={dateWin.label}
+                        territoryLabel={
+                          territoryScope.active ? territoryScope.summaryLabel : null
+                        }
+                        channelLabel={
+                          channelLens !== "all" ? channelLensLabel(channelLens) : null
+                        }
                         onFlagUnhelpful={flagUnhelpful}
                         onNavigate={onClose}
                       />

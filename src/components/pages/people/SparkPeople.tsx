@@ -16,12 +16,14 @@ import {
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import environment from "@/api/relay/environment";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
-import SparkGhostButton from "@/shared/SparkGhostButton";
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
+import { InkSwitch } from "@/motion/InkSwitch";
+import { PendingAmbassadorsQuery } from "@/api/queries/PendingAmbassadorsQuery";
+import type { PendingAmbassadorsQuery as PendingAmbassadorsQueryType } from "@api/queries/__generated__/PendingAmbassadorsQuery.graphql";
 import { UsersQuery } from "@/api/queries/UsersQuery";
 import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
 import { TenantsQuery } from "@/api/queries/TenantsQuery";
@@ -36,7 +38,7 @@ import { SetClientWeeklyDigestEnabledMutation } from "@/api/mutations/SetClientW
 import type { SetClientWeeklyDigestEnabledMutation as SetClientWeeklyDigestEnabledMutationType } from "@api/mutations/__generated__/SetClientWeeklyDigestEnabledMutation.graphql";
 import { SendTestClientReportMutation } from "@/api/mutations/SendTestClientReportMutation";
 import type { SendTestClientReportMutation as SendTestClientReportMutationType } from "@api/mutations/__generated__/SendTestClientReportMutation.graphql";
-import { Award } from "lucide-react";
+import { Award, Copy, Download, Send, Trash2 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -135,49 +137,36 @@ const resolvePeopleViewTab = (
   return resolvePeopleTab(params);
 };
 
-const LeaderboardTabButton: React.FC<{
+const renderUnifiedLeaderboardTab = ({
+  active,
+  onClick,
+  className,
+  style,
+}: {
   active: boolean;
   onClick: () => void;
-}> = ({ active, onClick }) => (
-  <div
-    role="tablist"
-    aria-label="Operations performance views"
-    className="inline-flex items-center p-1 rounded-2xl"
-    style={{
-      background: "var(--spark-surface)",
-      border: "1px solid var(--spark-border)",
-    }}
+  className: string;
+  style: React.CSSProperties;
+}) => (
+  <button
+    type="button"
+    role="tab"
+    aria-selected={active}
+    data-testid="people-ba-leaderboard-tab"
+    onClick={onClick}
+    className={className}
+    style={style}
   >
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      data-testid="people-ba-leaderboard-tab"
-      onClick={onClick}
-      className="px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition cursor-pointer"
-      style={{
-        background: active ? "var(--spark-selected-bg)" : "transparent",
-        color: active
-          ? "var(--spark-selected-ink)"
-          : "rgba(var(--spark-ink-rgb),0.68)",
-        boxShadow: active
-          ? "0 0 16px rgba(var(--spark-accent-rgb),0.28)"
-          : "none",
-      }}
-    >
-      <Award size={14} strokeWidth={1.9} aria-hidden="true" />
-      <span>Leaderboard</span>
-    </button>
-  </div>
+    <Award size={14} strokeWidth={1.9} aria-hidden="true" />
+    <span>BA Leaderboard</span>
+  </button>
 );
 
 const Inner: React.FC<{
   activeTab: PeopleViewTab;
   isStaff: boolean;
   onChangeTab: (tab: PeopleViewTab) => void;
-  onOpenInvite: (role: "admin" | "client" | "ambassador") => void;
-}> = ({ activeTab, isStaff, onChangeTab, onOpenInvite }) => {
-  const navigate = useNavigate();
+}> = ({ activeTab, isStaff, onChangeTab }) => {
   const { tenantId } = useAuthStore();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -337,8 +326,6 @@ const Inner: React.FC<{
       setLoadingMore(false);
     }
   }, [endCursor, hasMore, listFilters]);
-
-  void navigate;
 
   // Remove flow — Spark-chrome modal + optimistic local removal so the
   // table doesn't have to full-reload after each delete.
@@ -753,24 +740,18 @@ const Inner: React.FC<{
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <PeopleTabsSwitcher
-          activeTab={
-            activeTab === "leaderboard"
-              ? ("leaderboard" as unknown as PeopleTab)
-              : activeTab
-          }
-          onChangeTab={onChangeTab}
-          peopleCount={counts.all}
-          summaryText={routingSummaryText}
-        />
-        {isStaff ? (
-          <LeaderboardTabButton
-            active={activeTab === "leaderboard"}
-            onClick={() => onChangeTab("leaderboard")}
-          />
-        ) : null}
-      </div>
+      <PeopleTabsSwitcher
+        activeTab={activeTab === "leaderboard" ? "people" : activeTab}
+        onChangeTab={onChangeTab}
+        peopleCount={counts.all}
+        summaryText={routingSummaryText}
+        showCompliance
+        onOpenCompliance={() => onChangeTab("compliance")}
+        showLeaderboard={isStaff}
+        leaderboardActive={activeTab === "leaderboard"}
+        onSelectLeaderboard={() => onChangeTab("leaderboard")}
+        renderLeaderboardTab={renderUnifiedLeaderboardTab}
+      />
 
       {activeTab === "people" ? (
         <>
@@ -807,71 +788,64 @@ const Inner: React.FC<{
             />
           </div>
 
-          <div className="spark-card p-4 flex flex-wrap items-center gap-2">
-            <span className="label-mini mr-2">ROLE</span>
-            {[
-              { key: "all", label: "Everyone", chip: "chip chip-muted" },
-              { key: "spark-admin", label: "Admins", chip: "chip chip-lime" },
-              { key: "client", label: "Clients", chip: "chip chip-sky" },
-              {
-                key: "ambassador",
-                label: "Ambassadors",
-                chip: "chip chip-purple",
-              },
-            ].map((f) => (
-              <button
-                key={f.key}
-                onClick={() => setRoleFilter(f.key)}
-                className={f.chip}
-                style={
-                  roleFilter === f.key
-                    ? { outline: "1.5px solid currentColor" }
-                    : undefined
-                }
-              >
-                {f.label} · {counts[f.key] ?? counts.all ?? 0}
-              </button>
-            ))}
-            <span className="flex-1" />
-            <input
-              ref={searchInputRef}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or email (/)"
-              aria-label="Search people by name or email"
-              className="rounded-xl text-xs"
-              style={{
-                padding: "0.45rem 0.9rem",
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                maxWidth: 220,
-                outline: "none",
-              }}
-            />
-            <button
-              type="button"
-              disabled={visibleFiltered.length === 0}
-              onClick={() => {
-                const csvRows: unknown[][] = [
-                  ["Name", "Contact", "Role"],
-                  ...visibleFiltered.map((p) => [
-                    p.name,
-                    isWalkupPlaceholderEmail(p.email)
-                      ? walkupPhoneFromEmail(p.email) || "Walk-up (no phone)"
-                      : p.email,
-                    p.role,
-                  ]),
-                ];
-                downloadCsvFile(
-                  sanitizeCsvFilename("workspace-people", roleFilter),
-                  csvRows.map((r) => r.map(escapeCsvCell).join(",")).join("\r\n"),
-                );
-              }}
-              className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer disabled:opacity-50"
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              className="pill-group flex-wrap"
+              role="group"
+              aria-label="Filter people by role"
             >
-              Export People CSV
-            </button>
+              {[
+                { key: "all", label: "Everyone" },
+                { key: "spark-admin", label: "Admins" },
+                { key: "client", label: "Clients" },
+                { key: "ambassador", label: "Ambassadors" },
+              ].map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  aria-pressed={roleFilter === f.key}
+                  onClick={() => setRoleFilter(f.key)}
+                  className={`pill-btn tab-num ${roleFilter === f.key ? "on" : ""}`}
+                >
+                  {f.label} ({counts[f.key] ?? counts.all ?? 0})
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name or email… (/)"
+                aria-label="Search people by name or email"
+                className="spark-input rounded-lg px-3 py-1.5 text-xs w-56"
+              />
+              <button
+                type="button"
+                disabled={visibleFiltered.length === 0}
+                onClick={() => {
+                  const csvRows: unknown[][] = [
+                    ["Name", "Contact", "Role"],
+                    ...visibleFiltered.map((p) => [
+                      p.name,
+                      isWalkupPlaceholderEmail(p.email)
+                        ? walkupPhoneFromEmail(p.email) || "Walk-up (no phone)"
+                        : p.email,
+                      p.role,
+                    ]),
+                  ];
+                  downloadCsvFile(
+                    sanitizeCsvFilename("workspace-people", roleFilter),
+                    csvRows.map((r) => r.map(escapeCsvCell).join(",")).join("\r\n"),
+                  );
+                }}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Download size={12.5} aria-hidden="true" />
+                <span>Export People CSV</span>
+              </button>
+            </div>
           </div>
 
           {searching && (
@@ -1022,9 +996,10 @@ const Inner: React.FC<{
                         </span>
                       </td>
                       <td className="px-4 py-2 text-right">
-                        <div className="spark-row-actions justify-end">
+                        <div className="spark-row-actions justify-end gap-1.5">
                           {isWalkupPlaceholderEmail(p.email) ? (
                             walkupPhoneFromEmail(p.email) ? (
+                              /* Action: COPY PHONE — copies walk-up ambassador phone */
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1033,13 +1008,10 @@ const Inner: React.FC<{
                                   void navigator.clipboard.writeText(phone);
                                   showAlert(`Copied ${phone}.`, "info");
                                 }}
-                                className="mono text-[10px]"
-                                style={{
-                                  letterSpacing: "0.14em",
-                                  color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                                }}
+                                className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1"
                               >
-                                COPY PHONE
+                                <Copy size={12} aria-hidden="true" />
+                                <span>Copy phone</span>
                               </button>
                             ) : null
                           ) : (
@@ -1050,13 +1022,10 @@ const Inner: React.FC<{
                                   void navigator.clipboard.writeText(p.email);
                                   showAlert(`Copied ${p.email}.`, "info");
                                 }}
-                                className="mono text-[10px]"
-                                style={{
-                                  letterSpacing: "0.14em",
-                                  color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                                }}
+                                className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1"
                               >
-                                COPY EMAIL
+                                <Copy size={12} aria-hidden="true" />
+                                <span>Copy email</span>
                               </button>
                               <button
                                 type="button"
@@ -1110,27 +1079,24 @@ const Inner: React.FC<{
                                     );
                                   }
                                 }}
-                                className="mono text-[10px]"
-                                style={{
-                                  letterSpacing: "0.14em",
-                                  color: "var(--spark-sky)",
-                                }}
+                                className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1"
                                 title="Re-send a magic-link sign-in email to this user"
                               >
-                                RESEND LINK
+                                <Send size={12} aria-hidden="true" />
+                                <span>Resend link</span>
                               </button>
                             </>
                           )}
                           <button
                             type="button"
                             onClick={() => setRemoving(p)}
-                            className="mono text-[10px]"
+                            className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1"
                             style={{
-                              letterSpacing: "0.14em",
-                              color: "var(--spark-orange)",
+                              color: "var(--spark-danger-ink, var(--spark-orange))",
                             }}
                           >
-                            REMOVE
+                            <Trash2 size={12} aria-hidden="true" />
+                            <span>Remove</span>
                           </button>
                         </div>
                       </td>
@@ -1172,12 +1138,7 @@ const Inner: React.FC<{
                   <button
                     type="button"
                     onClick={() => void loadMore()}
-                    className="px-4 py-2.5 rounded-xl text-sm font-semibold"
-                    style={{
-                      background: "transparent",
-                      color: "var(--spark-orange)",
-                      border: "1px solid rgba(239,90,42,0.45)",
-                    }}
+                    className="spark-btn-ghost !text-xs font-semibold"
                   >
                     Try again
                   </button>
@@ -1187,14 +1148,7 @@ const Inner: React.FC<{
                   type="button"
                   onClick={() => void loadMore()}
                   disabled={loadingMore || !hasMore}
-                  className="px-4 py-2.5 rounded-xl text-sm font-semibold"
-                  style={{
-                    background: "transparent",
-                    color: "var(--spark-orange)",
-                    border: "1px solid rgba(239,90,42,0.45)",
-                    opacity: loadingMore ? 0.6 : 1,
-                    cursor: loadingMore ? "default" : "pointer",
-                  }}
+                  className="spark-btn-ghost !text-xs font-semibold tab-num disabled:opacity-50"
                 >
                   {loadingMore
                     ? "Loading more…"
@@ -1203,53 +1157,6 @@ const Inner: React.FC<{
               )}
             </div>
           )}
-
-          <div className="flex flex-wrap gap-3">
-            <Link
-              to="/people/pending"
-              className="px-4 py-3 rounded-2xl text-sm font-semibold inline-flex items-center gap-2 no-underline"
-              style={{
-                background: "transparent",
-                color: "var(--spark-orange)",
-                border: "1px solid rgba(239,90,42,0.45)",
-              }}
-              title="Approve or reject brand ambassadors waiting on you"
-            >
-              Pending approvals
-            </Link>
-            <button
-              onClick={() => onOpenInvite("admin")}
-              className="px-4 py-3 rounded-2xl text-sm font-semibold"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-              }}
-            >
-              + Invite admin
-            </button>
-            <button
-              onClick={() => onOpenInvite("client")}
-              className="px-4 py-3 rounded-2xl text-sm font-semibold transition"
-              style={{
-                background: "transparent",
-                color: "var(--spark-sky)",
-                border: "1px solid rgba(95,184,239,0.4)",
-              }}
-            >
-              + Invite client
-            </button>
-            <button
-              onClick={() => onOpenInvite("ambassador")}
-              className="px-4 py-3 rounded-2xl text-sm font-semibold transition"
-              style={{
-                background: "transparent",
-                color: "var(--spark-purple)",
-                border: "1px solid rgba(160,139,217,0.4)",
-              }}
-            >
-              + Invite ambassador
-            </button>
-          </div>
 
           {/* Booked-BA activation status + resend-welcome. Renders nothing when
               the workspace has no booked BAs (or for non-admins — the server
@@ -1292,12 +1199,7 @@ const Inner: React.FC<{
                       aria-label="Select brand workspace for BA Leaderboard"
                       value={pickedLeaderboardTenantId}
                       onChange={(e) => setPickedLeaderboardTenantId(e.target.value)}
-                      className="rounded-xl px-3 py-1.5 text-xs font-medium"
-                      style={{
-                        background: "var(--spark-bg)",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                      }}
+                      className="spark-input rounded-lg px-3 py-1.5 text-xs font-medium"
                     >
                       <option value="">All brands (choose workspace…)</option>
                       {sortedTenantOptions.map((t) => (
@@ -1355,12 +1257,7 @@ const Inner: React.FC<{
                     aria-label="Choose a brand workspace for BA Leaderboard"
                     value={pickedLeaderboardTenantId}
                     onChange={(e) => setPickedLeaderboardTenantId(e.target.value)}
-                    className="rounded-xl px-3.5 py-2 text-sm font-medium min-w-[240px]"
-                    style={{
-                      background: "var(--spark-bg)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
-                    }}
+                    className="spark-input rounded-lg px-3.5 py-2 text-sm font-medium min-w-[240px]"
                   >
                     <option value="">Choose a brand workspace…</option>
                     {sortedTenantOptions.map((t) => (
@@ -1419,40 +1316,23 @@ const Inner: React.FC<{
               }}
               rows={4}
               placeholder="ross@liquid-death.com, ops@liquid-death.com"
-              className="rounded-xl text-sm w-full"
-              style={{
-                padding: "0.55rem 0.9rem",
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                outline: "none",
-                resize: "vertical",
-                minHeight: 96,
-                opacity: recapEmailsInFlight ? 0.6 : 1,
-              }}
+              className="spark-input rounded-lg px-3 py-2 text-sm w-full min-h-[96px] resize-y disabled:opacity-60"
             />
             <div className="flex flex-wrap items-center gap-3 mt-3">
               <button
+                type="button"
                 onClick={handleSaveRecapEmails}
                 disabled={recapEmailsInFlight || !recapDirty}
-                className="px-4 py-2.5 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                  opacity: recapEmailsInFlight || !recapDirty ? 0.5 : 1,
-                }}
+                className="spark-btn-primary"
               >
                 Save recipients
               </button>
               {recapEmailsInFlight && (
                 <span
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                  }}
+                  className="text-xs font-medium"
+                  style={{ color: "var(--spark-text-meta)" }}
                 >
-                  SAVING…
+                  Saving…
                 </span>
               )}
             </div>
@@ -1475,47 +1355,13 @@ const Inner: React.FC<{
                   for the prior month.
                 </p>
               </div>
-              {/* On/off switch — spark-themed, lime when enabled. */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={reportEnabled}
-                aria-label="Toggle monthly client report"
+              <InkSwitch
+                size="md"
+                checked={reportEnabled}
                 disabled={reportEnabledInFlight}
-                onClick={() => handleToggleReport(!reportEnabled)}
-                className="rounded-full shrink-0"
-                style={{
-                  position: "relative",
-                  width: 46,
-                  height: 26,
-                  padding: 0,
-                  border: "1px solid var(--spark-border)",
-                  background: reportEnabled
-                    ? "var(--spark-lime)"
-                    : "var(--spark-surface-2)",
-                  boxShadow: reportEnabled
-                    ? "0 0 14px rgba(var(--spark-accent-rgb),0.35)"
-                    : "none",
-                  cursor: reportEnabledInFlight ? "default" : "pointer",
-                  opacity: reportEnabledInFlight ? 0.6 : 1,
-                  transition: "background 0.15s ease, box-shadow 0.15s ease",
-                }}
-              >
-                <span
-                  style={{
-                    position: "absolute",
-                    top: 2,
-                    left: reportEnabled ? 22 : 2,
-                    width: 20,
-                    height: 20,
-                    borderRadius: "9999px",
-                    background: reportEnabled
-                      ? "var(--spark-on-accent, #ffffff)"
-                      : "var(--spark-text)",
-                    transition: "left 0.15s ease",
-                  }}
-                />
-              </button>
+                onChange={handleToggleReport}
+                ariaLabel="Toggle monthly client report"
+              />
             </div>
 
             {/* No-recipients hint — the report has nowhere to go until at least
@@ -1532,16 +1378,10 @@ const Inner: React.FC<{
 
             <div className="flex flex-wrap items-center gap-3 mt-3">
               <button
+                type="button"
                 onClick={handleSendTestReport}
                 disabled={testReportInFlight}
-                className="px-4 py-2.5 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text)",
-                  border: "1px solid var(--spark-border)",
-                  cursor: testReportInFlight ? "default" : "pointer",
-                  opacity: testReportInFlight ? 0.5 : 1,
-                }}
+                className="spark-btn-ghost"
               >
                 Send me a test
               </button>
@@ -1553,13 +1393,10 @@ const Inner: React.FC<{
               </span>
               {testReportInFlight && (
                 <span
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                  }}
+                  className="text-xs font-medium"
+                  style={{ color: "var(--spark-text-meta)" }}
                 >
-                  SENDING…
+                  Sending…
                 </span>
               )}
             </div>
@@ -1582,46 +1419,13 @@ const Inner: React.FC<{
                   skipped automatically.
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={digestEnabled}
-                aria-label="Toggle weekly client digest"
+              <InkSwitch
+                size="md"
+                checked={digestEnabled}
                 disabled={digestEnabledInFlight}
-                onClick={() => handleToggleDigest(!digestEnabled)}
-                className="rounded-full shrink-0"
-                style={{
-                  position: "relative",
-                  width: 46,
-                  height: 26,
-                  padding: 0,
-                  border: "1px solid var(--spark-border)",
-                  background: digestEnabled
-                    ? "var(--spark-lime)"
-                    : "var(--spark-surface-2)",
-                  boxShadow: digestEnabled
-                    ? "0 0 14px rgba(var(--spark-accent-rgb),0.35)"
-                    : "none",
-                  cursor: digestEnabledInFlight ? "default" : "pointer",
-                  opacity: digestEnabledInFlight ? 0.6 : 1,
-                  transition: "background 0.15s ease, box-shadow 0.15s ease",
-                }}
-              >
-                <span
-                  style={{
-                    position: "absolute",
-                    top: 2,
-                    left: digestEnabled ? 22 : 2,
-                    width: 20,
-                    height: 20,
-                    borderRadius: "9999px",
-                    background: digestEnabled
-                      ? "var(--spark-on-accent, #ffffff)"
-                      : "var(--spark-text)",
-                    transition: "left 0.15s ease",
-                  }}
-                />
-              </button>
+                onChange={handleToggleDigest}
+                ariaLabel="Toggle weekly client digest"
+              />
             </div>
             {!hasRecapRecipients && (
               <p
@@ -1704,26 +1508,23 @@ const Inner: React.FC<{
             </div>
             <div className="flex justify-end gap-2 mt-5">
               <button
+                type="button"
                 onClick={() => {
                   if (removeBusy) return;
                   setRemoving(null);
                 }}
-                className="mono text-[11px] px-3"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                }}
+                className="spark-btn-ghost"
               >
-                CANCEL
+                Cancel
               </button>
               <button
+                type="button"
                 onClick={confirmRemove}
                 disabled={removeBusy}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
                 style={{
                   background: "var(--spark-orange)",
                   color: "var(--spark-on-accent)",
-                  opacity: removeBusy ? 0.5 : 1,
                 }}
               >
                 {removeBusy ? "Removing…" : "Remove from workspace"}
@@ -1744,12 +1545,39 @@ export default function SparkPeople() {
   const [activeTab, setActiveTab] = useState<PeopleViewTab>(() =>
     resolvePeopleViewTab(searchParams, isStaff),
   );
-  const [inviteRole, setInviteRole] =
-    useState<"admin" | "client" | "ambassador" | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number | null>(
+    null,
+  );
 
   useEffect(() => {
     setActiveTab(resolvePeopleViewTab(searchParams, isStaff));
   }, [searchParams, isStaff]);
+
+  useEffect(() => {
+    if (!isStaff) {
+      setPendingApprovalsCount(null);
+      return;
+    }
+    let live = true;
+    fetchQuery<PendingAmbassadorsQueryType>(
+      environment,
+      PendingAmbassadorsQuery,
+      { first: 1 },
+    )
+      .toPromise()
+      .then((res) => {
+        if (!live) return;
+        const total = res?.pendingAmbassadors?.totalCount;
+        setPendingApprovalsCount(typeof total === "number" ? total : null);
+      })
+      .catch(() => {
+        // Non-blocking badge count; link remains available regardless.
+      });
+    return () => {
+      live = false;
+    };
+  }, [isStaff]);
 
   const handleChangeTab = (next: PeopleViewTab) => {
     const resolved: PeopleViewTab =
@@ -1776,11 +1604,29 @@ export default function SparkPeople() {
           title="Team"
           action={
             <div className="flex items-center gap-2 flex-wrap">
-              <SparkGhostButton onClick={() => handleChangeTab("compliance")}>
-                Compliance queue
-              </SparkGhostButton>
-              <SparkPrimaryButton onClick={() => setInviteRole("admin")}>
-                + Invite teammate
+              {isStaff ? (
+                <Link
+                  to="/people/pending"
+                  className="spark-btn-ghost inline-flex items-center gap-2 no-underline"
+                  title="Approve or reject brand ambassadors waiting on you"
+                >
+                  <span>Pending approvals</span>
+                  {typeof pendingApprovalsCount === "number" &&
+                  pendingApprovalsCount > 0 ? (
+                    <span
+                      className="tab-num text-[11px] font-semibold px-1.5 py-0.5 rounded-full"
+                      style={{
+                        background: "var(--spark-badge-alert-bg, #c2410c)",
+                        color: "var(--spark-badge-alert-ink, #ffffff)",
+                      }}
+                    >
+                      {pendingApprovalsCount}
+                    </span>
+                  ) : null}
+                </Link>
+              ) : null}
+              <SparkPrimaryButton onClick={() => setInviteOpen(true)}>
+                + Invite
               </SparkPrimaryButton>
             </div>
           }
@@ -1788,22 +1634,16 @@ export default function SparkPeople() {
         <Suspense
           fallback={
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <PeopleTabsSwitcher
-                  activeTab={
-                    activeTab === "leaderboard"
-                      ? ("leaderboard" as unknown as PeopleTab)
-                      : activeTab
-                  }
-                  onChangeTab={handleChangeTab}
-                />
-                {isStaff ? (
-                  <LeaderboardTabButton
-                    active={activeTab === "leaderboard"}
-                    onClick={() => handleChangeTab("leaderboard")}
-                  />
-                ) : null}
-              </div>
+              <PeopleTabsSwitcher
+                activeTab={activeTab === "leaderboard" ? "people" : activeTab}
+                onChangeTab={handleChangeTab}
+                showCompliance
+                onOpenCompliance={() => handleChangeTab("compliance")}
+                showLeaderboard={isStaff}
+                leaderboardActive={activeTab === "leaderboard"}
+                onSelectLeaderboard={() => handleChangeTab("leaderboard")}
+                renderLeaderboardTab={renderUnifiedLeaderboardTab}
+              />
               <div
                 className="spark-card p-8 text-center text-sm"
                 style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
@@ -1817,13 +1657,17 @@ export default function SparkPeople() {
             activeTab={activeTab}
             isStaff={isStaff}
             onChangeTab={handleChangeTab}
-            onOpenInvite={setInviteRole}
           />
         </Suspense>
       </div>
-      {inviteRole && (
+      {inviteOpen && (
         <Suspense fallback={null}>
-          <InviteUserModal role={inviteRole} onClose={() => setInviteRole(null)} />
+          <InviteUserModal
+            role="client"
+            allowRoleSwitch
+            allowedRoles={["admin", "client", "ambassador"]}
+            onClose={() => setInviteOpen(false)}
+          />
         </Suspense>
       )}
     </Layout>

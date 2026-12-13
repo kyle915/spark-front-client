@@ -10,6 +10,9 @@ export const AskBrandChatMutation = graphql`
     $currentPath: String
     $states: [String!]
     $chains: [String!]
+    $reportingPeriod: String
+    $startDate: String
+    $endDate: String
   ) {
     askBrandChat(
       tenantId: $tenantId
@@ -18,6 +21,9 @@ export const AskBrandChatMutation = graphql`
       currentPath: $currentPath
       states: $states
       chains: $chains
+      reportingPeriod: $reportingPeriod
+      startDate: $startDate
+      endDate: $endDate
     ) {
       ok
       reason

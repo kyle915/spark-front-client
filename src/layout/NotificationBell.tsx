@@ -110,17 +110,17 @@ export default function NotificationBell() {
         onMouseEnter={warmPopover}
         onFocus={warmPopover}
         onClick={() => setOpen((v) => !v)}
-        className="spark-focus-ring relative w-9 h-9 rounded-lg flex items-center justify-center transition hover:opacity-85 active:scale-95 cursor-pointer"
+        className="spark-focus-ring relative w-8 h-8 rounded-[8px] flex items-center justify-center transition-colors hover:bg-[var(--spark-surface-2)] active:scale-95 cursor-pointer"
         style={{
-          color: "var(--spark-text-secondary)",
-          border: "1px solid var(--spark-border)",
-          background: "transparent",
+          color: open ? "var(--spark-text)" : "var(--spark-text-secondary)",
+          border: "1px solid transparent",
+          background: open ? "var(--spark-surface-2)" : "transparent",
         }}
         aria-label={unread > 0 ? `Notifications (${unread} unread)` : "Notifications"}
         aria-expanded={open}
         title="Notifications"
       >
-        <Bell size={17} strokeWidth={1.85} aria-hidden="true" />
+        <Bell size={16} strokeWidth={1.85} aria-hidden="true" />
         {unread > 0 && (
           <span
             data-testid="notification-bell-badge"

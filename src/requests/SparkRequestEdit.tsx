@@ -8,6 +8,15 @@ import { resolveTimezoneIdByDate } from "@/utils";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate, useParams } from "react-router";
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  ExternalLink,
+  MapPin,
+  Package,
+  StickyNote,
+} from "lucide-react";
 import Layout from "@/layout/Layout";
 import { useAlertStore } from "@/store/alertStore";
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
@@ -275,380 +284,396 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
     }
   };
 
+  const inputStyle: React.CSSProperties = {
+    background: "var(--spark-bg)",
+    border: "1px solid var(--spark-border)",
+    color: "var(--spark-text)",
+  };
+
   return (
-    <form onSubmit={onSubmit} className="space-y-6 max-w-3xl">
+    <form
+      onSubmit={onSubmit}
+      className="spark-page spark-fade-in spark-scale w-full max-w-3xl space-y-5"
+    >
       {/* Header */}
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            EDIT REQUEST · {reqId}
-          </p>
+      <header
+        className="pb-4 flex items-end justify-between flex-wrap gap-3"
+        style={{
+          borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+        }}
+      >
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => navigate(`/request/view/${request.uuid}`)}
+              className="spark-btn-ghost !py-1 !px-2 !text-xs"
+            >
+              <ArrowLeft size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>Back to request</span>
+            </button>
+            <span
+              className="mono text-xs tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {reqId}
+            </span>
+          </div>
           <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
+            className="text-xl sm:text-2xl font-semibold tracking-tight m-0"
+            style={{ color: "var(--spark-text)" }}
           >
-            {venue}
+            Edit {venue}
           </h1>
           <p
-            className="mt-2"
+            className="text-sm m-0"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            Edit the common fields here. For products, store managers,
-            and other details use the full form.
+            Update schedule, venue, routing, or notes. For products and store
+            managers, use the full form.
           </p>
         </div>
-        <div className="flex gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => navigate(`/request/view/${request.uuid}`)}
-            className="mono text-[10px] px-3 py-2 rounded-xl"
-            style={{
-              letterSpacing: "0.18em",
-              background: "rgba(var(--spark-ink-rgb),0.04)",
-              color: "var(--spark-text-secondary)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            ← CANCEL
-          </button>
-        </div>
-      </div>
+      </header>
 
-      {/* Schedule */}
-      <div className="spark-card p-6 space-y-4">
-        <p
-          className="mono text-[10px]"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-lime)",
-          }}
-        >
-          SCHEDULE
-        </p>
-        <div className="grid sm:grid-cols-3 gap-3">
-          <div>
-            <label
-              className="mono text-[10px] block mb-1"
-              style={{
-                letterSpacing: "0.16em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              DATE *
-            </label>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-              className="w-full rounded-lg px-3 py-2 text-[15px] spark-input"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
+      {/* Unified studio form */}
+      <div
+        className="spark-card divide-y"
+        style={{
+          borderColor: "var(--spark-hairline, var(--spark-border))",
+        }}
+      >
+        {/* Schedule */}
+        <section className="p-5 sm:p-6 space-y-4" aria-label="Schedule">
+          <div className="flex items-center gap-2">
+            <Calendar
+              size={15}
+              strokeWidth={1.85}
+              style={{ color: "var(--spark-text-meta)" }}
+              aria-hidden="true"
             />
-          </div>
-          <div>
-            <label
-              className="mono text-[10px] block mb-1"
-              style={{
-                letterSpacing: "0.16em",
-                color: "var(--spark-text-meta)",
-              }}
+            <h2
+              className="text-sm font-semibold m-0"
+              style={{ color: "var(--spark-text)" }}
             >
-              START TIME *
-            </label>
-            <TimeSlotSelect
-              value={startTime}
-              onChange={setStartTime}
-              className="w-full rounded-lg px-3 py-2 text-[15px] spark-input"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
-            />
+              Schedule
+            </h2>
           </div>
-          <div>
-            <label
-              className="mono text-[10px] block mb-1"
-              style={{
-                letterSpacing: "0.16em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              END TIME *
-            </label>
-            <TimeSlotSelect
-              value={endTime}
-              onChange={setEndTime}
-              className="w-full rounded-lg px-3 py-2 text-[15px] spark-input"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
-            />
-          </div>
-        </div>
-        {/* Timezone — now editable. The save path interprets the time
-            inputs as local time in the *selected* venue timezone (not the
-            admin's browser), so changing this dropdown both fixes a
-            mis-set zone and re-anchors the typed wall-clock times to it. */}
-        <div>
-          <label
-            className="mono text-[10px] block mb-1"
-            style={{
-              letterSpacing: "0.16em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            TIME ZONE *
-          </label>
-          <select
-            value={timezoneId}
-            onChange={(e) => setTimezoneId(e.target.value)}
-            className="w-full rounded-lg px-3 py-2 text-[15px] spark-input"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
-          >
-            <option value="">— Select —</option>
-            {timezones.map((tz) => (
-              <option key={tz.id} value={tz.id}>
-                {tz.name}
-              </option>
-            ))}
-          </select>
-          <p
-            className="mono text-[10px] mt-1.5"
-            style={{
-              letterSpacing: "0.14em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            ⏱ VENUE LOCAL TIME, NOT YOUR BROWSER — CHANGE TO FIX A MIS-SET
-            ZONE
-          </p>
-        </div>
-      </div>
 
-      {/* Venue + RMM */}
-      <div className="spark-card p-6 space-y-4">
-        <p
-          className="mono text-[10px]"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-sky)",
-          }}
-        >
-          VENUE + ROUTING
-        </p>
-        <div>
-          <label
-            className="mono text-[10px] block mb-1"
-            style={{
-              letterSpacing: "0.16em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            ADDRESS *
-          </label>
-          <GooglePlacesInput
-            value={address}
-            onChange={(next) => {
-              setAddress(next);
-              setCoords(null);
-            }}
-            onResolved={(p) => {
-              setAddress(p.formattedAddress);
-              setCoords([p.lat, p.lng]);
-              if (p.timezoneId) {
-                const match = matchTimezoneOption(p.timezoneId, timezones);
-                if (match) setTimezoneId(String(match.id));
-              }
-            }}
-            placeholder="Start typing — Google suggestions appear"
-            className="w-full rounded-lg px-3 py-2 text-[15px] spark-input"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
-          />
-        </div>
-        <div>
-          <label
-            className="mono text-[10px] block mb-1"
-            style={{
-              letterSpacing: "0.16em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            STORE NUMBER
-          </label>
-          <input
-            type="text"
-            value={storeNumber}
-            onChange={(e) => setStoreNumber(e.target.value)}
-            placeholder="Optional (e.g. 1247)"
-            className="w-full rounded-lg px-3 py-2 text-[15px] spark-input"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
-          />
-        </div>
-        {rmmOptions.length > 0 && (
+          <div className="grid sm:grid-cols-3 gap-3.5">
+            <div>
+              <label
+                htmlFor="edit-req-date"
+                className="block text-xs font-medium mb-1.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Date *
+              </label>
+              <input
+                id="edit-req-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+                className="w-full rounded-lg px-3 py-2 text-sm spark-input"
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label
+                className="block text-xs font-medium mb-1.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Start time *
+              </label>
+              <TimeSlotSelect
+                value={startTime}
+                onChange={setStartTime}
+                className="w-full rounded-lg px-3 py-2 text-sm spark-input"
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label
+                className="block text-xs font-medium mb-1.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                End time *
+              </label>
+              <TimeSlotSelect
+                value={endTime}
+                onChange={setEndTime}
+                className="w-full rounded-lg px-3 py-2 text-sm spark-input"
+                style={inputStyle}
+              />
+            </div>
+          </div>
+
+          {/* Timezone — editable; save path interprets wall-clock times in selected venue tz. */}
           <div>
             <label
-              className="mono text-[10px] block mb-1"
-              style={{
-                letterSpacing: "0.16em",
-                color: "var(--spark-text-meta)",
-              }}
+              htmlFor="edit-req-timezone"
+              className="block text-xs font-medium mb-1.5"
+              style={{ color: "var(--spark-text-secondary)" }}
             >
-              ROUTED TO (RMM)
+              Time zone *
             </label>
             <select
-              value={rmmId}
-              onChange={(e) => setRmmId(e.target.value)}
-              className="w-full rounded-lg px-3 py-2 text-[15px] spark-input"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
+              id="edit-req-timezone"
+              value={timezoneId}
+              onChange={(e) => setTimezoneId(e.target.value)}
+              className="w-full rounded-lg px-3 py-2 text-sm spark-input"
+              style={inputStyle}
             >
-              <option value="">— Unassigned —</option>
-              {rmmOptions.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {[r.firstName, r.lastName].filter(Boolean).join(" ") ||
-                    r.username ||
-                    "User"}
+              <option value="">— Select —</option>
+              {timezones.map((tz) => (
+                <option key={tz.id} value={tz.id}>
+                  {tz.name}
                 </option>
               ))}
             </select>
-          </div>
-        )}
-      </div>
-
-      {/* Notes */}
-      <div className="spark-card p-6 space-y-2">
-        <p
-          className="mono text-[10px]"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-gold)",
-          }}
-        >
-          NOTES
-        </p>
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={4}
-          placeholder="Anything ops should know — parking, dock entrance, time-window quirks, etc."
-          className="w-full rounded-lg px-3 py-2 text-[15px] spark-input"
-          style={{
-            background: "var(--spark-bg)",
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text)",
-          }}
-        />
-      </div>
-
-      {/* Read-only summary of products (not editable here) */}
-      {request.products && request.products.length > 0 && (
-        <div className="spark-card p-6">
-          <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
             <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-text-meta)",
-              }}
+              className="text-xs mt-1.5 inline-flex items-center gap-1.5 m-0"
+              style={{ color: "var(--spark-text-meta)" }}
             >
-              PRODUCTS · {request.products.length} (READ-ONLY HERE)
+              <Clock size={12} strokeWidth={1.85} aria-hidden="true" />
+              <span>
+                Venue local time, not your browser — change to fix a mis-set zone
+              </span>
             </p>
-            <button
-              type="button"
-              onClick={() =>
-                navigate(`/request/edit-legacy/${request.uuid}`)
-              }
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.14em",
-                color: "var(--spark-sky)",
-              }}
-            >
-              EDIT IN FULL FORM →
-            </button>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {request.products.map(
-              (p) =>
-                p && (
-                  <span
-                    key={p.id}
-                    className="mono text-[10px] px-2.5 py-1 rounded-md"
-                    style={{
-                      letterSpacing: "0.12em",
-                      background: "rgba(var(--spark-ink-rgb),0.04)",
-                      border: "1px solid rgba(var(--spark-ink-rgb),0.1)",
-                      color: "var(--spark-text-secondary)",
-                    }}
-                  >
-                    {p.name?.toUpperCase()}
-                  </span>
-                ),
-            )}
-          </div>
-        </div>
-      )}
+        </section>
 
-      {/* Sticky submit footer */}
+        {/* Venue & routing */}
+        <section
+          className="p-5 sm:p-6 space-y-4"
+          style={{
+            borderColor: "var(--spark-hairline, var(--spark-border))",
+          }}
+          aria-label="Venue and routing"
+        >
+          <div className="flex items-center gap-2">
+            <MapPin
+              size={15}
+              strokeWidth={1.85}
+              style={{ color: "var(--spark-text-meta)" }}
+              aria-hidden="true"
+            />
+            <h2
+              className="text-sm font-semibold m-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              Venue &amp; routing
+            </h2>
+          </div>
+
+          <div>
+            <label
+              className="block text-xs font-medium mb-1.5"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Address *
+            </label>
+            <GooglePlacesInput
+              value={address}
+              onChange={(next) => {
+                setAddress(next);
+                setCoords(null);
+              }}
+              onResolved={(p) => {
+                setAddress(p.formattedAddress);
+                setCoords([p.lat, p.lng]);
+                if (p.timezoneId) {
+                  const match = matchTimezoneOption(p.timezoneId, timezones);
+                  if (match) setTimezoneId(String(match.id));
+                }
+              }}
+              placeholder="Start typing — Google suggestions appear"
+              className="w-full rounded-lg px-3 py-2 text-sm spark-input"
+              style={inputStyle}
+            />
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-3.5">
+            <div>
+              <label
+                htmlFor="edit-req-store-number"
+                className="block text-xs font-medium mb-1.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Store number
+              </label>
+              <input
+                id="edit-req-store-number"
+                type="text"
+                value={storeNumber}
+                onChange={(e) => setStoreNumber(e.target.value)}
+                placeholder="Optional (e.g. 1247)"
+                className="w-full rounded-lg px-3 py-2 text-sm spark-input"
+                style={inputStyle}
+              />
+            </div>
+
+            {rmmOptions.length > 0 ? (
+              <div>
+                <label
+                  htmlFor="edit-req-rmm"
+                  className="block text-xs font-medium mb-1.5"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  Routed to (RMM)
+                </label>
+                <select
+                  id="edit-req-rmm"
+                  value={rmmId}
+                  onChange={(e) => setRmmId(e.target.value)}
+                  className="w-full rounded-lg px-3 py-2 text-sm spark-input"
+                  style={inputStyle}
+                >
+                  <option value="">— Unassigned —</option>
+                  {rmmOptions.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {[r.firstName, r.lastName].filter(Boolean).join(" ") ||
+                        r.username ||
+                        "User"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        {/* Notes */}
+        <section
+          className="p-5 sm:p-6 space-y-3"
+          style={{
+            borderColor: "var(--spark-hairline, var(--spark-border))",
+          }}
+          aria-label="Notes"
+        >
+          <div className="flex items-center gap-2">
+            <StickyNote
+              size={15}
+              strokeWidth={1.85}
+              style={{ color: "var(--spark-text-meta)" }}
+              aria-hidden="true"
+            />
+            <h2
+              className="text-sm font-semibold m-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              Notes
+            </h2>
+          </div>
+          <textarea
+            aria-label="Activation notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={4}
+            placeholder="Anything ops should know — parking, dock entrance, time-window quirks, etc."
+            className="w-full rounded-lg px-3 py-2 text-sm spark-input resize-y"
+            style={inputStyle}
+          />
+        </section>
+
+        {/* Read-only summary of products (not editable here) */}
+        {request.products && request.products.length > 0 ? (
+          <section
+            className="p-5 sm:p-6 space-y-3"
+            style={{
+              borderColor: "var(--spark-hairline, var(--spark-border))",
+            }}
+            aria-label="Products"
+          >
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <Package
+                  size={15}
+                  strokeWidth={1.85}
+                  style={{ color: "var(--spark-text-meta)" }}
+                  aria-hidden="true"
+                />
+                <h2
+                  className="text-sm font-semibold m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Products ({request.products.length})
+                </h2>
+                <span
+                  className="text-xs"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Read-only here
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(`/request/edit-legacy/${request.uuid}`)
+                }
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
+              >
+                <span>Edit in full form</span>
+                <ExternalLink size={12} strokeWidth={1.85} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {request.products.map(
+                (p) =>
+                  p && (
+                    <span
+                      key={p.id}
+                      className="text-xs px-2.5 py-1 rounded-md font-medium"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-hairline, var(--spark-border))",
+                        color: "var(--spark-text-secondary)",
+                      }}
+                    >
+                      {p.name}
+                    </span>
+                  ),
+              )}
+            </div>
+          </section>
+        ) : null}
+      </div>
+
+      {/* Sticky Save / Cancel bar */}
       <div
-        className="sticky bottom-0 -mx-1 sm:mx-0 px-3 py-3 flex items-center justify-between gap-3 flex-wrap"
+        className="sticky bottom-0 z-20 -mx-1 sm:mx-0 px-4 py-3 rounded-xl flex items-center justify-between gap-3 flex-wrap"
         style={{
-          background: "rgba(var(--spark-bg-rgb),0.9)",
-          backdropFilter: "blur(12px)",
-          borderTop: "1px solid var(--spark-border, #1f2418)",
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-hairline, var(--spark-border))",
+          boxShadow: "var(--spark-elev-2, 0 -4px 20px rgba(0,0,0,0.12))",
+          paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
         }}
       >
         <button
           type="button"
           onClick={() => navigate(`/request/edit-legacy/${request.uuid}`)}
-          className="mono text-[10px]"
-          style={{
-            letterSpacing: "0.14em",
-            color: "var(--spark-text-meta)",
-          }}
+          className="spark-btn-ghost !py-2 !px-3 !text-xs"
         >
-          ↗ FULL FORM
+          <ExternalLink size={13} strokeWidth={1.85} aria-hidden="true" />
+          <span>Full form</span>
         </button>
-        <button
-          type="submit"
-          disabled={submitting}
-          className="px-5 py-3 rounded-xl text-sm font-semibold"
-          style={{
-            background: "var(--spark-lime)",
-            color: "var(--spark-on-accent)",
-            opacity: submitting ? 0.5 : 1,
-          }}
-        >
-          {submitting ? "Saving…" : "Save changes"}
-        </button>
+        <div className="flex items-center gap-2 ml-auto">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => navigate(`/request/view/${request.uuid}`)}
+            className="spark-btn-ghost !py-2 !px-3.5 !text-xs disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="spark-btn-primary !py-2 !px-4 !text-xs disabled:opacity-50"
+          >
+            {submitting ? "Saving…" : "Save changes"}
+          </button>
+        </div>
       </div>
     </form>
   );

@@ -44,6 +44,10 @@ import { useAuthStore } from "@/store/authStore";
 import { useSidebarCounts } from "@/hooks/useSidebarCounts";
 import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQuery";
 import type { TenantRequestsRollupQuery as TenantRequestsRollupQueryType } from "@api/queries/__generated__/TenantRequestsRollupQuery.graphql";
+import {
+  StageLiveActivityProbe,
+  WeeklySummaryLiveProbe,
+} from "./LiveActivityProbes";
 
 import WeeklySummaryCard from "@/components/ai/WeeklySummaryCard";
 import { requestDateKey } from "@/lib/requestDateKey";
@@ -72,7 +76,9 @@ const LazyBrandComparePanel = lazy(
 );
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
-import { ProgramPerformanceStage } from "@/components/charts/ProgramPerformanceStage";
+import {
+  ProgramPerformanceStage,
+} from "@/components/charts/ProgramPerformanceStage";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import {
   computeSnapshotHorizon,
@@ -153,6 +159,37 @@ const dayKey = (d: Date) => {
 };
 
 const isoDay = (d: Date) => dayKey(d);
+
+/**
+ * Determines whether a brand workspace already has live program activity
+ * (scheduled/completed activations, walk-ups, recaps, sampled consumers, or a
+ * published weekly summary) so tall setup cards auto-collapse into a quiet
+ * 1-line setup pill instead of hijacking active workspaces.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function hasLiveProgramSignals(signals: {
+  tracker?: number;
+  upcoming?: number;
+  recapsDue?: number;
+  done30d?: number;
+  recapsNeedsReview?: number;
+  pendingWalkups?: number;
+  totalSampled?: number;
+  eventsRun?: number;
+  weeklySummary?: string | null;
+}): boolean {
+  return (
+    (signals.tracker ?? 0) > 0 ||
+    (signals.upcoming ?? 0) > 0 ||
+    (signals.recapsDue ?? 0) > 0 ||
+    (signals.done30d ?? 0) > 0 ||
+    (signals.recapsNeedsReview ?? 0) > 0 ||
+    (signals.pendingWalkups ?? 0) > 0 ||
+    (signals.totalSampled ?? 0) > 0 ||
+    (signals.eventsRun ?? 0) > 0 ||
+    Boolean((signals.weeklySummary ?? "").trim())
+  );
+}
 
 function parseClientHorizonParam(
   raw: string | null | undefined,
@@ -711,8 +748,64 @@ const ClientInner: React.FC = () => {
   const brandLabel =
     tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) ||
     tenantMeta?.requestUrlName;
+  const [observedStageActivity, setObservedStageActivity] = useState<{
+    tenantId: string;
+    totalSampled: number;
+    eventsRun: number;
+  } | null>(null);
+  const [observedWeeklySummary, setObservedWeeklySummary] = useState<{
+    tenantId: string;
+    weeklySummary: string | null;
+  } | null>(null);
+  const handleStageActivityObserved = useCallback(
+    (next: { tenantId: string; totalSampled: number; eventsRun: number }) => {
+      setObservedStageActivity((prev) =>
+        prev &&
+        prev.tenantId === next.tenantId &&
+        prev.totalSampled === next.totalSampled &&
+        prev.eventsRun === next.eventsRun
+          ? prev
+          : next,
+      );
+    },
+    [],
+  );
+  const handleWeeklySummaryObserved = useCallback(
+    (next: { tenantId: string; weeklySummary: string | null }) => {
+      setObservedWeeklySummary((prev) =>
+        prev &&
+        prev.tenantId === next.tenantId &&
+        prev.weeklySummary === next.weeklySummary
+          ? prev
+          : next,
+      );
+    },
+    [],
+  );
+  const tenantIdStr = tenantId ? String(tenantId) : "";
+  const stageActivityForTenant =
+    observedStageActivity && observedStageActivity.tenantId === tenantIdStr
+      ? observedStageActivity
+      : null;
+  const weeklySummaryForTenant =
+    observedWeeklySummary && observedWeeklySummary.tenantId === tenantIdStr
+      ? observedWeeklySummary.weeklySummary
+      : null;
+  const hasLiveFromCounts = hasLiveProgramSignals({
+    tracker: counts.tracker,
+    upcoming: counts.upcoming,
+    recapsDue: counts.recapsDue,
+    done30d: counts.done30d,
+    recapsNeedsReview: counts.recapsNeedsReview,
+    pendingWalkups: counts.pendingWalkups,
+  });
   const hasLiveProgram =
-    counts.tracker > 0 || counts.upcoming > 0 || counts.recapsDue > 0;
+    hasLiveFromCounts ||
+    hasLiveProgramSignals({
+      totalSampled: stageActivityForTenant?.totalSampled ?? 0,
+      eventsRun: stageActivityForTenant?.eventsRun ?? 0,
+      weeklySummary: weeklySummaryForTenant,
+    });
 
   return (
     <div className="space-y-5 w-full spark-fade-in spark-scale">
@@ -1236,6 +1329,28 @@ const ClientInner: React.FC = () => {
             </div>
           </SparkSheet>
         </Suspense>
+      ) : null}
+      {!hasLiveFromCounts && tenantId ? (
+        <>
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <StageLiveActivityProbe
+                tenantId={tenantId}
+                startDate={horizonWindow.startDate}
+                endDate={horizonWindow.endDate}
+                onObserved={handleStageActivityObserved}
+              />
+            </Suspense>
+          </ErrorBoundary>
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <WeeklySummaryLiveProbe
+                tenantId={tenantId}
+                onObserved={handleWeeklySummaryObserved}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        </>
       ) : null}
     </div>
   );

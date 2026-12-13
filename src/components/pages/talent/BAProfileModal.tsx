@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { ChevronDown, ChevronUp, Copy, Download, MessageSquare, X } from "lucide-react";
 import { AmbassadorProfileDetailQuery } from "@/api/queries/AmbassadorProfileDetailQuery";
 import type { AmbassadorProfileDetailQuery as AmbassadorProfileDetailQueryType } from "@api/queries/__generated__/AmbassadorProfileDetailQuery.graphql";
 import { OpenChatThreadMutation } from "@/api/mutations/OpenChatThreadMutation";
@@ -42,23 +43,38 @@ type Props = {
   onClose: () => void;
 };
 
-const labelMini: React.CSSProperties = {
-  fontFamily: "var(--font-mono, monospace)",
-  fontSize: 9,
-  letterSpacing: "0.16em",
-  color: "var(--spark-text-meta)",
-  textTransform: "uppercase",
-};
+const CloseIconButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label="Close"
+    title="Close"
+    className="h-7 w-7 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors spark-row-hover shrink-0"
+    style={{
+      color: "var(--spark-text-meta)",
+      border: "1px solid var(--spark-border)",
+      background: "transparent",
+    }}
+  >
+    <X size={14} strokeWidth={2} aria-hidden="true" />
+  </button>
+);
 
 const StatBlock: React.FC<{ value: string; label: string }> = ({
   value,
   label,
 }) => (
-  <div className="text-center">
-    <p className="tab-num text-xl font-bold" style={{ color: "var(--spark-lime)" }}>
+  <div
+    className="px-3 py-3 text-center"
+    style={{ background: "var(--spark-surface)" }}
+  >
+    <p
+      className="tab-num text-xl font-bold"
+      style={{ color: "var(--spark-text)" }}
+    >
       {value}
     </p>
-    <p style={labelMini}>{label}</p>
+    <p className="label-mini mt-0.5">{label}</p>
   </div>
 );
 
@@ -118,6 +134,7 @@ const ProfileInner: React.FC<{
   // thread uuid is what <ChatConversation> needs; once we have it the
   // DM area swaps from the button to the full conversation pane.
   const [threadUuid, setThreadUuid] = useState<string | null>(null);
+  const [dmCollapsed, setDmCollapsed] = useState(false);
   const [commitOpenThread, openingThread] =
     useMutation<OpenChatThreadMutationType>(OpenChatThreadMutation);
 
@@ -142,9 +159,7 @@ const ProfileInner: React.FC<{
       <div>
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-bold text-lg">Profile unavailable</h3>
-          <button type="button" onClick={onClose} style={labelMini}>
-            CLOSE
-          </button>
+          <CloseIconButton onClick={onClose} />
         </div>
         <p style={{ color: "var(--spark-text-meta)" }} className="text-sm">
           This BA isn't reachable in your current workspace, or no longer
@@ -176,6 +191,7 @@ const ProfileInner: React.FC<{
         const uuid = res?.openChatThread?.uuid;
         if (uuid) {
           setThreadUuid(String(uuid));
+          setDmCollapsed(false);
         } else {
           showAlert("Couldn't open the conversation.", "error");
         }
@@ -237,41 +253,50 @@ const ProfileInner: React.FC<{
           <div className="min-w-0">
             <h3 className="font-bold text-lg truncate">{fullName}</h3>
             {(p.college || p.inCollege) && (
-              <p style={labelMini} className="mt-0.5 truncate">
+              <p className="text-xs mt-0.5 truncate" style={{ color: "var(--spark-text-meta)" }}>
                 {p.college || "Student"}
-                {p.inCollege ? " · IN COLLEGE" : ""}
+                {p.inCollege ? " · In college" : ""}
               </p>
             )}
           </div>
         </div>
-        <button onClick={onClose} style={labelMini} aria-label="Close">
-          CLOSE
-        </button>
+        <CloseIconButton onClick={onClose} />
       </div>
 
-      {/* Stats */}
+      {/* Stats — neutral 3-cell fused KPI band */}
       <div
-        className="mt-5 pt-4 grid grid-cols-3 gap-2"
-        style={{ borderTop: "1px solid var(--spark-border)" }}
+        data-testid="ba-profile-kpi-band"
+        className="spark-kpi-band mt-5"
       >
-        <StatBlock value={stats.rating} label="RATING" />
-        <StatBlock value={stats.jobs} label="JOBS" />
-        <StatBlock value={stats.onTime} label="ON-TIME" />
+        <div
+          className="grid grid-cols-3 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          <StatBlock value={stats.rating} label="Rating" />
+          <StatBlock value={stats.jobs} label="Jobs" />
+          <StatBlock value={stats.onTime} label="On-time" />
+        </div>
       </div>
 
       {/* Reliability — completed vs dropped (+ claimed). Same dependability
           signal that orders open-shift alerts most-reliable-first. */}
-      <div className="mt-2 spark-card p-3">
+      <div
+        className="mt-3 px-3.5 py-2.5 rounded-xl border"
+        style={{
+          background: "var(--spark-surface-2)",
+          borderColor: "var(--spark-border)",
+        }}
+      >
         <div className="flex items-center justify-between gap-2">
-          <span style={labelMini}>RELIABILITY</span>
+          <span className="label-mini">Reliability</span>
           <span
-            className="text-sm font-bold"
+            className="text-sm font-semibold tab-num"
             style={{
               color:
                 p.reliabilityScore == null
                   ? "var(--spark-text-meta)"
                   : p.reliabilityScore >= 70
-                    ? "var(--spark-lime)"
+                    ? "var(--spark-ok-ink)"
                     : p.reliabilityScore >= 40
                       ? "var(--spark-warn-badge-ink)"
                       : "var(--spark-danger-ink)",
@@ -283,104 +308,164 @@ const ProfileInner: React.FC<{
           </span>
         </div>
         {p.completedShifts + p.claimedShifts + p.droppedShifts > 0 && (
-          <p style={{ ...labelMini, letterSpacing: "0.04em", marginTop: 6 }}>
-            {p.completedShifts} COMPLETED · {p.claimedShifts} CLAIMED · {p.droppedShifts} DROPPED
+          <p
+            className="text-xs tab-num mt-1"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {p.completedShifts} completed · {p.claimedShifts} claimed · {p.droppedShifts} dropped
           </p>
         )}
       </div>
 
       {/* Contact */}
-      <div className="mt-5 grid sm:grid-cols-2 gap-2">
-        {email && (
-          <div className="flex items-center justify-between gap-2 spark-card p-2.5">
-            <a
-              href={`mailto:${email}`}
-              className="text-sm truncate"
-              style={{ color: "var(--spark-sky)", textDecoration: "none" }}
+      {(email || phone) && (
+        <div
+          className="mt-4 rounded-xl border overflow-hidden divide-y"
+          style={{
+            background: "var(--spark-surface)",
+            borderColor: "var(--spark-border)",
+          }}
+        >
+          {email && (
+            <div
+              className="flex items-center justify-between gap-2 px-3.5 py-2"
+              style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
             >
-              {email}
-            </a>
-            <button
-              onClick={() => copy(email, "Email")}
-              style={labelMini}
-              title="Copy email"
+              <a
+                href={`mailto:${email}`}
+                className="text-sm truncate hover:underline"
+                style={{ color: "var(--spark-sky)", textDecoration: "none" }}
+              >
+                {email}
+              </a>
+              <button
+                type="button"
+                onClick={() => copy(email, "Email")}
+                title="Copy email"
+                aria-label="Copy email"
+                className="h-7 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors spark-row-hover shrink-0"
+                style={{
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
+                  background: "transparent",
+                }}
+              >
+                <Copy size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                <span>Copy</span>
+              </button>
+            </div>
+          )}
+          {phone && (
+            <div
+              className="flex items-center justify-between gap-2 px-3.5 py-2"
+              style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
             >
-              COPY
-            </button>
-          </div>
-        )}
-        {phone && (
-          <div className="flex items-center justify-between gap-2 spark-card p-2.5">
-            <a
-              href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-              className="text-sm truncate"
-              style={{ color: "var(--spark-sky)", textDecoration: "none" }}
-            >
-              {phone}
-            </a>
-            <button
-              onClick={() => copy(phone, "Phone")}
-              style={labelMini}
-              title="Copy phone"
-            >
-              COPY
-            </button>
-          </div>
-        )}
-      </div>
+              <a
+                href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+                className="text-sm tab-num truncate hover:underline"
+                style={{ color: "var(--spark-sky)", textDecoration: "none" }}
+              >
+                {phone}
+              </a>
+              <button
+                type="button"
+                onClick={() => copy(phone, "Phone")}
+                title="Copy phone"
+                aria-label="Copy phone"
+                className="h-7 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors spark-row-hover shrink-0"
+                style={{
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
+                  background: "transparent",
+                }}
+              >
+                <Copy size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                <span>Copy</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* DM — open the real two-way thread inline */}
       <div className="mt-4">
         {!threadUuid ? (
           <button
+            type="button"
             onClick={openDM}
             disabled={openingThread}
-            className="px-4 py-2 rounded-xl text-sm font-semibold w-full"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-              opacity: openingThread ? 0.6 : 1,
-            }}
+            className="spark-btn-primary w-full"
           >
-            {openingThread
-              ? "Opening…"
-              : `DM ${firstName}`}
+            <MessageSquare size={14} strokeWidth={1.9} aria-hidden="true" />
+            <span>
+              {openingThread
+                ? "Opening…"
+                : `DM ${firstName}`}
+            </span>
           </button>
         ) : (
           <div
-            className="spark-card overflow-hidden"
-            style={{ padding: 0 }}
+            className="rounded-xl border overflow-hidden"
+            style={{
+              background: "var(--spark-surface)",
+              borderColor: "var(--spark-border)",
+            }}
           >
             <div
-              className="flex items-center justify-between px-4 py-2.5"
-              style={{ borderBottom: "1px solid var(--spark-border)" }}
+              className="flex items-center justify-between px-3.5 py-2"
+              style={{
+                borderBottom: dmCollapsed ? "none" : "1px solid var(--spark-border)",
+              }}
             >
-              <p style={labelMini}>DIRECT MESSAGE · {firstName.toUpperCase()}</p>
+              <p className="label-mini m-0">Direct message · {firstName}</p>
               <button
-                onClick={() => setThreadUuid(null)}
-                style={labelMini}
-                title="Collapse conversation"
+                type="button"
+                onClick={() => setDmCollapsed((prev) => !prev)}
+                title={dmCollapsed ? "Expand conversation" : "Collapse conversation"}
+                aria-label={dmCollapsed ? "Expand conversation" : "Collapse conversation"}
+                aria-expanded={!dmCollapsed}
+                className="h-7 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors spark-row-hover shrink-0"
+                style={{
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
+                  background: "transparent",
+                }}
               >
-                COLLAPSE
+                {dmCollapsed ? (
+                  <>
+                    <ChevronDown size={13.5} strokeWidth={2} aria-hidden="true" />
+                    <span>Expand</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronUp size={13.5} strokeWidth={2} aria-hidden="true" />
+                    <span>Collapse</span>
+                  </>
+                )}
               </button>
             </div>
-            <Suspense
-              fallback={
-                <div className="p-6" style={labelMini}>
-                  LOADING CONVERSATION…
-                </div>
-              }
-            >
-              {/* Reuse the exact Chat-page thread pane: history bubbles
-                  (inbound + outbound), scrollable newest-at-bottom, +
-                  reply box. Header hidden — the modal already shows the
-                  BA's name. Mark-as-read + push are handled inside. */}
-              <ChatConversation
-                threadUuid={threadUuid}
-                showHeader={false}
-                height="min(460px, 60vh)"
-              />
-            </Suspense>
+            {!dmCollapsed ? (
+              <Suspense
+                fallback={
+                  <div
+                    className="p-6 text-xs"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Loading conversation…
+                  </div>
+                }
+              >
+                {/* Reuse the exact Chat-page thread pane: history bubbles
+                    (inbound + outbound), scrollable newest-at-bottom, +
+                    reply box. Header hidden — the modal already shows the
+                    BA's name. Mark-as-read + push are handled inside. */}
+                <ChatConversation
+                  threadUuid={threadUuid}
+                  showHeader={false}
+                  height="min(460px, 60vh)"
+                />
+              </Suspense>
+            ) : null}
           </div>
         )}
       </div>
@@ -388,9 +473,7 @@ const ProfileInner: React.FC<{
       {/* Bio */}
       {p.bio && (
         <div className="mt-5">
-          <p style={labelMini} className="mb-1">
-            ABOUT
-          </p>
+          <p className="label-mini mb-1">About</p>
           <p
             className="text-sm"
             style={{ color: "var(--spark-text-secondary)", whiteSpace: "pre-wrap" }}
@@ -407,10 +490,10 @@ const ProfileInner: React.FC<{
             href={p.resumeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-sm"
-            style={{ color: "var(--spark-sky)", textDecoration: "none" }}
+            className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 no-underline"
           >
-            Download résumé
+            <Download size={13} strokeWidth={1.9} aria-hidden="true" />
+            <span>Download résumé</span>
           </a>
         </div>
       )}
@@ -418,9 +501,7 @@ const ProfileInner: React.FC<{
       {/* Photo gallery */}
       {p.photos.length > 0 && (
         <div className="mt-5">
-          <p style={labelMini} className="mb-2">
-            EVENT PHOTOS
-          </p>
+          <p className="label-mini mb-2">Event photos</p>
           <div className="grid grid-cols-3 gap-2">
             {p.photos.map((ph) =>
               ph.imageUrl ? (
@@ -456,8 +537,8 @@ const ProfileInner: React.FC<{
       {/* Brand Certifications */}
       {p.brandCertifications && p.brandCertifications.length > 0 ? (
         <div className="mt-5">
-          <p style={labelMini} className="mb-2">
-            BRAND CERTIFICATIONS · {p.brandCertifications.length}
+          <p className="label-mini mb-2">
+            Brand certifications · {p.brandCertifications.length}
           </p>
           <div className="flex flex-wrap gap-2">
             {p.brandCertifications.map((cert) => (
@@ -534,34 +615,44 @@ const ProfileInner: React.FC<{
 
       {/* Gig history */}
       <div className="mt-5">
-        <p style={labelMini} className="mb-2">
-          GIG HISTORY · {p.gigHistory.length}
+        <p className="label-mini mb-2">
+          Gig history · {p.gigHistory.length}
         </p>
         {p.gigHistory.length === 0 ? (
           <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
             No gigs in this workspace yet.
           </p>
         ) : (
-          <div className="space-y-1.5">
+          <div
+            className="rounded-xl border overflow-hidden divide-y"
+            style={{
+              background: "var(--spark-surface)",
+              borderColor: "var(--spark-border)",
+            }}
+          >
             {p.gigHistory.map((g) => (
               <div
                 key={g.eventUuid}
-                className="flex items-center justify-between gap-2 spark-card p-2.5"
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors spark-row-hover"
+                style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
               >
                 <div className="min-w-0">
                   <p className="text-sm font-medium truncate">
                     {g.venue || g.brandName || "Gig"}
                   </p>
-                  <p style={labelMini} className="truncate">
+                  <p
+                    className="text-xs truncate mt-0.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
                     {[g.brandName, g.stateCode].filter(Boolean).join(" · ") ||
                       "—"}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p style={labelMini}>{g.status?.toUpperCase()}</p>
+                  <p className="label-mini">{g.status || "—"}</p>
                   {g.date && (
                     <p
-                      className="text-[11px]"
+                      className="text-xs tab-num mt-0.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {new Date(g.date).toLocaleDateString()}
@@ -598,9 +689,7 @@ export default function BAProfileModal({
               <h3 className="font-bold text-lg truncate">
                 {fallbackName || "Loading profile…"}
               </h3>
-              <button type="button" onClick={onClose} style={labelMini}>
-                CLOSE
-              </button>
+              <CloseIconButton onClick={onClose} />
             </div>
             <p
               className="text-sm"

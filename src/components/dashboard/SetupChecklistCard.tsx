@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Check } from "lucide-react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { SetupChecklistQuery } from "@/api/queries/SetupChecklistQuery";
 import type { SetupChecklistQuery as QueryType } from "@api/queries/__generated__/SetupChecklistQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
@@ -12,6 +12,21 @@ import {
   setupProgress,
   showSetupChecklist,
 } from "./setupSteps";
+
+type SetupChecklistResponseShape = {
+  readonly setupProducts?: { readonly edges: ReadonlyArray<unknown> } | null;
+  readonly setupTemplates?: { readonly edges: ReadonlyArray<unknown> } | null;
+  readonly setupClients?: { readonly edges: ReadonlyArray<unknown> } | null;
+  readonly setupRequests?: { readonly edges: ReadonlyArray<unknown> } | null;
+  readonly setupRecaps?: { readonly edges: ReadonlyArray<unknown> } | null;
+  readonly setupLegacyRecaps?: { readonly edges: ReadonlyArray<unknown> } | null;
+  readonly setupTenant?: {
+    readonly id: string;
+    readonly uuid: unknown;
+    readonly name: string;
+    readonly checkinCode?: string | null;
+  } | null;
+};
 
 const readDismissed = (tenantId: string): boolean => {
   try {
@@ -25,33 +40,108 @@ const Body: React.FC<{ tenantId: string; onDismiss: () => void }> = ({
   tenantId,
   onDismiss,
 }) => {
-  const { user } = useAuthStore();
   // Bumped after a check-in link is issued so the step ticks off.
   const [refetchKey, setRefetchKey] = useState(0);
-  const data = useLazyLoadQuery<QueryType>(
+  const [expanded, setExpanded] = useState(false);
+  const rawData = useLazyLoadQuery<QueryType>(
     SetupChecklistQuery,
-    { tenantId, userUuid: user?.uuid ?? null },
+    { tenantId },
     { fetchPolicy: "store-and-network", fetchKey: refetchKey },
   );
-  const any = (c: { edges: ReadonlyArray<unknown> } | null | undefined) =>
+  const data = rawData as unknown as SetupChecklistResponseShape;
+  const any = (c: { readonly edges: ReadonlyArray<unknown> } | null | undefined) =>
     (c?.edges?.length ?? 0) > 0;
-  const tenant = (data.tenants?.edges ?? [])
-    .map((e) => e?.node)
-    .find(
-      (n) => n && (String(n.id) === tenantId || String(n.uuid) === tenantId),
-    );
+  const tenant = data.setupTenant ?? null;
   const facts = {
     hasProducts: any(data.setupProducts),
     hasRecapTemplate: any(data.setupTemplates),
     hasClientContact: any(data.setupClients),
     hasCheckinLink: Boolean((tenant?.checkinCode ?? "").trim()),
     hasEvent: any(data.setupRequests),
-    hasRecap: any(data.setupRecaps),
+    hasRecap: any(data.setupRecaps) || any(data.setupLegacyRecaps),
   };
   if (!showSetupChecklist(facts)) return null;
   const steps = buildSetupSteps(facts);
   const progress = setupProgress(steps);
   const name = tenant?.name;
+  const nextStep = steps.find((s) => !s.done) ?? null;
+  const isActiveBrand = facts.hasEvent || facts.hasRecap;
+
+  if (isActiveBrand && !expanded) {
+    return (
+      <section
+        aria-label="Workspace setup"
+        data-testid="setup-checklist-compact-bar"
+        className="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-full px-3.5 py-1.5 text-xs"
+        style={{
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-hairline, var(--spark-border))",
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+          <span
+            className="w-1.5 h-1.5 rounded-full shrink-0"
+            style={{ background: "var(--spark-ok-ink)" }}
+            aria-hidden="true"
+          />
+          <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+            Workspace setup
+          </span>
+          <span aria-hidden="true" style={{ color: "var(--spark-text-meta)" }}>
+            ·
+          </span>
+          <span className="tab-num font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+            {progress.done} of {progress.total} done
+          </span>
+          {nextStep ? (
+            <>
+              <span aria-hidden="true" style={{ color: "var(--spark-text-meta)" }}>
+                ·
+              </span>
+              {nextStep.to ? (
+                <Link
+                  to={nextStep.to}
+                  className="font-medium truncate no-underline hover:underline underline-offset-4 transition"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Next: {nextStep.label} →
+                </Link>
+              ) : (
+                <span className="font-medium truncate" style={{ color: "var(--spark-text)" }}>
+                  Next: {nextStep.label} →
+                </span>
+              )}
+            </>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            aria-expanded={false}
+            data-testid="setup-checklist-expand-btn"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium cursor-pointer transition spark-row-hover"
+            style={{
+              color: "var(--spark-text-secondary)",
+              background: "transparent",
+              border: "none",
+            }}
+          >
+            <span>Expand</span>
+            <ChevronDown size={12.5} strokeWidth={2} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="text-[11.5px] font-medium underline underline-offset-4 shrink-0 cursor-pointer bg-transparent border-0 p-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Hide
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="spark-card p-5 mb-5" aria-label="Workspace setup">
@@ -62,18 +152,33 @@ const Body: React.FC<{ tenantId: string; onDismiss: () => void }> = ({
               ? `Finish setting up ${name}`
               : "Finish setting up this client"}
           </h3>
-          <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
+          <p className="text-sm tab-num" style={{ color: "var(--spark-text-meta)" }}>
             {progress.done} of {progress.total} done
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="text-sm underline shrink-0"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
-          Hide
-        </button>
+        <div className="flex items-center gap-2.5 shrink-0">
+          {isActiveBrand ? (
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              aria-expanded={true}
+              data-testid="setup-checklist-collapse-btn"
+              className="inline-flex items-center gap-1 text-xs font-medium cursor-pointer bg-transparent border-0 p-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <span>Collapse</span>
+              <ChevronUp size={13} strokeWidth={2} aria-hidden="true" />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="text-sm underline shrink-0 cursor-pointer bg-transparent border-0 p-0"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            Hide
+          </button>
+        </div>
       </div>
       <div
         className="h-1 rounded-full mb-4 overflow-hidden"
@@ -160,6 +265,7 @@ const SetupChecklistCard: React.FC = () => {
   if (!id || dismissed) return null;
   return (
     <Body
+      key={id}
       tenantId={id}
       onDismiss={() => {
         try {

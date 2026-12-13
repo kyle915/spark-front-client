@@ -108,23 +108,29 @@ function asStringMap(raw: unknown): Record<string, string> {
 
 export async function fetchBrandOnboardingSnapshot(
   tenantId: string,
-  options: { isIgniteAdmin?: boolean; fallbackLogoUrl?: string | null; fallbackName?: string | null } = {},
+  options: {
+    isIgniteAdmin?: boolean;
+    fallbackLogoUrl?: string | null;
+    fallbackName?: string | null;
+    bypassCache?: boolean;
+  } = {},
 ): Promise<BrandOnboardingSnapshot> {
+  const bypassCache = options.bypassCache ?? false;
   const [identityRes, kitRes, workspaceRes] = await Promise.allSettled([
     executeAuthenticatedGraphQL<TenantAndThemePayload>(
       TENANT_IDENTITY_QUERY,
       { tenantId },
-      { operationKind: "query", bypassCache: true },
+      { operationKind: "query", bypassCache },
     ),
     executeAuthenticatedGraphQL<BrandKitPayload>(
       BRAND_KIT_QUERY,
       { tenantId },
-      { operationKind: "query", bypassCache: true },
+      { operationKind: "query", bypassCache },
     ),
     executeAuthenticatedGraphQL<WorkspaceOverviewPayload>(
       WORKSPACE_OVERVIEW_QUERY,
       { tenantId },
-      { operationKind: "query", bypassCache: true },
+      { operationKind: "query", bypassCache },
     ),
   ]);
 

@@ -36,7 +36,6 @@ import { looksLikeRouteId, usePageCrumb } from "./pageCrumb";
 import { dispatchOpenJump } from "@/motion/opsMotion";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { SparkEmblem } from "@/components/ai/SparkEmblem";
-import { PublicFormPill } from "./PublicFormPill";
 import { publicFormCtaLabel } from "./publicFormCtaLabel";
 import { usePublicFormLink } from "@/hooks/usePublicFormLink";
 import { useMobileNav } from "./MobileNavContext";
@@ -85,21 +84,9 @@ const useBreadcrumb = (isClient: boolean): CrumbParts => {
   }, [pathname, pageCrumb, isClient]);
 };
 
-function PublicFormPillSlot({ className = "" }: { className?: string }) {
-  const publicForm = usePublicFormLink();
-  return (
-    <PublicFormPill
-      slug={publicForm?.slug}
-      url={publicForm?.url}
-      kind={publicForm?.kind}
-      className={className}
-    />
-  );
-}
-
 /**
- * Account-menu twin of the top-bar link pill, so the public request /
- * check-in link is one click away on screens too narrow for the pill.
+ * Account-menu twin of the public request / check-in link, so it stays
+ * one click away without crowding the topbar.
  */
 function PublicLinkMenuItem({ onDone }: { onDone: () => void }) {
   const publicForm = usePublicFormLink();
@@ -234,7 +221,7 @@ export const SparkTopbar: React.FC = () => {
 
   return (
     <header
-      className="sticky top-0 z-30 min-h-[48px] px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 sm:gap-3 flex-nowrap"
+      className="sticky top-0 z-30 min-h-[48px] md:min-h-[51px] px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 sm:gap-3 flex-nowrap"
       style={{
         background: "color-mix(in srgb, var(--spark-bg) 92%, transparent)",
         borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -242,7 +229,7 @@ export const SparkTopbar: React.FC = () => {
         backdropFilter: "saturate(180%) blur(16px)",
       }}
     >
-      {/* Left: menu + quiet breadcrumb + (optional) public share-link pill */}
+      {/* Left: menu + quiet breadcrumb + client scope controls */}
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <button
           type="button"
@@ -271,7 +258,7 @@ export const SparkTopbar: React.FC = () => {
         <div
           className={`min-w-0 ${isClient || clientName ? "hidden md:block" : ""}`}
         >
-        <nav className="spark-crumb min-w-0" aria-label="Breadcrumb">
+        <nav className="spark-crumb spark-scale min-w-0" aria-label="Breadcrumb">
           {crumbHidesRepeatedParent(pathname, crumb.parent, crumb.current) ? null : (
             <>
               <span className="spark-crumb-root hidden sm:inline">
@@ -305,14 +292,6 @@ export const SparkTopbar: React.FC = () => {
           </span>
         ) : null}
 
-        {/* Wide screens only: on a 13" laptop this pill pushed the bar onto
-            two rows. */}
-        <div className="hidden 2xl:block">
-          <Suspense fallback={null}>
-            <PublicFormPillSlot className="ml-2" />
-          </Suspense>
-        </div>
-
         {isClient ? <TerritoryControl /> : null}
         {isClient ? <DistributorScopeBadge /> : null}
       </div>
@@ -323,7 +302,7 @@ export const SparkTopbar: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate("/requests/create")}
-          className="hidden sm:flex md:hidden items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition hover:opacity-90 active:scale-[0.99]"
+          className="hidden sm:flex md:hidden items-center gap-1.5 h-8 px-3 sm:px-3.5 rounded-[8px] text-xs font-semibold transition hover:opacity-90 active:scale-[0.99]"
           aria-label="Create Request"
           style={{
             background: "var(--spark-lime)",
@@ -339,54 +318,27 @@ export const SparkTopbar: React.FC = () => {
           <span>New</span>
         </button>
 
-        <button
-          type="button"
-          data-spark-jump
-          onClick={(e) => openJump(e.currentTarget)}
-          className="spark-focus-ring flex items-center gap-2 px-2.5 py-1.5 rounded-[8px] text-xs transition hover:opacity-100"
+        <div
+          className="inline-flex items-center h-8 rounded-[8px] overflow-hidden"
           style={{
-            color: "var(--spark-text-secondary)",
             border: "1px solid var(--spark-border)",
             background: "var(--spark-surface)",
           }}
-          aria-label="Jump to a page or recap"
         >
-          <Search size={14} strokeWidth={1.85} />
-          <span className="hidden sm:inline">Jump</span>
-          <span
-            className="hidden lg:inline ml-2 mono-code text-[10px] px-1.5 py-0.5 rounded-[5px]"
-            style={{
-              background: "var(--spark-surface-2)",
-              color: "var(--spark-text-meta)",
-              border: "1px solid var(--spark-hairline, var(--spark-border))",
-            }}
-          >
-            ⌘K
-          </span>
-        </button>
-
-        {Boolean(tenantId) || !isClient ? (
           <button
             type="button"
-            data-testid="ask-spark-launcher"
-            onMouseEnter={warmAskSpark}
-            onFocus={warmAskSpark}
-            onClick={() =>
-              dispatchOpenAskSpark({
-                tenantId: tenantId ? String(tenantId) : undefined,
-              })
-            }
-            className="spark-focus-ring hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition hover:opacity-90 active:scale-[0.985]"
+            data-spark-jump
+            onClick={(e) => openJump(e.currentTarget)}
+            className="spark-focus-ring inline-flex items-center h-full gap-1.5 px-2.5 text-xs font-medium transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
             style={{
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-              background: "var(--spark-surface)",
+              color: "var(--spark-text-secondary)",
+              background: "transparent",
+              border: "none",
             }}
-            aria-label="Open Ask Spark (⌘J)"
-            title="Ask Spark about your program (⌘J)"
+            aria-label="Jump to a page or recap"
           >
-            <SparkEmblem size={13} />
-            <span className="leading-none">Ask Spark</span>
+            <Search size={13} strokeWidth={1.85} aria-hidden="true" />
+            <span className="hidden sm:inline">Jump</span>
             <span
               className="hidden lg:inline ml-1 mono-code text-[10px] px-1.5 py-0.5 rounded-[5px]"
               style={{
@@ -395,10 +347,52 @@ export const SparkTopbar: React.FC = () => {
                 border: "1px solid var(--spark-hairline, var(--spark-border))",
               }}
             >
-              ⌘J
+              ⌘K
             </span>
           </button>
-        ) : null}
+
+          {Boolean(tenantId) || !isClient ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="hidden md:block self-stretch w-px shrink-0"
+                style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+              />
+              <button
+                type="button"
+                data-testid="ask-spark-launcher"
+                onMouseEnter={warmAskSpark}
+                onFocus={warmAskSpark}
+                onClick={() =>
+                  dispatchOpenAskSpark({
+                    tenantId: tenantId ? String(tenantId) : undefined,
+                  })
+                }
+                className="spark-focus-ring hidden md:inline-flex items-center h-full gap-1.5 px-2.5 text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.985]"
+                style={{
+                  color: "var(--spark-text)",
+                  background: "transparent",
+                  border: "none",
+                }}
+                aria-label="Open Ask Spark (⌘J)"
+                title="Ask Spark about your program (⌘J)"
+              >
+                <SparkEmblem size={13} />
+                <span className="leading-none">Ask Spark</span>
+                <span
+                  className="hidden lg:inline ml-0.5 mono-code text-[10px] px-1.5 py-0.5 rounded-[5px]"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-text-meta)",
+                    border: "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  ⌘J
+                </span>
+              </button>
+            </>
+          ) : null}
+        </div>
 
         {canToggleRole ? (
           <div className="hidden xl:block">

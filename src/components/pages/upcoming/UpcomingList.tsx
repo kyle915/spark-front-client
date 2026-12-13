@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router";
-import { Store } from "lucide-react";
+import { CalendarPlus, Eye, Store } from "lucide-react";
 import {
   formatUpcomingDayHeading as fmtDay,
   formatUpcomingTimeRange as fmtTimeRange,
@@ -42,6 +42,15 @@ export type UpcomingRow = {
   address?: string | null;
   /** Global Relay Request ID for StoreSheet drill-down (zero extra query). */
   globalRequestId?: string | null;
+  /** Linked Request UUID for RequestQuickPeekSheet enrichment (zero extra query). */
+  requestUuid?: string | null;
+  /** Linked Event global ID for RequestQuickPeekSheet roster enrichment. */
+  eventId?: string | null;
+  /** Linked Event UUID for quick-peek actions. */
+  eventUuid?: string | null;
+  /** Filed recap count & target event UUID from already-fetched RequestsQuery. */
+  recapsFiledCount?: number;
+  recapEventUuid?: string | null;
   /** Staffing & scheduling metadata enriched from already-fetched RequestsQuery. */
   assignedBaCount?: number;
   confirmedBaCount?: number;
@@ -93,10 +102,16 @@ function StatusPill({ row }: { row: UpcomingRow }) {
 
 function Row({
   row,
+  isActive,
+  onPeek,
+  onDownloadIcs,
   onReschedule,
   onPeekStore,
 }: {
   row: UpcomingRow;
+  isActive?: boolean;
+  onPeek?: (row: UpcomingRow) => void;
+  onDownloadIcs?: (row: UpcomingRow) => void;
   onReschedule?: (row: UpcomingRow) => void;
   onPeekStore?: (row: UpcomingRow) => void;
 }) {
@@ -107,12 +122,32 @@ function Row({
   const name = row.name.trim() || "Untitled";
   const canReschedule = Boolean(onReschedule) && isUpcomingRowReschedulable(row);
   return (
-    <li className="flex items-center justify-between gap-2">
+    <li
+      className="flex items-center justify-between gap-2 transition-colors"
+      style={
+        isActive
+          ? { background: "var(--spark-selected-row, rgba(var(--spark-ink-rgb), 0.05))" }
+          : undefined
+      }
+    >
       <Link
         to={to}
         state={{
           from: `${location.pathname}${location.search}`,
           fromLabel: "Upcoming",
+        }}
+        onClick={(e) => {
+          if (
+            onPeek &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            !e.shiftKey &&
+            !e.altKey &&
+            e.button === 0
+          ) {
+            e.preventDefault();
+            onPeek(row);
+          }
         }}
         className="spark-upcoming-row flex-1 min-w-0"
       >
@@ -146,6 +181,38 @@ function Row({
         </span>
       </Link>
       <div className="shrink-0 mr-3 flex items-center gap-1.5">
+        {onPeek ? (
+          <button
+            type="button"
+            onClick={() => onPeek(row)}
+            className="p-1.5 rounded-lg text-xs transition hover:opacity-80 cursor-pointer"
+            style={{
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text-secondary)",
+              background: "transparent",
+            }}
+            aria-label={`Quick peek ${name}`}
+            title="Quick peek (J/K to step)"
+          >
+            <Eye size={14} strokeWidth={1.8} />
+          </button>
+        ) : null}
+        {onDownloadIcs ? (
+          <button
+            type="button"
+            onClick={() => onDownloadIcs(row)}
+            className="p-1.5 rounded-lg text-xs transition hover:opacity-80 cursor-pointer"
+            style={{
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text-secondary)",
+              background: "transparent",
+            }}
+            aria-label={`Download .ics calendar invite for ${name}`}
+            title="Download .ics invite"
+          >
+            <CalendarPlus size={14} strokeWidth={1.8} />
+          </button>
+        ) : null}
         {onPeekStore ? (
           <button
             type="button"
@@ -184,11 +251,17 @@ function Row({
 export function UpcomingList({
   rows,
   today,
+  activeKey,
+  onPeek,
+  onDownloadIcs,
   onReschedule,
   onPeekStore,
 }: {
   rows: UpcomingRow[];
   today: string;
+  activeKey?: string | null;
+  onPeek?: (row: UpcomingRow) => void;
+  onDownloadIcs?: (row: UpcomingRow) => void;
   onReschedule?: (row: UpcomingRow) => void;
   onPeekStore?: (row: UpcomingRow) => void;
 }) {
@@ -208,14 +281,20 @@ export function UpcomingList({
               </span>
             </h2>
             <ul className="spark-upcoming-list">
-              {items.map((r) => (
-                <Row
-                  key={`${r.source}-${r.uuid}`}
-                  row={r}
-                  onReschedule={onReschedule}
-                  onPeekStore={onPeekStore}
-                />
-              ))}
+              {items.map((r) => {
+                const rowKey = `${r.source}-${r.uuid}`;
+                return (
+                  <Row
+                    key={rowKey}
+                    row={r}
+                    isActive={activeKey === rowKey}
+                    onPeek={onPeek}
+                    onDownloadIcs={onDownloadIcs}
+                    onReschedule={onReschedule}
+                    onPeekStore={onPeekStore}
+                  />
+                );
+              })}
             </ul>
           </section>
         );

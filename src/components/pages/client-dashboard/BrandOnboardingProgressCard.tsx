@@ -40,19 +40,34 @@ export const BrandOnboardingProgressView: React.FC<
   onDismiss,
 }) => {
   const remaining = summary.steps.filter((s) => !s.done);
-  const nextStep = remaining[0] ?? null;
+  const nextRaw = remaining[0] ?? null;
+  const nextStep = nextRaw
+    ? {
+        ...nextRaw,
+        href: `/setup-guide?step=${nextRaw.id}#brand-onboarding`,
+      }
+    : null;
 
   if (hasLiveProgram && !expanded) {
     return (
       <section
         aria-label="Brand workspace onboarding progress"
         data-testid="brand-onboarding-compact-bar"
-        className="spark-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-full px-3.5 py-1.5 text-xs"
+        style={{
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-hairline, var(--spark-border))",
+        }}
       >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 text-xs">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
           <span
-            className="mono text-[10px] uppercase tracking-[0.14em] font-semibold"
-            style={{ color: "var(--spark-text-meta)" }}
+            className="w-1.5 h-1.5 rounded-full shrink-0"
+            style={{ background: "var(--spark-ok-ink)" }}
+            aria-hidden="true"
+          />
+          <span
+            className="font-semibold"
+            style={{ color: "var(--spark-text)" }}
           >
             Workspace setup
           </span>
@@ -61,7 +76,7 @@ export const BrandOnboardingProgressView: React.FC<
           </span>
           <span
             className="font-medium tab-num"
-            style={{ color: "var(--spark-text)" }}
+            style={{ color: "var(--spark-text-secondary)" }}
           >
             {summary.doneCount} of {summary.totalCount} complete
           </span>
@@ -73,36 +88,46 @@ export const BrandOnboardingProgressView: React.FC<
               >
                 ·
               </span>
-              <span
-                className="truncate"
-                style={{ color: "var(--spark-text-secondary)" }}
+              <Link
+                to={nextStep.href}
+                className="font-medium truncate no-underline hover:underline underline-offset-4 transition"
+                style={{ color: "var(--spark-text)" }}
               >
-                Next: {nextStep.title}
-              </span>
+                Next: {nextStep.title} →
+              </Link>
             </>
           ) : null}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={onToggleExpanded}
             aria-expanded={false}
             data-testid="brand-onboarding-expand-btn"
-            className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium cursor-pointer transition spark-row-hover"
+            style={{
+              color: "var(--spark-text-secondary)",
+              background: "transparent",
+              border: "none",
+            }}
           >
             <span>Expand</span>
-            <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+            <ChevronDown size={12.5} strokeWidth={2} aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss setup progress card"
             title="Dismiss"
-            className="rounded-lg p-1 cursor-pointer transition spark-row-hover"
-            style={{ color: "var(--spark-text-meta)" }}
+            className="rounded-full p-1 cursor-pointer transition spark-row-hover"
+            style={{
+              color: "var(--spark-text-meta)",
+              background: "transparent",
+              border: "none",
+            }}
           >
-            <X size={14} strokeWidth={1.85} />
+            <X size={13.5} strokeWidth={1.85} />
           </button>
         </div>
       </section>

@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { Award } from "lucide-react";
 import {
   filterRmmCandidates,
   type PeopleTab,
@@ -7,109 +8,173 @@ import {
 
 export type { PeopleTab, PersonRow } from "./peopleRoutingHelpers";
 
-export const PeopleTabsSwitcher: React.FC<{
+export interface PeopleTabsSwitcherProps {
   activeTab: PeopleTab;
   onChangeTab: (tab: PeopleTab) => void;
   peopleCount?: number;
   summaryText?: string;
-}> = ({ activeTab, onChangeTab, peopleCount, summaryText }) => (
-  <div className="flex flex-wrap items-center justify-between gap-3">
-    <div
-      role="tablist"
-      aria-label="People workspace sections"
-      className="inline-flex items-center gap-1 p-1 rounded-2xl"
-      style={{
-        background: "var(--spark-surface)",
-        border: "1px solid var(--spark-border)",
-      }}
-    >
-      {(
-        [
-          {
-            id: "people" as const,
-            label: "People",
-            badge:
-              typeof peopleCount === "number" && peopleCount > 0
-                ? String(peopleCount)
-                : null,
-          },
-          {
-            id: "routing" as const,
-            label: "Notifications & Routing",
-            badge: null,
-          },
-          {
-            id: "compliance" as const,
-            label: "Compliance Queue",
-            badge: null,
-          },
-        ]
-      ).map((t) => {
-        const isActive = activeTab === t.id;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            onClick={() => onChangeTab(t.id)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition"
-            style={{
-              background: isActive ? "var(--spark-selected-bg)" : "transparent",
-              color: isActive ? "var(--spark-selected-ink)" : "rgba(var(--spark-ink-rgb),0.68)",
-              boxShadow: isActive
-                ? "0 0 16px rgba(var(--spark-accent-rgb),0.28)"
-                : "none",
-            }}
-          >
-            <span>{t.label}</span>
-            {t.badge && (
-              <span
-                className="mono text-[10px] px-1.5 py-0.5 rounded-md"
-                style={{
-                  background: isActive
-                    ? "rgba(var(--spark-bg-rgb),0.16)"
-                    : "rgba(var(--spark-ink-rgb),0.08)",
-                  color: isActive ? "var(--spark-on-accent)" : "rgba(var(--spark-ink-rgb),0.7)",
-                }}
-              >
-                {t.badge}
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
+  showCompliance?: boolean;
+  complianceCount?: number;
+  onOpenCompliance?: () => void;
+  showLeaderboard?: boolean;
+  leaderboardActive?: boolean;
+  onSelectLeaderboard?: () => void;
+  renderLeaderboardTab?: (props: {
+    active: boolean;
+    onClick: () => void;
+    className: string;
+    style: React.CSSProperties;
+  }) => React.ReactNode;
+}
 
-    {activeTab === "people" && summaryText && (
-      <button
-        type="button"
-        onClick={() => onChangeTab("routing")}
-        className="px-3.5 py-2 rounded-xl text-xs inline-flex items-center gap-2 transition"
-        style={{
-          background: "var(--spark-surface)",
-          border: "1px solid var(--spark-border)",
-          color: "var(--spark-text-secondary)",
-        }}
-        title="Open Notifications & Routing settings"
+const hairlineTabClass =
+  "px-3.5 py-2.5 text-sm inline-flex items-center gap-2 transition-colors cursor-pointer bg-transparent border-0 border-b-2 rounded-none whitespace-nowrap";
+
+const hairlineTabStyle = (isActive: boolean): React.CSSProperties => ({
+  borderBottomColor: isActive ? "var(--spark-text)" : "transparent",
+  color: isActive ? "var(--spark-text)" : "var(--spark-text-meta)",
+  fontWeight: isActive ? 600 : 500,
+});
+
+export const PeopleTabsSwitcher: React.FC<PeopleTabsSwitcherProps> = ({
+  activeTab,
+  onChangeTab,
+  peopleCount,
+  summaryText,
+  showCompliance = true,
+  complianceCount,
+  onOpenCompliance,
+  showLeaderboard = false,
+  leaderboardActive = false,
+  onSelectLeaderboard,
+  renderLeaderboardTab,
+}) => {
+  const tabs: Array<{
+    id: PeopleTab;
+    label: string;
+    badge: string | null;
+    onSelect: () => void;
+  }> = [
+    {
+      id: "people",
+      label: "People",
+      badge:
+        typeof peopleCount === "number" && peopleCount > 0
+          ? String(peopleCount)
+          : null,
+      onSelect: () => onChangeTab("people"),
+    },
+    {
+      id: "routing",
+      label: "Notifications & Routing",
+      badge: null,
+      onSelect: () => onChangeTab("routing"),
+    },
+  ];
+
+  if (showCompliance) {
+    tabs.push({
+      id: "compliance",
+      label: "Compliance",
+      badge:
+        typeof complianceCount === "number" && complianceCount > 0
+          ? String(complianceCount)
+          : null,
+      onSelect: () => {
+        if (onOpenCompliance) onOpenCompliance();
+        else onChangeTab("compliance");
+      },
+    });
+  }
+
+  return (
+    <div
+      className="flex flex-wrap items-end justify-between gap-3 border-b"
+      style={{ borderColor: "var(--spark-border)" }}
+    >
+      <div
+        role="tablist"
+        aria-label="People workspace sections"
+        className="inline-flex flex-wrap items-center gap-1 -mb-px"
       >
-        <span
-          className="spark-dot"
+        {tabs.map((t) => {
+          const isActive = !leaderboardActive && activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={t.onSelect}
+              className={hairlineTabClass}
+              style={hairlineTabStyle(isActive)}
+            >
+              <span>{t.label}</span>
+              {t.badge ? (
+                <span
+                  className="tab-num text-[11px] font-medium px-1.5 py-0.5 rounded-md"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: isActive
+                      ? "var(--spark-text)"
+                      : "var(--spark-text-meta)",
+                  }}
+                >
+                  {t.badge}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+
+        {showLeaderboard ? (
+          renderLeaderboardTab ? (
+            renderLeaderboardTab({
+              active: Boolean(leaderboardActive),
+              onClick: () => onSelectLeaderboard?.(),
+              className: hairlineTabClass,
+              style: hairlineTabStyle(Boolean(leaderboardActive)),
+            })
+          ) : (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={Boolean(leaderboardActive)}
+              data-testid="people-ba-leaderboard-tab"
+              onClick={() => onSelectLeaderboard?.()}
+              className={hairlineTabClass}
+              style={hairlineTabStyle(Boolean(leaderboardActive))}
+            >
+              <Award size={14} strokeWidth={1.9} aria-hidden="true" />
+              <span>BA Leaderboard</span>
+            </button>
+          )
+        ) : null}
+      </div>
+
+      {!leaderboardActive && activeTab === "people" && summaryText && (
+        <button
+          type="button"
+          onClick={() => onChangeTab("routing")}
+          className="mb-1.5 px-2.5 py-1 rounded-lg text-xs inline-flex items-center gap-2 transition-colors spark-row-hover cursor-pointer bg-transparent border"
           style={{
-            background: "var(--spark-lime)",
+            borderColor: "var(--spark-border)",
+            color: "var(--spark-text-secondary)",
           }}
-        />
-        <span>{summaryText}</span>
-        <span
-          className="text-xs font-semibold"
-          style={{ color: "var(--spark-lime)" }}
+          title="Open Notifications & Routing settings"
         >
-          Notifications &amp; Routing →
-        </span>
-      </button>
-    )}
-  </div>
-);
+          <span>{summaryText}</span>
+          <span
+            className="text-xs font-semibold whitespace-nowrap"
+            style={{ color: "var(--spark-text)" }}
+          >
+            Notifications &amp; Routing →
+          </span>
+        </button>
+      )}
+    </div>
+  );
+};
 
 export const DefaultRmmSelector: React.FC<{
   rows: PersonRow[];
@@ -179,26 +244,14 @@ export const DefaultRmmSelector: React.FC<{
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search RMM by name or email…"
           aria-label="Search default RMM by name or email"
-          className="rounded-xl text-sm flex-1"
-          style={{
-            padding: "0.55rem 0.9rem",
-            background: "var(--spark-bg)",
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text)",
-            minWidth: 240,
-            outline: "none",
-            opacity: disabled ? 0.6 : 1,
-          }}
+          className="spark-input rounded-lg text-sm px-3 py-1.5 flex-1 min-w-[240px] disabled:opacity-60"
         />
         {disabled && (
           <span
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.14em",
-              color: "var(--spark-text-meta)",
-            }}
+            className="text-xs font-medium"
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            SAVING…
+            Saving…
           </span>
         )}
       </div>
@@ -221,24 +274,26 @@ export const DefaultRmmSelector: React.FC<{
             aria-selected={selectedId === ""}
             disabled={disabled}
             onClick={() => onSelect("")}
-            className="w-full px-3.5 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition"
+            className="w-full px-3.5 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition-colors spark-row-hover cursor-pointer"
             style={{
               background:
-                selectedId === "" ? "rgba(var(--spark-accent-rgb),0.08)" : "transparent",
+                selectedId === "" ? "var(--spark-surface-2)" : "transparent",
               color:
                 selectedId === ""
-                  ? "var(--spark-lime)"
-                  : "rgba(var(--spark-ink-rgb),0.65)",
+                  ? "var(--spark-text)"
+                  : "var(--spark-text-secondary)",
               borderBottom: "1px solid var(--spark-border)",
             }}
           >
-            <span>— None (territory routing) —</span>
+            <span className={selectedId === "" ? "font-semibold" : ""}>
+              — None (territory routing) —
+            </span>
             {selectedId === "" && (
               <span
-                className="mono text-[10px]"
-                style={{ letterSpacing: "0.14em" }}
+                className="label-mini"
+                style={{ color: "var(--spark-ok-ink)" }}
               >
-                ACTIVE
+                Active
               </span>
             )}
           </button>
@@ -262,10 +317,10 @@ export const DefaultRmmSelector: React.FC<{
                 aria-selected={isSelected}
                 disabled={disabled}
                 onClick={() => onSelect(p.id)}
-                className="w-full px-3.5 py-2.5 text-left text-xs flex items-center justify-between gap-3 transition"
+                className="w-full px-3.5 py-2.5 text-left text-xs flex items-center justify-between gap-3 transition-colors spark-row-hover cursor-pointer"
                 style={{
                   background: isSelected
-                    ? "rgba(var(--spark-accent-rgb),0.08)"
+                    ? "var(--spark-surface-2)"
                     : "transparent",
                   color: "var(--spark-text)",
                   borderBottom: "1px solid var(--spark-border)",
@@ -284,15 +339,14 @@ export const DefaultRmmSelector: React.FC<{
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className="mono text-[10px] uppercase"
+                    className="label-mini"
                     style={{
-                      letterSpacing: "0.12em",
                       color: isSelected
-                        ? "var(--spark-lime)"
-                        : "rgba(var(--spark-ink-rgb),0.4)",
+                        ? "var(--spark-ok-ink)"
+                        : "var(--spark-text-meta)",
                     }}
                   >
-                    {isSelected ? "SELECTED" : p.role}
+                    {isSelected ? "Selected" : p.role}
                   </span>
                 </div>
               </button>

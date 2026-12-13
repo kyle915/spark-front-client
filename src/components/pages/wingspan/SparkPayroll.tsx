@@ -9,6 +9,7 @@
 import React, { Suspense, useMemo } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
+import { ExternalLink } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -42,10 +43,10 @@ const fmtDate = (raw: string | null | undefined) => {
 };
 
 const STATUS_CHIP: Record<string, string> = {
-  open: "chip chip-orange",
-  processing: "chip chip-sky",
-  paid: "chip chip-lime",
-  failed: "chip chip-muted",
+  open: "chip chip-sm chip-orange",
+  processing: "chip chip-sm chip-sky",
+  paid: "chip chip-sm chip-lime",
+  failed: "chip chip-sm chip-muted",
 };
 
 const Inner: React.FC = () => {
@@ -84,9 +85,10 @@ const Inner: React.FC = () => {
             href="https://app.wingspan.app"
             target="_blank"
             rel="noopener noreferrer"
-            className="spark-btn-ghost"
+            className="spark-btn-ghost inline-flex items-center gap-1.5"
           >
-            Open Wingspan ↗
+            <span>Open Wingspan</span>
+            <ExternalLink size={13} strokeWidth={1.9} aria-hidden="true" />
           </a>
         }
       />
@@ -100,99 +102,132 @@ const Inner: React.FC = () => {
         />
       ) : (
         <>
-          {/* KPI strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Kpi
-              label="OPEN PERIOD"
-              value={openPeriod?.label ?? "—"}
-            />
-            <Kpi
-              label="OPEN TOTAL"
-              value={fmtUsd(openPeriod?.totalAmount)}
-              highlight
-            />
-            <Kpi
-              label="CONTRACTORS"
-              value={openPeriod?.contractorCount ?? "—"}
-            />
-            <Kpi
-              label="LAST PAID"
-              value={fmtUsd(totalLastPaid)}
-              highlight
-            />
+          {/* Fused KPI band */}
+          <div
+            data-testid="wingspan-payroll-kpi-band"
+            className="spark-kpi-band"
+          >
+            <div
+              className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+              style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+            >
+              <Kpi
+                label="Open period"
+                value={openPeriod?.label ?? "—"}
+              />
+              <Kpi
+                label="Open total"
+                value={fmtUsd(openPeriod?.totalAmount)}
+              />
+              <Kpi
+                label="Contractors"
+                value={openPeriod?.contractorCount ?? "—"}
+              />
+              <Kpi
+                label="Last paid"
+                value={fmtUsd(totalLastPaid)}
+              />
+            </div>
           </div>
 
           {/* Periods table */}
-          <div className="spark-card p-0 overflow-hidden">
-            <div
-              className="grid grid-cols-[1.5fr_1fr_1fr_0.8fr_1fr] gap-3 px-4 py-3 mono text-[10px]"
-              style={{
-                letterSpacing: "0.16em",
-                color: "var(--spark-text-meta)",
-                borderBottom: "1px solid var(--spark-border)",
-              }}
-            >
-              <span>PERIOD</span>
-              <span>PAY DATE</span>
-              <span>STATUS</span>
-              <span>BAs</span>
-              <span className="text-right">TOTAL</span>
+          <div className="spark-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm border-collapse">
+                <thead
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    borderBottom: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <tr className="text-left label-mini">
+                    <th scope="col" className="px-4 py-2.5 font-medium">
+                      Period
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">
+                      Pay date
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-medium">
+                      BAs
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-medium">
+                      Total
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {periods.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="p-8 text-center text-sm"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        No pay cycles returned from Wingspan yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    periods.map((p) => {
+                      const cls =
+                        STATUS_CHIP[(p.status ?? "").toLowerCase()] ??
+                        "chip chip-sm chip-muted";
+                      const href = `/payments?periodId=${encodeURIComponent(p.id)}`;
+                      return (
+                        <tr
+                          key={p.id}
+                          onClick={() => navigate(href)}
+                          className="spark-row-hover cursor-pointer transition-colors"
+                          style={{
+                            borderBottom:
+                              "1px solid var(--spark-hairline, var(--spark-border))",
+                          }}
+                        >
+                          <td className="px-4 py-3 font-semibold">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(href);
+                              }}
+                              className="font-semibold text-left bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {p.label}
+                            </button>
+                          </td>
+                          <td
+                            className="px-4 py-3 tab-num whitespace-nowrap"
+                            style={{ color: "var(--spark-text-secondary)" }}
+                          >
+                            {fmtDate(p.payDate)}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <span className={cls}>
+                              {(p.status ?? "—").toUpperCase()}
+                            </span>
+                          </td>
+                          <td
+                            className="px-4 py-3 text-right tab-num whitespace-nowrap"
+                            style={{ color: "var(--spark-text-secondary)" }}
+                          >
+                            {p.contractorCount ?? "—"}
+                          </td>
+                          <td
+                            className="px-4 py-3 text-right tab-num font-semibold whitespace-nowrap"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {fmtUsd(p.totalAmount)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
-            {periods.length === 0 ? (
-              <div
-                className="p-8 text-center text-sm"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                No pay cycles returned from Wingspan yet.
-              </div>
-            ) : (
-              periods.map((p) => {
-                const cls =
-                  STATUS_CHIP[(p.status ?? "").toLowerCase()] ??
-                  "chip chip-muted";
-                return (
-                  <button
-                    key={p.id}
-                    onClick={() =>
-                      navigate(`/payments?periodId=${encodeURIComponent(p.id)}`)
-                    }
-                    className="grid grid-cols-[1.5fr_1fr_1fr_0.8fr_1fr] gap-3 px-4 py-3 text-sm w-full text-left transition"
-                    style={{
-                      background: "transparent",
-                      borderTop: "1px solid rgba(var(--spark-ink-rgb),0.04)",
-                      color: "inherit",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <span className="font-semibold truncate">
-                      {p.label}
-                    </span>
-                    <span
-                      style={{ color: "var(--spark-text-secondary)" }}
-                    >
-                      {fmtDate(p.payDate)}
-                    </span>
-                    <span>
-                      <span className={cls}>
-                        {(p.status ?? "—").toUpperCase()}
-                      </span>
-                    </span>
-                    <span
-                      className="tab-num"
-                      style={{ color: "var(--spark-text-secondary)" }}
-                    >
-                      {p.contractorCount ?? "—"}
-                    </span>
-                    <span
-                      className="tab-num text-right font-semibold"
-                      style={{ color: "var(--spark-lime)" }}
-                    >
-                      {fmtUsd(p.totalAmount)}
-                    </span>
-                  </button>
-                );
-              })
-            )}
           </div>
         </>
       )}
@@ -203,21 +238,15 @@ const Inner: React.FC = () => {
 const Kpi: React.FC<{
   label: string;
   value: React.ReactNode;
-  highlight?: boolean;
-}> = ({ label, value, highlight }) => (
-  <div className="spark-card p-4">
-    <p
-      className="mono text-[10px]"
-      style={{
-        letterSpacing: "0.18em",
-        color: "var(--spark-text-meta)",
-      }}
-    >
-      {label}
-    </p>
+}> = ({ label, value }) => (
+  <div
+    className="px-4 py-3.5"
+    style={{ background: "var(--spark-surface)" }}
+  >
+    <p className="label-mini">{label}</p>
     <p
       className="tab-num text-2xl font-bold mt-1"
-      style={{ color: highlight ? "var(--spark-lime)" : undefined }}
+      style={{ color: "var(--spark-text)" }}
     >
       {value}
     </p>

@@ -1,8 +1,22 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, FileDown, MapPin, PackageCheck, Search } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  FileArchive,
+  FileDown,
+  Link2,
+  Mail,
+  MapPin,
+  MoreHorizontal,
+  PackageCheck,
+  Search,
+  X,
+} from "lucide-react";
 import { useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { GetCustomRecapQuery } from "@/api/queries/CustomRecapsQuery";
 import type { CustomRecapsQueryDetailsQuery as CustomRecapDetailQueryType } from "@api/queries/__generated__/CustomRecapsQueryDetailsQuery.graphql";
 import { RecapShelfReadingsQuery } from "@/api/queries/RecapShelfReadingsQuery";
@@ -22,10 +36,12 @@ import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { rememberWorkspaceJumpRecent } from "@/layout/jumpRecents";
 import { StatusMorph } from "@/motion/StatusMorph";
+import type { RecapTypeKey } from "@/lib/activationBucket";
 import {
-  recapActivationFilterLabel,
-  type RecapTypeKey,
-} from "@/lib/activationBucket";
+  classifyRecapChannelBadge,
+  recapChannelBadgeStyle,
+  resolveRecapChannelStats,
+} from "./recapChannelHelpers";
 import { recapConversionPercent } from "@/shared/sparkStat";
 import {
   buildBulkRecapPdfFilename,
@@ -199,6 +215,12 @@ export function RecapQuickPeekSheet({
   const [declineReason, setDeclineReason] = useState("");
   const [declineNotifyBa, setDeclineNotifyBa] = useState(true);
   const [declineRetake, setDeclineRetake] = useState(true);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useDismissableLayer(moreMenuOpen, () => setMoreMenuOpen(false), moreMenuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
 
   // Inline Triage 2.0 quick-fix state (store quick-map + shelf reading overrides)
   const [storeSuggestions, setStoreSuggestions] = useState<StoreMapSuggestion[]>([]);
@@ -284,7 +306,8 @@ export function RecapQuickPeekSheet({
     setShelfPhotos([]);
     setShelfPhotoIdx(0);
     setShelfSavingFileId(null);
-  }, [recap?.uuid]);
+    setMoreMenuOpen(false);
+  }, [recap?.uuid, open]);
 
   const approved = Boolean(recap?.approved || forceApproved);
   const staffCustomUnapproved = Boolean(
@@ -716,15 +739,15 @@ export function RecapQuickPeekSheet({
     !loadingPhotos && photos.length > 0
       ? photos.length
       : Math.max(photos.length, recap.fileCount);
+  const channelBadge = classifyRecapChannelBadge(recap.recapType);
+  const channelStats = resolveRecapChannelStats(
+    { ...recap, fileCount: totalPhotoDisplay },
+    { convValue, convLive: convValue !== "—" },
+  );
 
   const inspectorBody = (
-      <div
-        className={`flex flex-col justify-between gap-5 ${
-          mode === "docked" ? "" : "h-full min-h-[68dvh]"
-        }`}
-      >
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 flex-wrap">
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 flex-wrap">
             <span
               className={`chip ${
                 status.tone === "attention"
@@ -736,8 +759,12 @@ export function RecapQuickPeekSheet({
             >
               <StatusMorph value={status.text} />
             </span>
-            <span className="chip chip-muted">
-              {recapActivationFilterLabel(recap.recapType)}
+            <span
+              data-testid="recap-channel-badge"
+              className="chip"
+              style={recapChannelBadgeStyle(channelBadge.tone)}
+            >
+              {channelBadge.label}
             </span>
             {totalPhotoDisplay > 0 ? (
               <span className="chip chip-muted tab-num">
@@ -1222,26 +1249,15 @@ export function RecapQuickPeekSheet({
 
           {!emptyShell ? (
             <div className="recap-kpi-strip">
-              <div className="recap-kpi-cell">
-                <p className="recap-kpi-label">Engagements</p>
-                <p className="recap-kpi-value">
-                  {recap.engagements != null
-                    ? recap.engagements.toLocaleString()
-                    : "—"}
-                </p>
-              </div>
-              <div className="recap-kpi-cell">
-                <p className="recap-kpi-label">Units sold</p>
-                <p className="recap-kpi-value">
-                  {recap.productsSold != null
-                    ? recap.productsSold.toLocaleString()
-                    : "—"}
-                </p>
-              </div>
-              <div className="recap-kpi-cell">
-                <p className="recap-kpi-label">Conversion</p>
-                <p className="recap-kpi-value">{convValue}</p>
-              </div>
+              {channelStats.map((stat, idx) => (
+                <div
+                  key={`${stat.label}-${idx}`}
+                  className={`recap-kpi-cell${stat.tone === "lime" ? " is-glow" : ""}`}
+                >
+                  <p className="recap-kpi-label">{stat.label}</p>
+                  <p className="recap-kpi-value">{stat.value}</p>
+                </div>
+              ))}
             </div>
           ) : null}
 
@@ -1254,96 +1270,406 @@ export function RecapQuickPeekSheet({
             </p>
           ) : null}
 
-          <div className="spark-inset-group">
-            <div className="spark-inset-row justify-between gap-3 text-sm">
-              <span className="shrink-0" style={{ color: "var(--spark-text-meta)" }}>
+          <dl
+            className="text-sm m-0"
+            style={{
+              borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+            }}
+          >
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt
+                className="text-xs font-medium pt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
                 Event date
-              </span>
-              <span className="font-medium tab-num shrink-0 whitespace-nowrap">
+              </dt>
+              <dd
+                className="min-w-0 m-0 font-medium tab-num"
+                style={{ color: "var(--spark-text)" }}
+              >
                 {fmtDate(recap.date)}
-              </span>
+              </dd>
             </div>
-            <div className="spark-inset-row justify-between gap-3 text-sm">
-              <span className="shrink-0" style={{ color: "var(--spark-text-meta)" }}>
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt
+                className="text-xs font-medium pt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
                 Store
-              </span>
-              {hasRetailer ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    useStoreSheetStore.getState().openStoreSheet({
-                      recapId: recap.uuid,
-                      storeName: recap.retailerName,
-                      fallbackTitle: recap.retailerName,
-                    });
-                  }}
-                  className="font-medium underline underline-offset-2 text-right inline-flex items-center justify-end min-w-0 max-w-[70%]"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  <span className="truncate min-w-0">{recap.retailerName}</span>
-                  {recap.stateCode ? (
-                    <span className="shrink-0 whitespace-nowrap">
-                      {" · "}
-                      {recap.stateCode}
-                    </span>
-                  ) : null}
-                </button>
-              ) : (
-                <span className="font-medium">
-                  {recap.stateCode || "Walk-in / Event"}
-                </span>
-              )}
+              </dt>
+              <dd className="min-w-0 m-0">
+                {hasRetailer ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      useStoreSheetStore.getState().openStoreSheet({
+                        recapId: recap.uuid,
+                        storeName: recap.retailerName,
+                        fallbackTitle: recap.retailerName,
+                      });
+                    }}
+                    className="font-medium underline underline-offset-2 text-left inline-flex items-center min-w-0 max-w-full cursor-pointer"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <span className="truncate min-w-0">{recap.retailerName}</span>
+                    {recap.stateCode ? (
+                      <span className="shrink-0 whitespace-nowrap">
+                        {" · "}
+                        {recap.stateCode}
+                      </span>
+                    ) : null}
+                  </button>
+                ) : (
+                  <span className="font-medium" style={{ color: "var(--spark-text)" }}>
+                    {recap.stateCode || "Walk-in / Event"}
+                  </span>
+                )}
+              </dd>
             </div>
-            <div className="spark-inset-row justify-between text-sm">
-              <span style={{ color: "var(--spark-text-meta)" }}>Ambassador</span>
-              <span className="font-medium">
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt
+                className="text-xs font-medium pt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Ambassador
+              </dt>
+              <dd className="min-w-0 m-0 font-medium" style={{ color: "var(--spark-text)" }}>
                 {baLabel(recap.baName) || "Unattributed"}
-              </span>
+              </dd>
             </div>
             {recap.requestUuid && onOpenRequest ? (
-              <div className="spark-inset-row justify-between text-sm">
-                <span style={{ color: "var(--spark-text-meta)" }}>Request</span>
-                <button
-                  type="button"
-                  onClick={() => onOpenRequest(recap.requestUuid!)}
-                  className="font-medium underline underline-offset-2"
-                  style={{ color: "var(--spark-text)" }}
+              <div
+                className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+                style={{
+                  borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <dt
+                  className="text-xs font-medium pt-0.5"
+                  style={{ color: "var(--spark-text-meta)" }}
                 >
-                  {recap.requestShortId ?? "Open request"} ↗
-                </button>
+                  Request
+                </dt>
+                <dd className="min-w-0 m-0">
+                  <button
+                    type="button"
+                    onClick={() => onOpenRequest(recap.requestUuid!)}
+                    className="font-medium underline underline-offset-2 cursor-pointer"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {recap.requestShortId ?? "Open request"} ↗
+                  </button>
+                </dd>
               </div>
             ) : null}
             {recap.approvalMeta ? (
-              <div className="spark-inset-row justify-between text-xs">
-                <span style={{ color: "var(--spark-text-meta)" }}>Review</span>
-                <span style={{ color: "var(--spark-ok-ink)" }}>
+              <div
+                className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+                style={{
+                  borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <dt
+                  className="text-xs font-medium pt-0.5"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Review
+                </dt>
+                <dd
+                  className="min-w-0 m-0 text-xs font-medium"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                >
                   {recap.approvalMeta}
-                </span>
+                </dd>
               </div>
             ) : null}
+          </dl>
+    </div>
+  );
+
+  const hasSecondaryActions = Boolean(
+    (recap.shareToken && (onCopyShareLink || onOpenShareModal)) ||
+      (!emptyShell && recap.id) ||
+      photos.length > 0,
+  );
+  const showApproveControls = Boolean(
+    (!isClient || allowClientApprove) && !approved && !emptyShell && onApprove,
+  );
+  const resolvedFullHref =
+    fullHref ??
+    (recap.kind === "custom"
+      ? `/recap/view-custom/${recap.uuid}`
+      : `/recap/view/${recap.uuid}`);
+
+  const headerControls = (
+    <div className="inline-flex items-center gap-1">
+      <QuickPeekQueueStepper
+        index={index}
+        total={total}
+        onPrev={onPrev}
+        onNext={onNext}
+        prevAriaLabel="Previous recap"
+        nextAriaLabel="Next recap"
+      />
+      {hasSecondaryActions ? (
+        <div ref={moreMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMoreMenuOpen((v) => !v)}
+            aria-label="Export and share actions"
+            aria-haspopup="menu"
+            aria-expanded={moreMenuOpen}
+            title="Export and share actions"
+            className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
+            style={{
+              color: "var(--spark-text-secondary)",
+              border: "1px solid var(--spark-border)",
+              background: moreMenuOpen ? "var(--spark-surface-2)" : "var(--spark-surface)",
+            }}
+          >
+            <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          {moreMenuOpen ? (
+            <div
+              role="menu"
+              aria-label="Export and share actions"
+              className="absolute right-0 mt-1.5 z-50 w-52 rounded-xl p-1.5 flex flex-col gap-0.5"
+              style={{
+                background: "var(--spark-surface)",
+                border: "1px solid var(--spark-border)",
+                boxShadow: "var(--spark-elev-2, 0 12px 32px rgba(0,0,0,0.2))",
+              }}
+            >
+              {recap.shareToken && onCopyShareLink ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    void handleCopyShare();
+                  }}
+                  className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {copiedShare ? (
+                      <Check size={13} strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    <span>{copiedShare ? "Link copied" : "Copy share link"}</span>
+                  </span>
+                  <kbd className="mono text-[10px] opacity-60">S</kbd>
+                </button>
+              ) : null}
+              {recap.shareToken && onOpenShareModal ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    onOpenShareModal(recap);
+                  }}
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <Mail size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Email share link…</span>
+                </button>
+              ) : null}
+              {!emptyShell && recap.id ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={downloadingPdf}
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    void handleDownloadPdf();
+                  }}
+                  title="Download recap PDF (P)"
+                  className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer disabled:opacity-50"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FileDown size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{downloadingPdf ? "Building PDF…" : "Download PDF"}</span>
+                  </span>
+                  <kbd className="mono text-[10px] opacity-60">P</kbd>
+                </button>
+              ) : null}
+              {photos.length > 0 ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={zippingPhotos}
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    void handleDownloadPhotosZip();
+                  }}
+                  title={`Download ${photos.length} photo${photos.length === 1 ? "" : "s"} as .zip`}
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer disabled:opacity-50"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <FileArchive size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    {zippingPhotos ? "Zipping photos…" : `Download photos (${photos.length})`}
+                  </span>
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const stickyFooter = (
+    <div className="space-y-2.5">
+      {declineOpen && canDecline && onDecline ? (
+        <div className="flex flex-col gap-2">
+          <textarea
+            rows={2}
+            value={declineReason}
+            onChange={(e) => setDeclineReason(e.target.value)}
+            placeholder="Tell the ambassador what needs fixing (e.g. blurry display photo, missing case count)…"
+            className="w-full rounded-lg px-3 py-2 text-sm resize-y"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={declineNotifyBa}
+                  onChange={(e) => setDeclineNotifyBa(e.target.checked)}
+                />
+                <span>Notify BA (Email &amp; SMS)</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={declineRetake}
+                  onChange={(e) => setDeclineRetake(e.target.checked)}
+                />
+                <span>Include 1-tap photo retake link</span>
+              </label>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={declining}
+                onClick={() => {
+                  setDeclineOpen(false);
+                  setDeclineReason("");
+                }}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={declining || !declineReason.trim()}
+                onClick={() => {
+                  const reason = declineReason.trim();
+                  if (!reason) return;
+                  onDecline(recap, {
+                    reason,
+                    notifyBa: declineNotifyBa,
+                    requestRetake: declineRetake,
+                  });
+                  setDeclineOpen(false);
+                  setDeclineReason("");
+                }}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                style={{
+                  background: "var(--spark-orange)",
+                  color: "#ffffff",
+                }}
+              >
+                {declining ? "Sending back…" : "Send back to BA"}
+              </button>
+            </div>
           </div>
         </div>
+      ) : null}
 
-        <div
-          className="pt-3 flex flex-wrap items-center gap-2"
-          style={{
-            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-          }}
-        >
+      {feedbackOpen && isClient && allowClientApprove && onRequestFeedback ? (
+        <div className="flex flex-col gap-2">
+          <textarea
+            rows={2}
+            value={feedbackDraft}
+            onChange={(e) => setFeedbackDraft(e.target.value)}
+            placeholder="Leave feedback or request changes for Ignite Ops…"
+            className="w-full rounded-lg px-3 py-2 text-sm resize-y"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          />
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={approving}
+              onClick={() => {
+                setFeedbackOpen(false);
+                setFeedbackDraft("");
+              }}
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={approving || !feedbackDraft.trim()}
+              onClick={() => {
+                const note = feedbackDraft.trim();
+                if (!note) return;
+                onRequestFeedback(recap, note);
+              }}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              style={{
+                background: "var(--spark-orange)",
+                color: "#ffffff",
+              }}
+            >
+              {approving ? "Sending…" : "Send feedback"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(!isClient || allowClientApprove) && !approved && !emptyShell && onApprove ? (
             <>
               <button
                 type="button"
                 disabled={approving}
                 onClick={() => onApprove(recap)}
-                className="px-4 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-2 transition disabled:opacity-50"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                }}
+                className="spark-btn-primary !py-2 !px-3.5 !text-xs disabled:opacity-50"
               >
                 <span>{approving ? "Approving…" : "Approve"}</span>
-                <kbd className="mono text-[10px] opacity-75 px-1.5 py-0.5 rounded bg-black/15">
+                <kbd className="mono text-[10px] opacity-75 px-1 py-0.5 rounded bg-black/15">
                   A
                 </kbd>
               </button>
@@ -1353,7 +1679,7 @@ export function RecapQuickPeekSheet({
                   disabled={approving}
                   onClick={() => handleApproveAndNext(recap)}
                   title="Approve this recap and jump to the next in queue (Shift+A)"
-                  className="px-3.5 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-2 transition disabled:opacity-50"
+                  className="px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
                   style={{
                     border: "1px solid var(--spark-lime)",
                     color: "var(--spark-text)",
@@ -1361,7 +1687,7 @@ export function RecapQuickPeekSheet({
                   }}
                 >
                   <span>Approve &amp; next</span>
-                  <kbd className="mono text-[10px] opacity-75 px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
+                  <kbd className="mono text-[10px] opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
                     ⇧A
                   </kbd>
                 </button>
@@ -1371,11 +1697,11 @@ export function RecapQuickPeekSheet({
                   type="button"
                   disabled={approving}
                   onClick={() => setFeedbackOpen((v) => !v)}
-                  className="px-3.5 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-50"
+                  className="spark-btn-ghost !py-2 !px-3 !text-xs disabled:opacity-50"
                   style={{
-                    border: `1px solid ${feedbackOpen ? "var(--spark-orange)" : "var(--spark-border)"}`,
-                    color: feedbackOpen ? "var(--spark-orange)" : "var(--spark-text-secondary)",
-                    background: feedbackOpen ? "rgba(239, 90, 42, 0.1)" : "transparent",
+                    borderColor: feedbackOpen ? "var(--spark-orange)" : undefined,
+                    color: feedbackOpen ? "var(--spark-orange)" : undefined,
+                    background: feedbackOpen ? "rgba(239, 90, 42, 0.1)" : undefined,
                   }}
                 >
                   Request changes
@@ -1387,255 +1713,69 @@ export function RecapQuickPeekSheet({
                   disabled={approving || declining}
                   onClick={() => setDeclineOpen((v) => !v)}
                   title="Send back to ambassador for edits or photo retake (D)"
-                  className="px-3.5 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                  className="spark-btn-ghost !py-2 !px-3 !text-xs disabled:opacity-50"
                   style={{
-                    border: `1px solid ${declineOpen ? "var(--spark-orange)" : "var(--spark-border)"}`,
-                    color: declineOpen ? "var(--spark-orange)" : "var(--spark-text-secondary)",
-                    background: declineOpen ? "rgba(239, 90, 42, 0.1)" : "transparent",
+                    borderColor: declineOpen ? "var(--spark-orange)" : undefined,
+                    color: declineOpen ? "var(--spark-orange)" : undefined,
+                    background: declineOpen ? "rgba(239, 90, 42, 0.1)" : undefined,
                   }}
                 >
                   <span>Send back / Retake</span>
-                  <kbd className="mono text-[10px] opacity-75 px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
+                  <kbd className="mono text-[10px] opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
                     D
                   </kbd>
                 </button>
               ) : null}
             </>
-          ) : null}
-
-          {declineOpen && canDecline && onDecline ? (
-            <div className="w-full pt-2 flex flex-col gap-2">
-              <textarea
-                rows={2}
-                value={declineReason}
-                onChange={(e) => setDeclineReason(e.target.value)}
-                placeholder="Tell the ambassador what needs fixing (e.g. blurry display photo, missing case count)…"
-                className="w-full rounded-lg px-3 py-2 text-sm resize-y"
-                style={{
-                  background: "var(--spark-bg)",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text)",
-                }}
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={declineNotifyBa}
-                      onChange={(e) => setDeclineNotifyBa(e.target.checked)}
-                    />
-                    <span>Notify BA (Email &amp; SMS)</span>
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={declineRetake}
-                      onChange={(e) => setDeclineRetake(e.target.checked)}
-                    />
-                    <span>Include 1-tap photo retake link</span>
-                  </label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={declining}
-                    onClick={() => {
-                      setDeclineOpen(false);
-                      setDeclineReason("");
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-                    style={{
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text-secondary)",
-                      background: "transparent",
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={declining || !declineReason.trim()}
-                    onClick={() => {
-                      const reason = declineReason.trim();
-                      if (!reason) return;
-                      onDecline(recap, {
-                        reason,
-                        notifyBa: declineNotifyBa,
-                        requestRetake: declineRetake,
-                      });
-                      setDeclineOpen(false);
-                      setDeclineReason("");
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
-                    style={{
-                      background: "var(--spark-orange)",
-                      color: "#ffffff",
-                    }}
-                  >
-                    {declining ? "Sending back…" : "Send back to BA"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {feedbackOpen && isClient && allowClientApprove && onRequestFeedback ? (
-            <div className="w-full pt-2 flex flex-col gap-2">
-              <textarea
-                rows={2}
-                value={feedbackDraft}
-                onChange={(e) => setFeedbackDraft(e.target.value)}
-                placeholder="Leave feedback or request changes for Ignite Ops…"
-                className="w-full rounded-lg px-3 py-2 text-sm resize-y"
-                style={{
-                  background: "var(--spark-bg)",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text)",
-                }}
-              />
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={approving}
-                  onClick={() => {
-                    setFeedbackOpen(false);
-                    setFeedbackDraft("");
-                  }}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-                  style={{
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text-secondary)",
-                    background: "transparent",
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={approving || !feedbackDraft.trim()}
-                  onClick={() => {
-                    const note = feedbackDraft.trim();
-                    if (!note) return;
-                    onRequestFeedback(recap, note);
-                  }}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
-                  style={{
-                    background: "var(--spark-orange)",
-                    color: "#ffffff",
-                  }}
-                >
-                  {approving ? "Sending…" : "Send feedback"}
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {recap.shareToken && onCopyShareLink ? (
+          ) : recap.shareToken && onCopyShareLink ? (
             <button
               type="button"
               onClick={() => void handleCopyShare()}
-              className="px-3.5 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-2 transition"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                background: "transparent",
-              }}
+              className="spark-btn-ghost !py-2 !px-3 !text-xs"
             >
-              <span>{copiedShare ? "✓ Link copied" : "Copy link"}</span>
-              <kbd className="mono text-[10px] opacity-65 px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
-                S
-              </kbd>
+              {copiedShare ? (
+                <Check size={13} strokeWidth={2.1} aria-hidden="true" />
+              ) : (
+                <Link2 size={13} strokeWidth={1.85} aria-hidden="true" />
+              )}
+              <span>{copiedShare ? "Link copied" : "Copy link"}</span>
+              <kbd className="mono text-[10px] opacity-65">S</kbd>
             </button>
-          ) : null}
-
-          {recap.shareToken && onOpenShareModal ? (
-            <button
-              type="button"
-              onClick={() => onOpenShareModal(recap)}
-              className="px-3 py-2 rounded-lg text-sm font-medium transition"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text-secondary)",
-                background: "transparent",
-              }}
+          ) : (
+            <span
+              className="text-[11px] mono"
+              style={{ color: "var(--spark-text-meta)" }}
             >
-              Email…
-            </button>
-          ) : null}
-
-          {!emptyShell && recap.id ? (
-            <button
-              type="button"
-              disabled={downloadingPdf}
-              onClick={() => void handleDownloadPdf()}
-              title="Download recap PDF (P)"
-              className="px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 transition disabled:opacity-50"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                background: "transparent",
-              }}
-            >
-              <FileDown size={14} strokeWidth={1.9} />
-              <span>{downloadingPdf ? "Building PDF…" : "PDF"}</span>
-              <kbd className="mono text-[10px] opacity-65 px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
-                P
-              </kbd>
-            </button>
-          ) : null}
-
-          {photos.length > 0 ? (
-            <button
-              type="button"
-              disabled={zippingPhotos}
-              onClick={() => void handleDownloadPhotosZip()}
-              title={`Download ${photos.length} photo${photos.length === 1 ? "" : "s"} as .zip`}
-              className="px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 transition disabled:opacity-50"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text-secondary)",
-                background: "transparent",
-              }}
-            >
-              <FileDown size={14} strokeWidth={1.9} />
-              <span>
-                {zippingPhotos ? "Zipping…" : `Photos (${photos.length})`}
-              </span>
-            </button>
-          ) : null}
-
-          <a
-            href={
-              fullHref ??
-              (recap.kind === "custom"
-                ? `/recap/view-custom/${recap.uuid}`
-                : `/recap/view/${recap.uuid}`)
-            }
-            onClick={(e) => {
-              if (
-                e.button === 0 &&
-                !e.metaKey &&
-                !e.ctrlKey &&
-                !e.shiftKey &&
-                !e.altKey
-              ) {
-                e.preventDefault();
-                onOpenFull(recap);
-              }
-            }}
-            className="ml-auto px-3.5 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 transition no-underline cursor-pointer"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              background: "rgba(var(--spark-ink-rgb),0.04)",
-            }}
-          >
-            <span>Open full recap ↗</span>
-            <kbd className="mono text-[10px] opacity-65">↵</kbd>
-          </a>
+              j / k step · P pdf · Enter full recap
+            </span>
+          )}
         </div>
+
+        <a
+          href={resolvedFullHref}
+          onClick={(e) => {
+            if (
+              e.button === 0 &&
+              !e.metaKey &&
+              !e.ctrlKey &&
+              !e.shiftKey &&
+              !e.altKey
+            ) {
+              e.preventDefault();
+              onOpenFull(recap);
+            }
+          }}
+          className={
+            showApproveControls
+              ? "spark-btn-ghost !py-2 !px-3 !text-xs no-underline ml-auto"
+              : "spark-btn-primary !py-2 !px-3.5 !text-xs no-underline ml-auto"
+          }
+        >
+          <span>Open full recap ↗</span>
+          <kbd className="mono text-[10px] opacity-70">↵</kbd>
+        </a>
       </div>
+    </div>
   );
 
   if (mode === "docked") {
@@ -1644,7 +1784,7 @@ export function RecapQuickPeekSheet({
       <aside
         data-testid="recap-docked-inspector"
         aria-label={`Inspecting ${recap.name}`}
-        className="spark-card p-4 xl:sticky xl:top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4"
+        className="spark-card p-4 xl:sticky xl:top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4 spark-scale"
       >
         <div
           className="flex items-start justify-between gap-2 pb-3"
@@ -1663,26 +1803,32 @@ export function RecapQuickPeekSheet({
               {recap.name}
             </h2>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <QuickPeekQueueStepper
-              index={index}
-              total={total}
-              onPrev={onPrev}
-              onNext={onNext}
-              prevAriaLabel="Previous recap"
-              nextAriaLabel="Next recap"
-            />
+          <div className="flex items-center gap-1 shrink-0">
+            {headerControls}
             <button
               type="button"
               onClick={() => onOpenChange(false)}
               aria-label="Close docked inspector"
-              className="spark-btn-ghost !px-2 !py-1 text-xs rounded-lg cursor-pointer"
+              className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
+              style={{
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+              }}
             >
-              ✕
+              <X size={13} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
         {inspectorBody}
+        <div
+          className="pt-3"
+          style={{
+            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          {stickyFooter}
+        </div>
       </aside>
     );
   }
@@ -1695,16 +1841,8 @@ export function RecapQuickPeekSheet({
       side="right"
       eyebrow={`Recap quick peek · ${shortCode}`}
       title={recap.name}
-      headerActions={
-        <QuickPeekQueueStepper
-          index={index}
-          total={total}
-          onPrev={onPrev}
-          onNext={onNext}
-          prevAriaLabel="Previous recap"
-          nextAriaLabel="Next recap"
-        />
-      }
+      headerActions={headerControls}
+      footer={stickyFooter}
     >
       {inspectorBody}
     </SparkSheet>

@@ -81,7 +81,6 @@ import {
   storesWord,
   toListInput,
   type CoverageFilter,
-  type PinRow,
   type Store,
   type StoreFilters,
 } from "./accountStores";
@@ -148,9 +147,38 @@ const AccountMapBlitzRoutePanel = lazy(
 const StoreSignalsCard = lazy(() => import("./StoreSignalsCard"));
 const SampleNextList = lazy(() => import("@/components/explain/SampleNextList"));
 
-type MapPinRow = NonNullable<
-  NonNullable<AccountMapQueryType["response"]["accountMapPins"]>[number]
->;
+type AccountMapPinChannel = "retail" | "onprem" | "event";
+export type AccountMapChannelFilter = "all" | AccountMapPinChannel;
+type MapPinRow = Omit<
+  NonNullable<
+    NonNullable<AccountMapQueryType["response"]["accountMapPins"]>[number]
+  >,
+  "channel"
+> & { readonly channel?: string | null };
+type ChannelStore = Store & { channel: AccountMapPinChannel };
+
+function normalizeAccountMapPinChannel(
+  channel?: string | null,
+): AccountMapPinChannel {
+  const pinChannel = (channel ?? "retail").toLowerCase();
+  if (pinChannel === "onprem") return "onprem";
+  if (pinChannel === "event") return "event";
+  return "retail";
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function filterAccountMapPinsByChannel<
+  T extends { channel?: string | null },
+>(pins: readonly T[], channelFilter: AccountMapChannelFilter): T[] {
+  if (channelFilter === "all") return [...pins];
+  return pins.filter((pin) => {
+    const pinChannel = (pin.channel ?? "retail").toLowerCase();
+    if (channelFilter === "retail") {
+      return pinChannel !== "onprem" && pinChannel !== "event";
+    }
+    return pinChannel === channelFilter;
+  });
+}
 
 function shortDay(iso: string | null): string | null {
   if (!iso) return null;
@@ -392,7 +420,7 @@ export const StoreRow = memo(function StoreRow({
   onOpenProfile,
   onRegisterRow,
 }: {
-  store: Store;
+  store: Store & { channel?: string | null };
   selected: boolean;
   hovered: boolean;
   checkedForWave: boolean;
@@ -424,6 +452,13 @@ export const StoreRow = memo(function StoreRow({
         ? noPositionWords(store.positionStatus)
         : null;
   const metaLine = [cityState, statusLabel, demoLabel].filter(Boolean).join(" · ");
+  const storeChannel = (store.channel ?? "retail").toLowerCase();
+  const channelTag =
+    storeChannel === "event"
+      ? "Event venue"
+      : storeChannel === "onprem"
+        ? "On-Premise"
+        : null;
 
   return (
     <li
@@ -529,8 +564,30 @@ export const StoreRow = memo(function StoreRow({
             >
               {metaLine}
             </p>
-            {hasFieldSignal || showOverdueBadge ? (
+            {channelTag || hasFieldSignal || showOverdueBadge ? (
               <div className="flex items-center gap-1 shrink-0">
+                {channelTag ? (
+                  <span
+                    data-testid="store-row-channel-tag"
+                    className="inline-flex items-center rounded-full px-1.5 py-[1px] text-[10.5px] font-medium leading-tight whitespace-nowrap"
+                    style={
+                      storeChannel === "onprem"
+                        ? {
+                            color: "var(--spark-warn-badge-ink)",
+                            background: "var(--spark-warn-bg)",
+                            border: "1px solid var(--spark-warn-border)",
+                          }
+                        : {
+                            color: "var(--spark-info-ink)",
+                            background: "var(--spark-info-bg)",
+                            border:
+                              "1px solid color-mix(in srgb, var(--spark-info-ink) 28%, transparent)",
+                          }
+                    }
+                  >
+                    {channelTag}
+                  </span>
+                ) : null}
                 {hasFieldSignal ? (
                   <span
                     data-testid="store-row-signal-badge"
@@ -584,6 +641,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [coverage, setCoverage] = useState<CoverageFilter>(
     () => initialMapView.coverage,
   );
+  const [channelFilter, setChannelFilter] =
+    useState<AccountMapChannelFilter>("all");
   const [search, setSearch] = useState(() => initialMapView.q);
   const [stateFilter, setStateFilter] = useState(() => initialMapView.state);
   const [aiStates, setAiStates] = useState<string[]>(
@@ -768,6 +827,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setExtraPins([]);
     setScanned(pageSize);
     setLoadingRest(false);
+    setChannelFilter("all");
     setSelectedWaveMap(new Map());
     setWaveSheetOpen(false);
     setActiveRoute(null);
@@ -819,8 +879,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             ),
           );
           for (const page of pages) {
-            const rows = (page?.accountMapPins ?? []).filter((p): p is MapPinRow =>
-              Boolean(p),
+            const rows = (page?.accountMapPins ?? []).filter(
+              (p): p is NonNullable<typeof p> => Boolean(p),
             );
             accumulated.push(...rows);
           }
@@ -845,10 +905,26 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     void loadRest(ACCOUNT_MAP_PAGE_SIZE);
   }, [loadRest, pageSize, pinTotal, scanned, tenantId]);
 
-  const stores = useMemo(() => {
-    const first = (data?.accountMapPins ?? []).filter((p): p is MapPinRow => Boolean(p));
-    const rows: PinRow[] = [...first, ...extraPins];
-    return buildStores(rows, list.entries);
+  const stores = useMemo<ChannelStore[]>(() => {
+    const first = (data?.accountMapPins ?? []).filter(
+      (p): p is NonNullable<typeof p> => Boolean(p),
+    );
+    const rows: MapPinRow[] = [...first, ...extraPins];
+    const channelByKey = new Map<string, AccountMapPinChannel>();
+    for (const pin of rows) {
+      const lat = Number(pin.lat);
+      const lng = Number(pin.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      const key =
+        pin.storeKey ||
+        `${pin.retailerName || pin.name}|${lat.toFixed(5)}|${lng.toFixed(5)}`;
+      if (channelByKey.has(key)) continue;
+      channelByKey.set(key, normalizeAccountMapPinChannel(pin.channel));
+    }
+    return buildStores(rows, list.entries).map((s) => ({
+      ...s,
+      channel: channelByKey.get(s.key) ?? "retail",
+    }));
   }, [data, extraPins, list.entries]);
 
   const scopedStores = useMemo(() => {
@@ -956,24 +1032,42 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   }, [scopedStores, scopedStoreSignals]);
   const signalStoreCount = signalStoreKeys.size;
 
+  const hasMultiChannelPins = useMemo(
+    () =>
+      scopedStores.some(
+        (s) => s.channel === "onprem" || s.channel === "event",
+      ),
+    [scopedStores],
+  );
+  useEffect(() => {
+    if (!hasMultiChannelPins && channelFilter !== "all") {
+      setChannelFilter("all");
+    }
+  }, [hasMultiChannelPins, channelFilter]);
+
   const baseFiltered = useMemo(
-    () => filterStores(scopedStores, filters),
+    () => filterStores(scopedStores, filters) as ChannelStore[],
     [scopedStores, filters],
   );
   const filtered = useMemo(() => {
-    let rows = overdueOnly
-      ? baseFiltered.filter((s) => {
-          if (s.planned) return false;
-          const days = daysSinceLastVisitByKey.get(s.key);
-          return days != null && days > overdueDaysWindow;
-        })
-      : baseFiltered;
+    let rows: ChannelStore[] = filterAccountMapPinsByChannel(
+      baseFiltered,
+      channelFilter,
+    );
+    if (overdueOnly) {
+      rows = rows.filter((s) => {
+        if (s.planned) return false;
+        const days = daysSinceLastVisitByKey.get(s.key);
+        return days != null && days > overdueDaysWindow;
+      });
+    }
     if (withSignalsOnly) {
       rows = rows.filter((s) => signalStoreKeys.has(s.key));
     }
     return rows;
   }, [
     baseFiltered,
+    channelFilter,
     overdueOnly,
     overdueDaysWindow,
     daysSinceLastVisitByKey,
@@ -1016,7 +1110,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     }
   }, [optionsSettled, marketFilter, markets]);
   const filtering =
-    hasFilters({ ...filters, q: search }) || overdueOnly || withSignalsOnly;
+    hasFilters({ ...filters, q: search }) ||
+    channelFilter !== "all" ||
+    overdueOnly ||
+    withSignalsOnly;
 
   const coverageSummary = useMemo(
     () => computeAccountCoverageSummary(filtering ? shown : counts),
@@ -1026,7 +1123,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const territoryKey = territoryScope.active
     ? `terr:${territoryScope.states.join(",")}:${territoryScope.chains.join(",")}`
     : "nat";
-  const scope = `${tenantId ?? "all"}|${territoryKey}|${coverage}|${overdueOnly ? `od${overdueDaysWindow}` : ""}|${withSignalsOnly ? "sig" : ""}|${stateFilter}|${aiStates.join(",")}|${marketFilter}|${retailerFilter}|${deferredSearch.trim().toLowerCase()}`;
+  const scope = `${tenantId ?? "all"}|${territoryKey}|${channelFilter}|${coverage}|${overdueOnly ? `od${overdueDaysWindow}` : ""}|${withSignalsOnly ? "sig" : ""}|${stateFilter}|${aiStates.join(",")}|${marketFilter}|${retailerFilter}|${deferredSearch.trim().toLowerCase()}`;
   const fitKey = useMemo(() => storesFitKey(scope, filtered), [scope, filtered]);
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -1111,12 +1208,27 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setMapMoved(false);
   }, []);
 
+  // Retail & On-Premise doors only — exclude festival/pop-up event venues so
+  // retail banner cards and Buyer Pack readouts stay unpolluted.
+  const retailBannerStores = useMemo(
+    () => scopedStores.filter((s) => s.channel !== "event"),
+    [scopedStores],
+  );
+  const buyerPackRetailers = useMemo(
+    () => retailerOptions(retailBannerStores),
+    [retailBannerStores],
+  );
+  const buyerPackMarkets = useMemo(
+    () => stateOptions(retailBannerStores),
+    [retailBannerStores],
+  );
+
   const bannerCoverage = useMemo(() => {
     const byChain = new Map<
       string,
       { key: string; label: string; total: number; activated: number }
     >();
-    for (const s of scopedStores) {
+    for (const s of retailBannerStores) {
       const label = extractRetailerBannerName(s.name) || s.name.trim();
       if (!label) continue;
       const key = retailerChainKey(s.name);
@@ -1130,7 +1242,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       .filter((b) => b.total >= 2)
       .sort((a, b) => b.total - a.total)
       .slice(0, 6);
-  }, [scopedStores]);
+  }, [retailBannerStores]);
 
   const overdueStoreKeys = useMemo(() => {
     const set = new Set<string>();
@@ -1831,6 +1943,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
 
   const clearFilters = () => {
     setCoverage("all");
+    setChannelFilter("all");
     setOverdueOnly(false);
     setOverdueDaysWindow(60);
     setWithSignalsOnly(false);
@@ -1897,6 +2010,14 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         : "",
     [retailerFilter, retailers],
   );
+  const buyerPackInitialRetailer = useMemo(() => {
+    if (!selectedRetailerLabel) return "";
+    return buyerPackRetailers.some(
+      (r) => r.key === retailerFilter || r.name === selectedRetailerLabel,
+    )
+      ? selectedRetailerLabel
+      : "";
+  }, [selectedRetailerLabel, buyerPackRetailers, retailerFilter]);
   const selectedMarketLabel = useMemo(() => {
     if (marketFilter !== "all") {
       return markets.find((m) => m.key === marketFilter)?.name ?? "";
@@ -1930,8 +2051,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               disabled={!tenantId}
               title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
             >
-              {selectedRetailerLabel
-                ? `Generate buyer readout · ${selectedRetailerLabel}`
+              {buyerPackInitialRetailer
+                ? `Generate buyer readout · ${buyerPackInitialRetailer}`
                 : "Generate buyer readout"}
             </SparkPrimaryButton>
             {stores.length > 0 || listStores.length > 0 ? (
@@ -2292,6 +2413,35 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           >
             Field signals · {signalStoreCount.toLocaleString("en-US")}
           </button>
+        ) : null}
+        {hasMultiChannelPins ? (
+          <div
+            data-testid="account-map-channel-filter"
+            role="group"
+            aria-label="Filter locations by channel"
+            className="pill-group shrink-0"
+          >
+            {(
+              [
+                { key: "all", label: "All locations" },
+                { key: "retail", label: "Store doors" },
+                { key: "onprem", label: "On-Premise" },
+                { key: "event", label: "Event venues" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                aria-pressed={channelFilter === opt.key}
+                onClick={() => setChannelFilter(opt.key)}
+                className={`pill-btn !py-1 !px-2.5 !text-[11.5px] whitespace-nowrap cursor-pointer ${
+                  channelFilter === opt.key ? "on" : ""
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         ) : null}
       </SparkFilterBar>
 
@@ -2770,10 +2920,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                       <span>Brief</span>
                     </button>
                     {Boolean(
-                      selectedRetailerLabel ||
+                      buyerPackInitialRetailer ||
                         selectedMarketLabel ||
                         activeMapBounds,
-                    ) && tenantId ? (
+                    ) &&
+                    channelFilter !== "event" &&
+                    tenantId ? (
                       <button
                         type="button"
                         data-testid="account-map-rail-buyer-deck-btn"
@@ -3245,10 +3397,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             onOpenChange={setBuyerPackOpen}
             tenantId={tenantId ? String(tenantId) : null}
             brandName={mapBrandName}
-            initialRetailer={selectedRetailerLabel}
+            initialRetailer={buyerPackInitialRetailer}
             initialMarket={selectedMarketLabel}
-            knownRetailers={retailers.map((r) => r.name)}
-            knownMarkets={states}
+            knownRetailers={buyerPackRetailers.map((r) => r.name)}
+            knownMarkets={buyerPackMarkets.length > 0 ? buyerPackMarkets : states}
           />
         </Suspense>
       ) : null}

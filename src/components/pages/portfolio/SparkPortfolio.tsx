@@ -1,5 +1,5 @@
-import React, { Suspense, useCallback, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   AlertTriangle,
@@ -8,13 +8,21 @@ import {
   Award,
   Building2,
   Calendar,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   Search,
   TrendingUp,
   X,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { switchWorkspace } from "@/layout/workspaceSwitch";
+import useSparkRole from "@/hooks/useSparkRole";
+import {
+  useReportingPeriodStore,
+  type SharedReportingPeriod,
+} from "@/store/reportingPeriodStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import {
@@ -31,7 +39,6 @@ import {
 import type { RankedDisplayMode } from "@/components/charts/rankedBarListMath";
 import { escapeCsvFormulaCell } from "@/components/pages/reports/cohortAndRepeatHelpers";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
-import { useAuthStore } from "@/store/authStore";
 import { MultiBrandPortfolioQuery } from "@/api/queries/PortfolioQueries";
 import type { PortfolioQueriesMultiBrandPortfolioQuery } from "@/api/queries/__generated__/PortfolioQueriesMultiBrandPortfolioQuery.graphql";
 
@@ -406,6 +413,73 @@ export function buildPortfolioCsv(
   ].join("\n");
 }
 
+/** Slack/executive-ready summary of portfolio totals, top brands, and flagged attention items. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildPortfolioExecutiveBrief(
+  portfolio: PortfolioDataLike,
+  brandsOverride?: ReadonlyArray<PortfolioBrandRow>,
+): string {
+  const brands = brandsOverride ?? portfolio.brands;
+  const takeaways = computePortfolioTakeaways(brands);
+  const events = brands.reduce((s, b) => s + b.recapsApproved, 0);
+  const sampled = brands.reduce((s, b) => s + b.consumersSampled, 0);
+  const sold = brands.reduce((s, b) => s + b.unitsSold, 0);
+  const spend = brands.reduce((s, b) => s + b.spendAmount, 0);
+  const budget = brands.reduce((s, b) => s + b.budgetTarget, 0);
+  const pending = brands.reduce((s, b) => s + b.pendingRecaps, 0);
+  const upcoming = brands.reduce((s, b) => s + b.upcomingShifts, 0);
+  const convPct =
+    brandsOverride == null && portfolio.overallConversionPct != null
+      ? portfolio.overallConversionPct
+      : sampled > 0 && sold > 0
+        ? Math.round((sold / sampled) * 1000) / 10
+        : null;
+  const pacingPct =
+    budget > 0 ? Math.round((spend / budget) * 100) : null;
+
+  const lines: string[] = [
+    `*Portfolio Executive Brief · ${portfolio.startDate} → ${portfolio.endDate}* (${brands.length} ${brands.length === 1 ? "brand" : "brands"})`,
+    `• *Totals:* ${events.toLocaleString("en-US")} approved events · ${sampled.toLocaleString("en-US")} sampled · ${sold.toLocaleString("en-US")} units sold${
+      convPct != null ? ` (${convPct.toFixed(1)}% conv)` : ""
+    } · ${money(spend)} spend${
+      budget > 0 ? ` (${pacingPct ?? 0}% of ${money(budget)} target)` : ""
+    }`,
+    `• *Pipeline:* ${pending.toLocaleString("en-US")} pending recaps · ${upcoming.toLocaleString("en-US")} upcoming 30d shifts`,
+  ];
+
+  if (takeaways.topConverting) {
+    const tc = takeaways.topConverting;
+    lines.push(
+      `• *Top converting:* ${tc.tenantName} — ${tc.conversionPct?.toFixed(1)}% conv (${tc.unitsSold.toLocaleString("en-US")} sold across ${tc.recapsApproved} ${tc.recapsApproved === 1 ? "event" : "events"}${
+        takeaways.topConvertingLowSample ? `, n=${tc.recapsApproved}` : ""
+      })`,
+    );
+  }
+  if (takeaways.topVolume) {
+    const tv = takeaways.topVolume;
+    lines.push(
+      `• *Top volume:* ${tv.tenantName} — ${tv.consumersSampled.toLocaleString("en-US")} sampled across ${tv.recapsApproved.toLocaleString("en-US")} ${tv.recapsApproved === 1 ? "event" : "events"}`,
+    );
+  }
+  if (takeaways.attentionBrands.length > 0) {
+    const flaggedList = takeaways.attentionBrands
+      .slice(0, 6)
+      .map((entry) => `${entry.brand.tenantName} (${entry.reasons.join(", ")})`)
+      .join(" · ");
+    const overflow =
+      takeaways.attentionBrands.length > 6
+        ? ` · +${takeaways.attentionBrands.length - 6} more`
+        : "";
+    lines.push(
+      `• *Needs attention (${takeaways.attentionBrands.length}):* ${flaggedList}${overflow}`,
+    );
+  } else {
+    lines.push("• *Needs attention:* All brands on track (0 flagged)");
+  }
+
+  return lines.join("\n");
+}
+
 function downloadPortfolioCsv(filename: string, csvText: string) {
   const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -442,6 +516,16 @@ export const PortfolioBodyView: React.FC<{
   );
   const [barMode, setBarMode] = useState<RankedDisplayMode>("absolute");
   const [showAllComparison, setShowAllComparison] = useState(false);
+  const [briefCopied, setBriefCopied] = useState(false);
+  const briefCopiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (briefCopiedTimerRef.current != null) {
+        window.clearTimeout(briefCopiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const takeaways = useMemo(
     () => computePortfolioTakeaways(p.brands),
@@ -478,6 +562,28 @@ export const PortfolioBodyView: React.FC<{
       csv,
     );
   }, [visibleBrands, p.startDate, p.endDate]);
+
+  const handleCopyExecutiveBrief = useCallback(async () => {
+    const brief = buildPortfolioExecutiveBrief(
+      p,
+      visibleBrands.length === p.brands.length ? undefined : visibleBrands,
+    );
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(brief);
+        setBriefCopied(true);
+        if (briefCopiedTimerRef.current != null) {
+          window.clearTimeout(briefCopiedTimerRef.current);
+        }
+        briefCopiedTimerRef.current = window.setTimeout(
+          () => setBriefCopied(false),
+          2000,
+        );
+      }
+    } catch {
+      /* ignore clipboard denial */
+    }
+  }, [p, visibleBrands]);
 
   const maxSampled = useMemo(
     () =>
@@ -1037,6 +1143,22 @@ export const PortfolioBodyView: React.FC<{
                   </span>
                 </button>
 
+                {/* Copy Executive Brief */}
+                <button
+                  type="button"
+                  data-testid="portfolio-copy-brief-btn"
+                  onClick={() => void handleCopyExecutiveBrief()}
+                  className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  title="Copy Slack/executive summary of portfolio totals, top brands, and flagged items"
+                >
+                  {briefCopied ? (
+                    <Check size={12.5} aria-hidden="true" />
+                  ) : (
+                    <Copy size={12.5} aria-hidden="true" />
+                  )}
+                  <span>{briefCopied ? "Brief copied" : "Copy Executive Brief"}</span>
+                </button>
+
                 {/* Export CSV */}
                 <button
                   type="button"
@@ -1341,9 +1463,17 @@ export const PortfolioBodyView: React.FC<{
                           {/* Pending recaps */}
                           <td className="p-3 text-right tab-num whitespace-nowrap">
                             {b.pendingRecaps > 0 ? (
-                              <span className="chip chip-sm chip-orange">
+                              <button
+                                type="button"
+                                data-testid={`portfolio-pending-drill-${b.tenantUuid}`}
+                                onClick={() =>
+                                  onOpenBrand(b.tenantUuid, b.tenantId, "/approvals")
+                                }
+                                title={`Review ${b.pendingRecaps} pending ${b.pendingRecaps === 1 ? "recap" : "recaps"} for ${b.tenantName}`}
+                                className="chip chip-sm chip-orange cursor-pointer hover:opacity-85 transition"
+                              >
                                 {b.pendingRecaps} pending
-                              </span>
+                              </button>
                             ) : (
                               <span style={META}>0</span>
                             )}
@@ -1351,10 +1481,25 @@ export const PortfolioBodyView: React.FC<{
 
                           {/* Next 30d */}
                           <td className="p-3 text-right tab-num whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1">
-                              <Calendar size={11} aria-hidden="true" />{" "}
-                              {b.upcomingShifts}
-                            </span>
+                            {b.upcomingShifts > 0 ? (
+                              <button
+                                type="button"
+                                data-testid={`portfolio-upcoming-drill-${b.tenantUuid}`}
+                                onClick={() =>
+                                  onOpenBrand(b.tenantUuid, b.tenantId, "/upcoming")
+                                }
+                                title={`Open upcoming schedule for ${b.tenantName}`}
+                                className="inline-flex items-center gap-1 font-medium cursor-pointer bg-transparent border-0 p-0 hover:underline underline-offset-2"
+                                style={TEXT}
+                              >
+                                <Calendar size={11} aria-hidden="true" />{" "}
+                                {b.upcomingShifts}
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1" style={META}>
+                                <Calendar size={11} aria-hidden="true" /> 0
+                              </span>
+                            )}
                           </td>
 
                           {/* POS Feeds */}
@@ -1566,9 +1711,18 @@ export const PortfolioSkeleton: React.FC = () => (
   </div>
 );
 
+function sharedPeriodToPortfolioPreset(
+  period: SharedReportingPeriod | null | undefined,
+): RangePreset {
+  if (period === "90d" || period === "180d") return "90d";
+  if (period === "ytd") return "ytd";
+  return "30d";
+}
+
 const PortfolioBody: React.FC<{ preset: RangePreset }> = ({ preset }) => {
   const navigate = useNavigate();
-  const setTenant = useAuthStore((s) => s.setTenant);
+  const location = useLocation();
+  const { isClient } = useSparkRole();
   const { startDate, endDate } = useMemo(() => rangeDates(preset), [preset]);
 
   const data = useLazyLoadQuery<PortfolioQueriesMultiBrandPortfolioQuery>(
@@ -1580,10 +1734,27 @@ const PortfolioBody: React.FC<{ preset: RangePreset }> = ({ preset }) => {
 
   const openBrand = useCallback(
     (tenantUuid: string, tenantId: string, path: string) => {
-      setTenant(tenantUuid, tenantId);
-      navigate(path);
+      const matched = p?.brands.find((b) => b.tenantUuid === tenantUuid);
+      const resolvedPath =
+        isClient && path === "/approvals" ? "/my-approvals" : path;
+      switchWorkspace(
+        {
+          uuid: tenantUuid,
+          id: tenantId,
+          requestUrlName: matched?.tenantName ?? null,
+        },
+        {
+          pathname: location.pathname,
+          search: location.search,
+          hash: location.hash,
+          isClient,
+          targetPath: resolvedPath,
+          replace: false,
+          navigate,
+        },
+      );
     },
-    [setTenant, navigate],
+    [p, isClient, location.pathname, location.search, location.hash, navigate],
   );
 
   if (!p) {
@@ -1599,11 +1770,31 @@ const PortfolioBody: React.FC<{ preset: RangePreset }> = ({ preset }) => {
 };
 
 export const SparkPortfolio: React.FC = () => {
-  const [preset, setPreset] = useState<RangePreset>("30d");
+  const storedPeriod = useReportingPeriodStore((s) => s.period);
+  const [preset, setPreset] = useState<RangePreset>(() =>
+    storedPeriod ? sharedPeriodToPortfolioPreset(storedPeriod) : "30d",
+  );
+  const prevStoredPeriodRef = useRef(storedPeriod);
+
+  useEffect(() => {
+    if (storedPeriod === prevStoredPeriodRef.current) return;
+    prevStoredPeriodRef.current = storedPeriod;
+    if (storedPeriod) {
+      setPreset(sharedPeriodToPortfolioPreset(storedPeriod));
+    }
+  }, [storedPeriod]);
+
+  const handlePresetChange = useCallback((next: RangePreset) => {
+    setPreset(next);
+    if (next === "30d" || next === "90d" || next === "ytd") {
+      prevStoredPeriodRef.current = next;
+      useReportingPeriodStore.getState().setPeriod(next);
+    }
+  }, []);
 
   return (
     <Layout>
-      <div className="p-4 sm:p-6 space-y-6 w-full max-w-[1600px]">
+      <div className="space-y-6 w-full max-w-[1600px]">
         <SparkPageHeader
           eyebrow="Multi-Brand Executive Portfolio"
           title="Portfolio Overview"
@@ -1622,7 +1813,7 @@ export const SparkPortfolio: React.FC = () => {
                     key={key}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setPreset(key)}
+                    onClick={() => handlePresetChange(key)}
                     className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
                   >
                     {label}

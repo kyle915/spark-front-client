@@ -17,6 +17,7 @@ export const ProgramPerformanceStageQuery = graphql`
     $hasPrior: Boolean!
     $states: [String!]
     $chains: [String!]
+    $channel: String
   ) {
     currentBreakdown: tenantConsumerBreakdown(
       tenantId: $tenantId
@@ -24,6 +25,7 @@ export const ProgramPerformanceStageQuery = graphql`
       endDate: $endDate
       states: $states
       chains: $chains
+      channel: $channel
     ) {
       total
       recaps
@@ -54,6 +56,7 @@ export const ProgramPerformanceStageQuery = graphql`
       endDate: $priorEndDate
       states: $states
       chains: $chains
+      channel: $channel
     ) @include(if: $hasPrior) {
       total
       recaps
@@ -84,6 +87,7 @@ export const ProgramPerformanceStageQuery = graphql`
       endDate: $endDate
       states: $states
       chains: $chains
+      channel: $channel
     ) {
       sold
       engagements
@@ -100,6 +104,44 @@ export const ProgramPerformanceStageQuery = graphql`
       sparseNote
       currentLabel
       previousLabel
+    }
+    tenantChannelSplit(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+    ) {
+      hasMultipleChannels
+      retailRecaps
+      onpremRecaps
+      fieldRecaps
+      totalRecaps
+      storeEvents
+      storeSampled
+      storeUnitsSold
+      storeConversionBase
+      storeConversionPct
+      storeDoorsHit
+      retailEvents
+      retailSampled
+      retailUnitsSold
+      retailConversionPct
+      retailDoorsHit
+      onpremEvents
+      onpremSampled
+      onpremUnitsSold
+      onpremConversionPct
+      onpremAccountSpend
+      onpremAccountsHit
+      fieldEvents
+      fieldSampled
+      fieldPeopleEngaged
+      fieldHours
+      fieldSamplesPerHour
+      fieldAvgPerEvent
+      fieldPurchaseIntentPct
+      fieldVenuesHit
     }
   }
 `;

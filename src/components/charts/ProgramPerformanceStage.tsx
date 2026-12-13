@@ -1,6 +1,13 @@
 import React, { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, FileText, MessageSquare, Target } from "lucide-react";
+import {
+  ArrowRight,
+  Compass,
+  FileText,
+  MessageSquare,
+  Store,
+  Target,
+} from "lucide-react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { KpiExplainTrigger } from "@/components/ai/KpiExplanation";
@@ -34,10 +41,17 @@ import {
   extractRetailerBannerName,
   useBuyerPackStore,
 } from "@/store/buyerPackStore";
+import {
+  channelLensLabel,
+  useChannelLensStore,
+  type ChannelLens,
+} from "@/store/channelLensStore";
 import { RebookTopStoresBar } from "./RebookTopStoresBar";
 import { pickTopStoresForWave } from "./rebookTopStores";
 import {
   aggregateSkuSalesBreakdown,
+  buildChannelBreakdownRows,
+  buildChannelLensOptions,
   DEFAULT_VISIBLE_BREAKDOWN_ROWS,
   formatFriendlyDateRange,
   normalizeDeltaSublabel,
@@ -48,6 +62,8 @@ import {
   type ActivityStageView,
   type PerformanceKpiTabKey,
   type SalesStageView,
+  type StageKpiTabKey,
+  type TenantChannelSplitData,
 } from "./programPerformanceHelpers";
 
 const WeeklyPlot = lazy(() =>
@@ -189,26 +205,33 @@ export const STAGE_KPI_INFO_TIPS: Record<PerformanceKpiTabKey, string> = {
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function buildStageAskSparkQuestion(args: {
-  activeKpi: PerformanceKpiTabKey;
+  activeKpi: StageKpiTabKey;
   startDate: string;
   endDate: string;
   territoryLabel?: string | null;
+  channel?: ChannelLens;
 }): string {
-  const { activeKpi, startDate, endDate, territoryLabel } = args;
+  const { activeKpi, startDate, endDate, territoryLabel, channel } = args;
   const cleanScope = territoryLabel?.trim() ?? "";
   const scopeSuffix = cleanScope ? ` in ${cleanScope}` : "";
+  const channelSuffix =
+    channel && channel !== "all" ? ` for ${channelLensLabel(channel)}` : "";
   switch (activeKpi) {
     case "sold":
-      return `What drove units sold from ${startDate} to ${endDate}${scopeSuffix}, and which SKUs and retailers led sell-through?`;
+      return `What drove units sold${channelSuffix} from ${startDate} to ${endDate}${scopeSuffix}, and which SKUs and retailers led sell-through?`;
     case "conversion":
-      return `Why did sample-to-sale conversion perform the way it did from ${startDate} to ${endDate}${scopeSuffix}, and which stores or SKUs drove it?`;
+      return `Why did sample-to-sale conversion perform the way it did${channelSuffix} from ${startDate} to ${endDate}${scopeSuffix}, and which stores or SKUs drove it?`;
+    case "engaged":
+      return `How did people engaged and booth reach perform${channelSuffix} from ${startDate} to ${endDate}${scopeSuffix}, and which venues led turnout?`;
+    case "samples_per_hour":
+      return `What drove samples per hour efficiency${channelSuffix} from ${startDate} to ${endDate}${scopeSuffix}, and which field events had the strongest throughput?`;
     case "activations":
-      return `How did our events run pace compare from ${startDate} to ${endDate}${scopeSuffix}, and where should we focus upcoming activations?`;
+      return `How did our events run pace compare${channelSuffix} from ${startDate} to ${endDate}${scopeSuffix}, and where should we focus upcoming activations?`;
     case "avg":
-      return `What drove average consumers sampled per event from ${startDate} to ${endDate}${scopeSuffix}, and which stores outperformed?`;
+      return `What drove average consumers sampled per event${channelSuffix} from ${startDate} to ${endDate}${scopeSuffix}, and which ${channel === "field" ? "venues" : "stores"} outperformed?`;
     case "sampled":
     default:
-      return `Why did consumers sampled trend the way it did from ${startDate} to ${endDate}${scopeSuffix}, and which stores or states drove the biggest shifts?`;
+      return `Why did consumers sampled trend the way it did${channelSuffix} from ${startDate} to ${endDate}${scopeSuffix}, and which ${channel === "field" ? "venues or states" : "stores or states"} drove the biggest shifts?`;
   }
 }
 
@@ -759,6 +782,306 @@ const SalesAndConversionStageBody: React.FC<{
   );
 };
 
+const ChannelComparisonStrip: React.FC<{
+  split: TenantChannelSplitData;
+  onSelectLens: (lens: ChannelLens) => void;
+}> = ({ split, onSelectLens }) => {
+  const storeRecaps = split.retailRecaps + split.onpremRecaps;
+  const storeMetrics: ReadonlyArray<{ label: string; value: string }> = [
+    { label: "Sampled", value: split.storeSampled.toLocaleString("en-US") },
+    {
+      label: "Units sold",
+      value:
+        split.storeUnitsSold > 0
+          ? split.storeUnitsSold.toLocaleString("en-US")
+          : "—",
+    },
+    {
+      label: "Conversion %",
+      value:
+        split.storeConversionPct != null
+          ? `${split.storeConversionPct.toFixed(1)}%`
+          : "—",
+    },
+    { label: "Doors hit", value: split.storeDoorsHit.toLocaleString("en-US") },
+    ...(split.onpremAccountSpend > 0
+      ? [
+          {
+            label: "Tab spend",
+            value: `$${Math.round(split.onpremAccountSpend).toLocaleString("en-US")}`,
+          },
+        ]
+      : []),
+  ];
+
+  const fieldMetrics: ReadonlyArray<{ label: string; value: string }> = [
+    { label: "Sampled", value: split.fieldSampled.toLocaleString("en-US") },
+    {
+      label: "People engaged",
+      value: split.fieldPeopleEngaged.toLocaleString("en-US"),
+    },
+    {
+      label: "Samples / hr",
+      value:
+        split.fieldSamplesPerHour != null
+          ? split.fieldSamplesPerHour.toFixed(1)
+          : "—",
+    },
+    {
+      label: "Avg / event",
+      value:
+        split.fieldAvgPerEvent != null
+          ? Math.round(split.fieldAvgPerEvent).toLocaleString("en-US")
+          : "—",
+    },
+    { label: "Events run", value: split.fieldEvents.toLocaleString("en-US") },
+  ];
+
+  return (
+    <div
+      data-testid="channel-comparison-strip"
+      aria-label="Channel performance comparison"
+      className="px-5 py-3.5 sm:px-6"
+      style={{
+        borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+        background: "rgba(var(--spark-ink-rgb), 0.015)",
+      }}
+    >
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <button
+          type="button"
+          data-testid="channel-lane-store"
+          onClick={() => onSelectLens("store")}
+          className="spark-card group w-full text-left px-4 py-3 cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
+          style={{
+            border: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+          title="Focus on In-Store & On-Premise metrics"
+        >
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <Store
+                size={13.5}
+                strokeWidth={1.9}
+                className="shrink-0"
+                style={{ color: "var(--spark-text-secondary)" }}
+                aria-hidden="true"
+              />
+              <span
+                className="text-xs font-semibold truncate"
+                style={{ color: "var(--spark-text)" }}
+              >
+                In-Store &amp; On-Premise
+              </span>
+              <span
+                className="text-[11px] tab-num shrink-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {storeRecaps.toLocaleString("en-US")}{" "}
+                {storeRecaps === 1 ? "recap" : "recaps"}
+              </span>
+            </div>
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-medium shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <span>Focus</span>
+              <ArrowRight size={11.5} strokeWidth={2} aria-hidden="true" />
+            </span>
+          </div>
+          <dl className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-2 tab-num">
+            {storeMetrics.map((m) => (
+              <div key={m.label} className="min-w-0">
+                <dt
+                  className="text-[10.5px] font-medium leading-tight"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {m.label}
+                </dt>
+                <dd
+                  className="m-0 mt-0.5 text-sm font-semibold leading-tight"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {m.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </button>
+
+        <button
+          type="button"
+          data-testid="channel-lane-field"
+          onClick={() => onSelectLens("field")}
+          className="spark-card group w-full text-left px-4 py-3 cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
+          style={{
+            border: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+          title="Focus on Field Events metrics"
+        >
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <Compass
+                size={13.5}
+                strokeWidth={1.9}
+                className="shrink-0"
+                style={{ color: "var(--spark-text-secondary)" }}
+                aria-hidden="true"
+              />
+              <span
+                className="text-xs font-semibold truncate"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Field Events
+              </span>
+              <span
+                className="text-[11px] tab-num shrink-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {split.fieldRecaps.toLocaleString("en-US")}{" "}
+                {split.fieldRecaps === 1 ? "recap" : "recaps"}
+              </span>
+            </div>
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-medium shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <span>Focus</span>
+              <ArrowRight size={11.5} strokeWidth={2} aria-hidden="true" />
+            </span>
+          </div>
+          <dl className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-2 tab-num">
+            {fieldMetrics.map((m) => (
+              <div key={m.label} className="min-w-0">
+                <dt
+                  className="text-[10.5px] font-medium leading-tight"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {m.label}
+                </dt>
+                <dd
+                  className="m-0 mt-0.5 text-sm font-semibold leading-tight"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {m.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const ChannelFilteredBreakdownBlock: React.FC<{
+  title: string;
+  categoryHeader: string;
+  valueHeader: string;
+  secondaryHeader: string;
+  emptyMessage: string;
+  nounPlural: string;
+  rows: ReadonlyArray<{
+    readonly label: string;
+    readonly kind: string;
+    readonly consumers: number;
+    readonly recaps: number;
+  }>;
+  metric: ReportChartMetric;
+  missingLabel: string;
+}> = ({
+  title,
+  categoryHeader,
+  valueHeader,
+  secondaryHeader,
+  emptyMessage,
+  nounPlural,
+  rows,
+  metric,
+  missingLabel,
+}) => {
+  const [barMode, setBarMode] = useState<RankedDisplayMode>("absolute");
+  const [showAll, setShowAll] = useState(false);
+  const built = useMemo(
+    () => buildChannelBreakdownRows(rows, metric, missingLabel),
+    [rows, metric, missingLabel],
+  );
+  const sliced = sliceBreakdownRowsWithToggle(built.rows, showAll);
+  const nonAdditive = metric === "avg";
+
+  if (built.rows.length === 0) {
+    return (
+      <div
+        className="rounded-xl px-4 py-8 text-center text-xs"
+        style={{
+          background: "rgba(var(--spark-ink-rgb), 0.02)",
+          border: "1px solid var(--spark-hairline, var(--spark-border))",
+          color: "var(--spark-text-meta)",
+        }}
+      >
+        {emptyMessage}
+      </div>
+    );
+  }
+
+  return (
+    <ChartBlock
+      title={title}
+      height={240}
+      autoHeight
+      categoryHeader={categoryHeader}
+      valueHeader={valueHeader}
+      secondaryHeader={secondaryHeader}
+      tableRows={built.rows.map((r) => ({
+        label: r.label,
+        value: r.value,
+        secondary: r.secondary,
+      }))}
+      headerAction={
+        !nonAdditive ? (
+          <RankedBarModeToggle
+            mode={barMode}
+            onChange={setBarMode}
+            ariaLabel={`${title} display mode`}
+          />
+        ) : null
+      }
+    >
+      <div className="space-y-2.5">
+        <RankedBarList
+          rows={sliced.visibleRows}
+          total={nonAdditive ? undefined : built.total}
+          mode={nonAdditive ? "absolute" : barMode}
+          nonAdditive={nonAdditive}
+          ariaLabel={title}
+          formatValue={(n) => n.toLocaleString("en-US")}
+        />
+        {sliced.totalNamedCount > DEFAULT_VISIBLE_BREAKDOWN_ROWS ? (
+          <div className="flex items-center justify-between pt-1">
+            <span
+              className="text-[11px] tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {showAll
+                ? `Showing all ${sliced.totalNamedCount.toLocaleString("en-US")} ${nounPlural}`
+                : `Showing top ${DEFAULT_VISIBLE_BREAKDOWN_ROWS} of ${sliced.totalNamedCount.toLocaleString("en-US")} ${nounPlural}`}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowAll((prev) => !prev)}
+              className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium cursor-pointer"
+            >
+              {showAll
+                ? `Show top ${DEFAULT_VISIBLE_BREAKDOWN_ROWS}`
+                : `Show all ${sliced.totalNamedCount.toLocaleString("en-US")} ${nounPlural}`}
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </ChartBlock>
+  );
+};
+
 const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   tenantId,
   startDate,
@@ -769,7 +1092,9 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   headerControls,
   purchaseIntent,
 }) => {
-  const [activeKpi, setActiveKpi] = useState<PerformanceKpiTabKey>("sampled");
+  const activeChannel = useChannelLensStore((s) => s.lens);
+  const setLens = useChannelLensStore((s) => s.setLens);
+  const [activeKpi, setActiveKpi] = useState<StageKpiTabKey>("sampled");
   const [activityView, setActivityView] =
     useState<ActivityStageView>("velocity");
   const [salesView, setSalesView] = useState<SalesStageView>("products");
@@ -793,22 +1118,39 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     () => computePriorDateWindow(startDate, endDate),
     [startDate, endDate],
   );
+  const stageVariables = {
+    tenantId,
+    startDate,
+    endDate,
+    priorStartDate: priorWin?.startDate ?? startDate,
+    priorEndDate: priorWin?.endDate ?? endDate,
+    hasPrior: Boolean(priorWin),
+    ...territoryArgs,
+    ...(activeChannel !== "all" ? { channel: activeChannel } : {}),
+  } as ProgramPerformanceStageQueryType["variables"];
   const stageData = useLazyLoadQuery<ProgramPerformanceStageQueryType>(
     ProgramPerformanceStageQuery,
-    {
-      tenantId,
-      startDate,
-      endDate,
-      priorStartDate: priorWin?.startDate ?? startDate,
-      priorEndDate: priorWin?.endDate ?? endDate,
-      hasPrior: Boolean(priorWin),
-      ...territoryArgs,
-    },
+    stageVariables,
     { fetchPolicy: "store-or-network" },
   );
   const breakdown = stageData.currentBreakdown ?? null;
   const priorBreakdown = stageData.priorBreakdown ?? null;
   const conv = stageData.tenantConversionKpis;
+  const channelSplit: TenantChannelSplitData | null =
+    (
+      stageData as {
+        readonly tenantChannelSplit?: TenantChannelSplitData | null;
+      }
+    ).tenantChannelSplit ?? null;
+
+  const isFieldLens = activeChannel === "field";
+  const effectiveKpi: StageKpiTabKey = isFieldLens
+    ? activeKpi === "sold" || activeKpi === "conversion"
+      ? "sampled"
+      : activeKpi
+    : activeKpi === "engaged" || activeKpi === "samples_per_hour"
+      ? "sampled"
+      : activeKpi;
 
   const totalSampled = breakdown?.total ?? 0;
   const totalRecaps = breakdown?.recaps ?? 0;
@@ -867,8 +1209,204 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     } as const;
   }, [breakdown?.byWeek]);
 
-  const kpiTabs = useMemo<FusedKpiTabItem[]>(
-    () => [
+  const lensOptions = useMemo(
+    () => buildChannelLensOptions(channelSplit),
+    [channelSplit],
+  );
+  const storeRecapsCount =
+    (channelSplit?.retailRecaps ?? 0) + (channelSplit?.onpremRecaps ?? 0);
+  const hasBothRetailAndOnprem =
+    (channelSplit?.retailRecaps ?? 0) > 0 &&
+    (channelSplit?.onpremRecaps ?? 0) > 0;
+  const hasStoreAndField =
+    storeRecapsCount > 0 && (channelSplit?.fieldRecaps ?? 0) > 0;
+  const showChannelLensBar =
+    Boolean(channelSplit?.hasMultipleChannels) || activeChannel !== "all";
+  const showComparisonStrip =
+    activeChannel === "all" && channelSplit != null && hasStoreAndField;
+  const showStoreSubPills =
+    hasBothRetailAndOnprem &&
+    hasStoreAndField &&
+    (activeChannel === "store" ||
+      activeChannel === "retail" ||
+      activeChannel === "onprem");
+
+  const primaryLensButtons = useMemo<
+    ReadonlyArray<{ key: ChannelLens; label: string; count: number | null }>
+  >(() => {
+    if (lensOptions.length === 0) {
+      return activeChannel !== "all"
+        ? [
+            {
+              key: "all",
+              label: "All",
+              count: channelSplit ? channelSplit.totalRecaps : null,
+            },
+            {
+              key: activeChannel,
+              label: channelLensLabel(activeChannel),
+              count: null,
+            },
+          ]
+        : [];
+    }
+    if (!hasStoreAndField && hasBothRetailAndOnprem) {
+      return [
+        {
+          key: "all",
+          label: "All",
+          count: channelSplit?.totalRecaps ?? storeRecapsCount,
+        },
+        {
+          key: "retail",
+          label: "In-Store",
+          count: channelSplit?.retailRecaps ?? 0,
+        },
+        {
+          key: "onprem",
+          label: "On-Premise",
+          count: channelSplit?.onpremRecaps ?? 0,
+        },
+      ];
+    }
+    return lensOptions
+      .filter((opt) => !opt.isSubOption)
+      .map((opt) => ({
+        key: opt.key,
+        label: opt.label,
+        count: opt.count,
+      }));
+  }, [
+    lensOptions,
+    activeChannel,
+    channelSplit,
+    hasStoreAndField,
+    hasBothRetailAndOnprem,
+    storeRecapsCount,
+  ]);
+
+  const kpiTabs = useMemo<FusedKpiTabItem[]>(() => {
+    if (isFieldLens) {
+      const fieldPeopleEngaged =
+        channelSplit?.fieldPeopleEngaged ?? totalSampled;
+      const samplesPerHr = channelSplit?.fieldSamplesPerHour ?? null;
+      const fieldHours = channelSplit?.fieldHours ?? 0;
+      const fieldIntentPct = channelSplit?.fieldPurchaseIntentPct ?? null;
+      const fieldVenuesHit = channelSplit?.fieldVenuesHit ?? 0;
+      const throughputNoteParts: string[] = [];
+      if (fieldHours > 0) {
+        throughputNoteParts.push(`${fieldHours.toFixed(0)} hrs`);
+      }
+      if (fieldIntentPct != null) {
+        throughputNoteParts.push(`${Math.round(fieldIntentPct)}% intent`);
+      }
+      const throughputNote =
+        throughputNoteParts.length > 0
+          ? throughputNoteParts.join(" · ")
+          : "field event throughput";
+
+      return [
+        {
+          key: "sampled",
+          label: "Consumers sampled",
+          figure: <CountReel value={totalSampled} />,
+          sparkline: weeklySparklines.sampled,
+          delta: toUniformBandDelta(
+            formatPercentDelta(totalSampled, priorSampled, priorLabel),
+            uniformSublabel,
+          ),
+          note: `${totalRecaps.toLocaleString("en-US")} approved ${totalRecaps === 1 ? "recap" : "recaps"}`,
+          title: "Plot field consumers sampled over time and top venues",
+          infoTip: STAGE_KPI_INFO_TIPS.sampled,
+          explainSlot: (
+            <StageKpiSourceTrigger
+              tenantId={tenantId}
+              metric="consumers_reached"
+              year={explainYear}
+              label="Consumers sampled"
+            />
+          ),
+        },
+        {
+          key: "engaged",
+          label: "People engaged",
+          figure:
+            fieldPeopleEngaged > 0 ? (
+              <CountReel value={fieldPeopleEngaged} />
+            ) : (
+              "—"
+            ),
+          note:
+            fieldVenuesHit > 0
+              ? `${fieldVenuesHit.toLocaleString("en-US")} ${fieldVenuesHit === 1 ? "venue" : "venues"} hit`
+              : "field event reach",
+          title: "Total people engaged across approved field events",
+          infoTip:
+            "Total people engaged across approved field events and festivals in this window, including booth interactions alongside samples poured.",
+        },
+        {
+          key: "samples_per_hour",
+          label: "Samples / hr",
+          figure: samplesPerHr != null ? samplesPerHr.toFixed(1) : "—",
+          note: throughputNote,
+          title: "Average samples distributed per active field event hour",
+          infoTip:
+            "Field samples distributed divided by total logged shift hours across approved field events in this window.",
+        },
+        {
+          key: "activations",
+          label: "Field events",
+          figure: <CountReel value={totalEvents} />,
+          sparkline: weeklySparklines.activations,
+          delta: toUniformBandDelta(
+            formatPercentDelta(totalEvents, priorEvents, priorLabel),
+            uniformSublabel,
+          ),
+          note:
+            totalRecaps > totalEvents
+              ? `across ${totalRecaps.toLocaleString("en-US")} recaps`
+              : "approved field activations",
+          title: "Plot approved field events run per week and top venues",
+          infoTip: STAGE_KPI_INFO_TIPS.activations,
+          explainSlot: (
+            <StageKpiSourceTrigger
+              tenantId={tenantId}
+              metric="total_engagements"
+              year={explainYear}
+              label="Field events"
+            />
+          ),
+        },
+        {
+          key: "avg",
+          label: "Avg / event",
+          figure: avgPerEvent != null ? <CountReel value={avgPerEvent} /> : "—",
+          sparkline: weeklySparklines.avg,
+          delta: toUniformBandDelta(
+            formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
+            uniformSublabel,
+          ),
+          note: "sampled per field event",
+          title: "Plot average sampled per field event",
+          infoTip: STAGE_KPI_INFO_TIPS.avg,
+        },
+      ];
+    }
+
+    const onpremSpend = channelSplit?.onpremAccountSpend ?? 0;
+    const onpremAccounts = channelSplit?.onpremAccountsHit ?? 0;
+    const unitsSoldNote =
+      activeChannel === "onprem" && onpremSpend > 0
+        ? `$${Math.round(onpremSpend).toLocaleString("en-US")} tab spend${onpremAccounts > 0 ? ` · ${onpremAccounts.toLocaleString("en-US")} ${onpremAccounts === 1 ? "account" : "accounts"}` : ""}`
+        : activeChannel === "store" && onpremSpend > 0
+          ? `$${Math.round(onpremSpend).toLocaleString("en-US")} tab spend · retail & on-prem`
+          : activeChannel === "retail"
+            ? "in-store retail recaps"
+            : activeChannel === "onprem"
+              ? "on-premise recaps"
+              : "retail & on-premise recaps";
+
+    return [
       {
         key: "sampled",
         label: "Consumers sampled",
@@ -898,7 +1436,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           formatPercentDelta(sold, conv?.previousSold, priorLabel),
           uniformSublabel,
         ),
-        note: "retail & on-premise recaps",
+        note: unitsSoldNote,
         title: "Inspect units sold by product and retailer",
         infoTip: STAGE_KPI_INFO_TIPS.sold,
         explainSlot: (
@@ -972,27 +1510,29 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         title: "Plot average sampled per event",
         infoTip: STAGE_KPI_INFO_TIPS.avg,
       },
-    ],
-    [
-      tenantId,
-      explainYear,
-      weeklySparklines,
-      totalSampled,
-      totalRecaps,
-      priorSampled,
-      priorLabel,
-      uniformSublabel,
-      totalEvents,
-      sold,
-      conv?.previousSold,
-      conv?.previousPct,
-      convPct,
-      conversionBase,
-      priorEvents,
-      avgPerEvent,
-      priorAvg,
-    ],
-  );
+    ];
+  }, [
+    isFieldLens,
+    activeChannel,
+    channelSplit,
+    tenantId,
+    explainYear,
+    weeklySparklines,
+    totalSampled,
+    totalRecaps,
+    priorSampled,
+    priorLabel,
+    uniformSublabel,
+    totalEvents,
+    sold,
+    conv?.previousSold,
+    conv?.previousPct,
+    convPct,
+    conversionBase,
+    priorEvents,
+    avgPerEvent,
+    priorAvg,
+  ]);
 
   // When 7d is selected, keep KPIs strictly 7d while giving the weekly line chart 6 weeks of context.
   const trendWindow = useMemo(
@@ -1004,46 +1544,56 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   );
 
   const reportMetric: ReportChartMetric =
-    activeKpi === "activations"
+    effectiveKpi === "activations"
       ? "activations"
-      : activeKpi === "avg"
+      : effectiveKpi === "avg"
         ? "avg"
         : "sampled";
 
   const isActivityKpi =
-    activeKpi === "sampled" ||
-    activeKpi === "activations" ||
-    activeKpi === "avg";
+    isFieldLens ||
+    effectiveKpi === "sampled" ||
+    effectiveKpi === "activations" ||
+    effectiveKpi === "avg";
 
   const effectiveActivityView: ActivityStageView =
-    activeKpi !== "sampled" && activityView === "products"
+    effectiveKpi !== "sampled" && activityView === "products"
       ? "velocity"
       : activityView;
 
   const visibleActivityViews = useMemo(
     () =>
       ACTIVITY_VIEWS.filter(
-        (v) => !v.sampledOnly || activeKpi === "sampled",
+        (v) => !v.sampledOnly || effectiveKpi === "sampled",
+      ).map((v) =>
+        v.key === "stores" && isFieldLens
+          ? { ...v, label: "Top Venues & Metros" }
+          : v,
       ),
-    [activeKpi],
+    [effectiveKpi, isFieldLens],
   );
 
   const stageCopy = useMemo(
     () =>
       stageHeaderCopy(
-        activeKpi,
+        effectiveKpi,
         effectiveActivityView,
         salesView,
-        effectiveActivityView === "velocity" && isActivityKpi && range === "7d"
+        effectiveActivityView === "velocity" &&
+          isActivityKpi &&
+          range === "7d" &&
+          activeChannel === "all"
           ? `${friendlyDates} (showing 6-week trend)`
           : friendlyDates,
+        activeChannel,
       ),
     [
-      activeKpi,
+      effectiveKpi,
       effectiveActivityView,
       salesView,
       isActivityKpi,
       range,
+      activeChannel,
       friendlyDates,
     ],
   );
@@ -1067,10 +1617,11 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     dispatchOpenAskSpark({
       tenantId,
       question: buildStageAskSparkQuestion({
-        activeKpi,
+        activeKpi: effectiveKpi,
         startDate,
         endDate,
         territoryLabel: territoryScopeLabel,
+        channel: activeChannel,
       }),
     });
   };
@@ -1082,89 +1633,217 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
       className="spark-card w-full overflow-hidden"
     >
       <div
-        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6"
+        className="px-5 py-3 sm:px-6"
         style={{
           borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
         }}
       >
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
-          {sectionTitle ? (
-            <h2
-              className="display text-base sm:text-lg font-semibold m-0"
-              style={{ color: "var(--spark-text)" }}
-            >
-              {sectionTitle}
-            </h2>
-          ) : null}
-          <span
-            className="text-xs font-medium tab-num"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            {friendlyDates}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          {purchaseIntent ? (
-            <div
-              data-testid="stage-purchase-intent-badge"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs tab-num"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-hairline, var(--spark-border))",
-              }}
-              title={
-                purchaseIntent.asked
-                  ? `Purchase intent: ${purchaseIntent.rate} (${/\basked\b/i.test(purchaseIntent.asked) ? purchaseIntent.asked.trim() : `${purchaseIntent.asked.trim()} asked`})${purchaseIntent.priorText ? ` · ${purchaseIntent.priorText}` : ""}`
-                  : `Purchase intent: ${purchaseIntent.rate}`
-              }
-            >
-              <span style={{ color: "var(--spark-text-secondary)" }}>
-                Purchase intent
-              </span>
-              <span
-                className="font-semibold"
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
+            {sectionTitle ? (
+              <h2
+                className="display text-base sm:text-lg font-semibold m-0"
                 style={{ color: "var(--spark-text)" }}
               >
-                {purchaseIntent.rate}
-              </span>
-              {purchaseIntent.asked ? (
-                <span
-                  className="hidden sm:inline text-[11px]"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  ·{" "}
-                  {/\basked\b/i.test(purchaseIntent.asked)
-                    ? purchaseIntent.asked.trim()
-                    : `${purchaseIntent.asked.trim()} asked`}
+                {sectionTitle}
+              </h2>
+            ) : null}
+            <span
+              className="text-xs font-medium tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {friendlyDates}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {purchaseIntent ? (
+              <div
+                data-testid="stage-purchase-intent-badge"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs tab-num"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+                title={
+                  purchaseIntent.asked
+                    ? `Purchase intent: ${purchaseIntent.rate} (${/\basked\b/i.test(purchaseIntent.asked) ? purchaseIntent.asked.trim() : `${purchaseIntent.asked.trim()} asked`})${purchaseIntent.priorText ? ` · ${purchaseIntent.priorText}` : ""}`
+                    : `Purchase intent: ${purchaseIntent.rate}`
+                }
+              >
+                <span style={{ color: "var(--spark-text-secondary)" }}>
+                  Purchase intent
                 </span>
+                <span
+                  className="font-semibold"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {purchaseIntent.rate}
+                </span>
+                {purchaseIntent.asked ? (
+                  <span
+                    className="hidden sm:inline text-[11px]"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    ·{" "}
+                    {/\basked\b/i.test(purchaseIntent.asked)
+                      ? purchaseIntent.asked.trim()
+                      : `${purchaseIntent.asked.trim()} asked`}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            <button
+              type="button"
+              data-testid="stage-ask-spark-btn"
+              onClick={handleAskSpark}
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
+              style={{
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-hairline, var(--spark-border))",
+                background: "transparent",
+              }}
+              title="Ask Spark about the active KPI and date window"
+            >
+              <MessageSquare size={12.5} strokeWidth={1.9} aria-hidden="true" />
+              <span>Ask Spark</span>
+            </button>
+            {headerControls}
+          </div>
+        </div>
+
+        {showChannelLensBar ? (
+          <div
+            data-testid="program-channel-lens-bar"
+            className="flex flex-wrap items-center justify-between gap-2 pt-2.5 mt-2.5"
+            style={{
+              borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+            }}
+          >
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <div
+                className="pill-group max-w-full overflow-x-auto"
+                role="tablist"
+                aria-label="Program channel lens"
+              >
+                {primaryLensButtons.map((opt) => {
+                  const isSelected =
+                    opt.key === "store"
+                      ? activeChannel === "store" ||
+                        activeChannel === "retail" ||
+                        activeChannel === "onprem"
+                      : opt.key === "all" &&
+                          !hasStoreAndField &&
+                          activeChannel === "store"
+                        ? true
+                        : activeChannel === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      role="tab"
+                      data-testid={`channel-lens-pill-${opt.key}`}
+                      aria-selected={isSelected}
+                      onClick={() => setLens(opt.key)}
+                      className={`pill-btn whitespace-nowrap inline-flex items-center gap-1.5 ${isSelected ? "on" : ""}`}
+                    >
+                      <span>{opt.label}</span>
+                      {opt.count != null ? (
+                        <span className="tab-num opacity-70">
+                          ({opt.count.toLocaleString("en-US")})
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {showStoreSubPills && channelSplit ? (
+                <div
+                  data-testid="program-channel-store-subpills"
+                  className="inline-flex items-center gap-1 flex-wrap"
+                  role="tablist"
+                  aria-label="In-Store and On-Premise split"
+                >
+                  {[
+                    {
+                      key: "store" as const,
+                      label: "All store",
+                      count: storeRecapsCount,
+                    },
+                    {
+                      key: "retail" as const,
+                      label: "In-Store",
+                      count: channelSplit.retailRecaps,
+                    },
+                    {
+                      key: "onprem" as const,
+                      label: "On-Premise",
+                      count: channelSplit.onpremRecaps,
+                    },
+                  ].map((sub) => {
+                    const active = activeChannel === sub.key;
+                    return (
+                      <button
+                        key={sub.key}
+                        type="button"
+                        role="tab"
+                        data-testid={`channel-subpill-${sub.key}`}
+                        aria-selected={active}
+                        onClick={() => setLens(sub.key)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] whitespace-nowrap cursor-pointer transition-colors ${
+                          active ? "font-semibold" : "font-medium"
+                        }`}
+                        style={
+                          active
+                            ? {
+                                background: "var(--spark-surface-2)",
+                                color: "var(--spark-text)",
+                                border: "1px solid var(--spark-border)",
+                              }
+                            : {
+                                background: "transparent",
+                                color: "var(--spark-text-meta)",
+                                border:
+                                  "1px solid var(--spark-hairline, var(--spark-border))",
+                              }
+                        }
+                      >
+                        <span>{sub.label}</span>
+                        <span className="tab-num opacity-75">
+                          ({sub.count.toLocaleString("en-US")})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               ) : null}
             </div>
-          ) : null}
-          <button
-            type="button"
-            data-testid="stage-ask-spark-btn"
-            onClick={handleAskSpark}
-            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
-            style={{
-              color: "var(--spark-text-secondary)",
-              border: "1px solid var(--spark-hairline, var(--spark-border))",
-              background: "transparent",
-            }}
-            title="Ask Spark about the active KPI and date window"
-          >
-            <MessageSquare size={12.5} strokeWidth={1.9} aria-hidden="true" />
-            <span>Ask Spark</span>
-          </button>
-          {headerControls}
-        </div>
+
+            {activeChannel !== "all" ? (
+              <button
+                type="button"
+                data-testid="channel-lens-reset-btn"
+                onClick={() => setLens("all")}
+                className="text-[11px] font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-4 whitespace-nowrap"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                All channels
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <FusedKpiHeaderBand
         items={kpiTabs}
-        activeKey={activeKpi}
-        onSelect={(key) => setActiveKpi(key as PerformanceKpiTabKey)}
+        activeKey={effectiveKpi}
+        onSelect={(key) => setActiveKpi(key as StageKpiTabKey)}
         ariaLabel="Program KPI chart switcher"
       />
+
+      {showComparisonStrip && channelSplit ? (
+        <ChannelComparisonStrip split={channelSplit} onSelectLens={setLens} />
+      ) : null}
 
       <div className="p-5 lg:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1355,7 +2034,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         {isActivityKpi ? (
           <Suspense fallback={<PanelSkeleton label="Loading chart" />}>
             {effectiveActivityView === "velocity" ? (
-              range !== "7d" ? (
+              range !== "7d" || activeChannel !== "all" ? (
                 <WeeklyPlot
                   tenantId={tenantId}
                   startDate={startDate}
@@ -1382,35 +2061,105 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               )
             ) : effectiveActivityView === "stores" ? (
               <div className="space-y-5">
-                <RebookTopStoresBar
-                  storeNames={pickTopStoresForWave(
-                    (breakdown?.byStore ?? []).map((s) => ({
-                      label: s.label,
-                      sampled: s.consumers,
-                      kind: s.kind,
-                    })),
-                  )}
-                  noun="top-performing stores"
-                />
-                <ConsumersByStore
+                {!isFieldLens ? (
+                  <RebookTopStoresBar
+                    storeNames={pickTopStoresForWave(
+                      (breakdown?.byStore ?? []).map((s) => ({
+                        label: s.label,
+                        sampled: s.consumers,
+                        kind: s.kind,
+                      })),
+                    )}
+                    noun="top-performing stores"
+                  />
+                ) : null}
+                {activeChannel === "all" ? (
+                  <>
+                    <ConsumersByStore
+                      tenantId={tenantId}
+                      startDate={startDate}
+                      endDate={endDate}
+                      metric={reportMetric}
+                    />
+                    <ConsumersPerEvent
+                      tenantId={tenantId}
+                      startDate={startDate}
+                      endDate={endDate}
+                    />
+                  </>
+                ) : (
+                  <ChannelFilteredBreakdownBlock
+                    title={
+                      isFieldLens
+                        ? reportMetric === "activations"
+                          ? "Field events by venue & metro"
+                          : reportMetric === "avg"
+                            ? "Avg sampled per event by venue & metro"
+                            : "Consumers sampled by venue & metro"
+                        : reportMetric === "activations"
+                          ? "Events run by store"
+                          : reportMetric === "avg"
+                            ? "Avg sampled per event by store"
+                            : "Consumers sampled by store"
+                    }
+                    categoryHeader={isFieldLens ? "Venue / Metro" : "Store"}
+                    valueHeader={
+                      reportMetric === "activations"
+                        ? "Recaps"
+                        : reportMetric === "avg"
+                          ? "Avg / event"
+                          : "Sampled"
+                    }
+                    secondaryHeader={
+                      reportMetric === "activations" ? "Sampled" : "Recaps"
+                    }
+                    emptyMessage={
+                      isFieldLens
+                        ? "No approved field events with venue or metro locations in these dates."
+                        : `No approved ${channelLensLabel(activeChannel).toLowerCase()} recaps in these dates.`
+                    }
+                    nounPlural={isFieldLens ? "venues & metros" : "stores"}
+                    rows={breakdown?.byStore ?? []}
+                    metric={reportMetric}
+                    missingLabel={
+                      isFieldLens ? "Unassigned venue" : "Unassigned store"
+                    }
+                  />
+                )}
+              </div>
+            ) : effectiveActivityView === "states" ? (
+              activeChannel === "all" ? (
+                <ConsumersByState
                   tenantId={tenantId}
                   startDate={startDate}
                   endDate={endDate}
                   metric={reportMetric}
                 />
-                <ConsumersPerEvent
-                  tenantId={tenantId}
-                  startDate={startDate}
-                  endDate={endDate}
+              ) : (
+                <ChannelFilteredBreakdownBlock
+                  title={
+                    isFieldLens
+                      ? "Field events by state"
+                      : `${channelLensLabel(activeChannel)} by state`
+                  }
+                  categoryHeader="State"
+                  valueHeader={
+                    reportMetric === "activations"
+                      ? "Recaps"
+                      : reportMetric === "avg"
+                        ? "Avg / event"
+                        : "Sampled"
+                  }
+                  secondaryHeader={
+                    reportMetric === "activations" ? "Sampled" : "Recaps"
+                  }
+                  emptyMessage={`No approved ${channelLensLabel(activeChannel).toLowerCase()} recaps with states in these dates.`}
+                  nounPlural="states"
+                  rows={breakdown?.byState ?? []}
+                  metric={reportMetric}
+                  missingLabel="Unassigned state"
                 />
-              </div>
-            ) : effectiveActivityView === "states" ? (
-              <ConsumersByState
-                tenantId={tenantId}
-                startDate={startDate}
-                endDate={endDate}
-                metric={reportMetric}
-              />
+              )
             ) : (
               <SamplesByProduct
                 tenantId={tenantId}
@@ -1421,7 +2170,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           </Suspense>
         ) : (
           <div className="space-y-3">
-            {activeKpi === "conversion" && conversionBase.exclusionNote ? (
+            {effectiveKpi === "conversion" && conversionBase.exclusionNote ? (
               <div
                 data-testid="conversion-eligible-population-banner"
                 className="rounded-lg px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2 tab-num"
@@ -1444,7 +2193,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               </div>
             ) : null}
             <ErrorBoundary
-              key={`sales|${tenantId}|${startDate}|${endDate}|${activeKpi}`}
+              key={`sales|${tenantId}|${startDate}|${endDate}|${effectiveKpi}|${activeChannel}`}
               fallback={null}
             >
               <Suspense fallback={<PanelSkeleton label="Loading sales breakdown" />}>
@@ -1452,7 +2201,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   tenantId={tenantId}
                   startDate={startDate}
                   endDate={endDate}
-                  mode={activeKpi === "conversion" ? "conversion" : "sold"}
+                  mode={effectiveKpi === "conversion" ? "conversion" : "sold"}
                   view={salesView}
                   reportedSold={sold}
                   onSwitchToSampledProducts={() => {
@@ -1465,7 +2214,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           </div>
         )}
 
-        {sold > 0 ? (
+        {!isFieldLens && sold > 0 ? (
           <div
             className="pt-4"
             style={{

@@ -4,11 +4,12 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { Calendar, Check, Copy, Download, PanelRight } from "lucide-react";
+import { Calendar, Check, Copy, Download, PanelRight, X } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { formatEventDate } from "@/utils/eventLabel";
 import { escapeCsvCell } from "@/lib/sparkChart";
@@ -46,6 +47,7 @@ const LazyRequestQuickPeekSheet = lazy(
   () => import("@/requests/RequestQuickPeekSheet"),
 );
 import { useAuthStore } from "@/store/authStore";
+import { UNDO_WINDOW_MS, useAlertStore } from "@/store/alertStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import {
@@ -94,7 +96,10 @@ import type { RecapClientSignoffMutation as RecapClientSignoffMutationType } fro
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import { approvalNumberParts, type ApprovalNumbers } from "./approvalNumbers";
 import {
+  RECAP_FEEDBACK_QUICK_REASONS,
+  REQUEST_DECLINE_QUICK_REASONS,
   resolveApprovalListKey,
+  resolveQuickReasonShortcut,
   runBoundedConcurrentApprovals,
   selectWithPhotosKeys,
 } from "./clientApprovalTriage";
@@ -183,16 +188,22 @@ const joinWhere = (venue: string | null, city: string | null, st: string | null)
 const ApprovalRow: React.FC<{
   row: PendingRecap;
   onApproved: (key: string) => void;
+  onApproveOptimistic: (row: PendingRecap) => void;
   selected: boolean;
   focused?: boolean;
+  feedbackOpen: boolean;
+  onToggleFeedback: () => void;
   onSelect?: () => void;
   onToggleSelected: (key: string) => void;
   onQuickPeek: () => void;
 }> = ({
   row,
   onApproved,
+  onApproveOptimistic,
   selected,
   focused = false,
+  feedbackOpen,
+  onToggleFeedback,
   onSelect,
   onToggleSelected,
   onQuickPeek,
@@ -210,13 +221,10 @@ const ApprovalRow: React.FC<{
   const [commitSignoff, inFlight] =
     useMutation<RecapClientSignoffMutationType>(RecapClientSignoffMutation);
 
-  const [confirming, setConfirming] = useState(false);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackNote, setFeedbackNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  useEscapeClose(confirming || feedbackOpen, () => {
-    setConfirming(false);
-    setFeedbackOpen(false);
+  useEscapeClose(feedbackOpen, () => {
+    onToggleFeedback();
   }, {
     priority: LAYER_PRIORITY.MENU,
     saving: inFlight,
@@ -224,32 +232,31 @@ const ApprovalRow: React.FC<{
   const hasPhotos = Boolean(row.heroImage) || row.fileCount > 0;
   const numberParts = approvalNumberParts(row.numbers);
 
-  const submitSignoff = useCallback(
-    (status: "looks_good" | "has_feedback", comment?: string | null) => {
+  const submitFeedback = useCallback(
+    (comment: string) => {
       setError(null);
       const key = `${row.kind}:${row.id}`;
       const fail = (msg?: string | null) =>
-        setError(msg ?? "Couldn't save your sign-off. Please try again.");
+        setError(msg ?? "Couldn't save your feedback. Please try again.");
       commitSignoff({
         variables: {
           input:
             row.kind === "custom"
               ? {
                   customRecapId: row.id,
-                  status,
-                  comment: comment ?? null,
+                  status: "has_feedback",
+                  comment,
                 }
               : {
                   recapId: row.id,
-                  status,
-                  comment: comment ?? null,
+                  status: "has_feedback",
+                  comment,
                 },
         },
         onCompleted: (res) => {
           if (res.submitRecapClientSignoff?.success) {
-            setConfirming(false);
-            setFeedbackOpen(false);
             setFeedbackNote("");
+            onToggleFeedback();
             onApproved(key);
           } else {
             fail(res.submitRecapClientSignoff?.message);
@@ -258,10 +265,8 @@ const ApprovalRow: React.FC<{
         onError: () => fail(),
       });
     },
-    [row.kind, row.id, commitSignoff, onApproved],
+    [row.kind, row.id, commitSignoff, onApproved, onToggleFeedback],
   );
-
-  const approve = useCallback(() => submitSignoff("looks_good", null), [submitSignoff]);
 
   const sendFeedback = useCallback(() => {
     const trimmed = feedbackNote.trim();
@@ -269,23 +274,50 @@ const ApprovalRow: React.FC<{
       setError("Add a short note so Ignite Ops knows what to follow up on.");
       return;
     }
-    submitSignoff("has_feedback", trimmed);
-  }, [feedbackNote, submitSignoff]);
+    submitFeedback(trimmed);
+  }, [feedbackNote, submitFeedback]);
+
+  useEffect(() => {
+    if (!feedbackOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey) {
+        if (e.key === "Enter" && !inFlight) {
+          e.preventDefault();
+          sendFeedback();
+        }
+        return;
+      }
+      if (e.altKey) return;
+      const preset = resolveQuickReasonShortcut(e.key, RECAP_FEEDBACK_QUICK_REASONS);
+      if (!preset) return;
+      const target = e.target;
+      const inField =
+        target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement;
+      if (inField && feedbackNote.trim().length > 0) return;
+      e.preventDefault();
+      setFeedbackNote(preset.text);
+      if (error) setError(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [feedbackOpen, feedbackNote, error, inFlight, sendFeedback]);
 
   return (
     <li
       onClick={() => onSelect?.()}
-      className="spark-card p-4 flex flex-col gap-3 transition cursor-pointer"
+      className="px-4 py-3.5 flex flex-col gap-3 transition-colors cursor-pointer spark-row-hover"
       style={{
-        background: focused
-          ? "rgba(var(--spark-ink-rgb),0.035)"
-          : "var(--spark-card-bg, rgba(var(--spark-ink-rgb),0.02))",
-        borderRadius: 14,
-        ...(focused
-          ? {
-              boxShadow: "0 0 0 1.5px var(--spark-ok-ink)",
-            }
-          : {}),
+        borderColor: "var(--spark-border)",
+        background: selected
+          ? "rgba(239,90,42,0.05)"
+          : focused
+            ? "rgba(var(--spark-ink-rgb),0.035)"
+            : undefined,
+        boxShadow: focused
+          ? "inset 2.5px 0 0 var(--spark-text)"
+          : selected
+            ? "inset 2.5px 0 0 var(--spark-orange)"
+            : undefined,
       }}
     >
       <div className="flex items-start gap-3 min-w-0">
@@ -445,96 +477,57 @@ const ApprovalRow: React.FC<{
           Review
         </Link>
 
-        {confirming ? (
-          <>
-            <button
-              type="button"
-              onClick={approve}
-              disabled={inFlight}
-              className="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-                border: "none",
-                opacity: inFlight ? 0.6 : 1,
-                cursor: inFlight ? "default" : "pointer",
-              }}
-              title="Confirm — records your brand sign-off and notifies Ignite Ops"
-            >
-              {inFlight ? "Signing off…" : "Confirm sign-off"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              disabled={inFlight}
-              className="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text-secondary)",
-                border: "1px solid rgba(var(--spark-ink-rgb),0.14)",
-                cursor: inFlight ? "default" : "pointer",
-              }}
-            >
-              Cancel
-            </button>
-          </>
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            onToggleFeedback();
+          }}
+          disabled={inFlight}
+          className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer"
+          style={{
+            background: feedbackOpen ? "rgba(239, 90, 42, 0.1)" : "transparent",
+            color: feedbackOpen ? "var(--spark-orange)" : "var(--spark-text-secondary)",
+            border: `1px solid ${feedbackOpen ? "var(--spark-orange)" : "var(--spark-border)"}`,
+            cursor: inFlight ? "default" : "pointer",
+          }}
+          title="Request changes or leave feedback for Ignite Ops (F)"
+        >
+          Request changes
+        </button>
+        {hasPhotos ? (
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              if (feedbackOpen) onToggleFeedback();
+              onApproveOptimistic(row);
+            }}
+            className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer"
+            style={{
+              background: "var(--spark-ok-bg, transparent)",
+              color: "var(--spark-ok-ink)",
+              border: "1px solid var(--spark-ok-ink)",
+            }}
+            title="Approve recap immediately (6s undo, shortcut A)"
+          >
+            Approve
+          </button>
         ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setError(null);
-                setConfirming(false);
-                setFeedbackOpen((v) => !v);
-              }}
-              disabled={inFlight}
-              className="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
-              style={{
-                background: feedbackOpen ? "rgba(239, 90, 42, 0.1)" : "transparent",
-                color: feedbackOpen ? "var(--spark-orange)" : "var(--spark-text-secondary)",
-                border: `1px solid ${feedbackOpen ? "var(--spark-orange)" : "var(--spark-border)"}`,
-                cursor: inFlight ? "default" : "pointer",
-              }}
-              title="Request changes or leave feedback for Ignite Ops"
-            >
-              Request changes
-            </button>
-            {hasPhotos ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setFeedbackOpen(false);
-                  setConfirming(true);
-                }}
-                className="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
-                style={{
-                  background: "var(--spark-ok-bg, transparent)",
-                  color: "var(--spark-ok-ink)",
-                  border: "1px solid var(--spark-ok-ink)",
-                  cursor: "pointer",
-                }}
-                title="Review the photos on this row, then confirm"
-              >
-                Approve
-              </button>
-            ) : (
-              <Link
-                to={reviewTo}
-                state={returnState}
-                className="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
-                style={{
-                  background: "var(--spark-ok-bg, transparent)",
-                  color: "var(--spark-ok-ink)",
-                  textDecoration: "none",
-                  border: "1px solid var(--spark-ok-ink)",
-                }}
-                title="Open the recap — there are no photos on this row"
-              >
-                Review first
-              </Link>
-            )}
-          </>
+          <Link
+            to={reviewTo}
+            state={returnState}
+            className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition"
+            style={{
+              background: "var(--spark-ok-bg, transparent)",
+              color: "var(--spark-ok-ink)",
+              textDecoration: "none",
+              border: "1px solid var(--spark-ok-ink)",
+            }}
+            title="Open the recap — there are no photos on this row"
+          >
+            Review first
+          </Link>
         )}
       </div>
       {feedbackOpen ? (
@@ -543,15 +536,59 @@ const ApprovalRow: React.FC<{
           style={{ borderTop: "1px solid var(--spark-border)" }}
           onClick={(e) => e.stopPropagation()}
         >
-          <label
-            htmlFor={`client-feedback-${row.kind}-${row.id}`}
-            className="text-xs font-medium"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
-            Request changes or leave feedback for Ignite Ops
-          </label>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <label
+              htmlFor={`client-feedback-${row.kind}-${row.id}`}
+              className="text-xs font-medium"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Request changes or leave feedback for Ignite Ops
+            </label>
+            <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+              Press <kbd className="mono text-[10px]">1</kbd>–<kbd className="mono text-[10px]">5</kbd> for quick notes
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick recap feedback reasons">
+            {RECAP_FEEDBACK_QUICK_REASONS.map((preset) => {
+              const active = feedbackNote.trim() === preset.text;
+              return (
+                <button
+                  key={preset.key}
+                  type="button"
+                  data-testid={`recap-feedback-quick-reason-${preset.key}`}
+                  onClick={() => {
+                    setFeedbackNote(preset.text);
+                    if (error) setError(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-lg transition cursor-pointer"
+                  style={{
+                    background: active
+                      ? "rgba(239,90,42,0.14)"
+                      : "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))",
+                    border: active
+                      ? "1px solid var(--spark-orange)"
+                      : "1px solid var(--spark-border)",
+                    color: active ? "var(--spark-text)" : "var(--spark-text-secondary)",
+                  }}
+                >
+                  <kbd
+                    className="mono text-[10px] px-1 rounded"
+                    style={{
+                      background: "var(--spark-surface)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    {preset.key}
+                  </kbd>
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
           <textarea
             id={`client-feedback-${row.kind}-${row.id}`}
+            autoFocus
             rows={2}
             value={feedbackNote}
             onChange={(e) => {
@@ -571,10 +608,10 @@ const ApprovalRow: React.FC<{
               type="button"
               disabled={inFlight}
               onClick={() => {
-                setFeedbackOpen(false);
+                onToggleFeedback();
                 setError(null);
               }}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
               style={{
                 background: "transparent",
                 color: "var(--spark-text-secondary)",
@@ -587,7 +624,7 @@ const ApprovalRow: React.FC<{
               type="button"
               disabled={inFlight}
               onClick={sendFeedback}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
               style={{
                 background: "var(--spark-orange)",
                 color: "#ffffff",
@@ -682,6 +719,23 @@ const ClientApprovalsInner: React.FC<{
       }),
     [],
   );
+  const handleHideKey = useCallback((key: string) => {
+    setApprovedKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }, []);
+
+  const handleRestoreKey = useCallback((key: string) => {
+    setApprovedKeys((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  }, []);
+
   const handleApproved = useCallback(
     (key: string) => {
       setApprovedKeys((prev) => {
@@ -744,6 +798,8 @@ const ClientApprovalsInner: React.FC<{
               data={data}
               customData={customData}
               approvedKeys={approvedKeys}
+              onHideKey={handleHideKey}
+              onRestoreKey={handleRestoreKey}
               onApproved={handleApproved}
               scope={scope}
               onResetToNational={onResetToNational}
@@ -762,6 +818,8 @@ const ClientApprovalsMerged: React.FC<{
   data: RecapsListQueryType["response"];
   customData: CustomRecapsListQueryType["response"];
   approvedKeys: Set<string>;
+  onHideKey: (key: string) => void;
+  onRestoreKey: (key: string) => void;
   onApproved: (key: string) => void;
   scope: ActiveTerritoryScope;
   onResetToNational: () => void;
@@ -770,6 +828,8 @@ const ClientApprovalsMerged: React.FC<{
   data,
   customData,
   approvedKeys,
+  onHideKey,
+  onRestoreKey,
   onApproved,
   scope,
   onResetToNational,
@@ -780,6 +840,12 @@ const ClientApprovalsMerged: React.FC<{
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
   const [peekApproving, setPeekApproving] = useState(false);
   const [splitInspect, setSplitInspect] = useState(false);
+  const [feedbackRowKey, setFeedbackRowKey] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const pendingSignoffsRef = useRef<
+    Map<string, { alertId: number; flush: () => void }>
+  >(new Map());
+  const undoSignoffOrderRef = useRef<number[]>([]);
   const rows: PendingRecap[] = useMemo(() => {
     const legacy: PendingRecap[] =
       data?.recaps?.edges
@@ -1023,6 +1089,109 @@ const ClientApprovalsMerged: React.FC<{
     [],
   );
 
+  const flushPendingSignoffs = useCallback(() => {
+    const entries = [...pendingSignoffsRef.current.values()];
+    pendingSignoffsRef.current.clear();
+    undoSignoffOrderRef.current = [];
+    for (const entry of entries) {
+      entry.flush();
+    }
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const onPageHide = () => flushPendingSignoffs();
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener("pagehide", onPageHide);
+      flushPendingSignoffs();
+    };
+  }, [flushPendingSignoffs]);
+
+  const undoLastPendingSignoff = useCallback((): boolean => {
+    while (undoSignoffOrderRef.current.length > 0) {
+      const nextId = undoSignoffOrderRef.current.pop();
+      if (nextId != null && useAlertStore.getState().undo(nextId)) {
+        return true;
+      }
+    }
+    return false;
+  }, []);
+
+  const approveRecapOptimistic = useCallback(
+    (row: PendingRecap) => {
+      const key = `${row.kind}:${row.id}`;
+      if (pendingSignoffsRef.current.has(key)) return;
+      onHideKey(key);
+      setSelected((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      setFeedbackRowKey((cur) => (cur === key ? null : cur));
+
+      let settled = false;
+      let flushing = false;
+      let alertId = -1;
+
+      const cleanupTracking = () => {
+        pendingSignoffsRef.current.delete(key);
+        if (alertId !== -1) {
+          undoSignoffOrderRef.current = undoSignoffOrderRef.current.filter(
+            (id) => id !== alertId,
+          );
+        }
+      };
+
+      const commitNow = () => {
+        if (settled) return;
+        settled = true;
+        cleanupTracking();
+        void signOffOne(row).then((ok) => {
+          if (ok) {
+            onApproved(key);
+          } else {
+            if (mountedRef.current) onRestoreKey(key);
+            useAlertStore
+              .getState()
+              .showAlert(
+                `Couldn't sign off ${row.name}. Please try again.`,
+                "error",
+              );
+          }
+        });
+      };
+
+      alertId = useAlertStore.getState().showUndoable(
+        `Signed off ${row.name} — Undo (Z)`,
+        commitNow,
+        {
+          durationMs: UNDO_WINDOW_MS,
+          onUndo: () => {
+            if (flushing || settled) return;
+            settled = true;
+            cleanupTracking();
+            if (mountedRef.current) onRestoreKey(key);
+          },
+        },
+      );
+
+      undoSignoffOrderRef.current.push(alertId);
+      pendingSignoffsRef.current.set(key, {
+        alertId,
+        flush: () => {
+          if (settled) return;
+          flushing = true;
+          useAlertStore.getState().undo(alertId);
+          commitNow();
+        },
+      });
+    },
+    [onApproved, onHideKey, onRestoreKey, signOffOne],
+  );
+
   useEffect(() => {
     const isTypingTarget = (el: EventTarget | null) => {
       if (!(el instanceof HTMLElement)) return false;
@@ -1042,9 +1211,14 @@ const ClientApprovalsMerged: React.FC<{
         altKey: e.altKey,
         isTypingTarget: isTypingTarget(e.target),
         hasRows: filteredRows.length > 0,
-        overlayOpen: peekIndex != null || bulkConfirming,
+        overlayOpen: peekIndex != null || bulkConfirming || feedbackRowKey !== null,
+        hasPendingUndo: undoSignoffOrderRef.current.length > 0,
       });
       if (!action) return;
+      if (action === "undo") {
+        if (undoLastPendingSignoff()) e.preventDefault();
+        return;
+      }
       e.preventDefault();
       if (action === "next") {
         setFocusedIdx((cur) => stepQuickPeekIndex(cur, filteredRows.length, 1));
@@ -1053,16 +1227,34 @@ const ClientApprovalsMerged: React.FC<{
       } else {
         const active = filteredRows[Math.min(focusedIdx, filteredRows.length - 1)];
         if (!active) return;
+        const activeKey = `${active.kind}:${active.id}`;
         if (action === "toggle_select") {
-          toggleSelected(`${active.kind}:${active.id}`);
-        } else if (action === "open_peek" || action === "approve") {
+          toggleSelected(activeKey);
+        } else if (action === "open_peek") {
           setPeekIndex(Math.min(focusedIdx, filteredRows.length - 1));
+        } else if (action === "approve") {
+          if (Boolean(active.heroImage) || active.fileCount > 0) {
+            approveRecapOptimistic(active);
+          } else {
+            setPeekIndex(Math.min(focusedIdx, filteredRows.length - 1));
+          }
+        } else if (action === "feedback" || action === "decline") {
+          setFeedbackRowKey((cur) => (cur === activeKey ? null : activeKey));
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [bulkConfirming, filteredRows, focusedIdx, peekIndex, toggleSelected]);
+  }, [
+    approveRecapOptimistic,
+    bulkConfirming,
+    feedbackRowKey,
+    filteredRows,
+    focusedIdx,
+    peekIndex,
+    toggleSelected,
+    undoLastPendingSignoff,
+  ]);
 
   const runBulk = async () => {
     setBulkBusy(true);
@@ -1251,125 +1443,15 @@ const ClientApprovalsMerged: React.FC<{
           />
         </div>
       )}
-      <div className="flex items-center gap-3 flex-wrap mb-3 text-sm">
-        <label className="inline-flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={allSelected}
-            onChange={() =>
-              setSelected(
-                allSelected
-                  ? new Set()
-                  : new Set(filteredRows.map((r) => `${r.kind}:${r.id}`)),
-              )
-            }
-            className="w-4 h-4"
-            style={{ accentColor: "var(--spark-lime)" }}
-          />
-          Select all ({filteredRows.length})
-        </label>
-        {filteredWithPhotosKeys.size > 0 &&
-        filteredWithPhotosKeys.size < filteredRows.length ? (
-          <button
-            type="button"
-            onClick={() => {
-              setBulkNote(null);
-              setSelected(
-                allWithPhotosSelected ? new Set() : new Set(filteredWithPhotosKeys),
-              );
-            }}
-            className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-            style={{
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-              background: allWithPhotosSelected
-                ? "var(--spark-surface-2)"
-                : "transparent",
-            }}
-          >
-            {allWithPhotosSelected
-              ? `Deselect with photos (${filteredWithPhotosKeys.size})`
-              : `Select all with photos (${filteredWithPhotosKeys.size})`}
-          </button>
-        ) : null}
-        {selectedRows.length > 0 &&
-          (bulkConfirming ? (
-            <>
-              <span>
-                Sign off {selectedRows.length} recap
-                {selectedRows.length === 1 ? "" : "s"}? Each one is emailed
-                to your team.
-              </span>
-              <button
-                type="button"
-                onClick={runBulk}
-                className="px-3 py-1.5 rounded-xl text-sm font-semibold"
-                style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
-              >
-                Yes, sign off
-              </button>
-              <button
-                type="button"
-                onClick={() => setBulkConfirming(false)}
-                className="underline"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                Cancel
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setBulkConfirming(true)}
-              disabled={bulkBusy}
-              className="px-3 py-1.5 rounded-xl text-sm font-semibold disabled:opacity-50"
-              style={{
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              {bulkBusy
-                ? "Signing off…"
-                : `Sign off selected (${selectedRows.length})`}
-            </button>
-          ))}
-        {bulkNote && (
-          <span role="alert" style={{ color: "var(--spark-orange)" }}>
-            {bulkNote}
-          </span>
-        )}
-        {filteredRows.length > 0 ? (
-          <button
-            type="button"
-            data-testid="client-approvals-recaps-split-toggle"
-            onClick={() => {
-              setSplitInspect((prev) => {
-                const next = !prev;
-                if (next) setPeekIndex(null);
-                return next;
-              });
-            }}
-            aria-pressed={splitInspect}
-            aria-label="Split inspect recap pane"
-            title="Toggle full docked recap inspector side-by-side"
-            className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
-            style={{
-              background: splitInspect
-                ? "var(--spark-selected-bg)"
-                : "var(--spark-surface)",
-              color: splitInspect
-                ? "var(--spark-selected-ink)"
-                : "var(--spark-text-secondary)",
-              border: splitInspect
-                ? "1px solid transparent"
-                : "1px solid var(--spark-border)",
-            }}
-          >
-            <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
-            <span>Split</span>
-          </button>
-        ) : null}
-      </div>
+      {bulkNote ? (
+        <p
+          role="alert"
+          className="text-xs font-medium mb-2.5 m-0"
+          style={{ color: "var(--spark-orange)" }}
+        >
+          {bulkNote}
+        </p>
+      ) : null}
       {filteredRows.length === 0 ? (
         <div
           className="spark-card p-6 text-center text-sm"
@@ -1389,24 +1471,183 @@ const ClientApprovalsMerged: React.FC<{
           </button>
         </div>
       ) : (
-        <ul className="space-y-2">
-          {filteredRows.map((r, idx) => (
-            <ApprovalRow
-              key={`${r.kind}:${r.id}`}
-              row={r}
-              onApproved={onApproved}
-              selected={selected.has(`${r.kind}:${r.id}`)}
-              focused={idx === safeFocusedIdx}
-              onSelect={() => setFocusedIdx(idx)}
-              onToggleSelected={toggleSelected}
-              onQuickPeek={() => {
-                setFocusedIdx(idx);
-                if (!splitInspect) setPeekIndex(idx);
-              }}
-            />
-          ))}
-        </ul>
+        <div className="spark-card overflow-hidden">
+          <div className="spark-queue-header flex-wrap">
+            <label className="inline-flex items-center gap-2 cursor-pointer font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={() =>
+                  setSelected(
+                    allSelected
+                      ? new Set()
+                      : new Set(filteredRows.map((r) => `${r.kind}:${r.id}`)),
+                  )
+                }
+                className="w-4 h-4 cursor-pointer"
+                style={{ accentColor: "var(--spark-lime)" }}
+              />
+              Select all ({filteredRows.length})
+            </label>
+            {filteredWithPhotosKeys.size > 0 &&
+            filteredWithPhotosKeys.size < filteredRows.length ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setBulkNote(null);
+                  setSelected(
+                    allWithPhotosSelected ? new Set() : new Set(filteredWithPhotosKeys),
+                  );
+                }}
+                className="px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer"
+                style={{
+                  color: "var(--spark-text)",
+                  border: "1px solid var(--spark-border)",
+                  background: allWithPhotosSelected
+                    ? "var(--spark-surface)"
+                    : "transparent",
+                }}
+              >
+                {allWithPhotosSelected
+                  ? `Deselect with photos (${filteredWithPhotosKeys.size})`
+                  : `With photos (${filteredWithPhotosKeys.size})`}
+              </button>
+            ) : null}
+            <div className="ml-auto flex items-center gap-2">
+              <span className="tab-num text-xs">
+                {selectedRows.length > 0
+                  ? `${selectedRows.length} of ${filteredRows.length} selected`
+                  : `${filteredRows.length} pending`}
+              </span>
+              <button
+                type="button"
+                data-testid="client-approvals-recaps-split-toggle"
+                onClick={() => {
+                  setSplitInspect((prev) => {
+                    const next = !prev;
+                    if (next) setPeekIndex(null);
+                    return next;
+                  });
+                }}
+                aria-pressed={splitInspect}
+                aria-label="Split inspect recap pane"
+                title="Toggle full docked recap inspector side-by-side"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition"
+                style={{
+                  background: splitInspect
+                    ? "var(--spark-selected-bg)"
+                    : "var(--spark-surface)",
+                  color: splitInspect
+                    ? "var(--spark-selected-ink)"
+                    : "var(--spark-text-secondary)",
+                  border: splitInspect
+                    ? "1px solid transparent"
+                    : "1px solid var(--spark-border)",
+                }}
+              >
+                <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
+                <span>Split</span>
+              </button>
+            </div>
+          </div>
+          <ul
+            className="divide-y m-0 p-0 list-none"
+            style={{ borderColor: "var(--spark-border)" }}
+          >
+            {filteredRows.map((r, idx) => {
+              const rowKey = `${r.kind}:${r.id}`;
+              return (
+                <ApprovalRow
+                  key={rowKey}
+                  row={r}
+                  onApproved={onApproved}
+                  onApproveOptimistic={approveRecapOptimistic}
+                  selected={selected.has(rowKey)}
+                  focused={idx === safeFocusedIdx}
+                  feedbackOpen={feedbackRowKey === rowKey}
+                  onToggleFeedback={() =>
+                    setFeedbackRowKey((cur) => (cur === rowKey ? null : rowKey))
+                  }
+                  onSelect={() => setFocusedIdx(idx)}
+                  onToggleSelected={toggleSelected}
+                  onQuickPeek={() => {
+                    setFocusedIdx(idx);
+                    if (!splitInspect) setPeekIndex(idx);
+                  }}
+                />
+              );
+            })}
+          </ul>
+        </div>
       )}
+      {selectedRows.length > 0 ? (
+        <div
+          className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
+          role="region"
+          aria-label="Bulk actions for selected recaps"
+        >
+          {bulkConfirming ? (
+            <div className="spark-floating-bulk-popover space-y-2.5">
+              <p className="text-xs leading-snug m-0" style={{ color: "var(--spark-text-secondary)" }}>
+                Sign off{" "}
+                <strong style={{ color: "var(--spark-text)" }}>
+                  {selectedRows.length} recap{selectedRows.length === 1 ? "" : "s"}
+                </strong>
+                ? Each one is recorded and emailed to your team.
+              </p>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBulkConfirming(false)}
+                  disabled={bulkBusy}
+                  className="spark-floating-bulk-secondary text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void runBulk()}
+                  disabled={bulkBusy}
+                  className="spark-floating-bulk-primary text-xs cursor-pointer"
+                >
+                  <Check size={13} strokeWidth={2} aria-hidden />
+                  <span>{bulkBusy ? "Signing off…" : "Yes, sign off"}</span>
+                </button>
+              </div>
+            </div>
+          ) : null}
+          <div className="spark-floating-bulk-pill">
+            <span className="spark-floating-bulk-count tab-num">
+              {selectedRows.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setBulkConfirming(false);
+                setSelected(new Set());
+              }}
+              disabled={bulkBusy}
+              aria-label="Clear selection"
+              title="Clear selection"
+              className="spark-floating-bulk-clear"
+            >
+              <X size={13} strokeWidth={2} aria-hidden />
+            </button>
+            <span className="spark-floating-bulk-divider" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setBulkConfirming((v) => !v)}
+              disabled={bulkBusy}
+              className="spark-floating-bulk-primary"
+            >
+              <Check size={14} strokeWidth={1.75} aria-hidden />
+              <span className="tab-num">
+                {bulkBusy ? "Signing off…" : `Sign off ${selectedRows.length}`}
+              </span>
+            </button>
+          </div>
+        </div>
+      ) : null}
       </div>
 
       {(() => {
@@ -1698,27 +1939,37 @@ const RequestApprovalRow: React.FC<{
   row: PendingRequest;
   selected: boolean;
   focused?: boolean;
+  declineOpen: boolean;
+  onToggleDecline: () => void;
   onSelect?: () => void;
   onToggleSelected: (id: string) => void;
+  onApproveOptimistic: (row: PendingRequest) => void;
   onDecided: (
     row: PendingRequest,
     decision: RequestDecision,
     declineReason?: string | null,
   ) => void;
-}> = ({ row, selected, focused = false, onSelect, onToggleSelected, onDecided }) => {
-  const [commitApprove, approving] =
-    useMutation<ApproveRequestMutationType>(ApproveRequestMutation);
+}> = ({
+  row,
+  selected,
+  focused = false,
+  declineOpen,
+  onToggleDecline,
+  onSelect,
+  onToggleSelected,
+  onApproveOptimistic,
+  onDecided,
+}) => {
   const [commitDecline, declining] =
     useMutation<DeclineRequestMutationType>(DeclineRequestMutation);
-  const inFlight = approving || declining;
+  const inFlight = declining;
 
-  const [mode, setMode] = useState<null | "approve" | "decline">(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   useEscapeClose(
-    mode !== null,
+    declineOpen,
     () => {
-      setMode(null);
+      onToggleDecline();
       setReason("");
       setError(null);
     },
@@ -1728,18 +1979,6 @@ const RequestApprovalRow: React.FC<{
   const fail = (msg?: string | null) =>
     setError(msg ?? "Something went wrong. Please try again.");
 
-  const approve = useCallback(() => {
-    setError(null);
-    commitApprove({
-      variables: { input: { id: row.id } },
-      onCompleted: (res) =>
-        res.approveRequest?.success
-          ? onDecided(row, "approved")
-          : fail(res.approveRequest?.message),
-      onError: () => fail(),
-    });
-  }, [commitApprove, row, onDecided]);
-
   const decline = useCallback(() => {
     setError(null);
     const trimmed = reason.trim() || null;
@@ -1747,13 +1986,43 @@ const RequestApprovalRow: React.FC<{
       variables: {
         input: { id: row.id, declineReason: trimmed },
       },
-      onCompleted: (res) =>
-        res.declineRequest?.success
-          ? onDecided(row, "declined", trimmed)
-          : fail(res.declineRequest?.message),
+      onCompleted: (res) => {
+        if (res.declineRequest?.success) {
+          setReason("");
+          onToggleDecline();
+          onDecided(row, "declined", trimmed);
+        } else {
+          fail(res.declineRequest?.message);
+        }
+      },
       onError: () => fail(),
     });
-  }, [commitDecline, row, reason, onDecided]);
+  }, [commitDecline, row, reason, onDecided, onToggleDecline]);
+
+  useEffect(() => {
+    if (!declineOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey) {
+        if (e.key === "Enter" && !inFlight) {
+          e.preventDefault();
+          decline();
+        }
+        return;
+      }
+      if (e.altKey) return;
+      const preset = resolveQuickReasonShortcut(e.key, REQUEST_DECLINE_QUICK_REASONS);
+      if (!preset) return;
+      const target = e.target;
+      const inField =
+        target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement;
+      if (inField && reason.trim().length > 0) return;
+      e.preventDefault();
+      setReason(preset.text);
+      if (error) setError(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [declineOpen, reason, error, inFlight, decline]);
 
   const age = ageLabel(row.pendingHours);
   const breached = (row.pendingHours ?? 0) >= 72;
@@ -1761,17 +2030,19 @@ const RequestApprovalRow: React.FC<{
   return (
     <li
       onClick={() => onSelect?.()}
-      className="spark-card p-4 transition cursor-pointer"
+      className="px-4 py-3.5 transition-colors cursor-pointer spark-row-hover"
       style={{
-        background: focused
-          ? "rgba(var(--spark-ink-rgb),0.035)"
-          : "var(--spark-card-bg, rgba(var(--spark-ink-rgb),0.02))",
-        borderRadius: 14,
-        ...(focused
-          ? {
-              boxShadow: "0 0 0 1.5px var(--spark-ok-ink)",
-            }
-          : {}),
+        borderColor: "var(--spark-border)",
+        background: selected
+          ? "rgba(239,90,42,0.05)"
+          : focused
+            ? "rgba(var(--spark-ink-rgb),0.035)"
+            : undefined,
+        boxShadow: focused
+          ? "inset 2.5px 0 0 var(--spark-text)"
+          : selected
+            ? "inset 2.5px 0 0 var(--spark-orange)"
+            : undefined,
       }}
     >
       <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -1874,124 +2145,159 @@ const RequestApprovalRow: React.FC<{
           className="flex items-center gap-2 shrink-0 flex-wrap justify-end w-full sm:w-auto"
           onClick={(e) => e.stopPropagation()}
         >
-          {mode === null && (
-            <>
-              <button
-                type="button"
-                onClick={() => setMode("approve")}
-                className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                  border: "none",
-                }}
-              >
-                Approve
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("decline")}
-                className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text-secondary)",
-                  border: "1px solid var(--spark-border)",
-                }}
-              >
-                Decline
-              </button>
-              <Link
-                to={`/request/view/${row.uuid}`}
-                className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition"
-                style={{
-                  background: "rgba(var(--spark-ink-rgb),0.05)",
-                  color: "var(--spark-text)",
-                  textDecoration: "none",
-                  border: "1px solid rgba(var(--spark-ink-rgb),0.14)",
-                }}
-              >
-                View
-              </Link>
-            </>
-          )}
-          {mode === "approve" && (
-            <>
-              <button
-                type="button"
-                onClick={approve}
-                disabled={inFlight}
-                className="px-4 py-2 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                  border: "none",
-                  opacity: inFlight ? 0.6 : 1,
-                }}
-                title="Confirm — approving moves this into scheduling and notifies the team"
-              >
-                {inFlight ? "Approving…" : "Confirm approve"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode(null)}
-                disabled={inFlight}
-                className="px-3 py-2 rounded-xl text-sm"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text-secondary)",
-                  border: "1px solid rgba(var(--spark-ink-rgb),0.14)",
-                }}
-              >
-                Cancel
-              </button>
-            </>
-          )}
-          {mode === "decline" && (
-            <>
-              <textarea
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="Reason (optional — emailed to the requestor)"
-                rows={2}
-                className="text-sm rounded-lg p-2"
-                style={{
-                  background: "rgba(var(--spark-ink-rgb),0.04)",
-                  color: "var(--spark-text)",
-                  border: "1px solid rgba(var(--spark-ink-rgb),0.14)",
-                  width: 220,
-                }}
-              />
-              <button
-                type="button"
-                onClick={decline}
-                disabled={inFlight}
-                className="px-4 py-2 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "var(--spark-orange)",
-                  color: "var(--spark-on-accent)",
-                  border: "none",
-                  opacity: inFlight ? 0.6 : 1,
-                }}
-              >
-                {inFlight ? "Declining…" : "Confirm decline"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode(null)}
-                disabled={inFlight}
-                className="px-3 py-2 rounded-xl text-sm"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text-secondary)",
-                  border: "1px solid rgba(var(--spark-ink-rgb),0.14)",
-                }}
-              >
-                Cancel
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              if (declineOpen) onToggleDecline();
+              onApproveOptimistic(row);
+            }}
+            disabled={inFlight}
+            className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer disabled:opacity-50"
+            style={{
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+              border: "none",
+            }}
+            title="Approve immediately (6s undo, shortcut A)"
+          >
+            Approve
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              onToggleDecline();
+            }}
+            disabled={inFlight}
+            className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer disabled:opacity-50"
+            style={{
+              background: declineOpen ? "rgba(239, 90, 42, 0.1)" : "transparent",
+              color: declineOpen ? "var(--spark-orange)" : "var(--spark-text-secondary)",
+              border: `1px solid ${declineOpen ? "var(--spark-orange)" : "var(--spark-border)"}`,
+            }}
+            title="Decline with optional reason (D)"
+          >
+            Decline
+          </button>
+          <Link
+            to={`/request/view/${row.uuid}`}
+            className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition"
+            style={{
+              background: "rgba(var(--spark-ink-rgb),0.05)",
+              color: "var(--spark-text)",
+              textDecoration: "none",
+              border: "1px solid rgba(var(--spark-ink-rgb),0.14)",
+            }}
+          >
+            View
+          </Link>
         </div>
       </div>
+      {declineOpen ? (
+        <div
+          className="w-full pt-3 mt-3 flex flex-col gap-2"
+          style={{ borderTop: "1px solid var(--spark-border)" }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <label
+              htmlFor={`client-decline-${row.id}`}
+              className="text-xs font-medium"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Reason for declining {row.reqLabel} (optional — emailed to the requestor)
+            </label>
+            <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+              Press <kbd className="mono text-[10px]">1</kbd>–<kbd className="mono text-[10px]">5</kbd> for quick reasons
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick decline reasons">
+            {REQUEST_DECLINE_QUICK_REASONS.map((preset) => {
+              const active = reason.trim() === preset.text;
+              return (
+                <button
+                  key={preset.key}
+                  type="button"
+                  data-testid={`client-decline-quick-reason-${preset.key}`}
+                  onClick={() => {
+                    setReason(preset.text);
+                    if (error) setError(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-lg transition cursor-pointer"
+                  style={{
+                    background: active
+                      ? "rgba(239,90,42,0.14)"
+                      : "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))",
+                    border: active
+                      ? "1px solid var(--spark-orange)"
+                      : "1px solid var(--spark-border)",
+                    color: active ? "var(--spark-text)" : "var(--spark-text-secondary)",
+                  }}
+                >
+                  <kbd
+                    className="mono text-[10px] px-1 rounded"
+                    style={{
+                      background: "var(--spark-surface)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    {preset.key}
+                  </kbd>
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <textarea
+            id={`client-decline-${row.id}`}
+            autoFocus
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Reason (optional — emailed to the requestor)"
+            rows={2}
+            className="w-full text-sm rounded-xl px-3 py-2 resize-y"
+            style={{
+              background: "var(--spark-bg)",
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-border)",
+            }}
+          />
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onToggleDecline();
+                setReason("");
+                setError(null);
+              }}
+              disabled={inFlight}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+              style={{
+                background: "transparent",
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={decline}
+              disabled={inFlight}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+              style={{
+                background: "var(--spark-orange)",
+                color: "#ffffff",
+                border: "none",
+              }}
+            >
+              {inFlight ? "Declining…" : "Confirm decline"}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </li>
   );
 };
@@ -2008,6 +2314,12 @@ const ClientRequestApprovalsInner: React.FC<{
   const [decidedIds, setDecidedIds] = useState<Set<string>>(() => new Set());
   const [splitInspect, setSplitInspect] = useState(false);
   const [approvingPeekId, setApprovingPeekId] = useState<string | null>(null);
+  const [decliningRowId, setDecliningRowId] = useState<string | null>(null);
+  const reqMountedRef = useRef(true);
+  const pendingReqApprovalsRef = useRef<
+    Map<string, { alertId: number; flush: () => void }>
+  >(new Map());
+  const undoReqOrderRef = useRef<number[]>([]);
   useEffect(() => {
     return subscribeRequestApprovalChanged(
       () => {
@@ -2356,6 +2668,122 @@ const ClientRequestApprovalsInner: React.FC<{
     }
   };
 
+  const flushPendingReqApprovals = useCallback(() => {
+    const entries = [...pendingReqApprovalsRef.current.values()];
+    pendingReqApprovalsRef.current.clear();
+    undoReqOrderRef.current = [];
+    for (const entry of entries) {
+      entry.flush();
+    }
+  }, []);
+
+  useEffect(() => {
+    reqMountedRef.current = true;
+    const onPageHide = () => flushPendingReqApprovals();
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      reqMountedRef.current = false;
+      window.removeEventListener("pagehide", onPageHide);
+      flushPendingReqApprovals();
+    };
+  }, [flushPendingReqApprovals]);
+
+  const undoLastPendingReqApproval = useCallback((): boolean => {
+    while (undoReqOrderRef.current.length > 0) {
+      const nextId = undoReqOrderRef.current.pop();
+      if (nextId != null && useAlertStore.getState().undo(nextId)) {
+        return true;
+      }
+    }
+    return false;
+  }, []);
+
+  const approveRequestOptimistic = useCallback(
+    (row: PendingRequest) => {
+      if (pendingReqApprovalsRef.current.has(row.id)) return;
+      setDecidedIds((prev) => {
+        const next = new Set(prev);
+        next.add(row.id);
+        return next;
+      });
+      setSelectedReqIds((prev) => {
+        if (!prev.has(row.id)) return prev;
+        const next = new Set(prev);
+        next.delete(row.id);
+        return next;
+      });
+      setDecliningRowId((cur) => (cur === row.id ? null : cur));
+
+      let settled = false;
+      let flushing = false;
+      let alertId = -1;
+
+      const cleanupTracking = () => {
+        pendingReqApprovalsRef.current.delete(row.id);
+        if (alertId !== -1) {
+          undoReqOrderRef.current = undoReqOrderRef.current.filter(
+            (id) => id !== alertId,
+          );
+        }
+      };
+
+      const restoreRow = () => {
+        if (!reqMountedRef.current) return;
+        setDecidedIds((prev) => {
+          if (!prev.has(row.id)) return prev;
+          const next = new Set(prev);
+          next.delete(row.id);
+          return next;
+        });
+      };
+
+      const commitNow = () => {
+        if (settled) return;
+        settled = true;
+        cleanupTracking();
+        void approveOneRequest(row).then((ok) => {
+          if (ok) {
+            handleDecided(row, "approved");
+          } else {
+            restoreRow();
+            useAlertStore
+              .getState()
+              .showAlert(
+                `Couldn't approve ${row.reqLabel}. Please try again.`,
+                "error",
+              );
+          }
+        });
+      };
+
+      alertId = useAlertStore.getState().showUndoable(
+        `Approved ${row.reqLabel} (${row.venue}) — Undo (Z)`,
+        commitNow,
+        {
+          durationMs: UNDO_WINDOW_MS,
+          onUndo: () => {
+            if (flushing || settled) return;
+            settled = true;
+            cleanupTracking();
+            restoreRow();
+          },
+        },
+      );
+
+      undoReqOrderRef.current.push(alertId);
+      pendingReqApprovalsRef.current.set(row.id, {
+        alertId,
+        flush: () => {
+          if (settled) return;
+          flushing = true;
+          useAlertStore.getState().undo(alertId);
+          commitNow();
+        },
+      });
+    },
+    [approveOneRequest, handleDecided],
+  );
+
   useEffect(() => {
     const isTypingTarget = (el: EventTarget | null) => {
       if (!(el instanceof HTMLElement)) return false;
@@ -2375,9 +2803,15 @@ const ClientRequestApprovalsInner: React.FC<{
         altKey: e.altKey,
         isTypingTarget: isTypingTarget(e.target),
         hasRows: filteredRequests.length > 0,
-        overlayOpen: reqBulkConfirming !== null || reqBulkBusy,
+        overlayOpen:
+          reqBulkConfirming !== null || reqBulkBusy || decliningRowId !== null,
+        hasPendingUndo: undoReqOrderRef.current.length > 0,
       });
       if (!action) return;
+      if (action === "undo") {
+        if (undoLastPendingReqApproval()) e.preventDefault();
+        return;
+      }
       e.preventDefault();
       if (action === "next") {
         setFocusedReqIdx((cur) =>
@@ -2396,19 +2830,23 @@ const ClientRequestApprovalsInner: React.FC<{
         } else if (action === "open_peek") {
           setSplitInspect(true);
         } else if (action === "approve") {
-          setSelectedReqIds(new Set([active.id]));
-          setReqBulkConfirming("approve");
+          approveRequestOptimistic(active);
+        } else if (action === "decline") {
+          setDecliningRowId((cur) => (cur === active.id ? null : active.id));
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
+    approveRequestOptimistic,
+    decliningRowId,
     filteredRequests,
     focusedReqIdx,
     reqBulkBusy,
     reqBulkConfirming,
     toggleSelectedReq,
+    undoLastPendingReqApproval,
   ]);
 
   if (visible.length === 0) {
@@ -2569,171 +3007,27 @@ const ClientRequestApprovalsInner: React.FC<{
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 flex-wrap text-sm">
-        <div className="flex items-center gap-3 flex-wrap">
-          <label className="inline-flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={allRequestsSelected}
-              onChange={() => {
-                setReqBulkNote(null);
-                setSelectedReqIds(
-                  allRequestsSelected
-                    ? new Set()
-                    : new Set(filteredRequests.map((r) => r.id)),
-                );
-              }}
-              className="w-4 h-4"
-              style={{ accentColor: "var(--spark-lime)" }}
-            />
-            Select all ({filteredRequests.length})
-          </label>
-          {selectedRequestRows.length > 0 &&
-            (reqBulkConfirming === "approve" ? (
-              <>
-                <span>
-                  Approve {selectedRequestRows.length} request
-                  {selectedRequestRows.length === 1 ? "" : "s"}? Each moves into
-                  scheduling immediately.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void runRequestBulk()}
-                  className="px-3 py-1.5 rounded-xl text-sm font-semibold"
-                  style={{
-                    background: "var(--spark-lime)",
-                    color: "var(--spark-on-accent)",
-                  }}
-                >
-                  Yes, approve
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReqBulkConfirming(null)}
-                  className="underline"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  Cancel
-                </button>
-              </>
-            ) : reqBulkConfirming === "decline" ? (
-              <div className="flex items-center gap-2 flex-wrap">
-                <input
-                  type="text"
-                  value={reqBulkDeclineReason}
-                  onChange={(e) => setReqBulkDeclineReason(e.target.value)}
-                  placeholder="Shared decline note (optional)…"
-                  aria-label="Bulk decline reason"
-                  className="rounded-lg px-2.5 py-1.5 text-xs"
-                  style={{
-                    background: "var(--spark-bg)",
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                    minWidth: 200,
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => void runRequestBulkDecline()}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold"
-                  style={{
-                    background: "var(--spark-orange)",
-                    color: "var(--spark-on-accent)",
-                  }}
-                >
-                  Confirm decline ({selectedRequestRows.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReqBulkConfirming(null);
-                    setReqBulkDeclineReason("");
-                  }}
-                  className="underline text-xs"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setReqBulkConfirming("approve")}
-                  disabled={reqBulkBusy}
-                  className="px-3 py-1.5 rounded-xl text-sm font-semibold disabled:opacity-50"
-                  style={{
-                    color: "var(--spark-text)",
-                    border: "1px solid var(--spark-border)",
-                  }}
-                >
-                  {reqBulkBusy
-                    ? "Working…"
-                    : `Approve selected (${selectedRequestRows.length})`}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReqBulkConfirming("decline")}
-                  disabled={reqBulkBusy}
-                  className="px-3 py-1.5 rounded-xl text-sm font-semibold disabled:opacity-50"
-                  style={{
-                    color: "var(--spark-flag-ink, var(--spark-orange))",
-                    border: "1px solid rgba(239,90,42,0.4)",
-                  }}
-                >
-                  Decline selected ({selectedRequestRows.length})
-                </button>
-              </div>
-            ))}
-          {reqBulkNote ? (
-            <span role="alert" style={{ color: "var(--spark-orange)" }}>
-              {reqBulkNote}
-            </span>
-          ) : null}
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {visible.length > 1 ? (
-            <input
-              type="search"
-              value={reqSearch}
-              onChange={(e) => setReqSearch(e.target.value)}
-              placeholder="Filter by store, market, REQ-#, or requester…"
-              aria-label="Filter pending requests"
-              className="rounded-xl px-3 py-1.5 text-sm"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                minWidth: 230,
-              }}
-            />
-          ) : null}
-          {filteredRequests.length > 0 ? (
-            <button
-              type="button"
-              data-testid="client-approvals-split-inspect-toggle"
-              onClick={() => setSplitInspect((v) => !v)}
-              aria-pressed={splitInspect}
-              aria-label="Split inspect pane"
-              title="Toggle full docked request inspector side-by-side"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
-              style={{
-                background: splitInspect
-                  ? "var(--spark-selected-bg)"
-                  : "var(--spark-surface)",
-                color: splitInspect
-                  ? "var(--spark-selected-ink)"
-                  : "var(--spark-text-secondary)",
-                border: splitInspect
-                  ? "1px solid transparent"
-                  : "1px solid var(--spark-border)",
-              }}
-            >
-              <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
-              <span>Split</span>
-            </button>
-          ) : null}
-        </div>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        {visible.length > 1 ? (
+          <input
+            type="search"
+            value={reqSearch}
+            onChange={(e) => setReqSearch(e.target.value)}
+            placeholder="Filter by store, market, REQ-#, or requester…"
+            aria-label="Filter pending requests"
+            className="rounded-xl px-3 py-1.5 text-sm flex-1 min-w-[220px]"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          />
+        ) : null}
+        {reqBulkNote ? (
+          <span role="alert" className="text-xs font-medium" style={{ color: "var(--spark-orange)" }}>
+            {reqBulkNote}
+          </span>
+        ) : null}
       </div>
       {filteredRequests.length === 0 ? (
         <div
@@ -2751,20 +3045,227 @@ const ClientRequestApprovalsInner: React.FC<{
           </button>
         </div>
       ) : (
-        <ul className="space-y-2">
-          {filteredRequests.map((r, idx) => (
-            <RequestApprovalRow
-              key={r.id}
-              row={r}
-              selected={selectedReqIds.has(r.id)}
-              focused={idx === safeFocusedReqIdx}
-              onSelect={() => setFocusedReqIdx(idx)}
-              onToggleSelected={toggleSelectedReq}
-              onDecided={handleDecided}
-            />
-          ))}
-        </ul>
+        <div className="spark-card overflow-hidden">
+          <div className="spark-queue-header flex-wrap">
+            <label className="inline-flex items-center gap-2 cursor-pointer font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+              <input
+                type="checkbox"
+                checked={allRequestsSelected}
+                onChange={() => {
+                  setReqBulkNote(null);
+                  setSelectedReqIds(
+                    allRequestsSelected
+                      ? new Set()
+                      : new Set(filteredRequests.map((r) => r.id)),
+                  );
+                }}
+                className="w-4 h-4 cursor-pointer"
+                style={{ accentColor: "var(--spark-lime)" }}
+              />
+              Select all ({filteredRequests.length})
+            </label>
+            <div className="ml-auto flex items-center gap-2">
+              <span className="tab-num text-xs">
+                {selectedRequestRows.length > 0
+                  ? `${selectedRequestRows.length} of ${filteredRequests.length} selected`
+                  : `${filteredRequests.length} pending`}
+              </span>
+              <button
+                type="button"
+                data-testid="client-approvals-split-inspect-toggle"
+                onClick={() => setSplitInspect((v) => !v)}
+                aria-pressed={splitInspect}
+                aria-label="Split inspect pane"
+                title="Toggle full docked request inspector side-by-side"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition"
+                style={{
+                  background: splitInspect
+                    ? "var(--spark-selected-bg)"
+                    : "var(--spark-surface)",
+                  color: splitInspect
+                    ? "var(--spark-selected-ink)"
+                    : "var(--spark-text-secondary)",
+                  border: splitInspect
+                    ? "1px solid transparent"
+                    : "1px solid var(--spark-border)",
+                }}
+              >
+                <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
+                <span>Split</span>
+              </button>
+            </div>
+          </div>
+          <ul
+            className="divide-y m-0 p-0 list-none"
+            style={{ borderColor: "var(--spark-border)" }}
+          >
+            {filteredRequests.map((r, idx) => (
+              <RequestApprovalRow
+                key={r.id}
+                row={r}
+                selected={selectedReqIds.has(r.id)}
+                focused={idx === safeFocusedReqIdx}
+                declineOpen={decliningRowId === r.id}
+                onToggleDecline={() =>
+                  setDecliningRowId((cur) => (cur === r.id ? null : r.id))
+                }
+                onSelect={() => setFocusedReqIdx(idx)}
+                onToggleSelected={toggleSelectedReq}
+                onApproveOptimistic={approveRequestOptimistic}
+                onDecided={handleDecided}
+              />
+            ))}
+          </ul>
+        </div>
       )}
+      {selectedRequestRows.length > 0 ? (
+        <div
+          className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
+          role="region"
+          aria-label="Bulk actions for selected requests"
+        >
+          {reqBulkConfirming === "approve" ? (
+            <div className="spark-floating-bulk-popover space-y-2.5">
+              <p className="text-xs leading-snug m-0" style={{ color: "var(--spark-text-secondary)" }}>
+                Approve{" "}
+                <strong style={{ color: "var(--spark-text)" }}>
+                  {selectedRequestRows.length} request
+                  {selectedRequestRows.length === 1 ? "" : "s"}
+                </strong>
+                ? Each moves into scheduling immediately.
+              </p>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReqBulkConfirming(null)}
+                  disabled={reqBulkBusy}
+                  className="spark-floating-bulk-secondary text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void runRequestBulk()}
+                  disabled={reqBulkBusy}
+                  className="spark-floating-bulk-primary text-xs cursor-pointer"
+                >
+                  <Check size={13} strokeWidth={2} aria-hidden />
+                  <span>{reqBulkBusy ? "Approving…" : "Yes, approve"}</span>
+                </button>
+              </div>
+            </div>
+          ) : reqBulkConfirming === "decline" ? (
+            <div className="spark-floating-bulk-popover space-y-2.5">
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Quick bulk decline reasons">
+                {REQUEST_DECLINE_QUICK_REASONS.map((preset) => (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    onClick={() => setReqBulkDeclineReason(preset.text)}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium cursor-pointer"
+                    style={{
+                      background:
+                        reqBulkDeclineReason.trim() === preset.text
+                          ? "rgba(239,90,42,0.14)"
+                          : "var(--spark-surface-2)",
+                      border:
+                        reqBulkDeclineReason.trim() === preset.text
+                          ? "1px solid var(--spark-orange)"
+                          : "1px solid var(--spark-border)",
+                      color: "var(--spark-text-secondary)",
+                    }}
+                  >
+                    <kbd className="mono text-[9.5px]">{preset.key}</kbd>
+                    <span>{preset.label}</span>
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                autoFocus
+                value={reqBulkDeclineReason}
+                onChange={(e) => setReqBulkDeclineReason(e.target.value)}
+                placeholder="Shared decline note (optional)…"
+                aria-label="Bulk decline reason"
+                className="w-full rounded-lg px-2.5 py-1.5 text-xs"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReqBulkConfirming(null);
+                    setReqBulkDeclineReason("");
+                  }}
+                  disabled={reqBulkBusy}
+                  className="spark-floating-bulk-secondary text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void runRequestBulkDecline()}
+                  disabled={reqBulkBusy}
+                  className="spark-floating-bulk-danger text-xs cursor-pointer"
+                >
+                  <span>
+                    {reqBulkBusy
+                      ? "Declining…"
+                      : `Confirm decline (${selectedRequestRows.length})`}
+                  </span>
+                </button>
+              </div>
+            </div>
+          ) : null}
+          <div className="spark-floating-bulk-pill">
+            <span className="spark-floating-bulk-count tab-num">
+              {selectedRequestRows.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setReqBulkConfirming(null);
+                setSelectedReqIds(new Set());
+              }}
+              disabled={reqBulkBusy}
+              aria-label="Clear selection"
+              title="Clear selection"
+              className="spark-floating-bulk-clear"
+            >
+              <X size={13} strokeWidth={2} aria-hidden />
+            </button>
+            <span className="spark-floating-bulk-divider" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() =>
+                setReqBulkConfirming((cur) => (cur === "decline" ? null : "decline"))
+              }
+              disabled={reqBulkBusy}
+              className="spark-floating-bulk-danger"
+            >
+              <X size={14} strokeWidth={1.75} aria-hidden />
+              <span className="tab-num">Decline {selectedRequestRows.length}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setReqBulkConfirming((cur) => (cur === "approve" ? null : "approve"))
+              }
+              disabled={reqBulkBusy}
+              className="spark-floating-bulk-primary"
+            >
+              <Check size={14} strokeWidth={1.75} aria-hidden />
+              <span className="tab-num">
+                {reqBulkBusy ? "Working…" : `Approve ${selectedRequestRows.length}`}
+              </span>
+            </button>
+          </div>
+        </div>
+      ) : null}
       </div>
 
       {splitInspect && focusedRequest && focusedRequestPeekItem ? (

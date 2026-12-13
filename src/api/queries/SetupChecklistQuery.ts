@@ -5,7 +5,7 @@ import { graphql } from "react-relay";
  * from "has none" without pulling a list. Feeds the dashboard setup card.
  */
 export const SetupChecklistQuery = graphql`
-  query SetupChecklistQuery($tenantId: ID!, $userUuid: ID) {
+  query SetupChecklistQuery($tenantId: ID!) {
     setupProducts: products(first: 1, filters: { tenantId: $tenantId }) {
       edges {
         node {
@@ -47,15 +47,18 @@ export const SetupChecklistQuery = graphql`
         }
       }
     }
-    tenants(userUuid: $userUuid, first: 500) {
+    setupLegacyRecaps: recaps(first: 1, filters: { tenantId: $tenantId }) {
       edges {
         node {
           id
-          uuid
-          name
-          checkinCode
         }
       }
+    }
+    setupTenant: tenant(id: $tenantId) {
+      id
+      uuid
+      name
+      checkinCode
     }
   }
 `;

@@ -84,20 +84,34 @@ function hasCoords(
 }
 
 const StoreTriageSkeleton: React.FC = () => (
-  <div className="space-y-4" aria-busy="true" aria-label="Loading store performance">
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+  <div
+    className="divide-y"
+    style={{ borderColor: "var(--spark-border)" }}
+    aria-busy="true"
+    aria-label="Loading store performance"
+  >
+    <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="spark-card p-3 space-y-2">
+        <div
+          key={i}
+          className="rounded-xl p-3 space-y-2"
+          style={{
+            background: "rgba(var(--spark-ink-rgb), 0.03)",
+            border: RULE,
+          }}
+        >
           <div className="skeleton-block" style={{ height: 10, width: 64 }} />
           <div className="skeleton-block" style={{ height: 22, width: 44 }} />
         </div>
       ))}
     </div>
-    <div className="skeleton-block rounded-xl" style={{ height: 200 }} />
-    <div className="spark-card p-4 space-y-2.5">
+    <div className="p-4">
+      <div className="skeleton-block rounded-xl" style={{ height: 180 }} />
+    </div>
+    <div className="p-4 space-y-2.5">
       <div className="skeleton-block" style={{ height: 14, width: 140 }} />
-      <div className="skeleton-block" style={{ height: 48 }} />
-      <div className="skeleton-block" style={{ height: 48 }} />
+      <div className="skeleton-block" style={{ height: 44 }} />
+      <div className="skeleton-block" style={{ height: 44 }} />
     </div>
   </div>
 );
@@ -114,7 +128,7 @@ const MapCard: React.FC<{
   const accountMapHref = `/account-map?q=${encodeURIComponent(venue || address)}`;
 
   return (
-    <div className="spark-card overflow-hidden">
+    <section aria-label="Store location">
       <div
         className="px-4 py-2.5 flex items-center justify-between gap-2"
         style={{ borderBottom: RULE }}
@@ -188,7 +202,7 @@ const MapCard: React.FC<{
           {address}
         </div>
       ) : null}
-    </div>
+    </section>
   );
 };
 
@@ -201,8 +215,8 @@ const FirstTimeDoorFallback: React.FC<{
   const banner = extractRetailerBannerName(venue);
 
   return (
-    <div className="space-y-4">
-      <div className="spark-card p-4 space-y-2">
+    <div className="divide-y" style={{ borderColor: "var(--spark-border)" }}>
+      <div className="p-4 space-y-2">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span
             className="inline-flex items-center gap-1.5 text-xs font-semibold"
@@ -280,9 +294,9 @@ const ResolvedStoreProfilePanel: React.FC<{
   const previewPhotos = store.photos.slice(0, 4);
 
   return (
-    <div className="space-y-4">
+    <div className="divide-y" style={{ borderColor: "var(--spark-border)" }}>
       {/* Live Store Performance KPIs */}
-      <section className="spark-card p-4 space-y-3" aria-label="Live store performance">
+      <section className="p-4 space-y-3" aria-label="Live store performance">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="min-w-0">
             <h3
@@ -425,7 +439,7 @@ const ResolvedStoreProfilePanel: React.FC<{
 
       {/* Shelf & Setup Photos */}
       {previewPhotos.length > 0 ? (
-        <section className="spark-card p-4 space-y-2.5" aria-label="Recent store photos">
+        <section className="p-4 space-y-2.5" aria-label="Recent store photos">
           <div className="flex items-center justify-between gap-2">
             <span
               className="inline-flex items-center gap-1.5 text-xs font-semibold"
@@ -464,7 +478,7 @@ const ResolvedStoreProfilePanel: React.FC<{
       ) : null}
 
       {/* Past Recap History */}
-      <section className="spark-card overflow-hidden" aria-label="Past recap history">
+      <section aria-label="Past recap history">
         <div
           className="px-4 py-3 flex items-center justify-between gap-2"
           style={{ borderBottom: RULE }}
@@ -630,11 +644,12 @@ export const ApprovalStoreTriagePane: React.FC<{
 
   return (
     <aside
-      className="space-y-4 lg:sticky lg:top-4 self-start"
+      className="spark-card divide-y lg:sticky lg:top-4 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto spark-scroll-thin self-start"
+      style={{ borderColor: "var(--spark-border)" }}
       aria-label="Store triage context"
     >
-      {/* Focused Queue Item Header Card */}
-      <div className="spark-card p-4 space-y-3">
+      {/* Focused Queue Item Header */}
+      <div className="p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span
             className="text-[11px] font-semibold tab-num"

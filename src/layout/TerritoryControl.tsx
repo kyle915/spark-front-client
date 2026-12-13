@@ -54,14 +54,14 @@ export const TerritoryControl: React.FC = () => {
           onMouseEnter={warmPicker}
           onFocus={warmPicker}
           onClick={() => setOpen((v) => !v)}
-          className="spark-focus-ring inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs font-medium transition hover:opacity-95 cursor-pointer"
+          className="spark-focus-ring inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] text-xs font-medium transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
           style={{
             border: "1px solid var(--spark-border)",
             background: "var(--spark-surface)",
             color: "var(--spark-text-secondary)",
           }}
         >
-          <MapPin size={13} strokeWidth={1.85} />
+          <MapPin size={13} strokeWidth={1.85} aria-hidden="true" />
           <span>Pin territory</span>
         </button>
       ) : (
@@ -69,10 +69,10 @@ export const TerritoryControl: React.FC = () => {
           <div
             role="group"
             aria-label="Territory view scope"
-            className="inline-flex items-center rounded-[9px] p-0.5"
+            className="inline-flex items-center h-8 rounded-[8px] p-0.5 gap-0.5"
             style={{
-              background: "var(--spark-surface)",
-              border: "1px solid var(--spark-border)",
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-hairline, var(--spark-border))",
             }}
           >
             <button
@@ -80,21 +80,32 @@ export const TerritoryControl: React.FC = () => {
               data-testid="territory-mode-territory"
               aria-pressed={territory.mode === "territory"}
               onClick={() => setMode("territory")}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[7px] text-xs font-semibold transition cursor-pointer whitespace-nowrap max-w-[190px]"
+              className="inline-flex items-center gap-1.5 h-full px-2.5 rounded-[6px] text-xs transition-colors cursor-pointer whitespace-nowrap max-w-[196px]"
               style={
                 territory.mode === "territory"
                   ? {
-                      background: "var(--spark-lime)",
-                      color: "var(--spark-on-accent)",
+                      background: "var(--spark-surface)",
+                      color: "var(--spark-text)",
+                      boxShadow: "var(--spark-elev-1)",
+                      fontWeight: 600,
                     }
                   : {
                       background: "transparent",
                       color: "var(--spark-text-secondary)",
+                      fontWeight: 500,
                     }
               }
               title={`My Territory · ${summaryLabel}`}
             >
-              <MapPin size={12} strokeWidth={2} className="shrink-0" />
+              {territory.mode === "territory" ? (
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ background: "var(--spark-lime)" }}
+                />
+              ) : (
+                <MapPin size={12} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
+              )}
               <span className="truncate">
                 My Territory{summaryLabel ? ` · ${summaryLabel}` : ""}
               </span>
@@ -104,16 +115,19 @@ export const TerritoryControl: React.FC = () => {
               data-testid="territory-mode-national"
               aria-pressed={territory.mode === "national"}
               onClick={() => setMode("national")}
-              className="px-2.5 py-1 rounded-[7px] text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center h-full px-2.5 rounded-[6px] text-xs transition-colors cursor-pointer whitespace-nowrap"
               style={
                 territory.mode === "national"
                   ? {
-                      background: "var(--spark-lime)",
-                      color: "var(--spark-on-accent)",
+                      background: "var(--spark-surface)",
+                      color: "var(--spark-text)",
+                      boxShadow: "var(--spark-elev-1)",
+                      fontWeight: 600,
                     }
                   : {
                       background: "transparent",
                       color: "var(--spark-text-secondary)",
+                      fontWeight: 500,
                     }
               }
             >
@@ -130,14 +144,14 @@ export const TerritoryControl: React.FC = () => {
             onMouseEnter={warmPicker}
             onFocus={warmPicker}
             onClick={() => setOpen((v) => !v)}
-            className="spark-focus-ring inline-flex items-center justify-center w-7 h-7 rounded-[8px] transition cursor-pointer"
+            className="spark-focus-ring inline-flex items-center justify-center w-8 h-8 rounded-[8px] transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
             style={{
               border: "1px solid var(--spark-border)",
               background: "var(--spark-surface)",
               color: "var(--spark-text-secondary)",
             }}
           >
-            <SlidersHorizontal size={13} strokeWidth={1.85} />
+            <SlidersHorizontal size={13} strokeWidth={1.85} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -215,21 +229,32 @@ export const TerritoryMobileMenuSection: React.FC<{
               setMode("territory");
               onToggleDone();
             }}
-            className="px-2 py-1.5 rounded-lg text-xs font-semibold truncate cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-[8px] text-xs truncate cursor-pointer"
             style={
               territory.mode === "territory"
                 ? {
-                    background: "var(--spark-lime)",
-                    color: "var(--spark-on-accent)",
+                    background: "var(--spark-surface)",
+                    color: "var(--spark-text)",
+                    boxShadow: "var(--spark-elev-1)",
+                    border: "1px solid var(--spark-border)",
+                    fontWeight: 600,
                   }
                 : {
-                    background: "var(--spark-surface)",
+                    background: "transparent",
                     color: "var(--spark-text-secondary)",
-                    border: "1px solid var(--spark-border)",
+                    border: "1px solid transparent",
+                    fontWeight: 500,
                   }
             }
           >
-            {summaryLabel || "My Territory"}
+            {territory.mode === "territory" ? (
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ background: "var(--spark-lime)" }}
+              />
+            ) : null}
+            <span className="truncate">{summaryLabel || "My Territory"}</span>
           </button>
           <button
             type="button"
@@ -237,17 +262,21 @@ export const TerritoryMobileMenuSection: React.FC<{
               setMode("national");
               onToggleDone();
             }}
-            className="px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center justify-center h-8 px-2 rounded-[8px] text-xs cursor-pointer"
             style={
               territory.mode === "national"
                 ? {
-                    background: "var(--spark-lime)",
-                    color: "var(--spark-on-accent)",
+                    background: "var(--spark-surface)",
+                    color: "var(--spark-text)",
+                    boxShadow: "var(--spark-elev-1)",
+                    border: "1px solid var(--spark-border)",
+                    fontWeight: 600,
                   }
                 : {
-                    background: "var(--spark-surface)",
+                    background: "transparent",
                     color: "var(--spark-text-secondary)",
-                    border: "1px solid var(--spark-border)",
+                    border: "1px solid transparent",
+                    fontWeight: 500,
                   }
             }
           >

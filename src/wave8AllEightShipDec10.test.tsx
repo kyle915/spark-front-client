@@ -105,7 +105,7 @@ describe("Wave 8 (Dec 10) — All 8 Operational, Data, AI & Buyer Deck Ship Chec
     expect(upcomingSrc).toContain("Copy Schedule Brief");
     expect(upcomingSrc).toContain("Export CSV");
     expect(upcomingSrc).toContain("aria-sort");
-    expect(upcomingSrc).toContain("<tfoot");
+    expect(upcomingSrc).toContain('data-testid="upcoming-readiness-kpi-band"');
     const listSrc = read("src/components/pages/upcoming/UpcomingList.tsx");
     expect(listSrc).toContain("staffingReadinessLabel");
   });

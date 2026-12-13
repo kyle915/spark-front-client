@@ -1,9 +1,19 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { CalendarPlus, Check, Link2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarPlus,
+  Check,
+  Link2,
+  MapPin,
+  MessageSquare,
+  MoreHorizontal,
+  Presentation,
+} from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkSheet from "@/shared/SparkSheet";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -208,10 +218,17 @@ export const StoreSheet: React.FC = () => {
   const [resolvedTitle, setResolvedTitle] = useState<string>("");
   const [resolvedMeta, setResolvedMeta] = useState<ResolvedStoreMeta | null>(null);
   const [dossierCopied, setDossierCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
 
   // Close drawer if the active tenant switches while open.
   const [openedTenantId, setOpenedTenantId] = useState<string | null>(null);
   useEffect(() => {
+    setMenuOpen(false);
     if (!target) {
       setResolvedKey(null);
       setResolvedTitle("");
@@ -237,6 +254,12 @@ export const StoreSheet: React.FC = () => {
   const fullPageHref = storeHref(resolvedKey ?? target?.storeKey ?? null);
   const displayTitle =
     resolvedTitle || target?.fallbackTitle || target?.storeName || "Store profile";
+  const chainBanner = tenant ? extractRetailerBannerName(displayTitle) : "";
+  const mapHref = `/account-map?q=${encodeURIComponent(
+    displayTitle !== "Store profile"
+      ? displayTitle
+      : target?.storeName || target?.address || "",
+  )}`;
   const repeatDemoHref = tenant
     ? buildRepeatDemoHref({
         isAuthenticated: true,
@@ -285,6 +308,57 @@ export const StoreSheet: React.FC = () => {
       ].join("|")
     : "closed";
 
+  const hasFooterActions = Boolean(
+    target && (repeatDemoHref || resolvedMeta?.shareToken || fullPageHref),
+  );
+
+  const stickyFooter = hasFooterActions ? (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {repeatDemoHref ? (
+          <button
+            type="button"
+            data-testid="store-sheet-book-repeat-btn"
+            onClick={() => {
+              closeStoreSheet();
+              navigate(repeatDemoHref);
+            }}
+            className="spark-btn-primary !py-2 !px-3.5 !text-xs whitespace-nowrap"
+            title="Open pre-filled request form for a repeat demo at this door"
+          >
+            <CalendarPlus size={13} strokeWidth={1.9} aria-hidden="true" />
+            <span>Book Repeat Demo</span>
+          </button>
+        ) : null}
+        {resolvedMeta?.shareToken ? (
+          <button
+            type="button"
+            data-testid="store-sheet-copy-dossier-btn"
+            onClick={() => void handleCopyDossier()}
+            className="spark-btn-ghost !py-2 !px-3 !text-xs whitespace-nowrap"
+            title="Copy shareable buyer Store Dossier link"
+          >
+            {dossierCopied ? (
+              <Check size={13} strokeWidth={2.1} aria-hidden="true" />
+            ) : (
+              <Link2 size={13} strokeWidth={1.85} aria-hidden="true" />
+            )}
+            <span>{dossierCopied ? "Copied" : "Copy Dossier"}</span>
+          </button>
+        ) : null}
+      </div>
+      {fullPageHref ? (
+        <Link
+          to={fullPageHref}
+          onClick={closeStoreSheet}
+          className="spark-btn-ghost !py-2 !px-3 !text-xs no-underline whitespace-nowrap ml-auto"
+        >
+          Open full page ↗
+        </Link>
+      ) : null}
+    </div>
+  ) : undefined;
+
   return (
     <SparkSheet
       open={open}
@@ -295,73 +369,115 @@ export const StoreSheet: React.FC = () => {
       eyebrow="Store profile"
       title={displayTitle}
       headerActions={
-        <div className="flex flex-wrap items-center gap-1.5">
-          {resolvedMeta?.shareToken ? (
-            <button
-              type="button"
-              data-testid="store-sheet-copy-dossier-btn"
-              onClick={() => void handleCopyDossier()}
-              className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-              title="Copy shareable buyer Store Dossier link"
-            >
-              {dossierCopied ? (
-                <Check size={12} strokeWidth={2.2} />
-              ) : (
-                <Link2 size={12} strokeWidth={1.85} />
-              )}
-              <span>{dossierCopied ? "Copied" : "Copy Dossier"}</span>
-            </button>
-          ) : null}
-          {repeatDemoHref ? (
-            <button
-              type="button"
-              data-testid="store-sheet-book-repeat-btn"
-              onClick={() => {
-                closeStoreSheet();
-                navigate(repeatDemoHref);
-              }}
-              className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-              title="Open pre-filled request form for a repeat demo at this door"
-            >
-              <CalendarPlus size={12} strokeWidth={1.85} />
-              <span>Book Repeat Demo</span>
-            </button>
-          ) : null}
-          {tenant && extractRetailerBannerName(displayTitle) ? (
-            <button
-              type="button"
-              onClick={() => {
-                const chain = extractRetailerBannerName(displayTitle);
-                closeStoreSheet();
-                useBuyerPackStore.getState().openBuyerPack({
-                  retailer: chain,
-                  market: resolvedMeta?.state ?? target?.state ?? "",
-                  tenantId: tenant,
-                  brandName,
-                  skuFocus:
-                    resolvedMeta?.topSkus && resolvedMeta.topSkus.length > 0
-                      ? resolvedMeta.topSkus
-                      : undefined,
-                  autoGenerate: true,
-                });
-              }}
-              className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg whitespace-nowrap cursor-pointer"
-              title={`Build a chain-scoped Buyer Pitch Pack for ${extractRetailerBannerName(displayTitle)}`}
-            >
-              Build Buyer Pack
-            </button>
-          ) : null}
+        <div className="inline-flex items-center gap-1">
           {fullPageHref ? (
             <Link
               to={fullPageHref}
               onClick={closeStoreSheet}
-              className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg no-underline whitespace-nowrap"
+              aria-label="Open store view"
+              title="Open store view"
+              className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] no-underline"
+              style={{
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+              }}
             >
-              Open full page ↗
+              <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
             </Link>
+          ) : null}
+          {tenant ? (
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-label="More store actions"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                title="More store actions"
+                className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
+                style={{
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
+                  background: menuOpen ? "var(--spark-surface-2)" : "var(--spark-surface)",
+                }}
+              >
+                <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              {menuOpen ? (
+                <div
+                  role="menu"
+                  aria-label="Store actions"
+                  className="absolute right-0 mt-1.5 z-50 w-52 rounded-xl p-1.5 flex flex-col gap-0.5"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                    boxShadow: "var(--spark-elev-2, 0 12px 32px rgba(0,0,0,0.2))",
+                  }}
+                >
+                  {chainBanner ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        closeStoreSheet();
+                        useBuyerPackStore.getState().openBuyerPack({
+                          retailer: chainBanner,
+                          market: resolvedMeta?.state ?? target?.state ?? "",
+                          tenantId: tenant,
+                          brandName,
+                          skuFocus:
+                            resolvedMeta?.topSkus && resolvedMeta.topSkus.length > 0
+                              ? resolvedMeta.topSkus
+                              : undefined,
+                          autoGenerate: true,
+                        });
+                      }}
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      <Presentation size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Build Buyer Pack</span>
+                    </button>
+                  ) : null}
+                  <Link
+                    to={mapHref}
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      closeStoreSheet();
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium no-underline spark-row-hover"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>View on Account Map</span>
+                  </Link>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      closeStoreSheet();
+                      dispatchOpenAskSpark({
+                        question: `Summarize recent conversion, units sold, and shopper feedback at ${displayTitle}.`,
+                        tenantId: tenant,
+                      });
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <MessageSquare size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Ask Spark</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
           ) : null}
         </div>
       }
+      footer={stickyFooter}
     >
       {!target ? null : !tenant ? (
         <p className="text-sm py-4" style={{ color: "var(--spark-text-meta)" }}>

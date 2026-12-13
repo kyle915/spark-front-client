@@ -28,6 +28,7 @@ import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import ChartBlock from "@/components/charts/ChartBlock";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import LeafTabs from "@/motion/LeafTabs";
 
 const PhotoLightbox = lazy(() =>
   import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })),
@@ -105,13 +106,23 @@ function downloadStoreCsv(filename: string, headers: string[], rows: (string | n
   URL.revokeObjectURL(url);
 }
 
-const Section: React.FC<{ title: string; note?: string; children: ReactNode }> = ({
-  title,
-  note,
-  children,
-}) => (
-  <section className="spark-card p-5 sm:p-6" aria-label={title}>
-    <h2 className="text-base font-semibold" style={INK}>
+const HAIRLINE_COLOR = "var(--spark-hairline, var(--spark-border))";
+
+const Section: React.FC<{
+  title: string;
+  note?: string;
+  flat?: boolean;
+  children: ReactNode;
+}> = ({ title, note, flat = false, children }) => (
+  <section
+    className={flat ? "pt-4 border-t" : "spark-card p-5 sm:p-6"}
+    style={flat ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+    aria-label={title}
+  >
+    <h2
+      className={flat ? "text-sm font-semibold m-0" : "text-base font-semibold"}
+      style={INK}
+    >
       {title}
     </h2>
     {note ? (
@@ -229,6 +240,7 @@ export const StoreProfileContent: React.FC<{
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [visitChartMetric, setVisitChartMetric] = useState<"sampled" | "sold" | "conversion">("sampled");
   const [visitFilter, setVisitFilter] = useState<StoreVisitQuickFilter>("all");
+  const [drawerTab, setDrawerTab] = useState<"overview" | "visits" | "shelf">("overview");
   const [dossierCopied, setDossierCopied] = useState(false);
   const [briefCopied, setBriefCopied] = useState(false);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
@@ -281,6 +293,7 @@ export const StoreProfileContent: React.FC<{
   useEffect(() => {
     setLightboxIndex(null);
     setVisitFilter("all");
+    setDrawerTab("overview");
   }, [storeKey]);
 
   const rankedProducts = useMemo(() => {
@@ -819,7 +832,8 @@ export const StoreProfileContent: React.FC<{
   const totalsKpiBar = (
     <section
       aria-label="Totals"
-      className="spark-card p-4 sm:p-5 space-y-3"
+      className={inDrawer ? "pt-3 border-t space-y-3" : "spark-card p-4 sm:p-5 space-y-3"}
+      style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2 flex-wrap">
@@ -943,7 +957,11 @@ export const StoreProfileContent: React.FC<{
 
   const visitTrendSection =
     visitChartPoints.length > 0 || series.values.length > 0 ? (
-      <section className="spark-card p-5 sm:p-6" aria-label="Performance trend">
+      <section
+        className={inDrawer ? "pt-4 border-t" : "spark-card p-5 sm:p-6"}
+        style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+        aria-label="Performance trend"
+      >
         {(() => {
           const pts =
             visitChartPoints.length > 0
@@ -1014,7 +1032,8 @@ export const StoreProfileContent: React.FC<{
     store.shelfBeforeAfter?.afterPhotoUrl ? (
       <section
         aria-label="Repeat-visit before and after shelf progression"
-        className="spark-card p-4 sm:p-5 space-y-2.5"
+        className={inDrawer ? "pt-4 border-t space-y-2.5" : "spark-card p-4 sm:p-5 space-y-2.5"}
+        style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold" style={INK}>
@@ -1040,7 +1059,10 @@ export const StoreProfileContent: React.FC<{
     ) : null;
 
   const fieldSignalsSection = store.fieldSignals?.hasSignals ? (
-    <div className="spark-card p-4">
+    <div
+      className={inDrawer ? "pt-4 border-t" : "spark-card p-4"}
+      style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+    >
       <StoreFieldSignalsStrip
         signals={store.fieldSignals}
         tenantId={tenantId}
@@ -1056,7 +1078,8 @@ export const StoreProfileContent: React.FC<{
     contactSheetPhotos.length > 0 ? (
       <section
         aria-label="Store shelf and table setup contact sheet"
-        className="spark-card p-4 space-y-2.5"
+        className={inDrawer ? "pt-4 border-t space-y-2.5" : "spark-card p-4 space-y-2.5"}
+        style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
       >
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span
@@ -1152,7 +1175,11 @@ export const StoreProfileContent: React.FC<{
     ) : null;
 
   const addressCardSection = where ? (
-    <section className="spark-card p-4 space-y-2" aria-label="Store address">
+    <section
+      className={inDrawer ? "pt-4 border-t space-y-2" : "spark-card p-4 space-y-2"}
+      style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+      aria-label="Store address"
+    >
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={INK}>
           <MapPin size={13.5} strokeWidth={1.9} style={SECONDARY} aria-hidden="true" />
@@ -1192,6 +1219,7 @@ export const StoreProfileContent: React.FC<{
     <>
       {canEditLogistics ? (
         <Section
+          flat={inDrawer}
           title="Store logistics notes"
           note="Pinned door instructions (check-in contact, cooler/table spot, parking). Surfaced automatically in shift briefings and confirmation emails."
         >
@@ -1250,6 +1278,7 @@ export const StoreProfileContent: React.FC<{
         </Section>
       ) : savedNotes.trim() ? (
         <Section
+          flat={inDrawer}
           title="Door & check-in notes"
           note="Pinned store check-in instructions on file."
         >
@@ -1264,6 +1293,7 @@ export const StoreProfileContent: React.FC<{
   const shelfAuditSection =
     store.shelfAudit && store.shelfAudit.auditedVisits > 0 ? (
       <Section
+        flat={inDrawer}
         title="Shelf audit & MSRP drift history"
         note={`${store.shelfAudit.auditedVisits} audited shelf visit${store.shelfAudit.auditedVisits === 1 ? "" : "s"} at this door.`}
       >
@@ -1325,6 +1355,7 @@ export const StoreProfileContent: React.FC<{
   const posHaloSection =
     store.posHalo?.available && store.posHalo.weeks.length > 0 ? (
       <Section
+        flat={inDrawer}
         title="Live 2–4 week POS halo"
         note={store.posHalo.note || "Register unit trajectory around demo weeks at this door."}
       >
@@ -1380,6 +1411,7 @@ export const StoreProfileContent: React.FC<{
   const rebatesSection =
     store.rebates && store.rebates.submitted > 0 ? (
       <Section
+        flat={inDrawer}
         title="Consumer rebates"
         note="Shopper receipt redemptions matched to this store."
       >
@@ -1418,6 +1450,7 @@ export const StoreProfileContent: React.FC<{
 
   const visitHistorySection = (
     <Section
+      flat={inDrawer}
       title="Visits"
       note={
         store.visitTotal > store.visits.length
@@ -1738,6 +1771,7 @@ export const StoreProfileContent: React.FC<{
   const productsSection =
     rankedProducts.length > 0 ? (
       <Section
+        flat={inDrawer}
         title="Products"
         note="Ranked by units sold (or samples when sales aren't broken down by SKU)."
       >
@@ -1811,6 +1845,7 @@ export const StoreProfileContent: React.FC<{
   const commentsSection =
     store.comments.length > 0 ? (
       <Section
+        flat={inDrawer}
         title="What people said here"
         note={
           timelineJoin.unmatchedComments.length === 0
@@ -1915,7 +1950,7 @@ export const StoreProfileContent: React.FC<{
 
   const allPhotosSection =
     store.photos.length > CONTACT_SHEET_MAX ? (
-      <Section title="All store photos" note="From approved recaps. Receipts are left out.">
+      <Section flat={inDrawer} title="All store photos" note="From approved recaps. Receipts are left out.">
         <details>
           <summary
             className="text-xs font-medium cursor-pointer select-none"
@@ -1971,7 +2006,7 @@ export const StoreProfileContent: React.FC<{
   const staffOnlySection = (
     <>
       {isStaff && store.staff ? (
-        <Section title="Staff only" note="Clients do not see this section.">
+        <Section flat={inDrawer} title="Staff only" note="Clients do not see this section.">
           {store.staff.inReview > 0 ? (
             <p className="text-sm mb-3" style={INK}>
               {count(store.staff.inReview)}{" "}
@@ -2037,17 +2072,44 @@ export const StoreProfileContent: React.FC<{
     </>
   );
 
+  const hasOverviewBody = Boolean(
+    fieldSignalsSection ||
+      visitTrendSection ||
+      productsSection ||
+      posHaloSection ||
+      rebatesSection ||
+      contactSheetSection,
+  );
+  const hasShelfNotesContent = Boolean(
+    beforeAfterSection ||
+      shelfAuditSection ||
+      canEditLogistics ||
+      savedNotes.trim() ||
+      allPhotosSection ||
+      (isStaff && store.staff),
+  );
+
   return (
     <div className="space-y-4">
       {inDrawer ? (
-        <div className="space-y-3">
-          {where ? (
-            <p className="text-[13px] m-0" style={SECONDARY}>
-              {where}
+        where ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[13px] m-0 inline-flex items-center gap-1.5" style={SECONDARY}>
+              <MapPin size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>{where}</span>
             </p>
-          ) : null}
-          {actionBar}
-        </div>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs underline shrink-0"
+              style={META}
+            >
+              <span>Maps</span>
+              <ExternalLink size={11} strokeWidth={1.85} aria-hidden="true" />
+            </a>
+          </div>
+        ) : null
       ) : (
         <SparkPageHeader
           eyebrow="Store"
@@ -2068,19 +2130,66 @@ export const StoreProfileContent: React.FC<{
 
       {inDrawer ? (
         <div className="space-y-4">
-          {beforeAfterSection}
-          {fieldSignalsSection}
-          {visitTrendSection}
-          {shelfAuditSection}
-          {posHaloSection}
-          {rebatesSection}
-          {visitHistorySection}
-          {productsSection}
-          {commentsSection}
-          {contactSheetSection}
-          {logisticsNotesSection}
-          {allPhotosSection}
-          {staffOnlySection}
+          <div
+            className="pt-3 border-t flex items-center justify-between gap-2 flex-wrap"
+            style={{ borderColor: HAIRLINE_COLOR }}
+          >
+            <LeafTabs
+              ariaLabel="Store profile drawer sections"
+              value={drawerTab}
+              onChange={setDrawerTab}
+              options={[
+                { key: "overview", label: "Overview" },
+                {
+                  key: "visits",
+                  label:
+                    store.visits.length > 0
+                      ? `Visits (${store.visits.length})`
+                      : "Visits",
+                },
+                {
+                  key: "shelf",
+                  label: "Shelf & Notes",
+                },
+              ]}
+            />
+          </div>
+
+          {drawerTab === "overview" ? (
+            <div className="space-y-4">
+              {fieldSignalsSection}
+              {visitTrendSection}
+              {productsSection}
+              {posHaloSection}
+              {rebatesSection}
+              {contactSheetSection}
+              {!hasOverviewBody ? visitHistorySection : null}
+            </div>
+          ) : drawerTab === "visits" ? (
+            <div className="space-y-4">
+              {visitHistorySection}
+              {commentsSection}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {beforeAfterSection}
+              {shelfAuditSection}
+              {logisticsNotesSection}
+              {allPhotosSection}
+              {staffOnlySection}
+              {!hasShelfNotesContent ? (
+                <p
+                  className="text-sm pt-4 border-t m-0"
+                  style={{
+                    color: "var(--spark-text-meta)",
+                    borderColor: "var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  No shelf audits or door notes recorded for this store yet.
+                </p>
+              ) : null}
+            </div>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">

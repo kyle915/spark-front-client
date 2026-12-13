@@ -1520,12 +1520,13 @@ describe("Wave 15 Item #7a — SparkNewClient dropped data persistence, copy/con
 /* ───────────────────── Item #7b: People Light-Mode Switches ───────────────────── */
 
 describe("Wave 15 Item #7b — SparkPeople light-mode switch contrast fix", () => {
-  it("uses var(--spark-on-accent, #ffffff) on BOTH Monthly Client Report and Weekly Client Digest toggle thumbs", () => {
+  it("uses InkSwitch (var(--spark-on-accent) thumb) on BOTH Monthly Client Report and Weekly Client Digest toggles", () => {
     const src = readSrc("src/components/pages/people/SparkPeople.tsx");
     expect(src).not.toContain('reportEnabled ? "#0a0d09"');
     expect(src).not.toContain('digestEnabled ? "#0a0d09"');
-    expect(src).toContain('reportEnabled\n                      ? "var(--spark-on-accent, #ffffff)"');
-    expect(src).toContain('digestEnabled\n                      ? "var(--spark-on-accent, #ffffff)"');
+    expect(src).toContain("<InkSwitch");
+    expect(src).toContain("checked={reportEnabled}");
+    expect(src).toContain("checked={digestEnabled}");
   });
 });
 

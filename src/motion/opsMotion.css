@@ -119,10 +119,10 @@
 
 .spark-ops-query-ghost {
   position: absolute;
-  inset: 1rem 1.25rem auto 1.25rem;
+  inset: 0.9rem 1.25rem auto 2.55rem;
   pointer-events: none;
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 1rem;
+  font-family: var(--spark-font-sans, var(--font-body));
+  font-size: 0.9375rem;
   color: var(--spark-text);
   animation: spark-ops-dissolve 0.22s cubic-bezier(0.4, 0, 1, 1) both;
 }
@@ -182,8 +182,7 @@
   }
 }
 
-/* Compact overlays — Collect UI action-sheet + Aakib SaaS density.
-   Dark ops only. Dim scrim, 16–20px radius, hairline. No glass soup. */
+/* Compact overlays — crisp light/dark scrim with subtle 4px backdrop blur. */
 .spark-overlay-scrim {
   position: fixed;
   inset: 0;
@@ -192,7 +191,13 @@
   align-items: flex-start;
   justify-content: center;
   padding: 12vh 1rem 2rem;
-  background: rgba(10, 13, 9, 0.62);
+  background: rgba(10, 11, 13, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+[data-spark-mode="light"] .spark-overlay-scrim,
+[data-theme="spark-v2"][data-spark-mode="light"] .spark-overlay-scrim {
+  background: rgba(20, 22, 15, 0.28);
 }
 
 .spark-overlay-panel {

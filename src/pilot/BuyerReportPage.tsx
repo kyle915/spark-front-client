@@ -2667,6 +2667,19 @@ export const BuyerReportPage: React.FC = () => {
             onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
             ariaLabel="Buyer report date window"
           />
+
+          <span
+            data-testid="buyer-report-channel-scope"
+            title="Field events & festivals are excluded so per-door retail velocity stays accurate"
+            className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text-secondary)",
+            }}
+          >
+            In-Store &amp; On-Premise doors
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

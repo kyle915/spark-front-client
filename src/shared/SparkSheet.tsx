@@ -1,5 +1,6 @@
 import { Drawer } from "vaul";
 import type { ReactNode } from "react";
+import { X } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 /**
@@ -38,8 +39,8 @@ export function SparkSheet({
   const contentClass = isRight
     ? `spark-sheet-content spark-sheet-content--right${
         size === "lg" ? " spark-sheet-content--right-lg" : ""
-      } outline-none flex flex-col`
-    : "spark-sheet-content outline-none flex flex-col";
+      } spark-scale outline-none flex flex-col`
+    : "spark-sheet-content spark-scale outline-none flex flex-col";
 
   return (
     <Drawer.Root
@@ -94,14 +95,12 @@ export function SparkSheet({
               className="spark-sheet-close inline-flex items-center gap-1.5 text-xs font-medium shrink-0 px-2.5 py-1.5 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label="Close"
               disabled={dismissDisabled}
-              aria-disabled={dismissDisabled}
+              aria-disabled={dismissDisabled ? "true" : undefined}
               onClick={() => {
                 if (!dismissDisabled) onOpenChange(false);
               }}
             >
-              <span aria-hidden className="text-sm leading-none">
-                ✕
-              </span>
+              <X size={16} strokeWidth={1.85} aria-hidden="true" />
               <span className="mono text-[10px] opacity-75">Esc</span>
             </button>
           </div>
@@ -117,7 +116,7 @@ export function SparkSheet({
               className="spark-sheet-footer shrink-0 px-5 py-3"
               style={{
                 background: "var(--spark-surface)",
-                borderTop: "1px solid var(--spark-border)",
+                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
                 paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
               }}
             >
