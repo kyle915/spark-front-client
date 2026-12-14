@@ -1,7 +1,7 @@
 /**
  * Recent client-visible "What's new" release notes (latest releases).
  * Loaded first when a brand user opens "What's new"; older history stays in
- * `whatsNewClientArchive.ts` until the user expands earlier notes.
+ * whatsNewClientArchive.ts until the user expands earlier notes.
  */
 export type WhatsNewEntry = {
   id: string;
@@ -275,7 +275,7 @@ export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
     title: "Schedule Table & Readiness, Faster Approvals & Inbox Triage, Sortable Billing & Rebate Ledgers, and Upgraded Buyer Pitch Decks",
     items: [
       "Upcoming Schedule adds a compact staffing readiness summary strip, a sortable Table view alongside the day-by-day list, and 1-click Schedule Brief and CSV exports; Approvals now show live Requests and Recaps counts right on each tab, auto-switch to Recaps when Requests are clear, add sort and timing filters, and support Bulk Decline with a shared note.",
-      "Inbox & Activity now respects your active territory scope across every stream, adds instant `/` search, Soonest Event sorting, Bulk Decline, 1-click Copy Triage Brief, and Client Feedback CSV downloads; Competitor Mentions and Regional Feedback now filter by pinned states and chains too.",
+      "Inbox & Activity now respects your active territory scope across every stream, adds instant / search, Soonest Event sorting, Bulk Decline, 1-click Copy Triage Brief, and Client Feedback CSV downloads; Competitor Mentions and Regional Feedback now filter by pinned states and chains too.",
       "Billing, Plans & Usage, and Rebate Receipts add clickable column sorting, sticky totals footers, 1-click aging and ops briefs, safety confirmations on sensitive plan actions, and instant iPhone photo previews; Buyer Pitch Decks add sortable Retailer Banner, US State, Placement, and Winning SKU tables with totals, searchable Top Performing Doors in Cards or Table view, a 1-click Deck/Readout layout toggle, Copy Brief, and expanded CSV downloads.",
     ],
   },
@@ -366,7 +366,7 @@ export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
     items: [
       "Every recap photo gallery, shared recap link, quick-peek drawer, and full-screen zoom viewer now eagerly loads visible photos and steps cleanly through thumbnail, full-size, and original photo fallbacks so no tiles appear as blank white boxes.",
       "iPhone HEIC photos that haven't finished server conversion yet now convert on demand and decode automatically right in the browser — including when zooming full-screen or downloading a recap's photos ZIP.",
-      "Photos with store numbers or special characters in filenames (such as `#` or spaces) now load consistently, and any temporarily unreachable photo offers a clear Retry button right on the tile.",
+      "Photos with store numbers or special characters in filenames (such as # or spaces) now load consistently, and any temporarily unreachable photo offers a clear Retry button right on the tile.",
     ],
   },
   {

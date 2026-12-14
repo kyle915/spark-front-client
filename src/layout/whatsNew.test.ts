@@ -15,7 +15,8 @@ import {
   markWhatsNewBadgeSeen,
 } from "./whatsNewBadge";
 import { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
-import { recentWhatsNewFor } from "./whatsNewRecent";
+import { RECENT_STAFF_WHATS_NEW, recentWhatsNewFor } from "./whatsNewRecent";
+import { humanizeWhatsNewTitle, parseWhatsNewBullet } from "./whatsNewFormat";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -902,5 +903,44 @@ describe("whatsNewFor", () => {
     store.set("@spark.whatsNew.seen", "2026-11-23p");
     expect(hasUnseenWhatsNew(true)).toBe(true);
     expect(hasUnseenWhatsNew(false)).toBe(true);
+  });
+
+  it("keeps recent admin and client release notes in plain, human-readable English with zero code dumps", () => {
+    for (const entry of [...RECENT_STAFF_WHATS_NEW, ...RECENT_CLIENT_WHATS_NEW]) {
+      const text = `${entry.title}\n${entry.items.join("\n")}`;
+      expect(text, `Entry ${entry.id} contains raw backticks`).not.toContain("`");
+      expect(text, `Entry ${entry.id} contains source filenames`).not.toMatch(
+        /\b[\w-]+\.(?:tsx|ts|py|css|graphql|yml|json)\b/i,
+      );
+      expect(entry.title, `Entry ${entry.id} title contains Wave NN`).not.toMatch(
+        /\bWave\s+\d+\b/i,
+      );
+    }
+
+    for (const entry of RECENT_STAFF_WHATS_NEW) {
+      for (const item of entry.items) {
+        expect(
+          item.length,
+          `Staff entry ${entry.id} bullet too long (${item.length} chars)`,
+        ).toBeLessThanOrEqual(340);
+      }
+    }
+  });
+
+  it("humanizes legacy titles and strips code file lists while highlighting topic leads", () => {
+    expect(
+      humanizeWhatsNewTitle("Wave 29 Sweep (All 23 Upgrades): Faster Check-In"),
+    ).toBe("Faster Check-In");
+    expect(humanizeWhatsNewTitle("Track D: Field Check-In `PWA` Upgrades")).toBe(
+      "Field Check-In PWA Upgrades",
+    );
+
+    const parsed = parseWhatsNewBullet(
+      "Shared decks (`PublicPitch.tsx`, `recaps/share_views.py`) — Faster loads (last 30 days).",
+    );
+    expect(parsed.lead).toBe("Shared decks");
+    expect(parsed.body).toBe("Faster loads (last 30 days).");
+    expect(parsed.body).not.toContain("`");
+    expect(parsed.body).not.toContain(".tsx");
   });
 });
