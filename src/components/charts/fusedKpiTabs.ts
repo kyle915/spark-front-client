@@ -16,7 +16,7 @@ export interface FusedKpiTabItem {
   untracked?: boolean;
   /** Optional title tooltip on the tab button. */
   title?: string;
-  /** Optional weekly trend points (>= 2 non-all-zero values) rendered inline inside the tile. */
+  /** @deprecated Inline KPI tile sparklines are retired per DESIGN.md; ignored by FusedKpiHeaderBand. */
   sparkline?: readonly number[] | null;
 }
 

@@ -37,7 +37,7 @@ describe("client home stays slim", () => {
     expect(dash).not.toContain("performanceOpen");
     expect(dash).not.toContain('"HIDE"');
     expect(dash).not.toContain('"SHOW"');
-    expect(dash).toContain("NEEDS YOU");
+    expect(dash).toContain("Needs you");
     // The Quick links card repeated the sidebar and was removed (Nov 2026).
     expect(dash).not.toContain(">Quick links<");
     expect(dash).toContain("<SparkSheet");

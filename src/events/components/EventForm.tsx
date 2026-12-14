@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Controller, useForm, useWatch } from "react-hook-form";
-// import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
 
 import type {
   EventFormValues,
@@ -21,7 +23,7 @@ import FormAddressSearch from "@shared/FormAddressSearch";
 import FormCheckbox from "@shared/FormCheckbox";
 import FormTextarea from "@shared/FormTextarea";
 
-import { ArrowLeft, Pencil, SaveIcon, XCircle } from "lucide-react";
+import { ArrowLeft, Check, SaveIcon, XCircle } from "lucide-react";
 
 import { LocationsQuery } from "@api/queries/LocationsQuery";
 import type { LocationsQuery as LocationsQueryType } from "@api/queries/__generated__/LocationsQuery.graphql";
@@ -993,573 +995,576 @@ export default function EventForm({
 
   /* ================= RENDER ================= */
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="w-full">
-      <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
-        <div className="p-8 md:p-10 space-y-8">
-          {/* ================= HEADER ================= */}
-          <div className="flex flex-col gap-5  border-b border-base-100/20">
-            <div className="flex items-center justify-between gap-4">
-              <button
-                type="button"
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="spark-page spark-fade-in spark-scale w-full max-w-5xl space-y-5"
+    >
+      {/* ================= HEADER ================= */}
+      <div className="space-y-2.5 pb-4 border-b border-spark-border">
+        <div>
+          <SparkGhostButton
+            onClick={() => navigate(-1)}
+            className="!py-1 !px-2 !text-xs"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.85} aria-hidden="true" />
+            <span>Back</span>
+          </SparkGhostButton>
+        </div>
+        <SparkPageHeader
+          title={
+            mode === "edit"
+              ? (defaultValues?.name ?? "Edit event")
+              : "Create event"
+          }
+          support={
+            mode === "edit"
+              ? "Update event details. Changes apply immediately after saving."
+              : "Fill out the details below to schedule a new event."
+          }
+          action={
+            <div className="flex items-center gap-2">
+              <SparkGhostButton
                 onClick={() => navigate(-1)}
-                className="inline-flex items-center cursor-pointer gap-2 text-sm opacity-70 hover:opacity-100 transition"
+                className="!py-2 !px-3 !text-xs"
               >
-                <ArrowLeft className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-                Back
-              </button>
+                <XCircle className="w-3.5 h-3.5" strokeWidth={1.85} aria-hidden="true" />
+                <span>Cancel</span>
+              </SparkGhostButton>
+              <SparkPrimaryButton
+                type="submit"
+                disabled={!isDirty}
+                className="!py-2 !px-3.5 !text-xs disabled:opacity-50"
+              >
+                <SaveIcon className="w-3.5 h-3.5" strokeWidth={1.9} aria-hidden="true" />
+                <span>{mode === "edit" ? "Save changes" : "Create event"}</span>
+              </SparkPrimaryButton>
+            </div>
+          }
+        />
+      </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline"
-                  onClick={() => navigate(-1)}
-                >
-                  <XCircle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-sm btn-primary"
-                  disabled={!isDirty}
-                >
-                  <SaveIcon className="w-4 h-4" />
-                  {mode === "edit" ? "Save changes" : "Create event"}
-                </button>
+      {/* ================= BASIC INFORMATION ================= */}
+      <section className="spark-card bg-spark-surface border border-spark-border p-5 md:p-6 space-y-5">
+        {showRequestField ? (
+          <div className="rounded-xl bg-spark-surface-2 border border-spark-border p-4 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="font-semibold text-sm text-spark-text m-0">
+                  Associate request
+                </p>
+                <p className="text-xs text-spark-secondary m-0 mt-0.5">
+                  Link this event to an existing request.
+                </p>
               </div>
+
+              {showAssociateRequestToggle && (
+                <FormCheckbox<EventFormValues>
+                  name="associateRequest"
+                  control={control}
+                  label="Enable"
+                />
+              )}
             </div>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-                  <Pencil className="w-6 h-6" strokeWidth={1.85} aria-hidden="true" />
-                  <h1>
-                    {mode === "edit"
-                      ? (defaultValues?.name ?? "Edit Event")
-                      : "Create Event"}
-                  </h1>
-                </span>
-              </div>
-              <p className="text-base-content/70 text-sm mt-2">
-                {mode === "edit"
-                  ? "Update the event information. Changes will apply immediately after saving."
-                  : "Fill out the form below to create a new event."}
-              </p>
+            <div
+              className={`transition-opacity duration-200 ${
+                showAssociateRequestToggle && !associateRequest
+                  ? "opacity-50 pointer-events-none"
+                  : "opacity-100"
+              }`}
+            >
+              <FormAutocomplete<EventFormValues>
+                name="requestId"
+                control={control}
+                label="Request"
+                placeholder="Search request..."
+                options={requestOptions}
+                loading={requestLoading || requestDetailsLoading}
+                onSearch={setRequestSearchTerm}
+                disabled={
+                  showAssociateRequestToggle ? !associateRequest : false
+                }
+              />
+
+              {associateRequest && defaultValues?.requestId && (
+                <div
+                  className="inline-flex items-center gap-1 text-xs mt-1.5 font-medium"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                >
+                  <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+                  <span>This event is linked to an existing request</span>
+                </div>
+              )}
             </div>
           </div>
+        ) : null}
 
-          {/* ================= BASIC INFORMATION ================= */}
-          <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-            {showRequestField ? (
-              <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-lg">Associate Request</p>
-                    <p className="text-sm text-base-content/60">
-                      Link this event to an existing request.
-                    </p>
-                  </div>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-semibold text-sm text-spark-text m-0">
+            Basic information
+          </h2>
+          <span className="text-xs text-spark-meta">Required fields</span>
+        </div>
 
-                  {showAssociateRequestToggle && (
-                    <FormCheckbox<EventFormValues>
-                      name="associateRequest"
-                      control={control}
-                      label="Enable"
-                    />
-                  )}
-                </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormInputText
+            name="name"
+            control={control}
+            label="Name"
+            placeholder="Event name"
+            rules={{ required: "Name is required" }}
+          />
 
-                <div
-                  className={`transition-all duration-300 ${
-                    showAssociateRequestToggle && !associateRequest
-                      ? "opacity-50 pointer-events-none"
-                      : "opacity-100"
-                  }`}
-                >
-                  <FormAutocomplete<EventFormValues>
-                    name="requestId"
-                    control={control}
-                    label="Request"
-                    placeholder="Search request..."
-                    options={requestOptions}
-                    loading={requestLoading || requestDetailsLoading}
-                    onSearch={setRequestSearchTerm}
-                    disabled={
-                      showAssociateRequestToggle ? !associateRequest : false
-                    }
-                  />
-
-                  {associateRequest && defaultValues?.requestId && (
-                    <div className="text-xs text-success mt-1">
-                      ✓ This event is linked to an existing request
-                    </div>
-                  )}
-                </div>
-              </section>
-            ) : null}
-
-            <div className="flex items-center justify-between">
-              <p className="font-semibold text-lg">Basic Information</p>
-              <span className="text-xs text-base-content/60">
-                Required fields
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <FormInputText
-                name="name"
-                control={control}
-                label="Name"
-                placeholder="Event name"
-                rules={{ required: "Name is required" }}
-              />
-
-              {eventTypes.length > 1 ? (
-                <FormAutocomplete
-                  name="eventTypeId"
-                  control={control}
-                  label="Event Type"
-                  placeholder="Search event type..."
-                  options={eventTypes.map((e) => ({
-                    value: e.id,
-                    label: e.name,
-                  }))}
-                  rules={{ required: "Event Type is required" }}
-                />
-              ) : null}
-
-              <FormDatePicker
-                name="date"
-                placeholder="Select date"
-                control={control}
-                label="Date"
-                rules={{
-                  required: "Date is required",
-                }}
-              />
-
-              <FormAutocomplete
-                name="timezoneId"
-                control={control}
-                label="Timezone"
-                placeholder="Select location in map"
-                disabled
-                options={timezones.map((tz) => {
-                  const sign = tz.offset >= 0 ? "+" : "-";
-                  const abs = Math.abs(tz.offset);
-                  const hours = String(Math.floor(abs / 60)).padStart(2, "0");
-                  const minutes = String(abs % 60).padStart(2, "0");
-
-                  return {
-                    value: tz.id,
-                    label: `${tz.name} - ${tz.code} (UTC${sign}${hours}:${minutes})`,
-                  };
-                })}
-                rules={{ required: "Timezone is required" }}
-              />
-
-              <FormInputTime
-                name="startTime"
-                control={control}
-                label="Start Time"
-                rules={{ required: "Start Time is required" }}
-              />
-
-              <FormInputTime
-                name="endTime"
-                control={control}
-                label="End Time"
-                rules={{ required: "End Time is required" }}
-              />
-
-              <FormAutocomplete
-                name="rmmAsignedId"
-                control={control}
-                label="RMM Assigned"
-                placeholder="Search RMM..."
-                options={rmmOptions}
-                onSearch={rmmSearchHook.setSearchTerm}
-                loading={rmmSearchHook.isLoading}
-              />
-
-              <div className="md:col-span-2">
-                <FormAddressSearch<EventFormValues>
-                  name="address"
-                  control={control}
-                  label="Address"
-                  placeholder="Event address"
-                  rules={{ required: "Address is required" }}
-                  onSelect={(result) => {
-                    setValue("coordinates", [result.lat, result.lng], {
-                      shouldDirty: true,
-                      shouldTouch: true,
-                    });
-                  }}
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* ================= ENTITIES ================= */}
-          <section className="space-y-6 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-semibold text-lg">Event entities</p>
-                <p className="text-sm text-base-content/60">
-                  Select existing records or create new ones if needed.
-                </p>
-              </div>
-              <span className="text-xs text-base-content/60">
-                Retailer & Distributor
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 w-full items-end">
-              <FormAutocomplete<EventFormValues>
-                name="stateId"
-                control={control}
-                label="State"
-                placeholder="Select state..."
-                options={stateOptions}
-                disabled={!tenantId || disableStateSelect}
-                rules={{ required: "State is required" }}
-              />
-
-              <Controller
-                name="isNationalRetailer"
-                control={control}
-                render={({ field }) => (
-                  <div className="form-control w-full">
-                    {/* Espacio invisible para equiparar la altura con el label superior de los autocomplete */}
-                    <label className="label">
-                      <span className="label-text opacity-0">.</span>
-                    </label>
-                    <label className="cursor-pointer flex items-center justify-center gap-3 border border-base-300 rounded-full min-h-11 bg-base-100/50 hover:bg-base-200/50 transition-colors w-full px-4">
-                      <span className="label-text font-medium text-sm text-base-content/80">
-                        National retailer
-                      </span>
-                      <input
-                        type="checkbox"
-                        className="toggle toggle-primary toggle-sm"
-                        checked={!!field.value}
-                        onChange={(e) => field.onChange(e.target.checked)}
-                        disabled={!tenantId}
-                      />
-                    </label>
-                  </div>
-                )}
-              />
-
-              <FormAutocomplete<EventFormValues>
-                name="entitiesLocationId"
-                control={control}
-                label="City"
-                placeholder="Select city..."
-                options={locationsHook.items.map((l) => ({
-                  value: l.id,
-                  label: l.name,
-                }))}
-                loading={locationsHook.isLoading}
-                onSearch={locationsHook.setSearchTerm}
-                disabled={!tenantId || !selectedStateId}
-                rules={{ required: "City is required" }}
-              />
-            </div>
-
-            {!isStateSelected && (
-              <p className="text-sm text-warning">
-                {hideDistributorFields
-                  ? "Select a state first to enable retailer."
-                  : "Select a state first to enable distributor."}
-              </p>
-            )}
-
-            {isStateSelected &&
-              !isNationalRetailer &&
-              !isEntitiesLocationSelected && (
-                <p className="text-sm text-warning">
-                  Select a city first to enable retailer.
-                </p>
-              )}
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {!hideDistributorFields && (
-                <div className="space-y-4 rounded-xl bg-base-200/60 p-4">
-                  <p className="font-medium">Distributor</p>
-
-                  <FormAutocomplete
-                    name="distributorId"
-                    control={control}
-                    label="Select distributor"
-                    placeholder="Search distributor..."
-                    options={distributorOptions}
-                    onSearch={distributorsHook.setSearchTerm}
-                    disabled={!isStateSelected}
-                  />
-
-                  {!distributorId && (
-                    <div className="space-y-3">
-                      <p className="text-base-content/60">or</p>
-                      {!showDistributorLocation ? (
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-xs"
-                          onClick={() => {
-                            setShowDistributorLocation(true);
-
-                            if (selectedEntitiesLocationId) {
-                              setValue(
-                                "distributorLocationId",
-                                selectedEntitiesLocationId,
-                                {
-                                  shouldDirty: true,
-                                  shouldTouch: true,
-                                },
-                              );
-                            }
-                          }}
-                          disabled={!isStateSelected}
-                        >
-                          Create new distributor
-                        </button>
-                      ) : (
-                        <div className="space-y-3 border-t-2 border-base-300 p-4 pt-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormInputText
-                              name="distributorName"
-                              control={control}
-                              label="Distributor name"
-                              placeholder="Enter distributor name"
-                            />
-                            <FormInputText
-                              name="distributorEmail"
-                              control={control}
-                              label="Distributor email"
-                              placeholder="Enter distributor email"
-                            />
-                          </div>
-
-                          <FormAutocomplete
-                            name="distributorLocationId"
-                            control={control}
-                            label="Distributor location"
-                            placeholder="Select location"
-                            options={locationsHook.items.map((l) => ({
-                              value: l.id,
-                              label: l.name,
-                            }))}
-                            loading={locationsHook.isLoading}
-                            onSearch={locationsHook.setSearchTerm}
-                          />
-
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-xs"
-                              onClick={handleCreateDistributor}
-                              disabled={
-                                isCreatingDistributor || !isStateSelected
-                              }
-                            >
-                              Confirm distributor
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-xs"
-                              onClick={() => {
-                                setShowDistributorLocation(false);
-                                setValue("distributorLocationId", null);
-                              }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="space-y-4 rounded-xl bg-base-200/60 p-4">
-                <p className="font-medium">Retailer</p>
-
-                <FormAutocomplete
-                  name="retailerId"
-                  control={control}
-                  label="Select retailer"
-                  placeholder="Search retailer..."
-                  options={retailerOptions}
-                  onSearch={retailersHook.setSearchTerm}
-                  disabled={
-                    !isNationalRetailer &&
-                    (!isStateSelected || !isEntitiesLocationSelected)
-                  }
-                />
-
-                {!retailerId && (
-                  <div className="space-y-3">
-                    <p className="text-base-content/60">or</p>
-                    {!showRetailerLocation ? (
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-xs"
-                        onClick={() => {
-                          setShowRetailerLocation(true);
-
-                          if (selectedEntitiesLocationId) {
-                            setValue(
-                              "retailerLocationId",
-                              selectedEntitiesLocationId,
-                              {
-                                shouldDirty: true,
-                                shouldTouch: true,
-                              },
-                            );
-                          }
-                        }}
-                        disabled={!isEntitiesLocationSelected}
-                      >
-                        Create new retailer
-                      </button>
-                    ) : (
-                      <div className="space-y-3 border-t-2 border-base-300 p-4 pt-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <FormInputText
-                            name="retailerName"
-                            control={control}
-                            label="Retailer name"
-                            placeholder="Enter retailer name"
-                          />
-                          <FormInputText
-                            name="retailerAddress"
-                            control={control}
-                            label="Retailer address"
-                            placeholder="Enter retailer address"
-                          />
-                          <FormInputText
-                            name="retailerStoreContact"
-                            control={control}
-                            label="Store contact"
-                            placeholder="Enter store contact"
-                          />
-                        </div>
-
-                        <FormAutocomplete
-                          name="retailerLocationId"
-                          control={control}
-                          label="Retailer location"
-                          placeholder="Select location"
-                          options={locationsHook.items.map((l) => ({
-                            value: l.id,
-                            label: l.name,
-                          }))}
-                          loading={locationsHook.isLoading}
-                          onSearch={locationsHook.setSearchTerm}
-                        />
-
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-xs"
-                            onClick={handleCreateRetailer}
-                            disabled={
-                              isCreatingRetailer || !isEntitiesLocationSelected
-                            }
-                          >
-                            Confirm retailer
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs"
-                            onClick={() => {
-                              setShowRetailerLocation(false);
-                              setValue("retailerLocationId", null);
-                            }}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* ================= EVENT DETAILS ================= */}
-          <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-            <div className="flex items-center justify-between">
-              <p className="font-semibold text-lg">Event Details</p>
-              <span
-                className={`text-xs ${
-                  notesValue.length > 480
-                    ? "text-error"
-                    : "text-base-content/60"
-                }`}
-              >
-                {notesValue.length}/500
-              </span>
-            </div>
-
-            <FormTextarea
-              name="notes"
+          {eventTypes.length > 1 ? (
+            <FormAutocomplete
+              name="eventTypeId"
               control={control}
-              label="Additional Notes"
-              placeholder="Enter any additional details or instructions..."
-              rules={{
-                maxLength: {
-                  value: 500,
-                  message: "Notes cannot exceed 500 characters",
-                },
+              label="Event Type"
+              placeholder="Search event type..."
+              options={eventTypes.map((e) => ({
+                value: e.id,
+                label: e.name,
+              }))}
+              rules={{ required: "Event Type is required" }}
+            />
+          ) : null}
+
+          <FormDatePicker
+            name="date"
+            placeholder="Select date"
+            control={control}
+            label="Date"
+            rules={{
+              required: "Date is required",
+            }}
+          />
+
+          <FormAutocomplete
+            name="timezoneId"
+            control={control}
+            label="Timezone"
+            placeholder="Select location in map"
+            disabled
+            options={timezones.map((tz) => {
+              const sign = tz.offset >= 0 ? "+" : "-";
+              const abs = Math.abs(tz.offset);
+              const hours = String(Math.floor(abs / 60)).padStart(2, "0");
+              const minutes = String(abs % 60).padStart(2, "0");
+
+              return {
+                value: tz.id,
+                label: `${tz.name} - ${tz.code} (UTC${sign}${hours}:${minutes})`,
+              };
+            })}
+            rules={{ required: "Timezone is required" }}
+          />
+
+          <FormInputTime
+            name="startTime"
+            control={control}
+            label="Start Time"
+            rules={{ required: "Start Time is required" }}
+          />
+
+          <FormInputTime
+            name="endTime"
+            control={control}
+            label="End Time"
+            rules={{ required: "End Time is required" }}
+          />
+
+          <FormAutocomplete
+            name="rmmAsignedId"
+            control={control}
+            label="RMM Assigned"
+            placeholder="Search RMM..."
+            options={rmmOptions}
+            onSearch={rmmSearchHook.setSearchTerm}
+            loading={rmmSearchHook.isLoading}
+          />
+
+          <div className="md:col-span-2">
+            <FormAddressSearch<EventFormValues>
+              name="address"
+              control={control}
+              label="Address"
+              placeholder="Event address"
+              rules={{ required: "Address is required" }}
+              onSelect={(result) => {
+                setValue("coordinates", [result.lat, result.lng], {
+                  shouldDirty: true,
+                  shouldTouch: true,
+                });
               }}
             />
-
-            {showIsNational && (
-              <FormCheckbox
-                name="isNational"
-                control={control}
-                label="Is National?"
-              />
-            )}
-          </section>
-
-          {/* ================= LOCATION ================= */}
-          <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-            <p className="font-semibold text-lg">Location</p>
-
-            <Controller
-              name="coordinates"
-              control={control}
-              render={({ field }) => (
-                <EditableLocationMap
-                  coordinates={field.value}
-                  onChange={field.onChange}
-                />
-              )}
-            />
-          </section>
-
-          {/* ================= FOOTER ================= */}
-          <div className="pt-2 flex items-center justify-end gap-2">
-            <Link
-              type="button"
-              className="btn btn-sm btn-outline"
-              to="/events/list"
-            >
-              <XCircle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-              Cancel
-            </Link>
-            <button
-              type="submit"
-              className="btn btn-primary btn-sm"
-              disabled={!isDirty}
-            >
-              <SaveIcon className="w-4 h-4" />
-              {mode === "edit" ? "Save changes" : "Create event"}
-            </button>
           </div>
         </div>
+      </section>
+
+      {/* ================= ENTITIES ================= */}
+      <section className="spark-card bg-spark-surface border border-spark-border p-5 md:p-6 space-y-5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h2 className="font-semibold text-sm text-spark-text m-0">
+              Event entities
+            </h2>
+            <p className="text-xs text-spark-secondary m-0 mt-0.5">
+              Select existing records or create new ones if needed.
+            </p>
+          </div>
+          <span className="text-xs text-spark-meta">
+            Retailer &amp; distributor
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full items-end">
+          <FormAutocomplete<EventFormValues>
+            name="stateId"
+            control={control}
+            label="State"
+            placeholder="Select state..."
+            options={stateOptions}
+            disabled={!tenantId || disableStateSelect}
+            rules={{ required: "State is required" }}
+          />
+
+          <Controller
+            name="isNationalRetailer"
+            control={control}
+            render={({ field }) => (
+              <div className="w-full space-y-1.5">
+                <span className="block text-xs font-medium text-spark-meta">
+                  Retailer scope
+                </span>
+                <label className="spark-input cursor-pointer flex items-center justify-between gap-3 rounded-xl min-h-11 px-3.5 bg-spark-surface-2 border border-spark-border w-full">
+                  <span className="font-medium text-xs text-spark-text">
+                    National retailer
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border border-spark-border accent-[var(--spark-lime)] cursor-pointer"
+                    checked={!!field.value}
+                    onChange={(e) => field.onChange(e.target.checked)}
+                    disabled={!tenantId}
+                  />
+                </label>
+              </div>
+            )}
+          />
+
+          <FormAutocomplete<EventFormValues>
+            name="entitiesLocationId"
+            control={control}
+            label="City"
+            placeholder="Select city..."
+            options={locationsHook.items.map((l) => ({
+              value: l.id,
+              label: l.name,
+            }))}
+            loading={locationsHook.isLoading}
+            onSearch={locationsHook.setSearchTerm}
+            disabled={!tenantId || !selectedStateId}
+            rules={{ required: "City is required" }}
+          />
+        </div>
+
+        {!isStateSelected && (
+          <p
+            className="text-xs font-medium m-0"
+            style={{ color: "var(--spark-orange)" }}
+          >
+            {hideDistributorFields
+              ? "Select a state first to enable retailer."
+              : "Select a state first to enable distributor."}
+          </p>
+        )}
+
+        {isStateSelected &&
+          !isNationalRetailer &&
+          !isEntitiesLocationSelected && (
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-orange)" }}
+            >
+              Select a city first to enable retailer.
+            </p>
+          )}
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {!hideDistributorFields && (
+            <div className="space-y-4 rounded-xl bg-spark-surface-2 border border-spark-border p-4">
+              <p className="font-semibold text-sm text-spark-text m-0">
+                Distributor
+              </p>
+
+              <FormAutocomplete
+                name="distributorId"
+                control={control}
+                label="Select distributor"
+                placeholder="Search distributor..."
+                options={distributorOptions}
+                onSearch={distributorsHook.setSearchTerm}
+                disabled={!isStateSelected}
+              />
+
+              {!distributorId && (
+                <div className="space-y-3">
+                  <p className="text-xs text-spark-meta m-0">or</p>
+                  {!showDistributorLocation ? (
+                    <SparkGhostButton
+                      className="!py-1.5 !px-3 !text-xs"
+                      onClick={() => {
+                        setShowDistributorLocation(true);
+
+                        if (selectedEntitiesLocationId) {
+                          setValue(
+                            "distributorLocationId",
+                            selectedEntitiesLocationId,
+                            {
+                              shouldDirty: true,
+                              shouldTouch: true,
+                            },
+                          );
+                        }
+                      }}
+                      disabled={!isStateSelected}
+                    >
+                      Create new distributor
+                    </SparkGhostButton>
+                  ) : (
+                    <div className="space-y-3 border-t border-spark-border pt-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormInputText
+                          name="distributorName"
+                          control={control}
+                          label="Distributor name"
+                          placeholder="Enter distributor name"
+                        />
+                        <FormInputText
+                          name="distributorEmail"
+                          control={control}
+                          label="Distributor email"
+                          placeholder="Enter distributor email"
+                        />
+                      </div>
+
+                      <FormAutocomplete
+                        name="distributorLocationId"
+                        control={control}
+                        label="Distributor location"
+                        placeholder="Select location"
+                        options={locationsHook.items.map((l) => ({
+                          value: l.id,
+                          label: l.name,
+                        }))}
+                        loading={locationsHook.isLoading}
+                        onSearch={locationsHook.setSearchTerm}
+                      />
+
+                      <div className="flex gap-2">
+                        <SparkPrimaryButton
+                          className="!py-1.5 !px-3 !text-xs"
+                          onClick={handleCreateDistributor}
+                          disabled={
+                            isCreatingDistributor || !isStateSelected
+                          }
+                        >
+                          Confirm distributor
+                        </SparkPrimaryButton>
+                        <SparkGhostButton
+                          className="!py-1.5 !px-3 !text-xs"
+                          onClick={() => {
+                            setShowDistributorLocation(false);
+                            setValue("distributorLocationId", null);
+                          }}
+                        >
+                          Cancel
+                        </SparkGhostButton>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-4 rounded-xl bg-spark-surface-2 border border-spark-border p-4">
+            <p className="font-semibold text-sm text-spark-text m-0">
+              Retailer
+            </p>
+
+            <FormAutocomplete
+              name="retailerId"
+              control={control}
+              label="Select retailer"
+              placeholder="Search retailer..."
+              options={retailerOptions}
+              onSearch={retailersHook.setSearchTerm}
+              disabled={
+                !isNationalRetailer &&
+                (!isStateSelected || !isEntitiesLocationSelected)
+              }
+            />
+
+            {!retailerId && (
+              <div className="space-y-3">
+                <p className="text-xs text-spark-meta m-0">or</p>
+                {!showRetailerLocation ? (
+                  <SparkGhostButton
+                    className="!py-1.5 !px-3 !text-xs"
+                    onClick={() => {
+                      setShowRetailerLocation(true);
+
+                      if (selectedEntitiesLocationId) {
+                        setValue(
+                          "retailerLocationId",
+                          selectedEntitiesLocationId,
+                          {
+                            shouldDirty: true,
+                            shouldTouch: true,
+                          },
+                        );
+                      }
+                    }}
+                    disabled={!isEntitiesLocationSelected}
+                  >
+                    Create new retailer
+                  </SparkGhostButton>
+                ) : (
+                  <div className="space-y-3 border-t border-spark-border pt-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormInputText
+                        name="retailerName"
+                        control={control}
+                        label="Retailer name"
+                        placeholder="Enter retailer name"
+                      />
+                      <FormInputText
+                        name="retailerAddress"
+                        control={control}
+                        label="Retailer address"
+                        placeholder="Enter retailer address"
+                      />
+                      <FormInputText
+                        name="retailerStoreContact"
+                        control={control}
+                        label="Store contact"
+                        placeholder="Enter store contact"
+                      />
+                    </div>
+
+                    <FormAutocomplete
+                      name="retailerLocationId"
+                      control={control}
+                      label="Retailer location"
+                      placeholder="Select location"
+                      options={locationsHook.items.map((l) => ({
+                        value: l.id,
+                        label: l.name,
+                      }))}
+                      loading={locationsHook.isLoading}
+                      onSearch={locationsHook.setSearchTerm}
+                    />
+
+                    <div className="flex gap-2">
+                      <SparkPrimaryButton
+                        className="!py-1.5 !px-3 !text-xs"
+                        onClick={handleCreateRetailer}
+                        disabled={
+                          isCreatingRetailer || !isEntitiesLocationSelected
+                        }
+                      >
+                        Confirm retailer
+                      </SparkPrimaryButton>
+                      <SparkGhostButton
+                        className="!py-1.5 !px-3 !text-xs"
+                        onClick={() => {
+                          setShowRetailerLocation(false);
+                          setValue("retailerLocationId", null);
+                        }}
+                      >
+                        Cancel
+                      </SparkGhostButton>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* ================= EVENT DETAILS ================= */}
+      <section className="spark-card bg-spark-surface border border-spark-border p-5 md:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-semibold text-sm text-spark-text m-0">
+            Event details
+          </h2>
+          <span
+            className="text-xs tab-num"
+            style={{
+              color:
+                notesValue.length > 480
+                  ? "var(--spark-orange)"
+                  : "var(--spark-text-meta)",
+            }}
+          >
+            {notesValue.length}/500
+          </span>
+        </div>
+
+        <FormTextarea
+          name="notes"
+          control={control}
+          label="Additional Notes"
+          placeholder="Enter any additional details or instructions..."
+          rules={{
+            maxLength: {
+              value: 500,
+              message: "Notes cannot exceed 500 characters",
+            },
+          }}
+        />
+
+        {showIsNational && (
+          <FormCheckbox
+            name="isNational"
+            control={control}
+            label="Is National?"
+          />
+        )}
+      </section>
+
+      {/* ================= LOCATION ================= */}
+      <section className="spark-card bg-spark-surface border border-spark-border p-5 md:p-6 space-y-4">
+        <h2 className="font-semibold text-sm text-spark-text m-0">Location</h2>
+
+        <Controller
+          name="coordinates"
+          control={control}
+          render={({ field }) => (
+            <EditableLocationMap
+              coordinates={field.value}
+              onChange={field.onChange}
+            />
+          )}
+        />
+      </section>
+
+      {/* ================= FOOTER ================= */}
+      <div className="pt-2 flex items-center justify-end gap-2">
+        <SparkGhostLink to="/events/list" className="!py-2 !px-3.5 !text-xs">
+          <XCircle className="w-3.5 h-3.5" strokeWidth={1.85} aria-hidden="true" />
+          <span>Cancel</span>
+        </SparkGhostLink>
+        <SparkPrimaryButton
+          type="submit"
+          disabled={!isDirty}
+          className="!py-2 !px-4 !text-xs disabled:opacity-50"
+        >
+          <SaveIcon className="w-3.5 h-3.5" strokeWidth={1.9} aria-hidden="true" />
+          <span>{mode === "edit" ? "Save changes" : "Create event"}</span>
+        </SparkPrimaryButton>
       </div>
     </form>
   );

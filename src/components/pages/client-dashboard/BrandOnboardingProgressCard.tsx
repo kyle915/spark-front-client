@@ -1,8 +1,17 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ArrowRight, ChevronDown, ChevronUp, X } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarPlus,
+  ChevronDown,
+  ChevronUp,
+  Mail,
+  MapPin,
+  X,
+} from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { SparkIllustration } from "@/shared/SparkIllustration";
+import ClientWelcomeBanner from "./ClientWelcomeBanner";
 import { fetchBrandOnboardingSnapshot } from "@/components/pages/help/brandOnboardingClient";
 import {
   brandOnboardingDismissKey,
@@ -150,10 +159,10 @@ export const BrandOnboardingProgressView: React.FC<
           />
           <div className="min-w-0 space-y-0.5">
             <p
-              className="mono text-xs uppercase tracking-[0.12em] m-0"
+              className="text-xs font-medium tab-num m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              WORKSPACE SETUP · {summary.doneCount} OF {summary.totalCount} COMPLETE
+              Workspace setup · {summary.doneCount} of {summary.totalCount} complete
             </p>
             <h2
               className="display text-base sm:text-lg font-bold m-0"
@@ -238,6 +247,92 @@ export const BrandOnboardingProgressView: React.FC<
               {step.title}
             </Link>
           ))}
+        </div>
+      ) : null}
+
+      {!hasLiveProgram ? (
+        <div
+          data-testid="brand-onboarding-quickstart-links"
+          className="grid sm:grid-cols-3 gap-2 pt-3 border-t"
+          style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          <Link
+            to="/requests/create"
+            className="rounded-[8px] px-3 py-2.5 transition hov flex items-start gap-2.5 no-underline"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "inherit",
+            }}
+          >
+            <CalendarPlus
+              size={15}
+              strokeWidth={1.75}
+              className="shrink-0 mt-0.5"
+              style={{ color: "var(--spark-ok-ink)" }}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+                New Request
+              </p>
+              <p className="text-xs m-0 mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                Book store demos or event activations.
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            to="/account-map"
+            className="rounded-[8px] px-3 py-2.5 transition hov flex items-start gap-2.5 no-underline"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "inherit",
+            }}
+          >
+            <MapPin
+              size={15}
+              strokeWidth={1.75}
+              className="shrink-0 mt-0.5"
+              style={{ color: "var(--spark-sky)" }}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+                Account Map &amp; Recaps
+              </p>
+              <p className="text-xs m-0 mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                Explore active doors, field photos, and results.
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            to="/email-preferences"
+            className="rounded-[8px] px-3 py-2.5 transition hov flex items-start gap-2.5 no-underline"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "inherit",
+            }}
+          >
+            <Mail
+              size={15}
+              strokeWidth={1.75}
+              className="shrink-0 mt-0.5"
+              style={{ color: "var(--spark-warn-ink)" }}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+                Weekly Digest &amp; Help
+              </p>
+              <p className="text-xs m-0 mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                Tune email digests or reach Ignite support.
+              </p>
+            </div>
+          </Link>
         </div>
       ) : null}
     </section>
@@ -423,6 +518,9 @@ export const BrandOnboardingProgressCard: React.FC<{
       totalCount: summary.totalCount,
     })
   ) {
+    if (!hasLiveProgram && snapshot && !snapshot.isBrandAdmin) {
+      return <ClientWelcomeBanner brandName={brandName} hasLiveProgram={false} />;
+    }
     return null;
   }
 

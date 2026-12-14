@@ -21,7 +21,9 @@ import {
 } from "@/layout/tenantLogo";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { RecapShareFieldSections } from "@/recap/RecapFieldRows";
+import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import {
   SharedPhotoGallerySheet,
   type SharedPhotoGalleryItem,
@@ -320,16 +322,6 @@ const PublicRecap: React.FC = () => {
   }, [endpoint]);
 
   useEffect(() => {
-    const root = document.documentElement;
-    const prev = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", "spark-v2");
-    return () => {
-      if (prev) root.setAttribute("data-theme", prev);
-      else root.removeAttribute("data-theme");
-    };
-  }, []);
-
-  useEffect(() => {
     if (!endpoint) {
       setLoading(false);
       setLoadErr({ error: "invalid", message: errorCopy(400, "invalid") });
@@ -549,30 +541,32 @@ const PublicRecap: React.FC = () => {
   const showSignoffDock = Boolean(recap && !recap.clientSignoff?.status);
 
   const shell = (children: React.ReactNode, actions?: React.ReactNode) => (
-    <TenantBrandedRecap
-      cssVariables={brand?.cssVariables}
-      primary={brand?.primary}
-      className="min-h-[100dvh]"
-    >
-      <RecapDocument
-        page
-        status={recap ? (recap.approved ? "APPROVED" : "DRAFT") : null}
-        brandName={brandName !== "Spark" ? brandName : null}
-        brandLogoUrl={brandLogoUrl}
-        brandLogoPlate={brandLogoPlate}
-        actions={actions}
+    <PublicPaperAppearanceGuard className="min-h-[100dvh]">
+      <TenantBrandedRecap
+        cssVariables={brand?.cssVariables}
+        primary={brand?.primary}
+        className="min-h-[100dvh]"
       >
-        <main
-          className={`recap-doc-body ${
-            showSignoffDock
-              ? "pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"
-              : "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]"
-          }`}
+        <RecapDocument
+          page
+          status={recap ? (recap.approved ? "APPROVED" : "DRAFT") : null}
+          brandName={brandName !== "Spark" ? brandName : null}
+          brandLogoUrl={brandLogoUrl}
+          brandLogoPlate={brandLogoPlate}
+          actions={actions}
         >
-          {children}
-        </main>
-      </RecapDocument>
-    </TenantBrandedRecap>
+          <main
+            className={`recap-doc-body ${
+              showSignoffDock
+                ? "pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"
+                : "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]"
+            }`}
+          >
+            {children}
+          </main>
+        </RecapDocument>
+      </TenantBrandedRecap>
+    </PublicPaperAppearanceGuard>
   );
 
   if (loading) {
@@ -630,15 +624,17 @@ const PublicRecap: React.FC = () => {
 
   if (loadErr || !recap) {
     return (
-      <PublicDeadLink
-        eyebrow="Shared recap"
-        title={
-          loadErr?.error === "expired" || loadErr?.error === "token_expired"
-            ? "This recap link has expired."
-            : "We couldn't open this recap."
-        }
-        message={loadErr?.message ?? errorCopy(400, "invalid")}
-      />
+      <PublicPaperAppearanceGuard className="min-h-[100dvh]">
+        <PublicDeadLink
+          eyebrow="Shared recap"
+          title={
+            loadErr?.error === "expired" || loadErr?.error === "token_expired"
+              ? "This recap link has expired."
+              : "We couldn't open this recap."
+          }
+          message={loadErr?.message ?? errorCopy(400, "invalid")}
+        />
+      </PublicPaperAppearanceGuard>
     );
   }
 
@@ -1036,6 +1032,20 @@ const PublicRecap: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {token ? (
+            <BuyerNextStepCard
+              kind="program"
+              token={token}
+              brandName={brandName}
+              defaultCompany={recap.retailer || undefined}
+              accentHex={
+                brand?.primary ||
+                brand?.cssVariables?.["--color-primary"] ||
+                "#14160f"
+              }
+            />
+          ) : null}
         </div>,
         (() => {
           const topSkuNames = extractTopRecapSkuNames(recap);

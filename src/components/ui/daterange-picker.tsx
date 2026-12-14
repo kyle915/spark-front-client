@@ -68,8 +68,8 @@ function MonthGrid({
   const isRangeEnd = (day: Date) => !!rangeEnd && isSameDay(day, rangeEnd);
 
   return (
-    <div className="min-w-[220px]">
-      <p className="text-center text-base font-bold text-base-content mb-4 tracking-wide">
+    <div className="min-w-0">
+      <p className="text-center text-base font-bold text-spark-text mb-4 tracking-wide">
         {format(month, "MMMM yyyy")}
       </p>
 
@@ -78,7 +78,7 @@ function MonthGrid({
         {WEEKDAYS.map((d) => (
           <div
             key={d}
-            className="text-center text-xs font-semibold text-base-content/40 py-1.5"
+            className="text-center text-xs font-semibold text-spark-meta py-1.5"
           >
             {d}
           </div>
@@ -97,28 +97,34 @@ function MonthGrid({
           const rangeStart = isRangeStart(day);
           const rangeFinish = isRangeEnd(day);
           const today = isToday(day);
-          const selected = rangeStart || rangeFinish;
+          const isDaySelected = rangeStart || rangeFinish;
 
           return (
-            <div
+            <button
+              type="button"
               key={day.toISOString()}
+              aria-label={format(day, "EEEE, MMMM d, yyyy")}
+              aria-pressed={isDaySelected}
+              aria-current={today ? "date" : undefined}
               className={[
-                "relative flex items-center justify-center h-9 cursor-pointer text-sm select-none transition-all duration-100",
-                inRange && !selected ? "bg-primary/20 text-base-content" : "",
+                "spark-focus-ring relative flex items-center justify-center h-9 w-full cursor-pointer text-sm select-none transition-all duration-100 border-0",
+                inRange && !isDaySelected
+                  ? "bg-spark-surface-2 text-spark-text"
+                  : "",
                 rangeStart && !rangeFinish
-                  ? "rounded-l-full bg-primary text-primary-content font-bold"
+                  ? "rounded-l-full bg-spark-text text-spark-bg font-bold"
                   : "",
                 rangeFinish && !rangeStart
-                  ? "rounded-r-full bg-primary text-primary-content font-bold"
+                  ? "rounded-r-full bg-spark-text text-spark-bg font-bold"
                   : "",
                 rangeStart && rangeFinish
-                  ? "rounded-full bg-primary text-primary-content font-bold"
+                  ? "rounded-full bg-spark-text text-spark-bg font-bold"
                   : "",
-                !selected && !inRange
-                  ? "hover:bg-base-200 rounded-full text-base-content"
+                !isDaySelected && !inRange
+                  ? "bg-transparent hover:bg-spark-surface-2 rounded-full text-spark-text"
                   : "",
-                today && !selected
-                  ? "font-bold text-primary underline underline-offset-2"
+                today && !isDaySelected
+                  ? "font-bold text-spark-text underline underline-offset-2"
                   : "",
               ]
                 .filter(Boolean)
@@ -128,7 +134,7 @@ function MonthGrid({
               onMouseLeave={() => onDayHover(null)}
             >
               {day.getDate()}
-            </div>
+            </button>
           );
         })}
       </div>
@@ -191,13 +197,15 @@ export function DateRangePicker({
       <div className="relative">
         <button
           type="button"
+          aria-expanded={isOpen}
+          aria-haspopup="dialog"
           onClick={() => setIsOpen((o) => !o)}
-          className="w-full min-h-11 input input-bordered rounded-full px-4 pr-12 flex items-center gap-2 text-sm text-left"
+          className="w-full min-h-11 bg-spark-surface border border-spark-border text-spark-text rounded-full px-4 pr-12 flex items-center gap-2 text-sm text-left cursor-pointer transition-colors hover:bg-spark-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/25"
         >
-          <Calendar className="h-4 w-4 text-base-content/50 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+          <Calendar className="h-4 w-4 text-spark-meta shrink-0" strokeWidth={1.85} aria-hidden="true" />
           <span
             className={
-              value?.from ? "text-base-content" : "text-base-content/40"
+              value?.from ? "text-spark-text" : "text-spark-meta"
             }
           >
             {formattedLabel()}
@@ -209,8 +217,9 @@ export function DateRangePicker({
           {value?.from && (
             <button
               type="button"
+              aria-label="Clear date range"
               onClick={clearRange}
-              className="p-1 hover:bg-base-200 rounded-full text-base-content/50 hover:text-base-content transition-colors"
+              className="p-1 hover:bg-spark-surface-2 rounded-full text-spark-meta hover:text-spark-text transition-colors"
             >
               <X className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
             </button>
@@ -226,33 +235,39 @@ export function DateRangePicker({
 
         {/* Dropdown Calendar */}
         {isOpen && (
-          <div className="absolute z-50 right-0 mt-2 bg-base-100 border border-base-300 rounded-2xl shadow-2xl p-6 min-w-[580px]">
+          <div
+            role="dialog"
+            aria-label={label}
+            className="spark-popover absolute z-50 right-0 mt-2 bg-spark-surface border border-spark-border text-spark-text rounded-2xl p-4 sm:p-6 w-[min(580px,calc(100vw-24px))] max-h-[80dvh] overflow-y-auto"
+          >
             {/* Navigation header — outside month grids */}
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center justify-between mb-5 sm:mb-6">
               <button
                 type="button"
+                aria-label="Previous month"
                 onClick={prevMonth}
-                className="p-2 rounded-full hover:bg-base-200 text-base-content/60 hover:text-base-content transition-colors"
+                className="p-2 rounded-full hover:bg-spark-surface-2 text-spark-meta hover:text-spark-text transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
               </button>
 
-              <span className="text-sm font-semibold text-base-content/50 tracking-widest uppercase">
+              <span className="text-sm font-semibold text-spark-meta tab-num">
                 {format(viewMonth, "yyyy")}
               </span>
 
               <button
                 type="button"
+                aria-label="Next month"
                 onClick={nextMonth}
-                className="p-2 rounded-full hover:bg-base-200 text-base-content/60 hover:text-base-content transition-colors"
+                className="p-2 rounded-full hover:bg-spark-surface-2 text-spark-meta hover:text-spark-text transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
               </button>
             </div>
 
-            {/* Two months side by side */}
-            <div className="grid grid-cols-2 divide-x divide-base-300 gap-0">
-              <div className="pr-6">
+            {/* Responsive month grids: 1 column on < sm, 2 columns on sm+ */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-spark-border gap-6 sm:gap-0">
+              <div className="sm:pr-6">
                 <MonthGrid
                   month={viewMonth}
                   selected={value}
@@ -261,7 +276,7 @@ export function DateRangePicker({
                   onDayHover={setHovered}
                 />
               </div>
-              <div className="pl-6">
+              <div className="pt-4 sm:pt-0 border-t sm:border-t-0 border-spark-border sm:pl-6">
                 <MonthGrid
                   month={addMonths(viewMonth, 1)}
                   selected={value}
@@ -273,8 +288,8 @@ export function DateRangePicker({
             </div>
 
             {/* Footer hint */}
-            <div className="mt-5 pt-4 border-t border-base-300 flex items-center justify-center gap-2">
-              <span className="text-xs text-base-content/40">
+            <div className="mt-5 pt-4 border-t border-spark-border flex items-center justify-center gap-2">
+              <span className="text-xs text-spark-meta">
                 {!value?.from
                   ? "Click a day to select the start date"
                   : !value.to

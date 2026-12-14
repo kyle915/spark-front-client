@@ -1,9 +1,10 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { BookOpen, Trash2 } from "lucide-react";
+import { BookOpen, SquarePen, Trash2 } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import useSparkRole from "@/hooks/useSparkRole";
 import { ChatThreadsQuery } from "@/api/queries/ChatThreadsQuery";
 import type { ChatThreadsQuery as ChatThreadsQueryType } from "@api/queries/__generated__/ChatThreadsQuery.graphql";
@@ -247,14 +248,14 @@ const ThreadList: React.FC<{
                 {t.unreadForAdmin > 99 ? "99+" : t.unreadForAdmin}
               </span>
             ) : null}
-            {/* Trash / delete (soft delete) — appears on row hover. */}
+            {/* Trash / delete (soft delete) — touch-visible on mobile, appears on row hover on sm+. */}
             <button
               type="button"
               onClick={() => setPendingDelete({ uuid: String(t.uuid), name })}
               disabled={isArchiving}
               title="Delete chat"
               aria-label={`Delete chat with ${name}`}
-              className="shrink-0 rounded-lg p-1.5 text-xs transition opacity-0 group-hover:opacity-100 focus:opacity-100"
+              className="shrink-0 rounded-lg p-1.5 text-xs transition opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 cursor-pointer"
               style={{
                 background: "transparent",
                 color: "var(--spark-flag-ink)",
@@ -340,61 +341,59 @@ const SparkChatPage: React.FC = () => {
   return (
     <Layout>
       <div className="max-w-6xl">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <p
-              className="mono text-[10px]"
-              style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
-            >
-              COMMS · CHAT
-            </p>
-            <h1 className="display text-3xl font-bold mt-1" style={{ letterSpacing: "-0.02em" }}>
-              Chat
-            </h1>
-            <p className="text-sm mt-1" style={{ color: "var(--spark-text-meta)" }}>
-              Two-way messaging with your BAs. General DMs and per-job threads in one
-              place; mobile push notifies them on every reply.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {isAdmin ? (
-              <Link
-                to="/help-knowledge"
-                className="px-3.5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 no-underline transition"
+        <SparkPageHeader
+          className="mb-4"
+          eyebrow="Communications"
+          title="Chat"
+          support="Two-way messaging with your BAs. General DMs and per-job threads in one place; mobile push notifies them on every reply."
+          action={
+            <>
+              {isAdmin ? (
+                <Link
+                  to="/help-knowledge"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 no-underline transition bg-spark-surface text-spark-text border border-spark-border hover:bg-spark-surface-2"
+                >
+                  <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Help Knowledge</span>
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setComposerOpen(true)}
+                className="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition cursor-pointer"
                 style={{
-                  background: "var(--spark-surface)",
-                  color: "var(--spark-text)",
-                  border: "1px solid var(--spark-border)",
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
                 }}
               >
-                <BookOpen size={14} />
-                Help Knowledge
-              </Link>
-            ) : null}
-            <button
-              onClick={() => setComposerOpen(true)}
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-              }}
-            >
-              ✏️ New message
-            </button>
-          </div>
-        </div>
+                <SquarePen size={15} strokeWidth={1.85} aria-hidden="true" />
+                <span>New message</span>
+              </button>
+            </>
+          }
+        />
         <div
-          className="grid grid-cols-1 md:grid-cols-[340px_1fr] rounded-2xl overflow-hidden"
-          style={{ background: "var(--spark-surface)", border: "1px solid var(--spark-border)" }}
+          className="grid grid-cols-1 md:grid-cols-[340px_1fr] rounded-2xl overflow-hidden bg-spark-surface border border-spark-border"
         >
-          <div style={{ borderRight: "1px solid var(--spark-border)" }}>
+          <div
+            className={
+              selectedUuid
+                ? "hidden md:block md:border-r md:border-spark-border"
+                : "block md:border-r md:border-spark-border"
+            }
+          >
             <Suspense
               fallback={
                 <div
-                  className="p-6 mono text-[10px]"
-                  style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+                  className="p-4 space-y-3"
+                  role="status"
+                  aria-busy="true"
+                  aria-label="Loading chat threads"
                 >
-                  LOADING THREADS…
+                  <div className="skeleton-block h-8 w-full rounded-lg" />
+                  <div className="skeleton-block h-14 w-full rounded-xl" />
+                  <div className="skeleton-block h-14 w-full rounded-xl" />
+                  <div className="skeleton-block h-14 w-full rounded-xl" />
                 </div>
               }
             >
@@ -412,20 +411,44 @@ const SparkChatPage: React.FC = () => {
               />
             </Suspense>
           </div>
-          <div>
+          <div
+            className={
+              selectedUuid
+                ? "flex flex-col min-w-0"
+                : "hidden md:flex md:flex-col md:justify-center min-w-0"
+            }
+          >
             {selectedUuid ? (
-              <Suspense
-                fallback={
-                  <div
-                    className="p-6 mono text-[10px]"
-                    style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+              <>
+                <div
+                  data-testid="chat-mobile-back-bar"
+                  className="md:hidden sticky top-0 z-10 flex items-center justify-between gap-2 px-3 py-2 bg-spark-surface border-b border-spark-border"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedUuid(null)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-spark-text hover:bg-spark-surface-2 cursor-pointer transition"
                   >
-                    LOADING THREAD…
-                  </div>
-                }
-              >
-                <ChatConversation threadUuid={selectedUuid} onSent={onSent} />
-              </Suspense>
+                    ← Threads
+                  </button>
+                </div>
+                <Suspense
+                  fallback={
+                    <div
+                      className="p-5 space-y-3"
+                      role="status"
+                      aria-busy="true"
+                      aria-label="Loading conversation"
+                    >
+                      <div className="skeleton-block h-12 w-2/3 rounded-xl" />
+                      <div className="skeleton-block h-12 w-1/2 rounded-xl ml-auto" />
+                      <div className="skeleton-block h-16 w-3/4 rounded-xl" />
+                    </div>
+                  }
+                >
+                  <ChatConversation threadUuid={selectedUuid} onSent={onSent} />
+                </Suspense>
+              </>
             ) : (
               <div className="p-10 text-center" style={{ color: "var(--spark-text-meta)" }}>
                 <p

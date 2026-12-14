@@ -1140,6 +1140,38 @@ export async function installSprintR2Mocks(
                 ]
               : [],
         },
+        tenantChannelSplit: {
+          hasMultipleChannels: false,
+          retailRecaps: isEmpty ? 0 : isSingle ? 2 : 18,
+          onpremRecaps: 0,
+          fieldRecaps: 0,
+          totalRecaps: isEmpty ? 0 : isSingle ? 2 : 18,
+          storeEvents: isEmpty ? 0 : isSingle ? 2 : 18,
+          storeSampled: isEmpty ? 0 : isSingle ? 145 : totalMulti,
+          storeUnitsSold: isEmpty ? 0 : isSingle ? 54 : 492,
+          storeConversionBase: isEmpty ? 0 : isSingle ? 145 : totalMulti,
+          storeConversionPct: isEmpty ? null : 38.1,
+          storeDoorsHit: isEmpty ? 0 : isSingle ? 1 : 3,
+          retailEvents: isEmpty ? 0 : isSingle ? 2 : 18,
+          retailSampled: isEmpty ? 0 : isSingle ? 145 : totalMulti,
+          retailUnitsSold: isEmpty ? 0 : isSingle ? 54 : 492,
+          retailConversionPct: isEmpty ? null : 38.1,
+          retailDoorsHit: isEmpty ? 0 : isSingle ? 1 : 3,
+          onpremEvents: 0,
+          onpremSampled: 0,
+          onpremUnitsSold: 0,
+          onpremConversionPct: null,
+          onpremAccountSpend: 0,
+          onpremAccountsHit: 0,
+          fieldEvents: 0,
+          fieldSampled: 0,
+          fieldPeopleEngaged: 0,
+          fieldHours: 0,
+          fieldSamplesPerHour: null,
+          fieldAvgPerEvent: null,
+          fieldPurchaseIntentPct: null,
+          fieldVenuesHit: 0,
+        },
       });
       return;
     }
@@ -1739,6 +1771,42 @@ export async function installSprintR2Mocks(
               },
             }
           : {}),
+        ...(variables?.includeChannelSplit
+          ? {
+              tenantChannelSplit: {
+                hasMultipleChannels: false,
+                retailRecaps: 18,
+                onpremRecaps: 0,
+                fieldRecaps: 0,
+                totalRecaps: 18,
+                storeEvents: 18,
+                storeSampled: 1290,
+                storeUnitsSold: 492,
+                storeConversionBase: 1290,
+                storeConversionPct: 38.1,
+                storeDoorsHit: 3,
+                retailEvents: 18,
+                retailSampled: 1290,
+                retailUnitsSold: 492,
+                retailConversionPct: 38.1,
+                retailDoorsHit: 3,
+                onpremEvents: 0,
+                onpremSampled: 0,
+                onpremUnitsSold: 0,
+                onpremConversionPct: null,
+                onpremAccountSpend: 0,
+                onpremAccountsHit: 0,
+                fieldEvents: 0,
+                fieldSampled: 0,
+                fieldPeopleEngaged: 0,
+                fieldHours: 0,
+                fieldSamplesPerHour: null,
+                fieldAvgPerEvent: null,
+                fieldPurchaseIntentPct: null,
+                fieldVenuesHit: 0,
+              },
+            }
+          : {}),
       });
       return;
     }
@@ -2228,6 +2296,13 @@ export async function installSprintR2Mocks(
             "Whole Foods #104 led Austin conversions at 44% across 4 weekend demos.",
           reason: null,
           chart: null,
+          sources: [
+            {
+              tool: "tenant_ai_answer",
+              label: "Program performance",
+              link: "/client-dashboard#performance",
+            },
+          ],
         },
       });
       return;

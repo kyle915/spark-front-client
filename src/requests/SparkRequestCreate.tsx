@@ -1555,12 +1555,143 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
     () => formatRecurringDatePreview(recurringDates),
     [recurringDates],
   );
+  const [validationAttempted, setValidationAttempted] = useState(false);
+  const focusFieldById = useCallback((fieldId: string) => {
+    const container = document.getElementById(fieldId);
+    if (!container) return;
+    container.scrollIntoView({ behavior: "smooth", block: "center" });
+    const target = container.querySelector<HTMLElement>(
+      'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
+    );
+    if (target) {
+      window.setTimeout(() => target.focus({ preventScroll: true }), 180);
+    }
+  }, []);
+  const missingFields = useMemo(() => {
+    const items: Array<{ id: string; label: string; message: string }> = [];
+    if (!venue.trim()) {
+      items.push({
+        id: "request-field-venue",
+        label: "Venue",
+        message: "Enter a venue or store name.",
+      });
+    }
+    if (!address.trim()) {
+      items.push({
+        id: "request-field-address",
+        label: "Address",
+        message:
+          "Address is required — include the street, city, state, and zip.",
+      });
+    } else if (!/\b\d{5}\b/.test(address)) {
+      items.push({
+        id: "request-field-address",
+        label: "Full address (with ZIP)",
+        message:
+          "Enter the full address — street, city, state, and ZIP. Start typing and pick a Google suggestion.",
+      });
+    }
+    if (multiDateEvent) {
+      const issue = visitSlotIssues(visitSlots);
+      if (issue) {
+        items.push({
+          id: "request-field-schedule",
+          label: "Visit dates & times",
+          message: issue,
+        });
+      }
+    } else {
+      if (!date) {
+        items.push({
+          id: "request-field-date",
+          label: "Visit date",
+          message: "Pick a visit date.",
+        });
+      }
+      if (timeMissing) {
+        items.push({
+          id: "request-field-time",
+          label: "Start & end time",
+          message: "Choose a start time and an end time.",
+        });
+      }
+    }
+    if (!timezoneId) {
+      items.push({
+        id: "request-field-timezone",
+        label: "Time zone",
+        message: "Select the venue time zone.",
+      });
+    }
+    if (!requestTypeId) {
+      items.push({
+        id: "request-field-type",
+        label: "Activation type",
+        message: "Select an activation type.",
+      });
+    }
+    if (!schedulingStatus) {
+      items.push({
+        id: "request-field-scheduling",
+        label: "Scheduling status",
+        message:
+          "Pick a scheduling status — already scheduled, or needs scheduling.",
+      });
+    }
+    if (isTorch && !torchActivationOk) {
+      items.push({
+        id: "request-field-torch-activation",
+        label: isOnPremiseRequestType(selectedRequestTypeName)
+          ? "Account Spend Amount"
+          : "Event Activation details",
+        message: isOnPremiseRequestType(selectedRequestTypeName)
+          ? "Enter the Account Spend Amount."
+          : "Fill in the Event Activation details.",
+      });
+    }
+    if (coBrandMissing) {
+      items.push({
+        id: "request-field-cobrand",
+        label: "Multi-brand selection",
+        message:
+          multiBrand === null
+            ? "Pick whether this is a multi-brand activation."
+            : "Pick the other brand(s) and at least one SKU for each.",
+      });
+    }
+    if (isTorch && showTorchNonActiveFields && !nonActiveProductRequired) {
+      items.push({
+        id: "request-field-torch-nonactive",
+        label: "Non-active product",
+        message: "Pick whether non-active product is required — Yes or No.",
+      });
+    }
+    return items;
+  }, [
+    venue,
+    address,
+    multiDateEvent,
+    visitSlots,
+    date,
+    timeMissing,
+    timezoneId,
+    requestTypeId,
+    schedulingStatus,
+    isTorch,
+    torchActivationOk,
+    selectedRequestTypeName,
+    coBrandMissing,
+    multiBrand,
+    showTorchNonActiveFields,
+    nonActiveProductRequired,
+  ]);
+  const isSubmittingForm =
+    isCommitting || isCreatingSeries || Boolean(submitProgress);
   const canSubmit =
-    !isCommitting &&
-    !isCreatingSeries &&
-    !submitProgress &&
+    !isSubmittingForm &&
     !submitBlocker &&
-    !timeMissing;
+    !timeMissing &&
+    missingFields.length === 0;
   const listedVisits = multiDateEvent
     ? visitSlots.filter((slot) => slot.date.trim()).length
     : isRecurringSeries
@@ -2132,7 +2263,15 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (missingFields.length > 0) {
+      setValidationAttempted(true);
+      const first = missingFields[0];
+      focusFieldById(first.id);
+      showAlert(first.message, "warning");
+      return;
+    }
     if (!venue || !requestTypeId || !timezoneId || (!multiDateEvent && !date)) {
+      setValidationAttempted(true);
       showAlert("Fill in venue, date, time, and type.", "warning");
       return;
     }
@@ -2457,7 +2596,8 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
   return (
     <form
       onSubmit={onSubmit}
-      className="space-y-6 max-w-5xl mx-auto px-1 sm:px-0"
+      noValidate
+      className="space-y-6 max-w-5xl mx-auto px-1 sm:px-0 pb-24 md:pb-12"
     >
       {/* Repeat-venue suggestions defer until the venue/address input is
           engaged or prefilled via URL — keeping 5 heavy workspace queries
@@ -2678,10 +2818,50 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
 
       {entryMode === "single" ? (
       <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
-      <div className="spark-card p-6 lg:p-8 space-y-6" style={{ paddingBottom: "6rem" }}>
+      <div className="spark-card p-6 lg:p-8 space-y-6 pb-36 md:pb-24">
+        {validationAttempted && missingFields.length > 0 ? (
+          <div
+            role="alert"
+            data-testid="request-create-validation-summary"
+            className="rounded-xl p-3.5 space-y-2"
+            style={{
+              background: "var(--spark-warn-bg, rgba(239, 90, 42, 0.08))",
+              border: "1px solid var(--spark-warn-border, rgba(239, 90, 42, 0.35))",
+            }}
+          >
+            <p
+              className="text-xs font-semibold flex items-center gap-1.5 m-0"
+              style={{ color: "var(--spark-warn-badge-ink, var(--spark-orange))" }}
+            >
+              <AlertTriangle size={13} strokeWidth={2} aria-hidden />
+              <span>
+                {missingFields.length === 1
+                  ? "1 field needs attention before submitting:"
+                  : `${missingFields.length} fields need attention before submitting:`}
+              </span>
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {missingFields.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => focusFieldById(item.id)}
+                  className="rounded-md px-2.5 py-1 text-xs font-medium transition cursor-pointer hover:opacity-85"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-warn-border, rgba(239, 90, 42, 0.4))",
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  {item.label} →
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {/* HERO — 3 fields visible by default. Everything else collapses. */}
         <div className="space-y-5">
-          <div className="relative">
+          <div id="request-field-venue" className="relative">
             <label className="label-mini block mb-1.5">Venue *</label>
             <input
               style={inputStyle}
@@ -2846,7 +3026,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               state, route the request to Ignite-only, and skip the
               client RMM. Forcing a full address at submit time is the
               cheapest way to keep the new routing path warm. */}
-          <div>
+          <div id="request-field-address">
             <label className="label-mini block mb-1.5">Address *</label>
             <GooglePlacesInput
               value={address}
@@ -2888,7 +3068,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
 
           <div className="grid sm:grid-cols-2 gap-4">
             {multiDateEvent ? (
-              <div className="sm:col-span-2">
+              <div id="request-field-schedule" className="sm:col-span-2">
                 <EventActivationSchedule
                   slots={visitSlots}
                   onChange={setVisitSlots}
@@ -2899,7 +3079,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               </div>
             ) : (
               <>
-                <div className="sm:col-span-2">
+                <div id="request-field-date" className="sm:col-span-2">
                   <label className="label-mini block mb-1.5">Visit date *</label>
                   <div className="flex flex-wrap gap-2 mb-2">
                     {quickDatePresets.map((p) => {
@@ -2934,7 +3114,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                     required
                   />
                 </div>
-                <div>
+                <div id="request-field-time">
                   <label className="label-mini block mb-1.5">Start time *</label>
                   <TimeSlotSelect
                     value={startTime}
@@ -2954,7 +3134,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 </div>
               </>
             )}
-            <div>
+            <div id="request-field-timezone">
               <label className="label-mini block mb-1.5">Time zone *</label>
               <select
                 style={inputStyle}
@@ -2977,7 +3157,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 browser.
               </p>
             </div>
-            <div>
+            <div id="request-field-type">
               <label className="label-mini block mb-1.5">Activation type *</label>
               <select
                 style={inputStyle}
@@ -3005,7 +3185,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                   ))}
               </select>
             </div>
-            <div>
+            <div id="request-field-scheduling">
               <label className="label-mini block mb-1.5">Scheduling *</label>
               {/* Required. Tells the captain whether this visit is
                   already on the account's calendar or Ignite still
@@ -3027,7 +3207,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               </select>
             </div>
             {isTorch && isOnPremiseRequestType(selectedRequestTypeName) && (
-              <div>
+              <div id="request-field-torch-activation">
                 <label className="label-mini block mb-1.5">
                   Account Spend Amount *
                 </label>
@@ -3042,7 +3222,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             )}
             {isTorch && isEventActivationRequestType(selectedRequestTypeName) && (
               <>
-                <div>
+                <div id="request-field-torch-activation">
                   <label className="label-mini block mb-1.5">
                     What assets are needed at this event? *
                   </label>
@@ -3723,7 +3903,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
         })()}
 
         {coBrandSiblings.length > 0 && (
-          <div>
+          <div id="request-field-cobrand">
             <label className="label-mini block mb-1.5">Multi-brand activation? *</label>
             <CoBrandPicker
               hostName={publicTenant?.name ?? "this brand"}
@@ -3740,7 +3920,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
         )}
 
         {showTorchNonActiveFields && (
-          <div className="space-y-4">
+          <div id="request-field-torch-nonactive" className="space-y-4">
             <div>
               <label className="label-mini block mb-1.5">
                 Is Non-Active Product Required? *
@@ -3918,13 +4098,11 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       <div
         role="region"
         aria-label="Booking summary and submit"
-        className="fixed left-0 right-0 z-40"
+        className="fixed left-0 right-0 bottom-14 md:bottom-0 z-40 mb-[env(safe-area-inset-bottom,0px)] md:mb-0 md:pb-[env(safe-area-inset-bottom,0px)]"
         style={{
-          bottom: 0,
           background: "color-mix(in srgb, var(--spark-bg) 94%, transparent)",
           backdropFilter: "blur(12px)",
           borderTop: "1px solid var(--spark-border)",
-          paddingBottom: "env(safe-area-inset-bottom, 0px)",
         }}
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
@@ -3961,23 +4139,32 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 {listedVisits > 1 ? `${listedVisits} visits · ` : ""}
                 {`${selectedProducts.size} ${selectedProducts.size === 1 ? "SKU" : "SKUs"}`}
                 {showBaCount ? ` · ${baCount} BAs` : ""}
-                {submitBlocker || timeMissing ? (
-                  <span style={{ color: "var(--spark-orange, #ef5a2a)" }}>
-                    {` · Needs ${submitBlocker ?? "time"}`}
-                  </span>
+                {missingFields.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValidationAttempted(true);
+                      focusFieldById(missingFields[0].id);
+                    }}
+                    className="inline ml-1 font-medium underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                    style={{ color: "var(--spark-orange, #ef5a2a)" }}
+                  >
+                    {`· Needs ${submitBlocker ?? missingFields[0].label.toLowerCase()}`}
+                  </button>
                 ) : null}
               </div>
             </div>
           </div>
           <button
             type="submit"
-            disabled={!canSubmit}
+            disabled={isSubmittingForm}
+            aria-disabled={!canSubmit || isSubmittingForm}
             className="px-4 sm:px-5 py-2.5 rounded-lg text-sm font-semibold transition shrink-0 cursor-pointer"
             style={{
               background: "var(--spark-lime)",
               color: "var(--spark-on-accent)",
               boxShadow: "none",
-              opacity: !canSubmit ? 0.5 : 1,
+              opacity: !canSubmit ? 0.65 : 1,
             }}
           >
             {isCreatingSeries

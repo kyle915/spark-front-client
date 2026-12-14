@@ -8,12 +8,14 @@ import {
 } from "@vis.gl/react-google-maps";
 import {
   AlertTriangle,
+  CalendarPlus,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Navigation,
   Star,
   X,
+  ZoomIn,
 } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -30,7 +32,10 @@ import {
   coveragePinSvg,
   hoveredCoveragePinSvg,
 } from "@/shared/map/markerIcons";
-import { SparkGoogleClusters } from "@/shared/map/SparkGoogleClusters";
+import {
+  SparkGoogleClusters,
+  type SparkGoogleClusterClick,
+} from "@/shared/map/SparkGoogleClusters";
 import {
   SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
   SPARK_GOOGLE_MAPS_LIBRARIES,
@@ -239,16 +244,19 @@ function MapOverlayAnchor({
 }
 
 /**
- * Reports viewport bounds once Google Maps settles after a genuine user
- * drag or zoom gesture, avoiding DOM MutationObserver feedback loops.
+ * Reports viewport bounds from Google Maps `bounds_changed` and `idle` events
+ * after a genuine user drag or zoom gesture — single source of truth without
+ * DOM anchor scraping or MutationObserver feedback loops.
  */
 function MapViewportIdleTracker({
   scope,
   focusN,
+  resetNonce = 0,
   onUserViewportChange,
 }: {
   scope: string;
   focusN: number;
+  resetNonce?: number;
   onUserViewportChange?: (bounds: MapViewportBoundsLike) => void;
 }) {
   const map = useMap();
@@ -272,10 +280,22 @@ function MapViewportIdleTracker({
         timerRef.current = null;
       }
     };
-  }, [scope, focusN]);
+  }, [scope, focusN, resetNonce]);
 
   useEffect(() => {
     if (!map) return;
+    const emitBounds = () => {
+      const b = map.getBounds?.();
+      const ne = b?.getNorthEast?.();
+      const sw = b?.getSouthWest?.();
+      if (!ne || !sw) return;
+      callbackRef.current?.({
+        north: ne.lat(),
+        south: sw.lat(),
+        east: ne.lng(),
+        west: sw.lng(),
+      });
+    };
     const listeners = [
       map.addListener("dragstart", () => {
         programmaticRef.current = false;
@@ -286,6 +306,10 @@ function MapViewportIdleTracker({
           userGestureRef.current = true;
         }
       }),
+      map.addListener("bounds_changed", () => {
+        if (programmaticRef.current || !userGestureRef.current) return;
+        emitBounds();
+      }),
       map.addListener("idle", () => {
         if (programmaticRef.current) {
           programmaticRef.current = false;
@@ -293,16 +317,7 @@ function MapViewportIdleTracker({
         }
         if (!userGestureRef.current) return;
         userGestureRef.current = false;
-        const b = map.getBounds?.();
-        const ne = b?.getNorthEast?.();
-        const sw = b?.getSouthWest?.();
-        if (!ne || !sw) return;
-        callbackRef.current?.({
-          north: ne.lat(),
-          south: sw.lat(),
-          east: ne.lng(),
-          west: sw.lng(),
-        });
+        emitBounds();
       }),
     ];
     return () => {
@@ -850,6 +865,180 @@ function ProspectCardBody({
   );
 }
 
+function ClusterCardBody({
+  stores,
+  onClose,
+  onZoomIn,
+  onAddClusterToWave,
+}: {
+  stores: ReadonlyArray<Store>;
+  onClose: () => void;
+  onZoomIn: () => void;
+  onAddClusterToWave?: (stores: ReadonlyArray<Store>) => void;
+}) {
+  const breakdown = useMemo(() => {
+    let neverVisited = 0;
+    let sampled = 0;
+    let repeat = 0;
+    let planned = 0;
+    const markets = new Set<string>();
+    for (const s of stores) {
+      if (s.coverage === "never_visited") neverVisited += 1;
+      else if (s.coverage === "sampled") sampled += 1;
+      else if (s.coverage === "repeat") repeat += 1;
+      if (s.planned) planned += 1;
+      if (s.market) markets.add(s.market);
+      else if (s.state) markets.add(s.state);
+    }
+    const topMarkets = Array.from(markets).slice(0, 2);
+    const subtitle =
+      topMarkets.length > 0
+        ? `${topMarkets.join(" · ")}${markets.size > 2 ? ` +${markets.size - 2} more` : ""}`
+        : "Grouped store pins";
+    return {
+      total: stores.length,
+      neverVisited,
+      sampled,
+      repeat,
+      planned,
+      subtitle,
+    };
+  }, [stores]);
+
+  return (
+    <div
+      data-testid="spark-map-cluster-card"
+      className="p-3.5 space-y-2.5 text-xs"
+      style={{ color: "var(--spark-text)" }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p
+            className="text-[11px] font-semibold uppercase tracking-wider m-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Cluster breakdown
+          </p>
+          <h4 className="font-bold text-sm leading-snug truncate mt-0.5 m-0 tab-num">
+            {breakdown.total.toLocaleString("en-US")}{" "}
+            {breakdown.total === 1 ? "store" : "stores"}
+          </h4>
+          <p
+            className="text-xs truncate mt-0.5 m-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {breakdown.subtitle}
+            {breakdown.planned > 0 ? ` · ${breakdown.planned} planned` : ""}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close cluster card"
+          className="p-1 rounded-lg hover:opacity-80 cursor-pointer transition"
+          style={{
+            color: "var(--spark-text-meta)",
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <X size={13} strokeWidth={2} />
+        </button>
+      </div>
+
+      <dl
+        className="grid grid-cols-3 m-0 rounded-xl overflow-hidden"
+        style={{
+          background: "var(--spark-surface-2)",
+          border: "1px solid var(--spark-border)",
+        }}
+      >
+        <div className="px-2.5 py-2">
+          <dt
+            className="flex items-center gap-1 text-[11px] font-medium"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            <CoverageMark coverage="never_visited" size={10} />
+            <span className="truncate">Never</span>
+          </dt>
+          <dd className="m-0 mt-0.5 text-sm font-bold tab-num">
+            {breakdown.neverVisited.toLocaleString("en-US")}
+          </dd>
+        </div>
+        <div
+          className="px-2.5 py-2"
+          style={{ borderLeft: "1px solid var(--spark-border)" }}
+        >
+          <dt
+            className="flex items-center gap-1 text-[11px] font-medium"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            <CoverageMark coverage="sampled" size={10} />
+            <span className="truncate">Sampled</span>
+          </dt>
+          <dd className="m-0 mt-0.5 text-sm font-bold tab-num">
+            {breakdown.sampled.toLocaleString("en-US")}
+          </dd>
+        </div>
+        <div
+          className="px-2.5 py-2"
+          style={{ borderLeft: "1px solid var(--spark-border)" }}
+        >
+          <dt
+            className="flex items-center gap-1 text-[11px] font-medium"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            <CoverageMark coverage="repeat" size={10} />
+            <span className="truncate">Repeat</span>
+          </dt>
+          <dd className="m-0 mt-0.5 text-sm font-bold tab-num">
+            {breakdown.repeat.toLocaleString("en-US")}
+          </dd>
+        </div>
+      </dl>
+
+      {breakdown.total > 50 ? (
+        <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+          50-door wave batch cap applies when adding large clusters.
+        </p>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-2 pt-0.5">
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onZoomIn();
+          }}
+          className="spark-btn-ghost text-xs font-semibold py-2 px-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition"
+        >
+          <ZoomIn size={12.5} strokeWidth={1.9} aria-hidden="true" />
+          <span>Zoom in</span>
+        </button>
+        {onAddClusterToWave ? (
+          <button
+            type="button"
+            data-testid="cluster-add-to-wave-btn"
+            onClick={() => {
+              onAddClusterToWave(stores);
+              onClose();
+            }}
+            className="text-xs font-semibold py-2 px-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition"
+            style={{
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+              border: "1px solid var(--spark-lime)",
+            }}
+          >
+            <CalendarPlus size={12.5} strokeWidth={1.9} aria-hidden="true" />
+            <span>Add cluster to wave</span>
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function MobileBottomPinSheet({
   onDismiss,
   children,
@@ -936,6 +1125,8 @@ export default function AccountMapView({
   signalKeys,
   overdueKeys,
   onUserViewportChange,
+  onResetViewport,
+  onAddClusterToWave,
 }: {
   apiKey: string | undefined;
   tenantId?: string | null;
@@ -963,13 +1154,25 @@ export default function AccountMapView({
   signalKeys?: ReadonlySet<string>;
   overdueKeys?: ReadonlySet<string>;
   onUserViewportChange?: (bounds: MapViewportBoundsLike) => void;
+  onResetViewport?: () => void;
+  onAddClusterToWave?: (stores: ReadonlyArray<Store>) => void;
 }) {
   const { isClient } = useSparkRole();
   const mapStyle = useSparkMapStyle();
   const authFailed = useMapsAuthFailure();
   const [selectedProspectId, setSelectedProspectId] = useState<string | null>(null);
+  const [selectedCluster, setSelectedCluster] = useState<{
+    stores: Store[];
+    position: LatLng;
+    zoomIn: () => void;
+  } | null>(null);
+  const [resetNonce, setResetNonce] = useState(0);
   const desktopCardRef = useRef<HTMLDivElement | null>(null);
   const desktopArrowRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    setSelectedCluster(null);
+  }, [scope, selectedKey]);
 
   const placed = useMemo(
     () => stores.filter((s): s is Store & { position: LatLng } => s.position !== null),
@@ -1037,12 +1240,16 @@ export default function AccountMapView({
     ? selected.position.lat
     : selectedProspect
       ? selectedProspect.lat
-      : null;
+      : selectedCluster
+        ? selectedCluster.position.lat
+        : null;
   const activeLng = selected
     ? selected.position.lng
     : selectedProspect
       ? selectedProspect.lng
-      : null;
+      : selectedCluster
+        ? selectedCluster.position.lng
+        : null;
   const activeAnchorPos = useMemo<LatLng | null>(
     () =>
       activeLat != null && activeLng != null
@@ -1053,11 +1260,32 @@ export default function AccountMapView({
 
   const dismissActiveCard = useCallback(() => {
     if (selectedProspectId) setSelectedProspectId(null);
+    if (selectedCluster) setSelectedCluster(null);
     if (selectedKey) onCloseCard();
-  }, [onCloseCard, selectedKey, selectedProspectId]);
+  }, [onCloseCard, selectedCluster, selectedKey, selectedProspectId]);
+
+  const handleClusterClick = useCallback(
+    (cluster: SparkGoogleClusterClick) => {
+      const matched = cluster.pinIds
+        .map((id) => storesByKey[id])
+        .filter((s): s is Store => Boolean(s));
+      if (matched.length === 0) {
+        cluster.zoomIn();
+        return;
+      }
+      if (selectedKey) onCloseCard();
+      setSelectedProspectId(null);
+      setSelectedCluster({
+        stores: matched,
+        position: cluster.position,
+        zoomIn: cluster.zoomIn,
+      });
+    },
+    [onCloseCard, selectedKey, storesByKey],
+  );
 
   useEscapeClose(
-    Boolean(selected || selectedProspect),
+    Boolean(selected || selectedProspect || selectedCluster),
     dismissActiveCard,
     { priority: LAYER_PRIORITY.MENU },
   );
@@ -1124,8 +1352,10 @@ export default function AccountMapView({
             onHover={onHoverPin}
             onSelect={(key) => {
               setSelectedProspectId(null);
+              setSelectedCluster(null);
               onSelect(key);
             }}
+            onClusterClick={handleClusterClick}
           />
 
           <MapRoutePolyline route={activeRoute} storesByKey={storesByKey} />
@@ -1140,6 +1370,7 @@ export default function AccountMapView({
               title={`Unpitched: ${p.name}`}
               onClick={() => {
                 onCloseCard();
+                setSelectedCluster(null);
                 setSelectedProspectId(p.placeId);
               }}
             />
@@ -1171,6 +1402,7 @@ export default function AccountMapView({
           <MapViewportIdleTracker
             scope={scope}
             focusN={focus?.n ?? 0}
+            resetNonce={resetNonce}
             onUserViewportChange={onUserViewportChange}
           />
 
@@ -1182,7 +1414,7 @@ export default function AccountMapView({
         </GMap>
 
         {/* Desktop custom `.spark-card` map popover (replaces stock Google InfoWindow) */}
-        {selected || selectedProspect ? (
+        {selected || selectedProspect || selectedCluster ? (
           <div
             ref={desktopCardRef}
             data-testid="spark-map-pin-card"
@@ -1220,6 +1452,13 @@ export default function AccountMapView({
                 onScheduleProspect={onScheduleProspect}
                 adding={addingProspectId === selectedProspect.placeId}
               />
+            ) : selectedCluster ? (
+              <ClusterCardBody
+                stores={selectedCluster.stores}
+                onClose={dismissActiveCard}
+                onZoomIn={selectedCluster.zoomIn}
+                onAddClusterToWave={onAddClusterToWave}
+              />
             ) : null}
             <span
               ref={desktopArrowRef}
@@ -1237,7 +1476,7 @@ export default function AccountMapView({
         ) : null}
 
         {/* Mobile swipeable bottom store sheet */}
-        {selected || selectedProspect ? (
+        {selected || selectedProspect || selectedCluster ? (
           <MobileBottomPinSheet onDismiss={dismissActiveCard}>
             {selected ? (
               <StoreCardBody
@@ -1264,20 +1503,34 @@ export default function AccountMapView({
                 onScheduleProspect={onScheduleProspect}
                 adding={addingProspectId === selectedProspect.placeId}
               />
+            ) : selectedCluster ? (
+              <ClusterCardBody
+                stores={selectedCluster.stores}
+                onClose={dismissActiveCard}
+                onZoomIn={selectedCluster.zoomIn}
+                onAddClusterToWave={onAddClusterToWave}
+              />
             ) : null}
           </MobileBottomPinSheet>
         ) : null}
 
-        <MapCamera
-          points={points}
-          fitKey={fitKey}
-          scope={scope}
-          focus={
-            focus && focusStore ? { position: focusStore.position, n: focus.n } : null
-          }
-          focusZoom={STORE_ZOOM}
-          showAllLabel="Show all stores"
-        />
+        <span
+          onClickCapture={() => {
+            setResetNonce((n) => n + 1);
+            onResetViewport?.();
+          }}
+        >
+          <MapCamera
+            points={points}
+            fitKey={fitKey}
+            scope={scope}
+            focus={
+              focus && focusStore ? { position: focusStore.position, n: focus.n } : null
+            }
+            focusZoom={STORE_ZOOM}
+            showAllLabel="Show all stores"
+          />
+        </span>
       </div>
     </APIProvider>
   );

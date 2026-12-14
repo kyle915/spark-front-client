@@ -10,7 +10,7 @@ import React, {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { fetchQuery } from "react-relay";
 import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
 import { pickActivePath } from "./navActive";
@@ -35,14 +35,19 @@ import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
 import useSparkRole from "@/hooks/useSparkRole";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
+import { setAppearance, useAppearance } from "@/theme/appearance";
 const TenantPicker = lazy(() => import("./TenantPicker"));
 import {
   ChevronDown,
   ChevronRight,
   Compass,
+  LogOut,
+  Mail,
+  Moon,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
+  Sun,
   X,
 } from "lucide-react";
 import useSidebarCounts from "@/hooks/useSidebarCounts";
@@ -199,6 +204,7 @@ const SECTIONS: NavSection[] = [
   },
   {
     title: "Recaps",
+    clientTitle: "Recaps & Insights",
     pinned: true,
     items: [
       {
@@ -214,6 +220,13 @@ const SECTIONS: NavSection[] = [
         clientLabel: "Photos",
       },
       {
+        label: "Reports & ROI",
+        Icon: BarChart3,
+        to: "/reports",
+        clientLabel: "Reports & ROI",
+        clientOnly: true,
+      },
+      {
         label: "Missing Recaps",
         Icon: FileText,
         to: "/recaps/missing",
@@ -223,8 +236,8 @@ const SECTIONS: NavSection[] = [
   },
   {
     title: "Analytics",
-    clientTitle: "Insights",
     pinned: true,
+    adminOnly: true,
     items: [
       {
         label: "Reports & ROI",
@@ -493,7 +506,7 @@ const RailTooltip: React.FC<{ tip: RailTipState | null }> = ({ tip }) => {
     <div
       role="tooltip"
       data-testid="spark-rail-tooltip"
-      className="spark-rail-tip hidden md:inline-flex"
+      className="spark-dark-surface spark-rail-tip hidden md:inline-flex"
       style={{
         transform: `translate3d(${tip.visible ? 0 : -4}px, calc(${tip.top}px - 50%), 0)`,
         opacity: tip.visible ? 1 : 0,
@@ -503,7 +516,7 @@ const RailTooltip: React.FC<{ tip: RailTipState | null }> = ({ tip }) => {
       {tip.badgeText ? (
         tip.quietBadge ? (
           <span
-            className="text-[11px] tabular-nums"
+            className="text-xs tabular-nums"
             style={{ color: "rgba(242, 243, 238, 0.54)" }}
           >
             {tip.badgeText}
@@ -641,7 +654,7 @@ const RailMoreFlyout: React.FC<{
                 role="menu"
                 data-testid="spark-rail-more-flyout"
                 aria-label="Secondary navigation"
-                className="spark-rail-flyout spark-scroll-thin fixed left-[78px] z-[85] w-[252px] max-h-[min(72vh,460px)] overflow-y-auto rounded-xl p-1.5"
+                className="spark-dark-surface spark-rail-flyout spark-scroll-thin fixed left-[78px] z-[85] w-[252px] max-h-[min(72vh,460px)] overflow-y-auto rounded-xl p-1.5"
                 style={{
                   top: panelTop,
                   background: "var(--spark-obsidian-elev, #131519)",
@@ -665,7 +678,7 @@ const RailMoreFlyout: React.FC<{
                       }
                     >
                       <div
-                        className="px-2.5 py-1 text-[11px] font-medium select-none"
+                        className="px-2.5 py-1 text-xs font-medium select-none"
                         style={{ color: "rgba(242, 243, 238, 0.48)" }}
                       >
                         {sectionTitle}
@@ -1142,13 +1155,29 @@ const SidebarNav: React.FC<{
 export const SparkSidebar: React.FC = () => {
   const { user, token, tenantId, tenantUuid, tenantMeta, tenantSlug, workspaceRole } =
     useAuthStore();
+  const logout = useAuthStore((s) => s.logout);
+  const navigate = useNavigate();
   const { pathname } = useLocation();
   const { isClient } = useSparkRole();
+  const appearance = useAppearance();
   const workspaceEpoch = useWorkspaceEpoch();
   const { open, setOpen, collapsed, toggleCollapsed } = useMobileNav();
   const [railTip, setRailTip] = useState<RailTipState | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountMenuPos, setAccountMenuPos] = useState<{
+    left: number;
+    bottom: number;
+  }>({ left: 12, bottom: 72 });
+  const accountContainerRef = useRef<HTMLDivElement | null>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const accountFlyoutRef = useRef<HTMLDivElement | null>(null);
   const showTimerRef = useRef<number | null>(null);
   const warmUntilRef = useRef<number>(0);
+
+  useDismissableLayer(accountOpen, () => setAccountOpen(false), accountContainerRef, {
+    priority: LAYER_PRIORITY.MENU,
+    ignoreRefs: [accountFlyoutRef],
+  });
 
   const clearTipTimers = useCallback(() => {
     if (showTimerRef.current !== null) {
@@ -1352,7 +1381,7 @@ export const SparkSidebar: React.FC = () => {
       }}
     >
       <span
-        className="w-5 h-5 rounded-[6px] text-[10px] font-semibold flex items-center justify-center shrink-0"
+        className="w-5 h-5 rounded-[6px] text-xs leading-none font-semibold flex items-center justify-center shrink-0"
         style={{
           background: "rgba(var(--spark-accent-rgb),0.12)",
           color: "var(--spark-lime)",
@@ -1423,13 +1452,36 @@ export const SparkSidebar: React.FC = () => {
 
   const ctaLabel = isClient ? "New Request" : "Create Request";
   const userName = user?.firstName ?? user?.email ?? "User";
+  const userFullName =
+    [user?.firstName, user?.lastName].filter(Boolean).join(" ") || userName;
   const userRoleLabel = isClient ? "Client view" : "Ignite Productions";
+
+  const toggleAccountMenu = () => {
+    hideTip(true);
+    setAccountOpen((prev) => {
+      if (!prev && accountTriggerRef.current && typeof window !== "undefined") {
+        const rect = accountTriggerRef.current.getBoundingClientRect();
+        const bottom = Math.max(
+          16,
+          Math.round(window.innerHeight - rect.top + 8),
+        );
+        const left = collapsed
+          ? 78
+          : Math.max(12, Math.round(rect.left));
+        setAccountMenuPos({
+          left,
+          bottom: collapsed ? Math.max(16, Math.round(window.innerHeight - rect.bottom)) : bottom,
+        });
+      }
+      return !prev;
+    });
+  };
 
   return (
     <RailTipContext.Provider value={railTipCtx}>
       <aside
         className={[
-          "spark-sidebar shrink-0 flex flex-col h-dvh min-h-0 w-64",
+          "spark-sidebar spark-dark-surface shrink-0 flex flex-col h-dvh min-h-0 w-64",
           collapsed ? "is-collapsed md:w-[4.5rem]" : "md:w-64",
           "fixed inset-y-0 left-0 z-50 backdrop-blur-md md:backdrop-blur-none transition-[width,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:sticky md:top-0 md:bottom-auto md:translate-x-0 md:z-40",
           open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
@@ -1597,7 +1649,8 @@ export const SparkSidebar: React.FC = () => {
         {/* Footer — adds a quiet persistent expand control in collapsed mode
             for touch & discoverability alongside the interactive user avatar. */}
         <div
-          className="spark-sidebar-footer px-3 py-3 shrink-0 flex items-center gap-3"
+          ref={accountContainerRef}
+          className="spark-sidebar-footer px-3 py-3 shrink-0 flex items-center gap-2"
           style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
         >
           {collapsed ? (
@@ -1631,10 +1684,16 @@ export const SparkSidebar: React.FC = () => {
               <PanelLeftOpen size={15} strokeWidth={1.8} />
             </button>
           ) : null}
-          <span
-            className="spark-avatar"
+          <button
+            ref={accountTriggerRef}
+            type="button"
+            data-testid="sidebar-account-trigger"
+            aria-haspopup="menu"
+            aria-expanded={accountOpen}
+            aria-label={`Account menu for ${userFullName}`}
+            onClick={toggleAccountMenu}
             onMouseEnter={(e) => {
-              if (collapsed) {
+              if (collapsed && !accountOpen) {
                 showTip(e.currentTarget, {
                   label: userName,
                   badgeText: userRoleLabel,
@@ -1645,19 +1704,170 @@ export const SparkSidebar: React.FC = () => {
             onMouseLeave={() => {
               if (collapsed) hideTip();
             }}
+            onFocus={(e) => {
+              if (collapsed && !accountOpen) {
+                showTip(
+                  e.currentTarget,
+                  {
+                    label: userName,
+                    badgeText: userRoleLabel,
+                    quietBadge: true,
+                  },
+                  true,
+                );
+              }
+            }}
+            onBlur={() => {
+              if (collapsed) hideTip();
+            }}
+            className={`spark-focus-ring flex items-center gap-3 rounded-[10px] text-left transition-colors hover:bg-white/[0.07] cursor-pointer ${
+              collapsed
+                ? "md:p-0.5 md:w-auto flex-1 min-w-0 p-1 -m-1"
+                : "flex-1 min-w-0 p-1.5 -m-1.5"
+            }`}
+            style={{ background: "transparent", border: "none", color: "inherit" }}
           >
-            {initial}
-          </span>
-          <div className="flex-1 min-w-0 spark-sidebar-expand-only">
-            <p className="text-sm font-semibold truncate">{userName}</p>
-            <p
-              className="text-xs truncate"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              {userRoleLabel}
-            </p>
-          </div>
+            <span className="spark-avatar shrink-0" aria-hidden="true">
+              {initial}
+            </span>
+            <span className="flex-1 min-w-0 spark-sidebar-expand-only">
+              <span className="block text-sm font-semibold truncate">
+                {userName}
+              </span>
+              <span
+                className="block text-xs truncate"
+                style={{ color: "rgba(242, 243, 238, 0.56)" }}
+              >
+                {userRoleLabel}
+              </span>
+            </span>
+          </button>
         </div>
+
+        {accountOpen
+          ? (() => {
+              const menuNode = (
+                <div
+                  ref={accountFlyoutRef}
+                  role="menu"
+                  data-testid="sidebar-account-menu"
+                  aria-label="Account actions"
+                  className="spark-dark-surface spark-rail-flyout fixed z-[85] w-60 rounded-xl p-1.5"
+                  style={{
+                    left: accountMenuPos.left,
+                    bottom: accountMenuPos.bottom,
+                    background: "var(--spark-obsidian-elev, #131519)",
+                    color: "#f2f3ee",
+                    border: "1px solid rgba(255, 255, 255, 0.1)",
+                    fontFamily: "var(--spark-font-sans, var(--font-body))",
+                    boxShadow:
+                      "0 20px 48px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.04)",
+                  }}
+                >
+                  <div className="px-2.5 py-2">
+                    <p className="text-sm font-semibold truncate text-[#f2f3ee]">
+                      {userFullName}
+                    </p>
+                    {user?.email ? (
+                      <p
+                        className="text-xs truncate"
+                        style={{ color: "rgba(242, 243, 238, 0.58)" }}
+                      >
+                        {user.email}
+                      </p>
+                    ) : null}
+                    <p
+                      className="text-xs mt-1 truncate"
+                      style={{ color: "rgba(242, 243, 238, 0.48)" }}
+                    >
+                      {userRoleLabel}
+                    </p>
+                  </div>
+                  <div
+                    className="my-1"
+                    style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
+                  />
+                  <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        setOpen(false);
+                        navigate("/email-preferences");
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
+                    >
+                      <Mail size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
+                      <span>Email preferences</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAppearance(appearance === "light" ? "dark" : "light");
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        {appearance === "light" ? (
+                          <Sun size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
+                        ) : (
+                          <Moon size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
+                        )}
+                        <span>Appearance</span>
+                      </span>
+                      <span
+                        className="text-xs"
+                        style={{ color: "rgba(242, 243, 238, 0.58)" }}
+                      >
+                        {appearance === "light" ? "Light" : "Dark"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        setOpen(false);
+                        navigate("/help");
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
+                    >
+                      <HelpCircle size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
+                      <span>Help &amp; Support</span>
+                    </button>
+                  </div>
+                  <div
+                    className="my-1"
+                    style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
+                  />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountOpen(false);
+                      setOpen(false);
+                      logout();
+                      navigate("/login");
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] text-[#f2f3ee] hover:text-[#ff7a7a] cursor-pointer"
+                    style={{ background: "transparent", border: "none" }}
+                  >
+                    <LogOut size={14} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
+                    <span>Log out</span>
+                  </button>
+                </div>
+              );
+              if (typeof document !== "undefined" && document.body) {
+                return createPortal(menuNode, document.body);
+              }
+              return menuNode;
+            })()
+          : null}
 
         {collapsed ? <RailTooltip tip={railTip} /> : null}
       </aside>

@@ -1,5 +1,7 @@
+import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { CalendarPlus, Eye, Store } from "lucide-react";
+import { Calendar, CalendarPlus, Eye, MoreHorizontal, Store } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   formatUpcomingDayHeading as fmtDay,
   formatUpcomingTimeRange as fmtTimeRange,
@@ -116,11 +118,20 @@ function Row({
   onPeekStore?: (row: UpcomingRow) => void;
 }) {
   const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    mobileMenuOpen,
+    () => setMobileMenuOpen(false),
+    mobileMenuRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
   const t = fmtTimeRange(row.startRaw, row.endRaw);
   const to =
     row.source === "event" ? `/event/view/${row.uuid}` : `/request/view/${row.uuid}`;
   const name = row.name.trim() || "Untitled";
   const canReschedule = Boolean(onReschedule) && isUpcomingRowReschedulable(row);
+  const hasAnyAction = Boolean(onPeek || onDownloadIcs || onPeekStore || canReschedule);
   return (
     <li
       className="flex items-center justify-between gap-2 transition-colors"
@@ -181,67 +192,164 @@ function Row({
         </span>
       </Link>
       <div className="shrink-0 mr-3 flex items-center gap-1.5">
-        {onPeek ? (
-          <button
-            type="button"
-            onClick={() => onPeek(row)}
-            className="p-1.5 rounded-lg text-xs transition hover:opacity-80 cursor-pointer"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text-secondary)",
-              background: "transparent",
-            }}
-            aria-label={`Quick peek ${name}`}
-            title="Quick peek (J/K to step)"
-          >
-            <Eye size={14} strokeWidth={1.8} />
-          </button>
-        ) : null}
-        {onDownloadIcs ? (
-          <button
-            type="button"
-            onClick={() => onDownloadIcs(row)}
-            className="p-1.5 rounded-lg text-xs transition hover:opacity-80 cursor-pointer"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text-secondary)",
-              background: "transparent",
-            }}
-            aria-label={`Download .ics calendar invite for ${name}`}
-            title="Download .ics invite"
-          >
-            <CalendarPlus size={14} strokeWidth={1.8} />
-          </button>
-        ) : null}
-        {onPeekStore ? (
-          <button
-            type="button"
-            onClick={() => onPeekStore(row)}
-            className="p-1.5 rounded-lg text-xs transition hover:opacity-80 cursor-pointer"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text-secondary)",
-              background: "transparent",
-            }}
-            aria-label={`Peek store profile for ${name}`}
-            title="Store profile & history"
-          >
-            <Store size={14} strokeWidth={1.8} />
-          </button>
-        ) : null}
-        {canReschedule ? (
-          <button
-            type="button"
-            onClick={() => onReschedule?.(row)}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-medium transition hover:opacity-80 cursor-pointer"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text-secondary)",
-              background: "transparent",
-            }}
-          >
-            Change date
-          </button>
+        {/* Desktop (>= sm) inline actions */}
+        <div className="hidden sm:flex items-center gap-1.5">
+          {onPeek ? (
+            <button
+              type="button"
+              onClick={() => onPeek(row)}
+              className="p-1.5 rounded-lg text-xs transition hover:opacity-80 cursor-pointer"
+              style={{
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
+                background: "transparent",
+              }}
+              aria-label={`Quick peek ${name}`}
+              title="Quick peek (J/K to step)"
+            >
+              <Eye size={14} strokeWidth={1.8} />
+            </button>
+          ) : null}
+          {onDownloadIcs ? (
+            <button
+              type="button"
+              onClick={() => onDownloadIcs(row)}
+              className="p-1.5 rounded-lg text-xs transition hover:opacity-80 cursor-pointer"
+              style={{
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
+                background: "transparent",
+              }}
+              aria-label={`Download .ics calendar invite for ${name}`}
+              title="Download .ics invite"
+            >
+              <CalendarPlus size={14} strokeWidth={1.8} />
+            </button>
+          ) : null}
+          {onPeekStore ? (
+            <button
+              type="button"
+              onClick={() => onPeekStore(row)}
+              className="p-1.5 rounded-lg text-xs transition hover:opacity-80 cursor-pointer"
+              style={{
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
+                background: "transparent",
+              }}
+              aria-label={`Peek store profile for ${name}`}
+              title="Store profile & history"
+            >
+              <Store size={14} strokeWidth={1.8} />
+            </button>
+          ) : null}
+          {canReschedule ? (
+            <button
+              type="button"
+              onClick={() => onReschedule?.(row)}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium transition hover:opacity-80 cursor-pointer"
+              style={{
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
+                background: "transparent",
+              }}
+            >
+              Change date
+            </button>
+          ) : null}
+        </div>
+
+        {/* Mobile (< sm) compact overflow menu */}
+        {hasAnyAction ? (
+          <div ref={mobileMenuRef} className="sm:hidden relative">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={mobileMenuOpen}
+              aria-label={`More actions for ${name}`}
+              className="p-1.5 rounded-lg text-xs transition hover:opacity-80 cursor-pointer"
+              style={{
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
+                background: mobileMenuOpen ? "var(--spark-surface-2)" : "transparent",
+              }}
+            >
+              <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden="true" />
+            </button>
+            {mobileMenuOpen ? (
+              <div
+                role="menu"
+                aria-label={`Actions for ${name}`}
+                className="absolute right-0 top-full mt-1.5 w-44 rounded-xl p-1.5 z-30 flex flex-col gap-0.5"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  boxShadow: "var(--spark-elev-2, 0 12px 28px rgba(0,0,0,0.2))",
+                }}
+              >
+                {onPeek ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onPeek(row);
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer bg-transparent border-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <Eye size={13.5} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Quick peek</span>
+                  </button>
+                ) : null}
+                {onDownloadIcs ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onDownloadIcs(row);
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer bg-transparent border-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <CalendarPlus size={13.5} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Download .ics</span>
+                  </button>
+                ) : null}
+                {onPeekStore ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onPeekStore(row);
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer bg-transparent border-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <Store size={13.5} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Store profile</span>
+                  </button>
+                ) : null}
+                {canReschedule ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onReschedule?.(row);
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer bg-transparent border-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <Calendar size={13.5} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Change date</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </li>

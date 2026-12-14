@@ -294,22 +294,9 @@ const BARow: React.FC<{
   const [menuOpen, setMenuOpen] = useState(false);
   const [punchEditKind, setPunchEditKind] = useState<"in" | "out" | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const punchWrapRef = useRef<HTMLDivElement | null>(null);
   useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
     priority: LAYER_PRIORITY.MENU,
   });
-
-  useEffect(() => {
-    if (!punchEditKind || !punchWrapRef.current) return;
-    const targetLabel = punchEditKind === "in" ? "Edit in" : "Edit out";
-    const buttons = punchWrapRef.current.querySelectorAll("button");
-    for (const btn of buttons) {
-      if (btn.textContent?.trim() === targetLabel) {
-        btn.click();
-        break;
-      }
-    }
-  }, [punchEditKind]);
 
   return (
     <div className="spark-live-ba-row">
@@ -428,23 +415,15 @@ const BARow: React.FC<{
         )}
       </div>
 
-      <div
-        ref={punchWrapRef}
-        className="spark-live-ba-punch"
-        onClick={(e) => {
-          if (!punchEditKind) return;
-          const btn = (e.target as HTMLElement | null)?.closest("button");
-          if (btn && btn.textContent?.trim() === "Cancel") {
-            setPunchEditKind(null);
-          }
-        }}
-      >
+      <div className="spark-live-ba-punch">
         <AdminPunchControls
           eventUuid={eventUuid}
           ambassadorUuid={ba.ambassadorUuid}
           status={ba.status}
           clockInAt={punchEditKind ? ba.clockInAt : null}
           clockOutAt={punchEditKind ? ba.clockOutAt : null}
+          externalEditKind={punchEditKind}
+          onCancelEdit={() => setPunchEditKind(null)}
           referenceLocalIso={shiftStartLocal}
           referenceInstantIso={shiftStartTime}
           utcOffsetMinutes={venueOffsetMinutes}

@@ -15,7 +15,6 @@ import ClientProgramSnapshot, {
   type ClientPurchaseIntentSummary,
 } from "./ClientProgramSnapshot";
 import ClientFieldProofStrip from "./ClientFieldProofStrip";
-import ClientWelcomeBanner from "./ClientWelcomeBanner";
 import ProgramPacingBar from "./ProgramPacingBar";
 import {
   readClientDashboardTabFromHash,
@@ -905,7 +904,7 @@ const ClientInner: React.FC = () => {
         </Suspense>
       ) : (<>
 
-      {/* For brand-new workspaces with zero live data, surface onboarding + welcome prominently at top. */}
+      {/* For brand-new workspaces with zero live data, surface unified onboarding + quick-start links at top. */}
       {!hasLiveProgram ? (
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
@@ -916,13 +915,6 @@ const ClientInner: React.FC = () => {
             />
           </Suspense>
         </ErrorBoundary>
-      ) : null}
-
-      {activeTab === "overview" ? (
-        <ClientWelcomeBanner
-          brandName={brandLabel}
-          hasLiveProgram={hasLiveProgram}
-        />
       ) : null}
 
       {/* Tab content */}
@@ -1060,6 +1052,7 @@ const ClientInner: React.FC = () => {
                     rangeLabel={horizonWindow.heading}
                     sectionTitle="Program performance"
                     purchaseIntent={activePurchaseIntent}
+                    collapseWhenEmpty={!hasLiveProgram}
                     headerControls={
                       <button
                         type="button"
@@ -1121,7 +1114,7 @@ const ClientInner: React.FC = () => {
                                 <div className="skeleton-block h-4 w-32 rounded" />
                                 <div className="skeleton-block h-3 w-20 rounded" />
                               </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                                 {[0, 1, 2, 3].map((idx) => (
                                   <div key={idx} className="space-y-1.5">
                                     <div className="skeleton-block w-full aspect-[4/3] rounded-[8px]" />
@@ -1339,7 +1332,7 @@ const ClientInner: React.FC = () => {
             open={approvalsOpen}
             onOpenChange={setApprovalsOpen}
             title="Approvals"
-            eyebrow="NEEDS YOU"
+            eyebrow="Needs you"
           >
             <div className="p-4">
               <ErrorBoundary

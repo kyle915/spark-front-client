@@ -1210,6 +1210,35 @@ export const RecapCard: React.FC<{
   );
 };
 
+const RECAPS_LIST_SCROLL_KEY_PREFIX = "spark:recaps-list-scroll:v1";
+const RECAPS_LIST_SCROLL_TTL_MS = 30 * 60 * 1000;
+
+function buildRecapsScrollStorageKey(
+  tenantId: string | null | undefined,
+  returnHref: string,
+): string {
+  return `${RECAPS_LIST_SCROLL_KEY_PREFIX}:${tenantId || "default"}:${returnHref}`;
+}
+
+function readRecapsScrollTop(): number {
+  if (typeof document === "undefined") return 0;
+  const scroller = document.querySelector<HTMLElement>(".spark-main-scroll");
+  if (scroller) return scroller.scrollTop;
+  return typeof window !== "undefined" ? window.scrollY : 0;
+}
+
+function writeRecapsScrollTop(top: number): void {
+  if (typeof document === "undefined") return;
+  const scroller = document.querySelector<HTMLElement>(".spark-main-scroll");
+  if (scroller) {
+    scroller.scrollTop = top;
+    return;
+  }
+  if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+    window.scrollTo({ top, behavior: "auto" });
+  }
+}
+
 const recapHref = (
   r: Recap,
   listStatus?: StatusKey,
@@ -3309,8 +3338,105 @@ export default function SparkRecapsList() {
     });
   }, [isClient, queueItems, currentReturnHref]);
 
+  const scrollStorageKey = useMemo(
+    () => buildRecapsScrollStorageKey(tenantId, currentReturnHref),
+    [tenantId, currentReturnHref],
+  );
+  const lastScrollTopRef = useRef<number>(0);
+  const restoredScrollKeyRef = useRef<string | null>(null);
+
+  const saveListScrollPosition = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const liveTop = readRecapsScrollTop();
+    const top = liveTop > 0 ? liveTop : lastScrollTopRef.current;
+    try {
+      if (top > 0) {
+        window.sessionStorage.setItem(
+          scrollStorageKey,
+          JSON.stringify({ top, savedAt: Date.now() }),
+        );
+      } else {
+        window.sessionStorage.removeItem(scrollStorageKey);
+      }
+    } catch {
+      // Ignore sessionStorage quota or privacy restrictions.
+    }
+  }, [scrollStorageKey]);
+
+  // Track the active scroll container (.spark-main-scroll) so navigating away
+  // to a recap detail and coming back lands on the exact same row.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const scroller = document.querySelector<HTMLElement>(".spark-main-scroll");
+    if (!scroller) return;
+    lastScrollTopRef.current = scroller.scrollTop;
+    const onScroll = () => {
+      lastScrollTopRef.current = scroller.scrollTop;
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      if (lastScrollTopRef.current > 0 && typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(
+            scrollStorageKey,
+            JSON.stringify({
+              top: lastScrollTopRef.current,
+              savedAt: Date.now(),
+            }),
+          );
+        } catch {
+          // Ignore sessionStorage restrictions.
+        }
+      }
+    };
+  }, [scrollStorageKey]);
+
+  // Restore saved scroll position once list items render for this route/filter key.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (visibleRecaps.length === 0) return;
+    if (restoredScrollKeyRef.current === scrollStorageKey) return;
+    let targetTop = 0;
+    try {
+      const raw = window.sessionStorage.getItem(scrollStorageKey);
+      if (!raw) {
+        restoredScrollKeyRef.current = scrollStorageKey;
+        return;
+      }
+      const parsed = JSON.parse(raw) as { top?: unknown; savedAt?: unknown };
+      if (
+        typeof parsed?.top !== "number" ||
+        !Number.isFinite(parsed.top) ||
+        parsed.top <= 0 ||
+        typeof parsed.savedAt !== "number" ||
+        Date.now() - parsed.savedAt > RECAPS_LIST_SCROLL_TTL_MS
+      ) {
+        window.sessionStorage.removeItem(scrollStorageKey);
+        restoredScrollKeyRef.current = scrollStorageKey;
+        return;
+      }
+      targetTop = parsed.top;
+    } catch {
+      restoredScrollKeyRef.current = scrollStorageKey;
+      return;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      writeRecapsScrollTop(targetTop);
+      lastScrollTopRef.current = targetTop;
+      restoredScrollKeyRef.current = scrollStorageKey;
+      try {
+        window.sessionStorage.removeItem(scrollStorageKey);
+      } catch {
+        // Ignore sessionStorage restrictions.
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [scrollStorageKey, visibleRecaps.length]);
+
   const handleOpenRecap = useCallback(
     (r: Recap, e?: React.MouseEvent) => {
+      saveListScrollPosition();
       if (!isClient && queueItems.length > 0) {
         saveRecapReviewQueue({
           items: queueItems,
@@ -3344,7 +3470,14 @@ export default function SparkRecapsList() {
         openPeek(r.uuid);
       }
     },
-    [currentReturnHref, environment, isClient, openPeek, queueItems],
+    [
+      currentReturnHref,
+      environment,
+      isClient,
+      openPeek,
+      queueItems,
+      saveListScrollPosition,
+    ],
   );
 
   const openNextReview = useCallback(async () => {
@@ -3353,6 +3486,7 @@ export default function SparkRecapsList() {
       statusFilter === "needs_review" || statusFilter === "draft";
     const nextInVisible = pickNextReviewItem(queueItems);
     if (onNeedsReview && nextInVisible) {
+      saveListScrollPosition();
       saveRecapReviewQueue({
         items: queueItems,
         lastOpenedUuid: nextInVisible.uuid,
@@ -3428,6 +3562,7 @@ export default function SparkRecapsList() {
         showAlert("Nothing waiting for review.", "info");
         return;
       }
+      saveListScrollPosition();
       saveRecapReviewQueue({
         items: fetchedQueueItems,
         lastOpenedUuid: next.uuid,
@@ -3451,6 +3586,7 @@ export default function SparkRecapsList() {
     queueItems,
     returnFilters,
     reviewNextBusy,
+    saveListScrollPosition,
     showAlert,
     statusFilter,
     tenantId,
@@ -4322,7 +4458,11 @@ export default function SparkRecapsList() {
             triageReady &&
             (triageCounts.clean > 0 || triageCounts.needsEyes > 0) && (
               <div
-                className="hidden sm:inline-flex items-center gap-1.5 shrink-0"
+                className={
+                  triageCounts.clean > 0
+                    ? "inline-flex items-center gap-1.5 shrink-0"
+                    : "hidden sm:inline-flex items-center gap-1.5 shrink-0"
+                }
                 role="group"
                 aria-label="Fast clean recap triage"
               >
@@ -4335,7 +4475,7 @@ export default function SparkRecapsList() {
                     )
                   }
                   title="Filter to zero-flag Clean recaps ready for fast approval"
-                  className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
+                  className="hidden sm:inline-flex items-center rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
                   style={
                     triageFilter === "clean"
                       ? {
@@ -4359,7 +4499,7 @@ export default function SparkRecapsList() {
                       )
                     }
                     title="Filter to recaps with review flags requiring ops inspection"
-                    className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
+                    className="hidden sm:inline-flex items-center rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
                     style={
                       triageFilter === "needs_eyes"
                         ? {
@@ -4376,6 +4516,7 @@ export default function SparkRecapsList() {
                 {triageCounts.clean > 0 ? (
                   <button
                     type="button"
+                    data-testid="recaps-approve-clean-btn"
                     disabled={
                       isBulkApproving ||
                       isBulkApprovingClean ||
@@ -4383,7 +4524,7 @@ export default function SparkRecapsList() {
                     }
                     onClick={() => approveAllClean()}
                     title="Approve only Clean recaps with zero flags — Needs Eyes rows remain for manual review"
-                    className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition hover:bg-[var(--spark-surface-2)] disabled:opacity-50 tab-num"
+                    className="inline-flex items-center rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 whitespace-nowrap cursor-pointer transition hover:bg-[var(--spark-surface-2)] disabled:opacity-50 tab-num"
                     style={{
                       ...ghostBtn,
                       borderColor: "var(--spark-ok-border)",
@@ -5690,6 +5831,7 @@ export default function SparkRecapsList() {
                       : undefined
                   }
                   onOpenFull={(item) => {
+                    saveListScrollPosition();
                     const target = visibleRecaps.find((r) => r.uuid === item.uuid);
                     const href = target
                       ? recapHref(target, statusFilter, activationFilter, returnFilters)
@@ -5705,6 +5847,7 @@ export default function SparkRecapsList() {
                     navigate(href);
                   }}
                   onOpenRequest={(reqUuid) => {
+                    saveListScrollPosition();
                     setPeekUuid(null);
                     navigate(`/request/view/${reqUuid}`, {
                       state: { from: "/recaps/list" },
@@ -5940,6 +6083,7 @@ export default function SparkRecapsList() {
                   : undefined
               }
               onOpenFull={(item) => {
+                saveListScrollPosition();
                 const target = visibleRecaps.find((r) => r.uuid === item.uuid);
                 const href = target
                   ? recapHref(target, statusFilter, activationFilter, returnFilters)
@@ -5955,6 +6099,7 @@ export default function SparkRecapsList() {
                 navigate(href);
               }}
               onOpenRequest={(reqUuid) => {
+                saveListScrollPosition();
                 setPeekUuid(null);
                 navigate(`/request/view/${reqUuid}`, {
                   state: { from: "/recaps/list" },

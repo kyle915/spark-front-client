@@ -64,11 +64,22 @@ import type { ArchiveGigTemplateMutation as ArchiveGigTemplateMutationType } fro
 // createGigTemplate instead, because it seeds from the CURRENT (unsaved)
 // modal fields before the job is posted.
 import BAProfileModal from "@/components/pages/talent/BAProfileModal";
+import {
+  AlertTriangle,
+  Clock,
+  ShieldCheck,
+} from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { kindColor, kindLabel } from "@/lib/academy";
 import { inputColorScheme } from "@/theme/inputColorScheme";
+import { SmartBaMatchesQuery } from "@/api/queries/SmartBaMatchesQuery";
+import type { SmartBaMatchesQuery as SmartBaMatchesQueryType } from "@api/queries/__generated__/SmartBaMatchesQuery.graphql";
+import {
+  resolveCandidateConflict,
+  type CandidateConflictInput,
+} from "@/components/staffing/conflictHelpers";
 
 /**
  * A required-reading row, sourced from the backend `academyModulesAdmin`
@@ -185,20 +196,121 @@ const fmtApplied = (raw: string | null | undefined): string => {
   }
 };
 
+type ApplicantReadinessMeta = CandidateConflictInput & {
+  isComplianceReady?: boolean | null;
+  readinessMissing?: ReadonlyArray<string> | null;
+};
+
+const ApplicantReadinessLoader: React.FC<{
+  eventId: string;
+  tenantId: string | null;
+  onLoaded: (map: Map<string, ApplicantReadinessMeta>) => void;
+}> = ({ eventId, tenantId, onLoaded }) => {
+  const data = useLazyLoadQuery<SmartBaMatchesQueryType>(
+    SmartBaMatchesQuery,
+    { eventId, tenantId, limit: 100 },
+    { fetchPolicy: "store-or-network" },
+  );
+  useEffect(() => {
+    const map = new Map<string, ApplicantReadinessMeta>();
+    for (const m of data?.smartBaMatches ?? []) {
+      if (!m) continue;
+      const entry: ApplicantReadinessMeta = {
+        hasTimeConflict: m.hasTimeConflict,
+        hasTravelWarning: m.hasTravelWarning,
+        travelBufferMinutes: m.travelBufferMinutes,
+        conflictSummary: m.conflictSummary ?? null,
+        isComplianceReady: m.isComplianceReady,
+        readinessMissing: m.readinessMissing ?? null,
+      };
+      if (m.baUuid) map.set(String(m.baUuid), entry);
+      if (m.baId) map.set(String(m.baId), entry);
+    }
+    onLoaded(map);
+  }, [data, onLoaded]);
+  return null;
+};
+
+async function callDeclineJobApplication(applicationId: string): Promise<{
+  supported: boolean;
+  success: boolean;
+  message: string;
+}> {
+  const endpoint = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
+  const token = useAuthStore.getState().token;
+  if (!endpoint || !token) {
+    return { supported: false, success: false, message: "" };
+  }
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `JWT ${token}`,
+      },
+      body: JSON.stringify({
+        query: `
+          mutation DeclineJobApplication($input: DeclineJobApplicationInput!) {
+            declineJobApplication(input: $input) {
+              success
+              message
+            }
+          }
+        `,
+        variables: { input: { applicationId } },
+      }),
+    });
+    const json = (await res.json()) as {
+      errors?: Array<{ message?: string }>;
+      data?: {
+        declineJobApplication?: { success?: boolean; message?: string };
+      };
+    };
+    const errMsg = json.errors?.map((e) => e.message ?? "").join("; ") ?? "";
+    if (
+      /Cannot query field|Unknown type|DeclineJobApplicationInput/i.test(errMsg)
+    ) {
+      return { supported: false, success: false, message: errMsg };
+    }
+    if (json.errors?.length) {
+      return { supported: true, success: false, message: errMsg };
+    }
+    const payload = json.data?.declineJobApplication;
+    return {
+      supported: true,
+      success: Boolean(payload?.success),
+      message: payload?.message ?? "",
+    };
+  } catch {
+    return { supported: false, success: false, message: "" };
+  }
+}
+
 /**
  * Real applicant-review panel (#181). Loads jobApplications for the job
  * and lets an admin accept one (assignAmbassadorToJob — which also
- * declines the rest + moves the job to filled). Replaces the old
- * placeholder roster.
+ * declines the rest + moves the job to filled) or decline individual
+ * applicants while surfacing compliance + schedule conflict signals.
  */
 const ApplicantsCard: React.FC<{
   jobId: string;
   jobUuid: string;
+  eventId?: string | null;
+  tenantId?: string | null;
   isAdmin: boolean;
   jobFilled: boolean;
   refetchKey?: number;
   onMutated?: () => void;
-}> = ({ jobId, jobUuid, isAdmin, jobFilled, refetchKey = 0, onMutated }) => {
+}> = ({
+  jobId,
+  jobUuid,
+  eventId,
+  tenantId,
+  isAdmin,
+  jobFilled,
+  refetchKey = 0,
+  onMutated,
+}) => {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
   const data = useLazyLoadQuery<JobApplicationsQueryType>(
@@ -209,10 +321,38 @@ const ApplicantsCard: React.FC<{
       fetchKey: refetchKey,
     },
   );
-  const apps = useMemo(() => data.jobApplications ?? [], [data]);
+  const rawApps = useMemo(() => data.jobApplications ?? [], [data]);
+  const [localDeclinedUuids, setLocalDeclinedUuids] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [readinessByBa, setReadinessByBa] = useState<
+    Map<string, ApplicantReadinessMeta>
+  >(() => new Map());
+  const handleReadinessLoaded = useCallback(
+    (map: Map<string, ApplicantReadinessMeta>) => setReadinessByBa(map),
+    [],
+  );
+  const apps = useMemo(
+    () =>
+      rawApps.map((a) =>
+        localDeclinedUuids.has(a.uuid) && a.status === "applied"
+          ? { ...a, status: "declined" }
+          : a,
+      ),
+    [rawApps, localDeclinedUuids],
+  );
   const [commit, inFlight] = useMutation<AssignAmbassadorToJobMutationType>(
     AssignAmbassadorToJobMutation,
   );
+  const [pendingAccept, setPendingAccept] = useState<{
+    ambassadorId: string;
+    name: string;
+  } | null>(null);
+  const [pendingDecline, setPendingDecline] = useState<{
+    applicationUuid: string;
+    name: string;
+  } | null>(null);
+  const [decliningUuid, setDecliningUuid] = useState<string | null>(null);
   // DM: open/get-or-create a JOB-scoped thread for this applicant, then
   // route to the admin Chat page with that thread pre-selected. Same
   // openChatThread mutation the BA profile modal uses — here we also pass
@@ -246,6 +386,7 @@ const ApplicantsCard: React.FC<{
     commit({
       variables: { input: { jobId, ambassadorId } },
       onCompleted: (res) => {
+        setPendingAccept(null);
         if (res.assignAmbassadorToJob?.success) {
           showAlert(`${name} accepted — others declined, job marked filled.`, "success");
           // Refetch job + applications via Relay instead of reloading the page.
@@ -257,8 +398,48 @@ const ApplicantsCard: React.FC<{
           );
         }
       },
-      onError: (e) => showAlert(`Accept failed: ${e.message}`, "error"),
+      onError: (e) => {
+        setPendingAccept(null);
+        showAlert(`Accept failed: ${e.message}`, "error");
+      },
     });
+  };
+
+  const handleRequestAccept = (ambassadorId: string, name: string) => {
+    if (inFlight) return;
+    if (counts.applied > 1) {
+      setPendingAccept({ ambassadorId, name });
+      return;
+    }
+    accept(ambassadorId, name);
+  };
+
+  const confirmDeclineApplicant = async () => {
+    if (!pendingDecline || decliningUuid) return;
+    const { applicationUuid, name } = pendingDecline;
+    setDecliningUuid(applicationUuid);
+    const result = await callDeclineJobApplication(applicationUuid);
+    setDecliningUuid(null);
+    setPendingDecline(null);
+    if (result.supported && result.success) {
+      showAlert(result.message || `Declined ${name}.`, "success");
+      onMutated?.();
+      return;
+    }
+    if (result.supported && !result.success) {
+      showAlert(result.message || `Couldn't decline ${name}.`, "error");
+      return;
+    }
+    // Optimistic session decline until another applicant is accepted or backend adds declineJobApplication.
+    setLocalDeclinedUuids((prev) => {
+      const next = new Set(prev);
+      next.add(applicationUuid);
+      return next;
+    });
+    showAlert(
+      `${name} declined for this shortlist. Remaining applicants stay open.`,
+      "info",
+    );
   };
 
   // Open (or get) the job-scoped DM thread, then navigate to /chat with
@@ -286,6 +467,17 @@ const ApplicantsCard: React.FC<{
 
   return (
     <div className="spark-card overflow-hidden flex flex-col">
+      {isAdmin && eventId && apps.length > 0 ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <ApplicantReadinessLoader
+              eventId={eventId}
+              tenantId={tenantId ?? null}
+              onLoaded={handleReadinessLoaded}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
       <div className="p-4 flex items-center justify-between border-b border-spark-border">
         <h3 className="font-bold">
           Applicants{" "}
@@ -346,6 +538,12 @@ const ApplicantsCard: React.FC<{
               .filter(Boolean)
               .join(" · ");
             const dmBusy = openingThread && dmBusyUuid === a.ambassadorUuid;
+            const readiness =
+              readinessByBa.get(String(a.ambassadorUuid)) ??
+              readinessByBa.get(String(a.ambassadorId)) ??
+              null;
+            const conflict = resolveCandidateConflict(readiness);
+            const missingItems = (readiness?.readinessMissing ?? []).filter(Boolean);
             return (
               <li
                 key={a.uuid}
@@ -353,7 +551,7 @@ const ApplicantsCard: React.FC<{
                   i < filteredApps.length - 1 ? "border-b border-spark-border" : ""
                 }`.trim()}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-start sm:items-center gap-3">
                   {a.ambassadorImage ? (
                     <button
                       type="button"
@@ -361,7 +559,7 @@ const ApplicantsCard: React.FC<{
                         setProfile({ uuid: a.ambassadorUuid, name })
                       }
                       title={`View ${name}'s profile`}
-                      className="p-0 border-0 bg-transparent"
+                      className="p-0 border-0 bg-transparent shrink-0"
                     >
                       <img
                         src={a.ambassadorImage}
@@ -381,13 +579,13 @@ const ApplicantsCard: React.FC<{
                         setProfile({ uuid: a.ambassadorUuid, name })
                       }
                       title={`View ${name}'s profile`}
-                      className="spark-avatar cursor-pointer border-0"
+                      className="spark-avatar cursor-pointer border-0 shrink-0"
                     >
                       {initialsOf(a.ambassadorFirstName, a.ambassadorLastName)}
                     </button>
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <button
                         type="button"
                         onClick={() =>
@@ -399,16 +597,68 @@ const ApplicantsCard: React.FC<{
                         {name}
                       </button>
                       <span className={STATUS_CHIP[a.status] ?? "chip chip-muted"}>
-                        {a.status.toUpperCase()}
+                        {a.status[0]?.toUpperCase() + a.status.slice(1)}
                       </span>
+                      {readiness?.isComplianceReady === false ? (
+                        <span
+                          className="chip chip-sm chip-orange inline-flex items-center gap-1"
+                          title={
+                            missingItems.length > 0
+                              ? `Missing compliance: ${missingItems.join(", ")}`
+                              : "Compliance paperwork incomplete"
+                          }
+                        >
+                          <AlertTriangle size={11} strokeWidth={2.1} aria-hidden="true" />
+                          <span>
+                            {missingItems.length > 0
+                              ? `Missing: ${missingItems.slice(0, 2).join(", ")}`
+                              : "Compliance needed"}
+                          </span>
+                        </span>
+                      ) : readiness?.isComplianceReady === true ? (
+                        <span
+                          className="chip chip-sm chip-lime inline-flex items-center gap-1"
+                          title="All required compliance items verified"
+                        >
+                          <ShieldCheck size={11} strokeWidth={2.1} aria-hidden="true" />
+                          <span>Compliant</span>
+                        </span>
+                      ) : null}
+                      {conflict.kind === "double_booked" ? (
+                        <span
+                          className="chip chip-sm chip-orange inline-flex items-center gap-1"
+                          title={conflict.summary || "Overlaps another assigned shift"}
+                        >
+                          <AlertTriangle size={11} strokeWidth={2.1} aria-hidden="true" />
+                          <span>{conflict.badgeLabel}</span>
+                        </span>
+                      ) : conflict.kind === "tight_travel" ? (
+                        <span
+                          className="chip chip-sm chip-gold inline-flex items-center gap-1"
+                          title={conflict.summary || "Tight travel window between shifts"}
+                        >
+                          <Clock size={11} strokeWidth={2.1} aria-hidden="true" />
+                          <span>{conflict.badgeLabel}</span>
+                        </span>
+                      ) : null}
                     </div>
-                    <p
-                      className="mono text-[10px] uppercase mt-0.5 truncate text-spark-meta"
-                      style={{ letterSpacing: "0.14em" }}
-                    >
+                    <p className="text-xs mt-0.5 truncate text-spark-meta">
                       {contact}
-                      {a.appliedAt ? ` · applied ${fmtApplied(a.appliedAt)}` : ""}
+                      {a.appliedAt ? ` · Applied ${fmtApplied(a.appliedAt)}` : ""}
                     </p>
+                    {conflict.kind !== "none" && conflict.summary ? (
+                      <p
+                        className="text-xs mt-1 m-0"
+                        style={{
+                          color:
+                            conflict.kind === "double_booked"
+                              ? "var(--spark-orange)"
+                              : "var(--spark-warn-badge-ink, var(--spark-orange))",
+                        }}
+                      >
+                        {conflict.summary}
+                      </p>
+                    ) : null}
                     {a.note ? (
                       <p className="text-xs mt-1 text-spark-secondary">
                         “{a.note}”
@@ -420,40 +670,47 @@ const ApplicantsCard: React.FC<{
                         onClick={() =>
                           setProfile({ uuid: a.ambassadorUuid, name })
                         }
-                        className="mono text-[10px]"
-                        style={{
-                          letterSpacing: "0.14em",
-                          color: "var(--spark-sky)",
-                        }}
+                        className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                        style={{ color: "var(--spark-sky)" }}
                       >
-                        VIEW PROFILE
+                        View profile
                       </button>
                       <button
                         type="button"
                         onClick={() => messageApplicant(a.ambassadorUuid)}
                         disabled={dmBusy}
-                        className="mono text-[10px] text-spark-lime"
-                        style={{
-                          letterSpacing: "0.14em",
-                          opacity: dmBusy ? 0.5 : 1,
-                        }}
+                        className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline text-spark-lime disabled:opacity-50"
                       >
-                        {dmBusy ? "OPENING…" : "MESSAGE"}
+                        {dmBusy ? "Opening…" : "Message"}
                       </button>
                     </div>
                   </div>
                   {canAccept ? (
-                    <button
-                      onClick={() => accept(a.ambassadorId, name)}
-                      disabled={inFlight}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 bg-spark-lime"
-                      style={{
-                        color: "var(--spark-on-accent)",
-                        opacity: inFlight ? 0.6 : 1,
-                      }}
-                    >
-                      Accept
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPendingDecline({
+                            applicationUuid: a.uuid,
+                            name,
+                          })
+                        }
+                        disabled={inFlight || decliningUuid === a.uuid}
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 bg-transparent border border-spark-border cursor-pointer disabled:opacity-50"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        Decline
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRequestAccept(a.ambassadorId, name)}
+                        disabled={inFlight || decliningUuid === a.uuid}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 bg-spark-lime cursor-pointer disabled:opacity-60"
+                        style={{ color: "var(--spark-on-accent)" }}
+                      >
+                        Accept
+                      </button>
+                    </div>
                   ) : null}
                 </div>
               </li>
@@ -467,6 +724,48 @@ const ApplicantsCard: React.FC<{
           ambassadorUuid={profile.uuid}
           fallbackName={profile.name}
           onClose={() => setProfile(null)}
+        />
+      ) : null}
+
+      {pendingAccept ? (
+        <SparkConfirm
+          kicker="Assign shift"
+          title={`Accept ${pendingAccept.name}?`}
+          body={
+            <>
+              Accepting{" "}
+              <strong style={{ color: "var(--spark-text)" }}>
+                {pendingAccept.name}
+              </strong>{" "}
+              will mark this job filled and automatically decline the remaining{" "}
+              <strong className="tab-num" style={{ color: "var(--spark-text)" }}>
+                {Math.max(1, counts.applied - 1)}{" "}
+                {counts.applied - 1 === 1 ? "applicant" : "applicants"}
+              </strong>
+              .
+            </>
+          }
+          confirmLabel={`Accept ${pendingAccept.name}`}
+          busy={inFlight}
+          onConfirm={() => accept(pendingAccept.ambassadorId, pendingAccept.name)}
+          onCancel={() => {
+            if (!inFlight) setPendingAccept(null);
+          }}
+        />
+      ) : null}
+
+      {pendingDecline ? (
+        <SparkConfirm
+          tone="danger"
+          kicker="Decline applicant"
+          title={`Decline ${pendingDecline.name}?`}
+          body={`Remove ${pendingDecline.name} from the applied shortlist for this shift? Other applicants will stay open for review.`}
+          confirmLabel="Decline applicant"
+          busy={Boolean(decliningUuid)}
+          onConfirm={() => void confirmDeclineApplicant()}
+          onCancel={() => {
+            if (!decliningUuid) setPendingDecline(null);
+          }}
         />
       ) : null}
     </div>
@@ -2680,6 +2979,8 @@ const JobDetailLoader: React.FC<{
               <ApplicantsCard
                 jobId={node.id}
                 jobUuid={String(node.uuid)}
+                eventId={node.event?.id ? String(node.event.id) : null}
+                tenantId={tenantId ?? null}
                 isAdmin={isAdmin}
                 jobFilled={status === "confirmed"}
                 refetchKey={refetchKey}

@@ -8,6 +8,7 @@ import {
   useTransition,
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
+import { Link, useInRouterContext } from "react-router";
 import {
   AlertTriangle,
   ArrowDown,
@@ -259,6 +260,7 @@ export const EventPnlView: React.FC<{
   initialUnbilledOnly = false,
   initialSort = null,
 }) => {
+  const inRouter = useInRouterContext();
   const [search, setSearch] = useState(initialSearch);
   const [flaggedOnly, setFlaggedOnly] = useState(initialFlaggedOnly);
   const [unbilledOnly, setUnbilledOnly] = useState(initialUnbilledOnly);
@@ -319,14 +321,14 @@ export const EventPnlView: React.FC<{
     <th
       scope="col"
       aria-sort={ariaSortFor(key)}
-      className={`${align === "left" ? "text-left" : "text-right"} px-3 py-2.5 text-[11px] uppercase tracking-wider font-semibold whitespace-nowrap`}
+      className={`${align === "left" ? "text-left" : "text-right"} px-3 py-2.5 text-xs font-semibold whitespace-nowrap`}
     >
       <button
         type="button"
         onClick={() => toggleSort(key)}
         className={`inline-flex items-center ${
           align === "left" ? "justify-start" : "justify-end"
-        } gap-1 font-semibold uppercase tracking-wider cursor-pointer bg-transparent border-0 p-0 transition-colors hover:text-[var(--spark-text)]`}
+        } gap-1 text-xs font-semibold cursor-pointer bg-transparent border-0 p-0 transition-colors hover:text-[var(--spark-text)]`}
         style={{
           color:
             sort?.key === key ? "var(--spark-text)" : "var(--spark-text-meta)",
@@ -447,7 +449,7 @@ export const EventPnlView: React.FC<{
                 {stat.value}
               </p>
               <p
-                className="mono text-[11px] mt-1 mb-0"
+                className="mono text-xs mt-1 mb-0"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {stat.sub}
@@ -626,7 +628,7 @@ export const EventPnlView: React.FC<{
               {renderSortTh("grossMargin", "Margin", "right")}
               <th
                 scope="col"
-                className="text-left px-3 py-2.5 text-[11px] uppercase tracking-wider font-semibold whitespace-nowrap"
+                className="text-left px-3 py-2.5 text-xs font-semibold whitespace-nowrap"
               >
                 Billing
               </th>
@@ -683,24 +685,62 @@ export const EventPnlView: React.FC<{
                       {/* Walk-in titles start with the date the Date column
                           already shows; print it once. */}
                       {cleanEventName(r.name) || r.name}
-                      {r.estimated && (
-                        <span
-                          className="mono text-[11px] ml-2"
-                          style={{ color: "var(--spark-flag-ink)" }}
-                          title="No clock pair for at least one BA — scheduled duration used"
-                        >
-                          EST.
-                        </span>
-                      )}
-                      {r.missingRates > 0 && (
-                        <span
-                          className="mono text-[11px] ml-2"
-                          style={{ color: "var(--spark-orange)" }}
-                          title="BAs without a booked rate — labor incomplete"
-                        >
-                          {r.missingRates} NO RATE
-                        </span>
-                      )}
+                      {r.estimated &&
+                        (inRouter ? (
+                          <Link
+                            to="/timesheet"
+                            data-testid="pnl-badge-est"
+                            className="mono text-xs font-semibold ml-2 px-1.5 py-0.5 rounded no-underline hover:underline inline-flex items-center"
+                            style={{
+                              background: "var(--spark-warn-bg)",
+                              color: "var(--spark-warn-ink)",
+                            }}
+                            title="No clock pair for at least one BA — review clock-ins on Timesheet"
+                          >
+                            EST.
+                          </Link>
+                        ) : (
+                          <a
+                            href="/timesheet"
+                            data-testid="pnl-badge-est"
+                            className="mono text-xs font-semibold ml-2 px-1.5 py-0.5 rounded no-underline hover:underline inline-flex items-center"
+                            style={{
+                              background: "var(--spark-warn-bg)",
+                              color: "var(--spark-warn-ink)",
+                            }}
+                            title="No clock pair for at least one BA — review clock-ins on Timesheet"
+                          >
+                            EST.
+                          </a>
+                        ))}
+                      {r.missingRates > 0 &&
+                        (inRouter ? (
+                          <Link
+                            to={`/event/view/${r.uuid}`}
+                            data-testid="pnl-badge-no-rate"
+                            className="mono text-xs font-semibold ml-2 px-1.5 py-0.5 rounded no-underline hover:underline inline-flex items-center"
+                            style={{
+                              background: "rgba(239, 90, 42, 0.12)",
+                              color: "var(--spark-flag-ink, var(--spark-orange))",
+                            }}
+                            title="BAs without a booked rate — open event bookings to set rates"
+                          >
+                            {r.missingRates} NO RATE
+                          </Link>
+                        ) : (
+                          <a
+                            href={`/event/view/${r.uuid}`}
+                            data-testid="pnl-badge-no-rate"
+                            className="mono text-xs font-semibold ml-2 px-1.5 py-0.5 rounded no-underline hover:underline inline-flex items-center"
+                            style={{
+                              background: "rgba(239, 90, 42, 0.12)",
+                              color: "var(--spark-flag-ink, var(--spark-orange))",
+                            }}
+                            title="BAs without a booked rate — open event bookings to set rates"
+                          >
+                            {r.missingRates} NO RATE
+                          </a>
+                        ))}
                     </td>
                     <td className="px-3 py-2 text-right tab-num">
                       {r.baCount}
@@ -731,7 +771,7 @@ export const EventPnlView: React.FC<{
                         </span>
                         {totals.total > 0 ? (
                           <span
-                            className="relative z-[1] text-[11px] font-normal"
+                            className="relative z-[1] text-xs font-normal"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {Math.round(sharePct)}%
@@ -772,7 +812,7 @@ export const EventPnlView: React.FC<{
                           </span>
                           {r.grossMarginPct != null ? (
                             <span
-                              className="relative z-[1] mono text-[11px] font-normal"
+                              className="relative z-[1] mono text-xs font-normal"
                               style={{ opacity: 0.85 }}
                             >
                               {fmtPct(r.grossMarginPct)}
@@ -787,7 +827,7 @@ export const EventPnlView: React.FC<{
                       {badge ? (
                         <span
                           title={badge.title}
-                          className="mono text-[11px] font-semibold px-2 py-0.5 rounded-full inline-block"
+                          className="mono text-xs font-semibold px-2 py-0.5 rounded-full inline-block"
                           style={badge.style}
                         >
                           {badge.label}
@@ -900,7 +940,7 @@ export const EventPnlView: React.FC<{
                     <>
                       <span>{money(totals.grossMargin)}</span>
                       {totals.grossMarginPct != null ? (
-                        <span className="mono text-[11px] font-normal ml-1.5">
+                        <span className="mono text-xs font-normal ml-1.5">
                           {fmtPct(totals.grossMarginPct)}
                         </span>
                       ) : null}
@@ -910,7 +950,7 @@ export const EventPnlView: React.FC<{
                   )}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-left mono text-[11px] font-medium"
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-left mono text-xs font-medium"
                   style={{
                     color:
                       totals.unbilledCount > 0

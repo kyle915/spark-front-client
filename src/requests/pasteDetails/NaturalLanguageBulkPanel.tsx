@@ -9,7 +9,6 @@ import { ParseBulkSchedulePromptMutation } from "@/api/mutations/ParseBulkSchedu
 import type { ParseBulkSchedulePromptMutation as ParseBulkSchedulePromptMutationType } from "@api/mutations/__generated__/ParseBulkSchedulePromptMutation.graphql";
 import { CreateRequestsWaveMutation } from "@/api/mutations/CreateRequestsWaveMutation";
 import type { CreateRequestsWaveMutation as CreateRequestsWaveMutationType } from "@api/mutations/__generated__/CreateRequestsWaveMutation.graphql";
-import { formatDraftTime } from "./pasteDetails";
 import {
   matchPromptProductIds,
   resolveBulkRowTimezone,
@@ -70,6 +69,10 @@ export const NaturalLanguageBulkPanel: React.FC<NaturalLanguageBulkPanelProps> =
   const [matchedProducts, setMatchedProducts] = useState<Array<{ uuid: string; name: string }>>([]);
   const [sharedStart, setSharedStart] = useState("12:00");
   const [sharedEnd, setSharedEnd] = useState("16:00");
+  const [schedulingStatus, setSchedulingStatus] = useState<
+    "needs_scheduling" | "already_scheduled"
+  >("needs_scheduling");
+  const schedulingStatusId = useId();
 
   const runParse = (rawPrompt?: string) => {
     const q = (rawPrompt ?? prompt).trim();
@@ -157,6 +160,17 @@ export const NaturalLanguageBulkPanel: React.FC<NaturalLanguageBulkPanelProps> =
     );
   };
 
+  const updateRowTime = (
+    rowKey: string,
+    field: "startTime" | "endTime",
+    value: string,
+  ) => {
+    setTimeDefaulted(false);
+    setRows((prev) =>
+      prev.map((r) => (r.rowKey === rowKey ? { ...r, [field]: value } : r)),
+    );
+  };
+
   const submitBulkWave = () => {
     if (!requestTypeId) {
       showAlert("Select an Activation type in the form below first.", "warning");
@@ -179,7 +193,7 @@ export const NaturalLanguageBulkPanel: React.FC<NaturalLanguageBulkPanelProps> =
           ...(activationPlanId ? { activationPlanId } : {}),
           defaultTimezoneId: defaultTimezoneId || null,
           productIds: mergedProducts,
-          schedulingStatus: "needs_scheduling",
+          schedulingStatus,
           ...(combinedNotes ? { notes: combinedNotes } : {}),
           dryRun: false,
           rollbackOnError: false,
@@ -228,7 +242,7 @@ export const NaturalLanguageBulkPanel: React.FC<NaturalLanguageBulkPanelProps> =
               ? `/requests/list?plan=${encodeURIComponent(activationPlanId)}`
               : isClient
                 ? "/upcoming"
-                : "/requests",
+                : "/requests/list",
           );
           return;
         }
@@ -347,28 +361,64 @@ export const NaturalLanguageBulkPanel: React.FC<NaturalLanguageBulkPanelProps> =
               )}
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="w-32">
-                <TimeSlotSelect
-                  value={sharedStart}
-                  onChange={(v) => updateAllTimes(v, sharedEnd)}
-                  placeholder="Start"
-                />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor={schedulingStatusId}
+                  className="text-xs font-medium whitespace-nowrap"
+                  style={META}
+                >
+                  Scheduling status
+                </label>
+                <select
+                  id={schedulingStatusId}
+                  aria-label="Scheduling status"
+                  value={schedulingStatus}
+                  onChange={(e) =>
+                    setSchedulingStatus(
+                      e.target.value === "already_scheduled"
+                        ? "already_scheduled"
+                        : "needs_scheduling",
+                    )
+                  }
+                  disabled={isSubmitting}
+                  className="spark-input rounded-lg px-2.5 py-1.5 text-xs"
+                >
+                  <option value="needs_scheduling">
+                    Needs scheduling by Ignite
+                  </option>
+                  <option value="already_scheduled">
+                    Already scheduled with the account
+                  </option>
+                </select>
               </div>
-              <span className="text-xs" style={META}>
-                to
-              </span>
-              <div className="w-32">
-                <TimeSlotSelect
-                  value={sharedEnd}
-                  onChange={(v) => updateAllTimes(sharedStart, v)}
-                  placeholder="End"
-                />
+              <div className="flex items-center gap-2">
+                <div className="w-32">
+                  <TimeSlotSelect
+                    value={sharedStart}
+                    onChange={(v) => updateAllTimes(v, sharedEnd)}
+                    aria-label="All rows start time"
+                    className="spark-input rounded-lg px-2 py-1.5 text-xs w-full"
+                    placeholder="Start"
+                  />
+                </div>
+                <span className="text-xs" style={META}>
+                  to
+                </span>
+                <div className="w-32">
+                  <TimeSlotSelect
+                    value={sharedEnd}
+                    onChange={(v) => updateAllTimes(sharedStart, v)}
+                    aria-label="All rows end time"
+                    className="spark-input rounded-lg px-2 py-1.5 text-xs w-full"
+                    placeholder="End"
+                  />
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="max-h-64 overflow-y-auto divide-y divide-[var(--spark-border)]">
+          <div className="max-h-72 overflow-y-auto divide-y divide-[var(--spark-border)]">
             {rows.map((r) => {
               const checked = !excludedKeys.has(r.rowKey);
               const tz = resolveBulkRowTimezone(
@@ -378,29 +428,52 @@ export const NaturalLanguageBulkPanel: React.FC<NaturalLanguageBulkPanelProps> =
                 defaultTimezoneId || null,
               );
               return (
-                <label
+                <div
                   key={r.rowKey}
-                  className="py-2 flex items-center gap-3 text-xs cursor-pointer"
+                  className="py-2 flex flex-wrap sm:flex-nowrap items-center gap-2.5 text-xs"
                   style={{ opacity: checked ? 1 : 0.5 }}
                 >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleRow(r.rowKey)}
-                  />
-                  <span className="font-semibold min-w-[9rem]" style={TEXT}>
-                    {r.storeName}
-                  </span>
-                  <span className="flex-1 truncate" style={META} title={r.address}>
+                  <label className="inline-flex items-center gap-2 min-w-[9.5rem] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleRow(r.rowKey)}
+                      aria-label={`Include ${r.storeName} on ${r.date}`}
+                      className="h-4 w-4 rounded border border-spark-border accent-[var(--spark-lime)] cursor-pointer shrink-0"
+                    />
+                    <span className="font-semibold truncate" style={TEXT}>
+                      {r.storeName}
+                    </span>
+                  </label>
+                  <span className="flex-1 min-w-[10rem] truncate" style={META} title={r.address}>
                     {r.address}
                   </span>
-                  <span className="mono whitespace-nowrap" style={TEXT}>
+                  <span className="mono whitespace-nowrap tab-num" style={TEXT}>
                     {r.weekdayLabel.slice(0, 3)} {r.date}
                   </span>
-                  <span className="mono whitespace-nowrap" style={META}>
-                    {formatDraftTime(r.startTime)}–{formatDraftTime(r.endTime)} {tz.timezoneCode}
-                  </span>
-                </label>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <TimeSlotSelect
+                      value={r.startTime}
+                      onChange={(v) => updateRowTime(r.rowKey, "startTime", v)}
+                      disabled={isSubmitting || !checked}
+                      aria-label={`Start time for ${r.storeName} on ${r.date}`}
+                      className="spark-input rounded-md px-1.5 py-1 text-xs tab-num w-[6.25rem]"
+                      placeholder="Start"
+                    />
+                    <span style={META}>–</span>
+                    <TimeSlotSelect
+                      value={r.endTime}
+                      onChange={(v) => updateRowTime(r.rowKey, "endTime", v)}
+                      disabled={isSubmitting || !checked}
+                      aria-label={`End time for ${r.storeName} on ${r.date}`}
+                      className="spark-input rounded-md px-1.5 py-1 text-xs tab-num w-[6.25rem]"
+                      placeholder="End"
+                    />
+                    <span className="mono whitespace-nowrap text-[11px]" style={META}>
+                      {tz.timezoneCode}
+                    </span>
+                  </div>
+                </div>
               );
             })}
           </div>

@@ -241,7 +241,7 @@ export const SparkTopbar: React.FC = () => {
           <Menu size={19} strokeWidth={1.85} />
         </button>
         {isClient ? (
-          <div className="min-w-0 max-w-[132px] sm:max-w-none overflow-hidden">
+          <div className="md:hidden min-w-0 max-w-[132px] sm:max-w-none overflow-hidden">
             <TenantLogo
               variant="header"
               tone={appearance === "dark" ? "dark" : "light"}
@@ -675,8 +675,7 @@ export const SparkTopbar: React.FC = () => {
                 type="button"
                 role="menuitem"
                 onClick={onLogout}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] hover:text-error cursor-pointer"
-                style={{ color: "var(--spark-text)" }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors text-spark-text hover:bg-[var(--spark-surface-2)] hover:text-spark-danger cursor-pointer"
               >
                 <LogOut size={14} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
                 <span>Log out</span>

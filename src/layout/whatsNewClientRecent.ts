@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s66",
+    date: "December 13, 2026",
+    title: "Calmer Dark Mode, Crisp Light-Paper Buyer Links, Cleaner Home & Account Map Waves, Smarter Ask Spark Threads & Mobile Ergonomics",
+    items: [
+      "Refreshed dark mode with calm emerald status indicators (retiring legacy neon highlights), locked every shared buyer campaign report, recap, store dossier, and program link onto crisp light paper even when previewed from dark mode, and matched cold-boot skeletons to the real workspace layout with zero mobile header seams.",
+      "Simplified Client Home with cleaner 2-column mobile field photo grids and labeled Pin/Share actions, tidier Recommended Actions rows without duplicate headers or nested tabs, smarter empty-state onboarding for new programs, and crisper KPI header tiles free of tiny inline sparkline clutter.",
+      "Upgraded Ask Spark with grounded source links and 1-click follow-up chips on individual recap and event views, instant Retry and Edit prompt recovery, 1-click Copy thread, and cleaner thread history syncing across conversations.",
+      "Enhanced Account Map with a persistent rail Wave Builder, searchable filter dropdowns, touch-visible scheduling, and cluster breakdowns; upgraded Store drawers with Copy Store Brief, CSV export, and Buyer Pack actions; made Chart.js tooltips flip cleanly below top bars with honest percentage summary stats; added Buyer Next-Step cards and brand accents to shared campaign reports and recaps; and added unsaved-changes guards across Request editing and Recap Deck drafts.",
+    ],
+  },
+  {
     id: "2026-12-13s65",
     date: "December 13, 2026",
     title: "Instant Program Reports & Approvals, Actionable Ask Spark Follow-Up Chips, Synced Store Triage & Unified Sliding Report Filters",

@@ -148,6 +148,12 @@ function LayoutChromeInner({ children }: LayoutProps) {
 
   return (
     <div className="spark-app-shell spark-scale flex min-h-[100dvh] md:h-[100dvh] md:overflow-hidden text-base-content spark-mesh">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only fixed top-2 left-2 z-50 px-3 py-1.5 rounded-lg bg-spark-surface text-spark-text border border-spark-border text-xs font-semibold shadow-sm"
+      >
+        Skip to main content
+      </a>
       <UpdateBanner />
       <CommandPaletteHost />
       <StoreSheetHost />
@@ -166,7 +172,11 @@ function LayoutChromeInner({ children }: LayoutProps) {
       <div className="spark-studio-frame flex flex-col flex-1 min-w-0">
         <SparkTopbar />
 
-        <main className="spark-main-scroll spark-scale flex-1 bg-base-200 overflow-y-auto">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="spark-main-scroll spark-scale spark-no-inner-focus-ring flex-1 bg-base-200 overflow-y-auto"
+        >
           <PageTransition>
             <div className="min-h-full p-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:p-6 sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-6 lg:p-9">
               <ErrorBoundary key={`${location.pathname}:${tenantId ?? ""}`}>

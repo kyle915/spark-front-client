@@ -45,22 +45,20 @@ export const TerritoryControl: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className={
-        isActiveTerritory
-          ? "relative inline-flex items-center gap-1.5 shrink-0"
-          : "relative hidden sm:inline-flex items-center gap-1.5 shrink-0"
-      }
+      className="relative inline-flex items-center gap-1.5 shrink-0"
     >
       {!hasSaved ? (
         <button
           type="button"
           data-testid="territory-pin-trigger"
+          aria-label="Pin territory"
+          title="Pin territory"
           aria-expanded={open}
           aria-haspopup="dialog"
           onMouseEnter={warmPicker}
           onFocus={warmPicker}
           onClick={() => setOpen((v) => !v)}
-          className="spark-focus-ring inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] text-xs font-medium transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+          className="spark-focus-ring inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-[8px] text-xs font-medium transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
           style={{
             border: "1px solid var(--spark-border)",
             background: "var(--spark-surface)",
@@ -68,7 +66,7 @@ export const TerritoryControl: React.FC = () => {
           }}
         >
           <MapPin size={13} strokeWidth={1.85} aria-hidden="true" />
-          <span>Pin territory</span>
+          <span className="hidden sm:inline">Pin territory</span>
         </button>
       ) : (
         <>
@@ -97,7 +95,27 @@ export const TerritoryControl: React.FC = () => {
               />
               <span className="truncate">{summaryLabel || "Territory"}</span>
             </button>
-          ) : null}
+          ) : (
+            <button
+              type="button"
+              data-testid="territory-mobile-trigger"
+              aria-expanded={open}
+              aria-haspopup="dialog"
+              aria-label="Territory filter (All National)"
+              title="Edit or activate pinned territory"
+              onMouseEnter={warmPicker}
+              onFocus={warmPicker}
+              onClick={() => setOpen((v) => !v)}
+              className="spark-focus-ring sm:hidden inline-flex items-center justify-center w-8 h-8 rounded-[8px] transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+                color: "var(--spark-text-secondary)",
+              }}
+            >
+              <MapPin size={13} strokeWidth={1.85} aria-hidden="true" />
+            </button>
+          )}
           <div className="hidden sm:inline-flex items-center gap-1">
           <div
             role="group"
@@ -194,7 +212,7 @@ export const TerritoryControl: React.FC = () => {
         <div
           role="dialog"
           aria-label="My Territory"
-          className="spark-popover absolute left-0 top-full mt-2 z-50 w-[340px] sm:w-[380px] max-w-[calc(100vw-2rem)] p-4 rounded-2xl shadow-xl"
+          className="spark-popover fixed inset-x-3 top-14 sm:inset-x-auto sm:absolute sm:left-0 sm:top-full sm:mt-2 z-50 sm:w-[380px] max-w-[calc(100vw-1.5rem)] p-4 rounded-2xl shadow-xl"
           style={{
             background: "var(--spark-surface)",
             border: "1px solid var(--spark-border)",

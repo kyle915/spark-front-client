@@ -150,8 +150,8 @@ const KnowledgeConsoleBody: React.FC<{
   if (!kb.ok || !kb.isAdmin) {
     return (
       <div className="spark-card p-8 text-center space-y-2 max-w-xl">
-        <p className="mono text-[10px] uppercase tracking-widest" style={META}>
-          ADMIN ACCESS REQUIRED
+        <p className="text-xs font-medium" style={META}>
+          Admin access required
         </p>
         <p className="text-sm font-semibold">
           {kb.reason || "Only Ignite admins can view or manage Spark Help Knowledge."}
@@ -343,22 +343,22 @@ const KnowledgeConsoleBody: React.FC<{
         <div className="spark-card p-4 space-y-1">
           <p className="text-xs font-medium" style={META}>Open Knowledge Gaps</p>
           <p className="display text-3xl font-bold tab-num">{kb.openGapCount}</p>
-          <p className="text-[11px]" style={META}>Unanswered or flagged questions</p>
+          <p className="text-xs" style={META}>Unanswered or flagged questions</p>
         </div>
         <div className="spark-card p-4 space-y-1">
           <p className="text-xs font-medium" style={META}>Custom Admin Articles</p>
           <p className="display text-3xl font-bold tab-num">{kb.articles.length}</p>
-          <p className="text-[11px]" style={META}>FAQs &amp; Chat-taught product guides</p>
+          <p className="text-xs" style={META}>FAQs &amp; Chat-taught product guides</p>
         </div>
         <div className="spark-card p-4 space-y-1">
           <p className="text-xs font-medium" style={META}>Built-in Spark Docs</p>
           <p className="display text-3xl font-bold tab-num">{kb.builtinCount}</p>
-          <p className="text-[11px]" style={META}>Audience-tagged client &amp; admin guides</p>
+          <p className="text-xs" style={META}>Audience-tagged client &amp; admin guides</p>
         </div>
         <div className="spark-card p-4 space-y-1">
           <p className="text-xs font-medium" style={META}>Semantic Embeddings</p>
           <p className="display text-3xl font-bold tab-num">{kb.embeddedCount}</p>
-          <p className="text-[11px]" style={META}>OpenAI text-embedding-3-small</p>
+          <p className="text-xs" style={META}>OpenAI text-embedding-3-small</p>
         </div>
       </section>
 
@@ -451,7 +451,7 @@ const KnowledgeConsoleBody: React.FC<{
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase mono"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold"
                         style={
                           g.callerRole === "admin"
                             ? {
@@ -466,15 +466,15 @@ const KnowledgeConsoleBody: React.FC<{
                       >
                         {g.callerRole === "admin" ? "Admin asked" : "Brand client asked"}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md text-[10px] mono tab-num" style={FIELD}>
+                      <span className="px-2 py-0.5 rounded-md text-xs mono tab-num" style={FIELD}>
                         Asked {g.askedCount}×
                       </span>
                       {g.routePath ? (
-                        <span className="px-2 py-0.5 rounded-md text-[10px] mono" style={FIELD}>
+                        <span className="px-2 py-0.5 rounded-md text-xs mono" style={FIELD}>
                           {g.routePath}
                         </span>
                       ) : null}
-                      <span className="text-[11px]" style={META}>
+                      <span className="text-xs" style={META}>
                         {g.sourceSurface} · {g.reason}
                       </span>
                     </div>
@@ -593,7 +593,7 @@ const KnowledgeConsoleBody: React.FC<{
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                            className="px-2 py-0.5 rounded-md text-xs font-semibold"
                             style={{
                               background: badge.bg,
                               color: badge.color,
@@ -603,18 +603,18 @@ const KnowledgeConsoleBody: React.FC<{
                             {badge.label}
                           </span>
                           <span
-                            className="px-2 py-0.5 rounded-md text-[10px] mono inline-flex items-center gap-1"
+                            className="px-2 py-0.5 rounded-md text-xs mono inline-flex items-center gap-1"
                             style={FIELD}
                           >
-                            <Cpu size={10} />
+                            <Cpu size={11} />
                             {art.hasEmbedding ? "Embedded" : "BM25 only"}
                           </span>
                           {art.routePath ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] mono" style={FIELD}>
+                            <span className="px-2 py-0.5 rounded-md text-xs mono" style={FIELD}>
                               {art.routePath}
                             </span>
                           ) : null}
-                          <span className="text-[11px] tab-num" style={META}>
+                          <span className="text-xs tab-num" style={META}>
                             {art.usageCount} hits · {art.sourceKind.replace("_", " ")}
                           </span>
                         </div>
@@ -750,14 +750,14 @@ const KnowledgeConsoleBody: React.FC<{
               }}
             >
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold" style={FIELD}>
+                <span className="px-2 py-0.5 rounded-md text-xs font-semibold" style={FIELD}>
                   Scope: {simResult.isAdminScope ? "Ignite Admin" : "Brand Client (Safe)"}
                 </span>
                 {(() => {
                   const meta = confidenceBadgeMeta(simResult.confidence);
                   return (
                     <span
-                      className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
+                      className="px-2 py-0.5 rounded-md text-xs font-semibold"
                       style={{
                         background: meta.bg,
                         color: meta.color,
@@ -768,7 +768,7 @@ const KnowledgeConsoleBody: React.FC<{
                     </span>
                   );
                 })()}
-                <span className="px-2 py-0.5 rounded-md text-[11px] mono" style={FIELD}>
+                <span className="px-2 py-0.5 rounded-md text-xs mono" style={FIELD}>
                   {simResult.matchedVia === "hybrid" ? "Semantic + BM25" : "BM25"}
                 </span>
               </div>
@@ -785,7 +785,7 @@ const KnowledgeConsoleBody: React.FC<{
                       >
                         <span className="font-medium">{s.title}</span>
                         <span
-                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          className="px-1.5 py-0.5 rounded text-xs font-semibold"
                           style={{ background: ab.bg, color: ab.color }}
                         >
                           {ab.label}
@@ -816,12 +816,12 @@ const KnowledgeConsoleBody: React.FC<{
           <div className="space-y-4 max-h-[82vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="mono text-[10px] uppercase tracking-widest" style={META}>
+                <p className="text-xs font-medium" style={META}>
                   {editor.resolvingGapUuid
-                    ? "ANSWER & TEACH SPARK"
+                    ? "Answer & teach Spark"
                     : editor.uuid
-                      ? "EDIT HELP ARTICLE"
-                      : "NEW HELP ARTICLE"}
+                      ? "Edit help article"
+                      : "New help article"}
                 </p>
                 <h2 className="display text-xl font-bold mt-0.5">
                   {editor.resolvingGapUuid
@@ -908,7 +908,7 @@ const KnowledgeConsoleBody: React.FC<{
                 </div>
               </div>
 
-              <p className="text-[11px]" style={META}>
+              <p className="text-xs" style={META}>
                 {HELP_AUDIENCE_OPTIONS.find((o) => o.value === editor.audience)?.description}
               </p>
 

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Paperclip } from "lucide-react";
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Camera, Check, Paperclip } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import { RecapEventOptionsQuery } from "@/api/queries/RecapEventOptionsQuery";
 import { CustomRecapTemplatesWithFieldsQuery } from "@/api/queries/CustomRecapTemplatesWithFieldsQuery";
 import { AmbassadorPicker } from "./AmbassadorPicker";
@@ -172,6 +173,182 @@ function fieldKind(
   return "text";
 }
 
+function isCustomFieldEmpty(field: TemplateField, raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (fieldKind(field) === "multiselect") {
+    try {
+      const parsed = JSON.parse(trimmed);
+      return !Array.isArray(parsed) || parsed.length === 0;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+const RECAP_CREATE_DRAFT_PREFIX = "spark:recap-create-draft:v1";
+const RECAP_CREATE_DRAFT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+interface RecapCreateDraft {
+  savedAt: number;
+  fieldValues: Record<string, string>;
+  sampleQtys: Record<string, string>;
+  totalEngagements: string;
+  corpoCardUsed: boolean;
+  totalConsumer: string;
+  firstTime: string;
+  brandAware: string;
+  willing: string;
+  notWilling: string;
+  productsSold: string;
+  productsSoldManual: boolean;
+  totalCansSold: string;
+  totalPacksSold: string;
+  accountSpend: string;
+  trafficDescription: string;
+  competitivePresence: string;
+  quotes: string;
+  feedback: string;
+  demographics: string;
+  positiveStories: string;
+  reasonsToDecline: string;
+  doDifferently: string;
+  accountNotes: string;
+  fillingForOther: boolean;
+  ambassadorOverride: string;
+  ambassadorDisplayName: string;
+  externalBaName: string;
+}
+
+function buildRecapCreateDraftKey(
+  tenantId: string | null | undefined,
+  eventKey: string | null | undefined,
+  templateKey: string | null | undefined,
+): string {
+  return `${RECAP_CREATE_DRAFT_PREFIX}:${tenantId || "default"}:${eventKey || "no-event"}:${templateKey || "legacy"}`;
+}
+
+function readRecapCreateDraft(key: string): RecapCreateDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<RecapCreateDraft>;
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      typeof parsed.savedAt !== "number" ||
+      Date.now() - parsed.savedAt > RECAP_CREATE_DRAFT_TTL_MS
+    ) {
+      window.localStorage.removeItem(key);
+      return null;
+    }
+    return {
+      savedAt: parsed.savedAt,
+      fieldValues:
+        parsed.fieldValues && typeof parsed.fieldValues === "object"
+          ? parsed.fieldValues
+          : {},
+      sampleQtys:
+        parsed.sampleQtys && typeof parsed.sampleQtys === "object"
+          ? parsed.sampleQtys
+          : {},
+      totalEngagements: typeof parsed.totalEngagements === "string" ? parsed.totalEngagements : "",
+      corpoCardUsed: Boolean(parsed.corpoCardUsed),
+      totalConsumer: typeof parsed.totalConsumer === "string" ? parsed.totalConsumer : "",
+      firstTime: typeof parsed.firstTime === "string" ? parsed.firstTime : "",
+      brandAware: typeof parsed.brandAware === "string" ? parsed.brandAware : "",
+      willing: typeof parsed.willing === "string" ? parsed.willing : "",
+      notWilling: typeof parsed.notWilling === "string" ? parsed.notWilling : "",
+      productsSold: typeof parsed.productsSold === "string" ? parsed.productsSold : "",
+      productsSoldManual: Boolean(parsed.productsSoldManual),
+      totalCansSold: typeof parsed.totalCansSold === "string" ? parsed.totalCansSold : "",
+      totalPacksSold: typeof parsed.totalPacksSold === "string" ? parsed.totalPacksSold : "",
+      accountSpend: typeof parsed.accountSpend === "string" ? parsed.accountSpend : "",
+      trafficDescription: typeof parsed.trafficDescription === "string" ? parsed.trafficDescription : "",
+      competitivePresence: typeof parsed.competitivePresence === "string" ? parsed.competitivePresence : "",
+      quotes: typeof parsed.quotes === "string" ? parsed.quotes : "",
+      feedback: typeof parsed.feedback === "string" ? parsed.feedback : "",
+      demographics: typeof parsed.demographics === "string" ? parsed.demographics : "",
+      positiveStories: typeof parsed.positiveStories === "string" ? parsed.positiveStories : "",
+      reasonsToDecline: typeof parsed.reasonsToDecline === "string" ? parsed.reasonsToDecline : "",
+      doDifferently: typeof parsed.doDifferently === "string" ? parsed.doDifferently : "",
+      accountNotes: typeof parsed.accountNotes === "string" ? parsed.accountNotes : "",
+      fillingForOther: Boolean(parsed.fillingForOther),
+      ambassadorOverride: typeof parsed.ambassadorOverride === "string" ? parsed.ambassadorOverride : "",
+      ambassadorDisplayName: typeof parsed.ambassadorDisplayName === "string" ? parsed.ambassadorDisplayName : "",
+      externalBaName: typeof parsed.externalBaName === "string" ? parsed.externalBaName : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeRecapCreateDraft(key: string, draft: RecapCreateDraft): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(draft));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearRecapCreateDraft(key: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage quota/privacy restrictions.
+  }
+}
+
+const invalidHighlightTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
+function highlightInvalidElement(el: HTMLElement | null): void {
+  if (!el) return;
+  const prior = invalidHighlightTimers.get(el);
+  if (prior) clearTimeout(prior);
+  const prevBoxShadow = el.style.boxShadow;
+  const prevTransition = el.style.transition;
+  const prevRadius = el.style.borderRadius;
+  el.style.transition = "box-shadow 180ms ease";
+  el.style.boxShadow = "0 0 0 2px #ef5a2a";
+  if (!prevRadius) el.style.borderRadius = "12px";
+  el.setAttribute("data-validation-highlight", "true");
+  const timer = setTimeout(() => {
+    el.style.boxShadow = prevBoxShadow;
+    el.style.transition = prevTransition;
+    el.style.borderRadius = prevRadius;
+    el.removeAttribute("data-validation-highlight");
+    invalidHighlightTimers.delete(el);
+  }, 2200);
+  invalidHighlightTimers.set(el, timer);
+}
+
+function scrollToInvalidField(fieldKey: string): void {
+  if (typeof document === "undefined") return;
+  let el: HTMLElement | null = null;
+  for (const node of document.querySelectorAll<HTMLElement>("[data-recap-field]")) {
+    if (node.getAttribute("data-recap-field") === fieldKey) {
+      el = node;
+      break;
+    }
+  }
+  if (!el) return;
+  if (typeof el.scrollIntoView === "function") {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  highlightInvalidElement(el);
+  const focusable = el.querySelector<HTMLElement>(
+    "input:not([disabled]):not([type='hidden']), textarea:not([disabled]), select:not([disabled]), button:not([disabled])",
+  );
+  if (focusable && typeof focusable.focus === "function") {
+    focusable.focus({ preventScroll: true });
+  }
+}
+
 export default function SparkRecapCreate() {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -311,8 +488,19 @@ export default function SparkRecapCreate() {
 
   // ─── Custom-template field values (keyed by CustomField id) ───────
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
-  const setFieldValue = (id: string, v: string) =>
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const clearFieldError = useCallback((key: string) => {
+    setFieldErrors((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
+  const setFieldValue = (id: string, v: string) => {
     setFieldValues((prev) => ({ ...prev, [id]: v }));
+    clearFieldError(id);
+  };
 
   // ─── Per-SKU "products sampled" units (keyed by Product id) ───────
   // Only meaningful when the selected template's productSamples flag is
@@ -429,6 +617,7 @@ export default function SparkRecapCreate() {
     if (block) {
       showAlert(block.message, "error");
       filesCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      highlightInvalidElement(filesCardRef.current);
       return false;
     }
     return true;
@@ -483,6 +672,226 @@ export default function SparkRecapCreate() {
   // real BA always clears this (ambassador wins server-side too).
   const [externalBaName, setExternalBaName] = useState("");
   const [fillingForOther, setFillingForOther] = useState(false);
+
+  // ─── SSR-safe localStorage draft autosave & beforeunload dirty guard ──
+  const draftKey = useMemo(
+    () =>
+      buildRecapCreateDraftKey(
+        tenantId,
+        selectedEvent?.uuid ?? presetEventUuid,
+        templateId,
+      ),
+    [tenantId, selectedEvent?.uuid, presetEventUuid, templateId],
+  );
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const hydratedDraftKeyRef = useRef<string | null>(null);
+  const submittedSuccessfullyRef = useRef(false);
+
+  const isDirty = useMemo(() => {
+    const hasCustomVal = Object.values(fieldValues).some((v) => {
+      const t = v.trim();
+      return t !== "" && t !== "[]";
+    });
+    const hasSampleQty = Object.values(sampleQtys).some((v) => v.trim() !== "");
+    return Boolean(
+      hasCustomVal ||
+        hasSampleQty ||
+        pendingFiles.length > 0 ||
+        totalEngagements.trim() ||
+        corpoCardUsed ||
+        totalConsumer.trim() ||
+        firstTime.trim() ||
+        brandAware.trim() ||
+        willing.trim() ||
+        notWilling.trim() ||
+        productsSold.trim() ||
+        totalCansSold.trim() ||
+        totalPacksSold.trim() ||
+        accountSpend.trim() ||
+        trafficDescription.trim() ||
+        competitivePresence.trim() ||
+        quotes.trim() ||
+        feedback.trim() ||
+        demographics.trim() ||
+        positiveStories.trim() ||
+        reasonsToDecline.trim() ||
+        doDifferently.trim() ||
+        accountNotes.trim() ||
+        fillingForOther ||
+        ambassadorOverride ||
+        externalBaName.trim(),
+    );
+  }, [
+    fieldValues,
+    sampleQtys,
+    pendingFiles.length,
+    totalEngagements,
+    corpoCardUsed,
+    totalConsumer,
+    firstTime,
+    brandAware,
+    willing,
+    notWilling,
+    productsSold,
+    totalCansSold,
+    totalPacksSold,
+    accountSpend,
+    trafficDescription,
+    competitivePresence,
+    quotes,
+    feedback,
+    demographics,
+    positiveStories,
+    reasonsToDecline,
+    doDifferently,
+    accountNotes,
+    fillingForOther,
+    ambassadorOverride,
+    externalBaName,
+  ]);
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+
+  // Hydrate saved draft once per tenant + event/template key.
+  useEffect(() => {
+    if (hydratedDraftKeyRef.current === draftKey) return;
+    hydratedDraftKeyRef.current = draftKey;
+    const saved = readRecapCreateDraft(draftKey);
+    if (!saved) return;
+    setFieldValues(saved.fieldValues);
+    setSampleQtys(saved.sampleQtys);
+    setTotalEngagements(saved.totalEngagements);
+    setCorpoCardUsed(saved.corpoCardUsed);
+    setTotalConsumer(saved.totalConsumer);
+    setFirstTime(saved.firstTime);
+    setBrandAware(saved.brandAware);
+    setWilling(saved.willing);
+    setNotWilling(saved.notWilling);
+    setProductsSold(saved.productsSold);
+    setProductsSoldManual(saved.productsSoldManual);
+    setTotalCansSold(saved.totalCansSold);
+    setTotalPacksSold(saved.totalPacksSold);
+    setAccountSpend(saved.accountSpend);
+    setTrafficDescription(saved.trafficDescription);
+    setCompetitivePresence(saved.competitivePresence);
+    setQuotes(saved.quotes);
+    setFeedback(saved.feedback);
+    setDemographics(saved.demographics);
+    setPositiveStories(saved.positiveStories);
+    setReasonsToDecline(saved.reasonsToDecline);
+    setDoDifferently(saved.doDifferently);
+    setAccountNotes(saved.accountNotes);
+    setFillingForOther(saved.fillingForOther);
+    setAmbassadorOverride(saved.ambassadorOverride);
+    setAmbassadorDisplayName(saved.ambassadorDisplayName);
+    setExternalBaName(saved.externalBaName);
+    setDraftSavedAt(saved.savedAt);
+    setDraftRestored(true);
+  }, [draftKey]);
+
+  // Debounced autosave to localStorage whenever form fields change.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (submittedSuccessfullyRef.current) return;
+    if (hydratedDraftKeyRef.current !== draftKey) return;
+    if (!isDirty) {
+      clearRecapCreateDraft(draftKey);
+      setDraftSavedAt(null);
+      setDraftRestored(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (submittedSuccessfullyRef.current) return;
+      const now = Date.now();
+      const ok = writeRecapCreateDraft(draftKey, {
+        savedAt: now,
+        fieldValues,
+        sampleQtys,
+        totalEngagements,
+        corpoCardUsed,
+        totalConsumer,
+        firstTime,
+        brandAware,
+        willing,
+        notWilling,
+        productsSold,
+        productsSoldManual,
+        totalCansSold,
+        totalPacksSold,
+        accountSpend,
+        trafficDescription,
+        competitivePresence,
+        quotes,
+        feedback,
+        demographics,
+        positiveStories,
+        reasonsToDecline,
+        doDifferently,
+        accountNotes,
+        fillingForOther,
+        ambassadorOverride,
+        ambassadorDisplayName,
+        externalBaName,
+      });
+      if (ok) {
+        setDraftSavedAt(now);
+        setDraftRestored(false);
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [
+    draftKey,
+    isDirty,
+    fieldValues,
+    sampleQtys,
+    totalEngagements,
+    corpoCardUsed,
+    totalConsumer,
+    firstTime,
+    brandAware,
+    willing,
+    notWilling,
+    productsSold,
+    productsSoldManual,
+    totalCansSold,
+    totalPacksSold,
+    accountSpend,
+    trafficDescription,
+    competitivePresence,
+    quotes,
+    feedback,
+    demographics,
+    positiveStories,
+    reasonsToDecline,
+    doDifferently,
+    accountNotes,
+    fillingForOther,
+    ambassadorOverride,
+    ambassadorDisplayName,
+    externalBaName,
+  ]);
+
+  // Warn before closing or reloading when unsaved changes exist.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onBeforeUnload = (ev: BeforeUnloadEvent) => {
+      if (!isDirtyRef.current || submittedSuccessfullyRef.current) return;
+      ev.preventDefault();
+      ev.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, []);
+
+  const clearDraftOnSubmitSuccess = useCallback(() => {
+    submittedSuccessfullyRef.current = true;
+    clearRecapCreateDraft(draftKey);
+    const noEventFallback = buildRecapCreateDraftKey(tenantId, null, templateId);
+    if (noEventFallback !== draftKey) clearRecapCreateDraft(noEventFallback);
+    setDraftSavedAt(null);
+    setDraftRestored(false);
+  }, [draftKey, tenantId, templateId]);
 
   const [commit, inFlight] = useMutation<CreateRecapMutationType>(CreateRecapMutation);
   const [commitCustom, customInFlight] =
@@ -584,68 +993,111 @@ export default function SparkRecapCreate() {
   // ─── Submit: custom-template path ─────────────────────────────────
   const onSubmitCustom = async (e: React.FormEvent) => {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+    let firstError: { key: string; message: string } | null = null;
+    const recordError = (key: string, message: string) => {
+      if (!errors[key]) errors[key] = message;
+      if (!firstError) firstError = { key, message };
+    };
+
     if (!selectedEvent) {
-      showAlert("Pick the event this recap is for.", "warning");
-      return;
+      recordError("event", "Pick the event this recap is for.");
     }
     if (!selectedTemplate) {
-      showAlert("Pick the recap template.", "warning");
+      recordError("template", "Pick the recap template.");
+    }
+
+    const nextFieldValues = { ...fieldValues };
+    const templateFields = (selectedTemplate?.customField ?? []).filter(
+      (f): f is NonNullable<typeof f> => Boolean(f),
+    );
+    const signoffForm = templateFields.some((f) => fieldKind(f) === "signature");
+
+    if (selectedTemplate) {
+      for (const f of templateFields) {
+        if (fieldKind(f) === "image") continue;
+        const id = String(f.id);
+        if (isSpendAmountField({ name: f.name, type: f.customFieldType?.name })) {
+          const raw = nextFieldValues[id] ?? "";
+          const spendErr = spendAmountError(raw);
+          if (spendErr) {
+            recordError(id, `${f.name}: ${spendErr}`);
+            continue;
+          }
+          const stored = spendAmountStored(raw);
+          if (stored != null) nextFieldValues[id] = stored;
+        }
+        if (signoffForm && (f.name ?? "").trim().toLowerCase() === "first name") {
+          const err = clerkFirstNameError(
+            nextFieldValues[id] ?? "",
+            Boolean(f.required),
+          );
+          if (err) {
+            recordError(id, err);
+            continue;
+          }
+          nextFieldValues[id] = clerkFirstNameValue(nextFieldValues[id] ?? "");
+        }
+        if (fieldKind(f) === "letter") {
+          nextFieldValues[id] = letterValue(nextFieldValues[id] ?? "");
+          if (f.required && !nextFieldValues[id]) {
+            recordError(id, "Last initial is one letter.");
+            continue;
+          }
+        }
+        if (
+          fieldKind(f) === "signature" &&
+          (f.required || (nextFieldValues[id] ?? "").trim())
+        ) {
+          const err = signatureError(
+            nextFieldValues[id] ?? "",
+            Boolean(f.required),
+          );
+          if (err) {
+            recordError(id, err);
+            continue;
+          }
+        }
+      }
+
+      // Validate all required fields against normalized `nextFieldValues`
+      // (never raw `fieldValues`), so cleaned/normalized spend, clerk name,
+      // and letter fields are checked consistently.
+      for (const f of templateFields) {
+        if (!f.required || fieldKind(f) === "image") continue;
+        const id = String(f.id);
+        if (errors[id]) continue;
+        const normalized = (nextFieldValues[id] ?? "").trim();
+        if (isDropOffLocationsField(f)) {
+          const dropErr = validateDropOffLocationsValue(normalized);
+          if (dropErr) {
+            recordError(id, dropErr);
+          }
+          continue;
+        }
+        if (isCustomFieldEmpty(f, normalized)) {
+          recordError(id, `Please fill in "${f.name}".`);
+        }
+      }
+    }
+
+    if (firstError) {
+      const first: { key: string; message: string } = firstError;
+      setFieldErrors(errors);
+      showAlert(first.message, "warning");
+      scrollToInvalidField(first.key);
       return;
     }
+
+    setFieldErrors({});
+    if (!selectedEvent || !selectedTemplate) return;
     if (!(await ensureNoMultipleReceiptBlock())) return;
-    const nextFieldValues = { ...fieldValues };
-    for (const f of selectedTemplate.customField ?? []) {
-      if (!f || fieldKind(f) === "image") continue;
-      if (!isSpendAmountField({ name: f.name, type: f.customFieldType?.name })) {
-        continue;
-      }
-      const raw = nextFieldValues[String(f.id)] ?? "";
-      const spendErr = spendAmountError(raw);
-      if (spendErr) {
-        showAlert(`${f.name}: ${spendErr}`, "warning");
-        return;
-      }
-      const stored = spendAmountStored(raw);
-      if (stored != null) nextFieldValues[String(f.id)] = stored;
-    }
+
     // One CustomFieldValue per non-empty field. We deliberately don't
     // send blank fields — the detail view renders every template field
     // anyway (it iterates the template, not just stored values), so an
     // unfilled field shows "—" without us persisting an empty row.
-    const signoffForm = (selectedTemplate.customField ?? []).some(
-      (f) => f && fieldKind(f) === "signature",
-    );
-    for (const f of selectedTemplate.customField ?? []) {
-      if (!f) continue;
-      const id = String(f.id);
-      if (
-        signoffForm &&
-        (f.name ?? "").trim().toLowerCase() === "first name"
-      ) {
-        const err = clerkFirstNameError(nextFieldValues[id] ?? "", Boolean(f.required));
-        if (err) {
-          showAlert(err, "warning");
-          return;
-        }
-        nextFieldValues[id] = clerkFirstNameValue(nextFieldValues[id] ?? "");
-      }
-      if (fieldKind(f) === "letter") {
-        nextFieldValues[id] = letterValue(nextFieldValues[id] ?? "");
-        if (f.required && !nextFieldValues[id]) {
-          showAlert("Last initial is one letter.", "warning");
-          return;
-        }
-      }
-      if (fieldKind(f) === "signature" && (f.required || (nextFieldValues[id] ?? "").trim())) {
-        const err = signatureError(nextFieldValues[id] ?? "", Boolean(f.required));
-        if (err) {
-          showAlert(err, "warning");
-          return;
-        }
-      }
-    }
-    const customFieldValues = (selectedTemplate.customField ?? [])
-      .filter((f): f is NonNullable<typeof f> => Boolean(f))
+    const customFieldValues = templateFields
       // Image fields are captured via the uploader → files[], not as a
       // text value, so skip them here.
       .filter((f) => fieldKind(f) !== "image")
@@ -660,39 +1112,19 @@ export default function SparkRecapCreate() {
     // positive int and blanks / zeros / NaN are dropped so we never
     // persist a "0 units" sample. No-op (undefined) when the template
     // doesn't track samples, so the backend leaves samples untouched.
-    const hasPills = (selectedTemplate.customField ?? []).some(
-      (f) =>
-        f &&
-        isProductsSampledMultiselect({
-          name: f.name,
-          type: f.customFieldType?.name ?? "",
-        }),
+    const hasPills = templateFields.some((f) =>
+      isProductsSampledMultiselect({
+        name: f.name,
+        type: f.customFieldType?.name ?? "",
+      }),
     );
-    const hasDropOffs = (selectedTemplate.customField ?? []).some(
-      (f) => f && isDropOffLocationsField(f),
-    );
-    for (const f of selectedTemplate.customField ?? []) {
-      if (!f?.required || fieldKind(f) === "image") continue;
-      const raw = (fieldValues[String(f.id)] ?? "").trim();
-      if (isDropOffLocationsField(f)) {
-        const dropErr = validateDropOffLocationsValue(raw);
-        if (dropErr) {
-          showAlert(dropErr, "warning");
-          return;
-        }
-        continue;
-      }
-      if (!raw) {
-        showAlert(`Please fill in "${f.name}".`, "warning");
-        return;
-      }
-    }
+    const hasDropOffs = templateFields.some((f) => isDropOffLocationsField(f));
     const fromDropOffs = (() => {
       if (!hasDropOffs) return [] as { productId: string; quantity: number }[];
       const totals = new Map<string, number>();
-      for (const f of selectedTemplate.customField ?? []) {
-        if (!f || !isDropOffLocationsField(f)) continue;
-        const locs = parseDropOffLocations(fieldValues[String(f.id)] ?? "");
+      for (const f of templateFields) {
+        if (!isDropOffLocationsField(f)) continue;
+        const locs = parseDropOffLocations(nextFieldValues[String(f.id)] ?? "");
         for (const row of productSamplesFromDropOffs(locs)) {
           totals.set(
             row.productId,
@@ -754,10 +1186,8 @@ export default function SparkRecapCreate() {
           usedCorpoCard: corpoCardUsed,
           totalEngagements: (() => {
             const fromSamples = engagementsFromSamplesGiven(
-              (selectedTemplate.customField ?? [])
-                .filter((f): f is NonNullable<typeof f> => Boolean(f))
-                .map((f) => ({ id: String(f.id), name: f.name })),
-              fieldValues,
+              templateFields.map((f) => ({ id: String(f.id), name: f.name })),
+              nextFieldValues,
             );
             if (fromSamples != null) return fromSamples;
             const n = num(totalEngagements);
@@ -776,6 +1206,7 @@ export default function SparkRecapCreate() {
           res.createCustomRecap?.success &&
           res.createCustomRecap.customRecap?.uuid
         ) {
+          clearDraftOnSubmitSuccess();
           showAlert("Recap submitted.", "success");
           navigate(
             `/recap/view-custom/${res.createCustomRecap.customRecap.uuid}`,
@@ -794,15 +1225,28 @@ export default function SparkRecapCreate() {
   // ─── Submit: legacy fixed-form path ───────────────────────────────
   const onSubmitLegacy = async (e: React.FormEvent) => {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+    let firstError: { key: string; message: string } | null = null;
+    const recordError = (key: string, message: string) => {
+      if (!errors[key]) errors[key] = message;
+      if (!firstError) firstError = { key, message };
+    };
     if (!selectedEvent) {
-      showAlert("Pick the event this recap is for.", "warning");
-      return;
+      recordError("event", "Pick the event this recap is for.");
     }
     const spendErr = spendAmountError(accountSpend);
     if (spendErr) {
-      showAlert(`Account Spend: ${spendErr}`, "warning");
+      recordError("accountSpend", `Account Spend: ${spendErr}`);
+    }
+    if (firstError) {
+      const first: { key: string; message: string } = firstError;
+      setFieldErrors(errors);
+      showAlert(first.message, "warning");
+      scrollToInvalidField(first.key);
       return;
     }
+    setFieldErrors({});
+    if (!selectedEvent) return;
     if (!(await ensureNoMultipleReceiptBlock())) return;
     const storedSpend = spendAmountStored(accountSpend);
     const files = pendingFiles.map(({ blob, categoryName }) => ({
@@ -861,6 +1305,7 @@ export default function SparkRecapCreate() {
       },
       onCompleted: (res) => {
         if (res.createRecap?.success && res.createRecap.recap?.uuid) {
+          clearDraftOnSubmitSuccess();
           showAlert("Recap submitted.", "success");
           navigate(`/recap/view/${res.createRecap.recap.uuid}`);
         } else {
@@ -878,36 +1323,43 @@ export default function SparkRecapCreate() {
   // generic recap for a custom-template client.
   const useCustomFlow = templates.length > 0;
   const submitting = useCustomFlow ? customInFlight : inFlight;
-  const canSubmit = useCustomFlow
-    ? Boolean(selectedEvent && selectedTemplate)
-    : Boolean(selectedEvent);
 
   // For the uploader we need a stub uuid so it can namespace blob paths
   // by event. Once create returns the real recap uuid we re-key file
   // rows server-side via AddRecapFile.
   const stubUuid = selectedEvent?.uuid ?? "new";
+  const draftIndicator = draftSavedAt ? (
+    <span
+      data-testid="recap-create-draft-indicator"
+      role="status"
+      aria-live="polite"
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-spark-meta border border-spark-border bg-spark-surface-2"
+    >
+      <Check size={12} strokeWidth={2} aria-hidden />
+      {draftRestored ? "Draft restored" : "Draft saved"}
+    </span>
+  ) : null;
 
   return (
     <form
       onSubmit={useCustomFlow ? onSubmitCustom : onSubmitLegacy}
-      className="max-w-4xl mx-auto px-1 sm:px-0 space-y-5"
+      className="spark-scale max-w-4xl mx-auto px-1 sm:px-0 pb-24 md:pb-8 space-y-5"
+      noValidate
     >
-      <div className="spark-card p-6">
-        <p className="mono text-[10px]" style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}>
-          NEW RECAP
-        </p>
-        <h1 className="display text-3xl font-bold mt-1" style={{ letterSpacing: "-0.02em" }}>
-          Tell us how it went
-        </h1>
-        <p className="text-sm mt-2" style={{ color: "var(--spark-text-secondary)" }}>
-          {isAdmin
+      <SparkPageHeader
+        eyebrow="New recap"
+        title="Tell us how it went"
+        support={
+          isAdmin
             ? "Filling on behalf of a BA? Toggle that below."
-            : "We'll auto-link this recap to your assigned shift."}
-        </p>
-      </div>
+            : "We'll auto-link this recap to your assigned shift."
+        }
+        action={draftIndicator}
+      />
 
       {/* Event picker */}
-      <Card title="EVENT">
+      <div data-recap-field="event">
+      <Card title="Event">
         {selectedEvent ? (
           <div className="rounded-xl p-4 flex items-center justify-between gap-3 flex-wrap" style={{ background: "var(--spark-surface-2)", border: "1px solid var(--spark-border)" }}>
             <div>
@@ -922,12 +1374,20 @@ export default function SparkRecapCreate() {
               <p className="display font-bold text-lg">
                 {selectedEvent.request?.retailer?.name ?? selectedEvent.name}
               </p>
-              <p className="mono text-[11px] mt-1" style={{ color: "var(--spark-text-secondary)", letterSpacing: "0.12em" }}>
+              <p className="text-xs mt-1 text-spark-secondary">
                 {fmtEventWhen(selectedEvent.date)} · {selectedEvent.address}
               </p>
             </div>
-            <button type="button" onClick={() => setSelectedEvent(null)} className="mono text-[10px] px-3 py-1.5 rounded-full" style={{ letterSpacing: "0.18em", background: "rgba(var(--spark-ink-rgb),0.05)", border: "1px solid rgba(var(--spark-ink-rgb),0.1)" }}>
-              CHANGE
+            <button
+              type="button"
+              onClick={() => setSelectedEvent(null)}
+              className="text-xs font-medium px-3 py-1.5 rounded-full text-spark-secondary"
+              style={{
+                background: "rgba(var(--spark-ink-rgb),0.05)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              Change
             </button>
           </div>
         ) : (
@@ -936,14 +1396,23 @@ export default function SparkRecapCreate() {
               value={eventQ}
               onChange={(e) => setEventQ(e.target.value)}
               placeholder="Search events by name, retailer, or address…"
+              aria-invalid={Boolean(fieldErrors.event)}
               className={inputCls}
+              style={
+                fieldErrors.event
+                  ? { borderColor: "var(--spark-danger-border)" }
+                  : undefined
+              }
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 max-h-96 overflow-y-auto">
               {events.map((evt) => (
                 <button
                   type="button"
                   key={evt.uuid}
-                  onClick={() => setSelectedEvent(evt)}
+                  onClick={() => {
+                    setSelectedEvent(evt);
+                    clearFieldError("event");
+                  }}
                   className="text-left rounded-xl p-3"
                   style={{ background: "var(--spark-surface-2)", border: "1px solid var(--spark-border)" }}
                 >
@@ -958,39 +1427,53 @@ export default function SparkRecapCreate() {
                     </span>
                   )}
                   <p className="text-sm font-semibold">{evt.request?.retailer?.name ?? evt.name}</p>
-                  <p className="mono text-[10px] mt-1" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                  <p className="text-xs mt-1 text-spark-meta">
                     {fmtEventWhen(evt.date)} · {evt.address?.slice(0, 60)}
                   </p>
                 </button>
               ))}
               {events.length === 0 && (
-                <p className="mono text-[10px]" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}>
-                  NO MATCHES
+                <p className="text-xs text-spark-meta">
+                  No matching events
                 </p>
               )}
             </div>
           </>
         )}
+        {fieldErrors.event ? (
+          <p
+            role="alert"
+            className="text-xs font-medium text-spark-danger"
+            style={{ color: "var(--spark-danger)" }}
+          >
+            {fieldErrors.event}
+          </p>
+        ) : null}
       </Card>
+      </div>
 
       {/* Template / client selector — the structure this recap is filed
           against. Mirrors ImportConnecteamPdfModal: defaults to the sole
           tenant template, names the client, lets the admin switch when
           there are several. Only shown when the tenant has templates. */}
       {useCustomFlow && (
-        <Card title="RECAP TEMPLATE">
-          <label className="block">
-            <span className="mono text-[10px] block mb-1.5" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}>
-              CLIENT RECAP TEMPLATE
-            </span>
+        <div data-recap-field="template">
+        <Card title="Recap template">
+          <Field label="Client recap template" error={fieldErrors.template}>
             <select
               value={templateId ?? ""}
-              onChange={(e) => setTemplateId(e.target.value || null)}
+              onChange={(e) => {
+                setTemplateId(e.target.value || null);
+                clearFieldError("template");
+              }}
+              aria-invalid={Boolean(fieldErrors.template)}
               className={inputCls}
               style={{
-                border: templateId
-                  ? "1px solid rgba(var(--spark-accent-rgb),0.4)"
-                  : "1px solid var(--spark-warn-border)",
+                borderColor: fieldErrors.template
+                  ? "var(--spark-danger-border)"
+                  : templateId
+                    ? "rgba(var(--spark-accent-rgb),0.4)"
+                    : "var(--spark-warn-border)",
               }}
             >
               <option value="">— Select recap template —</option>
@@ -1000,7 +1483,7 @@ export default function SparkRecapCreate() {
                 </option>
               ))}
             </select>
-          </label>
+          </Field>
           {selectedTemplate ? (
             <p className="text-xs mt-1" style={{ color: "rgba(var(--spark-accent-rgb),0.85)" }}>
               Filing against{" "}
@@ -1014,6 +1497,7 @@ export default function SparkRecapCreate() {
             </p>
           ) : null}
         </Card>
+        </div>
       )}
 
       {/* Admin-only: pre-fill the whole legacy form from a Connecteam
@@ -1022,9 +1506,9 @@ export default function SparkRecapCreate() {
           drafts a CustomRecap against the template), so this card is
           hidden in the custom flow to avoid two competing importers. */}
       {isAdmin && !useCustomFlow && (
-        <Card title="IMPORT FROM CONNECTEAM">
+        <Card title="Import from Connecteam">
           <div className="flex items-start justify-between gap-3 flex-wrap">
-            <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+            <p className="text-sm text-spark-secondary">
               Drop a Connecteam recap PDF to auto-fill the numbers and notes
               below. Review everything before submitting — values you've
               already typed are kept.
@@ -1059,7 +1543,7 @@ export default function SparkRecapCreate() {
 
       {/* Admin-only filling-for toggle */}
       {isAdmin && (
-        <Card title="FILLING FOR A BA?">
+        <Card title="Filling for a BA?">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={fillingForOther} onChange={(e) => {
               setFillingForOther(e.target.checked);
@@ -1117,6 +1601,7 @@ export default function SparkRecapCreate() {
         <CustomTemplateFields
           template={selectedTemplate}
           values={fieldValues}
+          errors={fieldErrors}
           onChange={setFieldValue}
           tenantId={tenantId || selectedTemplate.tenant?.id || null}
           sampleQtys={sampleQtys}
@@ -1124,8 +1609,8 @@ export default function SparkRecapCreate() {
         />
       )}
       {useCustomFlow && !selectedTemplate && (
-        <Card title="FIELDS">
-          <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+        <Card title="Fields">
+          <p className="text-sm text-spark-secondary">
             Pick a recap template above to load this client's fields.
           </p>
         </Card>
@@ -1150,8 +1635,8 @@ export default function SparkRecapCreate() {
         ) && (
         <Suspense
           fallback={
-            <Card title="PRODUCTS SAMPLED">
-              <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+            <Card title="Products sampled">
+              <p className="text-sm text-spark-secondary">
                 Loading products…
               </p>
             </Card>
@@ -1174,9 +1659,9 @@ export default function SparkRecapCreate() {
           Engagements stays MANUAL (no auto-compute). Shown only once a
           template is picked so it sits with the rest of the recap fields. */}
       {useCustomFlow && selectedTemplate && (
-        <Card title="ENGAGEMENT + SPEND">
+        <Card title="Engagement & spend">
           {!hideEngagementsInput ? (
-            <Field label="Total Engagements">
+            <Field label="Total engagements">
               <input
                 value={totalEngagements}
                 onChange={(e) => setTotalEngagements(e.target.value)}
@@ -1209,8 +1694,8 @@ export default function SparkRecapCreate() {
           {tenantId && (
             <Suspense
               fallback={
-                <Card title="PRODUCTS SAMPLED">
-                  <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+                <Card title="Products sampled">
+                  <p className="text-sm text-spark-secondary">
                     Loading products…
                   </p>
                 </Card>
@@ -1224,24 +1709,24 @@ export default function SparkRecapCreate() {
             </Suspense>
           )}
           {/* Numbers */}
-          <Card title="NUMBERS">
+          <Card title="Numbers">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <Field label="Samples / Total Consumer">
+              <Field label="Samples / total consumer">
                 <input value={totalConsumer} onChange={(e) => setTotalConsumer(e.target.value)} className={inputCls} inputMode="numeric" placeholder="0" />
               </Field>
-              <Field label="First-Time">
+              <Field label="First-time">
                 <input value={firstTime} onChange={(e) => setFirstTime(e.target.value)} className={inputCls} inputMode="numeric" placeholder="0" />
               </Field>
-              <Field label="Brand-Aware">
+              <Field label="Brand-aware">
                 <input value={brandAware} onChange={(e) => setBrandAware(e.target.value)} className={inputCls} inputMode="numeric" placeholder="0" />
               </Field>
-              <Field label="Willing to Buy">
+              <Field label="Willing to buy">
                 <input value={willing} onChange={(e) => setWilling(e.target.value)} className={inputCls} inputMode="numeric" placeholder="0" />
               </Field>
-              <Field label="Not Willing">
+              <Field label="Not willing">
                 <input value={notWilling} onChange={(e) => setNotWilling(e.target.value)} className={inputCls} inputMode="numeric" placeholder="0" />
               </Field>
-              <Field label="Products Sold *">
+              <Field label="Products sold *">
                 <input
                   value={productsSold}
                   onChange={(e) => {
@@ -1257,7 +1742,7 @@ export default function SparkRecapCreate() {
                   title="Auto-fills from Cans + Packs until you edit it"
                 />
               </Field>
-              <Field label="Cans Sold">
+              <Field label="Cans sold">
                 <input
                   value={totalCansSold}
                   onChange={(e) => {
@@ -1277,7 +1762,7 @@ export default function SparkRecapCreate() {
                   placeholder="0"
                 />
               </Field>
-              <Field label="Packs Sold">
+              <Field label="Packs sold">
                 <input
                   value={totalPacksSold}
                   onChange={(e) => {
@@ -1295,51 +1780,55 @@ export default function SparkRecapCreate() {
                   placeholder="0"
                 />
               </Field>
-              <Field label="Account Spend ($)">
+              <Field
+                label="Account spend ($)"
+                fieldKey="accountSpend"
+                error={fieldErrors.accountSpend}
+              >
                 <SpendAmountInput
                   value={accountSpend}
-                  onChange={setAccountSpend}
+                  onChange={(v) => {
+                    setAccountSpend(v);
+                    clearFieldError("accountSpend");
+                  }}
                   inputClassName={inputCls}
                   ariaLabel="Account Spend"
                 />
               </Field>
             </div>
-            <p
-              className="text-[11px] opacity-60 mt-2"
-              style={{ fontFamily: "var(--mono-stack)" }}
-            >
-              * Products Sold auto-fills from Cans + Packs. Type a value to
+            <p className="text-xs text-spark-meta mt-2">
+              * Products sold auto-fills from cans + packs. Type a value to
               override.
             </p>
-            <Field label="Traffic Description">
+            <Field label="Traffic description">
               <textarea value={trafficDescription} onChange={(e) => setTrafficDescription(e.target.value)} className={inputCls} rows={2} placeholder="Foot traffic, busy hours, slow patches…" />
             </Field>
-            <Field label="Competitive Presence">
+            <Field label="Competitive presence">
               <textarea value={competitivePresence} onChange={(e) => setCompetitivePresence(e.target.value)} className={inputCls} rows={2} placeholder="Other brands on display? Demos in the store?" />
             </Field>
           </Card>
 
           {/* Consumer voice */}
-          <Card title="CONSUMER VOICE">
+          <Card title="Consumer voice">
             <Field label="Quotes (direct lines from real consumers)">
               <textarea value={quotes} onChange={(e) => setQuotes(e.target.value)} className={inputCls} rows={3} />
             </Field>
-            <Field label="General Feedback">
+            <Field label="General feedback">
               <textarea value={feedback} onChange={(e) => setFeedback(e.target.value)} className={inputCls} rows={3} />
             </Field>
             <Field label="Demographics">
               <textarea value={demographics} onChange={(e) => setDemographics(e.target.value)} className={inputCls} rows={2} placeholder="Age, gender mix, vibe of the crowd." />
             </Field>
-            <Field label="Positive Stories">
+            <Field label="Positive stories">
               <textarea value={positiveStories} onChange={(e) => setPositiveStories(e.target.value)} className={inputCls} rows={2} />
             </Field>
-            <Field label="Reasons to Decline">
+            <Field label="Reasons to decline">
               <textarea value={reasonsToDecline} onChange={(e) => setReasonsToDecline(e.target.value)} className={inputCls} rows={2} />
             </Field>
           </Card>
 
           {/* Account feedback */}
-          <Card title="ACCOUNT FEEDBACK">
+          <Card title="Account feedback">
             <Field label="What would you do differently next time?">
               <textarea value={doDifferently} onChange={(e) => setDoDifferently(e.target.value)} className={inputCls} rows={2} />
             </Field>
@@ -1360,13 +1849,13 @@ export default function SparkRecapCreate() {
           counter which made it impossible to tell whether a multi-file
           pick actually landed or only the last one stuck. */}
       <div ref={filesCardRef}>
-      <Card title="PHOTOS + FILES">
+      <Card title="Photos & files">
         <div className="flex flex-wrap items-center gap-3">
           <select
             value={uploadCategory}
             onChange={(e) => setUploadCategory(e.target.value)}
             title="Section for new uploads"
-            className="spark-input text-sm rounded-full"
+            className="spark-input text-sm rounded-full px-3 py-2"
           >
             {fileCategoryOptions.map((opt) => (
               <option key={opt.id} value={opt.name}>
@@ -1396,7 +1885,7 @@ export default function SparkRecapCreate() {
           />
         </div>
         {isReceiptLikeCategory(uploadCategory) && (
-          <p className="text-xs mt-2" style={{ color: "var(--spark-text-meta)" }}>
+          <p className="text-xs mt-2 text-spark-meta">
             {RECEIPT_PHOTO_TIP}
           </p>
         )}
@@ -1407,8 +1896,8 @@ export default function SparkRecapCreate() {
             onDismiss={dismissReceiptAdvisory}
           />
         </div>
-        <p className="mono text-[10px] mt-3" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}>
-          {pendingFiles.length} FILE{pendingFiles.length === 1 ? "" : "S"} READY
+        <p className="text-xs mt-3 text-spark-meta">
+          {pendingFiles.length} {pendingFiles.length === 1 ? "file" : "files"} ready
         </p>
         {pendingFiles.length > 0 && (
           <div className="mt-3 space-y-1.5">
@@ -1421,14 +1910,25 @@ export default function SparkRecapCreate() {
                 className="flex items-center justify-between gap-3 rounded-lg px-3 py-2"
                 style={{
                   background: isMultiReceipt
-                    ? "rgba(220, 38, 38, 0.08)"
+                    ? "var(--spark-danger-bg)"
                     : "var(--spark-surface-2)",
                   border: isMultiReceipt
-                    ? "1.5px solid #dc2626"
+                    ? "1.5px solid var(--spark-danger-border)"
                     : "1px solid var(--spark-border)",
                 }}
               >
-                <span className="mono text-[11px] truncate inline-flex items-center gap-1.5" style={{ color: isMultiReceipt ? "#991b1b" : "var(--spark-text-secondary)" }}>
+                <span
+                  className={
+                    isMultiReceipt
+                      ? "text-xs truncate inline-flex items-center gap-1.5 text-spark-danger"
+                      : "text-xs truncate inline-flex items-center gap-1.5 text-spark-secondary"
+                  }
+                  style={{
+                    color: isMultiReceipt
+                      ? "var(--spark-danger-ink)"
+                      : "var(--spark-text-secondary)",
+                  }}
+                >
                   {isReceiptLikeCategory(item.categoryName) ? (
                     <Paperclip size={12} strokeWidth={1.75} className="shrink-0" aria-hidden />
                   ) : (
@@ -1436,40 +1936,45 @@ export default function SparkRecapCreate() {
                   )}
                   <span className="truncate">
                     {item.blob.split("/").pop()}
-                    <span style={{ color: isMultiReceipt ? "#b91c1c" : "var(--spark-text-meta)" }}>
+                    <span
+                      className={isMultiReceipt ? "text-spark-danger" : "text-spark-meta"}
+                      style={{
+                        color: isMultiReceipt
+                          ? "var(--spark-danger)"
+                          : "var(--spark-text-meta)",
+                      }}
+                    >
                       {" "}
                       · {item.categoryName}
                     </span>
                   </span>
                   {isMultiReceipt && (
                     <span
-                      className="mono text-[10px] px-2 py-0.5 rounded-full shrink-0 font-bold"
+                      className="text-xs px-2 py-0.5 rounded-full shrink-0 font-semibold"
                       style={{
-                        background: "#b91c1c",
+                        background: "var(--spark-danger)",
                         color: "#ffffff",
-                        letterSpacing: "0.08em",
                       }}
                     >
-                      2+ RECEIPTS
+                      2+ receipts
                     </span>
                   )}
                 </span>
                 <button
                   type="button"
                   onClick={() => removePendingFile(item.id)}
-                  className="mono text-[10px] px-2 py-1 rounded-full shrink-0"
+                  className="text-xs font-medium px-2.5 py-1 rounded-full shrink-0"
                   style={{
-                    letterSpacing: "0.14em",
                     background: isMultiReceipt
-                      ? "#dc2626"
+                      ? "var(--spark-danger)"
                       : "rgba(var(--spark-ink-rgb),0.05)",
                     border: isMultiReceipt
-                      ? "1px solid #b91c1c"
-                      : "1px solid rgba(var(--spark-ink-rgb),0.1)",
+                      ? "1px solid var(--spark-danger-border)"
+                      : "1px solid var(--spark-border)",
                     color: isMultiReceipt ? "#ffffff" : "var(--spark-text-secondary)",
                   }}
                 >
-                  REMOVE
+                  Remove
                 </button>
               </div>
               );
@@ -1477,33 +1982,35 @@ export default function SparkRecapCreate() {
           </div>
         )}
         {pendingFiles.length > 0 && (
-          <p className="text-xs mt-2" style={{ color: "var(--spark-text-meta)" }}>
+          <p className="text-xs mt-2 text-spark-meta">
             Files upload to GCS as you pick them — they only get attached to the recap when you submit. Tap Upload again to add more into the selected section.
           </p>
         )}
       </Card>
       </div>
 
-      {/* Sticky submit */}
-      <div
-        className="sticky bottom-0 -mx-1 sm:mx-0 px-3 py-3 flex items-center justify-between gap-3 flex-wrap"
-        style={{
-          background: "rgba(var(--spark-bg-rgb),0.9)",
-          backdropFilter: "blur(12px)",
-          borderTop: "1px solid var(--spark-border)",
-        }}
-      >
-        <div className="mono text-[10px]" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}>
-          {selectedEvent ? `EVENT · ${(selectedEvent.request?.retailer?.name ?? selectedEvent.name).toUpperCase()}` : "PICK AN EVENT TO SUBMIT"}
+      {/* Sticky submit — offset above SparkMobileDock (h-14 z-30) on mobile */}
+      <div className="sticky bottom-14 md:bottom-0 z-20 -mx-1 sm:mx-0 px-3 py-3 rounded-xl flex items-center justify-between gap-3 flex-wrap border border-spark-border bg-spark-surface">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xs text-spark-meta truncate">
+            {selectedEvent
+              ? `Event: ${selectedEvent.request?.retailer?.name ?? selectedEvent.name}`
+              : "Pick an event to submit"}
+          </span>
+          {draftSavedAt ? (
+            <span className="text-xs text-spark-meta hidden sm:inline">
+              · {draftRestored ? "Draft restored" : "Draft saved"}
+            </span>
+          ) : null}
         </div>
         <button
           type="submit"
-          disabled={submitting || checkingReceiptsOnSubmit || !canSubmit}
+          disabled={submitting || checkingReceiptsOnSubmit}
           className="px-5 py-3 rounded-xl text-sm font-semibold"
           style={{
             background: "var(--spark-lime)",
             color: "var(--spark-on-accent)",
-            opacity: submitting || checkingReceiptsOnSubmit || !canSubmit ? 0.5 : 1,
+            opacity: submitting || checkingReceiptsOnSubmit ? 0.5 : 1,
           }}
         >
           {checkingReceiptsOnSubmit
@@ -1518,20 +2025,34 @@ export default function SparkRecapCreate() {
 }
 
 const inputCls =
-  "w-full rounded-xl px-3 py-2.5 text-sm bg-transparent focus:outline-none focus:ring-2";
+  "spark-input w-full rounded-xl px-3 py-2.5 text-sm focus:outline-none";
 
-const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <label className="block">
-    <span className="mono text-[10px] block mb-1.5" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}>
-      {label.toUpperCase()}
+const Field: React.FC<{
+  label: string;
+  error?: string;
+  fieldKey?: string;
+  children: React.ReactNode;
+}> = ({ label, error, fieldKey, children }) => (
+  <label className="block" data-recap-field={fieldKey}>
+    <span className="text-xs font-medium text-spark-secondary block mb-1.5">
+      {label}
     </span>
     {children}
+    {error ? (
+      <span
+        role="alert"
+        className="text-xs font-medium text-spark-danger block mt-1.5"
+        style={{ color: "var(--spark-danger)" }}
+      >
+        {error}
+      </span>
+    ) : null}
   </label>
 );
 
 const Card: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div className="spark-card p-6 space-y-3">
-    <p className="mono text-[10px]" style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}>
+    <p className="text-xs font-semibold text-spark-secondary">
       {title}
     </p>
     {children}
@@ -1547,11 +2068,12 @@ const Card: React.FC<{ title: string; children: React.ReactNode }> = ({ title, c
 const CustomTemplateFields: React.FC<{
   template: TemplateNode;
   values: Record<string, string>;
+  errors: Record<string, string>;
   onChange: (id: string, v: string) => void;
   tenantId: string | null;
   sampleQtys: Record<string, string>;
   onSampleQtyChange: (productId: string, v: string) => void;
-}> = ({ template, values, onChange, tenantId, sampleQtys, onSampleQtyChange }) => {
+}> = ({ template, values, errors, onChange, tenantId, sampleQtys, onSampleQtyChange }) => {
   const sections = useMemo(() => {
     const fields = (template.customField ?? []).filter(
       (f): f is NonNullable<typeof f> => Boolean(f),
@@ -1581,8 +2103,8 @@ const CustomTemplateFields: React.FC<{
 
   if (sections.length === 0) {
     return (
-      <Card title="FIELDS">
-        <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+      <Card title="Fields">
+        <p className="text-sm text-spark-secondary">
           This template has no fields configured.
         </p>
       </Card>
@@ -1592,7 +2114,7 @@ const CustomTemplateFields: React.FC<{
   return (
     <>
       {sections.map((section) => (
-        <Card key={section.name} title={section.name.toUpperCase()}>
+        <Card key={section.name} title={section.name}>
           {section.fields.some((f) => fieldKind(f) === "signature") ? (
             <p className="text-sm mb-3" style={{ color: "var(--spark-text)" }}>
               The store clerk types a first name and last initial, then signs.
@@ -1603,12 +2125,13 @@ const CustomTemplateFields: React.FC<{
               const id = String(f.id);
               const kind = fieldKind(f);
               const label = f.required ? `${f.name} *` : f.name;
+              const error = errors[id];
               if (kind === "image") {
                 return (
-                  <div key={id} className="sm:col-span-2">
-                    <Field label={label}>
-                      <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                        Attach this in “Photos + Files” below.
+                  <div key={id} className="sm:col-span-2" data-recap-field={id}>
+                    <Field label={label} error={error}>
+                      <p className="text-xs text-spark-meta">
+                        Attach this in “Photos & files” below.
                       </p>
                     </Field>
                   </div>
@@ -1617,14 +2140,11 @@ const CustomTemplateFields: React.FC<{
               if (kind === "longtext") {
                 if (isDropOffLocationsField(f)) {
                   return (
-                    <div key={id} className="sm:col-span-2">
+                    <div key={id} className="sm:col-span-2" data-recap-field={id}>
                       <Suspense
                         fallback={
                           <Field label={label}>
-                            <p
-                              className="text-sm"
-                              style={{ color: "var(--spark-text-secondary)" }}
-                            >
+                            <p className="text-sm text-spark-secondary">
                               Loading products…
                             </p>
                           </Field>
@@ -1638,16 +2158,31 @@ const CustomTemplateFields: React.FC<{
                           tenantId={tenantId}
                         />
                       </Suspense>
+                      {error ? (
+                        <p
+                          role="alert"
+                          className="text-xs font-medium text-spark-danger mt-1.5"
+                          style={{ color: "var(--spark-danger)" }}
+                        >
+                          {error}
+                        </p>
+                      ) : null}
                     </div>
                   );
                 }
                 return (
                   <div key={id} className="sm:col-span-2">
-                    <Field label={label}>
+                    <Field label={label} fieldKey={id} error={error}>
                       <textarea
                         value={values[id] ?? ""}
                         onChange={(e) => onChange(id, e.target.value)}
+                        aria-invalid={Boolean(error)}
                         className={inputCls}
+                        style={
+                          error
+                            ? { borderColor: "var(--spark-danger-border)" }
+                            : undefined
+                        }
                         rows={Math.max(
                           3,
                           (
@@ -1666,11 +2201,17 @@ const CustomTemplateFields: React.FC<{
               if (kind === "select") {
                 const opts = (f.options ?? []) as readonly string[];
                 return (
-                  <Field key={id} label={label}>
+                  <Field key={id} label={label} fieldKey={id} error={error}>
                     <select
                       value={values[id] ?? ""}
                       onChange={(e) => onChange(id, e.target.value)}
+                      aria-invalid={Boolean(error)}
                       className={inputCls}
+                      style={
+                        error
+                          ? { borderColor: "var(--spark-danger-border)" }
+                          : undefined
+                      }
                     >
                       <option value="">Select…</option>
                       {opts.map((o) => (
@@ -1707,14 +2248,11 @@ const CustomTemplateFields: React.FC<{
                 };
                 if (pillsWithQty) {
                   return (
-                    <div key={id} className="sm:col-span-2">
+                    <div key={id} className="sm:col-span-2" data-recap-field={id}>
                       <Suspense
                         fallback={
                           <Field label={label}>
-                            <p
-                              className="text-sm"
-                              style={{ color: "var(--spark-text-secondary)" }}
-                            >
+                            <p className="text-sm text-spark-secondary">
                               Loading products…
                             </p>
                           </Field>
@@ -1722,6 +2260,7 @@ const CustomTemplateFields: React.FC<{
                       >
                         <ProductsSampledPillsField
                           label={label}
+                          error={error}
                           options={opts}
                           selected={selected}
                           onSelectedChange={setSelected}
@@ -1737,7 +2276,7 @@ const CustomTemplateFields: React.FC<{
                 }
                 return (
                   <div key={id} className="sm:col-span-2">
-                    <Field label={label}>
+                    <Field label={label} fieldKey={id} error={error}>
                       <div className="flex flex-wrap gap-2">
                         {opts.map((o) => {
                           const on = selected.includes(o);
@@ -1769,7 +2308,7 @@ const CustomTemplateFields: React.FC<{
               if (fieldKind(f) === "signature") {
                 return (
                   <div key={id} className="sm:col-span-2">
-                    <Field label={label}>
+                    <Field label={label} fieldKey={id} error={error}>
                       <Suspense fallback={null}>
                         <SignaturePad
                           value={values[id] ?? ""}
@@ -1783,17 +2322,22 @@ const CustomTemplateFields: React.FC<{
               }
               if (fieldKind(f) === "letter" || isLetterType(f.customFieldType?.name)) {
                 return (
-                  <Field key={id} label={label}>
+                  <Field key={id} label={label} fieldKey={id} error={error}>
                     <input
                       value={values[id] ?? ""}
                       maxLength={1}
                       aria-label={f.name ?? "Last initial"}
+                      aria-invalid={Boolean(error)}
                       autoCapitalize="characters"
                       autoCorrect="off"
                       spellCheck={false}
                       onChange={(e) => onChange(id, letterValue(e.target.value))}
                       className={inputCls}
-                      style={{ maxWidth: 88, textTransform: "uppercase" }}
+                      style={{
+                        maxWidth: 88,
+                        textTransform: "uppercase",
+                        ...(error ? { borderColor: "var(--spark-danger-border)" } : {}),
+                      }}
                     />
                   </Field>
                 );
@@ -1803,7 +2347,7 @@ const CustomTemplateFields: React.FC<{
                 type: f.customFieldType?.name,
               })) {
                 return (
-                  <Field key={id} label={label}>
+                  <Field key={id} label={label} fieldKey={id} error={error}>
                     <SpendAmountInput
                       value={values[id] ?? ""}
                       onChange={(v) => onChange(id, v)}
@@ -1814,11 +2358,17 @@ const CustomTemplateFields: React.FC<{
                 );
               }
               return (
-                <Field key={id} label={label}>
+                <Field key={id} label={label} fieldKey={id} error={error}>
                   <input
                     value={values[id] ?? ""}
                     onChange={(e) => onChange(id, e.target.value)}
+                    aria-invalid={Boolean(error)}
                     className={inputCls}
+                    style={
+                      error
+                        ? { borderColor: "var(--spark-danger-border)" }
+                        : undefined
+                    }
                     inputMode={kind === "number" ? "numeric" : undefined}
                     placeholder={
                       kind === "number"
@@ -1875,6 +2425,7 @@ const DropOffLocationsOpsField: React.FC<{
 
 const ProductsSampledPillsField: React.FC<{
   label: string;
+  error?: string;
   options: readonly string[];
   selected: string[];
   onSelectedChange: (next: string[]) => void;
@@ -1885,6 +2436,7 @@ const ProductsSampledPillsField: React.FC<{
   allowedProductTypes?: readonly string[] | null;
 }> = ({
   label,
+  error,
   options,
   selected,
   onSelectedChange,
@@ -1944,8 +2496,8 @@ const ProductsSampledPillsField: React.FC<{
     );
 
   return (
-    <Field label={label}>
-      <p className="text-sm mb-2" style={{ color: "var(--spark-text-secondary)" }}>
+    <Field label={label} error={error}>
+      <p className="text-sm mb-2 text-spark-secondary">
         {productSampleQtyHelper(qtyContextName ?? label)}
         {searchable
           ? ` Search filters the list (${selected.length} selected).`
@@ -1957,12 +2509,7 @@ const ProductsSampledPillsField: React.FC<{
           value={skuFilter}
           onChange={(e) => setSkuFilter(e.target.value)}
           placeholder="Search SKUs or brand line…"
-          className="w-full mb-2 px-3 py-2 rounded-lg text-sm"
-          style={{
-            background: "var(--spark-surface-2)",
-            border: "1px solid var(--spark-border)",
-            color: "inherit",
-          }}
+          className="spark-input w-full mb-2 px-3 py-2 rounded-lg text-sm focus:outline-none"
           enterKeyHint="search"
           autoComplete="off"
         />
@@ -2035,8 +2582,8 @@ const ProductsSampledPillsField: React.FC<{
                   />
                 ) : (
                   <span
-                    className="mono text-[9px]"
-                    style={{ letterSpacing: "0.12em", color: "var(--spark-on-accent)" }}
+                    className="text-xs font-medium"
+                    style={{ color: "var(--spark-on-accent)" }}
                   >
                     SKU
                   </span>
@@ -2050,8 +2597,7 @@ const ProductsSampledPillsField: React.FC<{
               <input
                 value={quantities[product.id] ?? ""}
                 onChange={(e) => onQtyChange(product.id, e.target.value)}
-                className="w-20 rounded-lg px-2.5 py-2 text-sm text-right bg-transparent focus:outline-none focus:ring-2 shrink-0"
-                style={{ border: "1px solid var(--spark-border)" }}
+                className="spark-input w-20 rounded-lg px-2.5 py-2 text-sm text-right focus:outline-none shrink-0"
                 inputMode="numeric"
                 placeholder={productSampleQtyUnit(qtyContextName ?? label)}
                 aria-label={`${productSampleQtyUnit(qtyContextName ?? label)} — ${product.name}`}
@@ -2101,8 +2647,8 @@ const ProductSamplesSection: React.FC<{
 
   if (products.length === 0) {
     return (
-      <Card title="PRODUCTS SAMPLED">
-        <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+      <Card title="Products sampled">
+        <p className="text-sm text-spark-secondary">
           No products are set up for this client yet — add SKUs in Products
           to track units sampled.
         </p>
@@ -2111,8 +2657,8 @@ const ProductSamplesSection: React.FC<{
   }
 
   return (
-    <Card title="PRODUCTS SAMPLED">
-      <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+    <Card title="Products sampled">
+      <p className="text-sm text-spark-secondary">
         Units sampled per SKU. Leave a product at 0 if none went out.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2139,8 +2685,8 @@ const ProductSamplesSection: React.FC<{
                   />
                 ) : (
                   <span
-                    className="mono text-[9px]"
-                    style={{ letterSpacing: "0.12em", color: "var(--spark-on-accent)" }}
+                    className="text-xs font-medium"
+                    style={{ color: "var(--spark-on-accent)" }}
                   >
                     SKU
                   </span>
@@ -2151,22 +2697,15 @@ const ProductSamplesSection: React.FC<{
                   {p.name}
                 </p>
                 {p.productType?.name && (
-                  <p
-                    className="mono text-[10px] mt-0.5 truncate"
-                    style={{
-                      letterSpacing: "0.12em",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
-                    {p.productType.name.toUpperCase()}
+                  <p className="text-xs mt-0.5 truncate text-spark-meta">
+                    {p.productType.name}
                   </p>
                 )}
               </div>
               <input
                 value={quantities[id] ?? ""}
                 onChange={(e) => onChange(id, e.target.value)}
-                className="w-20 rounded-lg px-2.5 py-2 text-sm text-right bg-transparent focus:outline-none focus:ring-2 shrink-0"
-                style={{ border: "1px solid var(--spark-border)" }}
+                className="spark-input w-20 rounded-lg px-2.5 py-2 text-sm text-right focus:outline-none shrink-0"
                 inputMode="numeric"
                 placeholder="0"
                 aria-label={`Units sampled — ${p.name}`}
@@ -2175,11 +2714,8 @@ const ProductSamplesSection: React.FC<{
           );
         })}
       </div>
-      <p
-        className="mono text-[10px]"
-        style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
-      >
-        {totalUnits} UNIT{totalUnits === 1 ? "" : "S"} SAMPLED
+      <p className="text-xs font-medium" style={{ color: "var(--spark-lime)" }}>
+        {totalUnits} {totalUnits === 1 ? "unit" : "units"} sampled
       </p>
     </Card>
   );

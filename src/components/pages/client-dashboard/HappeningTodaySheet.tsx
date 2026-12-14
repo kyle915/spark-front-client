@@ -205,7 +205,7 @@ const HappeningTodaySheet: React.FC<HappeningTodaySheetProps> = ({
         side="right"
         size="lg"
         title="Happening today"
-        eyebrow={date || "LIVE FIELD STATUS"}
+        eyebrow={date || "Live field status"}
       >
         <div className="space-y-5">
           {scope.active ? (

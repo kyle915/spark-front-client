@@ -1259,7 +1259,10 @@ const TrackerTable: React.FC<{
             : null;
       const canEdit =
         !isClient &&
-        (slug === "pending" || slug === "queue" || slug === "approved");
+        (slug === "pending" ||
+          slug === "queue" ||
+          slug === "approved" ||
+          slug === "scheduled");
       return {
         uuid: targetRow.uuid,
         id: targetRow.id,
@@ -1355,76 +1358,166 @@ const TrackerTable: React.FC<{
                       {groupHeading}
                     </div>
                   ) : null}
-                  <button
-                    type="button"
-                    className="w-full text-left px-3 py-2.5"
-                    onClick={() => {
-                      onNotesOpened?.();
-                      setFocusedUuid(r.uuid);
-                      setPeekUuid(r.uuid);
-                    }}
-                  >
-                    <span className="flex items-start justify-between gap-3">
-                      <span className="text-sm" style={{ color: "var(--spark-text)" }}>
-                        {r.dateLabel}
-                        {r.timeLabel ? (
-                          <span
-                            className="mono block text-xs mt-0.5 tracking-[0.08em]"
-                            style={{ color: "var(--spark-text-meta)" }}
-                          >
-                            Requested {r.timeLabel}
-                          </span>
-                        ) : null}
-                      </span>
-                      <TrackerStatusBadge slug={slug} label={label} />
-                    </span>
-                    <span className="block text-sm font-semibold mt-1">{r.venue}</span>
-                    <span
-                      className="block text-xs mt-0.5"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      {r.market}
-                      {r.assignedBa > 0
-                        ? ` · ${r.assignedBa} BA${r.assignedBa === 1 ? "" : "s"}`
-                        : " · No BA"}
-                      {r.type && r.type !== "—" ? ` · ${r.type}` : ""}
-                    </span>
-                    <span
-                      className="mono block text-xs mt-1"
-                      style={{
-                        letterSpacing: "0.12em",
-                        color: "var(--spark-orange)",
-                      }}
-                    >
-                      OPEN →
-                    </span>
-                  </button>
-                  {r.venue && r.venue !== "—" ? (
-                    <div className="px-3 pb-2.5 -mt-1">
+                  <div className="px-3 py-2.5 space-y-2">
+                    <div className="flex items-start gap-2.5">
+                      {selectionEnabled && onToggleSelect ? (
+                        <input
+                          type="checkbox"
+                          checked={selectedIds?.has(r.id) ?? false}
+                          onChange={() => onToggleSelect(r.id)}
+                          aria-label={`Select ${r.venue}`}
+                          className="mt-1 h-4 w-4 rounded border border-spark-border accent-[var(--spark-lime)] cursor-pointer shrink-0"
+                        />
+                      ) : null}
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openStoreSheet({
-                            requestId: r.id,
-                            storeName: r.venue,
-                            address: r.address,
-                            fallbackTitle: r.venue,
-                          });
-                        }}
-                        className="mono text-xs underline underline-offset-2 cursor-pointer"
-                        style={{
-                          letterSpacing: "0.1em",
-                          color: "var(--spark-text-secondary)",
-                          background: "none",
-                          border: 0,
-                          padding: 0,
+                        className="flex-1 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer"
+                        onClick={() => {
+                          onNotesOpened?.();
+                          setFocusedUuid(r.uuid);
+                          setPeekUuid(r.uuid);
                         }}
                       >
-                        STORE PROFILE ↗
+                        <span className="flex items-start justify-between gap-3">
+                          <span className="text-sm" style={{ color: "var(--spark-text)" }}>
+                            {r.dateLabel}
+                            {r.timeLabel ? (
+                              <span
+                                className="mono block text-xs mt-0.5 tracking-[0.08em] tab-num"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                {r.timeLabel}
+                              </span>
+                            ) : null}
+                          </span>
+                          <TrackerStatusBadge slug={slug} label={label} />
+                        </span>
+                        <span className="block text-sm font-semibold mt-1 truncate">
+                          {r.venue}
+                        </span>
+                        <span
+                          className="block text-xs mt-0.5"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {r.market}
+                          {r.assignedBa > 0
+                            ? ` · ${r.assignedBa} BA${r.assignedBa === 1 ? "" : "s"}`
+                            : " · No BA"}
+                          {r.type && r.type !== "—" ? ` · ${r.type}` : ""}
+                        </span>
                       </button>
                     </div>
-                  ) : null}
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => openRow(r)}
+                          className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
+                        >
+                          <span>Open</span>
+                          <ArrowUpRight size={12} strokeWidth={1.85} aria-hidden="true" />
+                        </button>
+                        {r.venue && r.venue !== "—" ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openStoreSheet({
+                                requestId: r.id,
+                                storeName: r.venue,
+                                address: r.address,
+                                fallbackTitle: r.venue,
+                              });
+                            }}
+                            className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
+                          >
+                            <Store size={12} strokeWidth={1.85} aria-hidden="true" />
+                            <span>Store</span>
+                          </button>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {(slug === "pending" || slug === "queue") &&
+                        !approvedIds.has(r.uuid) &&
+                        !declinedIds.has(r.uuid) ? (
+                          <>
+                            <button
+                              type="button"
+                              className="spark-row-overflow-btn"
+                              disabled={
+                                approvingId === r.uuid || decliningId === r.uuid
+                              }
+                              aria-label={`Approve ${r.venue}`}
+                              title="Approve request"
+                              style={{
+                                color: "var(--spark-ok-ink)",
+                                borderColor: "rgba(var(--spark-ok-rgb), 0.4)",
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void approveRow(r);
+                              }}
+                            >
+                              <Check
+                                size={14}
+                                strokeWidth={2}
+                                aria-hidden="true"
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              className="spark-row-overflow-btn"
+                              disabled={
+                                approvingId === r.uuid || decliningId === r.uuid
+                              }
+                              aria-label={`Decline ${r.venue}`}
+                              title="Decline request"
+                              style={{
+                                color: "var(--spark-flag-ink)",
+                                borderColor: "rgba(210, 72, 27, 0.35)",
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeclineTarget({ row: r, reason: "" });
+                              }}
+                            >
+                              <X size={14} strokeWidth={2} aria-hidden="true" />
+                            </button>
+                          </>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="spark-row-overflow-btn"
+                          aria-label={`More actions for ${r.venue}`}
+                          aria-haspopup="menu"
+                          aria-expanded={rowMenu?.row.uuid === r.uuid}
+                          title="Row actions"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFocusedUuid(r.uuid);
+                            if (rowMenu?.row.uuid === r.uuid) {
+                              setRowMenu(null);
+                              return;
+                            }
+                            const anchorEl = e.currentTarget;
+                            setRowMenu({
+                              row: r,
+                              anchorRect: anchorEl.getBoundingClientRect(),
+                              anchorEl,
+                            });
+                          }}
+                        >
+                          <MoreHorizontal
+                            size={15}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </li>
               );
             })}
@@ -1489,11 +1582,7 @@ const TrackerTable: React.FC<{
                         ? "Deselect all visible requests"
                         : "Select all visible requests"
                     }
-                    className="checkbox checkbox-xs"
-                    style={{
-                      borderColor: "rgba(var(--spark-ink-rgb),0.35)",
-                      accentColor: "var(--spark-orange, #ef5a2a)",
-                    }}
+                    className="h-4 w-4 rounded border border-spark-border accent-[var(--spark-orange)] cursor-pointer align-middle"
                   />
                 </th>
               ) : null}
@@ -1715,11 +1804,7 @@ const TrackerTable: React.FC<{
                         checked={selectedIds?.has(r.id) ?? false}
                         onChange={() => onToggleSelect(r.id)}
                         aria-label={`Select ${r.venue}`}
-                        className="checkbox checkbox-xs"
-                        style={{
-                          borderColor: "rgba(var(--spark-ink-rgb),0.35)",
-                          accentColor: "var(--spark-orange, #ef5a2a)",
-                        }}
+                        className="h-4 w-4 rounded border border-spark-border accent-[var(--spark-orange)] cursor-pointer align-middle"
                       />
                     </td>
                   ) : null}

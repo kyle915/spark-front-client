@@ -14,15 +14,18 @@ import {
   CalendarPlus,
   Check,
   ChevronDown,
+  Copy,
   CornerDownRight,
   History,
   Mail,
   MessageSquare,
+  Pencil,
   Plus,
   Presentation,
   RotateCcw,
   Square,
   Store,
+  Trash2,
 } from "lucide-react";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { PaperPlaneSendButton } from "@/motion/FeedbackActionButton";
@@ -80,14 +83,17 @@ import { askAiModalTitle } from "./askAiSubjectName";
 import { deriveAskSparkFollowups } from "./askSparkFollowups";
 import {
   deriveAskSparkActionChips,
+  isSafeAskSparkActionHref,
   type AskSparkActionChip,
 } from "./askSparkActionChips";
 import { routeContextLabel } from "./routeAskSparkPrompts";
 import {
+  ADMIN_ASK_THREAD_STORAGE_PREFIX,
   adminAskThreadKey,
   appendAdminAskTurn,
   clearAdminAskThread,
   loadAdminAskThread,
+  saveAdminAskThread,
   type AdminAskTurn,
 } from "./adminAskThreadStorage";
 
@@ -99,6 +105,324 @@ type TurnEvidenceMeta = {
   sources: readonly StreamBrandChatSource[];
   links: readonly StreamBrandChatLink[];
 };
+type RawTenantAiSource = {
+  readonly tool?: string | null;
+  readonly label?: string | null;
+  readonly link?: string | null;
+};
+type PersistedAskEnvelope = {
+  conversationId: string | null;
+  turns: DataTurn[];
+  metaById: Record<string, TurnEvidenceMeta>;
+};
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RECAP_VIEW_PATH_RE =
+  /^\/recap\/view(?:-custom)?\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EVENT_VIEW_PATH_RE =
+  /^\/event\/view\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const GENERIC_SUBJECT_LABELS = new Set([
+  "this recap",
+  "this event",
+  "recap",
+  "event",
+  "untitled",
+]);
+
+function envelopeStorageKey(threadKey: string | null): string | null {
+  if (!threadKey) return null;
+  // Shares ADMIN_ASK_THREAD_STORAGE_PREFIX so logout clearAllAdminAskThreads wipes it too.
+  return `${ADMIN_ASK_THREAD_STORAGE_PREFIX}envelope:${threadKey}`;
+}
+
+function getSessionStorageSafe(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizePersistedMeta(
+  raw: unknown,
+): Record<string, TurnEvidenceMeta> {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, TurnEvidenceMeta> = {};
+  for (const [turnId, entry] of Object.entries(raw as Record<string, unknown>)) {
+    if (!turnId || !entry || typeof entry !== "object") continue;
+    const obj = entry as Record<string, unknown>;
+    const sources: StreamBrandChatSource[] = [];
+    if (Array.isArray(obj.sources)) {
+      for (const s of obj.sources) {
+        if (!s || typeof s !== "object") continue;
+        const item = s as Record<string, unknown>;
+        const link = typeof item.link === "string" ? item.link.trim() : "";
+        const label = typeof item.label === "string" ? item.label.trim() : "";
+        if (!label || !link.startsWith("/") || !isSafeAskSparkActionHref(link)) {
+          continue;
+        }
+        sources.push({
+          tool: typeof item.tool === "string" ? item.tool : "",
+          label,
+          detail: typeof item.detail === "string" ? item.detail : "",
+          link,
+          linkLabel:
+            typeof item.linkLabel === "string" && item.linkLabel
+              ? item.linkLabel
+              : label,
+        });
+      }
+    }
+    const links: StreamBrandChatLink[] = [];
+    if (Array.isArray(obj.links)) {
+      for (const l of obj.links) {
+        if (!l || typeof l !== "object") continue;
+        const item = l as Record<string, unknown>;
+        const url = typeof item.url === "string" ? item.url.trim() : "";
+        const label = typeof item.label === "string" ? item.label.trim() : "";
+        if (!label || !url.startsWith("/") || !isSafeAskSparkActionHref(url)) {
+          continue;
+        }
+        links.push({ label, url });
+      }
+    }
+    if (sources.length > 0 || links.length > 0) {
+      out[turnId] = { sources, links };
+    }
+  }
+  return out;
+}
+
+function loadAdminAskEnvelope(threadKey: string | null): PersistedAskEnvelope {
+  const legacyTurns = loadAdminAskThread(threadKey);
+  const key = envelopeStorageKey(threadKey);
+  const storage = getSessionStorageSafe();
+  if (!key || !storage) {
+    return { conversationId: null, turns: legacyTurns, metaById: {} };
+  }
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) {
+      return { conversationId: null, turns: legacyTurns, metaById: {} };
+    }
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const conversationId =
+      typeof parsed.conversationId === "string" && parsed.conversationId.trim()
+        ? parsed.conversationId.trim()
+        : null;
+    const metaById = sanitizePersistedMeta(parsed.metaById);
+    // Prefer sanitized turns from adminAskThreadStorage when present so both stay aligned.
+    return { conversationId, turns: legacyTurns, metaById };
+  } catch {
+    return { conversationId: null, turns: legacyTurns, metaById: {} };
+  }
+}
+
+function saveAdminAskEnvelope(
+  threadKey: string | null,
+  envelope: PersistedAskEnvelope,
+): void {
+  const key = envelopeStorageKey(threadKey);
+  const storage = getSessionStorageSafe();
+  if (!key || !storage) return;
+  if (envelope.turns.length === 0 && !envelope.conversationId) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      /* ignore storage errors */
+    }
+    return;
+  }
+  try {
+    storage.setItem(
+      key,
+      JSON.stringify({
+        conversationId: envelope.conversationId,
+        turns: envelope.turns,
+        metaById: envelope.metaById,
+      }),
+    );
+  } catch {
+    try {
+      storage.setItem(
+        key,
+        JSON.stringify({
+          conversationId: envelope.conversationId,
+          metaById: {},
+        }),
+      );
+    } catch {
+      /* ignore quota/private-mode errors */
+    }
+  }
+}
+
+function clearAdminAskEnvelope(threadKey: string | null): void {
+  const key = envelopeStorageKey(threadKey);
+  const storage = getSessionStorageSafe();
+  if (!key || !storage) return;
+  try {
+    storage.removeItem(key);
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+function buildScopedTurnEvidenceMeta(opts: {
+  rawSources?: ReadonlyArray<RawTenantAiSource | null> | null;
+  scope: AskAiScope;
+  recapId?: string | null;
+  eventId?: string | null;
+  subjectLabel?: string;
+  pathname: string;
+}): TurnEvidenceMeta {
+  const sources: StreamBrandChatSource[] = [];
+  const seenLinks = new Set<string>();
+
+  const pushSource = (src: {
+    tool: string;
+    label: string;
+    link: string;
+    detail?: string;
+  }) => {
+    const cleanLink = src.link.trim();
+    const cleanLabel = src.label.trim();
+    if (
+      !cleanLabel ||
+      !cleanLink.startsWith("/") ||
+      !isSafeAskSparkActionHref(cleanLink) ||
+      seenLinks.has(cleanLink)
+    ) {
+      return;
+    }
+    seenLinks.add(cleanLink);
+    sources.push({
+      tool: src.tool.trim() || `${opts.scope}_scope`,
+      label: cleanLabel,
+      detail: src.detail?.trim() || "",
+      link: cleanLink,
+      linkLabel: cleanLabel,
+    });
+  };
+
+  for (const item of opts.rawSources ?? []) {
+    if (!item) continue;
+    pushSource({
+      tool: item.tool ?? `${opts.scope}_scope`,
+      label: item.label ?? "",
+      link: item.link ?? "",
+    });
+  }
+
+  const cleanSubject = (opts.subjectLabel ?? "").trim();
+  const usableSubject =
+    cleanSubject && !GENERIC_SUBJECT_LABELS.has(cleanSubject.toLowerCase())
+      ? cleanSubject
+      : "";
+  const cleanPath = (opts.pathname ?? "").trim();
+
+  if (opts.scope === "recap") {
+    const hasRecapLink = sources.some(
+      (s) => s.link.startsWith("/recap/") || s.link.startsWith("/recaps/"),
+    );
+    if (!hasRecapLink) {
+      const cleanRecapId = (opts.recapId ?? "").trim();
+      if (RECAP_VIEW_PATH_RE.test(cleanPath)) {
+        pushSource({
+          tool: "recap_scope",
+          label: usableSubject || "Filed recap",
+          link: cleanPath,
+        });
+      } else if (UUID_RE.test(cleanRecapId)) {
+        pushSource({
+          tool: "recap_scope",
+          label: usableSubject || "Filed recap",
+          link: cleanPath.includes("custom")
+            ? `/recap/view-custom/${cleanRecapId}`
+            : `/recap/view/${cleanRecapId}`,
+        });
+      }
+    }
+  } else if (opts.scope === "event") {
+    const hasEventLink = sources.some((s) => s.link.startsWith("/event/"));
+    if (!hasEventLink) {
+      const cleanEventId = (opts.eventId ?? "").trim();
+      if (EVENT_VIEW_PATH_RE.test(cleanPath)) {
+        pushSource({
+          tool: "event_scope",
+          label: usableSubject || "Event details",
+          link: cleanPath,
+        });
+      } else if (UUID_RE.test(cleanEventId)) {
+        pushSource({
+          tool: "event_scope",
+          label: usableSubject || "Event details",
+          link: `/event/view/${cleanEventId}`,
+        });
+      }
+    }
+  } else if (opts.scope === "tenant" && sources.length === 0) {
+    pushSource({
+      tool: "tenant_performance",
+      label: "Program performance",
+      link: "/client-dashboard#performance",
+    });
+    pushSource({
+      tool: "tenant_recommended_actions",
+      label: "Recommended actions",
+      link: "/client-dashboard#recommended-actions",
+    });
+  }
+
+  if ((opts.scope === "recap" || opts.scope === "event") && usableSubject) {
+    const hasStoreOrMapLink = sources.some(
+      (s) =>
+        s.link.startsWith("/store/") ||
+        s.link.startsWith("/stores/") ||
+        s.link.startsWith("/account-map"),
+    );
+    if (!hasStoreOrMapLink) {
+      pushSource({
+        tool: "account_map",
+        label: usableSubject,
+        link: `/account-map?q=${encodeURIComponent(usableSubject)}`,
+      });
+    }
+    const hasRepeatWaveLink = sources.some((s) =>
+      s.link.startsWith("/requests/create"),
+    );
+    if (!hasRepeatWaveLink) {
+      pushSource({
+        tool: "repeat_wave",
+        label: "Schedule repeat wave",
+        link: `/requests/create?venue=${encodeURIComponent(usableSubject)}`,
+      });
+    }
+  }
+
+  return { sources, links: [] };
+}
+
+function formatThreadTranscript(
+  turns: readonly DataTurn[],
+  headerLabel?: string,
+): string {
+  const header = headerLabel ? `Ask Spark — ${headerLabel}` : "Ask Spark";
+  const blocks = turns.map((t, index) => {
+    const q = repairMojibakeText(t.question).trim();
+    const body = repairMojibakeText(
+      (t.ok ? t.answer : t.reason || t.answer) || "",
+    ).trim();
+    const num = index + 1;
+    return [
+      `Q${num}: ${q}`,
+      body ? `A${num}: ${body}` : `A${num}: (No response)`,
+    ].join("\n");
+  });
+  return [header, ...blocks].join("\n\n");
+}
 
 const ADMIN_OPS_STARTER_PROMPTS = [
   "Which brands have unstaffed shifts coming up this weekend?",
@@ -113,6 +437,12 @@ const TEXT = { color: "var(--spark-text)" } as const;
 const limeBtn: React.CSSProperties = {
   background: "var(--spark-lime)",
   color: "var(--spark-on-accent)",
+};
+
+const userBubbleStyle: React.CSSProperties = {
+  background: "var(--spark-surface-2)",
+  border: "1px solid var(--spark-border-strong, var(--spark-border))",
+  color: "var(--spark-text)",
 };
 
 const chipStyle: React.CSSProperties = {
@@ -270,6 +600,159 @@ function CopySlackReplyButton({ text }: { text: string }) {
   );
 }
 
+function CopyThreadButton({
+  transcript,
+  disabled,
+}: {
+  transcript: string;
+  disabled?: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    if (!transcript.trim()) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(transcript);
+        setCopied(true);
+        if (timerRef.current != null) window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {
+      /* ignore clipboard denial */
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      data-testid="ask-spark-copy-thread-btn"
+      onClick={() => void handleCopy()}
+      disabled={disabled || !transcript.trim()}
+      title="Copy full Q&A thread transcript"
+      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+      style={{
+        background: "transparent",
+        color: "var(--spark-text-meta)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      {copied ? (
+        <Check size={11} strokeWidth={2.2} aria-hidden="true" />
+      ) : (
+        <Copy size={11} strokeWidth={1.85} aria-hidden="true" />
+      )}
+      <span>{copied ? "Copied" : "Copy thread"}</span>
+    </button>
+  );
+}
+
+function SourceChips({
+  sources,
+  links,
+  scopeLabel,
+  thoughtSeconds: thoughtSec,
+  hasChart,
+  fallbackBlurb,
+  onNavigate,
+}: {
+  sources: readonly StreamBrandChatSource[];
+  links: readonly StreamBrandChatLink[];
+  scopeLabel: string;
+  thoughtSeconds?: number | null;
+  hasChart?: boolean;
+  fallbackBlurb: string;
+  onNavigate: () => void;
+}) {
+  const waveAction = sources.find(
+    (s) => s.tool === "propose_demo_wave" && s.link.includes("wave=1"),
+  );
+  const regularSources = sources.filter((s) => s !== waveAction);
+  const evidenceCount = regularSources.length + links.length;
+
+  return (
+    <div className="space-y-2">
+      <AskSparkEvidenceBar
+        sourceCount={evidenceCount > 0 ? evidenceCount : undefined}
+        scopeLabel={scopeLabel}
+        thoughtSeconds={thoughtSec}
+        hasChart={hasChart}
+      >
+        {evidenceCount > 0 ? (
+          <div className="flex flex-wrap gap-1.5" aria-label="Sources">
+            {regularSources.map((s) => (
+              <Link
+                key={`${s.tool}:${s.link}`}
+                to={s.link}
+                onClick={onNavigate}
+                className="inline-flex items-center gap-1 max-w-full rounded-lg px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
+                style={chipStyle}
+                title={`Open ${s.linkLabel || s.label}`}
+              >
+                <span style={TEXT}>{formatEntityChipLabel(s.label, s.link)}</span>
+                {s.detail ? <span style={META}>· {s.detail}</span> : null}
+                <ArrowUpRight size={10.5} style={META} />
+              </Link>
+            ))}
+            {links.map((l) => (
+              <Link
+                key={l.url}
+                to={l.url}
+                onClick={onNavigate}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
+                style={chipStyle}
+                title={`Open ${l.label}`}
+              >
+                <span style={TEXT}>{formatEntityChipLabel(l.label, l.url)}</span>
+                <ArrowUpRight size={10.5} style={META} />
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="text-[11.5px] leading-snug" style={META}>
+            {fallbackBlurb}
+          </p>
+        )}
+      </AskSparkEvidenceBar>
+      {waveAction ? (
+        <div
+          className="rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5"
+          style={{
+            border: "1px solid var(--spark-border)",
+            background: "var(--spark-surface-2)",
+          }}
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-semibold" style={TEXT}>
+              Draft wave ready
+              {waveAction.detail ? ` · ${waveAction.detail}` : ""}
+            </p>
+            <p className="text-[11.5px] mt-0.5 leading-snug" style={META}>
+              Pre-loads stores, dates, and hours in Wave Planner — nothing books until you confirm.
+            </p>
+          </div>
+          <Link
+            to={waveAction.link}
+            onClick={onNavigate}
+            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold shrink-0 no-underline transition hover:opacity-90 active:scale-[0.98]"
+            style={limeBtn}
+          >
+            {waveAction.label}
+            <ArrowUpRight size={13} strokeWidth={2} />
+          </Link>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function AskSparkActionChipIcon({ kind }: { kind: AskSparkActionChip["kind"] }) {
   switch (kind) {
     case "wave":
@@ -377,21 +860,27 @@ export const AskAiModal: React.FC<{
       }),
     [effectiveStorageTenant, scope, recapId, eventId],
   );
+  const [initialEnvelope] = useState<PersistedAskEnvelope>(() =>
+    loadAdminAskEnvelope(threadKey),
+  );
   const [question, setQuestion] = useState("");
   const [pendingData, setPendingData] = useState<string | null>(null);
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [streamText, setStreamText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [retryPrompt, setRetryPrompt] = useState<string | null>(null);
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(
+    () => initialEnvelope.conversationId,
+  );
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [threadsOpen, setThreadsOpen] = useState(false);
+  const [deletingThreadId, setDeletingThreadId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [turnMetaById, setTurnMetaById] = useState<
     Record<string, TurnEvidenceMeta>
-  >({});
-  const [dataTurns, setDataTurns] = useState<DataTurn[]>(() =>
-    loadAdminAskThread(threadKey),
+  >(() => initialEnvelope.metaById);
+  const [dataTurns, setDataTurns] = useState<DataTurn[]>(
+    () => initialEnvelope.turns,
   );
   const startedAt = useRef(0);
   const listEnd = useRef<HTMLDivElement | null>(null);
@@ -399,9 +888,20 @@ export const AskAiModal: React.FC<{
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const consumedInitialRef = useRef<string | null>(null);
   const activeThreadKeyRef = useRef<string | null>(threadKey);
+  const cachedConversationIdRef = useRef<string | null>(
+    initialEnvelope.conversationId,
+  );
+  const turnMetaByIdRef = useRef<Record<string, TurnEvidenceMeta>>(
+    initialEnvelope.metaById,
+  );
+  const requestSeqRef = useRef(0);
   const mountedRef = useRef(true);
   const didInitialScrollRef = useRef(false);
   const streamAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    turnMetaByIdRef.current = turnMetaById;
+  }, [turnMetaById]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -428,25 +928,33 @@ export const AskAiModal: React.FC<{
     activeThreadKeyRef.current = threadKey;
     didInitialScrollRef.current = false;
     consumedInitialRef.current = null;
+    requestSeqRef.current += 1;
     streamAbortRef.current?.abort();
+    const env = loadAdminAskEnvelope(threadKey);
+    cachedConversationIdRef.current = env.conversationId;
+    turnMetaByIdRef.current = env.metaById;
     setPendingData(null);
     setStreamStatus(null);
     setStreamText("");
     setNotice(null);
     setRetryPrompt(null);
     setQuestion("");
-    setConversationId(null);
+    setConversationId(env.conversationId);
     setSessions([]);
     setThreadsOpen(false);
+    setDeletingThreadId(null);
     setConfirmClear(false);
-    setTurnMetaById({});
-    setDataTurns(loadAdminAskThread(threadKey));
+    setTurnMetaById(env.metaById);
+    setDataTurns(env.turns);
   }, [threadKey]);
 
   // Hydrate saved DB conversation threads for tenant-scoped Admin Ask Spark.
+  // Compares server conversationId against cached sessionStorage conversationId
+  // so stale cached turns from another thread never split-brain with the server.
   useEffect(() => {
     if (scope !== "tenant" || !tenantId) return;
     let live = true;
+    const targetThreadKey = threadKey;
     fetchQuery<BrandChatQueryType>(
       environment,
       BrandChatQuery,
@@ -455,29 +963,60 @@ export const AskAiModal: React.FC<{
     )
       .toPromise()
       .then((data) => {
-        if (!live) return;
+        if (!live || activeThreadKeyRef.current !== targetThreadKey) return;
         const v = data?.brandChat;
         if (!v || !v.ok) return;
         setSessions([...(v.sessions ?? [])]);
-        setConversationId(v.conversationId ?? null);
-        if (v.turns.length > 0) {
-          const mapped: DataTurn[] = v.turns.map((t) => ({
-            id: String(t.id),
-            question: t.question,
-            ok: t.status === "answered",
-            answer: t.answer,
-            reason: t.status === "answered" ? null : t.answer,
-            thoughtFor: null,
-          }));
-          const meta: Record<string, TurnEvidenceMeta> = {};
-          for (const t of v.turns) {
-            meta[String(t.id)] = {
-              sources: t.sources,
-              links: t.links,
-            };
-          }
-          setTurnMetaById((prev) => ({ ...prev, ...meta }));
-          setDataTurns((prev) => (prev.length > 0 ? prev : mapped));
+        const serverCid = v.conversationId ?? null;
+        const cachedCid = cachedConversationIdRef.current;
+        const mapped: DataTurn[] = v.turns.map((t) => ({
+          id: String(t.id),
+          question: t.question,
+          ok: t.status === "answered",
+          answer: t.answer,
+          reason: t.status === "answered" ? null : t.answer,
+          thoughtFor: null,
+        }));
+        const meta: Record<string, TurnEvidenceMeta> = {};
+        for (const t of v.turns) {
+          meta[String(t.id)] = {
+            sources: t.sources,
+            links: t.links,
+          };
+        }
+
+        const conversationChanged = serverCid !== cachedCid;
+        setConversationId(serverCid);
+        cachedConversationIdRef.current = serverCid;
+
+        if (conversationChanged) {
+          // Server points at a different conversation than sessionStorage — replace stale cache.
+          turnMetaByIdRef.current = meta;
+          setTurnMetaById(meta);
+          setDataTurns(mapped);
+          saveAdminAskThread(targetThreadKey, mapped);
+          saveAdminAskEnvelope(targetThreadKey, {
+            conversationId: serverCid,
+            turns: mapped,
+            metaById: meta,
+          });
+        } else if (mapped.length > 0) {
+          const mergedMeta = { ...turnMetaByIdRef.current, ...meta };
+          turnMetaByIdRef.current = mergedMeta;
+          setTurnMetaById(mergedMeta);
+          setDataTurns((prev) => {
+            const shouldAdoptServer =
+              prev.length === 0 ||
+              mapped.some((m) => !prev.some((p) => p.id === m.id));
+            const next = shouldAdoptServer ? mapped : prev;
+            saveAdminAskThread(targetThreadKey, next);
+            saveAdminAskEnvelope(targetThreadKey, {
+              conversationId: serverCid,
+              turns: next,
+              metaById: mergedMeta,
+            });
+            return next;
+          });
         }
       })
       .catch(() => {
@@ -486,11 +1025,16 @@ export const AskAiModal: React.FC<{
     return () => {
       live = false;
     };
-  }, [scope, tenantId]);
+  }, [scope, tenantId, threadKey]);
 
   const loadSavedThread = useCallback(
     (targetId: string) => {
       if (!tenantId || pendingData) return;
+      if (targetId === conversationId) {
+        setThreadsOpen(false);
+        return;
+      }
+      const targetThreadKey = threadKey;
       setThreadsOpen(false);
       setConfirmClear(false);
       setNotice(null);
@@ -503,10 +1047,17 @@ export const AskAiModal: React.FC<{
       )
         .toPromise()
         .then((data) => {
-          if (!mountedRef.current) return;
+          if (
+            !mountedRef.current ||
+            activeThreadKeyRef.current !== targetThreadKey
+          ) {
+            return;
+          }
           const v = data?.brandChat;
           if (!v || !v.ok) return;
-          setConversationId(v.conversationId ?? targetId);
+          const nextCid = v.conversationId ?? targetId;
+          setConversationId(nextCid);
+          cachedConversationIdRef.current = nextCid;
           setSessions([...(v.sessions ?? [])]);
           const mapped: DataTurn[] = v.turns.map((t) => ({
             id: String(t.id),
@@ -523,13 +1074,83 @@ export const AskAiModal: React.FC<{
               links: t.links,
             };
           }
-          setTurnMetaById((prev) => ({ ...prev, ...meta }));
+          turnMetaByIdRef.current = meta;
+          setTurnMetaById(meta);
           setDataTurns(mapped);
+          saveAdminAskThread(targetThreadKey, mapped);
+          saveAdminAskEnvelope(targetThreadKey, {
+            conversationId: nextCid,
+            turns: mapped,
+            metaById: meta,
+          });
         })
         .catch(() => {});
     },
-    [tenantId, pendingData],
+    [tenantId, pendingData, conversationId, threadKey],
   );
+
+  const deleteThread = useCallback(
+    (targetConversationId: string) => {
+      if (!tenantId || pendingData || deletingThreadId) return;
+      const prevSessions = sessions;
+      const wasActive = targetConversationId === conversationId;
+      const targetThreadKey = threadKey;
+      setDeletingThreadId(targetConversationId);
+      setSessions((prev) =>
+        prev.filter((s) => s.conversationId !== targetConversationId),
+      );
+      if (wasActive) {
+        clearAdminAskThread(targetThreadKey);
+        clearAdminAskEnvelope(targetThreadKey);
+        cachedConversationIdRef.current = null;
+        turnMetaByIdRef.current = {};
+        setDataTurns([]);
+        setTurnMetaById({});
+        setConversationId(null);
+        setNotice(null);
+        setRetryPrompt(null);
+        setConfirmClear(false);
+      }
+      commitMutation<BrandChatMutationsClearMutation>(environment, {
+        mutation: ClearBrandChatMutation,
+        variables: { tenantId, conversationId: targetConversationId },
+        onCompleted: (res) => {
+          if (!mountedRef.current) return;
+          setDeletingThreadId(null);
+          if (!res.clearBrandChat.ok) {
+            setSessions(prevSessions);
+            setNotice(res.clearBrandChat.reason || "Couldn't delete that thread.");
+          }
+        },
+        onError: () => {
+          if (!mountedRef.current) return;
+          setDeletingThreadId(null);
+          setSessions(prevSessions);
+          setNotice("Couldn't delete that thread. Try again.");
+        },
+      });
+    },
+    [tenantId, pendingData, deletingThreadId, sessions, conversationId, threadKey],
+  );
+
+  const editPrompt = useCallback((promptText: string) => {
+    const clean = repairMojibakeText(promptText);
+    setQuestion(clean);
+    setNotice(null);
+    setRetryPrompt(null);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        const len = clean.length;
+        try {
+          el.setSelectionRange(len, len);
+        } catch {
+          /* ignore selection errors */
+        }
+      }
+    });
+  }, []);
 
   const isBusy = Boolean(pendingData);
   const canAsk =
@@ -562,6 +1183,9 @@ export const AskAiModal: React.FC<{
       const q = (raw ?? question).trim();
       if (!q || pendingData || (!tenantId && scope !== "tenant")) return;
       const requestThreadKey = threadKey;
+      requestSeqRef.current += 1;
+      const reqSeq = requestSeqRef.current;
+      let nextConversationId = conversationId;
       setQuestion("");
       setPendingData(q);
       setStreamStatus(null);
@@ -605,6 +1229,8 @@ export const AskAiModal: React.FC<{
           {
             onConversationId: (cid) => {
               if (mountedRef.current && !controller.signal.aborted && cid) {
+                nextConversationId = cid;
+                cachedConversationIdRef.current = cid;
                 setConversationId(cid);
               }
             },
@@ -620,7 +1246,11 @@ export const AskAiModal: React.FC<{
             },
           },
         );
-        if (controller.signal.aborted || result.kind === "aborted") {
+        if (
+          controller.signal.aborted ||
+          result.kind === "aborted" ||
+          requestSeqRef.current !== reqSeq
+        ) {
           return;
         }
         const elapsed = thoughtSeconds(Date.now() - startedAt.current);
@@ -628,44 +1258,72 @@ export const AskAiModal: React.FC<{
           if (result.fallbackEligible) {
             shouldRunGraphQlFallback = true;
           } else {
+            const errMessage =
+              result.status === 429
+                ? result.retryAfterSec
+                  ? `Rate limit reached — wait ${result.retryAfterSec}s before trying again.`
+                  : result.message ||
+                    "Too many requests — slow down and try again shortly."
+                : result.status === 403
+                  ? result.message || "Ask Spark isn't available for this account."
+                  : result.message || "Couldn't complete that request. Try again.";
+            const failedTurn: DataTurn = {
+              id: `err-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              question: q,
+              ok: false,
+              answer: "",
+              reason: errMessage,
+              thoughtFor: elapsed,
+            };
+            const nextTurns = appendAdminAskTurn(requestThreadKey, failedTurn);
+            saveAdminAskEnvelope(requestThreadKey, {
+              conversationId: nextConversationId,
+              turns: nextTurns,
+              metaById: turnMetaByIdRef.current,
+            });
             if (mountedRef.current && activeThreadKeyRef.current === requestThreadKey) {
+              setDataTurns(nextTurns);
               setPendingData(null);
               setStreamStatus(null);
               setStreamText("");
-              setQuestion(q);
-              if (result.status === 429) {
-                setNotice(
-                  result.retryAfterSec
-                    ? `Rate limit reached — wait ${result.retryAfterSec}s before trying again.`
-                    : result.message || "Too many requests — slow down and try again shortly.",
-                );
-              } else if (result.status === 403) {
-                setNotice(result.message || "Ask Spark isn't available for this account.");
-              } else {
-                setNotice(result.message || "Couldn't complete that request. Try again.");
-              }
+              setRetryPrompt(q);
+              setNotice(errMessage);
             }
             return;
           }
         } else if (result.kind === "stream_interrupted") {
-          if (mountedRef.current && result.conversationId) {
-            setConversationId(result.conversationId);
-          }
-          if (result.partialText.trim()) {
-            const partialTurn: DataTurn = {
-              id: `interrupted-${Date.now()}`,
-              question: q,
-              ok: true,
-              answer: `${result.partialText.trim()}\n\n*(Connection interrupted)*`,
-              reason: null,
-              thoughtFor: elapsed,
-            };
-            const nextTurns = appendAdminAskTurn(requestThreadKey, partialTurn);
-            if (mountedRef.current && activeThreadKeyRef.current === requestThreadKey) {
-              setDataTurns(nextTurns);
+          if (result.conversationId) {
+            nextConversationId = result.conversationId;
+            cachedConversationIdRef.current = result.conversationId;
+            if (mountedRef.current) {
+              setConversationId(result.conversationId);
             }
           }
+          const interruptedTurn: DataTurn = result.partialText.trim()
+            ? {
+                id: `interrupted-${Date.now()}`,
+                question: q,
+                ok: true,
+                answer: `${result.partialText.trim()}\n\n*(Connection interrupted)*`,
+                reason: null,
+                thoughtFor: elapsed,
+              }
+            : {
+                id: `interrupted-${Date.now()}`,
+                question: q,
+                ok: false,
+                answer: "",
+                reason: "Connection interrupted before the answer finished.",
+                thoughtFor: elapsed,
+              };
+          const nextTurns = appendAdminAskTurn(requestThreadKey, interruptedTurn);
+          saveAdminAskEnvelope(requestThreadKey, {
+            conversationId: nextConversationId,
+            turns: nextTurns,
+            metaById: turnMetaByIdRef.current,
+          });
           if (mountedRef.current && activeThreadKeyRef.current === requestThreadKey) {
+            setDataTurns(nextTurns);
             setPendingData(null);
             setStreamStatus(null);
             setStreamText("");
@@ -677,12 +1335,14 @@ export const AskAiModal: React.FC<{
           const streamed = result.reply;
           if (streamed.turn) {
             const t = streamed.turn;
+            const resolvedCid = streamed.conversationId ?? t.conversationId ?? null;
+            nextConversationId = resolvedCid;
+            cachedConversationIdRef.current = resolvedCid;
             if (mountedRef.current) {
-              setConversationId(streamed.conversationId ?? t.conversationId ?? null);
-              const cid = streamed.conversationId ?? t.conversationId;
-              if (cid) {
+              setConversationId(resolvedCid);
+              if (resolvedCid) {
                 setSessions((prev) => {
-                  const existing = prev.find((s) => s.conversationId === cid);
+                  const existing = prev.find((s) => s.conversationId === resolvedCid);
                   const updated: ChatSession = existing
                     ? {
                         ...existing,
@@ -690,15 +1350,15 @@ export const AskAiModal: React.FC<{
                         lastAt: t.createdAt || new Date().toISOString(),
                       }
                     : {
-                        conversationId: cid,
+                        conversationId: resolvedCid,
                         title: q.slice(0, 80),
                         turnCount: 1,
                         lastAt: t.createdAt || new Date().toISOString(),
                       };
-                  return [updated, ...prev.filter((s) => s.conversationId !== cid)].slice(
-                    0,
-                    15,
-                  );
+                  return [
+                    updated,
+                    ...prev.filter((s) => s.conversationId !== resolvedCid),
+                  ].slice(0, 15);
                 });
               }
             }
@@ -754,27 +1414,47 @@ export const AskAiModal: React.FC<{
             { fetchPolicy: "network-only" },
           ).toPromise();
 
+          if (requestSeqRef.current !== reqSeq) return;
+
           const elapsed = thoughtSeconds(Date.now() - startedAt.current);
           const res = data?.tenantAiAnswer;
-          completedTurn = res
-            ? {
-                id: `d-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                question: q,
-                ok: res.ok,
-                answer: res.answer,
-                reason: res.reason,
-                chart: res.chart,
-                thoughtFor: elapsed,
-              }
-            : {
-                id: `dn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                question: q,
-                ok: false,
-                answer: "",
-                reason: "No response from the answer service.",
-                thoughtFor: elapsed,
-              };
+          if (res) {
+            completedTurn = {
+              id: `d-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              question: q,
+              ok: res.ok,
+              answer: res.answer,
+              reason: res.reason,
+              chart: res.chart,
+              thoughtFor: elapsed,
+            };
+            if (res.ok) {
+              const rawSources = (
+                res as {
+                  readonly sources?: ReadonlyArray<RawTenantAiSource | null> | null;
+                }
+              )?.sources;
+              completedMeta = buildScopedTurnEvidenceMeta({
+                rawSources,
+                scope,
+                recapId,
+                eventId,
+                subjectLabel,
+                pathname: location.pathname,
+              });
+            }
+          } else {
+            completedTurn = {
+              id: `dn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              question: q,
+              ok: false,
+              answer: "",
+              reason: "No response from the answer service.",
+              thoughtFor: elapsed,
+            };
+          }
         } catch {
+          if (requestSeqRef.current !== reqSeq) return;
           const elapsed = thoughtSeconds(Date.now() - startedAt.current);
           completedTurn = {
             id: `de-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -791,6 +1471,9 @@ export const AskAiModal: React.FC<{
       if (!completedTurn && shouldRunGraphQlFallback) {
         await runGraphQlFallback();
       }
+      if (requestSeqRef.current !== reqSeq) {
+        return;
+      }
       if (!completedTurn) {
         if (mountedRef.current && activeThreadKeyRef.current === requestThreadKey) {
           setPendingData(null);
@@ -803,12 +1486,18 @@ export const AskAiModal: React.FC<{
       // Always persist to the originating brand/scope thread even if the admin
       // closed the pop-up or switched brands while the query was in flight.
       const nextTurns = appendAdminAskTurn(requestThreadKey, completedTurn);
+      const nextMetaById = completedMeta
+        ? { ...turnMetaByIdRef.current, [completedTurn.id]: completedMeta }
+        : turnMetaByIdRef.current;
+      saveAdminAskEnvelope(requestThreadKey, {
+        conversationId: nextConversationId,
+        turns: nextTurns,
+        metaById: nextMetaById,
+      });
       if (mountedRef.current && activeThreadKeyRef.current === requestThreadKey) {
         if (completedMeta) {
-          setTurnMetaById((prev) => ({
-            ...prev,
-            [completedTurn!.id]: completedMeta!,
-          }));
+          turnMetaByIdRef.current = nextMetaById;
+          setTurnMetaById(nextMetaById);
         }
         setDataTurns(nextTurns);
         setPendingData(null);
@@ -824,6 +1513,7 @@ export const AskAiModal: React.FC<{
       scope,
       recapId,
       eventId,
+      subjectLabel,
       conversationId,
       location.pathname,
       territoryScope,
@@ -831,25 +1521,40 @@ export const AskAiModal: React.FC<{
   );
 
   const stopStreaming = useCallback(() => {
+    requestSeqRef.current += 1;
     streamAbortRef.current?.abort();
     streamAbortRef.current = null;
-    if (pendingData && streamText.trim()) {
+    if (pendingData) {
       const elapsed = thoughtSeconds(Date.now() - startedAt.current);
-      const stoppedTurn: DataTurn = {
-        id: `stopped-${Date.now()}`,
-        question: pendingData,
-        ok: true,
-        answer: `${streamText.trim()}\n\n*(Response stopped)*`,
-        reason: null,
-        thoughtFor: elapsed,
-      };
+      const stoppedTurn: DataTurn = streamText.trim()
+        ? {
+            id: `stopped-${Date.now()}`,
+            question: pendingData,
+            ok: true,
+            answer: `${streamText.trim()}\n\n*(Response stopped)*`,
+            reason: null,
+            thoughtFor: elapsed,
+          }
+        : {
+            id: `stopped-${Date.now()}`,
+            question: pendingData,
+            ok: false,
+            answer: "",
+            reason: "Response stopped before completion.",
+            thoughtFor: elapsed,
+          };
       const nextTurns = appendAdminAskTurn(threadKey, stoppedTurn);
+      saveAdminAskEnvelope(threadKey, {
+        conversationId,
+        turns: nextTurns,
+        metaById: turnMetaByIdRef.current,
+      });
       setDataTurns(nextTurns);
     }
     setPendingData(null);
     setStreamStatus(null);
     setStreamText("");
-  }, [pendingData, streamText, threadKey]);
+  }, [pendingData, streamText, threadKey, conversationId]);
 
   useEffect(() => {
     const seeded = (initialQuestion ?? "").trim();
@@ -874,6 +1579,13 @@ export const AskAiModal: React.FC<{
 
   const hasTerritoryScope =
     territoryScope.states.length > 0 || territoryScope.chains.length > 0;
+  const threadTranscript = useMemo(
+    () =>
+      dataTurns.length > 0
+        ? formatThreadTranscript(dataTurns, copy.title)
+        : "",
+    [dataTurns, copy.title],
+  );
 
   const headerExtra = (
       <div className="space-y-1.5">
@@ -896,6 +1608,8 @@ export const AskAiModal: React.FC<{
               <button
                 type="button"
                 onClick={() => setThreadsOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={threadsOpen}
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-85 cursor-pointer"
                 style={{
                   background: "var(--spark-surface-2)",
@@ -909,7 +1623,9 @@ export const AskAiModal: React.FC<{
               </button>
               {threadsOpen ? (
                 <div
-                  className="absolute left-0 top-full mt-1 w-64 max-h-56 overflow-y-auto rounded-xl p-1.5 z-50 space-y-0.5"
+                  role="menu"
+                  aria-label="Past conversations"
+                  className="spark-popover absolute left-0 top-full mt-1 w-64 max-h-64 overflow-y-auto spark-scroll-thin rounded-xl p-1.5 z-50 space-y-0.5"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
@@ -917,27 +1633,69 @@ export const AskAiModal: React.FC<{
                   }}
                 >
                   {sessions.map((s) => {
+                    const active = s.conversationId === conversationId;
                     const ts = formatSessionTimestamp(s.lastAt);
+                    const isDeleting = deletingThreadId === s.conversationId;
                     return (
-                      <button
+                      <div
                         key={s.conversationId}
-                        type="button"
-                        onClick={() => loadSavedThread(s.conversationId)}
-                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-[11.5px] transition hover:bg-[var(--spark-surface-2)] cursor-pointer border-0 bg-transparent"
+                        className="w-full flex items-start gap-1 rounded-lg transition"
                         style={{
-                          color:
-                            s.conversationId === conversationId
-                              ? "var(--spark-text)"
-                              : "var(--spark-text-secondary)",
-                          fontWeight: s.conversationId === conversationId ? 600 : 500,
+                          background: active
+                            ? "var(--spark-surface-2)"
+                            : "transparent",
                         }}
                       >
-                        <div className="truncate">{s.title || "Conversation"}</div>
-                        <div className="text-[10px] tab-num" style={META}>
-                          {s.turnCount} {s.turnCount === 1 ? "turn" : "turns"}
-                          {ts ? ` · ${ts}` : ""}
-                        </div>
-                      </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => loadSavedThread(s.conversationId)}
+                          className="flex-1 min-w-0 flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:opacity-90 cursor-pointer border-0 bg-transparent"
+                          style={{
+                            color: active
+                              ? "var(--spark-text)"
+                              : "var(--spark-text-secondary)",
+                            fontWeight: active ? 600 : 500,
+                          }}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11.5px] truncate m-0" style={TEXT}>
+                              {s.title || "Conversation"}
+                            </p>
+                            <p className="text-[10.5px] m-0 mt-0.5 tab-num" style={META}>
+                              {s.turnCount} {s.turnCount === 1 ? "turn" : "turns"}
+                              {ts ? ` · ${ts}` : ""}
+                            </p>
+                          </div>
+                          {active ? (
+                            <Check
+                              size={12}
+                              strokeWidth={2.2}
+                              className="shrink-0 mt-0.5"
+                              style={{ color: "var(--spark-text)" }}
+                            />
+                          ) : null}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`ask-ai-delete-thread-${s.conversationId}`}
+                          disabled={isBusy || isDeleting}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteThread(s.conversationId);
+                          }}
+                          className="shrink-0 mt-1 mr-1 inline-flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-[rgba(var(--spark-ink-rgb),0.08)] disabled:opacity-40 cursor-pointer"
+                          style={{
+                            background: "transparent",
+                            color: "var(--spark-text-meta)",
+                            border: "none",
+                          }}
+                          aria-label={`Delete thread ${s.title || "Conversation"}`}
+                          title="Delete thread"
+                        >
+                          <Trash2 size={12} strokeWidth={1.85} aria-hidden="true" />
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -953,7 +1711,11 @@ export const AskAiModal: React.FC<{
               type="button"
               onClick={() => {
                 setConversationId(null);
+                cachedConversationIdRef.current = null;
                 clearAdminAskThread(threadKey);
+                clearAdminAskEnvelope(threadKey);
+                turnMetaByIdRef.current = {};
+                setTurnMetaById({});
                 setDataTurns([]);
                 setNotice(null);
                 setRetryPrompt(null);
@@ -974,68 +1736,75 @@ export const AskAiModal: React.FC<{
           ) : null}
         </div>
         {dataTurns.length > 0 ? (
-          confirmClear ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px]" style={META}>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <CopyThreadButton transcript={threadTranscript} disabled={isBusy} />
+            {confirmClear ? (
+              <span className="inline-flex items-center gap-1.5 text-[11px]" style={META}>
+                <button
+                  type="button"
+                  data-testid="ask-ai-confirm-clear-btn"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setConfirmClear(false);
+                    clearAdminAskThread(threadKey);
+                    clearAdminAskEnvelope(threadKey);
+                    cachedConversationIdRef.current = null;
+                    turnMetaByIdRef.current = {};
+                    setTurnMetaById({});
+                    setDataTurns([]);
+                    setNotice(null);
+                    setRetryPrompt(null);
+                    if (scope === "tenant" && tenantId && conversationId) {
+                      const targetCid = conversationId;
+                      commitMutation<BrandChatMutationsClearMutation>(environment, {
+                        mutation: ClearBrandChatMutation,
+                        variables: { tenantId, conversationId: targetCid },
+                        onCompleted: () => {
+                          setSessions((prev) =>
+                            prev.filter((s) => s.conversationId !== targetCid),
+                          );
+                          setConversationId(null);
+                        },
+                      });
+                    }
+                  }}
+                  className="rounded-md px-2 py-0.5 text-[11px] font-semibold cursor-pointer disabled:opacity-45"
+                  style={{
+                    background: "rgba(210,72,27,0.12)",
+                    color: "var(--spark-flag-ink, #a8340f)",
+                    border: "none",
+                  }}
+                >
+                  Clear thread
+                </button>
+                <button
+                  type="button"
+                  data-testid="ask-ai-cancel-clear-btn"
+                  onClick={() => setConfirmClear(false)}
+                  className="text-[11px] underline cursor-pointer"
+                  style={{ ...META, background: "transparent", border: "none", padding: 0 }}
+                >
+                  Keep
+                </button>
+              </span>
+            ) : (
               <button
                 type="button"
-                data-testid="ask-ai-confirm-clear-btn"
+                data-testid="ask-ai-clear-btn"
+                onClick={() => setConfirmClear(true)}
                 disabled={isBusy}
-                onClick={() => {
-                  setConfirmClear(false);
-                  clearAdminAskThread(threadKey);
-                  setDataTurns([]);
-                  setNotice(null);
-                  setRetryPrompt(null);
-                  if (scope === "tenant" && tenantId && conversationId) {
-                    const targetCid = conversationId;
-                    commitMutation<BrandChatMutationsClearMutation>(environment, {
-                      mutation: ClearBrandChatMutation,
-                      variables: { tenantId, conversationId: targetCid },
-                      onCompleted: () => {
-                        setSessions((prev) =>
-                          prev.filter((s) => s.conversationId !== targetCid),
-                        );
-                        setConversationId(null);
-                      },
-                    });
-                  }
-                }}
-                className="rounded-md px-2 py-0.5 text-[11px] font-semibold cursor-pointer disabled:opacity-45"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
                 style={{
-                  background: "rgba(210,72,27,0.12)",
-                  color: "var(--spark-flag-ink, #a8340f)",
-                  border: "none",
+                  background: "transparent",
+                  color: "var(--spark-text-meta)",
+                  border: "1px solid var(--spark-border)",
                 }}
               >
-                Clear thread
+                <RotateCcw size={11} strokeWidth={1.9} />
+                <span>Clear</span>
               </button>
-              <button
-                type="button"
-                data-testid="ask-ai-cancel-clear-btn"
-                onClick={() => setConfirmClear(false)}
-                className="text-[11px] underline cursor-pointer"
-                style={{ ...META, background: "transparent", border: "none", padding: 0 }}
-              >
-                Keep
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              data-testid="ask-ai-clear-btn"
-              onClick={() => setConfirmClear(true)}
-              disabled={isBusy}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text-meta)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              <RotateCcw size={11} strokeWidth={1.9} />
-              <span>Clear</span>
-            </button>
-          )
+            )}
+          </div>
         ) : null}
       </div>
         ) : null}
@@ -1094,27 +1863,35 @@ export const AskAiModal: React.FC<{
           <ul className="space-y-4">
             {dataTurns.map((dt, idx) => {
               const isLatest = idx === dataTurns.length - 1;
-              const turnMeta = turnMetaById[dt.id];
-              const waveAction = turnMeta?.sources.find(
-                (s) => s.tool === "propose_demo_wave" && s.link.includes("wave=1"),
-              );
-              const regularSources = turnMeta
-                ? turnMeta.sources.filter((s) => s !== waveAction)
-                : [];
+              const isStoppedTurn = dt.id.startsWith("stopped-");
+              const isInterruptedTurn = dt.id.startsWith("interrupted-");
+              const isRecoverableTurn = !dt.ok || isStoppedTurn || isInterruptedTurn;
+              const isCompletedTurn = dt.ok && !isStoppedTurn && !isInterruptedTurn;
+              const storedMeta = turnMetaById[dt.id];
+              const turnMeta: TurnEvidenceMeta | undefined =
+                storedMeta ??
+                (dt.ok && (scope === "recap" || scope === "event")
+                  ? buildScopedTurnEvidenceMeta({
+                      rawSources: null,
+                      scope,
+                      recapId,
+                      eventId,
+                      subjectLabel,
+                      pathname: location.pathname,
+                    })
+                  : undefined);
+              const effectiveSources = turnMeta?.sources ?? [];
+              const effectiveLinks = turnMeta?.links ?? [];
               const cleanAnswer = repairMojibakeText(dt.answer);
               const linkedAnswer = autolinkEntitiesInMarkdown(
                 cleanAnswer,
-                turnMeta?.links ?? [],
+                effectiveLinks,
               );
-              const isCompletedTurn =
-                dt.ok &&
-                !dt.id.startsWith("stopped-") &&
-                !dt.id.startsWith("interrupted-");
               const actionChips = isCompletedTurn
                 ? deriveAskSparkActionChips(
                     [
-                      ...(turnMeta?.sources ?? []),
-                      ...(turnMeta?.links ?? []).map((l) => ({
+                      ...effectiveSources,
+                      ...effectiveLinks.map((l) => ({
                         label: l.label,
                         link: l.url,
                       })),
@@ -1124,22 +1901,34 @@ export const AskAiModal: React.FC<{
                   )
                 : [];
               const followups =
-                isLatest && !pendingData && dt.ok
+                isLatest && !pendingData && isCompletedTurn
                   ? deriveAskSparkFollowups({
                       question: dt.question,
                       answer: dt.answer,
-                      sourceTools: (turnMeta?.sources ?? []).map((s) => s.tool),
+                      sourceTools: effectiveSources.map((s) => s.tool),
                       pathname: location.pathname,
                       priorQuestions: dataTurns.slice(0, idx).map((p) => p.question),
                     })
                   : [];
+              const scopeLabel =
+                scope === "recap"
+                  ? subjectLabel
+                    ? `recap (${subjectLabel})`
+                    : "this recap"
+                  : scope === "event"
+                    ? subjectLabel
+                      ? `event (${subjectLabel})`
+                      : "this event"
+                    : isOpsAllBrands
+                      ? "cross-brand ops data"
+                      : "program & ops data";
               return (
                 <Fragment key={dt.id}>
                   <li className="space-y-2.5">
                     <div className="flex justify-end">
                       <p
-                        className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed"
-                        style={limeBtn}
+                        className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed bg-spark-surface-2 border border-spark-border text-spark-text"
+                        style={userBubbleStyle}
                       >
                         {repairMojibakeText(dt.question)}
                       </p>
@@ -1153,94 +1942,15 @@ export const AskAiModal: React.FC<{
                     >
                       {dt.ok ? (
                         <>
-                          <AskSparkEvidenceBar
-                            sourceCount={
-                              turnMeta
-                                ? regularSources.length + turnMeta.links.length
-                                : undefined
-                            }
-                            scopeLabel={
-                              scope === "recap"
-                                ? subjectLabel
-                                  ? `recap (${subjectLabel})`
-                                  : "this recap"
-                                : scope === "event"
-                                  ? subjectLabel
-                                    ? `event (${subjectLabel})`
-                                    : "this event"
-                                  : isOpsAllBrands
-                                    ? "cross-brand ops data"
-                                    : "program & ops data"
-                            }
+                          <SourceChips
+                            sources={effectiveSources}
+                            links={effectiveLinks}
+                            scopeLabel={scopeLabel}
                             thoughtSeconds={dt.thoughtFor}
                             hasChart={Boolean(dt.chart)}
-                          >
-                            {turnMeta &&
-                            (regularSources.length > 0 ||
-                              turnMeta.links.length > 0) ? (
-                              <div className="flex flex-wrap gap-1.5" aria-label="Sources">
-                                {regularSources.map((s) => (
-                                  <Link
-                                    key={s.tool}
-                                    to={s.link}
-                                    onClick={onClose}
-                                    className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
-                                    style={chipStyle}
-                                  >
-                                    <span style={TEXT}>{s.label}</span>
-                                    {s.detail ? <span style={META}>· {s.detail}</span> : null}
-                                    <ArrowUpRight size={10.5} style={META} />
-                                  </Link>
-                                ))}
-                                {turnMeta.links.map((l) => (
-                                  <Link
-                                    key={l.url}
-                                    to={l.url}
-                                    onClick={onClose}
-                                    className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
-                                    style={chipStyle}
-                                  >
-                                    <span style={TEXT}>
-                                      {formatEntityChipLabel(l.label, l.url)}
-                                    </span>
-                                    <ArrowUpRight size={10.5} style={META} />
-                                  </Link>
-                                ))}
-                              </div>
-                            ) : (
-                              <p className="text-[11.5px] leading-snug" style={META}>
-                                {copy.blurb}
-                              </p>
-                            )}
-                          </AskSparkEvidenceBar>
-                          {waveAction ? (
-                            <div
-                              className="rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5"
-                              style={{
-                                border: "1px solid var(--spark-border)",
-                                background: "var(--spark-surface-2)",
-                              }}
-                            >
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold" style={TEXT}>
-                                  Draft wave ready
-                                  {waveAction.detail ? ` · ${waveAction.detail}` : ""}
-                                </p>
-                                <p className="text-[11.5px] mt-0.5 leading-snug" style={META}>
-                                  Pre-loads stores, dates, and hours in Wave Planner — nothing books until you confirm.
-                                </p>
-                              </div>
-                              <Link
-                                to={waveAction.link}
-                                onClick={onClose}
-                                className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold shrink-0 no-underline transition hover:opacity-90 active:scale-[0.98]"
-                                style={limeBtn}
-                              >
-                                {waveAction.label}
-                                <ArrowUpRight size={13} strokeWidth={2} />
-                              </Link>
-                            </div>
-                          ) : null}
+                            fallbackBlurb={copy.blurb}
+                            onNavigate={onClose}
+                          />
                           <AiMarkdown
                             links={false}
                             allowInternalLinks
@@ -1264,47 +1974,113 @@ export const AskAiModal: React.FC<{
                             />
                           ) : null}
                           <div
-                            className="pt-2 flex items-center justify-between text-[11px]"
+                            className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
                             style={{
                               ...META,
                               borderTop:
                                 "1px solid var(--spark-hairline, var(--spark-border))",
                             }}
                           >
-                            {dt.answer ? (
-                              <div className="flex items-center gap-3">
-                                <CopyReplyButton text={cleanAnswer} />
-                                <CopySlackReplyButton
-                                  text={formatAskSparkForSlack(
-                                    linkedAnswer,
-                                    {
-                                      brandName: isOpsAllBrands
-                                        ? "All Brands"
-                                        : tenantName,
-                                      windowLabel: dateWin.label,
-                                      channelLabel:
-                                        scope === "tenant" && channelLens !== "all"
-                                          ? channelLensLabel(channelLens)
+                            <div className="flex flex-wrap items-center gap-3">
+                              {dt.answer ? (
+                                <>
+                                  <CopyReplyButton text={cleanAnswer} />
+                                  <CopySlackReplyButton
+                                    text={formatAskSparkForSlack(
+                                      linkedAnswer,
+                                      {
+                                        brandName: isOpsAllBrands
+                                          ? "All Brands"
+                                          : tenantName,
+                                        windowLabel: dateWin.label,
+                                        channelLabel:
+                                          scope === "tenant" && channelLens !== "all"
+                                            ? channelLensLabel(channelLens)
+                                            : null,
+                                        territoryLabel: territoryScope.active
+                                          ? territoryScope.summaryLabel
                                           : null,
-                                      territoryLabel: territoryScope.active
-                                        ? territoryScope.summaryLabel
-                                        : null,
-                                    },
-                                  )}
-                                />
-                              </div>
-                            ) : (
-                              <span />
-                            )}
+                                      },
+                                    )}
+                                  />
+                                </>
+                              ) : null}
+                              {isRecoverableTurn ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    data-testid="ask-ai-retry-turn-btn"
+                                    disabled={isBusy}
+                                    onClick={() => void ask(dt.question)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                                    style={{
+                                      color: "var(--spark-text)",
+                                      background: "transparent",
+                                      border: "none",
+                                      padding: 0,
+                                    }}
+                                  >
+                                    <RotateCcw size={11} strokeWidth={2} aria-hidden="true" />
+                                    <span>Retry</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    data-testid="ask-ai-edit-prompt-btn"
+                                    disabled={isBusy}
+                                    onClick={() => editPrompt(dt.question)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                                    style={{
+                                      ...META,
+                                      background: "transparent",
+                                      border: "none",
+                                      padding: 0,
+                                    }}
+                                  >
+                                    <Pencil size={11} strokeWidth={1.9} aria-hidden="true" />
+                                    <span>Edit prompt</span>
+                                  </button>
+                                </>
+                              ) : null}
+                            </div>
                             {dt.thoughtFor != null ? (
                               <span>{thoughtLabel(dt.thoughtFor)}</span>
                             ) : null}
                           </div>
                         </>
                       ) : (
-                        <p className="text-[13px]" style={META}>
-                          {dt.reason || "Couldn't answer that from this client's data."}
-                        </p>
+                        <div className="space-y-2">
+                          <p className="text-[13px]" style={META}>
+                            {dt.reason || "Couldn't answer that from this client's data."}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              data-testid="ask-ai-retry-turn-btn"
+                              disabled={isBusy}
+                              onClick={() => void ask(dt.question)}
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
+                              style={chipStyle}
+                            >
+                              <RotateCcw size={11} strokeWidth={2} aria-hidden="true" />
+                              <span style={TEXT}>Retry</span>
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="ask-ai-edit-prompt-btn"
+                              disabled={isBusy}
+                              onClick={() => editPrompt(dt.question)}
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
+                              style={{
+                                background: "transparent",
+                                color: "var(--spark-text-secondary)",
+                                border: "1px solid var(--spark-border)",
+                              }}
+                            >
+                              <Pencil size={11} strokeWidth={1.9} aria-hidden="true" />
+                              <span>Edit prompt</span>
+                            </button>
+                          </div>
+                        </div>
                       )}
                     </div>
                   </li>
@@ -1339,8 +2115,8 @@ export const AskAiModal: React.FC<{
               <li className="space-y-2.5">
                 <div className="flex justify-end">
                   <p
-                    className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px]"
-                    style={limeBtn}
+                    className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed bg-spark-surface-2 border border-spark-border text-spark-text"
+                    style={userBubbleStyle}
                   >
                     {pendingData}
                   </p>
@@ -1386,24 +2162,40 @@ export const AskAiModal: React.FC<{
           <span>
             {retryPrompt ? `${notice} — ` : notice}
             {retryPrompt ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const q = retryPrompt;
-                  setRetryPrompt(null);
-                  setNotice(null);
-                  void ask(q);
-                }}
-                className="font-semibold underline underline-offset-2 cursor-pointer"
-                style={{
-                  color: "var(--spark-text)",
-                  background: "transparent",
-                  border: "none",
-                  padding: 0,
-                }}
-              >
-                Retry
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const q = retryPrompt;
+                    setRetryPrompt(null);
+                    setNotice(null);
+                    void ask(q);
+                  }}
+                  className="font-semibold underline underline-offset-2 cursor-pointer"
+                  style={{
+                    color: "var(--spark-text)",
+                    background: "transparent",
+                    border: "none",
+                    padding: 0,
+                  }}
+                >
+                  Retry
+                </button>
+                {" · "}
+                <button
+                  type="button"
+                  onClick={() => editPrompt(retryPrompt)}
+                  className="underline underline-offset-2 cursor-pointer"
+                  style={{
+                    ...META,
+                    background: "transparent",
+                    border: "none",
+                    padding: 0,
+                  }}
+                >
+                  Edit prompt
+                </button>
+              </>
             ) : null}
           </span>
         </div>

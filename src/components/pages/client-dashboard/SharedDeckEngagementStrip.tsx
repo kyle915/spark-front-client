@@ -68,9 +68,12 @@ function formatRelativeViewed(iso: string | null): string {
 export function SharedDeckEngagementStrip({
   tenantId,
   embedded = false,
+  compactEmbedded = false,
 }: {
   tenantId: string;
   embedded?: boolean;
+  /** Suppress duplicate inner <h2> header when embedded inside ClientRecommendedActionsWorkbench. */
+  compactEmbedded?: boolean;
 }) {
   const decksData = useLazyLoadQuery<BuyerPitchDecksQueryType>(
     PitchDeckQueriesBuyerPitchDecksQuery,
@@ -260,37 +263,50 @@ export function SharedDeckEngagementStrip({
       className={embedded ? "space-y-3" : "spark-card p-4 sm:p-5 space-y-3"}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span
-            className="inline-flex items-center justify-center w-7 h-7 rounded-lg shrink-0"
-            style={{
-              background: "var(--spark-surface-2)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
-            aria-hidden
+        {compactEmbedded ? (
+          <p
+            className="text-xs m-0"
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            <Eye size={14} strokeWidth={1.9} />
-          </span>
-          <div className="min-w-0">
-            <h2
-              className="text-sm font-semibold m-0 truncate"
-              style={{ color: "var(--spark-text)" }}
+            <span className="tab-num font-semibold" style={{ color: "var(--spark-text-secondary)" }}>
+              {totalViews.toLocaleString("en-US")}
+            </span>{" "}
+            total {totalViews === 1 ? "open" : "opens"} across{" "}
+            {items.length} active {items.length === 1 ? "share link" : "share links"}
+          </p>
+        ) : (
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg shrink-0"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+              aria-hidden
             >
-              Shared deck engagement
-            </h2>
-            <p
-              className="text-xs m-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              <span className="tab-num font-semibold" style={{ color: "var(--spark-text-secondary)" }}>
-                {totalViews.toLocaleString("en-US")}
-              </span>{" "}
-              total {totalViews === 1 ? "open" : "opens"} across{" "}
-              {items.length} active {items.length === 1 ? "share link" : "share links"}
-            </p>
+              <Eye size={14} strokeWidth={1.9} />
+            </span>
+            <div className="min-w-0">
+              <h2
+                className="text-sm font-semibold m-0 truncate"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Shared deck engagement
+              </h2>
+              <p
+                className="text-xs m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                <span className="tab-num font-semibold" style={{ color: "var(--spark-text-secondary)" }}>
+                  {totalViews.toLocaleString("en-US")}
+                </span>{" "}
+                total {totalViews === 1 ? "open" : "opens"} across{" "}
+                {items.length} active {items.length === 1 ? "share link" : "share links"}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="flex items-center gap-2.5">
           {inquiries.length > 0 ? (
@@ -339,7 +355,7 @@ export function SharedDeckEngagementStrip({
         >
           <div className="flex items-center justify-between gap-2">
             <span
-              className="text-xs font-semibold uppercase tracking-wider"
+              className="text-xs font-semibold"
               style={{ color: "var(--spark-text-secondary)" }}
             >
               Inbound buyer inquiries

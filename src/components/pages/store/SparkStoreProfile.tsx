@@ -252,6 +252,17 @@ export interface ResolvedStoreMeta {
   address: string | null;
   state: string | null;
   topSkus: string[];
+  hasStoreData?: boolean;
+  isClient?: boolean;
+  canRebookCrew?: boolean;
+  rebooking?: boolean;
+  rebookTooltip?: string;
+}
+
+export interface StoreDrawerOverflowActions {
+  copyStoreBrief: () => Promise<void>;
+  exportCsv: () => void;
+  rebookLastCrew: () => void;
 }
 
 export const StoreProfileContent: React.FC<{
@@ -261,6 +272,7 @@ export const StoreProfileContent: React.FC<{
   onNavigateAway?: () => void;
   onResolvedTitle?: (title: string) => void;
   onResolvedStoreMeta?: (meta: ResolvedStoreMeta) => void;
+  onRegisterDrawerActions?: (actions: StoreDrawerOverflowActions | null) => void;
 }> = ({
   tenantId,
   storeKey,
@@ -268,6 +280,7 @@ export const StoreProfileContent: React.FC<{
   onNavigateAway,
   onResolvedTitle,
   onResolvedStoreMeta,
+  onRegisterDrawerActions,
 }) => {
   useAppearance();
   const navigate = useNavigate();
@@ -343,21 +356,6 @@ export const StoreProfileContent: React.FC<{
       onResolvedTitle(store.name);
     }
   }, [store?.name, onResolvedTitle]);
-
-  useEffect(() => {
-    if (!store || !onResolvedStoreMeta) return;
-    const topSkus = [...(store.products ?? [])]
-      .sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0))
-      .map((p) => p.label.trim())
-      .filter(Boolean)
-      .slice(0, 5);
-    onResolvedStoreMeta({
-      shareToken: store.shareToken ?? null,
-      address: store.address ?? null,
-      state: store.state ?? null,
-      topSkus,
-    });
-  }, [store, onResolvedStoreMeta]);
 
   useEffect(() => {
     setLightboxIndex(null);
@@ -531,6 +529,55 @@ export const StoreProfileContent: React.FC<{
   const [commitSaveNotes, savingNotes] =
     useMutation<SaveStoreLogisticsNotesMutationType>(SaveStoreLogisticsNotesMutation);
 
+  const drawerHandlersRef = useRef<StoreDrawerOverflowActions | null>(null);
+
+  useEffect(() => {
+    if (!store || !onResolvedStoreMeta) return;
+    const canRebook = !isClient && upcomingVisits.length > 0 && Boolean(selectedUpcomingEventId);
+    const selectedShift = upcomingVisits.find((u) => u.eventId === selectedUpcomingEventId);
+    const rebookTooltip =
+      upcomingVisits.length === 0
+        ? "Schedule an upcoming visit at this store first to rebook the last crew"
+        : store.totals.visits <= 0
+          ? "Attempt to book prior crew onto the upcoming shift"
+          : `Book the prior approved crew onto ${dayLabel(selectedShift?.date) || "the upcoming shift"}`;
+    onResolvedStoreMeta({
+      shareToken: store.shareToken ?? null,
+      address: store.address ?? null,
+      state: store.state ?? null,
+      topSkus,
+      hasStoreData: true,
+      isClient,
+      canRebookCrew: canRebook,
+      rebooking,
+      rebookTooltip,
+    });
+  }, [
+    store,
+    topSkus,
+    isClient,
+    upcomingVisits,
+    selectedUpcomingEventId,
+    rebooking,
+    onResolvedStoreMeta,
+  ]);
+
+  useEffect(() => {
+    if (!onRegisterDrawerActions || !store) return;
+    onRegisterDrawerActions({
+      copyStoreBrief: async () => {
+        await drawerHandlersRef.current?.copyStoreBrief();
+      },
+      exportCsv: () => {
+        drawerHandlersRef.current?.exportCsv();
+      },
+      rebookLastCrew: () => {
+        drawerHandlersRef.current?.rebookLastCrew();
+      },
+    });
+    return () => onRegisterDrawerActions(null);
+  }, [onRegisterDrawerActions, store]);
+
   if (!store) {
     return (
       <Message onNavigateAway={onNavigateAway}>
@@ -628,6 +675,27 @@ export const StoreProfileContent: React.FC<{
     } catch {
       showAlert("Could not copy store brief.", "warning");
     }
+  };
+
+  const handleExportStoreCsv = () => {
+    downloadStoreCsv(
+      `store-${(store.name || "profile").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`,
+      ["Date", "Activation Type", "Status", "Consumers Sampled", "Units Sold", "Conversion %"],
+      store.visits.map((v) => [
+        v.date ?? "",
+        activationLabel(v.activationType) || "",
+        v.status,
+        v.consumers,
+        v.unitsSold,
+        v.conversion,
+      ]),
+    );
+  };
+
+  drawerHandlersRef.current = {
+    copyStoreBrief: handleCopyStoreBrief,
+    exportCsv: handleExportStoreCsv,
+    rebookLastCrew: handleRebookLastCrew,
   };
 
   const handleOpenBuyerDeck = () => {
@@ -953,18 +1021,7 @@ export const StoreProfileContent: React.FC<{
               role="menuitem"
               onClick={() => {
                 setMoreActionsOpen(false);
-                downloadStoreCsv(
-                  `store-${(store.name || "profile").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`,
-                  ["Date", "Activation Type", "Status", "Consumers Sampled", "Units Sold", "Conversion %"],
-                  store.visits.map((v) => [
-                    v.date ?? "",
-                    activationLabel(v.activationType) || "",
-                    v.status,
-                    v.consumers,
-                    v.unitsSold,
-                    v.conversion,
-                  ]),
-                );
+                handleExportStoreCsv();
               }}
               className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left text-spark-text transition cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
             >

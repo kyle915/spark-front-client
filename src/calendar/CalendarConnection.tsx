@@ -1,4 +1,4 @@
-import { useState, Suspense } from "react";
+import { Suspense, useState } from "react";
 import Layout from "@/layout/Layout";
 import { useMutation, useLazyLoadQuery } from "react-relay/hooks";
 import { ConnectGoogleCalendarMutation } from "@/api/mutations/ConnectGoogleCalendarMutation";
@@ -8,32 +8,49 @@ import type { ConnectGoogleCalendarMutation as ConnectGoogleCalendarMutationType
 import type { DisconnectGoogleCalendarMutation as DisconnectGoogleCalendarMutationType } from "@api/mutations/__generated__/DisconnectGoogleCalendarMutation.graphql";
 import type { GoogleCalendarConnectionStatusQuery as GoogleCalendarConnectionStatusQueryType } from "@api/queries/__generated__/GoogleCalendarConnectionStatusQuery.graphql";
 import { useAlertStore } from "@store/alertStore";
-import Loading from "@shared/Loading";
-import { Calendar } from "lucide-react";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkGhostButton from "@/shared/SparkGhostButton";
+import SparkConfirm from "@/shared/SparkConfirm";
+import {
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  Info,
+  Loader2,
+  RefreshCw,
+  Unlink,
+} from "lucide-react";
 
 const STATE_STORAGE_KEY = "google_calendar_oauth_state";
 
 type CalendarConnectionInnerProps = {
+  refreshKey: number;
   onRefresh: () => void;
 };
 
 const CalendarConnectionInner = ({
+  refreshKey,
   onRefresh,
 }: CalendarConnectionInnerProps) => {
   const [commitConnect, isConnecting] =
     useMutation<ConnectGoogleCalendarMutationType>(
-      ConnectGoogleCalendarMutation
+      ConnectGoogleCalendarMutation,
     );
   const [commitDisconnect, isDisconnecting] =
     useMutation<DisconnectGoogleCalendarMutationType>(
-      DisconnectGoogleCalendarMutation
+      DisconnectGoogleCalendarMutation,
     );
   const { showAlert } = useAlertStore();
+  const [confirmDisconnectOpen, setConfirmDisconnectOpen] = useState(false);
 
   const statusData = useLazyLoadQuery<GoogleCalendarConnectionStatusQueryType>(
     GoogleCalendarConnectionStatusQuery,
     {},
-    { fetchPolicy: "store-and-network" }
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchKey: refreshKey,
+    },
   );
 
   const connectionStatus = statusData.googleCalendarConnectionStatus;
@@ -46,25 +63,21 @@ const CalendarConnectionInner = ({
       onCompleted: (response) => {
         const result = response.connectGoogleCalendar;
         if (result?.success && result?.authorizationUrl && result?.state) {
-          // Store state for CSRF protection
           sessionStorage.setItem(STATE_STORAGE_KEY, result.state);
-          // Redirect to Google OAuth page
           window.location.href = result.authorizationUrl;
         } else {
           showAlert(
             result?.message || "Failed to initiate Google Calendar connection",
-            "error"
+            "error",
           );
-          // Refresh status to update UI
           onRefresh();
         }
       },
       onError: (error) => {
         showAlert(
           `Error connecting to Google Calendar: ${error.message}`,
-          "error"
+          "error",
         );
-        // Refresh status to update UI
         onRefresh();
       },
     });
@@ -76,43 +89,37 @@ const CalendarConnectionInner = ({
         input: {},
       },
       onCompleted: (response) => {
+        setConfirmDisconnectOpen(false);
         const result = response.disconnectGoogleCalendar;
         if (result?.success) {
           showAlert(
             result.message || "Google Calendar disconnected successfully",
-            "success"
+            "success",
           );
-          // Refresh status to update UI
           onRefresh();
         } else {
           showAlert(
             result?.message || "Failed to disconnect Google Calendar",
-            "error"
+            "error",
           );
-          // Refresh status to update UI
           onRefresh();
         }
       },
       onError: (error) => {
+        setConfirmDisconnectOpen(false);
         showAlert(
           `Error disconnecting Google Calendar: ${error.message}`,
-          "error"
+          "error",
         );
-        // Refresh status to update UI
         onRefresh();
       },
     });
-  };
-
-  const handleRefresh = () => {
-    onRefresh();
   };
 
   const isLoading = isConnecting || isDisconnecting;
   const isConnected = connectionStatus.isConnected;
   const isActive = connectionStatus.isActive;
 
-  // Format connected date
   const formatDate = (dateString: string | null | undefined) => {
     if (!dateString) return null;
     try {
@@ -130,180 +137,213 @@ const CalendarConnectionInner = ({
   };
 
   return (
-    <Layout>
-      <div className="bg-base-100 border border-base-300 rounded-2xl shadow-sm">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-base-300">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-6 w-6 text-primary"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M8 7V3m8 4V3M3 11h18M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"
-                />
-              </svg>
-            </div>
+    <div className="spark-page spark-fade-in spark-scale max-w-3xl space-y-5">
+      <SparkPageHeader
+        title="Google Calendar integration"
+        support="Sync Spark activations automatically with your Google Calendar."
+        action={
+          <SparkGhostButton
+            onClick={onRefresh}
+            disabled={isLoading}
+            className="!py-2 !px-3 !text-xs"
+          >
+            <RefreshCw size={13.5} strokeWidth={1.85} aria-hidden="true" />
+            <span>Refresh status</span>
+          </SparkGhostButton>
+        }
+      />
 
-            <div>
-              <h1 className="text-xl font-semibold">
-                Google Calendar Integration
-              </h1>
-              <p className="text-sm text-base-content/60">
-                Sync Spark events with your Google Calendar
+      <section className="spark-card bg-spark-surface border border-spark-border overflow-hidden">
+        {/* Connection status row */}
+        <div className="px-6 py-5 border-b border-spark-border flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-spark-surface-2 border border-spark-border grid place-items-center shrink-0 text-spark-text">
+              <Calendar size={18} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-spark-text m-0">
+                Connection status
+              </p>
+              <p className="text-xs text-spark-secondary m-0 mt-0.5">
+                OAuth authorization and calendar sync health
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={isLoading}
-            className="btn btn-sm btn-ghost"
-          >
-            <span className="loading loading-spinner loading-xs hidden" />
-            Refresh
-          </button>
+          {isConnected && isActive ? (
+            <span className="chip chip-lime inline-flex items-center gap-1.5">
+              <CheckCircle2 size={12} strokeWidth={2} aria-hidden="true" />
+              <span>Connected</span>
+            </span>
+          ) : isConnected && !isActive ? (
+            <span className="chip chip-orange inline-flex items-center gap-1.5">
+              <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
+              <span>Action required</span>
+            </span>
+          ) : (
+            <span className="chip chip-muted">Not connected</span>
+          )}
         </div>
 
-        {/* Content */}
-        <div className="px-6 py-6 space-y-6">
-          {/* Status */}
-          <div className="flex items-center justify-between bg-base-200 rounded-xl p-4">
-            <div>
-              <p className="text-sm font-medium">Connection status</p>
-              <p className="text-xs text-base-content/60">
-                Authorization and token health
-              </p>
-            </div>
-
-            {isConnected && isActive ? (
-              <span className="badge badge-success badge-outline">
-                Connected
-              </span>
-            ) : isConnected && !isActive ? (
-              <span className="badge badge-warning badge-outline">
-                Action required
-              </span>
-            ) : (
-              <span className="badge badge-ghost">Not connected</span>
-            )}
-          </div>
-
-          {/* Alerts only when needed */}
-          {/* Action required = Google revoked or expired the token. The fix
-              is one click, so the button sits right in the warning instead
-              of at the bottom of the card. */}
-          {isConnected && !isActive && (
+        {/* Body */}
+        <div className="px-6 py-5 space-y-5">
+          {isConnected && !isActive ? (
             <div
               role="alert"
-              className="alert alert-warning text-sm flex flex-wrap items-center justify-between gap-3"
+              className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 border"
+              style={{
+                background: "var(--spark-warn-bg, rgba(239, 90, 42, 0.08))",
+                borderColor:
+                  "var(--spark-warn-border, rgba(239, 90, 42, 0.35))",
+              }}
             >
-              <span>
-                Google Calendar stopped syncing. Reconnect to pick up where it
-                left off. Your calendar settings stay the same.
-              </span>
-              <button
-                type="button"
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                <AlertTriangle
+                  size={16}
+                  strokeWidth={1.9}
+                  className="shrink-0 mt-0.5"
+                  style={{ color: "var(--spark-orange)" }}
+                  aria-hidden="true"
+                />
+                <p className="text-sm text-spark-text m-0 leading-relaxed">
+                  Google Calendar stopped syncing. Reconnect to pick up where it
+                  left off — your calendar settings stay intact.
+                </p>
+              </div>
+              <SparkPrimaryButton
                 onClick={handleConnect}
                 disabled={isLoading}
-                className="btn btn-sm rounded-full bg-base-100 text-base-content border-base-300 shrink-0"
+                className="!py-2 !px-3.5 !text-xs shrink-0"
               >
                 {isConnecting ? (
                   <>
-                    <span className="loading loading-spinner loading-xs" />
-                    Opening Google…
+                    <Loader2
+                      size={13.5}
+                      className="animate-spin"
+                      aria-hidden="true"
+                    />
+                    <span>Opening Google…</span>
                   </>
                 ) : (
-                  "Reconnect now"
+                  <span>Reconnect now</span>
                 )}
-              </button>
+              </SparkPrimaryButton>
             </div>
-          )}
+          ) : null}
 
-          {!isConnected && (
-            <div className="alert alert-info text-sm text-white">
-              Connect your Google Calendar to automatically sync events created
-              in Spark.
+          {!isConnected ? (
+            <div
+              role="status"
+              className="rounded-xl p-4 flex items-start gap-2.5 bg-spark-surface-2 border border-spark-border text-spark-text"
+            >
+              <Info
+                size={16}
+                strokeWidth={1.85}
+                className="shrink-0 mt-0.5 text-spark-secondary"
+                aria-hidden="true"
+              />
+              <p className="text-sm text-spark-secondary m-0 leading-relaxed">
+                Connect your Google Calendar to automatically sync events
+                created in Spark.
+              </p>
             </div>
-          )}
+          ) : null}
 
-          {/* Metadata */}
-          {isConnected && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              {connectionStatus.calendarId && (
-                <div className="flex flex-col">
-                  <span className="text-xs uppercase text-base-content/50">
+          {isConnected &&
+          (connectionStatus.calendarId || connectionStatus.connectedAt) ? (
+            <dl className="m-0 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              {connectionStatus.calendarId ? (
+                <div className="rounded-xl p-3.5 bg-spark-surface-2 border border-spark-border space-y-1">
+                  <dt className="font-medium text-spark-secondary">
                     Calendar ID
-                  </span>
-                  <span className="font-medium">
+                  </dt>
+                  <dd className="m-0 text-sm font-medium text-spark-text break-all">
                     {connectionStatus.calendarId}
-                  </span>
+                  </dd>
                 </div>
-              )}
+              ) : null}
 
-              {connectionStatus.connectedAt && (
-                <div className="flex flex-col">
-                  <span className="text-xs uppercase text-base-content/50">
+              {connectionStatus.connectedAt ? (
+                <div className="rounded-xl p-3.5 bg-spark-surface-2 border border-spark-border space-y-1">
+                  <dt className="font-medium text-spark-secondary">
                     Connected at
-                  </span>
-                  <span className="font-medium">
+                  </dt>
+                  <dd className="m-0 text-sm font-medium text-spark-text tab-num">
                     {formatDate(connectionStatus.connectedAt)}
-                  </span>
+                  </dd>
                 </div>
-              )}
-            </div>
-          )}
+              ) : null}
+            </dl>
+          ) : null}
         </div>
 
         {/* Footer actions */}
-        <div className="px-6 py-5 border-t border-base-300 flex justify-end">
-          {/* An inactive connection reconnects from the warning above; the
-              footer offers the other choice: remove it. */}
+        <div className="px-6 py-4 border-t border-spark-border flex items-center justify-end gap-2">
           {isConnected ? (
-            <button
-              type="button"
-              onClick={handleDisconnect}
+            <SparkGhostButton
+              onClick={() => setConfirmDisconnectOpen(true)}
               disabled={isLoading}
-              className="btn btn-outline btn-error rounded-full"
+              className="!py-2 !px-3.5 !text-xs"
+              style={{
+                color: "var(--spark-orange)",
+                borderColor: "rgba(239, 90, 42, 0.4)",
+              }}
             >
               {isDisconnecting ? (
                 <>
-                  <span className="loading loading-spinner loading-sm" />
-                  Disconnecting…
+                  <Loader2
+                    size={13.5}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                  <span>Disconnecting…</span>
                 </>
               ) : (
-                "Disconnect"
+                <>
+                  <Unlink size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Disconnect</span>
+                </>
               )}
-            </button>
+            </SparkGhostButton>
           ) : (
-            <button
-              type="button"
+            <SparkPrimaryButton
               onClick={handleConnect}
               disabled={isLoading}
-              className="btn btn-primary rounded-full"
+              className="!py-2 !px-4 !text-xs"
             >
-              <Calendar className="w-4 h-4" />
               {isConnecting ? (
                 <>
-                  <span className="loading loading-spinner loading-sm" />
-                  Connecting…
+                  <Loader2
+                    size={13.5}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                  <span>Connecting…</span>
                 </>
               ) : (
-                "Connect Google Calendar"
+                <>
+                  <Calendar size={14} strokeWidth={1.9} aria-hidden="true" />
+                  <span>Connect Google Calendar</span>
+                </>
               )}
-            </button>
+            </SparkPrimaryButton>
           )}
         </div>
-      </div>
-    </Layout>
+      </section>
+
+      {confirmDisconnectOpen ? (
+        <SparkConfirm
+          title="Disconnect Google Calendar?"
+          body="Future Spark activations will stop syncing to your Google Calendar until you reconnect."
+          confirmLabel="Disconnect"
+          tone="danger"
+          kicker="Calendar sync"
+          busy={isDisconnecting}
+          onConfirm={handleDisconnect}
+          onCancel={() => setConfirmDisconnectOpen(false)}
+        />
+      ) : null}
+    </div>
   );
 };
 
@@ -315,9 +355,27 @@ const CalendarConnection = () => {
   };
 
   return (
-    <Suspense fallback={<Loading />} key={refreshKey}>
-      <CalendarConnectionInner onRefresh={handleRefresh} />
-    </Suspense>
+    <Layout>
+      <Suspense
+        fallback={
+          <div className="spark-page max-w-3xl space-y-5" aria-busy="true">
+            <div className="space-y-2">
+              <div className="spark-skeleton skeleton-block h-7 w-64 rounded-lg" />
+              <div className="spark-skeleton skeleton-block h-4 w-80 rounded-md" />
+            </div>
+            <div className="spark-card p-6 space-y-4">
+              <div className="spark-skeleton skeleton-block h-12 w-full rounded-xl" />
+              <div className="spark-skeleton skeleton-block h-16 w-full rounded-xl" />
+            </div>
+          </div>
+        }
+      >
+        <CalendarConnectionInner
+          refreshKey={refreshKey}
+          onRefresh={handleRefresh}
+        />
+      </Suspense>
+    </Layout>
   );
 };
 

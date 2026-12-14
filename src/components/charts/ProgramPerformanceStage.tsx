@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   ArrowRight,
+  ChevronDown,
   Compass,
   FileText,
   MessageSquare,
@@ -377,6 +378,8 @@ export interface ProgramPerformanceStageProps {
   headerControls?: React.ReactNode;
   /** Optional Purchase Intent summary surfaced cleanly beside the top KPI header strip. */
   purchaseIntent?: ProgramStagePurchaseIntent | null;
+  /** When true and totalEvents === 0, collapse the empty stage behind a disclosure (new brand workspaces). */
+  collapseWhenEmpty?: boolean;
 }
 
 const SalesAndConversionStageBody: React.FC<{
@@ -782,169 +785,279 @@ const SalesAndConversionStageBody: React.FC<{
   );
 };
 
-const ChannelComparisonStrip: React.FC<{
+export const ChannelComparisonStrip: React.FC<{
   split: TenantChannelSplitData;
-  onSelectLens: (lens: ChannelLens) => void;
-}> = ({ split, onSelectLens }) => {
+  onSelectLens?: (lens: ChannelLens) => void;
+  className?: string;
+}> = ({ split, onSelectLens, className = "" }) => {
   const storeRecaps = split.retailRecaps + split.onpremRecaps;
-  const storeMetrics: ReadonlyArray<{ label: string; value: string }> = [
-    { label: "Sampled", value: split.storeSampled.toLocaleString("en-US") },
-    {
-      label: "Units sold",
-      value:
-        split.storeUnitsSold > 0
-          ? split.storeUnitsSold.toLocaleString("en-US")
-          : "—",
-    },
-    {
-      label: "Conversion %",
-      value:
-        split.storeConversionPct != null
-          ? `${split.storeConversionPct.toFixed(1)}%`
-          : "—",
-    },
-    { label: "Doors hit", value: split.storeDoorsHit.toLocaleString("en-US") },
-    ...(split.onpremAccountSpend > 0
+  const isRetailVsOnpremOnly =
+    split.fieldRecaps === 0 && split.retailRecaps > 0 && split.onpremRecaps > 0;
+
+  const leftLens: ChannelLens = isRetailVsOnpremOnly ? "retail" : "store";
+  const rightLens: ChannelLens = isRetailVsOnpremOnly ? "onprem" : "field";
+  const leftTestId = isRetailVsOnpremOnly
+    ? "channel-lane-retail"
+    : "channel-lane-store";
+  const rightTestId = isRetailVsOnpremOnly
+    ? "channel-lane-onprem"
+    : "channel-lane-field";
+  const leftTitle = isRetailVsOnpremOnly
+    ? "In-Store Retail"
+    : "In-Store & On-Premise";
+  const rightTitle = isRetailVsOnpremOnly ? "On-Premise" : "Field Events";
+  const leftCount = isRetailVsOnpremOnly ? split.retailRecaps : storeRecaps;
+  const rightCount = isRetailVsOnpremOnly
+    ? split.onpremRecaps
+    : split.fieldRecaps;
+
+  const leftMetrics: ReadonlyArray<{ label: string; value: string }> =
+    isRetailVsOnpremOnly
       ? [
           {
-            label: "Tab spend",
-            value: `$${Math.round(split.onpremAccountSpend).toLocaleString("en-US")}`,
+            label: "Sampled",
+            value: split.retailSampled.toLocaleString("en-US"),
+          },
+          {
+            label: "Units sold",
+            value:
+              split.retailUnitsSold > 0
+                ? split.retailUnitsSold.toLocaleString("en-US")
+                : "—",
+          },
+          {
+            label: "Conversion %",
+            value:
+              split.retailConversionPct != null
+                ? `${split.retailConversionPct.toFixed(1)}%`
+                : "—",
+          },
+          {
+            label: "Doors hit",
+            value: split.retailDoorsHit.toLocaleString("en-US"),
           },
         ]
-      : []),
-  ];
+      : [
+          {
+            label: "Sampled",
+            value: split.storeSampled.toLocaleString("en-US"),
+          },
+          {
+            label: "Units sold",
+            value:
+              split.storeUnitsSold > 0
+                ? split.storeUnitsSold.toLocaleString("en-US")
+                : "—",
+          },
+          {
+            label: "Conversion %",
+            value:
+              split.storeConversionPct != null
+                ? `${split.storeConversionPct.toFixed(1)}%`
+                : "—",
+          },
+          {
+            label: "Doors hit",
+            value: split.storeDoorsHit.toLocaleString("en-US"),
+          },
+          ...(split.onpremAccountSpend > 0
+            ? [
+                {
+                  label: "Tab spend",
+                  value: `$${Math.round(split.onpremAccountSpend).toLocaleString("en-US")}`,
+                },
+              ]
+            : []),
+        ];
 
-  const fieldMetrics: ReadonlyArray<{ label: string; value: string }> = [
-    { label: "Sampled", value: split.fieldSampled.toLocaleString("en-US") },
-    {
-      label: "People engaged",
-      value: split.fieldPeopleEngaged.toLocaleString("en-US"),
-    },
-    {
-      label: "Samples / hr",
-      value:
-        split.fieldSamplesPerHour != null
-          ? split.fieldSamplesPerHour.toFixed(1)
-          : "—",
-    },
-    {
-      label: "Avg / event",
-      value:
-        split.fieldAvgPerEvent != null
-          ? Math.round(split.fieldAvgPerEvent).toLocaleString("en-US")
-          : "—",
-    },
-    { label: "Events run", value: split.fieldEvents.toLocaleString("en-US") },
-  ];
+  const rightMetrics: ReadonlyArray<{ label: string; value: string }> =
+    isRetailVsOnpremOnly
+      ? [
+          {
+            label: "Sampled",
+            value: split.onpremSampled.toLocaleString("en-US"),
+          },
+          {
+            label: "Units sold",
+            value:
+              split.onpremUnitsSold > 0
+                ? split.onpremUnitsSold.toLocaleString("en-US")
+                : "—",
+          },
+          {
+            label: "Conversion %",
+            value:
+              split.onpremConversionPct != null
+                ? `${split.onpremConversionPct.toFixed(1)}%`
+                : "—",
+          },
+          {
+            label: "Accounts hit",
+            value: split.onpremAccountsHit.toLocaleString("en-US"),
+          },
+          ...(split.onpremAccountSpend > 0
+            ? [
+                {
+                  label: "Tab spend",
+                  value: `$${Math.round(split.onpremAccountSpend).toLocaleString("en-US")}`,
+                },
+              ]
+            : []),
+        ]
+      : [
+          {
+            label: "Sampled",
+            value: split.fieldSampled.toLocaleString("en-US"),
+          },
+          {
+            label: "People engaged",
+            value: split.fieldPeopleEngaged.toLocaleString("en-US"),
+          },
+          {
+            label: "Samples / hr",
+            value:
+              split.fieldSamplesPerHour != null
+                ? split.fieldSamplesPerHour.toFixed(1)
+                : "—",
+          },
+          {
+            label: "Avg / event",
+            value:
+              split.fieldAvgPerEvent != null
+                ? Math.round(split.fieldAvgPerEvent).toLocaleString("en-US")
+                : "—",
+          },
+          {
+            label: "Events run",
+            value: split.fieldEvents.toLocaleString("en-US"),
+          },
+        ];
+
+  const renderLane = (lane: {
+    testId: string;
+    lens: ChannelLens;
+    title: string;
+    count: number;
+    metrics: ReadonlyArray<{ label: string; value: string }>;
+    icon: React.ReactNode;
+    padClass: string;
+  }) => {
+    const inner = (
+      <>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+          <span className="inline-flex items-center gap-1.5 shrink-0">
+            {lane.icon}
+            <span
+              className="text-xs font-semibold whitespace-nowrap"
+              style={{ color: "var(--spark-text)" }}
+            >
+              {lane.title}
+            </span>
+            <span
+              className="text-xs tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              ({lane.count.toLocaleString("en-US")})
+            </span>
+          </span>
+          <dl className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tab-num">
+            {lane.metrics.map((m) => (
+              <div
+                key={m.label}
+                className="inline-flex items-baseline gap-1 min-w-0"
+              >
+                <dt style={{ color: "var(--spark-text-meta)" }}>{m.label}</dt>
+                <dd
+                  className="m-0 font-semibold"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {m.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        {onSelectLens ? (
+          <span
+            className="inline-flex items-center gap-1 text-xs font-medium shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            <span>Focus</span>
+            <ArrowRight size={11.5} strokeWidth={2} aria-hidden="true" />
+          </span>
+        ) : null}
+      </>
+    );
+
+    if (onSelectLens) {
+      return (
+        <button
+          type="button"
+          data-testid={lane.testId}
+          onClick={() => onSelectLens(lane.lens)}
+          className={`group w-full text-left py-1.5 ${lane.padClass} flex flex-wrap items-center justify-between gap-x-3 gap-y-1 cursor-pointer bg-transparent border-0 rounded-[6px] transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]`}
+          title={`Focus on ${lane.title} metrics`}
+        >
+          {inner}
+        </button>
+      );
+    }
+
+    return (
+      <div
+        data-testid={lane.testId}
+        className={`w-full text-left py-1.5 ${lane.padClass} flex flex-wrap items-center justify-between gap-x-3 gap-y-1`}
+      >
+        {inner}
+      </div>
+    );
+  };
 
   return (
     <div
       data-testid="channel-comparison-strip"
       aria-label="Channel performance comparison"
-      className="px-4 py-2 sm:px-5"
+      className={`px-4 py-2 sm:px-5 ${className}`.trim()}
       style={{
         borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
         background: "rgba(var(--spark-ink-rgb), 0.015)",
       }}
     >
       <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--spark-hairline,var(--spark-border))]">
-        <button
-          type="button"
-          data-testid="channel-lane-store"
-          onClick={() => onSelectLens("store")}
-          className="group w-full text-left py-1.5 md:pr-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 cursor-pointer bg-transparent border-0 rounded-[6px] transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
-          title="Focus on In-Store & On-Premise metrics"
-        >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              <Store
-                size={13}
-                strokeWidth={1.9}
-                className="shrink-0"
-                style={{ color: "var(--spark-text-secondary)" }}
-                aria-hidden="true"
-              />
-              <span
-                className="text-xs font-semibold whitespace-nowrap"
-                style={{ color: "var(--spark-text)" }}
-              >
-                In-Store &amp; On-Premise
-              </span>
-              <span
-                className="text-xs tab-num"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                ({storeRecaps.toLocaleString("en-US")})
-              </span>
-            </span>
-            <dl className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tab-num">
-              {storeMetrics.map((m) => (
-                <div key={m.label} className="inline-flex items-baseline gap-1 min-w-0">
-                  <dt style={{ color: "var(--spark-text-meta)" }}>{m.label}</dt>
-                  <dd className="m-0 font-semibold" style={{ color: "var(--spark-text)" }}>
-                    {m.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          <span
-            className="inline-flex items-center gap-1 text-xs font-medium shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
-            <span>Focus</span>
-            <ArrowRight size={11.5} strokeWidth={2} aria-hidden="true" />
-          </span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="channel-lane-field"
-          onClick={() => onSelectLens("field")}
-          className="group w-full text-left py-1.5 md:pl-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 cursor-pointer bg-transparent border-0 rounded-[6px] transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
-          title="Focus on Field Events metrics"
-        >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              <Compass
-                size={13}
-                strokeWidth={1.9}
-                className="shrink-0"
-                style={{ color: "var(--spark-text-secondary)" }}
-                aria-hidden="true"
-              />
-              <span
-                className="text-xs font-semibold whitespace-nowrap"
-                style={{ color: "var(--spark-text)" }}
-              >
-                Field Events
-              </span>
-              <span
-                className="text-xs tab-num"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                ({split.fieldRecaps.toLocaleString("en-US")})
-              </span>
-            </span>
-            <dl className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tab-num">
-              {fieldMetrics.map((m) => (
-                <div key={m.label} className="inline-flex items-baseline gap-1 min-w-0">
-                  <dt style={{ color: "var(--spark-text-meta)" }}>{m.label}</dt>
-                  <dd className="m-0 font-semibold" style={{ color: "var(--spark-text)" }}>
-                    {m.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          <span
-            className="inline-flex items-center gap-1 text-xs font-medium shrink-0 opacity-70 group-hover:opacity-100 transition-opacity"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
-            <span>Focus</span>
-            <ArrowRight size={11.5} strokeWidth={2} aria-hidden="true" />
-          </span>
-        </button>
+        {renderLane({
+          testId: leftTestId,
+          lens: leftLens,
+          title: leftTitle,
+          count: leftCount,
+          metrics: leftMetrics,
+          icon: (
+            <Store
+              size={13}
+              strokeWidth={1.9}
+              className="shrink-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+              aria-hidden="true"
+            />
+          ),
+          padClass: "md:pr-4",
+        })}
+        {renderLane({
+          testId: rightTestId,
+          lens: rightLens,
+          title: rightTitle,
+          count: rightCount,
+          metrics: rightMetrics,
+          icon: (
+            <Compass
+              size={13}
+              strokeWidth={1.9}
+              className="shrink-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+              aria-hidden="true"
+            />
+          ),
+          padClass: "md:pl-4",
+        })}
       </div>
     </div>
   );
@@ -1067,6 +1180,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   sectionTitle,
   headerControls,
   purchaseIntent,
+  collapseWhenEmpty = false,
 }) => {
   const activeChannel = useChannelLensStore((s) => s.lens);
   const setLens = useChannelLensStore((s) => s.setLens);
@@ -1171,20 +1285,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     return Number.isFinite(parsed) && parsed >= 2020 ? parsed : null;
   }, [endDate]);
 
-  const weeklySparklines = useMemo(() => {
-    const rows = breakdown?.byWeek ?? [];
-    if (rows.length < 2) {
-      return { sampled: null, activations: null, avg: null } as const;
-    }
-    return {
-      sampled: rows.map((w) => w.consumers),
-      activations: rows.map((w) => w.recaps),
-      avg: rows.map((w) =>
-        w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0,
-      ),
-    } as const;
-  }, [breakdown?.byWeek]);
-
   const lensOptions = useMemo(
     () => buildChannelLensOptions(channelSplit),
     [channelSplit],
@@ -1286,7 +1386,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           key: "sampled",
           label: "Consumers sampled",
           figure: <CountReel value={totalSampled} />,
-          sparkline: weeklySparklines.sampled,
           delta: toUniformBandDelta(
             formatPercentDelta(totalSampled, priorSampled, priorLabel),
             uniformSublabel,
@@ -1333,7 +1432,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           key: "activations",
           label: "Field events",
           figure: <CountReel value={totalEvents} />,
-          sparkline: weeklySparklines.activations,
           delta: toUniformBandDelta(
             formatPercentDelta(totalEvents, priorEvents, priorLabel),
             uniformSublabel,
@@ -1357,7 +1455,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           key: "avg",
           label: "Avg / event",
           figure: avgPerEvent != null ? <CountReel value={avgPerEvent} /> : "—",
-          sparkline: weeklySparklines.avg,
           delta: toUniformBandDelta(
             formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
             uniformSublabel,
@@ -1387,7 +1484,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         key: "sampled",
         label: "Consumers sampled",
         figure: <CountReel value={totalSampled} />,
-        sparkline: weeklySparklines.sampled,
         delta: toUniformBandDelta(
           formatPercentDelta(totalSampled, priorSampled, priorLabel),
           uniformSublabel,
@@ -1453,7 +1549,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         key: "activations",
         label: "Events run",
         figure: <CountReel value={totalEvents} />,
-        sparkline: weeklySparklines.activations,
         delta: toUniformBandDelta(
           formatPercentDelta(totalEvents, priorEvents, priorLabel),
           uniformSublabel,
@@ -1477,7 +1572,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         key: "avg",
         label: "Avg / event",
         figure: avgPerEvent != null ? <CountReel value={avgPerEvent} /> : "—",
-        sparkline: weeklySparklines.avg,
         delta: toUniformBandDelta(
           formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
           uniformSublabel,
@@ -1493,7 +1587,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     channelSplit,
     tenantId,
     explainYear,
-    weeklySparklines,
     totalSampled,
     totalRecaps,
     priorSampled,
@@ -1602,11 +1695,13 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     });
   };
 
-  return (
+  const shouldCollapseEmpty = collapseWhenEmpty && totalEvents === 0;
+
+  const stageSection = (
     <section
       data-program-performance-stage="true"
       aria-label={sectionTitle || "Program performance"}
-      className="spark-card w-full overflow-hidden"
+      className={shouldCollapseEmpty ? "w-full overflow-hidden" : "spark-card w-full overflow-hidden"}
     >
       <div
         className="px-4 py-2.5 sm:px-5"
@@ -2211,6 +2306,53 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
       </div>
     </section>
   );
+
+  if (shouldCollapseEmpty) {
+    return (
+      <details
+        data-testid="empty-program-stage-disclosure"
+        className="group spark-card w-full overflow-hidden"
+      >
+        <summary className="px-4 py-3 sm:px-5 list-none cursor-pointer flex flex-wrap items-center justify-between gap-2.5 [&::-webkit-details-marker]:hidden">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
+            <span
+              className="text-sm font-semibold"
+              style={{ color: "var(--spark-text)" }}
+            >
+              {sectionTitle || "Program performance"}
+            </span>
+            <span
+              className="text-xs tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              0 approved events in {friendlyDates}
+            </span>
+          </div>
+          <span
+            className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            <span>Preview empty metrics</span>
+            <ChevronDown
+              size={13}
+              strokeWidth={1.9}
+              className="transition-transform duration-150 group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </span>
+        </summary>
+        <div
+          style={{
+            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          {stageSection}
+        </div>
+      </details>
+    );
+  }
+
+  return stageSection;
 };
 
 export const ProgramPerformanceStage: React.FC<ProgramPerformanceStageProps> = (

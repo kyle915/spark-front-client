@@ -6,6 +6,7 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 
 const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 import TimesheetShiftRows from "./TimesheetShiftRows";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { PayrollTimesheetQuery } from "@/api/queries/PayrollTimesheetQuery";
@@ -484,6 +485,8 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
   // "Approve all" is two-step: the first click arms it, the second commits.
   // True while an approve-all sits in its undo window.
   const [held, setHeld] = useState(false);
+  const [heldPaidUuids, setHeldPaidUuids] = useState<Set<string>>(() => new Set());
+  const [confirmMarkAllPaidOpen, setConfirmMarkAllPaidOpen] = useState(false);
   const showUndoable = useAlertStore((s) => s.showUndoable);
   // Which ambassador's shifts are expanded under their row (one at a time).
   const [searchParams] = useSearchParams();
@@ -599,9 +602,48 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
     });
   };
   const unapprovedUuids = rows.filter((r) => !r.approved).map((r) => r.ambassadorUuid);
-  const approvedUnpaidUuids = rows
-    .filter((r) => r.approved && !r.paidAt)
-    .map((r) => r.ambassadorUuid);
+  const approvedUnpaidRows = rows.filter((r) => r.approved && !r.paidAt);
+  const approvedUnpaidUuids = approvedUnpaidRows.map((r) => r.ambassadorUuid);
+  const approvedUnpaidShiftCount = approvedUnpaidRows.reduce(
+    (sum, r) => sum + r.shifts,
+    0,
+  );
+  const approvedUnpaidPayoutTotal = approvedUnpaidRows.reduce(
+    (sum, r) => sum + (r.totalPayout ?? r.estimatedPay ?? 0),
+    0,
+  );
+
+  const scheduleRowMarkPaid = (row: Row) => {
+    const baUuid = row.ambassadorUuid;
+    if (busy || heldPaidUuids.has(baUuid)) return;
+    const payoutLabel = money(row.totalPayout ?? row.estimatedPay);
+    setHeldPaidUuids((prev) => {
+      const next = new Set(prev);
+      next.add(baUuid);
+      return next;
+    });
+    showUndoable(
+      `Marking ${row.name} (${payoutLabel}) paid…`,
+      () => {
+        setHeldPaidUuids((prev) => {
+          const next = new Set(prev);
+          next.delete(baUuid);
+          return next;
+        });
+        runPayroll("paid", [baUuid]);
+      },
+      {
+        durationMs: 6000,
+        onUndo: () => {
+          setHeldPaidUuids((prev) => {
+            const next = new Set(prev);
+            next.delete(baUuid);
+            return next;
+          });
+        },
+      },
+    );
+  };
 
   if (!sheet || rows.length === 0) {
     return (
@@ -899,10 +941,12 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
             >
               Approve all ({unapprovedUuids.length})
             </button>
-          ) : approvedUnpaidUuids.length > 0 ? (
+          ) : null}
+          {approvedUnpaidUuids.length > 0 ? (
             <button
               type="button"
-              onClick={() => runPayroll("paid", approvedUnpaidUuids)}
+              data-testid="payroll-mark-all-paid-btn"
+              onClick={() => setConfirmMarkAllPaidOpen(true)}
               disabled={busy}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
               style={{
@@ -1214,20 +1258,22 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => runPayroll("paid", [r.ambassadorUuid])}
-                            disabled={busy}
+                            onClick={() => scheduleRowMarkPaid(r)}
+                            disabled={busy || heldPaidUuids.has(r.ambassadorUuid)}
                             className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
                             style={{
                               background: "var(--spark-lime)",
                               color: "var(--spark-on-accent)",
                             }}
                           >
-                            Mark paid
+                            {heldPaidUuids.has(r.ambassadorUuid)
+                              ? "Marking paid…"
+                              : "Mark paid"}
                           </button>
                           <button
                             type="button"
                             onClick={() => runPayroll("unapprove", [r.ambassadorUuid])}
-                            disabled={busy}
+                            disabled={busy || heldPaidUuids.has(r.ambassadorUuid)}
                             title="Undo approval"
                             className="text-xs cursor-pointer disabled:opacity-50"
                             style={{ color: "var(--spark-text-meta)" }}
@@ -1378,6 +1424,43 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
           onClose={() => setReconcileOpen(false)}
           onApplied={() => setRefreshKey((k) => k + 1)}
         />
+      ) : null}
+
+      {confirmMarkAllPaidOpen ? (
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            kicker="Payroll payout"
+            title={`Mark ${approvedUnpaidUuids.length} ${approvedUnpaidUuids.length === 1 ? "BA" : "BAs"} paid?`}
+            body={
+              <>
+                This will mark{" "}
+                <strong style={{ color: "var(--spark-text)" }}>
+                  {approvedUnpaidUuids.length}{" "}
+                  {approvedUnpaidUuids.length === 1 ? "BA" : "BAs"}
+                </strong>{" "}
+                across{" "}
+                <strong className="tab-num" style={{ color: "var(--spark-text)" }}>
+                  {approvedUnpaidShiftCount}{" "}
+                  {approvedUnpaidShiftCount === 1 ? "shift" : "shifts"}
+                </strong>{" "}
+                totaling{" "}
+                <strong className="tab-num" style={{ color: "var(--spark-ok-ink, var(--spark-lime))" }}>
+                  {money(approvedUnpaidPayoutTotal)}
+                </strong>{" "}
+                as paid for {startDate} to {endDate}.
+              </>
+            }
+            confirmLabel={`Mark paid (${money(approvedUnpaidPayoutTotal)})`}
+            busy={paying}
+            onConfirm={() => {
+              setConfirmMarkAllPaidOpen(false);
+              runPayroll("paid", approvedUnpaidUuids);
+            }}
+            onCancel={() => {
+              if (!paying) setConfirmMarkAllPaidOpen(false);
+            }}
+          />
+        </Suspense>
       ) : null}
     </>
   );

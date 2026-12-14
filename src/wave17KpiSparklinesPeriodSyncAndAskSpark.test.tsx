@@ -26,6 +26,7 @@ vi.mock("@/hooks/useSparkRole", () => ({
 
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import { computeInlineSparklineGeometry } from "@/components/charts/fusedKpiTabs";
+import { MiniSparkline } from "@/motion/StudioKpiCard";
 import {
   buildStageAskSparkQuestion,
   computeWeeklyBenchmarkSummary,
@@ -180,7 +181,7 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
       expect(flat?.trendingUp).toBe(false);
     });
 
-    it("renders SVG sparklines for valid >=2 non-zero series and omits them for <2 or all-zero", () => {
+    it("renders zero inline SVG sparklines inside FusedKpiHeaderBand even when sparkline arrays are supplied", () => {
       const html = renderToStaticMarkup(
         <FusedKpiHeaderBand
           activeKey="sampled"
@@ -202,36 +203,30 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
               key: "avg",
               label: "Avg / event",
               figure: "88",
-              sparkline: [88], // < 2 points -> omitted
+              sparkline: [88],
             },
             {
               key: "sold",
               label: "Units sold",
               figure: "0",
-              sparkline: [0, 0, 0], // all zeros -> omitted
+              sparkline: [0, 0, 0],
             },
             {
               key: "conversion",
               label: "Conversion %",
               figure: "—",
-              // omitted sparkline
             },
           ]}
         />,
       );
 
-      const matches = html.match(/data-testid="fused-kpi-sparkline"/g) ?? [];
-      expect(matches).toHaveLength(2);
-      expect(html).toContain('width="56"');
-      expect(html).toContain('height="18"');
-      expect(html).toContain("hidden sm:inline-block shrink-0");
-      expect(html).toContain('data-trend="up"');
-      expect(html).toContain('data-trend="neutral"');
-      expect(html).toContain('stroke="var(--spark-ok-ink)"');
-      expect(html).toContain('stroke="var(--spark-text-meta)"');
-      expect(html).toContain("<polyline");
-      expect(html).toContain("<circle");
+      expect(html).not.toContain('data-testid="fused-kpi-sparkline"');
+      expect(html).not.toContain("<svg");
+      expect(html).not.toContain("<polyline");
       expect(html).not.toContain("linearGradient");
+      expect(
+        renderToStaticMarkup(<MiniSparkline points={[10, 20, 30]} tone="positive" />),
+      ).toBe("");
     });
   });
 
@@ -332,7 +327,7 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
       ).toBeNull();
     });
 
-    it("renders 3 weekly KPI sparklines, Ask Spark button, and Benchmark toggle on ProgramPerformanceStage", () => {
+    it("renders ProgramPerformanceStage cleanly with zero inline KPI sparklines, Ask Spark button, and Benchmark toggle", () => {
       mockUseLazyLoadQuery.mockReturnValue({
         currentBreakdown: {
           total: 1350,
@@ -393,8 +388,8 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
         </MemoryRouter>,
       );
 
-      // 3 sparklines: sampled, activations, avg (sold & conversion omitted honestly)
-      expect(html.match(/data-testid="fused-kpi-sparkline"/g)?.length).toBe(3);
+      // Zero inline sparklines inside KPI header band per DESIGN.md
+      expect(html).not.toContain('data-testid="fused-kpi-sparkline"');
       expect(html).toContain('data-testid="stage-ask-spark-btn"');
       expect(html).toContain("Ask Spark");
       expect(html).toContain('data-testid="stage-benchmark-toggle"');
@@ -432,13 +427,12 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
       expect(stageSrc).toContain('data-testid="stage-benchmark-toggle"');
       expect(stageSrc).toContain("MessageSquare");
       expect(stageSrc).toContain("Target");
-      expect(stageSrc).toContain("sparkline: weeklySparklines.sampled");
-      expect(stageSrc).toContain("sparkline: weeklySparklines.activations");
-      expect(stageSrc).toContain("sparkline: weeklySparklines.avg");
+      expect(stageSrc).not.toContain("sparkline: weeklySparklines");
       expect(stageSrc).not.toMatch(/\bSparkles\b/);
 
       const bandSrc = readSrc("src/components/charts/FusedKpiHeaderBand.tsx");
-      expect(bandSrc).toContain('data-testid="fused-kpi-sparkline"');
+      expect(bandSrc).not.toContain('data-testid="fused-kpi-sparkline"');
+      expect(bandSrc).not.toContain("KpiTrendSparkline");
       expect(bandSrc).not.toContain("MiniSparkline");
       expect(bandSrc).not.toMatch(/\bSparkles\b/);
 

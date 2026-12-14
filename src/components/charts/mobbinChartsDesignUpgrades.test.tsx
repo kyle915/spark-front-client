@@ -44,9 +44,12 @@ import {
 import {
   buildHoverComparisonCardData,
   colorWithAlpha,
+  computeChartDistributionStats,
   lineSeries,
   verticalAreaGradient,
 } from "@/lib/sparkChart";
+import ChartBlock from "./ChartBlock";
+import { ChannelComparisonStrip } from "./ProgramPerformanceStage";
 import {
   findProvisionalWeekIndex,
   weeksWindowWithCurrent,
@@ -68,6 +71,7 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
             label: "Consumers sampled",
             figure: "10,782",
             delta: { direction: "up", label: "+24%", sublabel: "vs prior 30d" },
+            sparkline: [200, 310, 480],
           },
           {
             key: "sold",
@@ -106,11 +110,14 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
     expect(html).toContain("Avg / event");
     expect(html).toContain("10,782");
     expect(html).toContain("+24%");
+    expect(html).not.toContain('data-testid="fused-kpi-sparkline"');
+    expect(html).not.toContain("<polyline");
     expect(html).not.toContain("linearGradient");
     expect(html).not.toContain("truncate");
-    expect(readSrc("components/charts/FusedKpiHeaderBand.tsx")).not.toContain(
-      "MiniSparkline",
-    );
+    const bandSrc = readSrc("components/charts/FusedKpiHeaderBand.tsx");
+    expect(bandSrc).not.toContain("MiniSparkline");
+    expect(bandSrc).not.toContain("KpiTrendSparkline");
+    expect(bandSrc).not.toContain('data-testid="fused-kpi-sparkline"');
   });
 
   it("derives monthly conversion series safely and mounts full-width ProgramPerformanceStage on Admin & Client dashboards", () => {
@@ -620,5 +627,165 @@ describe("5. Rate cell tint ramp, volume micro-bars, Total/Avg footer & shared-r
     expect(mathSrc).not.toContain("#c5f546");
     expect(mathSrc).not.toContain("#fde047");
     expect(mathSrc).not.toContain("#7dd3fc");
+  });
+});
+
+describe("Wave 28 charts, tooltips, cross-filtering & Client Home / P&L / Gallery / Recap upgrades", () => {
+  it("suppresses unweighted arithmetic mean on percentage/rate headers and surfaces PNG + Copy rows + CSV across Chart & Table modes", () => {
+    const rateStats = computeChartDistributionStats(
+      [
+        { label: "Whole Foods", value: 28 },
+        { label: "Sprouts", value: 20 },
+      ],
+      "Conversion %",
+    );
+    expect(rateStats).not.toBeNull();
+    expect(rateStats?.mean).toBeNull();
+    expect(rateStats?.median).toBe(24);
+
+    const intentStats = computeChartDistributionStats(
+      [
+        { label: "TX", value: 82 },
+        { label: "CA", value: 74 },
+      ],
+      "Purchase intent",
+    );
+    expect(intentStats?.mean).toBeNull();
+
+    const countStats = computeChartDistributionStats(
+      [
+        { label: "Whole Foods", value: 120 },
+        { label: "Sprouts", value: 80 },
+      ],
+      "Units sold",
+    );
+    expect(countStats?.mean).toBe(100);
+
+    const chartHtml = renderToStaticMarkup(
+      <ChartBlock
+        title="Consumers sampled per week"
+        height={200}
+        defaultMode="chart"
+        valueHeader="Conversion %"
+        tableRows={[
+          { label: "Week 1", value: 22 },
+          { label: "Week 2", value: 28 },
+        ]}
+      >
+        <div>plot</div>
+      </ChartBlock>,
+    );
+    expect(chartHtml).toContain('aria-label="Consumers sampled per week view"');
+    expect(chartHtml).toContain("Save PNG");
+    expect(chartHtml).toContain("Copy rows");
+    expect(chartHtml).toContain("CSV");
+
+    const tableHtml = renderToStaticMarkup(
+      <ChartBlock
+        title="Consumers sampled per week"
+        height={200}
+        defaultMode="table"
+        valueHeader="Conversion %"
+        tableRows={[
+          { label: "Week 1", value: 22 },
+          { label: "Week 2", value: 28 },
+        ]}
+      >
+        <div>plot</div>
+      </ChartBlock>,
+    );
+    expect(tableHtml).toContain('role="group"');
+    expect(tableHtml).toContain("Copy rows");
+    expect(tableHtml).toContain("CSV");
+    expect(tableHtml).toContain("Save PNG");
+    expect(tableHtml).toContain("Median");
+    expect(tableHtml).not.toContain("Mean");
+  });
+
+  it("renders ChannelComparisonStrip read-only on Reports and interactive on Stage, and wires Wave 28 tooltip flip + cross-filter + P&L/Recap/Gallery contracts", () => {
+    const sampleSplit = {
+      hasMultipleChannels: true,
+      retailRecaps: 10,
+      onpremRecaps: 2,
+      fieldRecaps: 4,
+      totalRecaps: 16,
+      storeEvents: 12,
+      storeSampled: 2400,
+      storeUnitsSold: 480,
+      storeConversionBase: 2400,
+      storeConversionPct: 20,
+      storeDoorsHit: 9,
+      retailEvents: 10,
+      retailSampled: 2000,
+      retailUnitsSold: 400,
+      retailConversionPct: 20,
+      retailDoorsHit: 7,
+      onpremEvents: 2,
+      onpremSampled: 400,
+      onpremUnitsSold: 80,
+      onpremConversionPct: 20,
+      onpremAccountSpend: 0,
+      onpremAccountsHit: 2,
+      fieldEvents: 4,
+      fieldSampled: 1800,
+      fieldPeopleEngaged: 2500,
+      fieldHours: 24,
+      fieldSamplesPerHour: 75,
+      fieldAvgPerEvent: 450,
+      fieldPurchaseIntentPct: 84,
+      fieldVenuesHit: 3,
+    };
+    const readOnlyHtml = renderToStaticMarkup(
+      <ChannelComparisonStrip split={sampleSplit} />,
+    );
+    expect(readOnlyHtml).toContain('data-testid="channel-comparison-strip"');
+    expect(readOnlyHtml).toContain("In-Store &amp; On-Premise");
+    expect(readOnlyHtml).toContain("Field Events");
+    expect(readOnlyHtml).toContain("2,400");
+    expect(readOnlyHtml).not.toContain("<span>Focus</span>");
+    expect(readOnlyHtml).not.toContain("<button");
+
+    const interactiveHtml = renderToStaticMarkup(
+      <ChannelComparisonStrip split={sampleSplit} onSelectLens={() => {}} />,
+    );
+    expect(interactiveHtml).toContain("<span>Focus</span>");
+    expect(interactiveHtml).toContain("<button");
+
+    const sparkChartSrc = readSrc("lib/sparkChart.ts");
+    expect(sparkChartSrc).toContain("caretY < tooltipHeight + 16");
+    expect(sparkChartSrc).toContain('el.dataset.placement = flipBelow ? "below" : "above"');
+
+    const insightsSrc = readSrc("components/pages/insights/SparkInsights.tsx");
+    expect(insightsSrc).toContain("TerritoryScopeOverrideProvider");
+
+    const reportsSrc = readSrc("components/pages/reports/SparkReports.tsx");
+    expect(reportsSrc).toContain("ChannelComparisonStrip");
+    expect(reportsSrc).toContain('id="report-kpis"');
+    expect(reportsSrc).toContain("requests-week-inspection-bar");
+
+    const recapSrc = readSrc("components/pages/client-recap/SparkClientRecapDraft.tsx");
+    expect(recapSrc).toContain("beforeunload");
+    expect(recapSrc).toContain("SparkConfirm");
+    expect(recapSrc).toContain("recap-draft-skeleton");
+    expect(recapSrc).toContain("LeafTabs");
+
+    const pnlSrc = readSrc("components/pages/pnl/SparkPnl.tsx");
+    expect(pnlSrc).toContain('to="/timesheet"');
+    expect(pnlSrc).toContain("/event/view/");
+
+    const gallerySrc = readSrc("components/pages/photos/SparkPhotoGallery.tsx");
+    expect(gallerySrc).toContain("photo-dock-deck-options-btn");
+    expect(gallerySrc).toContain("photo-dock-deck-options-popover");
+
+    const proofSrc = readSrc("components/pages/client-dashboard/ClientFieldProofStrip.tsx");
+    expect(proofSrc).toContain("grid-cols-2");
+    expect(proofSrc).toContain("h-11 w-11");
+
+    const workbenchSrc = readSrc(
+      "components/pages/client-dashboard/ClientRecommendedActionsWorkbench.tsx",
+    );
+    expect(workbenchSrc).toContain("workbench-loading-skeleton");
+    expect(workbenchSrc).toContain("action-row-overflow-menu");
+    expect(workbenchSrc).toContain("compactEmbedded");
   });
 });

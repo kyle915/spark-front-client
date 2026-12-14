@@ -1,7 +1,11 @@
 /// <reference types="google.maps" />
 import { useEffect, useMemo, useRef } from "react";
 import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
-import { MarkerClusterer, type Renderer } from "@googlemaps/markerclusterer";
+import {
+  MarkerClusterer,
+  defaultOnClusterClickHandler,
+  type Renderer,
+} from "@googlemaps/markerclusterer";
 import { clusterSize, clusterSvg, svgDataUrl } from "./markerIcons";
 
 export type SparkGooglePin = {
@@ -13,9 +17,16 @@ export type SparkGooglePin = {
   title?: string;
 };
 
+export type SparkGoogleClusterClick = {
+  pinIds: string[];
+  position: { lat: number; lng: number };
+  zoomIn: () => void;
+};
+
 /**
  * Pins that group into a count when they would overlap, and split apart as
- * the map zooms in. Clicking a group zooms to its stores.
+ * the map zooms in. Clicking a group zooms to its stores, or hands the cluster
+ * membership to `onClusterClick` when the caller renders a breakdown card.
  *
  * Image markers, not AdvancedMarkers: those need a `mapId`, and a map with a
  * `mapId` ignores the shared map style. The camera is not moved here — that
@@ -25,11 +36,13 @@ export function SparkGoogleClusters({
   pins,
   onSelect,
   onHover,
+  onClusterClick,
   groupNoun = "stores",
 }: {
   pins: ReadonlyArray<SparkGooglePin>;
   onSelect: (id: string) => void;
   onHover?: (id: string | null) => void;
+  onClusterClick?: (cluster: SparkGoogleClusterClick) => void;
   /** For a group's tooltip: "12 stores". */
   groupNoun?: string;
 }) {
@@ -41,6 +54,8 @@ export function SparkGoogleClusters({
   onSelectRef.current = onSelect;
   const onHoverRef = useRef(onHover);
   onHoverRef.current = onHover;
+  const onClusterClickRef = useRef(onClusterClick);
+  onClusterClickRef.current = onClusterClick;
   const pinsRef = useRef(pins);
   pinsRef.current = pins;
 
@@ -72,12 +87,14 @@ export function SparkGoogleClusters({
       return icon;
     };
 
+    const markerToPinId = new Map<google.maps.Marker, string>();
     const markers = current.map((pin) => {
       const marker = new markerLib.Marker({
         position: pin.position,
         icon: iconFor(pin.svg, pin.size),
         title: pin.title,
       });
+      markerToPinId.set(marker, pin.id);
       marker.addListener("click", () => onSelectRef.current(pin.id));
       marker.addListener("mouseover", () => onHoverRef.current?.(pin.id));
       marker.addListener("mouseout", () => onHoverRef.current?.(null));
@@ -104,7 +121,45 @@ export function SparkGoogleClusters({
       },
     };
 
-    const clusterer = new MarkerClusterer({ map, markers, renderer });
+    const clusterer = new MarkerClusterer({
+      map,
+      markers,
+      renderer,
+      onClusterClick: (event, cluster, targetMap) => {
+        const handler = onClusterClickRef.current;
+        if (!handler) {
+          defaultOnClusterClickHandler(event, cluster, targetMap);
+          return;
+        }
+        const pinIds: string[] = [];
+        for (const m of cluster.markers ?? []) {
+          const id = markerToPinId.get(m as google.maps.Marker);
+          if (id) pinIds.push(id);
+        }
+        if (pinIds.length === 0) {
+          defaultOnClusterClickHandler(event, cluster, targetMap);
+          return;
+        }
+        const pos = cluster.position;
+        const lat = typeof pos.lat === "function" ? pos.lat() : Number(pos.lat);
+        const lng = typeof pos.lng === "function" ? pos.lng() : Number(pos.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+          defaultOnClusterClickHandler(event, cluster, targetMap);
+          return;
+        }
+        handler({
+          pinIds,
+          position: { lat, lng },
+          zoomIn: () => {
+            if (cluster.bounds) {
+              targetMap.fitBounds(cluster.bounds);
+            } else {
+              defaultOnClusterClickHandler(event, cluster, targetMap);
+            }
+          },
+        });
+      },
+    });
     return () => {
       clusterer.clearMarkers();
       // Detach the overlay too, or its map listeners outlive this effect.

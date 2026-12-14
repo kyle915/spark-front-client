@@ -487,16 +487,18 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
               }}
             />
           ) : null}
-          <Link
-            to="/reports"
-            className="px-3.5 py-1.5 rounded-[8px] text-xs font-semibold no-underline transition hover:opacity-90"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
-          >
-            Open program report
-          </Link>
+          {!hideDuplicateKpis ? (
+            <Link
+              to="/reports"
+              className="px-3.5 py-1.5 rounded-[8px] text-xs font-semibold no-underline transition hover:opacity-90"
+              style={{
+                background: "var(--spark-lime)",
+                color: "var(--spark-on-accent)",
+              }}
+            >
+              Open program report
+            </Link>
+          ) : null}
         </div>
       </div>
 

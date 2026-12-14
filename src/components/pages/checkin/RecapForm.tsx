@@ -205,12 +205,15 @@ import {
 import {
   clearRecapRejection,
   enqueueRecap,
+  isNavigatorOffline,
   pendingRecapBanner,
   putCheckinPhoto,
   getPhotoUploadDiagnostic,
   NO_SIGNAL_PHOTO_MESSAGE,
+  OFFLINE_QUEUED_PHOTO_MESSAGE,
   readPendingRecap,
   shouldQueueRecapResponse,
+  stageOfflinePhotoFile,
 } from "./offlineRecap";
 import {
   flushPendingMileage,
@@ -550,15 +553,24 @@ export default function RecapForm({
   const uploadingCount = photos.filter((p) => p.state === "uploading").length;
   const uploadProgress = computeUploadProgress(photos);
   const failedCount = photos.filter((p) => p.state === "failed").length;
+  const offlineQueuedCount = photos.filter(
+    (p) => p.state === "failed" && Boolean(p.failedOffline) && !p.unrecoverable,
+  ).length;
   const doneCount = photos.filter((p) => p.state === "done").length;
   const [stallTick, setStallTick] = useState(0);
-  const [isOffline, setIsOffline] = useState(
-    () => typeof navigator !== "undefined" && navigator.onLine === false,
-  );
+  const [isOffline, setIsOffline] = useState(() => isNavigatorOffline());
+  const resumeOfflineUploadsRef = useRef<() => void>(() => {});
+  const pauseAutoRetriesRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const onOffline = () => setIsOffline(true);
-    const onOnline = () => setIsOffline(false);
+    const onOffline = () => {
+      setIsOffline(true);
+      pauseAutoRetriesRef.current();
+    };
+    const onOnline = () => {
+      setIsOffline(false);
+      resumeOfflineUploadsRef.current();
+    };
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
     return () => {
@@ -1221,7 +1233,7 @@ export default function RecapForm({
           unrecoverable: true,
           autoRetry: false,
         });
-        if (typeof navigator === "undefined" || navigator.onLine !== false) {
+        if (!isNavigatorOffline()) {
           reportFieldIssue({
             origin: apiOrigin(),
             code,
@@ -1236,6 +1248,25 @@ export default function RecapForm({
       const { file } = alreadyPrepared
         ? { file: original }
         : await prepareOne(id, original);
+      if (!photosRef.current.some((ph) => ph.id === id)) return;
+      // Short-circuit immediately when offline: stage bytes straight into the
+      // IndexedDB offline queue instead of burning 3×20s fetch timeouts.
+      if (isNavigatorOffline()) {
+        cancelAutoRetry(id);
+        await stageOfflinePhotoFile(id, file);
+        if (!submittedRef.current) {
+          void saveDraftPhotoFile(code, token, id, file);
+        }
+        patchPhoto(id, {
+          file,
+          prepared: true,
+          state: "failed",
+          failReason: OFFLINE_QUEUED_PHOTO_MESSAGE,
+          failedOffline: true,
+          autoRetry: false,
+        });
+        return;
+      }
       const uploaded = await photoUploads(async () =>
         // Removed while it waited for a slot — don't spend the upload.
         photosRef.current.some((ph) => ph.id === id)
@@ -1263,22 +1294,29 @@ export default function RecapForm({
         }
       }
     } catch (error) {
-      const failedOffline = isOfflineClockFailure({ error });
-      const failReason = failedOffline
-        ? NO_SIGNAL_PHOTO_MESSAGE
-        : error instanceof Error && error.message.trim()
-          ? error.message.trim()
-          : "Upload failed — tap Retry.";
+      const offlineNow = isNavigatorOffline();
+      const failedOffline = offlineNow || isOfflineClockFailure({ error });
+      if (failedOffline) {
+        const latest = photosRef.current.find((ph) => ph.id === id);
+        if (latest) void stageOfflinePhotoFile(id, latest.file);
+      }
+      const failReason = offlineNow
+        ? OFFLINE_QUEUED_PHOTO_MESSAGE
+        : failedOffline
+          ? NO_SIGNAL_PHOTO_MESSAGE
+          : error instanceof Error && error.message.trim()
+            ? error.message.trim()
+            : "Upload failed — tap Retry.";
       const autoRetry =
-        retryableUploadFailure(failedOffline, failReason) && scheduleAutoRetry(id);
+        !offlineNow &&
+        retryableUploadFailure(failedOffline, failReason) &&
+        scheduleAutoRetry(id);
       patchPhoto(id, { state: "failed", failReason, failedOffline, autoRetry });
       // Report whenever the browser believes it is online: GCS PUT TypeErrors
       // (CORS / ERR_UPLOAD_FILE_CHANGED / hostile store Wi-Fi) look like
       // offline TypeErrors to `isOfflineClockFailure`, so gating on `!failedOffline`
       // hid real upload failures from staff.
-      const deviceOnline =
-        typeof navigator === "undefined" || navigator.onLine !== false;
-      if (!failedOffline || deviceOnline) {
+      if (!offlineNow) {
         reportFieldIssue({
           origin: apiOrigin(),
           code,
@@ -1292,6 +1330,11 @@ export default function RecapForm({
 
   const scheduleAutoRetry = (id: string): boolean => {
     if (submittedRef.current) return false;
+    // Pause auto-retry timers while offline; window "online" resumes automatically.
+    if (isNavigatorOffline()) {
+      cancelAutoRetry(id);
+      return false;
+    }
     const used = autoRetriesUsed.current.get(id) ?? 0;
     if (used >= AUTO_RETRY_DELAYS_MS.length) return false;
     autoRetriesUsed.current.set(id, used + 1);
@@ -1300,11 +1343,60 @@ export default function RecapForm({
       retryTimers.current.delete(id);
       const ph = photosRef.current.find((p) => p.id === id);
       if (!ph || ph.state !== "failed" || ph.unrecoverable || submittedRef.current) return;
-      patchPhoto(id, { state: "uploading", autoRetry: false });
+      if (isNavigatorOffline()) {
+        patchPhoto(id, { autoRetry: false, failedOffline: true });
+        return;
+      }
+      patchPhoto(id, {
+        state: "uploading",
+        uploadStartedAt: Date.now(),
+        autoRetry: false,
+      });
       void uploadOne(id, ph.file, Boolean(ph.prepared));
     }, AUTO_RETRY_DELAYS_MS[used]);
     retryTimers.current.set(id, timer);
     return true;
+  };
+
+  pauseAutoRetriesRef.current = () => {
+    for (const id of [...retryTimers.current.keys()]) cancelAutoRetry(id);
+    setPhotos((prev) =>
+      prev.some((p) => p.autoRetry)
+        ? prev.map((p) => (p.autoRetry ? { ...p, autoRetry: false } : p))
+        : prev,
+    );
+  };
+
+  resumeOfflineUploadsRef.current = () => {
+    if (submittedRef.current || isNavigatorOffline()) return;
+    const queued = photosRef.current.filter(
+      (p) =>
+        p.state === "failed" &&
+        !p.unrecoverable &&
+        (Boolean(p.failedOffline) ||
+          retryableUploadFailure(Boolean(p.failedOffline), p.failReason ?? "")),
+    );
+    if (queued.length === 0) return;
+    const ids = new Set(queued.map((p) => p.id));
+    for (const id of ids) {
+      cancelAutoRetry(id);
+      autoRetriesUsed.current.delete(id);
+    }
+    setPhotos((prev) =>
+      prev.map((ph) =>
+        ids.has(ph.id)
+          ? {
+              ...ph,
+              state: "uploading",
+              uploadStartedAt: Date.now(),
+              autoRetry: false,
+            }
+          : ph,
+      ),
+    );
+    void Promise.all(
+      queued.map((ph) => uploadOne(ph.id, ph.file, Boolean(ph.prepared))),
+    );
   };
 
   // Advisory only: warn while the BA is still on site, never block the upload.
@@ -1387,21 +1479,28 @@ export default function RecapForm({
     } else {
       setErr(null);
     }
+    const offlineNow = isNavigatorOffline();
     const batch: Photo[] = accepted.map((file) => ({
       id: `${Date.now()}-${photoSeq.current++}`,
       file,
       blobName: null,
       previewUrl: createTrackedObjectUrl(file),
-      state: "uploading" as const,
-      uploadStartedAt: Date.now(),
+      state: offlineNow ? ("failed" as const) : ("uploading" as const),
+      ...(offlineNow
+        ? {
+            failReason: OFFLINE_QUEUED_PHOTO_MESSAGE,
+            failedOffline: true,
+            autoRetry: false,
+          }
+        : { uploadStartedAt: Date.now() }),
       category,
     }));
     // Keep the ref ahead of re-render so a second library pick mid-upload
     // still sees the true remaining room.
     photosRef.current = [...photosRef.current, ...batch];
     setPhotos(photosRef.current);
-    // Uploads start first; quality/duplicate assessment runs alongside and
-    // merges its warnings in as they land.
+    // Uploads start first (or stage directly to IndexedDB if offline);
+    // quality/duplicate assessment runs alongside and merges its warnings in.
     const uploads = batch.map((ph) => uploadOne(ph.id, ph.file));
     void assessPhotos(batch);
     await Promise.all(uploads);
@@ -1418,6 +1517,7 @@ export default function RecapForm({
       if (cancelled) return;
       photosRestored.current = true;
       const have = new Set(photosRef.current.map((p) => p.id));
+      const offlineAtRestore = isNavigatorOffline();
       const fromDevice: Photo[] = saved
         .filter(({ photo }) => !have.has(photo.id))
         .map(({ photo, file }): Photo => ({
@@ -1425,7 +1525,20 @@ export default function RecapForm({
           file: file ?? new File([], photo.name || "photo.jpg", { type: photo.type || "image/jpeg" }),
           blobName: photo.blobName,
           previewUrl: file ? createTrackedObjectUrl(file) : "",
-          state: photo.blobName ? "done" : "uploading",
+          state: photo.blobName
+            ? "done"
+            : offlineAtRestore
+              ? "failed"
+              : "uploading",
+          ...(photo.blobName
+            ? {}
+            : offlineAtRestore
+              ? {
+                  failReason: OFFLINE_QUEUED_PHOTO_MESSAGE,
+                  failedOffline: true,
+                  autoRetry: false,
+                }
+              : { uploadStartedAt: Date.now() }),
           category: photo.category,
           ...(photo.sha256 ? { sha256: photo.sha256 } : {}),
           ...(typeof photo.multipleReceiptsCount === "number" &&
@@ -1485,9 +1598,17 @@ export default function RecapForm({
         }
       }
       writeDraftPhotos(code, token, photosRef.current.filter((p) => !p.unrecoverable).map(draftPhotoOf));
-      await Promise.all(
-        back.filter((p) => p.state === "uploading").map((ph) => uploadOne(ph.id, ph.file)),
-      );
+      if (offlineAtRestore) {
+        await Promise.all(
+          back
+            .filter((p) => !p.blobName && p.file.size > 0)
+            .map((ph) => stageOfflinePhotoFile(ph.id, ph.file)),
+        );
+      } else {
+        await Promise.all(
+          back.filter((p) => p.state === "uploading").map((ph) => uploadOne(ph.id, ph.file)),
+        );
+      }
     })();
     return () => {
       cancelled = true;
@@ -1500,6 +1621,26 @@ export default function RecapForm({
     writeDraftPhotos(code, token, photos.filter((p) => !p.unrecoverable).map(draftPhotoOf));
   }, [code, token, photos]);
 
+  const retryOne = async (id: string) => {
+    const target = photosRef.current.find(
+      (p) => p.id === id && p.state === "failed" && !p.unrecoverable,
+    );
+    if (!target) return;
+    setErr(null);
+    cancelAutoRetry(id);
+    autoRetriesUsed.current.delete(id);
+    if (isNavigatorOffline()) {
+      await uploadOne(target.id, target.file, Boolean(target.prepared));
+      return;
+    }
+    patchPhoto(id, {
+      state: "uploading",
+      uploadStartedAt: Date.now(),
+      autoRetry: false,
+    });
+    await uploadOne(target.id, target.file, Boolean(target.prepared));
+  };
+
   const retryFailed = async () => {
     const stuck = photosRef.current.filter((p) => p.state === "failed" && !p.unrecoverable);
     if (!stuck.length) return;
@@ -1509,9 +1650,20 @@ export default function RecapForm({
       cancelAutoRetry(id);
       autoRetriesUsed.current.delete(id);
     }
-    setPhotos((p) =>
-      p.map((ph) => (ids.has(ph.id) ? { ...ph, state: "uploading", autoRetry: false } : ph)),
-    );
+    if (!isNavigatorOffline()) {
+      setPhotos((p) =>
+        p.map((ph) =>
+          ids.has(ph.id)
+            ? {
+                ...ph,
+                state: "uploading",
+                uploadStartedAt: Date.now(),
+                autoRetry: false,
+              }
+            : ph,
+        ),
+      );
+    }
     await Promise.all(stuck.map((ph) => uploadOne(ph.id, ph.file, Boolean(ph.prepared))));
   };
 
@@ -1661,12 +1813,22 @@ export default function RecapForm({
     inFlightSubmitRef.current = true;
     try {
     setErr(null);
+    const failValidation = (message: string, target?: string | null) => {
+      setErr(message);
+      if (target) scrollToCompletenessTarget(target);
+    };
+    const firstPhotoTarget =
+      buckets.length > 0
+        ? `bucket:${buckets[0].id}`
+        : hasPhotoField
+          ? templateFields.find((f) => isPhotoType(f.type))?.id ?? "photos"
+          : "photos";
     const storeName = store.name.trim();
     const storeNumber = store.noNumber ? "" : store.number.trim().replace(/^#\s*/, "");
     if (storeIdentity) {
-      if (!storeName) return setErr("Enter the store name.");
+      if (!storeName) return failValidation("Enter the store name.", "store");
       if (!storeNumber && !store.noNumber) {
-        return setErr("Enter the store number, or tick \"No store number\".");
+        return failValidation('Enter the store number, or tick "No store number".', "store");
       }
     }
     const storeFields = storeIdentity ? { storeName, storeNumber } : {};
@@ -1690,12 +1852,12 @@ export default function RecapForm({
         const v = valuesForSubmit[f.id];
         if (isSignatureType(f.type)) {
           const err = signatureError(Array.isArray(v) ? "" : String(v ?? ""));
-          if (err) return setErr(err);
+          if (err) return failValidation(err, f.id);
           continue;
         }
         if (isLetterType(f.type)) {
           const letter = letterValue(Array.isArray(v) ? "" : String(v ?? ""));
-          if (!letter) return setErr("Last initial is one letter.");
+          if (!letter) return failValidation("Last initial is one letter.", f.id);
           valuesForSubmit[f.id] = letter;
           continue;
         }
@@ -1705,18 +1867,18 @@ export default function RecapForm({
         ) {
           const raw = Array.isArray(v) ? "" : String(v ?? "");
           const err = clerkFirstNameError(raw);
-          if (err) return setErr(err);
+          if (err) return failValidation(err, f.id);
           valuesForSubmit[f.id] = clerkFirstNameValue(raw);
         }
         if (isDropOffLocationsField(f)) {
           const dropErr = validateDropOffLocationsValue(
             Array.isArray(v) ? JSON.stringify(v) : String(v ?? ""),
           );
-          if (dropErr) return setErr(dropErr);
+          if (dropErr) return failValidation(dropErr, f.id);
           continue;
         }
         const empty = v == null || (Array.isArray(v) ? v.length === 0 : String(v).trim() === "");
-        if (empty) return setErr(`Please fill in "${f.name}".`);
+        if (empty) return failValidation(`Please fill in "${f.name}".`, f.id);
       }
     }
     // Dollar spend fields: 2489 (no period) is rejected, not treated as
@@ -1727,20 +1889,19 @@ export default function RecapForm({
         const v = valuesForSubmit[f.id];
         const raw = Array.isArray(v) ? "" : String(v ?? "");
         const spendErr = spendAmountError(raw);
-        if (spendErr) return setErr(`${f.name}: ${spendErr}`);
+        if (spendErr) return failValidation(`${f.name}: ${spendErr}`, f.id);
         const stored = spendAmountStored(raw);
         if (stored != null) valuesForSubmit[f.id] = stored;
       }
     }
-    const offlineForValidation =
-      (typeof navigator !== "undefined" && navigator.onLine === false) || allFailedOffline;
+    const offlineForValidation = isNavigatorOffline() || allFailedOffline;
     const coBrandErr = isPhotosOnly
       ? null
       : coBrand.validate(photos, { allowFailedOffline: offlineForValidation });
-    if (coBrandErr) return setErr(coBrandErr);
+    if (coBrandErr) return failValidation(coBrandErr, "cobrand");
     const effectiveUsedCorpoCard = isPhotosOnly ? false : usedCorpoCard;
     if (!isPhotosOnly && effectiveUsedCorpoCard == null) {
-      return setErr("Please say whether a corporate card was used.");
+      return failValidation("Please say whether a corporate card was used.", "corpo-card");
     }
     // Digests are computed after upload now; give any still-running one a
     // moment so the recap carries it, but never let one block filing.
@@ -1756,41 +1917,60 @@ export default function RecapForm({
         category: p.category,
         ...(shaOf(p) ? { sha256: shaOf(p) } : {}),
       }));
+    const offlineNow = isNavigatorOffline() || allFailedOffline;
     // Photos that FAILED must never block: a BA standing in a parking lot on
     // one bar has to be able to finish and clock out. The button label tells
     // them exactly how many they're leaving behind, and Retry is right there.
-    // Uploads still in flight get one warning; a second tap sends what landed.
-    if (uploadingCount > 0) {
+    // Uploads still in flight get one warning when online; offline submits
+    // queue immediately without waiting on network.
+    if (!offlineNow && uploadingCount > 0) {
+      const uploadingPhoto = photos.find((p) => p.state === "uploading");
+      const uploadingTarget = uploadingPhoto?.category
+        ? `bucket:${uploadingPhoto.category}`
+        : firstPhotoTarget;
       const many = `${uploadingCount} photo${uploadingCount === 1 ? "" : "s"}`;
       const progress = ` (${uploadProgress.percent}% done)`;
-      if (hostDonePhotos.length === 0)
-        return setErr(`Still uploading ${many}${progress} — one moment.`);
+      if (hostDonePhotos.length === 0 && offlineQueuedCount === 0) {
+        return failValidation(`Still uploading ${many}${progress} — one moment.`, uploadingTarget);
+      }
       if (!leaveBehindArmed.current) {
         leaveBehindArmed.current = true;
-        return setErr(
+        return failValidation(
           `Still uploading ${many}${progress}. Wait for ${uploadingCount === 1 ? "it" : "them"}, or tap Submit again to send the ${donePhotos.length} that finished.`,
+          uploadingTarget,
         );
       }
     }
     leaveBehindArmed.current = false;
-    const offlineNow =
-      (typeof navigator !== "undefined" && navigator.onLine === false) || allFailedOffline;
     // Spend entered → the receipt photo must go with the recap. Checked before
     // the leave-behind path can file without it (the API would refuse it).
+    const receiptNeedForSubmit = spendNeedingReceipt(templateFields, valuesForSubmit, buckets);
     const receiptBlock = receiptSubmitBlock(
-      spendNeedingReceipt(templateFields, valuesForSubmit, buckets),
+      receiptNeedForSubmit,
       photos,
       offlineNow,
     );
-    if (receiptBlock) return setErr(receiptBlock);
+    if (receiptBlock) {
+      return failValidation(
+        receiptBlock,
+        receiptNeedForSubmit ? `bucket:${receiptNeedForSubmit.bucket.id}` : firstPhotoTarget,
+      );
+    }
+    const hostOfflinePhotos = photos.filter(
+      (p) =>
+        !isCoBrandPhotoCategory(p.category) &&
+        !p.unrecoverable &&
+        (p.state === "failed" || (offlineNow && p.state === "uploading")),
+    );
     if (hostDonePhotos.length === 0) {
-      if (!(failedCount > 0 && offlineNow)) {
-        return setErr(
+      if (!(hostOfflinePhotos.length > 0 && offlineNow)) {
+        return failValidation(
           failedCount > 0
             ? "No photos uploaded yet. Tap Retry, or check your signal."
             : isPhotosOnly
               ? "Add at least one photo."
               : "Add at least one photo of your event.",
+          firstPhotoTarget,
         );
       }
     }
@@ -2002,7 +2182,7 @@ export default function RecapForm({
           postCheckinPayableMileage(code, { session: token, ...body }),
       });
       if (offlineNow) {
-        await queueThisSubmit();
+        await queueThisSubmit({ includeUploading: true });
         setSubmitPhase("success");
         await holdActionSuccess();
         return;
@@ -2153,7 +2333,11 @@ export default function RecapForm({
     fields: templateFields,
     values: completenessValues,
     buckets,
-    photos: photos.map((p) => ({ category: p.category, state: p.state })),
+    photos: photos.map((p) => ({
+      category: p.category,
+      state: p.state,
+      failedOffline: Boolean(p.failedOffline),
+    })),
     hasPhotoField,
     usedCorpoCard,
     storeIdentity: Boolean(storeIdentity),
@@ -2930,6 +3114,7 @@ export default function RecapForm({
                 onAddPhotos={uploadFiles}
                 photos={loosePhotos}
                 onRemovePhoto={removePhoto}
+                onRetryPhoto={retryOne}
                 onKeepPhoto={keepPhotoCheck}
                 blockedPhotoIds={blockedReceiptPhotoIds}
                 products={template.products}
@@ -3001,6 +3186,7 @@ export default function RecapForm({
         : null}
 
       {!isPhotosOnly ? (
+        <div data-completeness-target="cobrand">
         <Suspense fallback={null}>
           <CoBrandSections
           state={coBrand}
@@ -3017,6 +3203,7 @@ export default function RecapForm({
                 onAddPhotos={(files) => void uploadFiles(files, photoCategory)}
                 photos={photos.filter((p) => p.category === photoCategory)}
                 onRemovePhoto={removePhoto}
+                onRetryPhoto={retryOne}
                 onKeepPhoto={keepPhotoCheck}
                 products={brand.products}
                 sampleQtys={sampleQtys}
@@ -3033,6 +3220,7 @@ export default function RecapForm({
           }}
         />
         </Suspense>
+        </div>
       ) : null}
 
       {/* Full per-SKU qty grid only when there is no Products Sampled
@@ -3224,6 +3412,7 @@ export default function RecapForm({
                 onAdd={() => libraryRef.current?.click()}
                 onTake={() => cameraRef.current?.click()}
                 onRemove={removePhoto}
+                onRetry={retryOne}
                 onKeep={keepPhotoCheck}
                 onRetake={(id) => {
                   removePhoto(id);
@@ -3311,6 +3500,7 @@ export default function RecapForm({
                   photos={bucketPhotos}
                   onAdd={uploadFiles}
                   onRemove={removePhoto}
+                  onRetry={retryOne}
                   onKeep={keepPhotoCheck}
                   onMovePhoto={buckets.length >= 2 ? movePhoto : undefined}
                   allBuckets={buckets.length >= 2 ? buckets : undefined}
@@ -3359,7 +3549,7 @@ export default function RecapForm({
             <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 4 }}>
               {mileageFields.map((f) =>
                 payableMiles != null && Number.isFinite(payableMiles) ? (
-                  <div key={f.id}>
+                  <div key={f.id} data-completeness-target={f.id}>
                     <label style={label}>
                       {f.name}
                       {f.required ? (
@@ -3390,8 +3580,8 @@ export default function RecapForm({
                     </p>
                   </div>
                 ) : (
+                  <div key={f.id} data-completeness-target={f.id}>
                   <FieldInput
-                    key={f.id}
                     field={f}
                     value={values[f.id]}
                     accent={accent}
@@ -3399,6 +3589,7 @@ export default function RecapForm({
                     onAddPhotos={uploadFiles}
                     photos={loosePhotos}
                     onRemovePhoto={removePhoto}
+                    onRetryPhoto={retryOne}
                     blockedPhotoIds={blockedReceiptPhotoIds}
                     products={template.products}
                     sampleQtys={samples}
@@ -3409,6 +3600,7 @@ export default function RecapForm({
                     qtyLabel={template.sampleQtyLabel}
                     qtyTotalLabel={template.sampleQtyTotalLabel}
                   />
+                  </div>
                 ),
               )}
             </div>
@@ -3529,12 +3721,18 @@ export default function RecapForm({
               cursor: "pointer",
             }}
             onClick={submit}
-            disabled={busy || (uploadingCount > 0 && doneCount === 0)}
+            disabled={
+              busy ||
+              (!isOffline &&
+                uploadingCount > 0 &&
+                doneCount === 0 &&
+                offlineQueuedCount === 0)
+            }
             phase={submitPhase}
             pendingLabel="Saving…"
             successLabel="Saved"
           >
-            {allFailedOffline
+            {allFailedOffline || (isOffline && (offlineQueuedCount > 0 || doneCount > 0))
               ? "Save & send when back online"
               : failedCount + uploadingCount > 0 && doneCount > 0
                 ? `Save without ${failedCount + uploadingCount} photo${failedCount + uploadingCount === 1 ? "" : "s"}`
@@ -3597,12 +3795,18 @@ export default function RecapForm({
                 cursor: "pointer",
               }}
               onClick={submit}
-              disabled={busy || (uploadingCount > 0 && doneCount === 0)}
+              disabled={
+                busy ||
+                (!isOffline &&
+                  uploadingCount > 0 &&
+                  doneCount === 0 &&
+                  offlineQueuedCount === 0)
+              }
               phase={submitPhase}
               pendingLabel={checking ? "Checking…" : "Submitting…"}
               successLabel="Submitted"
             >
-              {allFailedOffline
+              {allFailedOffline || (isOffline && (offlineQueuedCount > 0 || doneCount > 0))
                 ? "Save & send when back online"
                 : failedCount + uploadingCount > 0 && doneCount > 0
                   ? `Submit without ${failedCount + uploadingCount} photo${failedCount + uploadingCount === 1 ? "" : "s"}`
@@ -3843,6 +4047,7 @@ function FieldInput({
   onAddPhotos,
   photos,
   onRemovePhoto,
+  onRetryPhoto,
   onKeepPhoto,
   blockedPhotoIds,
   products = [],
@@ -3861,6 +4066,7 @@ function FieldInput({
   onAddPhotos: (files: FileList | null) => void;
   photos: Photo[];
   onRemovePhoto: (id: string) => void;
+  onRetryPhoto?: (id: string) => void;
   onKeepPhoto?: (id: string) => void;
   blockedPhotoIds?: ReadonlySet<string>;
   products?: TemplateProduct[];
@@ -3953,6 +4159,7 @@ function FieldInput({
           onAdd={() => libraryRef.current?.click()}
           onTake={() => cameraRef.current?.click()}
           onRemove={onRemovePhoto}
+          onRetry={onRetryPhoto}
           onKeep={onKeepPhoto}
           onRetake={(id) => {
             onRemovePhoto(id);

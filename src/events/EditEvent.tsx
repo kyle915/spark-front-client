@@ -26,6 +26,8 @@ import {
   resolveTimezoneIdByDate,
 } from "@/utils";
 import { useAuthStore } from "@/store/authStore";
+import { SparkGhostLink } from "@/shared/SparkGhostButton";
+import { AlertTriangle, ArrowLeft } from "lucide-react";
 
 type EditEventContentProps = {
   uuid: string;
@@ -73,8 +75,25 @@ const EditEventContent = ({ uuid }: EditEventContentProps) => {
 
   if (!event) {
     return (
-      <div className="alert alert-warning">
-        <span>The specified event was not found.</span>
+      <div className="spark-card max-w-2xl p-6 space-y-3 border border-spark-border bg-spark-surface text-spark-text">
+        <div className="flex items-center gap-2 text-sm font-semibold">
+          <AlertTriangle
+            size={16}
+            strokeWidth={1.85}
+            style={{ color: "var(--spark-orange)" }}
+            aria-hidden="true"
+          />
+          <span>Event not found</span>
+        </div>
+        <p className="text-xs text-spark-secondary m-0">
+          The specified event could not be loaded or may have been removed.
+        </p>
+        <div>
+          <SparkGhostLink to="/events/list" className="!py-1.5 !px-3 !text-xs">
+            <ArrowLeft size={13} strokeWidth={1.85} aria-hidden="true" />
+            <span>Back to events</span>
+          </SparkGhostLink>
+        </div>
       </div>
     );
   }
@@ -222,8 +241,19 @@ const EditEventContent = ({ uuid }: EditEventContentProps) => {
 
           if (errors.eventTypes) {
             return (
-              <div className="alert alert-error">
-                <span>Unable to load catalogs. Please try again.</span>
+              <div
+                role="alert"
+                className="spark-card max-w-2xl p-5 flex items-center gap-3 border border-spark-border bg-spark-surface text-spark-text"
+              >
+                <AlertTriangle
+                  size={16}
+                  strokeWidth={1.85}
+                  style={{ color: "var(--spark-orange)" }}
+                  aria-hidden="true"
+                />
+                <span className="text-sm">
+                  Unable to load event catalogs. Please refresh and try again.
+                </span>
               </div>
             );
           }
@@ -259,8 +289,28 @@ const EditEvent = () => {
   if (!uuid) {
     return (
       <Layout>
-        <div className="alert alert-error">
-          <span>The event identifier is not defined.</span>
+        <div
+          role="alert"
+          className="spark-card max-w-2xl p-6 space-y-3 border border-spark-border bg-spark-surface text-spark-text"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <AlertTriangle
+              size={16}
+              strokeWidth={1.85}
+              style={{ color: "var(--spark-orange)" }}
+              aria-hidden="true"
+            />
+            <span>Missing event identifier</span>
+          </div>
+          <p className="text-xs text-spark-secondary m-0">
+            No event ID was provided in the URL.
+          </p>
+          <div>
+            <SparkGhostLink to="/events/list" className="!py-1.5 !px-3 !text-xs">
+              <ArrowLeft size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>Back to events</span>
+            </SparkGhostLink>
+          </div>
         </div>
       </Layout>
     );

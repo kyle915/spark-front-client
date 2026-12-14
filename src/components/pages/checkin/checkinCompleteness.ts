@@ -35,6 +35,8 @@ export type CompletenessBucket = { id: string; name: string; min: number };
 export type CompletenessPhoto = {
   category: string | null;
   state: "uploading" | "done" | "failed";
+  /** True when the photo was staged offline / failed due to no signal and will upload on reconnect. */
+  failedOffline?: boolean;
 };
 
 export type CompletenessItemKind =
@@ -230,11 +232,11 @@ export function buildCompletenessItems(input: CompletenessInput): CompletenessIt
     });
   }
 
-  const donePhotos = photos.filter((p) => p.state === "done");
+  const donePhotos = photos.filter((p) => p.state === "done" || Boolean(p.failedOffline));
   if (buckets.length > 0) {
     for (const b of buckets) {
       const inBucket = photos.filter((p) => p.category === b.id);
-      const done = inBucket.filter((p) => p.state === "done").length;
+      const done = inBucket.filter((p) => p.state === "done" || Boolean(p.failedOffline)).length;
       if (b.min > 0 && done === 0 && inBucket.length === 0) {
         items.push({
           id: `bucket:${b.id}`,
@@ -247,7 +249,9 @@ export function buildCompletenessItems(input: CompletenessInput): CompletenessIt
     const receiptNeed = spendNeedingReceipt(fields, values, buckets);
     if (receiptNeed) {
       const hasReceipt = photos.some(
-        (p) => p.category === receiptNeed.bucket.id && p.state !== "failed",
+        (p) =>
+          p.category === receiptNeed.bucket.id &&
+          (p.state !== "failed" || Boolean(p.failedOffline)),
       );
       if (!hasReceipt) {
         items.push({
@@ -291,14 +295,52 @@ export function buildCompletenessItems(input: CompletenessInput): CompletenessIt
   return items;
 }
 
-/** Scroll to the field/bucket a checklist item points at and focus it. */
-export function scrollToCompletenessTarget(target: string): boolean {
+const highlightTimers = new WeakMap<
+  HTMLElement,
+  { timer: ReturnType<typeof setTimeout>; prevShadow: string; prevRadius: string; prevTransition: string }
+>();
+
+export const COMPLETENESS_HIGHLIGHT_RING = "0 0 0 3px #ef5a2a";
+
+/** Scroll to the field/bucket a checklist item points at, apply a temporary
+ *  #ef5a2a focus highlight ring, and focus its first interactive control. */
+export function scrollToCompletenessTarget(
+  target: string,
+  opts: { highlight?: boolean } = {},
+): boolean {
   if (typeof document === "undefined") return false;
   const el = document.querySelector<HTMLElement>(
     `[data-completeness-target="${target.replace(/"/g, "")}"]`,
   );
   if (!el) return false;
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (typeof el.scrollIntoView === "function") {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  if (opts.highlight !== false) {
+    const existing = highlightTimers.get(el);
+    if (existing) {
+      clearTimeout(existing.timer);
+    }
+    const prevShadow = existing ? existing.prevShadow : el.style.boxShadow;
+    const prevRadius = existing ? existing.prevRadius : el.style.borderRadius;
+    const prevTransition = existing ? existing.prevTransition : el.style.transition;
+    el.dataset.validationHighlight = "true";
+    el.style.transition = prevTransition
+      ? `${prevTransition}, box-shadow 180ms ease`
+      : "box-shadow 180ms ease";
+    if (!el.style.borderRadius) {
+      el.style.borderRadius = "12px";
+    }
+    el.style.boxShadow = COMPLETENESS_HIGHLIGHT_RING;
+    const timer = setTimeout(() => {
+      el.style.boxShadow = prevShadow;
+      el.style.borderRadius = prevRadius;
+      el.style.transition = prevTransition;
+      delete el.dataset.validationHighlight;
+      highlightTimers.delete(el);
+    }, 2200);
+    highlightTimers.set(el, { timer, prevShadow, prevRadius, prevTransition });
+  }
   const focusable = el.matches("input, select, textarea, button")
     ? el
     : el.querySelector<HTMLElement>("input, select, textarea, button");

@@ -59,7 +59,6 @@ const inputStyle: React.CSSProperties = {
 };
 
 const captionStyle: React.CSSProperties = {
-  letterSpacing: "0.16em",
   color: "var(--spark-text-meta)",
 };
 
@@ -111,14 +110,14 @@ const SupportTicketForm: React.FC<{ onCreated?: () => void }> = ({ onCreated }) 
   return (
     <div className="spark-card p-5 space-y-3">
       <p
-        className="mono text-[10px]"
-        style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}
+        className="text-xs font-semibold"
+        style={{ color: "var(--spark-text-secondary)" }}
       >
-        OPEN A SUPPORT REQUEST
+        Open a support request
       </p>
       <label className="block">
-        <span className="mono text-[10px]" style={captionStyle}>
-          SUBJECT
+        <span className="text-xs font-medium" style={captionStyle}>
+          Subject
         </span>
         <input
           type="text"
@@ -131,8 +130,8 @@ const SupportTicketForm: React.FC<{ onCreated?: () => void }> = ({ onCreated }) 
         />
       </label>
       <label className="block">
-        <span className="mono text-[10px]" style={captionStyle}>
-          CATEGORY
+        <span className="text-xs font-medium" style={captionStyle}>
+          Category
         </span>
         <select
           value={category}
@@ -148,8 +147,8 @@ const SupportTicketForm: React.FC<{ onCreated?: () => void }> = ({ onCreated }) 
         </select>
       </label>
       <label className="block">
-        <span className="mono text-[10px]" style={captionStyle}>
-          DETAILS
+        <span className="text-xs font-medium" style={captionStyle}>
+          Details
         </span>
         <textarea
           value={body}
@@ -162,6 +161,7 @@ const SupportTicketForm: React.FC<{ onCreated?: () => void }> = ({ onCreated }) 
       </label>
       <div className="flex justify-end">
         <button
+          type="button"
           onClick={submit}
           disabled={!canSubmit}
           className="px-4 py-2 rounded-xl text-sm font-semibold"
@@ -173,7 +173,7 @@ const SupportTicketForm: React.FC<{ onCreated?: () => void }> = ({ onCreated }) 
             cursor: canSubmit ? "pointer" : "not-allowed",
           }}
         >
-          {inFlight ? "SENDING…" : "SEND REQUEST"}
+          {inFlight ? "Sending…" : "Send request"}
         </button>
       </div>
     </div>
@@ -321,13 +321,15 @@ export default function SparkHelp() {
           style={{ borderColor: "rgba(95,184,239,0.25)" }}
         >
           <p
-            className="mono text-[10px] mb-2"
-            style={{
-              letterSpacing: "0.16em",
-              color: "var(--spark-sky)",
-            }}
+            className="text-xs font-semibold mb-2 inline-flex items-center gap-1.5"
+            style={{ color: "var(--spark-sky)" }}
           >
-            ● SYSTEM STATUS
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ background: "var(--spark-sky)" }}
+              aria-hidden="true"
+            />
+            <span>System status</span>
           </p>
           <p className="text-sm">
             Live on production · Cloud Run (us-central1) ·{" "}
@@ -340,11 +342,8 @@ export default function SparkHelp() {
             </Link>
           </p>
           <p
-            className="mono text-[10px] mt-2"
-            style={{
-              letterSpacing: "0.14em",
-              color: "var(--spark-text-meta)",
-            }}
+            className="text-xs mt-2"
+            style={{ color: "var(--spark-text-meta)" }}
           >
             Hit a bug? Email{" "}
             <a

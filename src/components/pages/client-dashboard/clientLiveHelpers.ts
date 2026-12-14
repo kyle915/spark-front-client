@@ -2,11 +2,26 @@ export type ClientLiveStatus = "on_floor" | "starting_soon" | "wrapped";
 
 export const CLIENT_LIVE_STATUS_META: Record<
   ClientLiveStatus,
-  { label: string; color: string; rank: number }
+  { label: string; color: string; bg: string; rank: number }
 > = {
-  on_floor: { label: "Live on floor", color: "#00795c", rank: 3 },
-  starting_soon: { label: "Starting soon", color: "#d97706", rank: 2 },
-  wrapped: { label: "Wrapped", color: "#1f5fa8", rank: 1 },
+  on_floor: {
+    label: "Live on floor",
+    color: "var(--spark-ok-ink, #2b4c08)",
+    bg: "var(--spark-ok-bg)",
+    rank: 3,
+  },
+  starting_soon: {
+    label: "Starting soon",
+    color: "var(--spark-warn-ink, #b3261e)",
+    bg: "var(--spark-warn-bg)",
+    rank: 2,
+  },
+  wrapped: {
+    label: "Wrapped",
+    color: "var(--spark-sky, #0e5c94)",
+    bg: "var(--spark-surface-2)",
+    rank: 1,
+  },
 };
 
 export function normalizeLiveStatus(raw: string | null | undefined): ClientLiveStatus {

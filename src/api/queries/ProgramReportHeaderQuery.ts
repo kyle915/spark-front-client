@@ -9,6 +9,12 @@ import { graphql } from "react-relay";
  */
 export const ProgramReportHeaderQuery = graphql`
   query ProgramReportHeaderQuery(
+    $tenantId: ID!
+    $startDate: String!
+    $endDate: String!
+    $states: [String!]
+    $chains: [String!]
+    $includeChannelSplit: Boolean!
     $filters: EventDashboardFiltersInput
     $priorFilters: EventDashboardFiltersInput
     $comparePrior: Boolean!
@@ -33,6 +39,44 @@ export const ProgramReportHeaderQuery = graphql`
         brandAwarenessBase
         purchaseIntentBase
       }
+    }
+    tenantChannelSplit(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+    ) @include(if: $includeChannelSplit) {
+      hasMultipleChannels
+      retailRecaps
+      onpremRecaps
+      fieldRecaps
+      totalRecaps
+      storeEvents
+      storeSampled
+      storeUnitsSold
+      storeConversionBase
+      storeConversionPct
+      storeDoorsHit
+      retailEvents
+      retailSampled
+      retailUnitsSold
+      retailConversionPct
+      retailDoorsHit
+      onpremEvents
+      onpremSampled
+      onpremUnitsSold
+      onpremConversionPct
+      onpremAccountSpend
+      onpremAccountsHit
+      fieldEvents
+      fieldSampled
+      fieldPeopleEngaged
+      fieldHours
+      fieldSamplesPerHour
+      fieldAvgPerEvent
+      fieldPurchaseIntentPct
+      fieldVenuesHit
     }
   }
 `;

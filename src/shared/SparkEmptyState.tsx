@@ -80,7 +80,7 @@ export function SparkEmptyState({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold">{preset.label}</span>
                 <span
-                  className="mono text-[10px] shrink-0 px-1.5 py-0.5 rounded"
+                  className="mono text-xs shrink-0 px-1.5 py-0.5 rounded"
                   style={{
                     background: "rgba(var(--spark-accent-rgb), 0.14)",
                     color: "var(--spark-text)",
@@ -91,7 +91,7 @@ export function SparkEmptyState({
               </div>
               {preset.description ? (
                 <p
-                  className="text-[11.5px] mt-1 leading-snug"
+                  className="text-xs mt-1 leading-snug"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {preset.description}

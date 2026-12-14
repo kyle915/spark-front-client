@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useMutation } from "react-relay/hooks";
 import {
   AdminManualClockInMutation,
@@ -132,6 +132,10 @@ type Props = {
   referenceInstantIso?: string | null;
   /** Optional explicit venue UTC offset in minutes (e.g. -300 for UTC-5). */
   utcOffsetMinutes?: number | null;
+  /** Optional controlled edit trigger (e.g. opened from row overflow menu). */
+  externalEditKind?: "in" | "out" | null;
+  /** Called whenever the punch editor closes (Cancel or after saving). */
+  onCancelEdit?: () => void;
   onDone?: () => void;
 };
 
@@ -160,6 +164,8 @@ const AdminPunchControls: React.FC<Props> = ({
   referenceLocalIso,
   referenceInstantIso,
   utcOffsetMinutes,
+  externalEditKind,
+  onCancelEdit,
   onDone,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -184,23 +190,39 @@ const AdminPunchControls: React.FC<Props> = ({
   const [commitEdit, editFlight] = useMutation<EditType>(AdminEditPunchMutation);
   const busy = inFlight || outFlight || editFlight;
 
-  const open = (m: Mode) => {
-    const seed =
-      m === "edit_in" ? clockInAt : m === "edit_out" ? clockOutAt : null;
-    if (timeZone) {
-      setClockTime(instantToZoneInput(seed, timeZone));
-    } else if (effectiveOffsetMinutes !== null) {
-      setClockTime(instantToOffsetInput(seed, effectiveOffsetMinutes));
-    } else {
-      setClockTime(instantToZoneInput(seed, null));
+  const open = useCallback(
+    (m: Mode) => {
+      const seed =
+        m === "edit_in" ? clockInAt : m === "edit_out" ? clockOutAt : null;
+      if (timeZone) {
+        setClockTime(instantToZoneInput(seed, timeZone));
+      } else if (effectiveOffsetMinutes !== null) {
+        setClockTime(instantToOffsetInput(seed, effectiveOffsetMinutes));
+      } else {
+        setClockTime(instantToZoneInput(seed, null));
+      }
+      setNote("");
+      setMode(m);
+    },
+    [clockInAt, clockOutAt, timeZone, effectiveOffsetMinutes],
+  );
+
+  useEffect(() => {
+    if (externalEditKind === "in" && clockInAt) {
+      open("edit_in");
+    } else if (externalEditKind === "out" && clockOutAt) {
+      open("edit_out");
+    } else if (externalEditKind === null) {
+      setMode((prev) =>
+        prev === "edit_in" || prev === "edit_out" ? null : prev,
+      );
     }
-    setNote("");
-    setMode(m);
-  };
+  }, [externalEditKind, clockInAt, clockOutAt, open]);
 
   const close = () => {
     setMode(null);
     setNote("");
+    onCancelEdit?.();
   };
 
   const finish = (ok: boolean, message: string) => {

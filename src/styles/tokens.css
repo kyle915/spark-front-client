@@ -14,5 +14,9 @@
   --color-spark-ok-bg: var(--spark-ok-bg);
   --color-spark-ok-ink: var(--spark-ok-ink);
   --color-spark-ok-border: var(--spark-ok-border);
+  --color-spark-danger: var(--spark-danger);
+  --color-spark-danger-ink: var(--spark-danger-ink);
+  --color-spark-danger-bg: var(--spark-danger-bg);
+  --color-spark-danger-border: var(--spark-danger-border);
   --color-spark-sky: var(--spark-sky);
 }

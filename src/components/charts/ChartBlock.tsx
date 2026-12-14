@@ -314,19 +314,21 @@ export default function ChartBlock({
     return (
       <div
         data-testid="chart-distribution-strip"
-        className="mb-2 rounded-lg px-3 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] tab-num"
+        className="mb-2 rounded-lg px-3 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tab-num"
         style={{
           background: "var(--spark-surface-2)",
           border: "1px solid var(--spark-hairline, var(--spark-border))",
           color: "var(--spark-text-meta)",
         }}
       >
-        <span>
-          Mean{" "}
-          <strong style={{ color: "var(--spark-text)" }}>
-            {formatDistributionStatValue(distributionStats.mean, valueHeader)}
-          </strong>
-        </span>
+        {distributionStats.mean != null ? (
+          <span>
+            Mean{" "}
+            <strong style={{ color: "var(--spark-text)" }}>
+              {formatDistributionStatValue(distributionStats.mean, valueHeader)}
+            </strong>
+          </span>
+        ) : null}
         <span>
           Median{" "}
           <strong style={{ color: "var(--spark-text)" }}>
@@ -359,7 +361,7 @@ export default function ChartBlock({
   const renderControls = (inModal: boolean) => (
     <div className="flex items-center gap-1.5 flex-wrap shrink-0 print:hidden">
       {mode === "chart" ? headerAction : null}
-      {mode === "chart" && canSavePng ? (
+      {canSavePng ? (
         <button
           type="button"
           data-testid="chart-save-png-btn"
@@ -377,7 +379,7 @@ export default function ChartBlock({
           <span className={inModal ? "" : "hidden 2xl:inline"}>Save PNG</span>
         </button>
       ) : null}
-      {hasTable && mode === "table" ? (
+      {hasTable ? (
         <>
           <button
             type="button"

@@ -32,6 +32,27 @@ const PHOTO_PUT_MIN_BYTES_PER_SEC = 32_000;
 export const NO_SIGNAL_PHOTO_MESSAGE =
   "No signal — photos are still on this screen. Tap Retry once you have bars.";
 
+export const OFFLINE_QUEUED_PHOTO_MESSAGE =
+  "Offline — photo saved on this device. Will upload automatically when signal returns.";
+
+export function isNavigatorOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
+/** Stage a single photo blob directly into IndexedDB for offline recovery/flush. */
+export async function stageOfflinePhotoFile(
+  id: string,
+  file: File,
+  photos: PhotoBlobStore = livePhotoStore(),
+): Promise<boolean> {
+  try {
+    await photos.put(id, file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // A stalled request on weak-but-present signal never errors on its own; the
 // tile sat on "UPLOADING" forever and Submit stayed blocked. Named
 // TimeoutError so isOfflineClockFailure treats it as connectivity.
@@ -466,6 +487,81 @@ export function clearPendingRecap(code: string, storage: StorageLike = liveStora
   }
 }
 
+/** Permanently discard a queued or rejected recap along with its IndexedDB photo blobs. */
+export async function discardPendingRecap(
+  code: string,
+  storage: StorageLike = liveStorage(),
+  photos: PhotoBlobStore = livePhotoStore(),
+): Promise<void> {
+  const pending = readPendingRecap(code, storage);
+  if (pending && pending.files.length > 0) {
+    try {
+      await photos.delete(pending.files.map((f) => f.id));
+    } catch {
+      /* leftover blobs must not block discarding a stuck recap */
+    }
+  }
+  clearPendingRecap(code, storage);
+}
+
+/** Convert a queued/rejected PendingRecap back into form-draft fields for "Edit & fix". */
+export function pendingRecapToDraftFields(pending: PendingRecap): {
+  values: Record<string, string | string[]>;
+  samples: Record<string, string>;
+  productSales?: Record<string, string>;
+  engagements: string;
+  usedCorpoCard: boolean | null;
+  store?: { name: string; number: string; noNumber: boolean };
+} {
+  const values: Record<string, string | string[]> = {};
+  for (const fv of pending.fieldValues ?? []) {
+    if (!fv.customFieldId) continue;
+    const raw = String(fv.value ?? "");
+    if (raw.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed) && parsed.every((x) => typeof x === "string")) {
+          values[fv.customFieldId] = parsed;
+          continue;
+        }
+      } catch {
+        /* keep plain string */
+      }
+    }
+    values[fv.customFieldId] = raw;
+  }
+  const samples: Record<string, string> = {};
+  for (const s of pending.productSamples ?? []) {
+    if (s.productId) samples[s.productId] = String(s.quantity);
+  }
+  const productSales: Record<string, string> = {};
+  for (const s of pending.productSales ?? []) {
+    if (s.productId) productSales[s.productId] = String(s.quantity);
+  }
+  return {
+    values,
+    samples,
+    ...(Object.keys(productSales).length > 0 ? { productSales } : {}),
+    engagements:
+      pending.totalEngagements != null && Number.isFinite(pending.totalEngagements)
+        ? String(pending.totalEngagements)
+        : "",
+    usedCorpoCard:
+      pending.usedCorpoCard === true || pending.usedCorpoCard === false
+        ? pending.usedCorpoCard
+        : null,
+    ...(pending.storeName
+      ? {
+          store: {
+            name: pending.storeName,
+            number: pending.storeNumber ?? "",
+            noNumber: !(pending.storeNumber ?? "").trim(),
+          },
+        }
+      : {}),
+  };
+}
+
 export async function enqueueRecap(
   args: {
     code: string;
@@ -627,6 +723,11 @@ export async function putCheckinPhoto(args: {
   fetchImpl?: typeof fetch;
   timeoutMs?: { url?: number; put?: number };
 }): Promise<{ blobName: string }> {
+  // Short-circuit immediately when the browser already knows it is offline so
+  // we never burn 3×20s fetch timeouts staging photos in a store dead zone.
+  if (isNavigatorOffline()) {
+    throw new PhotoUploadTimeoutError("navigator_offline");
+  }
   const fetchImpl = args.fetchImpl ?? fetch;
   const contentType = browserPlayableContentType({
     type: args.file.type,

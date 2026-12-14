@@ -44,7 +44,10 @@ export const ClientWelcomeBanner: React.FC<{
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="label-mini">
+          <p
+            className="text-xs font-medium m-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
             {brandName ? `Welcome to ${brandName}` : "Workspace getting started"}
           </p>
           <h2
@@ -83,7 +86,7 @@ export const ClientWelcomeBanner: React.FC<{
             size={16}
             strokeWidth={1.75}
             className="shrink-0 mt-0.5"
-            style={{ color: "var(--spark-lime)" }}
+            style={{ color: "var(--spark-ok-ink)" }}
           />
           <div className="min-w-0">
             <p className="text-sm font-semibold">New Request</p>
@@ -137,7 +140,7 @@ export const ClientWelcomeBanner: React.FC<{
             size={16}
             strokeWidth={1.75}
             className="shrink-0 mt-0.5"
-            style={{ color: "var(--spark-gold)" }}
+            style={{ color: "var(--spark-warn-ink)" }}
           />
           <div className="min-w-0">
             <p className="text-sm font-semibold">Weekly Digest &amp; Help</p>

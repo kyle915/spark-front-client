@@ -1,22 +1,23 @@
 import { cva, type VariantProps } from "class-variance-authority";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-spark-text/25 aria-invalid:ring-spark-danger/25 aria-invalid:border-spark-danger",
   {
     variants: {
       variant: {
         calendar:
-          "bg-transparent text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 " +
-          "data-[selected=true]:bg-primary data-[selected=true]:text-white " +
-          "focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors",
-        default: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+          "bg-transparent text-spark-text hover:bg-spark-surface-2 " +
+          "data-[selected=true]:bg-spark-text data-[selected=true]:text-spark-bg " +
+          "focus-visible:ring-2 focus-visible:ring-spark-text/25 transition-colors",
+        default: "bg-spark-text text-spark-bg shadow-xs hover:opacity-90",
         destructive:
-          "bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+          "bg-spark-danger text-white shadow-xs hover:opacity-90 focus-visible:ring-2 focus-visible:ring-spark-danger/30",
         outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
-        secondary: "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border border-spark-border bg-spark-surface text-spark-text shadow-xs hover:bg-spark-surface-2",
+        secondary:
+          "bg-spark-surface-2 text-spark-text border border-spark-border shadow-xs hover:opacity-90",
+        ghost: "text-spark-text hover:bg-spark-surface-2",
+        link: "text-spark-text underline-offset-4 hover:underline",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
@@ -29,7 +30,7 @@ export const buttonVariants = cva(
       variant: "default",
       size: "default",
     },
-  }
+  },
 );
 
 export type ButtonVariantProps = VariantProps<typeof buttonVariants>;

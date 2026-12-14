@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
-import { Check, ChevronLeft, ChevronRight, Columns2, Download, FileDown, Layers, LayoutGrid, Link2, Maximize2, MoreHorizontal, Pin, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Columns2, Download, FileDown, Layers, LayoutGrid, Link2, Maximize2, MoreHorizontal, Pin, SlidersHorizontal, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -1098,6 +1098,14 @@ const SparkPhotoGallery: React.FC = () => {
     dockMoreRef,
     { priority: LAYER_PRIORITY.MENU },
   );
+  const [deckOptionsOpen, setDeckOptionsOpen] = useState(false);
+  const deckOptionsRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    deckOptionsOpen,
+    () => setDeckOptionsOpen(false),
+    deckOptionsRef,
+    { priority: LAYER_PRIORITY.POPOVER },
+  );
   const [collageAspect, setCollageAspect] = useState<PhotoCollageAspect>("landscape");
   const [renderingCollage, setRenderingCollage] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set());
@@ -1646,10 +1654,10 @@ const SparkPhotoGallery: React.FC = () => {
               WebkitBackdropFilter: "saturate(180%) blur(14px)",
             }}
           >
-            <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center justify-between gap-2 flex-wrap xl:flex-nowrap text-xs">
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <span
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold tab-num"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold tab-num whitespace-nowrap"
                   style={{
                     background: "var(--spark-surface-2)",
                     border: "1px solid var(--spark-border)",
@@ -1661,7 +1669,7 @@ const SparkPhotoGallery: React.FC = () => {
                   {deckSummary.slideCount === 1 ? "slide" : "slides"}
                 </span>
                 {deckSummary.uniqueStores > 0 ? (
-                  <span className="tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                  <span className="tab-num whitespace-nowrap" style={{ color: "var(--spark-text-meta)" }}>
                     {deckSummary.uniqueStores}{" "}
                     {deckSummary.uniqueStores === 1 ? "store" : "stores"}
                     {deckSummary.uniqueStates > 0
@@ -1673,47 +1681,94 @@ const SparkPhotoGallery: React.FC = () => {
                 ) : null}
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={includeCover}
-                    onChange={(e) => setIncludeCover(e.target.checked)}
-                    style={{ accentColor: "var(--spark-lime)" }}
-                  />
-                  <span style={{ color: "var(--spark-text-secondary)" }}>Cover slide</span>
-                </label>
-
-                <select
-                  aria-label="Deck theme"
-                  style={{ ...fieldStyle, minHeight: 30, padding: "3px 8px", fontSize: 12 }}
-                  value={deckTheme}
-                  onChange={(e) => setDeckTheme(e.target.value as DeckTheme)}
-                >
-                  <option value="paper">Warm paper</option>
-                  <option value="dark">Dark gallery</option>
-                </select>
-
-                <label className="inline-flex items-center gap-1">
-                  <span style={{ color: "var(--spark-text-meta)" }}>Per slide</span>
-                  <select
-                    aria-label="Photos per page"
-                    style={{ ...fieldStyle, minHeight: 30, padding: "3px 8px", fontSize: 12 }}
-                    value={perPage}
-                    onChange={(e) => setPerPage(Number(e.target.value) as DeckLayout)}
+              <div className="flex items-center gap-1.5 flex-wrap xl:flex-nowrap shrink-0">
+                <div ref={deckOptionsRef} className="relative">
+                  <button
+                    type="button"
+                    data-testid="photo-dock-deck-options-btn"
+                    aria-haspopup="dialog"
+                    aria-expanded={deckOptionsOpen}
+                    onClick={() => {
+                      setDockMoreOpen(false);
+                      setAlbumComposerOpen(false);
+                      setDeckOptionsOpen((v) => !v);
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90 whitespace-nowrap"
+                    style={{
+                      border: deckOptionsOpen
+                        ? "1px solid var(--spark-lime)"
+                        : "1px solid var(--spark-border)",
+                      background: deckOptionsOpen ? "var(--spark-surface-2)" : "transparent",
+                      color: "var(--spark-text)",
+                    }}
                   >
-                    {DECK_LAYOUTS.map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <SlidersHorizontal size={13} strokeWidth={1.9} aria-hidden />
+                    <span>Deck options</span>
+                  </button>
+                  {deckOptionsOpen ? (
+                    <div
+                      role="dialog"
+                      aria-label="Deck options"
+                      data-testid="photo-dock-deck-options-popover"
+                      className="absolute right-0 bottom-full mb-2 w-60 rounded-xl p-3 z-50 space-y-2.5 text-xs"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        boxShadow: "0 14px 32px rgba(0, 0, 0, 0.32)",
+                      }}
+                    >
+                      <label className="flex items-center justify-between gap-2 cursor-pointer select-none">
+                        <span className="font-medium" style={{ color: "var(--spark-text)" }}>
+                          Cover slide
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={includeCover}
+                          onChange={(e) => setIncludeCover(e.target.checked)}
+                          style={{ accentColor: "var(--spark-lime)" }}
+                        />
+                      </label>
+
+                      <label className="flex items-center justify-between gap-2">
+                        <span className="font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+                          Deck theme
+                        </span>
+                        <select
+                          aria-label="Deck theme"
+                          style={{ ...fieldStyle, minHeight: 30, padding: "3px 8px", fontSize: 12 }}
+                          value={deckTheme}
+                          onChange={(e) => setDeckTheme(e.target.value as DeckTheme)}
+                        >
+                          <option value="paper">Warm paper</option>
+                          <option value="dark">Dark gallery</option>
+                        </select>
+                      </label>
+
+                      <label className="flex items-center justify-between gap-2">
+                        <span className="font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+                          Per slide
+                        </span>
+                        <select
+                          aria-label="Photos per page"
+                          style={{ ...fieldStyle, minHeight: 30, padding: "3px 8px", fontSize: 12 }}
+                          value={perPage}
+                          onChange={(e) => setPerPage(Number(e.target.value) as DeckLayout)}
+                        >
+                          {DECK_LAYOUTS.map((n) => (
+                            <option key={n} value={n}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  ) : null}
+                </div>
 
                 <button
                   type="button"
                   onClick={makeDeck}
-                  className="px-3.5 py-1.5 rounded-xl font-semibold cursor-pointer transition hover:opacity-90"
+                  className="px-3.5 py-1.5 rounded-xl font-semibold cursor-pointer transition hover:opacity-90 whitespace-nowrap"
                   style={{
                     background: "var(--spark-lime)",
                     color: "var(--spark-on-accent)",
@@ -1963,8 +2018,9 @@ const SparkPhotoGallery: React.FC = () => {
                     setChosen([]);
                     setAlbumComposerOpen(false);
                     setDockMoreOpen(false);
+                    setDeckOptionsOpen(false);
                   }}
-                  className="underline px-1 cursor-pointer"
+                  className="underline px-1 cursor-pointer whitespace-nowrap"
                   style={{ color: "var(--spark-text-secondary)" }}
                 >
                   Clear

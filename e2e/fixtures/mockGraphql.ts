@@ -1117,6 +1117,57 @@ function buildGraphqlData(
         total: 0,
         photos: [],
       },
+      tenantChannelSplit: {
+        hasMultipleChannels: false,
+        retailRecaps: 18,
+        onpremRecaps: 0,
+        fieldRecaps: 0,
+        totalRecaps: 18,
+        storeEvents: 18,
+        storeSampled: 810,
+        storeUnitsSold: 312,
+        storeConversionBase: 810,
+        storeConversionPct: 38.5,
+        storeDoorsHit: 2,
+        retailEvents: 18,
+        retailSampled: 810,
+        retailUnitsSold: 312,
+        retailConversionPct: 38.5,
+        retailDoorsHit: 2,
+        onpremEvents: 0,
+        onpremSampled: 0,
+        onpremUnitsSold: 0,
+        onpremConversionPct: null,
+        onpremAccountSpend: 0,
+        onpremAccountsHit: 0,
+        fieldEvents: 0,
+        fieldSampled: 0,
+        fieldPeopleEngaged: 0,
+        fieldHours: 0,
+        fieldSamplesPerHour: null,
+        fieldAvgPerEvent: null,
+        fieldPurchaseIntentPct: null,
+        fieldVenuesHit: 0,
+      },
+    };
+  }
+
+  if (op === "TenantAiAnswerQuery") {
+    return {
+      tenantAiAnswer: {
+        ok: true,
+        answer:
+          "Whole Foods #104 led Austin conversions at 44% across 4 weekend demos.",
+        reason: null,
+        chart: null,
+        sources: [
+          {
+            tool: "tenant_ai_answer",
+            label: "Program performance",
+            link: "/client-dashboard#performance",
+          },
+        ],
+      },
     };
   }
 

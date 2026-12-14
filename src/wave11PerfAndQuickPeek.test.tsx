@@ -696,14 +696,14 @@ describe("Wave 11 Perf, Quick-Peek Batching, Deferred Report Bands & Visibility 
     expect(mapSrc).toContain("const { canToggleRole, isClient } = useSparkRole();");
     expect(mapSrc).toContain("if (!canToggleRole || isClient) return;");
     expect(mapSrc).toContain(
-      "listStores.length > 0 && listStores.every((s) => selectedWaveMap.has(s.key))",
+      "railWaveCandidates.length > 0 &&",
     );
-    expect(mapSrc).toContain("selectManyWaveStores(listStores.map(toWaveStore))");
     expect(mapSrc).toContain(
-      "(filtering || Boolean(activeMapBounds)) && listStores.length > 0 && listStores.length <= 50",
+      "railWaveCandidates.every((s) => selectedWaveMap.has(s.key))",
     );
-    expect(mapSrc).toContain("Book wave ({listStores.length}) →");
-    expect(mapSrc).toContain("filteredCount={listStores.length}");
+    expect(mapSrc).toContain("selectManyWaveStores(railWaveCandidates.map(toWaveStore))");
+    expect(mapSrc).toContain('data-testid="account-map-rail-wave-bar"');
+    expect(mapSrc).toContain('data-testid="account-map-wave-cap-notice"');
 
     // Preserve critical source invariants
     expect(mapSrc).toContain("accountMapPageSize(!canToggleRole)");
@@ -717,9 +717,7 @@ describe("Wave 11 Perf, Quick-Peek Batching, Deferred Report Bands & Visibility 
     const popoverSrc = readSrc(
       "src/components/pages/map/AccountMapFiltersPopover.tsx",
     );
-    expect(popoverSrc).toContain(
-      "{filteredCount > 0 && (filtering || hasActiveMapBounds) ? (",
-    );
+    expect(popoverSrc).toContain("FilterableSelectField");
   });
 
   it("Item 7: pauses polling while hidden, catches up on visibilitychange, and wires live boards cleanly", async () => {

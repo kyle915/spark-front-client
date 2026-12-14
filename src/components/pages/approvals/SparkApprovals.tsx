@@ -2,7 +2,7 @@ import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from 
 import type { ErrorInfo, ReactNode } from "react";
 import { fetchQuery, useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate, type IEnvironment } from "relay-runtime";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { AdminApprovalsOverviewQuery } from "@/api/queries/AdminApprovalsOverviewQuery";
@@ -16,7 +16,10 @@ import { OpsCleanRecapQueueQuery } from "@/api/queries/OpsCleanRecapQueueQuery";
 import type { OpsCleanRecapQueueQuery as OpsCleanRecapQueueQueryType } from "@api/queries/__generated__/OpsCleanRecapQueueQuery.graphql";
 import { BulkApproveCleanRecapsMutation } from "@/api/mutations/RecapOpsQaMutations";
 import type { RecapOpsQaMutationsBulkApproveCleanMutation as BulkApproveCleanMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsBulkApproveCleanMutation.graphql";
-import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { executeAuthenticatedGraphQL, resetRelayStore } from "@/api/relay/environment";
+import { fetchSwitchableTenants } from "@/hooks/useAdoptRecordTenant";
+import { findSwitchableTenant } from "@/lib/tenantDeepLink";
+import { switchWorkspace } from "@/layout/workspaceSwitch";
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { UNDO_WINDOW_MS, useAlertStore } from "@/store/alertStore";
@@ -1477,7 +1480,17 @@ const ApprovalsInner: React.FC<{
       <ul>
         {recentlyDecided.map((d, i) => {
           const isApproved = d.slug === "approved";
-          const color = isApproved ? "var(--spark-lime)" : "var(--spark-orange)";
+          const badgeStyle = isApproved
+            ? {
+                background: "var(--spark-ok-bg)",
+                border: "1px solid var(--spark-ok-border)",
+                color: "var(--spark-ok-ink)",
+              }
+            : {
+                background: "rgba(239,90,42,0.12)",
+                border: "1px solid rgba(239,90,42,0.35)",
+                color: "var(--spark-orange)",
+              };
           const label = isApproved ? "Approved" : "Declined";
           const when = (() => {
             const diffMs = Date.now() - d.updated;
@@ -1513,11 +1526,7 @@ const ApprovalsInner: React.FC<{
               <div className="flex items-center gap-3 flex-wrap">
                 <span
                   className="text-xs font-medium px-2 py-0.5 rounded-md inline-flex items-center gap-1"
-                  style={{
-                    background: `${color}1a`,
-                    border: `1px solid ${color}40`,
-                    color,
-                  }}
+                  style={badgeStyle}
                 >
                   {isApproved ? (
                     <Check size={12} strokeWidth={1.75} />
@@ -2033,7 +2042,7 @@ const ApprovalsInner: React.FC<{
           className="mono text-[10px] mb-1"
           style={{
             letterSpacing: "0.18em",
-            color: "var(--spark-lime)",
+            color: "var(--spark-ok-ink)",
           }}
         >
           BULK APPROVE
@@ -2515,12 +2524,17 @@ interface OpsCleanQueueBrand {
 const OpsCleanQueueInner: React.FC = () => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const environment = useRelayEnvironment();
-  const { tenantId: activeTenantId } = useAuthStore();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { tenantId: activeTenantId, user } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
   const [confirmBrand, setConfirmBrand] = useState<OpsCleanQueueBrand | null>(
     null,
   );
   const [approvingTenantId, setApprovingTenantId] = useState<string | null>(
+    null,
+  );
+  const [switchingTenantId, setSwitchingTenantId] = useState<string | null>(
     null,
   );
   const [brandSearch, setBrandSearch] = useState("");
@@ -2605,6 +2619,47 @@ const OpsCleanQueueInner: React.FC = () => {
 
   if (brands.length === 0) return null;
 
+  const openBrandNeedsReview = async (brand: OpsCleanQueueBrand) => {
+    const targetPath = "/recaps/list?status=needs_review";
+    if (activeTenantId && activeTenantId === brand.tenantId) {
+      navigate(targetPath);
+      return;
+    }
+    setSwitchingTenantId(brand.tenantId);
+    try {
+      const tenants = await fetchSwitchableTenants(environment, user?.uuid);
+      const match = findSwitchableTenant(
+        { id: brand.tenantId, uuid: brand.tenantId },
+        tenants,
+      );
+      if (match) {
+        switchWorkspace(match, {
+          pathname: location.pathname,
+          search: location.search,
+          hash: location.hash,
+          targetPath,
+          replace: false,
+          navigate,
+        });
+      } else {
+        useAuthStore.getState().setTenantId(brand.tenantId);
+        resetRelayStore();
+        navigate(targetPath);
+      }
+    } catch {
+      useAuthStore.getState().setTenantId(brand.tenantId);
+      resetRelayStore();
+      navigate(targetPath);
+    } finally {
+      setSwitchingTenantId(null);
+    }
+  };
+
+  const firstNeedsEyesBrand =
+    visibleBrands.find((b) => b.tenantId === activeTenantId && b.needsEyesCount > 0) ??
+    visibleBrands.find((b) => b.needsEyesCount > 0) ??
+    null;
+
   const executeBrandBulkApprove = (brand: OpsCleanQueueBrand) => {
     setApprovingTenantId(brand.tenantId);
     commitBulkApproveClean({
@@ -2658,9 +2713,9 @@ const OpsCleanQueueInner: React.FC = () => {
           <span
             className="inline-flex items-center justify-center w-8 h-8 rounded-xl shrink-0"
             style={{
-              background: "rgba(var(--spark-accent-rgb), 0.12)",
-              border: "1px solid rgba(var(--spark-accent-rgb), 0.35)",
-              color: "var(--spark-lime)",
+              background: "var(--spark-ok-bg)",
+              border: "1px solid var(--spark-ok-border)",
+              color: "var(--spark-ok-ink)",
             }}
             aria-hidden="true"
           >
@@ -2675,16 +2730,22 @@ const OpsCleanQueueInner: React.FC = () => {
                 className="mono text-[10px] px-2 py-0.5 rounded-md tab-num"
                 style={{
                   letterSpacing: "0.1em",
-                  background: "rgba(var(--spark-accent-rgb), 0.14)",
-                  color: "var(--spark-lime)",
-                  border: "1px solid rgba(var(--spark-accent-rgb), 0.35)",
+                  background: "var(--spark-ok-bg)",
+                  color: "var(--spark-ok-ink)",
+                  border: "1px solid var(--spark-ok-border)",
                 }}
               >
                 {totals.clean} CLEAN
               </span>
-              {totals.needsEyes > 0 ? (
-                <span
-                  className="mono text-[10px] px-2 py-0.5 rounded-md tab-num"
+              {totals.needsEyes > 0 && firstNeedsEyesBrand ? (
+                <a
+                  href="/recaps/list?status=needs_review"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void openBrandNeedsReview(firstNeedsEyesBrand);
+                  }}
+                  title={`Switch to ${firstNeedsEyesBrand.tenantName} and review flagged recaps`}
+                  className="mono text-[10px] px-2 py-0.5 rounded-md tab-num inline-flex items-center gap-1 no-underline transition hover:opacity-85"
                   style={{
                     letterSpacing: "0.1em",
                     background: "rgba(239,90,42,0.14)",
@@ -2692,8 +2753,9 @@ const OpsCleanQueueInner: React.FC = () => {
                     border: "1px solid rgba(239,90,42,0.35)",
                   }}
                 >
-                  {totals.needsEyes} NEEDS EYES
-                </span>
+                  <span>{totals.needsEyes} NEEDS EYES</span>
+                  <ArrowUpRight size={10.5} strokeWidth={2} aria-hidden="true" />
+                </a>
               ) : null}
             </div>
             <p
@@ -2873,7 +2935,7 @@ const OpsCleanQueueInner: React.FC = () => {
                         style={{
                           color:
                             brand.cleanCount > 0
-                              ? "var(--spark-lime)"
+                              ? "var(--spark-ok-ink)"
                               : "var(--spark-text-meta)",
                         }}
                       >
@@ -2881,16 +2943,30 @@ const OpsCleanQueueInner: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-right mono tab-num font-semibold">
-                      <span
-                        style={{
-                          color:
-                            brand.needsEyesCount > 0
-                              ? "var(--spark-orange)"
-                              : "var(--spark-text-meta)",
-                        }}
-                      >
-                        {brand.needsEyesCount}
-                      </span>
+                      {brand.needsEyesCount > 0 ? (
+                        <a
+                          href="/recaps/list?status=needs_review"
+                          data-testid={`ops-clean-queue-needs-eyes-${brand.tenantId}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            void openBrandNeedsReview(brand);
+                          }}
+                          aria-disabled={switchingTenantId === brand.tenantId}
+                          title={`Switch workspace to ${brand.tenantName} and review ${brand.needsEyesCount} flagged ${brand.needsEyesCount === 1 ? "recap" : "recaps"}`}
+                          className="inline-flex items-center justify-end gap-1 px-2 py-0.5 rounded-md text-xs font-semibold no-underline transition hover:opacity-85"
+                          style={{
+                            color: "var(--spark-orange)",
+                            background: "rgba(239,90,42,0.12)",
+                            border: "1px solid rgba(239,90,42,0.34)",
+                            opacity: switchingTenantId === brand.tenantId ? 0.55 : 1,
+                          }}
+                        >
+                          <span>{brand.needsEyesCount}</span>
+                          <ArrowUpRight size={11} strokeWidth={2} aria-hidden="true" />
+                        </a>
+                      ) : (
+                        <span style={{ color: "var(--spark-text-meta)" }}>0</span>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 text-right mono tab-num">
                       <span
@@ -2914,9 +2990,9 @@ const OpsCleanQueueInner: React.FC = () => {
                           onClick={() => setConfirmBrand(brand)}
                           className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
                           style={{
-                            background: "rgba(var(--spark-accent-rgb), 0.14)",
-                            color: "var(--spark-lime)",
-                            border: "1px solid rgba(var(--spark-accent-rgb), 0.45)",
+                            background: "var(--spark-ok-bg)",
+                            color: "var(--spark-ok-ink)",
+                            border: "1px solid var(--spark-ok-border)",
                           }}
                         >
                           <CheckCircle2 size={13} strokeWidth={1.9} aria-hidden="true" />
@@ -2926,6 +3002,23 @@ const OpsCleanQueueInner: React.FC = () => {
                               : `Approve Clean (${brand.cleanCount})`}
                           </span>
                         </button>
+                      ) : brand.needsEyesCount > 0 ? (
+                        <a
+                          href="/recaps/list?status=needs_review"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            void openBrandNeedsReview(brand);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85"
+                          style={{
+                            color: "var(--spark-orange)",
+                            background: "rgba(239,90,42,0.1)",
+                            border: "1px solid rgba(239,90,42,0.32)",
+                          }}
+                        >
+                          <span>Needs review</span>
+                          <ArrowUpRight size={12} strokeWidth={2} aria-hidden="true" />
+                        </a>
                       ) : (
                         <span
                           className="mono text-[11px]"

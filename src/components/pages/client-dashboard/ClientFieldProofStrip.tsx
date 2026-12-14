@@ -425,7 +425,7 @@ export function ClientFieldProofStrip({
         <div
           className={
             layout === "grid2x2"
-              ? "grid grid-cols-1 sm:grid-cols-2 gap-3"
+              ? "grid grid-cols-2 gap-2.5 sm:gap-3"
               : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
           }
         >
@@ -458,6 +458,36 @@ export function ClientFieldProofStrip({
                       className="transition-transform duration-300 ease-out group-hover:scale-[1.025]"
                     />
                   </button>
+                  {isGrid ? (
+                    <button
+                      type="button"
+                      onPointerEnter={() => {
+                        void loadPhotoLightbox().catch(() => {});
+                      }}
+                      onFocus={() => {
+                        void loadPhotoLightbox().catch(() => {});
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLightboxIndex(idx);
+                      }}
+                      aria-label={`Enlarge photo from ${frame.storeLabel}`}
+                      title="Open full-screen photo lightbox"
+                      className="absolute top-0 right-0 z-10 h-11 w-11 inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer transition active:scale-[0.96]"
+                    >
+                      <span
+                        className="w-7 h-7 rounded-[8px] inline-flex items-center justify-center"
+                        style={{
+                          background: "rgba(15, 19, 16, 0.72)",
+                          color: "#f6f6f2",
+                          border: "1px solid rgba(255, 255, 255, 0.22)",
+                          backdropFilter: "blur(4px)",
+                        }}
+                      >
+                        <Maximize2 size={13} strokeWidth={2} aria-hidden />
+                      </span>
+                    </button>
+                  ) : null}
                 </div>
 
                 {isGrid ? (
@@ -494,7 +524,7 @@ export function ClientFieldProofStrip({
                     <div
                       role="group"
                       aria-label={`Actions for ${frame.storeLabel}`}
-                      className="flex items-center gap-1.5"
+                      className="flex flex-wrap items-center gap-1.5"
                     >
                       <LikeBurst active={pinned}>
                         <button
@@ -511,7 +541,7 @@ export function ClientFieldProofStrip({
                               : "Pin photo to Buyer Pitch Deck"
                           }
                           onClick={() => void togglePinFrame(frame)}
-                          className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
+                          className="h-8 px-2.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
                           style={
                             pinned
                               ? {
@@ -526,42 +556,24 @@ export function ClientFieldProofStrip({
                                 }
                           }
                         >
-                          <Pin size={13} strokeWidth={2} aria-hidden />
+                          <Pin size={12.5} strokeWidth={2} aria-hidden />
+                          <span>{pinned ? "Pinned" : "Pin"}</span>
                         </button>
                       </LikeBurst>
-                      <button
-                        type="button"
-                        onPointerEnter={() => {
-                          void loadPhotoLightbox().catch(() => {});
-                        }}
-                        onFocus={() => {
-                          void loadPhotoLightbox().catch(() => {});
-                        }}
-                        onClick={() => setLightboxIndex(idx)}
-                        aria-label={`Enlarge photo from ${frame.storeLabel}`}
-                        title="Open full-screen photo lightbox"
-                        className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
-                        style={{
-                          background: "var(--spark-surface-2)",
-                          color: "var(--spark-text-secondary)",
-                          border: "1px solid var(--spark-border)",
-                        }}
-                      >
-                        <Maximize2 size={13} strokeWidth={2} aria-hidden />
-                      </button>
                       <button
                         type="button"
                         onClick={() => void shareFrameRecap(frame, idx)}
                         aria-label={`Copy share link for ${frame.storeLabel}`}
                         title="Copy public recap share link"
-                        className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
+                        className="h-8 px-2.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
                         style={{
                           background: "var(--spark-surface-2)",
                           color: "var(--spark-text-secondary)",
                           border: "1px solid var(--spark-border)",
                         }}
                       >
-                        <Share2 size={13} strokeWidth={2} aria-hidden />
+                        <Share2 size={12.5} strokeWidth={2} aria-hidden />
+                        <span>Share</span>
                       </button>
                     </div>
                   </div>

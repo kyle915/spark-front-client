@@ -138,6 +138,44 @@ export const ProgramReportOverviewQuery = graphql`
       currentLabel
       previousLabel
     }
+    tenantChannelSplit(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+    ) {
+      hasMultipleChannels
+      retailRecaps
+      onpremRecaps
+      fieldRecaps
+      totalRecaps
+      storeEvents
+      storeSampled
+      storeUnitsSold
+      storeConversionBase
+      storeConversionPct
+      storeDoorsHit
+      retailEvents
+      retailSampled
+      retailUnitsSold
+      retailConversionPct
+      retailDoorsHit
+      onpremEvents
+      onpremSampled
+      onpremUnitsSold
+      onpremConversionPct
+      onpremAccountSpend
+      onpremAccountsHit
+      fieldEvents
+      fieldSampled
+      fieldPeopleEngaged
+      fieldHours
+      fieldSamplesPerHour
+      fieldAvgPerEvent
+      fieldPurchaseIntentPct
+      fieldVenuesHit
+    }
     tenantSkuPulse(
       tenantId: $tenantId
       startDate: $startDate

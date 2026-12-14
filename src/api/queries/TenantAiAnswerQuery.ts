@@ -31,6 +31,11 @@ export const TenantAiAnswerQuery = graphql`
       ok
       answer
       reason
+      sources {
+        tool
+        label
+        link
+      }
       chart {
         type
         title

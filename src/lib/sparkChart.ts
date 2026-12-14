@@ -520,17 +520,20 @@ export function sparkExternalHtmlTooltip(
 
   const { offsetLeft, offsetTop } = chart.canvas;
   const chartW = chart.width || 300;
+  const tooltipHeight = el.offsetHeight || 72;
+  const flipBelow = tooltip.caretY < tooltipHeight + 16;
   const leftPx = offsetLeft + tooltip.caretX;
-  const topPx = Math.max(4, offsetTop + tooltip.caretY - 12);
+  const topPx = flipBelow
+    ? offsetTop + tooltip.caretY + 12
+    : Math.max(4, offsetTop + tooltip.caretY - 12);
   const alignRight = tooltip.caretX > chartW * 0.68;
   const alignLeft = tooltip.caretX < chartW * 0.28;
+  const xShift = alignRight ? "-100%" : alignLeft ? "0%" : "-50%";
+  const yShift = flipBelow ? "0%" : "-100%";
   el.style.left = `${leftPx}px`;
   el.style.top = `${topPx}px`;
-  el.style.transform = alignRight
-    ? "translate(-100%, -100%)"
-    : alignLeft
-      ? "translate(0%, -100%)"
-      : "translate(-50%, -100%)";
+  el.style.transform = `translate(${xShift}, ${yShift})`;
+  el.dataset.placement = flipBelow ? "below" : "above";
   el.style.opacity = "1";
 }
 
@@ -1001,16 +1004,22 @@ export function slugifyChartFilename(title: string): string {
 
 export interface ChartDistributionStats {
   count: number;
-  mean: number;
+  mean: number | null;
   median: number;
   peakLabel: string;
   peakValue: number;
   top3SharePct: number | null;
 }
 
+const PERCENT_HEADER_RE =
+  /%|(?:\b(?:pct|percent|rate|conversion|intent|awareness|osa)\b)/i;
+const CURRENCY_HEADER_RE = /\$|(?:\b(?:usd|spend|cost|price|revenue|sales)\b)/i;
+
 /**
  * Computes summary distribution statistics (Mean, Median, Peak, and optional
  * Top-3 concentration %) for ChartBlock Table and Fullscreen modes.
+ * Suppresses unweighted arithmetic `mean` for percentage/rate metrics to avoid
+ * Simpson's-paradox distortion across unequal sample denominators.
  */
 export function computeChartDistributionStats(
   rows: readonly ChartTableRowLike[],
@@ -1031,7 +1040,10 @@ export function computeChartDistributionStats(
       peakRow = row;
     }
   }
-  const mean = sum / count;
+  const isPercentMetric = Boolean(
+    valueHeader && PERCENT_HEADER_RE.test(valueHeader),
+  );
+  const mean = isPercentMetric ? null : sum / count;
 
   const sortedAsc = numericRows.map((r) => r.value).sort((a, b) => a - b);
   const mid = Math.floor(count / 2);
@@ -1057,9 +1069,6 @@ export function computeChartDistributionStats(
     top3SharePct,
   };
 }
-
-const PERCENT_HEADER_RE = /%|(?:\bpct\b|\bpercent\b)/i;
-const CURRENCY_HEADER_RE = /\$|(?:\b(?:usd|spend|cost|price|revenue|sales)\b)/i;
 
 /** Formats Mean, Median, or Peak values according to the column header unit. */
 export function formatDistributionStatValue(

@@ -256,7 +256,7 @@ export function BrandReadinessCard({
               padding: "0 14px",
               borderRadius: 10,
               background: "#1c1917",
-              color: "#c5f546",
+              color: "var(--spark-ok-ink)",
               fontSize: 13,
               fontWeight: 700,
               textDecoration: "none",

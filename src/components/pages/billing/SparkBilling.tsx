@@ -1488,6 +1488,7 @@ const BillingLedgerBody: React.FC<{
   onMeta,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const showUndoable = useAlertStore((s) => s.showUndoable);
   const [sortKey, setSortKey] = useState<InvoiceSortKey>("due");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
@@ -1584,6 +1585,11 @@ const BillingLedgerBody: React.FC<{
     DeleteInvoiceMutation,
   );
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [heldSentIds, setHeldSentIds] = useState<Set<string>>(() => new Set());
+  const [pendingStatusConfirm, setPendingStatusConfirm] = useState<{
+    invoice: Invoice;
+    nextStatus: "void" | "paid";
+  } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Invoice | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -1624,6 +1630,9 @@ const BillingLedgerBody: React.FC<{
         const payload = res.setInvoiceStatus;
         if (payload?.success) {
           showAlert(payload.message || "Invoice updated.", "success");
+          setPendingStatusConfirm((cur) =>
+            cur && cur.invoice.id === invoice.id ? null : cur,
+          );
           onChanged();
         } else {
           showAlert(payload?.message ?? "Couldn't update the invoice.", "error");
@@ -1634,6 +1643,45 @@ const BillingLedgerBody: React.FC<{
         showAlert(`Update failed: ${err.message}`, "error");
       },
     });
+  };
+
+  const requestStatusChange = (invoice: Invoice, next: string) => {
+    if (next === "void" || next === "paid") {
+      setPendingStatusConfirm({ invoice, nextStatus: next });
+      return;
+    }
+    if (next === "sent") {
+      if (busyId === invoice.id || heldSentIds.has(invoice.id)) return;
+      const totalStr = formatMoney(num(invoice.total), invoice.currency);
+      setHeldSentIds((prev) => {
+        const nextSet = new Set(prev);
+        nextSet.add(invoice.id);
+        return nextSet;
+      });
+      showUndoable(
+        `Marking ${invoice.number} (${totalStr}) as sent…`,
+        () => {
+          setHeldSentIds((prev) => {
+            const nextSet = new Set(prev);
+            nextSet.delete(invoice.id);
+            return nextSet;
+          });
+          setStatus(invoice, "sent");
+        },
+        {
+          durationMs: 6000,
+          onUndo: () => {
+            setHeldSentIds((prev) => {
+              const nextSet = new Set(prev);
+              nextSet.delete(invoice.id);
+              return nextSet;
+            });
+          },
+        },
+      );
+      return;
+    }
+    setStatus(invoice, next);
   };
 
   const confirmDelete = (invoice: Invoice) => {
@@ -1930,14 +1978,92 @@ const BillingLedgerBody: React.FC<{
               readOnly={readOnly}
               maxInvoiceAmount={maxInvoiceAmount}
               maxInvoiceBalance={maxInvoiceBalance}
-              busy={busy && busyId === inv.id}
+              busy={(busy && busyId === inv.id) || heldSentIds.has(inv.id)}
               onEdit={() => onEdit(inv)}
-              onSetStatus={(next) => setStatus(inv, next)}
+              onSetStatus={(next) => requestStatusChange(inv, next)}
               onDelete={() => setPendingDelete(inv)}
             />
           ))}
         </div>
       )}
+
+      {!readOnly && pendingStatusConfirm ? (
+        <Suspense fallback={null}>
+          <ConfirmDialog
+            title={
+              pendingStatusConfirm.nextStatus === "void"
+                ? `Void ${pendingStatusConfirm.invoice.number}?`
+                : `Mark ${pendingStatusConfirm.invoice.number} paid?`
+            }
+            kicker={
+              pendingStatusConfirm.nextStatus === "void"
+                ? "Void invoice"
+                : "Confirm payment"
+            }
+            tone={
+              pendingStatusConfirm.nextStatus === "void" ? "danger" : "default"
+            }
+            confirmLabel={
+              pendingStatusConfirm.nextStatus === "void"
+                ? "Void invoice"
+                : `Mark paid (${formatMoney(num(pendingStatusConfirm.invoice.total), pendingStatusConfirm.invoice.currency)})`
+            }
+            busy={busy && busyId === pendingStatusConfirm.invoice.id}
+            body={
+              pendingStatusConfirm.nextStatus === "void" ? (
+                <>
+                  Void{" "}
+                  <span
+                    className="font-semibold"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {pendingStatusConfirm.invoice.number}
+                  </span>{" "}
+                  for {pendingStatusConfirm.invoice.clientName} (
+                  <span className="tab-num font-semibold">
+                    {formatMoney(
+                      num(pendingStatusConfirm.invoice.total),
+                      pendingStatusConfirm.invoice.currency,
+                    )}
+                  </span>
+                  )? It will be removed from open AR (you can still reopen it as
+                  a draft later).
+                </>
+              ) : (
+                <>
+                  Record payment received for{" "}
+                  <span
+                    className="font-semibold"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {pendingStatusConfirm.invoice.number}
+                  </span>{" "}
+                  ({pendingStatusConfirm.invoice.clientName}) totaling{" "}
+                  <span
+                    className="tab-num font-semibold"
+                    style={{ color: "var(--spark-ok-ink)" }}
+                  >
+                    {formatMoney(
+                      num(pendingStatusConfirm.invoice.total),
+                      pendingStatusConfirm.invoice.currency,
+                    )}
+                  </span>
+                  ?
+                </>
+              )
+            }
+            onConfirm={() => {
+              const target = pendingStatusConfirm;
+              setPendingStatusConfirm(null);
+              setStatus(target.invoice, target.nextStatus);
+            }}
+            onCancel={() => {
+              if (busy && busyId === pendingStatusConfirm.invoice.id) return;
+              setPendingStatusConfirm(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       {!readOnly && pendingDelete && (
         <Suspense fallback={null}>

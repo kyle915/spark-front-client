@@ -4,7 +4,6 @@ import {
   ArrowDownToLine,
   ChevronDown,
   Download,
-  FileJson,
   ImageDown,
   Printer,
 } from "lucide-react";
@@ -20,9 +19,12 @@ import {
   downloadCsvFile,
   sanitizeCsvFilename,
 } from "@/public/pitch/pitchCsvExport";
+import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
+import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
 import {
   tenantLogoCandidates,
   tenantLogoPlate,
@@ -54,9 +56,18 @@ import {
 
 type ApiError = { error: string; message: string };
 
-// Same payload as CampaignReportData, but the public REST shape carries no
-// shareToken (the token is already in the URL).
-type ReportPayload = CampaignReportData;
+type ReportBrand = {
+  name?: string | null;
+  primary?: string | null;
+  cssVariables?: CssVariablesMap | null;
+};
+
+// Same payload as CampaignReportData, plus optional tenant branding metadata.
+type ReportPayload = CampaignReportData & {
+  brand?: ReportBrand | null;
+  brandPrimary?: string | null;
+  cssVariables?: CssVariablesMap | null;
+};
 
 function apiOrigin(): string {
   const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
@@ -87,6 +98,8 @@ const Shell: React.FC<{
   brandName?: string | null;
   brandLogoUrl?: string | null;
   brandLogoPlate?: "light" | "dark";
+  brandCssVariables?: CssVariablesMap | null;
+  brandPrimary?: string | null;
   status?: string | null;
   actions?: React.ReactNode;
 }> = ({
@@ -94,30 +107,38 @@ const Shell: React.FC<{
   brandName,
   brandLogoUrl,
   brandLogoPlate,
+  brandCssVariables,
+  brandPrimary,
   status,
   actions,
 }) => (
-  <div data-public-leavebehind="campaign-report" className="min-h-dvh">
-    <TenantBrandedRecap className="min-h-dvh">
-      <RecapDocument
-        page
-        brandName={brandName}
-        brandLogoUrl={brandLogoUrl}
-        brandLogoPlate={brandLogoPlate}
-        status={status}
-        actions={actions}
+  <PublicPaperAppearanceGuard className="min-h-dvh">
+    <div data-public-leavebehind="campaign-report" className="min-h-dvh">
+      <TenantBrandedRecap
+        cssVariables={brandCssVariables}
+        primary={brandPrimary}
+        className="min-h-dvh"
       >
-        <main
-          className="recap-doc-body"
-          style={{
-            paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))",
-          }}
+        <RecapDocument
+          page
+          brandName={brandName}
+          brandLogoUrl={brandLogoUrl}
+          brandLogoPlate={brandLogoPlate}
+          status={status}
+          actions={actions}
         >
-          {children}
-        </main>
-      </RecapDocument>
-    </TenantBrandedRecap>
-  </div>
+          <main
+            className="recap-doc-body"
+            style={{
+              paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))",
+            }}
+          >
+            {children}
+          </main>
+        </RecapDocument>
+      </TenantBrandedRecap>
+    </div>
+  </PublicPaperAppearanceGuard>
 );
 
 type ReportSectionKey =
@@ -196,6 +217,7 @@ const PublicCampaignReport: React.FC = () => {
     : "";
 
   const [report, setReport] = useState<ReportPayload | null>(null);
+  const [responseBrand, setResponseBrand] = useState<ReportBrand | null>(null);
   const [loadErr, setLoadErr] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeSection, setActiveSection] =
@@ -333,19 +355,6 @@ const PublicCampaignReport: React.FC = () => {
     }
   }, [report, zipProgress]);
 
-  // Public pages own their theme: force spark-v2 so the brand tokens
-  // resolve even when the visitor has never set a theme (no admin shell to
-  // apply it). Restore whatever was there on unmount.
-  useEffect(() => {
-    const root = document.documentElement;
-    const prev = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", "spark-v2");
-    return () => {
-      if (prev) root.setAttribute("data-theme", prev);
-      else root.removeAttribute("data-theme");
-    };
-  }, []);
-
   useEffect(() => {
     if (!endpoint) {
       setLoading(false);
@@ -365,10 +374,16 @@ const PublicCampaignReport: React.FC = () => {
             message: errorCopy(res.status, code, (json as ApiError).message),
           });
           setReport(null);
+          setResponseBrand(null);
         } else {
-          const payload = (json as { report?: ReportPayload }).report ?? null;
+          const parsed = json as {
+            report?: ReportPayload;
+            brand?: ReportBrand | null;
+          };
+          const payload = parsed.report ?? null;
           if (payload) {
             setReport(payload);
+            setResponseBrand(parsed.brand ?? null);
             setLoadErr(null);
           } else {
             setLoadErr({ error: "invalid", message: errorCopy(400, "invalid") });
@@ -456,15 +471,17 @@ const PublicCampaignReport: React.FC = () => {
 
   if (loadErr || !report) {
     return (
-      <PublicDeadLink
-        eyebrow="Campaign report"
-        title={
-          loadErr?.error === "expired" || loadErr?.error === "token_expired"
-            ? "This report link has expired."
-            : "We couldn't open this report."
-        }
-        message={loadErr?.message ?? errorCopy(400, "invalid")}
-      />
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <PublicDeadLink
+          eyebrow="Campaign report"
+          title={
+            loadErr?.error === "expired" || loadErr?.error === "token_expired"
+              ? "This report link has expired."
+              : "We couldn't open this report."
+          }
+          message={loadErr?.message ?? errorCopy(400, "invalid")}
+        />
+      </PublicPaperAppearanceGuard>
     );
   }
 
@@ -479,17 +496,17 @@ const PublicCampaignReport: React.FC = () => {
       csv,
     );
   };
-  const handleDownloadReportJson = () => {
-    const blob = new Blob([JSON.stringify(report, null, 2)], {
-      type: "application/json;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${sanitizeCsvFilename(report.title || report.brandName, "report").replace(/\.csv$/i, "")}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const brandCssVariables =
+    report.brand?.cssVariables ??
+    report.cssVariables ??
+    responseBrand?.cssVariables ??
+    null;
+  const brandPrimary =
+    report.brand?.primary ??
+    report.brandPrimary ??
+    responseBrand?.primary ??
+    brandCssVariables?.["--color-primary"] ??
+    null;
   const brandLogoUrl = report.brandName
     ? (tenantLogoCandidates({ name: report.brandName })[0] ?? null)
     : null;
@@ -532,6 +549,8 @@ const PublicCampaignReport: React.FC = () => {
       brandName={report.brandName}
       brandLogoUrl={brandLogoUrl}
       brandLogoPlate={brandLogoPlate}
+      brandCssVariables={brandCssVariables}
+      brandPrimary={brandPrimary}
       status="APPROVED"
       actions={
         <div
@@ -720,19 +739,6 @@ const PublicCampaignReport: React.FC = () => {
                   <Printer size={13} strokeWidth={1.7} aria-hidden />
                   <span>Print</span>
                 </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMobileExportOpen(false);
-                    handleDownloadReportJson();
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
-                  style={{ color: "var(--recap-text, #14160f)" }}
-                >
-                  <FileJson size={13} strokeWidth={1.7} aria-hidden />
-                  <span>JSON</span>
-                </button>
               </div>
             ) : null}
           </div>
@@ -768,6 +774,16 @@ const PublicCampaignReport: React.FC = () => {
       <div ref={reportBodyRef}>
         <CampaignReportView report={report} />
       </div>
+      {token ? (
+        <div className="mt-6">
+          <BuyerNextStepCard
+            kind="program"
+            token={token}
+            brandName={report.brandName || "Brand"}
+            accentHex={brandPrimary || "#14160f"}
+          />
+        </div>
+      ) : null}
     </Shell>
   );
 };

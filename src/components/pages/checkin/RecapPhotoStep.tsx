@@ -74,6 +74,7 @@ export function PhotoBucketZone({
   photos,
   onAdd,
   onRemove,
+  onRetry,
   onKeep,
   onMovePhoto,
   allBuckets,
@@ -87,6 +88,7 @@ export function PhotoBucketZone({
   photos: Photo[];
   onAdd: (files: FileList | null, category: string | null) => void;
   onRemove: (id: string) => void;
+  onRetry?: (id: string) => void;
   onKeep?: (id: string) => void;
   /** Reassign an uploaded photo to another bucket without re-uploading. */
   onMovePhoto?: (id: string, targetBucketId: string) => void;
@@ -402,6 +404,7 @@ export function PhotoBucketZone({
             renderPhotoThumbnails({
               photos,
               onRemove,
+              onRetry,
               onKeep,
               blockedPhotoIds,
               canMove: canMoveBetweenBuckets,
@@ -501,7 +504,10 @@ export function PhotoFileInputs({
 }
 
 /** Uploaded slots get a solid green frame. Empty tiles stay a quiet hairline. */
-function photoSlotFrame(state: Photo["state"]): CSSProperties {
+function photoSlotFrame(
+  state: Photo["state"],
+  opts: { offlineQueued?: boolean } = {},
+): CSSProperties {
   switch (state) {
     case "done":
       return {
@@ -509,7 +515,9 @@ function photoSlotFrame(state: Photo["state"]): CSSProperties {
         boxShadow: "0 0 0 2px rgba(22, 101, 52, 0.2)",
       };
     case "failed":
-      return { border: "2.5px solid #9b2c14" };
+      return opts.offlineQueued
+        ? { border: "2.5px solid #b45309" }
+        : { border: "2.5px solid #9b2c14" };
     case "uploading":
       return { border: "1px solid rgba(0,0,0,0.12)" };
     default: {
@@ -522,7 +530,7 @@ function photoSlotFrame(state: Photo["state"]): CSSProperties {
 /** Compact corner status pill so the photo itself stays clearly visible. */
 function photoStatusChip(
   state: Photo["state"],
-  opts: { iconOnly?: boolean } = {},
+  opts: { iconOnly?: boolean; offlineQueued?: boolean } = {},
 ): CSSProperties {
   const base: CSSProperties = {
     position: "absolute",
@@ -551,7 +559,12 @@ function photoStatusChip(
     case "done":
       return { ...base, background: "rgba(22, 101, 52, 0.94)" };
     case "failed":
-      return { ...base, background: "rgba(155, 44, 20, 0.94)" };
+      return {
+        ...base,
+        background: opts.offlineQueued
+          ? "rgba(180, 83, 9, 0.94)"
+          : "rgba(155, 44, 20, 0.94)",
+      };
     case "uploading":
       return { ...base, background: "rgba(20, 24, 26, 0.88)" };
     default: {
@@ -564,6 +577,7 @@ function photoStatusChip(
 function renderPhotoThumbnails({
   photos,
   onRemove,
+  onRetry,
   onKeep,
   onRetake,
   onReplace,
@@ -578,6 +592,7 @@ function renderPhotoThumbnails({
 }: {
   photos: Photo[];
   onRemove: (id: string) => void;
+  onRetry?: (id: string) => void;
   onKeep?: (id: string) => void;
   onRetake?: (id: string) => void;
   onReplace?: (id: string) => void;
@@ -623,12 +638,23 @@ function renderPhotoThumbnails({
         {photos.map((p) => {
           const isVideo = p.file.type.startsWith("video/");
           const isBlocked = Boolean(blockedPhotoIds?.has(p.id));
-          const frame = isBlocked ? blockedFrame : photoSlotFrame(p.state);
+          const isOfflineQueued = p.state === "failed" && Boolean(p.failedOffline) && !p.unrecoverable;
+          const frame = isBlocked
+            ? blockedFrame
+            : photoSlotFrame(p.state, { offlineQueued: isOfflineQueued });
           const isCompactCheck = !isBlocked && p.state === "done" && !isVideo;
+          const tileReason =
+            p.state === "failed"
+              ? p.failReason?.trim() ||
+                (isOfflineQueued
+                  ? "Queued offline — uploads when back online"
+                  : "Upload failed — tap Retry")
+              : null;
           return (
             <div
               key={p.id}
               data-photo-blocked={isBlocked ? "multiple_receipts" : undefined}
+              data-photo-state={isOfflineQueued ? "offline-queued" : p.state}
               style={{ minWidth: 0 }}
             >
               <div
@@ -648,7 +674,7 @@ function renderPhotoThumbnails({
                       height: "100%",
                       objectFit: "cover",
                       borderRadius: 10,
-                      opacity: p.state === "done" ? 1 : 0.55,
+                      opacity: p.state === "done" ? 1 : isOfflineQueued ? 0.82 : 0.55,
                       ...frame,
                       background: "#111",
                       display: "block",
@@ -663,7 +689,7 @@ function renderPhotoThumbnails({
                       height: "100%",
                       objectFit: "cover",
                       borderRadius: 10,
-                      opacity: p.state === "done" ? 1 : 0.55,
+                      opacity: p.state === "done" ? 1 : isOfflineQueued ? 0.82 : 0.55,
                       ...frame,
                       display: "block",
                     }}
@@ -678,7 +704,9 @@ function renderPhotoThumbnails({
                         ? "#fee2e2"
                         : p.state === "done"
                           ? "#e7f6df"
-                          : "#e7e5e4",
+                          : isOfflineQueued
+                            ? "#fef3c7"
+                            : "#e7e5e4",
                       ...frame,
                     }}
                   />
@@ -692,15 +720,20 @@ function renderPhotoThumbnails({
                         ? isVideo
                           ? "Video uploaded"
                           : "Uploaded"
-                        : p.state === "failed"
-                          ? "Upload failed"
-                          : "Uploading"
+                        : isOfflineQueued
+                          ? "Queued offline"
+                          : p.state === "failed"
+                            ? "Upload failed"
+                            : "Uploading"
                   }
-                  title={isCompactCheck ? "Uploaded" : undefined}
+                  title={isCompactCheck ? "Uploaded" : tileReason ?? undefined}
                   style={
                     isBlocked
                       ? { ...photoStatusChip(p.state), background: "#b91c1c" }
-                      : photoStatusChip(p.state, { iconOnly: isCompactCheck })
+                      : photoStatusChip(p.state, {
+                          iconOnly: isCompactCheck,
+                          offlineQueued: isOfflineQueued,
+                        })
                   }
                 >
                   {isBlocked
@@ -709,9 +742,11 @@ function renderPhotoThumbnails({
                       ? isVideo
                         ? "✓ Video"
                         : "✓"
-                      : p.state === "failed"
-                        ? "Failed"
-                        : "Uploading"}
+                      : isOfflineQueued
+                        ? "Queued offline"
+                        : p.state === "failed"
+                          ? "Failed"
+                          : "Uploading"}
                 </span>
                 {canMove ? (
                   <button
@@ -762,6 +797,56 @@ function renderPhotoThumbnails({
                   ×
                 </button>
               </div>
+              {p.state === "failed" ? (
+                <div
+                  data-testid="photo-tile-failure"
+                  style={{
+                    marginTop: 5,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 4,
+                  }}
+                >
+                  <p
+                    data-testid="photo-tile-reason"
+                    style={{
+                      margin: 0,
+                      fontSize: 11,
+                      lineHeight: 1.3,
+                      fontWeight: 600,
+                      color: isOfflineQueued ? "#92400e" : "#991b1b",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {tileReason}
+                  </p>
+                  {onRetry && !p.unrecoverable ? (
+                    <button
+                      type="button"
+                      data-testid="photo-tile-retry-btn"
+                      aria-label={`Retry uploading ${p.file.name || "photo"}`}
+                      onClick={() => onRetry(p.id)}
+                      style={{
+                        width: "100%",
+                        minHeight: 34,
+                        padding: "5px 8px",
+                        borderRadius: 8,
+                        border: isOfflineQueued
+                          ? "1px solid rgba(180, 83, 9, 0.4)"
+                          : "1px solid rgba(153, 27, 27, 0.4)",
+                        background: isOfflineQueued ? "#fffbeb" : "#fef2f2",
+                        color: isOfflineQueued ? "#92400e" : "#991b1b",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        touchAction: "manipulation",
+                      }}
+                    >
+                      Retry
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           );
         })}
@@ -1154,6 +1239,7 @@ export function PhotoGrid({
   onAdd,
   onTake,
   onRemove,
+  onRetry,
   onKeep,
   onRetake,
   onReplace,
@@ -1168,6 +1254,7 @@ export function PhotoGrid({
   onAdd: () => void;
   onTake: () => void;
   onRemove: (id: string) => void;
+  onRetry?: (id: string) => void;
   onKeep?: (id: string) => void;
   onRetake?: (id: string) => void;
   onReplace?: (id: string) => void;
@@ -1274,6 +1361,7 @@ export function PhotoGrid({
       {renderPhotoThumbnails({
         photos,
         onRemove,
+        onRetry,
         onKeep,
         onRetake,
         onReplace,

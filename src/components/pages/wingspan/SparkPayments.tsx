@@ -10,9 +10,11 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useSearchParams } from "react-router";
-import { Copy, Download } from "lucide-react";
+import { ArrowUpRight, Clock, Copy, Download, ExternalLink } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import { SparkGhostLink } from "@/shared/SparkGhostButton";
+import LeafTabs from "@/motion/LeafTabs";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
@@ -29,7 +31,20 @@ type Payment = NonNullable<
   WingspanPaymentsQueryType["response"]["wingspanPayments"][number]
 >;
 
-type PaymentSortKey = "contractorName" | "contractorEmail" | "payDate" | "status" | "amount";
+type PaymentSortKey =
+  | "contractorName"
+  | "contractorEmail"
+  | "payDate"
+  | "status"
+  | "amount";
+
+type PaymentStatusTab =
+  | "all"
+  | "paid"
+  | "sent"
+  | "processing"
+  | "pending"
+  | "failed";
 
 const fmtUsd = (n: number | null | undefined) =>
   typeof n === "number"
@@ -49,6 +64,12 @@ const fmtDate = (raw: string | null | undefined) => {
   }
 };
 
+const formatStatusLabel = (raw: string | null | undefined): string => {
+  const s = (raw ?? "").trim().toLowerCase();
+  if (!s) return "—";
+  return s[0].toUpperCase() + s.slice(1);
+};
+
 const STATUS_CHIP: Record<string, string> = {
   pending: "chip chip-orange",
   processing: "chip chip-sky",
@@ -60,8 +81,11 @@ const STATUS_CHIP: Record<string, string> = {
 const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [sort, setSort] = useState<{ key: PaymentSortKey; dir: "asc" | "desc" }>({
+  const [statusFilter, setStatusFilter] = useState<PaymentStatusTab>("all");
+  const [sort, setSort] = useState<{
+    key: PaymentSortKey;
+    dir: "asc" | "desc";
+  }>({
     key: "payDate",
     dir: "desc",
   });
@@ -97,9 +121,7 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
   const status = data.wingspanStatus;
   const allPayments = useMemo<Payment[]>(
     () =>
-      (data.wingspanPayments ?? []).filter(
-        (p): p is Payment => Boolean(p),
-      ),
+      (data.wingspanPayments ?? []).filter((p): p is Payment => Boolean(p)),
     [data],
   );
 
@@ -112,10 +134,25 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
     return map;
   }, [allPayments]);
 
+  const statusTabOptions = useMemo(
+    () =>
+      (["all", "paid", "sent", "processing", "pending", "failed"] as const)
+        .filter((st) => st === "all" || (statusCounts[st] ?? 0) > 0)
+        .map((st) => ({
+          key: st,
+          label: st === "all" ? "All" : formatStatusLabel(st),
+          count: statusCounts[st] ?? 0,
+        })),
+    [statusCounts],
+  );
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
     const list = allPayments.filter((p) => {
-      if (statusFilter !== "all" && (p.status ?? "").toLowerCase() !== statusFilter) {
+      if (
+        statusFilter !== "all" &&
+        (p.status ?? "").toLowerCase() !== statusFilter
+      ) {
         return false;
       }
       if (!q) return true;
@@ -129,10 +166,14 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
     return [...list].sort((a, b) => {
       if (sort.key === "amount") return dir * ((a.amount ?? 0) - (b.amount ?? 0));
       if (sort.key === "contractorName") {
-        return dir * (a.contractorName ?? "").localeCompare(b.contractorName ?? "");
+        return (
+          dir * (a.contractorName ?? "").localeCompare(b.contractorName ?? "")
+        );
       }
       if (sort.key === "contractorEmail") {
-        return dir * (a.contractorEmail ?? "").localeCompare(b.contractorEmail ?? "");
+        return (
+          dir * (a.contractorEmail ?? "").localeCompare(b.contractorEmail ?? "")
+        );
       }
       if (sort.key === "status") {
         return dir * (a.status ?? "").localeCompare(b.status ?? "");
@@ -171,7 +212,10 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
       ]),
     ];
     downloadCsvFile(
-      sanitizeCsvFilename(periodId ? `payments-${periodId}` : "wingspan-payments", statusFilter),
+      sanitizeCsvFilename(
+        periodId ? `payments-${periodId}` : "wingspan-payments",
+        statusFilter,
+      ),
       rows.map((r) => r.map(escapeCsvCell).join(",")).join("\r\n"),
     );
   };
@@ -179,10 +223,12 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
   const copyBrief = async () => {
     const lines = [
       `${headline} (${filtered.length} payouts · Total ${fmtUsd(total)})`,
-      ...filtered.slice(0, 12).map(
-        (p) =>
-          `- ${p.contractorName ?? "BA"} · ${fmtDate(p.payDate)} · ${(p.status ?? "").toUpperCase()} · ${fmtUsd(p.amount)}`,
-      ),
+      ...filtered
+        .slice(0, 12)
+        .map(
+          (p) =>
+            `- ${p.contractorName ?? "BA"} · ${fmtDate(p.payDate)} · ${formatStatusLabel(p.status)} · ${fmtUsd(p.amount)}`,
+        ),
     ];
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
@@ -193,13 +239,21 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
   };
 
   return (
-    <div className="space-y-6 w-full max-w-[1600px]">
+    <div className="spark-scale space-y-5 w-full max-w-[1600px]">
       <SparkPageHeader
         eyebrow="Payments · Wingspan"
         title={headline}
-        support="Every disbursement synced from Wingspan. Run payouts directly in the Wingspan dashboard."
+        support="Every disbursement synced from Wingspan. Reconcile shifts in Payroll timesheet or run payouts directly in Wingspan."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <SparkGhostLink
+              to="/timesheet"
+              className="!py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5"
+            >
+              <Clock size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>Payroll timesheet</span>
+              <ArrowUpRight size={12.5} strokeWidth={1.85} aria-hidden="true" />
+            </SparkGhostLink>
             {status?.connected ? (
               <>
                 <button
@@ -207,8 +261,8 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
                   onClick={() => void copyBrief()}
                   className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs"
                 >
-                  <Copy size={13} aria-hidden />
-                  Copy Brief
+                  <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Copy brief</span>
                 </button>
                 <button
                   type="button"
@@ -216,8 +270,8 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
                   onClick={exportCsv}
                   className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
                 >
-                  <Download size={13} aria-hidden />
-                  Export CSV
+                  <Download size={13} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Export CSV</span>
                 </button>
               </>
             ) : null}
@@ -225,9 +279,10 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
               href="https://app.wingspan.app"
               target="_blank"
               rel="noopener noreferrer"
-              className="spark-btn-ghost"
+              className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs"
             >
-              Open Wingspan ↗
+              <span>Open Wingspan</span>
+              <ExternalLink size={12.5} strokeWidth={1.85} aria-hidden="true" />
             </a>
           </div>
         }
@@ -242,32 +297,88 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
         />
       ) : (
         <>
-          {/* KPI strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            <Kpi label="ROWS" value={filtered.length} />
-            <Kpi label="TOTAL" value={fmtUsd(total)} highlight />
-            <Kpi
-              label="FILTER"
-              value={periodId ? `Period ${periodId}` : "All recent"}
-            />
+          {/* Fused KPI band */}
+          <div className="spark-kpi-band">
+            <div
+              className="grid grid-cols-2 lg:grid-cols-3 gap-px"
+              style={{
+                background: "var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <div
+                className="px-4 py-3.5"
+                style={{ background: "var(--spark-surface)" }}
+              >
+                <p
+                  className="text-xs font-medium m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Disbursements
+                </p>
+                <p className="tab-num text-xl font-bold mt-1 mb-0">
+                  {filtered.length}
+                </p>
+                <p
+                  className="text-xs mt-1 mb-0 tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  of {allPayments.length} synced
+                </p>
+              </div>
+              <div
+                className="px-4 py-3.5"
+                style={{ background: "var(--spark-surface)" }}
+              >
+                <p
+                  className="text-xs font-medium m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Total disbursed
+                </p>
+                <p
+                  className="tab-num text-xl font-bold mt-1 mb-0"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                >
+                  {fmtUsd(total)}
+                </p>
+                <p
+                  className="text-xs mt-1 mb-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Across visible rows
+                </p>
+              </div>
+              <div
+                className="col-span-2 lg:col-span-1 px-4 py-3.5"
+                style={{ background: "var(--spark-surface)" }}
+              >
+                <p
+                  className="text-xs font-medium m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Pay period filter
+                </p>
+                <p className="tab-num text-xl font-bold mt-1 mb-0 truncate">
+                  {periodId ? `Period ${periodId}` : "All recent"}
+                </p>
+                <p
+                  className="text-xs mt-1 mb-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Synced from Wingspan
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="pill-group flex-wrap" role="group" aria-label="Filter payments by status">
-              {(["all", "paid", "sent", "processing", "pending", "failed"] as const)
-                .filter((st) => st === "all" || (statusCounts[st] ?? 0) > 0)
-                .map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    aria-pressed={statusFilter === st}
-                    onClick={() => setStatusFilter(st)}
-                    className={`pill-btn ${statusFilter === st ? "on" : ""}`}
-                  >
-                    {st === "all" ? "All" : st[0].toUpperCase() + st.slice(1)} ({statusCounts[st] ?? 0})
-                  </button>
-                ))}
-            </div>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter payments by status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={statusTabOptions}
+            />
             <input
               ref={searchRef}
               type="search"
@@ -275,13 +386,7 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, email, or memo… (/)"
-              className="rounded-xl text-sm w-full max-w-md"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                padding: "0.6rem 0.95rem",
-              }}
+              className="spark-input rounded-xl text-sm w-full max-w-md px-3.5 py-2"
             />
           </div>
 
@@ -289,25 +394,24 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
             <table className="w-full text-sm border-collapse min-w-[700px]">
               <thead>
                 <tr
-                  className="mono text-[10px] text-left"
+                  className="text-xs text-left"
                   style={{
-                    letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
                     borderBottom: "1px solid var(--spark-border)",
                   }}
                 >
                   {(
                     [
-                      ["contractorName", "BA", "left"],
-                      ["contractorEmail", "EMAIL", "left"],
-                      ["payDate", "PAY DATE", "left"],
-                      ["status", "STATUS", "left"],
-                      ["amount", "AMOUNT", "right"],
+                      ["contractorName", "Ambassador", "left"],
+                      ["contractorEmail", "Email", "left"],
+                      ["payDate", "Pay date", "left"],
+                      ["status", "Status", "left"],
+                      ["amount", "Amount", "right"],
                     ] as const
                   ).map(([key, label, align]) => (
                     <th
                       key={key}
-                      className={`px-4 py-3 font-semibold ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`px-4 py-3 font-medium ${align === "right" ? "text-right" : "text-left"}`}
                       aria-sort={
                         sort.key === key
                           ? sort.dir === "asc"
@@ -319,11 +423,15 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
                       <button
                         type="button"
                         onClick={() => toggleSort(key)}
-                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
-                        style={{ color: "inherit", letterSpacing: "inherit" }}
+                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-medium"
+                        style={{ color: "inherit" }}
                       >
                         {label}
-                        {sort.key === key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        {sort.key === key
+                          ? sort.dir === "asc"
+                            ? " ↑"
+                            : " ↓"
+                          : ""}
                       </button>
                     </th>
                   ))}
@@ -339,7 +447,7 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
                     >
                       {allPayments.length === 0
                         ? "No payments returned from Wingspan yet."
-                        : "No matches."}
+                        : "No matching payments."}
                     </td>
                   </tr>
                 ) : (
@@ -351,7 +459,8 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
                       <tr
                         key={p.id}
                         style={{
-                          borderTop: "1px solid rgba(var(--spark-ink-rgb),0.06)",
+                          borderTop:
+                            "1px solid rgba(var(--spark-ink-rgb),0.06)",
                         }}
                         title={p.memo ?? undefined}
                       >
@@ -372,7 +481,7 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
                         </td>
                         <td className="px-4 py-3">
                           <span className={cls}>
-                            {(p.status ?? "—").toUpperCase()}
+                            {formatStatusLabel(p.status)}
                           </span>
                         </td>
                         <td
@@ -396,7 +505,8 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
                     }}
                   >
                     <td colSpan={4} className="px-4 py-3">
-                      Total ({filtered.length} disbursement{filtered.length === 1 ? "" : "s"})
+                      Total ({filtered.length} disbursement
+                      {filtered.length === 1 ? "" : "s"})
                     </td>
                     <td
                       className="px-4 py-3 tab-num text-right"
@@ -415,30 +525,6 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
   );
 };
 
-const Kpi: React.FC<{
-  label: string;
-  value: React.ReactNode;
-  highlight?: boolean;
-}> = ({ label, value, highlight }) => (
-  <div className="spark-card p-4">
-    <p
-      className="mono text-[10px]"
-      style={{
-        letterSpacing: "0.18em",
-        color: "var(--spark-text-meta)",
-      }}
-    >
-      {label}
-    </p>
-    <p
-      className="tab-num text-2xl font-bold mt-1"
-      style={{ color: highlight ? "var(--spark-ok-ink)" : undefined }}
-    >
-      {value}
-    </p>
-  </div>
-);
-
 export default function SparkPayments() {
   const [params] = useSearchParams();
   const periodId = params.get("periodId");
@@ -447,13 +533,10 @@ export default function SparkPayments() {
     return (
       <Layout>
         <div className="max-w-2xl">
-          <h1 className="display text-3xl font-bold">Admin only.</h1>
-          <p
-            className="mt-2"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Payments is a Spark Admin surface.
-          </p>
+          <SparkPageHeader
+            title="Admin access required"
+            support="Payments is a Spark Admin surface."
+          />
         </div>
       </Layout>
     );

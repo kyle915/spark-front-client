@@ -311,10 +311,10 @@ code, kbd, samp, pre, .mono-code {
   --spark-selected-bg: rgba(var(--spark-ink-rgb), 0.14);
   --spark-selected-ink: var(--spark-text);
   --spark-bg-rgb: 10, 11, 13;
-  --spark-ok-rgb: 197, 245, 70;
-  --spark-ok-ink: #c5f546;
-  --spark-ok-bg: rgba(197, 245, 70, 0.15);
-  --spark-ok-border: rgba(197, 245, 70, 0.32);
+  --spark-ok-rgb: 110, 231, 183;
+  --spark-ok-ink: #6ee7b7;
+  --spark-ok-bg: rgba(110, 231, 183, 0.14);
+  --spark-ok-border: rgba(110, 231, 183, 0.30);
   --spark-info-ink: #7dd3fc;
   --spark-info-bg: rgba(56, 189, 248, 0.16);
   --spark-warn-badge-ink: #fde047;
@@ -356,6 +356,7 @@ code, kbd, samp, pre, .mono-code {
   --spark-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --spark-spring-duration: 0.35s;
   --spark-hit: 44px;
+  --spark-topbar-h: 48px;
   /* Type tokens: Space Grotesk display/KPIs + Geist UI body + Newsreader editorial serif. */
   --font-display: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-body: 'Geist', 'Geist Fallback', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -543,10 +544,11 @@ code, kbd, samp, pre, .mono-code {
   --spark-ink-rgb: 255, 255, 255;
   --spark-accent-rgb: 242, 243, 238;
   --spark-bg-rgb: 10, 11, 13;
-  --spark-ok-rgb: 197, 245, 70;
-  --spark-ok-ink: #c5f546;
-  --spark-ok-bg: rgba(197, 245, 70, 0.15);
-  --spark-ok-border: rgba(197, 245, 70, 0.32);
+  --spark-focus-ring: rgba(242, 243, 238, 0.78);
+  --spark-ok-rgb: 110, 231, 183;
+  --spark-ok-ink: #6ee7b7;
+  --spark-ok-bg: rgba(110, 231, 183, 0.14);
+  --spark-ok-border: rgba(110, 231, 183, 0.30);
   --spark-info-ink: #7dd3fc;
   --spark-info-bg: rgba(56, 189, 248, 0.16);
   --spark-warn-badge-ink: #fde047;
@@ -666,8 +668,8 @@ body:has(.spark-login-page) {
   box-shadow: 0 0 24px rgba(var(--spark-accent-rgb), 0.25) !important;
 }
 .spark-login-form .btn.btn-primary:hover {
-  background: #C2DF4D !important;
-  border-color: #C2DF4D !important;
+  background: #34d399 !important;
+  border-color: #34d399 !important;
   filter: brightness(1.05);
 }
 
@@ -2034,7 +2036,7 @@ a.spark-upcoming-row:focus-visible {
   color: var(--spark-text);
 }
 .nav-item.active {
-  background: transparent;
+  background: rgba(var(--spark-ink-rgb), 0.08);
   color: var(--spark-text);
   font-weight: 600;
 }
@@ -2042,11 +2044,11 @@ a.spark-upcoming-row:focus-visible {
   content: "";
   position: absolute;
   left: 0;
-  top: 28%;
-  bottom: 28%;
-  width: 2px;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
   background: var(--spark-lime);
-  border-radius: 2px;
+  border-radius: 0 3px 3px 0;
   opacity: 1;
   box-shadow: none;
 }
@@ -2786,7 +2788,7 @@ body { background: var(--spark-bg); }
 }
 .spark-subbar-sticky {
   position: sticky;
-  top: 3rem;
+  top: var(--spark-topbar-h, 48px);
   z-index: 20;
 }
 @media (min-width: 768px) {
@@ -2796,7 +2798,7 @@ body { background: var(--spark-bg); }
 }
 @media (max-width: 767px) {
   .spark-sticky-horizon {
-    top: var(--spark-topbar-h, 3.25rem);
+    top: var(--spark-topbar-h, 48px);
   }
 }
 
@@ -2810,6 +2812,9 @@ body { background: var(--spark-bg); }
   min-height: 100dvh;
 }
 @media (min-width: 768px) {
+  :root {
+    --spark-topbar-h: 58px;
+  }
   .spark-app-shell {
     background-color: #0A0B0D;
   }
@@ -3101,7 +3106,7 @@ body { background: var(--spark-bg); }
     background: #f5b942;
   }
   .spark-sidebar.is-collapsed .spark-rail-dot--lime {
-    background: #c5f546;
+    background: var(--spark-ok-ink, #34d399);
   }
   .spark-sidebar.is-collapsed .spark-sidebar-footer {
     flex-direction: column;
@@ -3273,6 +3278,12 @@ body { background: var(--spark-bg); }
   --spark-focus-offset: 2px;
   --spark-scrollbar-thumb: rgba(var(--spark-ink-rgb), 0.28);
   --spark-scrollbar-track: var(--spark-bg);
+}
+
+/* Dark portaled menus, rail flyouts, and toasts in light mode keep a crisp light focus ring. */
+.spark-dark-surface,
+.spark-toast {
+  --spark-focus-ring: rgba(242, 243, 238, 0.78);
 }
 
 /* Keyboard focus stays lime on dark ops. Paper recolors the ring below

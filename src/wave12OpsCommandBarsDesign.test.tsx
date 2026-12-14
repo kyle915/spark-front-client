@@ -54,7 +54,7 @@ describe("Wave 12 Track 4: Ops Command Bars & Calm Live Board Design", () => {
 
     expect(walkups).toContain('data-testid="walkups-command-bar"');
     expect(walkups).toContain('data-testid="walkups-tools-trigger"');
-    expect(walkups).toContain('className="pill-group"');
+    expect(walkups).toContain("<LeafTabs");
     expect(walkups).toContain("Copy Brief");
     expect(walkups).toContain("Export Walk-ups CSV");
     expect(walkups).toContain('data-testid="walkups-split-inspect-toggle"');

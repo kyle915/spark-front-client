@@ -129,6 +129,33 @@ function resolvePrimaryStoreKey(item: RecommendationItem): string | null {
   return VALID_SCOPE_STORE_KEY_RE.test(scope) ? scope : null;
 }
 
+const WorkbenchLoadingSkeleton: React.FC<{ label?: string }> = ({
+  label = "Loading recommended next actions",
+}) => (
+  <div
+    data-testid="workbench-loading-skeleton"
+    aria-busy="true"
+    aria-label={label}
+    className="divide-y divide-spark-hairline"
+  >
+    {[0, 1, 2].map((idx) => (
+      <div
+        key={idx}
+        className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3"
+      >
+        <div className="space-y-1.5 flex-1 min-w-[200px]">
+          <div className="skeleton-block h-3.5 w-36 rounded" />
+          <div className="skeleton-block h-3.5 w-3/4 rounded" />
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="skeleton-block h-7 w-16 rounded-[8px]" />
+          <div className="skeleton-block h-7 w-16 rounded-[8px]" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
 const ProbeSettledFallback: React.FC<{ onSettled: () => void }> = ({
   onSettled,
 }) => {
@@ -533,7 +560,7 @@ const WorkbenchRecommendationRow: React.FC<{
           scopeKey={item.scopeKey}
         />
         {triaged && triageEntry ? (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium mb-1 bg-spark-surface-2 text-spark-meta border border-spark-border">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium mb-1 bg-spark-surface-2 text-spark-meta border border-spark-border">
             {triageEntry.status === "done" ? "Done" : "Snoozed"}
           </span>
         ) : null}
@@ -594,15 +621,6 @@ const WorkbenchRecommendationRow: React.FC<{
                 </>
               ) : null}
 
-              <a
-                href={mailtoHref}
-                data-testid="action-row-rmm-email-link"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] no-underline bg-spark-surface text-spark-secondary border border-spark-border"
-              >
-                <Mail size={12} strokeWidth={1.75} aria-hidden="true" />
-                <span>Draft RMM email</span>
-              </a>
-
               {triaged ? (
                 <button
                   type="button"
@@ -614,88 +632,108 @@ const WorkbenchRecommendationRow: React.FC<{
                   <span>Restore</span>
                 </button>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    data-testid="action-row-done-btn"
-                    onClick={() => onMarkDone(item.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
-                  >
-                    <Check size={12} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Done</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="action-row-snooze-btn"
-                    onClick={() => onSnooze(item.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
-                  >
-                    <Clock size={12} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Snooze 7d</span>
-                  </button>
-                </>
+                <button
+                  type="button"
+                  data-testid="action-row-done-btn"
+                  onClick={() => onMarkDone(item.id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
+                >
+                  <Check size={12} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Done</span>
+                </button>
               )}
 
-              {!nonStore ? (
-                <details className="relative">
-                  <summary
-                    className="spark-btn-ghost !py-1.5 !px-2 list-none cursor-pointer inline-flex items-center justify-center [&::-webkit-details-marker]:hidden"
-                    aria-label="More store actions"
+              <details className="relative" data-testid="action-row-overflow-menu">
+                <summary
+                  className="spark-btn-ghost !py-1.5 !px-2 list-none cursor-pointer inline-flex items-center justify-center [&::-webkit-details-marker]:hidden"
+                  aria-label="More store actions"
+                >
+                  <MoreHorizontal
+                    size={14}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </summary>
+                <div className="spark-popover absolute right-0 mt-1.5 z-30 min-w-[184px] rounded-xl p-1 flex flex-col gap-0.5 bg-spark-surface border border-spark-border shadow-[var(--spark-elev-2)]">
+                  {!triaged ? (
+                    <button
+                      type="button"
+                      data-testid="action-row-snooze-btn"
+                      onClick={(e) => {
+                        e.currentTarget
+                          .closest("details")
+                          ?.removeAttribute("open");
+                        onSnooze(item.id);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+                    >
+                      <Clock size={12} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Snooze 7d</span>
+                    </button>
+                  ) : null}
+                  <a
+                    href={mailtoHref}
+                    data-testid="action-row-rmm-email-link"
+                    onClick={(e) => {
+                      e.currentTarget
+                        .closest("details")
+                        ?.removeAttribute("open");
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 no-underline transition-colors hover:bg-spark-surface-2 text-spark-text"
                   >
-                    <MoreHorizontal
-                      size={14}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </summary>
-                  <div className="spark-popover absolute right-0 mt-1.5 z-30 min-w-[176px] rounded-xl p-1 flex flex-col gap-0.5 bg-spark-surface border border-spark-border shadow-[var(--spark-elev-2)]">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.currentTarget
-                          .closest("details")
-                          ?.removeAttribute("open");
-                        setOpenAction("hold");
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
-                    >
-                      Hold
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.currentTarget
-                          .closest("details")
-                          ?.removeAttribute("open");
-                        setOpenAction("restock");
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
-                    >
-                      Restock check
-                    </button>
-                    {retailerBanner ? (
+                    <Mail size={12} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Draft RMM email</span>
+                  </a>
+                  {!nonStore ? (
+                    <>
                       <button
                         type="button"
                         onClick={(e) => {
                           e.currentTarget
                             .closest("details")
                             ?.removeAttribute("open");
-                          useBuyerPackStore.getState().openBuyerPack({
-                            retailer: retailerBanner,
-                            startDate: item.periodStart ?? undefined,
-                            endDate: item.periodEnd ?? undefined,
-                            autoGenerate: true,
-                          });
+                          setOpenAction("hold");
                         }}
                         className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
-                        title={`Build a 1-click Buyer Pitch Pack for ${retailerBanner}`}
                       >
-                        Build Buyer Pack
+                        Hold
                       </button>
-                    ) : null}
-                  </div>
-                </details>
-              ) : null}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.currentTarget
+                            .closest("details")
+                            ?.removeAttribute("open");
+                          setOpenAction("restock");
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+                      >
+                        Restock check
+                      </button>
+                      {retailerBanner ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.currentTarget
+                              .closest("details")
+                              ?.removeAttribute("open");
+                            useBuyerPackStore.getState().openBuyerPack({
+                              retailer: retailerBanner,
+                              startDate: item.periodStart ?? undefined,
+                              endDate: item.periodEnd ?? undefined,
+                              autoGenerate: true,
+                            });
+                          }}
+                          className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+                          title={`Build a 1-click Buyer Pitch Pack for ${retailerBanner}`}
+                        >
+                          Buyer Pack
+                        </button>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+              </details>
             </>
           )}
         </div>
@@ -984,7 +1022,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
         className="py-4 first:pt-0 last:pb-0 border-t border-spark-hairline first:border-t-0 space-y-2"
       >
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-spark-meta m-0">
+          <h3 className="text-xs font-semibold text-spark-meta m-0">
             Alerts
           </h3>
           <span className="text-xs text-spark-meta">From approved recaps</span>
@@ -1018,7 +1056,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
     hasRecommendations ? (
       <div className="py-4 first:pt-0 last:pb-0 border-t border-spark-hairline first:border-t-0 space-y-3.5">
         <div className="flex items-center justify-between flex-wrap gap-x-4 gap-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-spark-meta m-0">
+          <h3 className="text-xs font-semibold text-spark-meta m-0">
             Where to go next
           </h3>
           <div className="flex flex-wrap items-center gap-3 text-xs text-spark-meta">
@@ -1169,9 +1207,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
               ) : null}
             </div>
           ) : !hasAnyAllSection ? (
-            <p className="text-xs text-spark-meta m-0 py-1">
-              Loading recommended next actions…
-            </p>
+            <WorkbenchLoadingSkeleton label="Loading recommended next actions" />
           ) : (
             <div>
               {renderAlertsBlock()}
@@ -1180,16 +1216,14 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
               {hasOos ? (
                 <div className="py-4 first:pt-0 last:pb-0 border-t border-spark-hairline first:border-t-0 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-spark-meta m-0">
+                    <h3 className="text-xs font-semibold text-spark-meta m-0">
                       OOS Fix
                     </h3>
                   </div>
                   <ErrorBoundary fallback={null}>
                     <Suspense
                       fallback={
-                        <p className="text-xs text-spark-meta m-0 py-1">
-                          Loading shelf stock alerts…
-                        </p>
+                        <WorkbenchLoadingSkeleton label="Loading shelf stock alerts" />
                       }
                     >
                       <ShelfOosRadarCard
@@ -1207,16 +1241,14 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
               {hasLeads ? (
                 <div className="py-4 first:pt-0 last:pb-0 border-t border-spark-hairline first:border-t-0 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-spark-meta m-0">
+                    <h3 className="text-xs font-semibold text-spark-meta m-0">
                       Reorder &amp; promo leads
                     </h3>
                   </div>
                   <ErrorBoundary fallback={null}>
                     <Suspense
                       fallback={
-                        <p className="text-xs text-spark-meta m-0 py-1">
-                          Loading reorder and promo leads…
-                        </p>
+                        <WorkbenchLoadingSkeleton label="Loading reorder and promo leads" />
                       }
                     >
                       <FieldReorderLeadsCard
@@ -1225,6 +1257,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
                         startDate={startDate}
                         endDate={endDate}
                         embedded
+                        compactEmbedded
                       />
                     </Suspense>
                   </ErrorBoundary>
@@ -1234,21 +1267,20 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
               {hasDecks ? (
                 <div className="py-4 first:pt-0 last:pb-0 border-t border-spark-hairline first:border-t-0 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-spark-meta m-0">
+                    <h3 className="text-xs font-semibold text-spark-meta m-0">
                       Buyer activity
                     </h3>
                   </div>
                   <ErrorBoundary fallback={null}>
                     <Suspense
                       fallback={
-                        <p className="text-xs text-spark-meta m-0 py-1">
-                          Loading buyer deck activity…
-                        </p>
+                        <WorkbenchLoadingSkeleton label="Loading buyer deck activity" />
                       }
                     >
                       <SharedDeckEngagementStrip
                         tenantId={tenantId}
                         embedded
+                        compactEmbedded
                       />
                     </Suspense>
                   </ErrorBoundary>
@@ -1258,9 +1290,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
           )
         ) : activeTab === "rebook" ? (
           !insightsState.loaded ? (
-            <p className="text-xs text-spark-meta m-0 py-1">
-              Loading store recommendations…
-            </p>
+            <WorkbenchLoadingSkeleton label="Loading store recommendations" />
           ) : !hasAlerts && !hasRecommendations ? (
             <div className="flex flex-wrap items-center justify-between gap-2 py-1">
               <p className="text-xs text-spark-meta m-0">
@@ -1288,9 +1318,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
           <ErrorBoundary fallback={null}>
             <Suspense
               fallback={
-                <p className="text-xs text-spark-meta m-0 py-1">
-                  Loading shelf stock alerts…
-                </p>
+                <WorkbenchLoadingSkeleton label="Loading shelf stock alerts" />
               }
             >
               <ShelfOosRadarCard
@@ -1306,9 +1334,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
           <ErrorBoundary fallback={null}>
             <Suspense
               fallback={
-                <p className="text-xs text-spark-meta m-0 py-1">
-                  Loading reorder and promo leads…
-                </p>
+                <WorkbenchLoadingSkeleton label="Loading reorder and promo leads" />
               }
             >
               <FieldReorderLeadsCard
@@ -1317,6 +1343,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
                 startDate={startDate}
                 endDate={endDate}
                 embedded
+                compactEmbedded
               />
             </Suspense>
           </ErrorBoundary>
@@ -1324,12 +1351,14 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
           <ErrorBoundary fallback={null}>
             <Suspense
               fallback={
-                <p className="text-xs text-spark-meta m-0 py-1">
-                  Loading buyer deck activity…
-                </p>
+                <WorkbenchLoadingSkeleton label="Loading buyer deck activity" />
               }
             >
-              <SharedDeckEngagementStrip tenantId={tenantId} embedded />
+              <SharedDeckEngagementStrip
+                tenantId={tenantId}
+                embedded
+                compactEmbedded
+              />
             </Suspense>
           </ErrorBoundary>
         )}

@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { tf, useFieldLocale } from "./fieldLocale";
 
 export interface OfflineQueueInspectorItem {
@@ -17,6 +17,9 @@ export interface OfflineQueueDrawerProps {
   items: readonly OfflineQueueInspectorItem[];
   onClose: () => void;
   onRetryAll: () => void;
+  onRetryItem?: (item: OfflineQueueInspectorItem) => void;
+  onEditRecap?: (item: OfflineQueueInspectorItem) => void;
+  onDiscardRecap?: (item: OfflineQueueInspectorItem) => void;
 }
 
 const backdropStyle: CSSProperties = {
@@ -48,9 +51,18 @@ export default function OfflineQueueDrawer({
   items,
   onClose,
   onRetryAll,
+  onRetryItem,
+  onEditRecap,
+  onDiscardRecap,
 }: OfflineQueueDrawerProps) {
   const [lang] = useFieldLocale();
+  const [confirmDiscardId, setConfirmDiscardId] = useState<string | null>(null);
   if (!open) return null;
+
+  const handleClose = () => {
+    setConfirmDiscardId(null);
+    onClose();
+  };
 
   return (
     <div
@@ -59,7 +71,7 @@ export default function OfflineQueueDrawer({
       aria-modal="true"
       aria-label={tf(lang, "Offline upload queue")}
       style={backdropStyle}
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div style={sheetStyle} onClick={(e) => e.stopPropagation()}>
         <div
@@ -81,7 +93,7 @@ export default function OfflineQueueDrawer({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             style={{
               padding: "6px 10px",
               borderRadius: 10,
@@ -103,50 +115,192 @@ export default function OfflineQueueDrawer({
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
-            {items.map((item) => (
-              <div
-                key={item.id}
-                style={{
-                  borderRadius: 12,
-                  padding: "10px 12px",
-                  border: item.rejected
-                    ? "1px solid rgba(185, 28, 28, 0.35)"
-                    : "1px solid rgba(28, 25, 23, 0.12)",
-                  background: item.rejected ? "#fef2f2" : "#fafaf8",
-                }}
-              >
+            {items.map((item) => {
+              const isRecap = item.kind === "recap";
+              const confirmingDiscard = confirmDiscardId === item.id;
+              return (
                 <div
+                  key={item.id}
+                  data-testid={`offline-queue-item-${item.kind}`}
                   style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
+                    borderRadius: 12,
+                    padding: "10px 12px",
+                    border: item.rejected
+                      ? "1px solid rgba(185, 28, 28, 0.35)"
+                      : "1px solid rgba(28, 25, 23, 0.12)",
+                    background: item.rejected ? "#fef2f2" : "#fafaf8",
                   }}
                 >
-                  <strong style={{ fontSize: 13 }}>{item.title}</strong>
-                  <span
+                  <div
                     style={{
-                      fontSize: 11,
-                      fontWeight: 700,
-                      padding: "2px 7px",
-                      borderRadius: 999,
-                      background: item.rejected ? "#fee2e2" : "#fef3c7",
-                      color: item.rejected ? "#991b1b" : "#92400e",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
                     }}
                   >
-                    {item.rejected ? "Needs review" : tf(lang, "Pending sync")}
-                  </span>
-                </div>
-                <p style={{ margin: "4px 0 0", fontSize: 12, color: "#57534e" }}>
-                  {item.detail}
-                </p>
-                {item.error ? (
-                  <p style={{ margin: "4px 0 0", fontSize: 11.5, color: "#b91c1c" }}>
-                    {item.error}
+                    <strong style={{ fontSize: 13 }}>{item.title}</strong>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: "2px 7px",
+                        borderRadius: 999,
+                        background: item.rejected ? "#fee2e2" : "#fef3c7",
+                        color: item.rejected ? "#991b1b" : "#92400e",
+                      }}
+                    >
+                      {item.rejected ? "Needs review" : tf(lang, "Pending sync")}
+                    </span>
+                  </div>
+                  <p style={{ margin: "4px 0 0", fontSize: 12, color: "#57534e" }}>
+                    {item.detail}
                   </p>
-                ) : null}
-              </div>
-            ))}
+                  {item.error ? (
+                    <p style={{ margin: "4px 0 0", fontSize: 11.5, color: "#b91c1c" }}>
+                      {item.error}
+                    </p>
+                  ) : null}
+                  {isRecap ? (
+                    confirmingDiscard ? (
+                      <div
+                        data-testid="offline-queue-discard-confirm"
+                        role="alert"
+                        style={{
+                          marginTop: 10,
+                          padding: "8px 10px",
+                          borderRadius: 10,
+                          background: "#ffffff",
+                          border: "1px solid rgba(185, 28, 28, 0.35)",
+                        }}
+                      >
+                        <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: "#7f1d1d" }}>
+                          Discard this saved recap and its queued photos? This cannot be undone.
+                        </p>
+                        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                          <button
+                            type="button"
+                            data-testid="offline-queue-discard-cancel"
+                            onClick={() => setConfirmDiscardId(null)}
+                            style={{
+                              flex: 1,
+                              minHeight: 36,
+                              padding: "6px 10px",
+                              borderRadius: 8,
+                              border: "1px solid rgba(28, 25, 23, 0.18)",
+                              background: "#ffffff",
+                              color: "#1c1917",
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="offline-queue-discard-confirm-btn"
+                            onClick={() => {
+                              setConfirmDiscardId(null);
+                              onDiscardRecap?.(item);
+                            }}
+                            style={{
+                              flex: 1,
+                              minHeight: 36,
+                              padding: "6px 10px",
+                              borderRadius: 8,
+                              border: "1px solid #b91c1c",
+                              background: "#b91c1c",
+                              color: "#ffffff",
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Confirm discard
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: 6,
+                          marginTop: 9,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          data-testid="offline-queue-retry-btn"
+                          disabled={retrying || !isOnline}
+                          onClick={() =>
+                            onRetryItem ? onRetryItem(item) : onRetryAll()
+                          }
+                          style={{
+                            minHeight: 36,
+                            padding: "6px 11px",
+                            borderRadius: 8,
+                            border: "1px solid rgba(28, 25, 23, 0.22)",
+                            background: "#ffffff",
+                            color: "#1c1917",
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: retrying || !isOnline ? "not-allowed" : "pointer",
+                            opacity: retrying || !isOnline ? 0.5 : 1,
+                          }}
+                        >
+                          {retrying ? tf(lang, "Retrying…") : "Retry"}
+                        </button>
+                        {onEditRecap ? (
+                          <button
+                            type="button"
+                            data-testid="offline-queue-edit-btn"
+                            onClick={() => {
+                              setConfirmDiscardId(null);
+                              onEditRecap(item);
+                            }}
+                            style={{
+                              minHeight: 36,
+                              padding: "6px 11px",
+                              borderRadius: 8,
+                              border: "1px solid #1c1917",
+                              background: "#1c1917",
+                              color: "#ffffff",
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Edit &amp; fix
+                          </button>
+                        ) : null}
+                        {onDiscardRecap ? (
+                          <button
+                            type="button"
+                            data-testid="offline-queue-discard-btn"
+                            onClick={() => setConfirmDiscardId(item.id)}
+                            style={{
+                              minHeight: 36,
+                              padding: "6px 11px",
+                              borderRadius: 8,
+                              border: "1px solid rgba(185, 28, 28, 0.35)",
+                              background: "#ffffff",
+                              color: "#991b1b",
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Discard
+                          </button>
+                        ) : null}
+                      </div>
+                    )
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         )}
 

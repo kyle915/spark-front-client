@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
@@ -6,6 +6,8 @@ import {
   CalendarPlus,
   Check,
   Clock,
+  Copy,
+  Download,
   Link2,
   Mail,
   MapPin,
@@ -33,6 +35,7 @@ import type { StoreProfileQuery as StoreProfileQueryType } from "@api/queries/__
 import {
   StoreProfileContent,
   type ResolvedStoreMeta,
+  type StoreDrawerOverflowActions,
 } from "@/components/pages/store/SparkStoreProfile";
 import {
   actionTriageStorageKey,
@@ -437,6 +440,27 @@ const FirstTimeDoorCard: React.FC<{
           >
             View on Account Map
           </Link>
+          {banner && effectiveTenant ? (
+            <button
+              type="button"
+              data-testid="first-time-door-buyer-pack-btn"
+              onClick={() => {
+                onClose();
+                useBuyerPackStore.getState().openBuyerPack({
+                  retailer: banner,
+                  market: (state ?? target.state ?? "").trim(),
+                  tenantId: effectiveTenant,
+                  brandName: brandName ?? undefined,
+                  autoGenerate: true,
+                });
+              }}
+              className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+              title={`Build Buyer Proof Pack for ${banner}`}
+            >
+              <Presentation size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>Build banner Buyer Pack</span>
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => {
@@ -464,6 +488,7 @@ const StoreProfileDrawerContent: React.FC<{
   onClose: () => void;
   onResolvedTitle: (title: string) => void;
   onResolvedStoreMeta: (meta: ResolvedStoreMeta) => void;
+  onRegisterDrawerActions: (actions: StoreDrawerOverflowActions | null) => void;
 }> = ({
   tenantId,
   brandName,
@@ -472,6 +497,7 @@ const StoreProfileDrawerContent: React.FC<{
   onClose,
   onResolvedTitle,
   onResolvedStoreMeta,
+  onRegisterDrawerActions,
 }) => {
   const { isClient } = useSparkRole();
   const data = useLazyLoadQuery<StoreProfileQueryType>(
@@ -489,6 +515,7 @@ const StoreProfileDrawerContent: React.FC<{
 
   useEffect(() => {
     if (!isEmptyDoor || !store) return;
+    onRegisterDrawerActions(null);
     if (store.name) onResolvedTitle(store.name);
     const topSkus = [...(store.products ?? [])]
       .sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0))
@@ -500,8 +527,10 @@ const StoreProfileDrawerContent: React.FC<{
       address: store.address ?? null,
       state: store.state ?? null,
       topSkus,
+      hasStoreData: false,
+      isClient,
     });
-  }, [isEmptyDoor, store, onResolvedTitle, onResolvedStoreMeta]);
+  }, [isEmptyDoor, store, isClient, onResolvedTitle, onResolvedStoreMeta, onRegisterDrawerActions]);
 
   if (isEmptyDoor) {
     return (
@@ -527,6 +556,7 @@ const StoreProfileDrawerContent: React.FC<{
       onNavigateAway={onClose}
       onResolvedTitle={onResolvedTitle}
       onResolvedStoreMeta={onResolvedStoreMeta}
+      onRegisterDrawerActions={onRegisterDrawerActions}
     />
   );
 };
@@ -539,6 +569,7 @@ const LookupStoreKeyLoader: React.FC<{
   onResolvedStoreKey: (key: string | null) => void;
   onResolvedTitle: (title: string) => void;
   onResolvedStoreMeta: (meta: ResolvedStoreMeta) => void;
+  onRegisterDrawerActions: (actions: StoreDrawerOverflowActions | null) => void;
 }> = ({
   tenantId,
   brandName,
@@ -547,6 +578,7 @@ const LookupStoreKeyLoader: React.FC<{
   onResolvedStoreKey,
   onResolvedTitle,
   onResolvedStoreMeta,
+  onRegisterDrawerActions,
 }) => {
   const data = useLazyLoadQuery<ResolveStoreKeyQueryType>(
     ResolveStoreKeyQuery,
@@ -587,6 +619,7 @@ const LookupStoreKeyLoader: React.FC<{
       onClose={onClose}
       onResolvedTitle={onResolvedTitle}
       onResolvedStoreMeta={onResolvedStoreMeta}
+      onRegisterDrawerActions={onRegisterDrawerActions}
     />
   );
 };
@@ -599,6 +632,7 @@ const ResolvedStoreLoader: React.FC<{
   onResolvedStoreKey: (key: string | null) => void;
   onResolvedTitle: (title: string) => void;
   onResolvedStoreMeta: (meta: ResolvedStoreMeta) => void;
+  onRegisterDrawerActions: (actions: StoreDrawerOverflowActions | null) => void;
 }> = ({
   tenantId,
   brandName,
@@ -607,6 +641,7 @@ const ResolvedStoreLoader: React.FC<{
   onResolvedStoreKey,
   onResolvedTitle,
   onResolvedStoreMeta,
+  onRegisterDrawerActions,
 }) => {
   const directKey = isStoreKey(target.storeKey) ? target.storeKey.trim() : null;
 
@@ -624,6 +659,7 @@ const ResolvedStoreLoader: React.FC<{
         onClose={onClose}
         onResolvedTitle={onResolvedTitle}
         onResolvedStoreMeta={onResolvedStoreMeta}
+        onRegisterDrawerActions={onRegisterDrawerActions}
       />
     );
   }
@@ -637,6 +673,7 @@ const ResolvedStoreLoader: React.FC<{
       onResolvedStoreKey={onResolvedStoreKey}
       onResolvedTitle={onResolvedTitle}
       onResolvedStoreMeta={onResolvedStoreMeta}
+      onRegisterDrawerActions={onRegisterDrawerActions}
     />
   );
 };
@@ -661,6 +698,13 @@ export const StoreSheet: React.FC = () => {
   const [dossierCopied, setDossierCopied] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const drawerActionsRef = useRef<StoreDrawerOverflowActions | null>(null);
+  const registerDrawerActions = useCallback(
+    (actions: StoreDrawerOverflowActions | null) => {
+      drawerActionsRef.current = actions;
+    },
+    [],
+  );
 
   useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
     priority: LAYER_PRIORITY.MENU,
@@ -670,6 +714,7 @@ export const StoreSheet: React.FC = () => {
   const [openedTenantId, setOpenedTenantId] = useState<string | null>(null);
   useEffect(() => {
     setMenuOpen(false);
+    drawerActionsRef.current = null;
     if (!target) {
       setResolvedKey(null);
       setResolvedTitle("");
@@ -811,113 +856,148 @@ export const StoreSheet: React.FC = () => {
       eyebrow="Store profile"
       title={displayTitle}
       headerActions={
-        <div className="inline-flex items-center gap-1">
-          {fullPageHref ? (
-            <Link
-              to={fullPageHref}
-              onClick={closeStoreSheet}
-              aria-label="Open store view"
-              title="Open store view"
-              className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] no-underline"
+        tenant ? (
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label="More store actions"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              title="More store actions"
+              className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
               style={{
                 color: "var(--spark-text-secondary)",
                 border: "1px solid var(--spark-border)",
-                background: "var(--spark-surface)",
+                background: menuOpen ? "var(--spark-surface-2)" : "var(--spark-surface)",
               }}
             >
-              <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
-            </Link>
-          ) : null}
-          {tenant ? (
-            <div ref={menuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setMenuOpen((v) => !v)}
-                aria-label="More store actions"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                title="More store actions"
-                className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
+              <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            {menuOpen ? (
+              <div
+                role="menu"
+                aria-label="Store actions"
+                className="absolute right-0 mt-1.5 z-50 w-56 rounded-xl p-1.5 flex flex-col gap-0.5"
                 style={{
-                  color: "var(--spark-text-secondary)",
+                  background: "var(--spark-surface)",
                   border: "1px solid var(--spark-border)",
-                  background: menuOpen ? "var(--spark-surface-2)" : "var(--spark-surface)",
+                  boxShadow: "var(--spark-elev-2, 0 12px 32px rgba(0,0,0,0.2))",
                 }}
               >
-                <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-              {menuOpen ? (
-                <div
-                  role="menu"
-                  aria-label="Store actions"
-                  className="absolute right-0 mt-1.5 z-50 w-52 rounded-xl p-1.5 flex flex-col gap-0.5"
-                  style={{
-                    background: "var(--spark-surface)",
-                    border: "1px solid var(--spark-border)",
-                    boxShadow: "var(--spark-elev-2, 0 12px 32px rgba(0,0,0,0.2))",
-                  }}
-                >
-                  {chainBanner ? (
+                {resolvedMeta?.hasStoreData ? (
+                  <>
                     <button
                       type="button"
                       role="menuitem"
+                      data-testid="store-sheet-copy-brief-item"
                       onClick={() => {
                         setMenuOpen(false);
-                        closeStoreSheet();
-                        useBuyerPackStore.getState().openBuyerPack({
-                          retailer: chainBanner,
-                          market: resolvedMeta?.state ?? target?.state ?? "",
-                          tenantId: tenant,
-                          brandName,
-                          skuFocus:
-                            resolvedMeta?.topSkus && resolvedMeta.topSkus.length > 0
-                              ? resolvedMeta.topSkus
-                              : undefined,
-                          autoGenerate: true,
-                        });
+                        void drawerActionsRef.current?.copyStoreBrief();
                       }}
                       className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
                       style={{ color: "var(--spark-text)" }}
                     >
-                      <Presentation size={13} strokeWidth={1.75} aria-hidden="true" />
-                      <span>Build Buyer Pack</span>
+                      <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Copy Store Brief</span>
                     </button>
-                  ) : null}
-                  <Link
-                    to={mapHref}
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      closeStoreSheet();
-                    }}
-                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium no-underline spark-row-hover"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>View on Account Map</span>
-                  </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="store-sheet-export-csv-item"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        drawerActionsRef.current?.exportCsv();
+                      }}
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Export CSV</span>
+                    </button>
+                    {!resolvedMeta.isClient ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="store-sheet-rebook-crew-item"
+                        disabled={!resolvedMeta.canRebookCrew || resolvedMeta.rebooking}
+                        title={resolvedMeta.rebookTooltip}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          drawerActionsRef.current?.rebookLastCrew();
+                        }}
+                        className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <RotateCcw size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>
+                          {resolvedMeta.rebooking ? "Rebooking…" : "Rebook last crew"}
+                        </span>
+                      </button>
+                    ) : null}
+                    <div className="spark-row-overflow-divider" role="separator" />
+                  </>
+                ) : null}
+                {chainBanner ? (
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => {
                       setMenuOpen(false);
                       closeStoreSheet();
-                      dispatchOpenAskSpark({
-                        question: `Summarize recent conversion, units sold, and shopper feedback at ${displayTitle}.`,
+                      useBuyerPackStore.getState().openBuyerPack({
+                        retailer: chainBanner,
+                        market: resolvedMeta?.state ?? target?.state ?? "",
                         tenantId: tenant,
+                        brandName,
+                        skuFocus:
+                          resolvedMeta?.topSkus && resolvedMeta.topSkus.length > 0
+                            ? resolvedMeta.topSkus
+                            : undefined,
+                        autoGenerate: true,
                       });
                     }}
                     className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
                     style={{ color: "var(--spark-text)" }}
                   >
-                    <MessageSquare size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Ask Spark</span>
+                    <Presentation size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Build Buyer Pack</span>
                   </button>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+                ) : null}
+                <Link
+                  to={mapHref}
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    closeStoreSheet();
+                  }}
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium no-underline spark-row-hover"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>View on Account Map</span>
+                </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    closeStoreSheet();
+                    dispatchOpenAskSpark({
+                      question: `Summarize recent conversion, units sold, and shopper feedback at ${displayTitle}.`,
+                      tenantId: tenant,
+                    });
+                  }}
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <MessageSquare size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Ask Spark</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : undefined
       }
       footer={stickyFooter}
     >
@@ -947,6 +1027,7 @@ export const StoreSheet: React.FC = () => {
               onResolvedStoreKey={setResolvedKey}
               onResolvedTitle={setResolvedTitle}
               onResolvedStoreMeta={setResolvedMeta}
+              onRegisterDrawerActions={registerDrawerActions}
             />
           </Suspense>
         </ErrorBoundary>

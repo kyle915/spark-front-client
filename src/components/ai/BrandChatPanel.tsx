@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
   ArrowUpRight,
@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   Clock,
+  Copy,
   CornerDownRight,
   History,
   Mail,
@@ -175,6 +176,77 @@ function CopySlackReplyButton({ text }: { text: string }) {
         <MessageSquare size={11} strokeWidth={1.85} aria-hidden="true" />
       )}
       <span>{copied ? "Copied for Slack" : "Copy for Slack"}</span>
+    </button>
+  );
+}
+
+function formatThreadTranscript(
+  turns: readonly PanelTurn[],
+  brandName?: string | null,
+): string {
+  const header = brandName ? `Ask Spark — ${brandName}` : "Ask Spark";
+  const blocks = turns.map((t, index) => {
+    const q = repairMojibakeText(t.question).trim();
+    const body = repairMojibakeText(t.answer || "").trim();
+    const num = index + 1;
+    return [
+      `Q${num}: ${q}`,
+      body ? `A${num}: ${body}` : `A${num}: (No response)`,
+    ].join("\n");
+  });
+  return [header, ...blocks].join("\n\n");
+}
+
+function CopyThreadButton({
+  transcript,
+  disabled,
+}: {
+  transcript: string;
+  disabled?: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    if (!transcript.trim()) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(transcript);
+        setCopied(true);
+        if (timerRef.current != null) window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {
+      /* ignore clipboard denial */
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      data-testid="ask-spark-copy-thread-btn"
+      onClick={() => void handleCopy()}
+      disabled={disabled || !transcript.trim()}
+      title="Copy full Q&A thread transcript"
+      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+      style={{
+        background: "transparent",
+        color: "var(--spark-text-meta)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      {copied ? (
+        <Check size={11} strokeWidth={2.2} aria-hidden="true" />
+      ) : (
+        <Copy size={11} strokeWidth={1.85} aria-hidden="true" />
+      )}
+      <span>{copied ? "Copied" : "Copy thread"}</span>
     </button>
   );
 }
@@ -940,6 +1012,13 @@ export default function BrandChatPanel({
 
   const hasTerritoryScope =
     territoryScope.states.length > 0 || territoryScope.chains.length > 0;
+  const threadTranscript = useMemo(
+    () =>
+      turns.length > 0
+        ? formatThreadTranscript(turns, view?.brandName)
+        : "",
+    [turns, view?.brandName],
+  );
 
   const headerActions = (
       <div className="space-y-1.5">
@@ -955,7 +1034,7 @@ export default function BrandChatPanel({
           ) : null}
         </div>
         {turns.length > 0 || sessions.length > 0 ? (
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
           {sessions.length > 0 ? (
             <div ref={threadsMenuRef} className="relative">
@@ -1079,21 +1158,27 @@ export default function BrandChatPanel({
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {turns.length > 0 ? (
-            <button
-              type="button"
-              onClick={newChat}
-              disabled={Boolean(pending)}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text-meta)",
-                border: "1px solid var(--spark-border)",
-              }}
-              title="Start a fresh conversation"
-            >
-              <RotateCcw size={11} strokeWidth={1.9} />
-              <span>New chat</span>
-            </button>
+            <>
+              <CopyThreadButton
+                transcript={threadTranscript}
+                disabled={Boolean(pending)}
+              />
+              <button
+                type="button"
+                onClick={newChat}
+                disabled={Boolean(pending)}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                style={{
+                  background: "transparent",
+                  color: "var(--spark-text-meta)",
+                  border: "1px solid var(--spark-border)",
+                }}
+                title="Start a fresh conversation"
+              >
+                <RotateCcw size={11} strokeWidth={1.9} />
+                <span>New chat</span>
+              </button>
+            </>
           ) : null}
           {confirmClear ? (
             <span className="inline-flex items-center gap-1.5 text-[11px]" style={META}>

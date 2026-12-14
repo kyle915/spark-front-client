@@ -5,19 +5,23 @@ import {
   resolveAddressPlace,
 } from "@/components/inputs/googlePlacesHelpers";
 import { resolveTimezoneIdByDate } from "@/utils";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate, useParams } from "react-router";
 import {
   ArrowLeft,
   Calendar,
+  Check,
   Clock,
   ExternalLink,
   MapPin,
   Package,
   StickyNote,
+  UserRound,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import SparkConfirm from "@/shared/SparkConfirm";
 import { useAlertStore } from "@/store/alertStore";
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { RequestUuidQuery } from "@api/queries/RequestUuidQuery";
@@ -26,20 +30,23 @@ import { RmmClientsQuery } from "@/api/queries/RmmClientsQuery";
 import type { RmmClientsQuery as RmmClientsQueryType } from "@api/queries/__generated__/RmmClientsQuery.graphql";
 import { TimezonesQuery } from "@/api/queries/TimezonesQuery";
 import type { TimezonesQuery as TimezonesQueryType } from "@api/queries/__generated__/TimezonesQuery.graphql";
+import { ProductsQuery } from "@/api/queries/ProductsQuery";
+import type { ProductsQuery as ProductsQueryType } from "@api/queries/__generated__/ProductsQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import {
+  fmtVenueTime,
+  ianaForVenueTz,
+  pickHourMinute,
+  pickYmd,
+  venueLocalToUtcIso,
+} from "@/utils/venueTimezone";
 
 /**
  * Spark v2 — request edit page.
  *
- * Lean replacement for the legacy /request/edit/:uuid (RequestForm,
- * 600+ lines of old chrome). Covers the 80% of edits kyle / RMMs
- * actually do day-to-day: date, times, address, notes, store number,
- * RMM assignee. Products + line-level details are read-only here —
- * clicking 'Full edit' bounces to the legacy page for anything more complex.
- *
- * Submits via the existing updateRequest mutation, filling in
- * unchanged fields from the loaded request so the all-fields-required
- * input contract stays satisfied.
+ * Covers the everyday edits ops & RMMs make: date, times, timezone, address,
+ * store number, on-site contact (store manager name & phone), RMM assignee,
+ * SKUs, and notes — with an unsaved-changes (`isDirty` + `beforeunload`) guard.
  */
 
 async function gqlPost<T>(
@@ -55,27 +62,36 @@ async function gqlPost<T>(
   return json.data as T;
 }
 
-// NOTE: the backend (`events/types.py::_serialize_dt_for_tz`) returns
-// `start_time`, `end_time`, and `date` as **naive ISO strings in the
-// venue's local timezone** post the May 26 DST fix. We read them
-// literally rather than feeding them to `new Date()`, which would
-// re-parse them as browser-local and produce the +/-1h skew that broke
-// REQ-MJY (Kyle edited a Central event to 12pm, view rendered 2pm
-// because PDT-CDT = 2 hours). See utils/venueTimezone.ts for full
-// context.
-import {
-  fmtVenueTime,
-  ianaForVenueTz,
-  pickHourMinute,
-  pickYmd,
-  venueLocalToUtcIso,
-} from "@/utils/venueTimezone";
-// Re-export so the rest of this file's call sites keep their familiar
-// names while internally delegating to the venue-tz-aware helpers.
 const toLocalTime = pickHourMinute;
 const toLocalDate = pickYmd;
-// `fmtVenueTime` is consumed in the venue-tz banner below.
 void fmtVenueTime;
+
+type CatalogProduct = {
+  id: string;
+  name: string;
+};
+
+const TenantProductsCatalogLoader: React.FC<{
+  tenantId: string;
+  onLoaded: (items: CatalogProduct[]) => void;
+}> = ({ tenantId, onLoaded }) => {
+  const data = useLazyLoadQuery<ProductsQueryType>(
+    ProductsQuery,
+    { first: 100, filters: { tenantId } },
+    { fetchPolicy: "store-or-network" },
+  );
+  useEffect(() => {
+    const items: CatalogProduct[] = (data?.products?.edges ?? [])
+      .map((e) => e?.node)
+      .filter((n): n is NonNullable<typeof n> => Boolean(n?.id))
+      .map((n) => ({ id: String(n.id), name: n.name ?? "Unnamed SKU" }));
+    onLoaded(items);
+  }, [data, onLoaded]);
+  return null;
+};
+
+const serializeIdSet = (ids: ReadonlySet<string>): string =>
+  Array.from(ids).sort().join(",");
 
 const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
   const navigate = useNavigate();
@@ -106,6 +122,21 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
   );
 
   const request = data.request;
+  const effectiveTenantId = request?.tenant?.id
+    ? String(request.tenant.id)
+    : request?.tenantId
+      ? String(request.tenantId)
+      : (tenantId ?? "");
+
+  const initialProductIds = useMemo(
+    () =>
+      new Set(
+        (request?.products ?? [])
+          .filter((p): p is NonNullable<typeof p> => Boolean(p?.id))
+          .map((p) => String(p.id)),
+      ),
+    [request?.products],
+  );
 
   const [date, setDate] = useState(() => toLocalDate(request?.date));
   const [startTime, setStartTime] = useState(() =>
@@ -119,6 +150,12 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
       : null,
   );
   const [storeNumber, setStoreNumber] = useState(request?.storeNumber ?? "");
+  const [storeManagerName, setStoreManagerName] = useState(
+    request?.storeManagerName ?? "",
+  );
+  const [storeManagerPhone, setStoreManagerPhone] = useState(
+    request?.storeManagerPhone ?? "",
+  );
   const [notes, setNotes] = useState(request?.notes ?? "");
   const [rmmId, setRmmId] = useState(() =>
     request?.rmmAsigned?.id ? String(request.rmmAsigned.id) : "",
@@ -126,11 +163,19 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
   const [timezoneId, setTimezoneId] = useState(() =>
     request?.timezone?.id ? String(request.timezone.id) : "",
   );
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(
+    () => new Set(initialProductIds),
+  );
+  const [catalogProducts, setCatalogProducts] = useState<CatalogProduct[]>([]);
+  const [skuQuery, setSkuQuery] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [pendingLeaveTo, setPendingLeaveTo] = useState<string | null>(null);
+
+  const handleCatalogLoaded = useCallback((items: CatalogProduct[]) => {
+    setCatalogProducts(items);
+  }, []);
 
   useEffect(() => {
-    // Re-sync when the underlying request changes (e.g., another
-    // tab updated it). Cheap because RequestUuidQuery dedupes.
     setDate(toLocalDate(request?.date));
     setStartTime(toLocalTime(request?.startTime));
     setEndTime(toLocalTime(request?.endTime));
@@ -141,9 +186,12 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
         : null,
     );
     setStoreNumber(request?.storeNumber ?? "");
+    setStoreManagerName(request?.storeManagerName ?? "");
+    setStoreManagerPhone(request?.storeManagerPhone ?? "");
     setNotes(request?.notes ?? "");
     setRmmId(request?.rmmAsigned?.id ? String(request.rmmAsigned.id) : "");
     setTimezoneId(request?.timezone?.id ? String(request.timezone.id) : "");
+    setSelectedProductIds(new Set(initialProductIds));
   }, [
     request?.date,
     request?.startTime,
@@ -151,9 +199,12 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
     request?.address,
     request?.coordinates,
     request?.storeNumber,
+    request?.storeManagerName,
+    request?.storeManagerPhone,
     request?.notes,
     request?.rmmAsigned?.id,
     request?.timezone?.id,
+    initialProductIds,
   ]);
 
   const rmmOptions = useMemo(
@@ -163,6 +214,81 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
       ),
     [rmmData],
   );
+
+  // Merge tenant catalog products with any already-attached request products
+  // so archived or cross-catalog SKUs remain visible and toggleable.
+  const allProducts = useMemo<CatalogProduct[]>(() => {
+    const byId = new Map<string, CatalogProduct>();
+    for (const p of catalogProducts) {
+      byId.set(p.id, p);
+    }
+    for (const p of request?.products ?? []) {
+      if (p?.id && !byId.has(String(p.id))) {
+        byId.set(String(p.id), {
+          id: String(p.id),
+          name: p.name ?? "Unnamed SKU",
+        });
+      }
+    }
+    return Array.from(byId.values());
+  }, [catalogProducts, request?.products]);
+
+  const visibleProducts = useMemo(() => {
+    const q = skuQuery.trim().toLowerCase();
+    if (!q) return allProducts;
+    return allProducts.filter((p) => p.name.toLowerCase().includes(q));
+  }, [allProducts, skuQuery]);
+
+  const isDirty = useMemo(() => {
+    if (!request) return false;
+    return (
+      date !== toLocalDate(request.date) ||
+      startTime !== toLocalTime(request.startTime) ||
+      endTime !== toLocalTime(request.endTime) ||
+      address.trim() !== (request.address ?? "").trim() ||
+      storeNumber.trim() !== (request.storeNumber ?? "").trim() ||
+      storeManagerName.trim() !== (request.storeManagerName ?? "").trim() ||
+      storeManagerPhone.trim() !== (request.storeManagerPhone ?? "").trim() ||
+      notes.trim() !== (request.notes ?? "").trim() ||
+      rmmId !== (request.rmmAsigned?.id ? String(request.rmmAsigned.id) : "") ||
+      timezoneId !==
+        (request.timezone?.id ? String(request.timezone.id) : "") ||
+      serializeIdSet(selectedProductIds) !== serializeIdSet(initialProductIds)
+    );
+  }, [
+    request,
+    date,
+    startTime,
+    endTime,
+    address,
+    storeNumber,
+    storeManagerName,
+    storeManagerPhone,
+    notes,
+    rmmId,
+    timezoneId,
+    selectedProductIds,
+    initialProductIds,
+  ]);
+
+  // Browser tab / refresh unsaved-changes guard.
+  useEffect(() => {
+    if (!isDirty || submitting) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isDirty, submitting]);
+
+  const guardedNavigate = (to: string) => {
+    if (isDirty && !submitting) {
+      setPendingLeaveTo(to);
+      return;
+    }
+    navigate(to);
+  };
 
   if (!request) {
     return (
@@ -176,8 +302,7 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
   }
 
   const reqId = `REQ-${String(request.id).slice(-4).toUpperCase()}`;
-  const venue =
-    request.retailer?.name ?? request.name ?? "—";
+  const venue = request.retailer?.name ?? request.name ?? "—";
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -191,20 +316,6 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
     }
     setSubmitting(true);
     try {
-      // Backend UpdateRequestInput requires every field. We assemble
-      // it from the loaded request + the user's edits so unchanged
-      // fields stay unchanged.
-      //
-      // CRITICAL: interpret the time inputs as **venue-local**, not
-      // browser-local. The form labels show "12:00 PM" meaning 12pm
-      // at the venue's address, not 12pm wherever the admin happens
-      // to be sitting. Without this, a Pacific-based admin editing a
-      // Central-timezone event saved +2h off (REQ-MJY).
-      // Use the *selected* timezone, not the stored one — the admin may
-      // be correcting a mis-set zone (e.g. Alaska → Pacific). The typed
-      // wall-clock times are interpreted as local in whichever zone is
-      // chosen, and that zone is what we persist. Falls back to the
-      // request's stored tz if the selection somehow isn't in the list.
       const effectiveTimezoneId =
         (resolveTimezoneIdByDate(
           timezones,
@@ -219,8 +330,6 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
       const ianaTz = ianaForVenueTz(selectedTz);
       const startIso = venueLocalToUtcIso(date, startTime, ianaTz);
       const endIso = venueLocalToUtcIso(date, endTime, ianaTz);
-      // Date row stays anchored to midnight in the venue's tz for
-      // consistency with how the public form's date input is stored.
       const dateIso = venueLocalToUtcIso(date, "00:00", ianaTz);
       const trimmedAddress = address.trim();
       const addressChanged = trimmedAddress !== (request.address ?? "").trim();
@@ -231,9 +340,9 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
           nextCoords = [resolved.lat, resolved.lng];
         }
       }
-      const productInputs = (request.products ?? [])
-        .filter((p): p is NonNullable<typeof p> => Boolean(p))
-        .map((p) => ({ productId: String(p.id) }));
+      const productInputs = Array.from(selectedProductIds).map((productId) => ({
+        productId,
+      }));
       const input: Record<string, unknown> = {
         id: request.id,
         name: request.name ?? "Request",
@@ -256,8 +365,8 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
         billingEntityId: request.billingEntity?.id ?? null,
         rmmAsignedId: rmmId || null,
         requestorEmail: request.requestorEmail ?? null,
-        storeManagerName: request.storeManagerName ?? null,
-        storeManagerPhone: request.storeManagerPhone ?? null,
+        storeManagerName: storeManagerName.trim() || null,
+        storeManagerPhone: storeManagerPhone.trim() || null,
         details: [],
         products: productInputs,
       };
@@ -295,6 +404,17 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
       onSubmit={onSubmit}
       className="spark-page spark-fade-in spark-scale w-full max-w-3xl space-y-5"
     >
+      {effectiveTenantId ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <TenantProductsCatalogLoader
+              tenantId={effectiveTenantId}
+              onLoaded={handleCatalogLoaded}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
+
       {/* Header */}
       <header
         className="pb-4 flex items-end justify-between flex-wrap gap-3"
@@ -306,7 +426,7 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
-              onClick={() => navigate(`/request/view/${request.uuid}`)}
+              onClick={() => guardedNavigate(`/request/view/${request.uuid}`)}
               className="spark-btn-ghost !py-1 !px-2 !text-xs"
             >
               <ArrowLeft size={13} strokeWidth={1.85} aria-hidden="true" />
@@ -318,6 +438,9 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
             >
               {reqId}
             </span>
+            {isDirty ? (
+              <span className="chip chip-sm chip-orange">Unsaved changes</span>
+            ) : null}
           </div>
           <h1
             className="text-xl sm:text-2xl font-semibold tracking-tight m-0"
@@ -329,8 +452,7 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
             className="text-sm m-0"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            Update schedule, venue, routing, or notes. For products and store
-            managers, use the full form.
+            Update schedule, venue, on-site contact, SKUs, routing, or notes.
           </p>
         </div>
       </header>
@@ -408,7 +530,6 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
             </div>
           </div>
 
-          {/* Timezone — editable; save path interprets wall-clock times in selected venue tz. */}
           <div>
             <label
               htmlFor="edit-req-timezone"
@@ -543,6 +664,173 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
           </div>
         </section>
 
+        {/* On-site contact */}
+        <section
+          className="p-5 sm:p-6 space-y-4"
+          style={{
+            borderColor: "var(--spark-hairline, var(--spark-border))",
+          }}
+          aria-label="On-site contact"
+        >
+          <div className="flex items-center gap-2">
+            <UserRound
+              size={15}
+              strokeWidth={1.85}
+              style={{ color: "var(--spark-text-meta)" }}
+              aria-hidden="true"
+            />
+            <h2
+              className="text-sm font-semibold m-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              On-site contact
+            </h2>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-3.5">
+            <div>
+              <label
+                htmlFor="edit-req-contact-name"
+                className="block text-xs font-medium mb-1.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Store manager / on-site POC
+              </label>
+              <input
+                id="edit-req-contact-name"
+                type="text"
+                value={storeManagerName}
+                onChange={(e) => setStoreManagerName(e.target.value)}
+                placeholder="e.g. Jordan Reyes"
+                className="w-full rounded-lg px-3 py-2 text-sm spark-input"
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="edit-req-contact-phone"
+                className="block text-xs font-medium mb-1.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Contact phone or email
+              </label>
+              <input
+                id="edit-req-contact-phone"
+                type="text"
+                value={storeManagerPhone}
+                onChange={(e) => setStoreManagerPhone(e.target.value)}
+                placeholder="e.g. (512) 555-0148"
+                className="w-full rounded-lg px-3 py-2 text-sm spark-input"
+                style={inputStyle}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Inline SKU selector */}
+        {allProducts.length > 0 ? (
+          <section
+            className="p-5 sm:p-6 space-y-3"
+            style={{
+              borderColor: "var(--spark-hairline, var(--spark-border))",
+            }}
+            aria-label="Products"
+          >
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <Package
+                  size={15}
+                  strokeWidth={1.85}
+                  style={{ color: "var(--spark-text-meta)" }}
+                  aria-hidden="true"
+                />
+                <h2
+                  className="text-sm font-semibold m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Featured SKUs
+                </h2>
+                <span
+                  className="text-xs tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {selectedProductIds.size} selected
+                </span>
+              </div>
+              {selectedProductIds.size > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedProductIds(new Set())}
+                  className="text-xs underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Clear SKUs
+                </button>
+              ) : null}
+            </div>
+
+            {allProducts.length > 8 ? (
+              <input
+                type="search"
+                value={skuQuery}
+                onChange={(e) => setSkuQuery(e.target.value)}
+                placeholder="Filter SKUs by name…"
+                aria-label="Filter SKUs"
+                className="w-full rounded-lg px-3 py-2 text-xs spark-input"
+                style={inputStyle}
+              />
+            ) : null}
+
+            <div className="flex flex-wrap gap-1.5">
+              {visibleProducts.map((p) => {
+                const active = selectedProductIds.has(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setSelectedProductIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(p.id)) next.delete(p.id);
+                        else next.add(p.id);
+                        return next;
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium transition cursor-pointer"
+                    style={{
+                      background: active
+                        ? "var(--spark-ok-bg)"
+                        : "var(--spark-surface-2)",
+                      border: `1px solid ${
+                        active
+                          ? "var(--spark-ok-border)"
+                          : "var(--spark-hairline, var(--spark-border))"
+                      }`,
+                      color: active
+                        ? "var(--spark-ok-ink)"
+                        : "var(--spark-text-secondary)",
+                    }}
+                  >
+                    {active ? (
+                      <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+                    ) : null}
+                    <span>{p.name}</span>
+                  </button>
+                );
+              })}
+              {visibleProducts.length === 0 ? (
+                <p
+                  className="text-xs m-0 py-1"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  No SKUs match “{skuQuery.trim()}”.
+                </p>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
         {/* Notes */}
         <section
           className="p-5 sm:p-6 space-y-3"
@@ -575,73 +863,11 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
             style={inputStyle}
           />
         </section>
-
-        {/* Read-only summary of products (not editable here) */}
-        {request.products && request.products.length > 0 ? (
-          <section
-            className="p-5 sm:p-6 space-y-3"
-            style={{
-              borderColor: "var(--spark-hairline, var(--spark-border))",
-            }}
-            aria-label="Products"
-          >
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <Package
-                  size={15}
-                  strokeWidth={1.85}
-                  style={{ color: "var(--spark-text-meta)" }}
-                  aria-hidden="true"
-                />
-                <h2
-                  className="text-sm font-semibold m-0"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  Products ({request.products.length})
-                </h2>
-                <span
-                  className="text-xs"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  Read-only here
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(`/request/edit-legacy/${request.uuid}`)
-                }
-                className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
-              >
-                <span>Edit in full form</span>
-                <ExternalLink size={12} strokeWidth={1.85} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {request.products.map(
-                (p) =>
-                  p && (
-                    <span
-                      key={p.id}
-                      className="text-xs px-2.5 py-1 rounded-md font-medium"
-                      style={{
-                        background: "var(--spark-surface-2)",
-                        border: "1px solid var(--spark-hairline, var(--spark-border))",
-                        color: "var(--spark-text-secondary)",
-                      }}
-                    >
-                      {p.name}
-                    </span>
-                  ),
-              )}
-            </div>
-          </section>
-        ) : null}
       </div>
 
       {/* Sticky Save / Cancel bar */}
       <div
-        className="sticky bottom-0 z-20 -mx-1 sm:mx-0 px-4 py-3 rounded-xl flex items-center justify-between gap-3 flex-wrap"
+        className="sticky bottom-14 md:bottom-0 z-20 -mx-1 sm:mx-0 px-4 py-3 rounded-xl flex items-center justify-between gap-3 flex-wrap"
         style={{
           background: "var(--spark-surface)",
           border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -651,7 +877,7 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
       >
         <button
           type="button"
-          onClick={() => navigate(`/request/edit-legacy/${request.uuid}`)}
+          onClick={() => guardedNavigate(`/request/edit-legacy/${request.uuid}`)}
           className="spark-btn-ghost !py-2 !px-3 !text-xs"
         >
           <ExternalLink size={13} strokeWidth={1.85} aria-hidden="true" />
@@ -661,20 +887,37 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
           <button
             type="button"
             disabled={submitting}
-            onClick={() => navigate(`/request/view/${request.uuid}`)}
+            onClick={() => guardedNavigate(`/request/view/${request.uuid}`)}
             className="spark-btn-ghost !py-2 !px-3.5 !text-xs disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !isDirty}
             className="spark-btn-primary !py-2 !px-4 !text-xs disabled:opacity-50"
           >
             {submitting ? "Saving…" : "Save changes"}
           </button>
         </div>
       </div>
+
+      {pendingLeaveTo ? (
+        <SparkConfirm
+          tone="danger"
+          kicker="Unsaved changes"
+          title="Discard unsaved edits?"
+          body="You have unsaved changes on this request. Leaving now will discard them."
+          confirmLabel="Discard changes"
+          cancelLabel="Keep editing"
+          onConfirm={() => {
+            const dest = pendingLeaveTo;
+            setPendingLeaveTo(null);
+            navigate(dest);
+          }}
+          onCancel={() => setPendingLeaveTo(null)}
+        />
+      ) : null}
     </form>
   );
 };

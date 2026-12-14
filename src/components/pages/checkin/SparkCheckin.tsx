@@ -59,12 +59,15 @@ import {
 } from "./checkinStyles";
 import {
   readOpenRecap,
+  saveDraftPhotoFile,
+  writeDraftPhotos,
   writeOpenRecap,
 } from "./photoDraft";
 import {
   clearDraft,
   draftHasAnswers,
   hasRecapDraft,
+  writeDraft,
 } from "./recapDraft";
 import {
   buildShiftReceiptMetrics,
@@ -103,8 +106,11 @@ import {
   clearPartialPhotoWarning,
   clearPendingRecap,
   clearRecapRejection,
+  discardPendingRecap,
+  livePhotoStore,
   offlineRecapBanner,
   partialPhotoWarningBanner,
+  pendingRecapToDraftFields,
   readPartialPhotoWarning,
   readPendingRecap,
   queueRetryDelayMs,
@@ -2287,11 +2293,87 @@ function CheckedInFlow({
         if (queuedClockOut) await tryFlushClockOut();
         if (queuedMileage) await tryFlushMileage();
         if (queuedRoaming.length > 0) await tryFlushRoaming();
-        if (queuedRecap) await tryFlushRecap();
+        if (queuedRecap) {
+          if (queuedRecap.rejected) {
+            setQueuedRecap(clearRecapRejection(code));
+          }
+          await tryFlushRecap();
+        }
       } finally {
         setRetryingQueue(false);
       }
     })();
+  };
+
+  const handleRetryQueueItem = (item: OfflineQueueInspectorItem) => {
+    if (item.kind === "recap") {
+      if (retryingQueue || sendingQueuedRecap) return;
+      if (queuedRecap?.rejected) {
+        setQueuedRecap(clearRecapRejection(code));
+      }
+      setSendingQueuedRecap(true);
+      void tryFlushRecap().finally(() => setSendingQueuedRecap(false));
+      return;
+    }
+    handleRetryQueue();
+  };
+
+  const handleEditQueuedRecap = () => {
+    const pending = readPendingRecap(code);
+    setQueueDrawerOpen(false);
+    if (!pending) {
+      openRecap(false);
+      return;
+    }
+    const scope = pending.forceNew ? "additional" : "shift";
+    const draftFields = pendingRecapToDraftFields(pending);
+    const draftPhotos = pending.files.map((f) => ({
+      id: f.id,
+      blobName: f.blobName,
+      category: f.category,
+      name: f.filename,
+      type: f.contentType,
+      ...(f.sha256 ? { sha256: f.sha256 } : {}),
+    }));
+    writeDraft(
+      code,
+      token,
+      {
+        ...draftFields,
+        photos: draftPhotos,
+      },
+      scope,
+    );
+    writeDraftPhotos(code, token, draftPhotos);
+    void (async () => {
+      const store = livePhotoStore();
+      for (const f of pending.files) {
+        if (f.blobName) continue;
+        try {
+          const blob = await store.get(f.id);
+          if (blob) await saveDraftPhotoFile(code, token, f.id, blob);
+        } catch {
+          /* best-effort photo blob recovery */
+        }
+      }
+      setDraftWaiting(computeDraftWaiting());
+      setRecapAsNew(Boolean(pending.forceNew));
+      setShowMileageStep(false);
+      setRecapFormKey((k) => k + 1);
+      setShowRecap(true);
+    })();
+  };
+
+  const handleDiscardQueuedRecap = () => {
+    const pending = readPendingRecap(code);
+    void discardPendingRecap(code).finally(() => {
+      if (pending && pending.token === token) {
+        clearDraft(code, token);
+      }
+      setQueuedRecap(null);
+      setDraftWaiting(computeDraftWaiting());
+      setSwitchAsked("");
+    });
   };
 
   const syncPillNode = (
@@ -2309,6 +2391,9 @@ function CheckedInFlow({
             items={queueInspectorItems}
             onClose={() => setQueueDrawerOpen(false)}
             onRetryAll={handleRetryQueue}
+            onRetryItem={handleRetryQueueItem}
+            onEditRecap={handleEditQueuedRecap}
+            onDiscardRecap={handleDiscardQueuedRecap}
           />
         </Suspense>
       ) : null}
@@ -3478,7 +3563,19 @@ function CheckedInFlow({
             }}
           >
             {rejectedRecapBanner(queuedRecap.rejected)}
-            <div style={{ marginTop: 8 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.pillBtn}
+                onClick={handleEditQueuedRecap}
+                style={{
+                  borderColor: "#1c1917",
+                  background: "#1c1917",
+                  color: "#ffffff",
+                }}
+              >
+                Edit &amp; fix
+              </button>
               <button
                 type="button"
                 className={CHECKIN_CLASSES.pillBtn}

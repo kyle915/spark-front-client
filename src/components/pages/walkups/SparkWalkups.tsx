@@ -20,6 +20,7 @@ import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SidebarTabCount from "@/shared/SidebarTabCount";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import {
   downloadCsvFile,
@@ -443,29 +444,18 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
             </select>
           ) : null}
 
-          <div
-            className="pill-group"
-            role="group"
-            aria-label="Filter walk-ups by date"
-          >
-            {(
-              [
-                ["all", "All dates"],
-                ["today", "Today"],
-                ["7d", "7d"],
-                ["30d", "30d"],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setDateWindow(val)}
-                className={`pill-btn ${dateWindow === val ? "on" : ""}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <LeafTabs
+            size="sm"
+            ariaLabel="Filter walk-ups by date"
+            value={dateWindow}
+            onChange={setDateWindow}
+            options={[
+              { key: "all", label: "All dates" },
+              { key: "today", label: "Today" },
+              { key: "7d", label: "7d" },
+              { key: "30d", label: "30d" },
+            ]}
+          />
 
           <div
             className="inline-flex items-center gap-1 flex-wrap"
@@ -1200,23 +1190,17 @@ export default function SparkWalkups() {
         </Suspense>
       ) : (
         <>
-          <div className="flex items-center gap-1 mb-5">
-            {(["pending", "all"] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className="px-4 py-2 rounded-full text-sm font-semibold"
-                style={{
-                  background: filter === f ? "var(--spark-selected-bg)" : "transparent",
-                  color: filter === f ? "var(--spark-selected-ink)" : "var(--spark-text)",
-                  border:
-                    filter === f ? "none" : "1px solid var(--spark-border)",
-                }}
-              >
-                {f === "pending" ? "Needs review" : "All"}
-              </button>
-            ))}
+          <div className="mb-5">
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter walk-ups by approval status"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { key: "pending", label: "Needs review" },
+                { key: "all", label: "All" },
+              ]}
+            />
           </div>
 
           <Suspense fallback={<PanelSkeleton label="Loading walk-ups" />}>

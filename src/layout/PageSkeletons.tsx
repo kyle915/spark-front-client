@@ -32,48 +32,67 @@ export function AppShellSkeleton({
 }) {
   return (
     <div
-      className="flex min-h-[100dvh] spark-mesh"
-      style={{ background: "var(--spark-bg)", color: "var(--spark-text)" }}
+      className="spark-app-shell spark-scale flex min-h-[100dvh] md:h-[100dvh] md:overflow-hidden spark-mesh"
       aria-busy="true"
       aria-label="Loading"
     >
       <aside
-        className="w-64 shrink-0 hidden md:flex flex-col min-h-[100dvh]"
+        className="spark-sidebar spark-dark-surface w-64 shrink-0 hidden md:flex flex-col h-dvh"
         style={{
-          background: "rgba(var(--spark-bg-rgb),0.85)",
-          borderRight: "1px solid var(--spark-border)",
+          background: "#0A0B0D",
+          color: "#f2f3ee",
+          borderRight: "1px solid rgba(255, 255, 255, 0.08)",
+          ["--spark-ink-rgb" as string]: "255, 255, 255",
         }}
       >
         <div
-          className="px-5 py-5"
-          style={{ borderBottom: "1px solid var(--spark-border)" }}
+          className="h-[58px] px-5 shrink-0 flex items-center justify-between"
+          style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}
         >
-          <Block style={{ height: 28, width: 120 }} />
+          <Block style={{ height: 24, width: 108 }} />
+          <Block style={{ height: 24, width: 24, borderRadius: 6 }} />
         </div>
-        <div className="flex-1 px-4 py-4 space-y-3">
-          <Block style={{ height: 10, width: 72 }} />
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Block key={i} style={{ height: 32, width: "100%" }} />
+        <div
+          className="px-3 py-2.5 shrink-0"
+          style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}
+        >
+          <Block style={{ height: 36, width: "100%", borderRadius: 8 }} />
+        </div>
+        <div className="flex-1 px-3 py-3 space-y-2.5">
+          <Block style={{ height: 34, width: "100%", borderRadius: 8 }} />
+          <Block style={{ height: 12, width: 64, marginTop: 12 }} />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Block key={i} style={{ height: 32, width: "100%", borderRadius: 8 }} />
           ))}
-          <Block style={{ height: 10, width: 88, marginTop: 16 }} />
+          <Block style={{ height: 12, width: 84, marginTop: 14 }} />
           {[0, 1, 2].map((i) => (
-            <Block key={`b${i}`} style={{ height: 32, width: "100%" }} />
+            <Block key={`b${i}`} style={{ height: 32, width: "100%", borderRadius: 8 }} />
           ))}
+        </div>
+        <div
+          className="px-3 py-3 shrink-0 flex items-center gap-3"
+          style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
+        >
+          <Block style={{ height: 32, width: 32, borderRadius: 999 }} />
+          <div className="flex-1 space-y-1.5">
+            <Block style={{ height: 12, width: 92 }} />
+            <Block style={{ height: 10, width: 68 }} />
+          </div>
         </div>
       </aside>
-      <div className="flex flex-col flex-1 min-w-0">
+      <div className="spark-studio-frame flex flex-col flex-1 min-w-0">
         <header
-          className="h-14 shrink-0 flex items-center justify-between px-6"
-          style={{ borderBottom: "1px solid var(--spark-border)" }}
+          className="min-h-[48px] md:min-h-[51px] shrink-0 flex items-center justify-between px-3 sm:px-6"
+          style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}
         >
-          <Block style={{ height: 12, width: 140 }} />
-          <div className="flex items-center gap-3">
-            <Block style={{ height: 32, width: 160, borderRadius: 999 }} />
-            <Block style={{ height: 32, width: 32, borderRadius: 999 }} />
+          <Block style={{ height: 14, width: 136 }} />
+          <div className="flex items-center gap-2">
+            <Block style={{ height: 32, width: 156, borderRadius: 8 }} />
+            <Block style={{ height: 32, width: 32, borderRadius: 8 }} />
           </div>
         </header>
         <main className="spark-main-scroll flex-1 overflow-y-auto">
-          <div className="p-6 lg:p-10 min-h-full">
+          <div className="p-5 sm:p-6 lg:p-9 min-h-full">
             {children ?? <DashboardSkeleton />}
           </div>
         </main>
@@ -136,29 +155,41 @@ export function PanelSkeleton({ label = "Loading" }: { label?: string }) {
 export function DashboardSkeleton() {
   return (
     <div className="space-y-4 w-full" aria-busy="true" aria-label="Loading dashboard">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
-        <Block style={{ height: 28, width: 120 }} />
-        <Block style={{ height: 32, width: 220, borderRadius: 8 }} />
+      {/* Horizon bar matching Client Home sticky bar */}
+      <div className="spark-sticky-horizon py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Block style={{ height: 24, width: 132 }} />
+          <Block style={{ height: 14, width: 148 }} />
+        </div>
+        <div className="flex items-center gap-2">
+          <Block style={{ height: 32, width: 184, borderRadius: 8 }} />
+          <Block style={{ height: 32, width: 108, borderRadius: 8 }} />
+        </div>
       </div>
+
+      {/* Fused 5-KPI header band + interactive chart stage */}
       <div className="spark-card overflow-hidden">
         <div
-          className="px-4 py-2.5 flex items-center justify-between gap-3"
+          className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
           style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}
         >
-          <Block style={{ height: 18, width: 180 }} />
-          <Block style={{ height: 28, width: 140, borderRadius: 8 }} />
+          <Block style={{ height: 18, width: 184 }} />
+          <div className="flex items-center gap-2">
+            <Block style={{ height: 28, width: 112, borderRadius: 8 }} />
+            <Block style={{ height: 28, width: 136, borderRadius: 8 }} />
+          </div>
         </div>
         <div
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+          className="grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-spark-hairline"
           style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}
         >
           {[0, 1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className={`p-3.5 sm:p-4 space-y-2 ${i === 4 ? "col-span-2 sm:col-span-1" : ""}`}
+              className={`p-3.5 sm:p-4 space-y-2 ${i === 4 ? "col-span-2 lg:col-span-1" : ""}`}
             >
               <Block style={{ height: 12, width: "62%" }} />
-              <Block style={{ height: 24, width: "48%" }} />
+              <Block style={{ height: 26, width: "48%" }} />
               <Block style={{ height: 14, width: "74%" }} />
             </div>
           ))}
@@ -172,20 +203,41 @@ export function DashboardSkeleton() {
           </Block>
         </div>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-start">
-        <div className="spark-card p-4 sm:p-5 space-y-3">
-          <Block style={{ height: 18, width: 160 }} />
-          <Block style={{ height: 14, width: "92%" }} />
-          <Block style={{ height: 14, width: "84%" }} />
-          <Block style={{ height: 14, width: "70%" }} />
-        </div>
-        <div className="spark-card p-4 sm:p-5 space-y-3">
-          <Block style={{ height: 16, width: 140 }} />
-          <div className="grid grid-cols-2 gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <Block key={i} className="w-full aspect-[4/3]" style={{ borderRadius: 8 }} />
-            ))}
+
+      {/* 3-row Recommended Actions & Signals workbench skeleton */}
+      <div className="spark-card overflow-hidden">
+        <div
+          className="px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}
+        >
+          <div className="space-y-1.5">
+            <Block style={{ height: 16, width: 188 }} />
+            <Block style={{ height: 12, width: 248 }} />
           </div>
+          <Block style={{ height: 30, width: 264, borderRadius: 8 }} />
+        </div>
+        <div className="divide-y divide-spark-hairline">
+          {[0, 1, 2].map((row) => (
+            <div
+              key={row}
+              className="px-4 py-3.5 flex items-center justify-between gap-4"
+            >
+              <div className="flex items-start gap-3 flex-1 min-w-0">
+                <Block
+                  className="shrink-0 mt-0.5"
+                  style={{ height: 28, width: 28, borderRadius: 8 }}
+                />
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <Block style={{ height: 14, width: row === 0 ? "58%" : row === 1 ? "46%" : "52%" }} />
+                  <Block style={{ height: 12, width: row === 0 ? "78%" : row === 1 ? "66%" : "70%" }} />
+                </div>
+              </div>
+              <Block
+                className="shrink-0"
+                style={{ height: 30, width: 96, borderRadius: 8 }}
+              />
+            </div>
+          ))}
         </div>
       </div>
     </div>

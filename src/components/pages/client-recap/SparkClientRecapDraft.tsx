@@ -3,6 +3,8 @@ import { commitMutation, fetchQuery } from "react-relay";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkConfirm from "@/shared/SparkConfirm";
+import { LeafTabs } from "@/motion/LeafTabs";
 import environment from "@/api/relay/environment";
 import {
   ClientRecapDraftPdfQuery,
@@ -310,32 +312,33 @@ const PhotoPicker: React.FC<{
       }}
     >
       <div className="flex items-center gap-3 flex-wrap">
-        <div className="pill-group" role="group" aria-label="Which photos to choose from">
-          {(
-            [
-              [true, "Best photos"],
-              [false, "All photos"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => setBestOnly(value)}
-              aria-pressed={bestOnly === value}
-              className={`pill-btn whitespace-nowrap ${bestOnly === value ? "on" : ""}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="text-sm underline ml-auto" style={secondary} onClick={onClose}>
+        <LeafTabs
+          size="sm"
+          ariaLabel="Which photos to choose from"
+          value={bestOnly ? "best" : "all"}
+          onChange={(next) => setBestOnly(next === "best")}
+          options={[
+            { key: "best", label: "Best photos" },
+            { key: "all", label: "All photos" },
+          ]}
+        />
+        <button type="button" className="text-sm underline ml-auto cursor-pointer" style={secondary} onClick={onClose}>
           Done
         </button>
       </div>
       {photos === null ? (
-        <p className="text-sm mt-3" style={meta}>
-          Loading photos…
-        </p>
+        <div
+          aria-busy="true"
+          aria-label="Loading photos"
+          className="grid gap-3 grid-cols-2 sm:grid-cols-4 mt-3"
+        >
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="space-y-1.5">
+              <div className="skeleton-block w-full aspect-[4/3] rounded-[8px]" />
+              <div className="skeleton-block h-3 w-3/4 rounded" />
+            </div>
+          ))}
+        </div>
       ) : photos.length === 0 ? (
         <p className="text-sm mt-3" style={meta}>
           {bestOnly
@@ -488,7 +491,62 @@ const VisitRow: React.FC<{
   );
 };
 
+const DraftEditorSkeleton: React.FC = () => (
+  <div
+    data-testid="recap-draft-skeleton"
+    aria-busy="true"
+    aria-label="Loading client recap deck"
+    className="space-y-5 max-w-5xl spark-scale"
+  >
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-2">
+        <div className="skeleton-block h-7 w-52 rounded-lg" />
+        <div className="skeleton-block h-4 w-64 rounded" />
+      </div>
+      <div className="flex items-center gap-2">
+        <div className="skeleton-block h-9 w-28 rounded-lg" />
+        <div className="skeleton-block h-9 w-32 rounded-lg" />
+      </div>
+    </div>
+
+    {/* Section 1: Status & cover */}
+    <div className="spark-card p-5 space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="skeleton-block h-6 w-24 rounded-full" />
+        <div className="skeleton-block h-8 w-44 rounded-lg" />
+      </div>
+      <div className="skeleton-block h-4 w-3/4 rounded" />
+      <div className="skeleton-block h-10 w-full rounded-lg" />
+    </div>
+
+    {/* Section 2: Headline numbers */}
+    <div className="spark-card p-5 space-y-4">
+      <div className="skeleton-block h-4 w-36 rounded" />
+      <div className="grid gap-x-6 gap-y-4 grid-cols-2 sm:grid-cols-4">
+        {[0, 1, 2, 3].map((idx) => (
+          <div key={idx} className="space-y-1.5">
+            <div className="skeleton-block h-7 w-20 rounded" />
+            <div className="skeleton-block h-3 w-24 rounded" />
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* Section 3: Summary & photos */}
+    <div className="spark-card p-5 space-y-4">
+      <div className="skeleton-block h-4 w-44 rounded" />
+      <div className="skeleton-block h-24 w-full rounded-lg" />
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+        {[0, 1, 2, 3].map((idx) => (
+          <div key={idx} className="skeleton-block w-full aspect-[4/3] rounded-lg" />
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
 const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
+  const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -508,6 +566,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
   const [downloading, setDownloading] = useState(false);
   const [downloadingPptx, setDownloadingPptx] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [pendingLeaveTo, setPendingLeaveTo] = useState<string | null>(null);
 
   const apply = useCallback((d: Draft) => {
     const loadedPhotos = d.photos.map((p) => ({ ...p }));
@@ -583,6 +642,48 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
   );
   const dirty = saved ? isDirty(saved, current) : false;
   const canEdit = Boolean(draft?.canEdit);
+  const hasUnsavedChanges = canEdit && dirty;
+
+  useEffect(() => {
+    if (!hasUnsavedChanges || typeof window === "undefined") return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges || typeof document === "undefined") return;
+    const onDocumentClick = (e: MouseEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.button !== 0 ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey
+      ) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) {
+        return;
+      }
+      const rawHref = anchor.getAttribute("href") ?? "";
+      if (!rawHref.startsWith("/") || rawHref.startsWith("//")) return;
+      if (rawHref === `${window.location.pathname}${window.location.search}`) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      setPendingLeaveTo(rawHref);
+    };
+    document.addEventListener("click", onDocumentClick, true);
+    return () => document.removeEventListener("click", onDocumentClick, true);
+  }, [hasUnsavedChanges]);
 
   const save = useCallback(
     () =>
@@ -751,9 +852,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
   if (!draft) {
     return (
       <Layout>
-        <p className="text-sm spark-scale" style={meta}>
-          Loading the deck…
-        </p>
+        <DraftEditorSkeleton />
       </Layout>
     );
   }
@@ -1121,11 +1220,36 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
         </fieldset>
 
         <p className="text-xs" style={meta}>
-          <Link to="/reports/client-recap" className="underline" style={{ color: "inherit" }}>
+          <Link
+            to="/reports/client-recap"
+            className="underline"
+            style={{ color: "inherit" }}
+            onClick={(e) => {
+              if (!hasUnsavedChanges) return;
+              e.preventDefault();
+              setPendingLeaveTo("/reports/client-recap");
+            }}
+          >
             All decks
           </Link>
         </p>
       </div>
+      {pendingLeaveTo ? (
+        <SparkConfirm
+          kicker="Unsaved changes"
+          title="Leave without saving?"
+          body="Your edits to this client recap deck have not been saved yet. Leaving now will discard them."
+          confirmLabel="Leave without saving"
+          cancelLabel="Keep editing"
+          tone="default"
+          onConfirm={() => {
+            const dest = pendingLeaveTo;
+            setPendingLeaveTo(null);
+            navigate(dest);
+          }}
+          onCancel={() => setPendingLeaveTo(null)}
+        />
+      ) : null}
     </Layout>
   );
 };

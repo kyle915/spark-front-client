@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { Check, Copy, Download, Link2, Printer } from "lucide-react";
+import { Check, ChevronDown, Copy, Download, Link2, Printer } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import {
   buildProgramSummaryCsv,
@@ -83,7 +85,7 @@ export function ProgramProofTriptych({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
         <span
-          className="mono text-[10px] font-semibold uppercase tracking-[0.16em]"
+          className="mono text-xs font-semibold uppercase tracking-[0.12em]"
           style={{ color: muted }}
         >
           Verified field proof
@@ -150,21 +152,20 @@ const PublicProgram: React.FC = () => {
   const [selectedMarket, setSelectedMarket] = useState<string>("");
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
+  const [mobileExportOpen, setMobileExportOpen] = useState(false);
+  const mobileExportRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+
+  useDismissableLayer(
+    mobileExportOpen,
+    () => setMobileExportOpen(false),
+    mobileExportRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const prev = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", "spark-v2");
-    return () => {
-      if (prev) root.setAttribute("data-theme", prev);
-      else root.removeAttribute("data-theme");
     };
   }, []);
 
@@ -206,63 +207,67 @@ const PublicProgram: React.FC = () => {
 
   if (loading) {
     return (
-      <RecapDocument page>
-        <main
-          className="recap-doc-body space-y-6"
-          aria-busy="true"
-          aria-label="Loading field program summary"
-        >
-          <header className="px-1 pt-1 space-y-2">
-            <div
-              className="skeleton-block rounded"
-              style={{ height: 12, width: 140 }}
-            />
-            <div
-              className="skeleton-block rounded-lg"
-              style={{ height: 34, width: "min(56%, 320px)" }}
-            />
-          </header>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((i) => (
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <RecapDocument page>
+          <main
+            className="recap-doc-body space-y-6"
+            aria-busy="true"
+            aria-label="Loading field program summary"
+          >
+            <header className="px-1 pt-1 space-y-2">
               <div
-                key={i}
-                className="rounded-2xl p-4 space-y-2"
-                style={{
-                  background: "#ffffff",
-                  border: `1px solid ${border}`,
-                }}
-              >
-                <div
-                  className="skeleton-block rounded"
-                  style={{ height: 11, width: 70 }}
-                />
-                <div
-                  className="skeleton-block rounded"
-                  style={{ height: 26, width: 58 }}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="skeleton-block rounded-xl"
-                style={{ aspectRatio: "4 / 3" }}
+                className="skeleton-block rounded"
+                style={{ height: 12, width: 140 }}
               />
-            ))}
-          </div>
-        </main>
-      </RecapDocument>
+              <div
+                className="skeleton-block rounded-lg"
+                style={{ height: 34, width: "min(56%, 320px)" }}
+              />
+            </header>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="rounded-2xl p-4 space-y-2"
+                  style={{
+                    background: "#ffffff",
+                    border: `1px solid ${border}`,
+                  }}
+                >
+                  <div
+                    className="skeleton-block rounded"
+                    style={{ height: 11, width: 70 }}
+                  />
+                  <div
+                    className="skeleton-block rounded"
+                    style={{ height: 26, width: 58 }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="skeleton-block rounded-xl"
+                  style={{ aspectRatio: "4 / 3" }}
+                />
+              ))}
+            </div>
+          </main>
+        </RecapDocument>
+      </PublicPaperAppearanceGuard>
     );
   }
   if (error || !data) {
     return (
-      <PublicDeadLink
-        eyebrow="Field program"
-        title="This program page is unavailable."
-        message={error ?? ""}
-      />
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <PublicDeadLink
+          eyebrow="Field program"
+          title="This program page is unavailable."
+          message={error ?? ""}
+        />
+      </PublicPaperAppearanceGuard>
     );
   }
 
@@ -351,84 +356,190 @@ const PublicProgram: React.FC = () => {
     }
   };
 
+  const handleDownloadCsv = () => {
+    const csv = buildProgramSummaryCsv(data);
+    downloadCsvFile(
+      sanitizeCsvFilename(data.brand, "program-summary"),
+      csv,
+    );
+  };
+
   return (
-    <>
+    <PublicPaperAppearanceGuard className="min-h-dvh">
       <RecapDocument
         page
         brandName={data.brand}
         status="APPROVED"
         actions={
-          <div className="no-print print:hidden flex items-center gap-2 flex-wrap shrink-0">
-            <button
-              type="button"
-              data-testid="public-program-copy-link-btn"
-              onClick={() => void handleCopyLink()}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-              style={{
-                background: "#ffffff",
-                color: text,
-                border: `1px solid ${border}`,
-              }}
-              title="Copy link to this field program page"
-            >
-              {copiedLink ? (
-                <Check size={13} strokeWidth={2.1} aria-hidden="true" />
-              ) : (
-                <Link2 size={13} strokeWidth={1.9} aria-hidden="true" />
-              )}
-              <span>{copiedLink ? "Link copied" : "Copy link"}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="public-program-copy-brief-btn"
-              onClick={() => void handleCopyBrief()}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-              style={{
-                background: "#ffffff",
-                color: text,
-                border: `1px solid ${border}`,
-              }}
-              title="Copy a plain-text executive summary of this program"
-            >
-              {copiedBrief ? (
-                <Check size={13} strokeWidth={2.1} aria-hidden="true" />
-              ) : (
-                <Copy size={13} strokeWidth={1.9} aria-hidden="true" />
-              )}
-              <span>{copiedBrief ? "Brief copied" : "Copy brief"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const csv = buildProgramSummaryCsv(data);
-                downloadCsvFile(
-                  sanitizeCsvFilename(data.brand, "program-summary"),
-                  csv,
-                );
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-              style={{
-                background: "#ffffff",
-                color: text,
-                border: `1px solid ${border}`,
-              }}
-            >
-              <Download size={13} strokeWidth={1.9} aria-hidden="true" />
-              <span>Download CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-              style={{
-                background: "#14160f",
-                color: "#ffffff",
-                border: "1px solid #14160f",
-              }}
-            >
-              <Printer size={13} strokeWidth={1.9} aria-hidden="true" />
-              <span>Print / Save PDF</span>
-            </button>
+          <div
+            data-no-print="true"
+            className="no-print print:hidden flex items-center gap-2 shrink-0"
+          >
+            <div className="hidden sm:inline-flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                data-testid="public-program-copy-link-btn"
+                onClick={() => void handleCopyLink()}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                style={{
+                  background: "#ffffff",
+                  color: text,
+                  border: `1px solid ${border}`,
+                }}
+                title="Copy link to this field program page"
+              >
+                {copiedLink ? (
+                  <Check size={13} strokeWidth={2.1} aria-hidden="true" />
+                ) : (
+                  <Link2 size={13} strokeWidth={1.9} aria-hidden="true" />
+                )}
+                <span>{copiedLink ? "Link copied" : "Copy link"}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="public-program-copy-brief-btn"
+                onClick={() => void handleCopyBrief()}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                style={{
+                  background: "#ffffff",
+                  color: text,
+                  border: `1px solid ${border}`,
+                }}
+                title="Copy a plain-text executive summary of this program"
+              >
+                {copiedBrief ? (
+                  <Check size={13} strokeWidth={2.1} aria-hidden="true" />
+                ) : (
+                  <Copy size={13} strokeWidth={1.9} aria-hidden="true" />
+                )}
+                <span>{copiedBrief ? "Brief copied" : "Copy brief"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadCsv}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                style={{
+                  background: "#ffffff",
+                  color: text,
+                  border: `1px solid ${border}`,
+                }}
+              >
+                <Download size={13} strokeWidth={1.9} aria-hidden="true" />
+                <span>Download CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                style={{
+                  background: "#14160f",
+                  color: "#ffffff",
+                  border: "1px solid #14160f",
+                }}
+              >
+                <Printer size={13} strokeWidth={1.9} aria-hidden="true" />
+                <span>Print / Save PDF</span>
+              </button>
+            </div>
+
+            <div ref={mobileExportRef} className="relative sm:hidden">
+              <button
+                type="button"
+                data-testid="public-program-mobile-export-btn"
+                aria-haspopup="menu"
+                aria-expanded={mobileExportOpen}
+                onClick={() => setMobileExportOpen((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                style={{
+                  background: "#14160f",
+                  color: "#ffffff",
+                  border: "1px solid #14160f",
+                }}
+              >
+                <Download size={13} strokeWidth={1.9} aria-hidden="true" />
+                <span>Export / Share</span>
+                <ChevronDown
+                  size={12}
+                  strokeWidth={2}
+                  className={`transition-transform duration-150 ${mobileExportOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+              {mobileExportOpen ? (
+                <div
+                  role="menu"
+                  aria-label="Export or share program"
+                  data-testid="public-program-mobile-export-menu"
+                  className="absolute right-0 mt-1.5 w-48 rounded-xl p-1.5 z-30 space-y-0.5"
+                  style={{
+                    background: "#ffffff",
+                    border: `1px solid ${border}`,
+                    boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      void handleCopyLink();
+                      setMobileExportOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    style={{ color: text }}
+                  >
+                    {copiedLink ? (
+                      <Check size={13} strokeWidth={2.1} aria-hidden="true" />
+                    ) : (
+                      <Link2 size={13} strokeWidth={1.85} aria-hidden="true" />
+                    )}
+                    <span>{copiedLink ? "Link copied" : "Copy link"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      void handleCopyBrief();
+                      setMobileExportOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    style={{ color: text }}
+                  >
+                    {copiedBrief ? (
+                      <Check size={13} strokeWidth={2.1} aria-hidden="true" />
+                    ) : (
+                      <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
+                    )}
+                    <span>{copiedBrief ? "Brief copied" : "Copy brief"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileExportOpen(false);
+                      handleDownloadCsv();
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    style={{ color: text }}
+                  >
+                    <Download size={13} strokeWidth={1.85} aria-hidden="true" />
+                    <span>Download CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileExportOpen(false);
+                      window.print();
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    style={{ color: text }}
+                  >
+                    <Printer size={13} strokeWidth={1.85} aria-hidden="true" />
+                    <span>Print / Save PDF</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
         }
       >
@@ -733,7 +844,7 @@ const PublicProgram: React.FC = () => {
           loop
         />
       ) : null}
-    </>
+    </PublicPaperAppearanceGuard>
   );
 };
 

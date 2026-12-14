@@ -28,6 +28,8 @@ export interface FieldReorderLeadsCardProps {
   startDate?: string | null;
   endDate?: string | null;
   embedded?: boolean;
+  /** Suppress duplicate inner <h2> and nested <LeafTabs> when embedded inside ClientRecommendedActionsWorkbench. */
+  compactEmbedded?: boolean;
 }
 
 /**
@@ -59,6 +61,7 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
   startDate,
   endDate,
   embedded = false,
+  compactEmbedded = false,
 }) => {
   const [filter, setFilter] = useState<FieldLeadFilterKey>("all");
   const [expanded, setExpanded] = useState(false);
@@ -162,54 +165,73 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
       className={embedded ? "space-y-3.5" : "spark-card p-4 sm:p-5 space-y-3.5"}
       aria-label="Reorder and competitor promo leads"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h2
-              className="text-base font-semibold m-0"
-              style={{ color: "var(--spark-text)", letterSpacing: "-0.015em" }}
-            >
-              Reorder &amp; promo leads
-            </h2>
-            <span
-              className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text-secondary)",
-              }}
-            >
-              {scopedAll.length} {scopedAll.length === 1 ? "store" : "stores"}
-            </span>
-          </div>
-          <p
-            className="text-xs mt-0.5 mb-0"
+      {compactEmbedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span
+            className="tab-num"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            Actionable restock requests, buyer contacts, and competitor shelf promos captured during recent activations.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap max-w-full">
-          <div className="max-w-full overflow-x-auto spark-scroll-fade">
-            <LeafTabs
-              ariaLabel="Filter store signals"
-              size="sm"
-              value={filter}
-              onChange={setFilter}
-              options={pills}
-            />
-          </div>
+            {scopedAll.length} {scopedAll.length === 1 ? "store" : "stores"} with recent field signals
+          </span>
           <Link
             to="/account-map"
-            className="text-xs font-medium inline-flex items-center gap-1 no-underline hover:underline px-2 py-1"
+            className="text-xs font-medium inline-flex items-center gap-1 no-underline hover:underline"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             <MapPin size={12.5} strokeWidth={1.9} aria-hidden />
             <span>Account map</span>
           </Link>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2
+                className="text-base font-semibold m-0"
+                style={{ color: "var(--spark-text)", letterSpacing: "-0.015em" }}
+              >
+                Reorder &amp; promo leads
+              </h2>
+              <span
+                className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                }}
+              >
+                {scopedAll.length} {scopedAll.length === 1 ? "store" : "stores"}
+              </span>
+            </div>
+            <p
+              className="text-xs mt-0.5 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Actionable restock requests, buyer contacts, and competitor shelf promos captured during recent activations.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap max-w-full">
+            <div className="max-w-full overflow-x-auto spark-scroll-fade">
+              <LeafTabs
+                ariaLabel="Filter store signals"
+                size="sm"
+                value={filter}
+                onChange={setFilter}
+                options={pills}
+              />
+            </div>
+            <Link
+              to="/account-map"
+              className="text-xs font-medium inline-flex items-center gap-1 no-underline hover:underline px-2 py-1"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <MapPin size={12.5} strokeWidth={1.9} aria-hidden />
+              <span>Account map</span>
+            </Link>
+          </div>
+        </div>
+      )}
 
       <ul
         className="divide-y m-0 p-0 list-none border-t"
@@ -302,13 +324,16 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
                         className="text-xs m-0 flex items-start gap-1.5 leading-snug"
                         style={{ color: "var(--spark-text)" }}
                       >
-                        <PackageCheck
-                          size={13}
-                          strokeWidth={2}
-                          className="shrink-0 mt-0.5"
-                          style={{ color: "var(--spark-good, #16a34a)" }}
+                        <span
+                          className="inline-flex items-center justify-center w-4 h-4 rounded shrink-0 mt-0.5"
+                          style={{
+                            background: "var(--spark-ok-bg)",
+                            color: "var(--spark-ok-ink)",
+                          }}
                           aria-hidden
-                        />
+                        >
+                          <PackageCheck size={11.5} strokeWidth={2} />
+                        </span>
                         <span>
                           <strong className="font-semibold">Reorder lead:</strong>{" "}
                           {row.reorderOpportunity}
@@ -321,13 +346,16 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
                         className="text-xs m-0 flex items-start gap-1.5 leading-snug"
                         style={{ color: "var(--spark-text)" }}
                       >
-                        <AlertTriangle
-                          size={13}
-                          strokeWidth={2}
-                          className="shrink-0 mt-0.5"
-                          style={{ color: "var(--spark-warn, #d97706)" }}
+                        <span
+                          className="inline-flex items-center justify-center w-4 h-4 rounded shrink-0 mt-0.5"
+                          style={{
+                            background: "var(--spark-warn-bg)",
+                            color: "var(--spark-warn-ink)",
+                          }}
                           aria-hidden
-                        />
+                        >
+                          <AlertTriangle size={11.5} strokeWidth={2} />
+                        </span>
                         <span>
                           <strong className="font-semibold">Stockout risk:</strong>{" "}
                           {row.stockoutRisk}

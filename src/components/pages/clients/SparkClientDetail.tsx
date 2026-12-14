@@ -11,19 +11,15 @@
 import React, { lazy, Suspense, useMemo, useState } from "react";
 import { graphql } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import { LeafTabs } from "@/motion/LeafTabs";
 import AskAiButton from "@/components/ai/AskAiButton";
 import { askAiSubjectName } from "@/components/ai/askAiSubjectName";
-import TenantKpiComparison from "@/components/ai/TenantKpiComparison";
-import TenantGoalsPanel from "@/components/ai/TenantGoalsPanel";
-import TenantInsightsPanel from "@/components/ai/TenantInsightsPanel";
-import WeeklySummaryCard from "@/components/ai/WeeklySummaryCard";
-import TenantBaLeaderboard from "@/components/ai/TenantBaLeaderboard";
 import { UsersQuery } from "@/api/queries/UsersQuery";
 import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
 import {
@@ -33,7 +29,20 @@ import {
 import type { SparkClientDetailTenantQuery as TenantDetailQueryType } from "./__generated__/SparkClientDetailTenantQuery.graphql";
 
 const TenantKpiCharts = lazy(() => import("@/components/ai/TenantKpiCharts"));
+const TenantKpiComparison = lazy(
+  () => import("@/components/ai/TenantKpiComparison"),
+);
+const WeeklySummaryCard = lazy(
+  () => import("@/components/ai/WeeklySummaryCard"),
+);
+const TenantGoalsPanel = lazy(() => import("@/components/ai/TenantGoalsPanel"));
+const TenantInsightsPanel = lazy(
+  () => import("@/components/ai/TenantInsightsPanel"),
+);
 const TenantGeoHeatmap = lazy(() => import("@/components/ai/TenantGeoHeatmap"));
+const TenantBaLeaderboard = lazy(
+  () => import("@/components/ai/TenantBaLeaderboard"),
+);
 const InviteUserModal = lazy(
   () => import("@/components/pages/people/InviteUserModal"),
 );
@@ -42,6 +51,16 @@ const DistributorAssignmentsPanel = lazy(
   () => import("./DistributorAssignmentsPanel"),
 );
 const BillingEntitiesPanel = lazy(() => import("./BillingEntitiesPanel"));
+
+type ClientDetailTab = "overview" | "billing" | "insights";
+
+function parseClientDetailTab(raw: string | null): ClientDetailTab {
+  const norm = (raw ?? "").trim().toLowerCase();
+  if (norm === "billing" || norm === "insights" || norm === "overview") {
+    return norm;
+  }
+  return "overview";
+}
 
 const TenantDetailQuery = graphql`
   query SparkClientDetailTenantQuery($id: ID!) {
@@ -72,10 +91,18 @@ const displayName = (u: UserNode) =>
 
 const CardFallback: React.FC<{ label: string }> = ({ label }) => (
   <div
-    className="spark-card p-6 text-center text-sm"
-    style={{ color: "var(--spark-text-meta)" }}
+    className="spark-card p-5 space-y-3"
+    role="status"
+    aria-busy="true"
+    aria-label={label}
   >
-    {label}
+    <div className="skeleton-block h-3 w-28 rounded" />
+    <div className="skeleton-block h-5 w-48 rounded" />
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+      <div className="skeleton-block h-16 rounded-xl" />
+      <div className="skeleton-block h-16 rounded-xl" />
+      <div className="skeleton-block h-16 rounded-xl" />
+    </div>
   </div>
 );
 
@@ -311,6 +338,7 @@ const ClientStakeholdersBody: React.FC<{
 
 const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const state = (location.state as ClientDetailState | null) ?? null;
 
   const fallbackName = state?.clientName?.trim() || "";
@@ -318,6 +346,14 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const [brandName, setBrandName] = useState<string>(fallbackName);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [rosterKey, setRosterKey] = useState(0);
+
+  const activeTab = parseClientDetailTab(searchParams.get("tab"));
+  const setActiveTab = (next: ClientDetailTab) => {
+    const updated = new URLSearchParams(searchParams);
+    if (next === "overview") updated.delete("tab");
+    else updated.set("tab", next);
+    setSearchParams(updated, { replace: true });
+  };
 
   return (
     <div className="space-y-6 max-w-7xl">
@@ -349,7 +385,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 className="display text-4xl font-bold mt-2 truncate"
                 style={{ letterSpacing: "-0.04em" }}
               >
-                {fallbackName || "Loading client…"}
+                {fallbackName || "Client workspace"}
               </h1>
             </div>
           </div>
@@ -363,52 +399,74 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         />
       </Suspense>
 
-      <Suspense fallback={<CardFallback label="Loading brand stakeholders…" />}>
-        <ClientStakeholdersBody
-          tenantId={tenantId}
-          fetchKey={rosterKey}
-          onOpenInvite={() => setInviteOpen(true)}
+      <div data-testid="client-detail-tabs">
+        <LeafTabs
+          size="sm"
+          ariaLabel="Client workspace sections"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { key: "overview", label: "Overview" },
+            { key: "billing", label: "Account & Billing" },
+            { key: "insights", label: "Insights & Field" },
+          ]}
         />
-      </Suspense>
+      </div>
 
-      <Suspense fallback={<CardFallback label="Loading billing entities…" />}>
-        <BillingEntitiesPanel tenantId={tenantId} />
-      </Suspense>
+      {activeTab === "overview" ? (
+        <div className="space-y-6" data-testid="client-detail-tab-overview">
+          <Suspense fallback={<CardFallback label="Loading program KPIs" />}>
+            <TenantKpiCharts tenantId={tenantId} />
+          </Suspense>
 
-      <Suspense fallback={<CardFallback label="Loading Close CRM Sales Assist…" />}>
-        <CloseSalesAssistCard
-          tenantId={tenantId}
-          brandName={brandName || fallbackName || undefined}
-        />
-      </Suspense>
+          <Suspense fallback={<CardFallback label="Loading period comparison" />}>
+            <TenantKpiComparison tenantId={tenantId} />
+          </Suspense>
 
-      <Suspense fallback={<CardFallback label="Loading program KPIs…" />}>
-        <TenantKpiCharts tenantId={tenantId} />
-      </Suspense>
+          <Suspense fallback={<CardFallback label="Loading weekly summary" />}>
+            <WeeklySummaryCard tenantId={tenantId} />
+          </Suspense>
 
-      <Suspense fallback={<CardFallback label="Loading period comparison…" />}>
-        <TenantKpiComparison tenantId={tenantId} />
-      </Suspense>
+          <Suspense fallback={<CardFallback label="Loading goals" />}>
+            <TenantGoalsPanel tenantId={tenantId} />
+          </Suspense>
+        </div>
+      ) : activeTab === "billing" ? (
+        <div className="space-y-6" data-testid="client-detail-tab-billing">
+          <Suspense fallback={<CardFallback label="Loading brand stakeholders" />}>
+            <ClientStakeholdersBody
+              tenantId={tenantId}
+              fetchKey={rosterKey}
+              onOpenInvite={() => setInviteOpen(true)}
+            />
+          </Suspense>
 
-      <Suspense fallback={<CardFallback label="Loading insights…" />}>
-        <TenantInsightsPanel tenantId={tenantId} />
-      </Suspense>
+          <Suspense fallback={<CardFallback label="Loading billing entities" />}>
+            <BillingEntitiesPanel tenantId={tenantId} />
+          </Suspense>
 
-      <WeeklySummaryCard tenantId={tenantId} />
+          <Suspense fallback={<CardFallback label="Loading Close CRM Sales Assist" />}>
+            <CloseSalesAssistCard
+              tenantId={tenantId}
+              brandName={brandName || fallbackName || undefined}
+            />
+          </Suspense>
+        </div>
+      ) : (
+        <div className="space-y-6" data-testid="client-detail-tab-insights">
+          <Suspense fallback={<CardFallback label="Loading insights" />}>
+            <TenantInsightsPanel tenantId={tenantId} />
+          </Suspense>
 
-      <Suspense fallback={<CardFallback label="Loading goals…" />}>
-        <TenantGoalsPanel tenantId={tenantId} />
-      </Suspense>
+          <Suspense fallback={<CardFallback label="Loading geographic performance" />}>
+            <TenantGeoHeatmap tenantId={tenantId} />
+          </Suspense>
 
-      <Suspense
-        fallback={<CardFallback label="Loading geographic performance…" />}
-      >
-        <TenantGeoHeatmap tenantId={tenantId} />
-      </Suspense>
-
-      <Suspense fallback={<CardFallback label="Loading field team…" />}>
-        <TenantBaLeaderboard tenantId={tenantId} />
-      </Suspense>
+          <Suspense fallback={<CardFallback label="Loading field team" />}>
+            <TenantBaLeaderboard tenantId={tenantId} />
+          </Suspense>
+        </div>
+      )}
 
       {inviteOpen && (
         <Suspense fallback={null}>

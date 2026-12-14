@@ -70,6 +70,10 @@ import { RemoveRecapFileMutation } from "@/api/mutations/RemoveRecapFileMutation
 import type { RemoveRecapFileMutation as RemoveRecapFileMutationType } from "@/api/mutations/__generated__/RemoveRecapFileMutation.graphql";
 import { DeleteRecapMutation } from "@/api/mutations/DeleteRecapMutation";
 import type { DeleteRecapMutation as DeleteRecapMutationType } from "@/api/mutations/__generated__/DeleteRecapMutation.graphql";
+import { OpenChatThreadMutation } from "@/api/mutations/OpenChatThreadMutation";
+import type { OpenChatThreadMutation as OpenChatThreadMutationType } from "@/api/mutations/__generated__/OpenChatThreadMutation.graphql";
+import { SendChatMessageMutation } from "@/api/mutations/SendChatMessageMutation";
+import type { SendChatMessageMutation as SendChatMessageMutationType } from "@/api/mutations/__generated__/SendChatMessageMutation.graphql";
 import { AmbassadorSearchQuery } from "@/api/queries/AmbassadorSearchQuery";
 import type { AmbassadorSearchQuery as AmbassadorSearchQueryType } from "@/api/queries/__generated__/AmbassadorSearchQuery.graphql";
 import {
@@ -145,7 +149,7 @@ import { LikeBurst } from "@/motion/LikeBurst";
 import { tenantLogoCandidates } from "@/layout/tenantLogo";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { formatClientSafeRecapTitle } from "@/recap/clientRecapTitle";
-import { photoAlbumPublicUrl } from "@/utils/publicHosts";
+import { checkinUrl, photoAlbumPublicUrl } from "@/utils/publicHosts";
 import {
   copyOrDownloadBrandedCard,
   downloadBrandedCard,
@@ -166,8 +170,19 @@ const RECAP_PINNED_IDS_QUERY = `
   }
 `;
 
+const ISSUE_CHECKIN_CODE_MUTATION = `
+  mutation IssueLegacyRecapRetakeCheckinCode($input: IssueCheckinCodeInput!) {
+    issueCheckinCode(input: $input) {
+      success
+      code
+      message
+    }
+  }
+`;
+
 const RecapQualityPanel = lazy(() => import("./RecapQualityPanel"));
 const RecapReviewChecks = lazy(() => import("./RecapReviewChecks"));
+const SparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 
 /**
  * Spark v2 — Recap Detail.
@@ -587,6 +602,15 @@ const SparkRecapInner: React.FC<{
     useMutation<RemoveRecapFileMutationType>(RemoveRecapFileMutation);
   const [commitDelete, isDeleting] =
     useMutation<DeleteRecapMutationType>(DeleteRecapMutation);
+  const [commitOpenChatThread] =
+    useMutation<OpenChatThreadMutationType>(OpenChatThreadMutation);
+  const [commitSendChatMessage] =
+    useMutation<SendChatMessageMutationType>(SendChatMessageMutation);
+  const [declineModalOpen, setDeclineModalOpen] = useState(false);
+  const [declineReasonDraft, setDeclineReasonDraft] = useState("");
+  const [declineNotifyBa, setDeclineNotifyBa] = useState(true);
+  const [declineRequestRetake, setDeclineRequestRetake] = useState(true);
+  const [isSendingBack, setIsSendingBack] = useState(false);
   const [commitPin] = useMutation<TogglePinType>(
     PitchDeckMutationsTogglePinMutation,
   );
@@ -1381,6 +1405,178 @@ const SparkRecapInner: React.FC<{
       return;
     }
     setShareOpen(true);
+  };
+
+  const handleSendBackRecap = async () => {
+    const reason = declineReasonDraft.trim();
+    if (!reason || isSendingBack) return;
+    setIsSendingBack(true);
+    try {
+      if (recap.approved) {
+        await new Promise<void>((resolve, reject) => {
+          commitApprove({
+            variables: { input: { id: recap.id, approved: false } },
+            optimisticUpdater: (store) => {
+              applyRecapApprovalToStore(store, [recap.id], false);
+            },
+            updater: (store, res) => {
+              if (res?.approveRecap?.success) {
+                applyRecapApprovalToStore(
+                  store,
+                  [recap.id],
+                  false,
+                  res.approveRecap.recap?.approvedAt ?? null,
+                );
+              }
+            },
+            onCompleted: (res) => {
+              if (res.approveRecap?.success) {
+                notifyRecapApprovalChanged({
+                  ids: [recap.id],
+                  uuids: uuid ? [uuid] : [],
+                  approved: false,
+                  source: "recap-detail",
+                });
+                markRecapReviewedInQueue(uuid, { approved: false });
+                resolve();
+              } else {
+                reject(
+                  new Error(
+                    res.approveRecap?.message ?? "Couldn't mark recap unapproved.",
+                  ),
+                );
+              }
+            },
+            onError: (err) => reject(err),
+          });
+        });
+      }
+
+      let retakeUrl: string | null = null;
+      const tenantForCode =
+        event?.tenant?.id ||
+        (event?.tenantId != null ? String(event.tenantId) : null) ||
+        authTenantId ||
+        null;
+      if (declineRequestRetake && tenantForCode) {
+        try {
+          const codeRes = await executeAuthenticatedGraphQL<{
+            issueCheckinCode?: {
+              success?: boolean;
+              code?: string | null;
+            } | null;
+          }>(ISSUE_CHECKIN_CODE_MUTATION, {
+            input: { tenantId: tenantForCode },
+          });
+          const code = codeRes?.data?.issueCheckinCode?.code?.trim();
+          if (code) {
+            retakeUrl = `${checkinUrl(code)}?retake=1`;
+          }
+        } catch {
+          // Non-blocking: standing check-in code may not be enabled for this tenant.
+        }
+      }
+
+      const recapLabel =
+        displayTitle ||
+        event?.request?.retailer?.name ||
+        event?.name ||
+        "your recap";
+      const messageBody = [
+        `Recap update requested for ${recapLabel}:`,
+        reason,
+        ...(retakeUrl
+          ? [`1-tap check-in / photo retake link: ${retakeUrl}`]
+          : []),
+      ].join("\n\n");
+
+      let notifiedViaChat = false;
+      let copiedFallback = false;
+      const primaryAmbassadorUuid = ambassadors[0]?.uuid ?? null;
+      const jobUuid = recap.job?.uuid ?? null;
+
+      if (declineNotifyBa && (primaryAmbassadorUuid || jobUuid)) {
+        try {
+          const threadUuid = await new Promise<string | null>(
+            (resolve, reject) => {
+              commitOpenChatThread({
+                variables: {
+                  input: {
+                    ambassadorUuid: primaryAmbassadorUuid,
+                    jobUuid,
+                  },
+                },
+                onCompleted: (res) =>
+                  resolve(res.openChatThread?.uuid ?? null),
+                onError: (err) => reject(err),
+              });
+            },
+          );
+          if (threadUuid) {
+            await new Promise<void>((resolve, reject) => {
+              commitSendChatMessage({
+                variables: {
+                  input: {
+                    threadUuid,
+                    body: messageBody,
+                  },
+                },
+                onCompleted: () => resolve(),
+                onError: (err) => reject(err),
+              });
+            });
+            notifiedViaChat = true;
+          }
+        } catch {
+          // Fall through to clipboard fallback so ops can still send the note.
+        }
+      }
+
+      if (!notifiedViaChat && (declineNotifyBa || retakeUrl)) {
+        try {
+          if (
+            typeof navigator !== "undefined" &&
+            navigator.clipboard?.writeText
+          ) {
+            await navigator.clipboard.writeText(messageBody);
+            copiedFallback = true;
+          }
+        } catch {
+          // Clipboard access optional.
+        }
+      }
+
+      markRecapsListNeedsRefresh();
+      void refreshSidebarCounts(environment, authTenantId);
+      setDeclineModalOpen(false);
+      setDeclineReasonDraft("");
+      onRefresh();
+
+      if (notifiedViaChat) {
+        showAlert(
+          retakeUrl
+            ? "Sent back to ambassador in Spark chat with retake link."
+            : "Sent back to ambassador in Spark chat.",
+          "success",
+        );
+      } else if (copiedFallback) {
+        showAlert(
+          retakeUrl
+            ? "Recap held for retake — note and retake link copied to clipboard."
+            : "Recap held for retake — note copied to clipboard.",
+          "success",
+        );
+      } else {
+        showAlert("Recap marked for retake.", "success");
+      }
+    } catch (err) {
+      showAlert(
+        `Couldn't send recap back: ${(err as Error).message}`,
+        "error",
+      );
+    } finally {
+      setIsSendingBack(false);
+    }
   };
 
   return (
@@ -3782,6 +3978,11 @@ const SparkRecapInner: React.FC<{
               ? () => setApproved(true, Boolean(queueInfo?.nextUnapproved))
               : null
           }
+          onDecline={
+            isAdmin && !recap.approved && !recap.archivedAt
+              ? () => setDeclineModalOpen(true)
+              : null
+          }
           onEdit={
             isAdmin && !editingNumbers ? startEditNumbers : null
           }
@@ -3797,6 +3998,10 @@ const SparkRecapInner: React.FC<{
                   onApproveNext:
                     isAdmin && !recap.approved && !recap.archivedAt
                       ? () => setApproved(true, Boolean(queueInfo.nextUnapproved))
+                      : null,
+                  onDecline:
+                    isAdmin && !recap.approved && !recap.archivedAt
+                      ? () => setDeclineModalOpen(true)
                       : null,
                 }
               : null
@@ -3819,6 +4024,18 @@ const SparkRecapInner: React.FC<{
                 ]
               : []),
             { key: "share", label: "Share", onClick: openShare },
+            ...(isAdmin && !recap.approved && !recap.archivedAt
+              ? [
+                  {
+                    key: "send-back",
+                    label: "Send back / Retake",
+                    onClick: () => setDeclineModalOpen(true),
+                    disabled: isSendingBack,
+                    title:
+                      "Send this recap back to the BA with a 1-tap photo/check-in retake link (d)",
+                  },
+                ]
+              : []),
             ...(isAdmin
               ? [
                   {
@@ -3938,6 +4155,98 @@ const SparkRecapInner: React.FC<{
             ))}
         </RecapStickyOpsBar>
       )}
+      {declineModalOpen && !isClient && isAdmin ? (
+        <Suspense fallback={null}>
+          <SparkOverlay
+            onClose={() => {
+              if (!isSendingBack) setDeclineModalOpen(false);
+            }}
+            size="md"
+            label="Send recap back to ambassador"
+          >
+            <div className="space-y-4" data-testid="recap-send-back-modal">
+              <div>
+                <p
+                  className="text-xs font-semibold mb-1"
+                  style={{ color: "var(--spark-orange)" }}
+                >
+                  Send back for retake
+                </p>
+                <h2 className="text-lg font-bold">
+                  Request fixes from ambassador
+                </h2>
+                <p
+                  className="text-xs mt-1"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Keeps this recap unapproved and alerts the ambassador with
+                  your note and a direct check-in/retake link.
+                </p>
+              </div>
+              <textarea
+                rows={3}
+                value={declineReasonDraft}
+                onChange={(e) => setDeclineReasonDraft(e.target.value)}
+                placeholder="Describe what needs updating (e.g., blurry endcap photo, confirm units sold)…"
+                className="spark-input w-full rounded-xl px-3 py-2 text-sm resize-y"
+              />
+              <div className="flex flex-col gap-2 text-xs">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-xs"
+                    style={{ accentColor: "var(--spark-orange)" }}
+                    checked={declineNotifyBa}
+                    onChange={(e) => setDeclineNotifyBa(e.target.checked)}
+                  />
+                  <span>
+                    {ambassadors[0]?.uuid || recap.job?.uuid
+                      ? "Notify ambassador in Spark chat"
+                      : "Copy retake note for external BA"}
+                  </span>
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-xs"
+                    style={{ accentColor: "var(--spark-orange)" }}
+                    checked={declineRequestRetake}
+                    onChange={(e) => setDeclineRequestRetake(e.target.checked)}
+                  />
+                  <span>Include 1-tap photo / check-in retake link</span>
+                </label>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={isSendingBack}
+                  onClick={() => setDeclineModalOpen(false)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold"
+                  style={{
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-secondary)",
+                    background: "transparent",
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isSendingBack || !declineReasonDraft.trim()}
+                  onClick={() => void handleSendBackRecap()}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
+                  style={{
+                    background: "var(--spark-orange)",
+                    color: "#ffffff",
+                  }}
+                >
+                  {isSendingBack ? "Sending…" : "Send back to BA"}
+                </button>
+              </div>
+            </div>
+          </SparkOverlay>
+        </Suspense>
+      ) : null}
       {playingVideo ? (
         <RecapVideoPlayer
           src={playingVideo.playSrc}

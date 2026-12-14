@@ -32,6 +32,7 @@ import {
   useReportingPeriodStore,
 } from "@/store/reportingPeriodStore";
 import {
+  TerritoryScopeOverrideProvider,
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
@@ -745,6 +746,15 @@ export function InsightsBody({
     };
   }, [territoryScope, selectedState]);
 
+  const insightsScopeOverride = useMemo(() => {
+    if (!selectedState) return null;
+    const base = territoryFilterArgs(territoryScope);
+    return {
+      states: [selectedState],
+      ...(base.chains && base.chains.length > 0 ? { chains: base.chains } : {}),
+    };
+  }, [selectedState, territoryScope]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.location.hash !== "#performance") return;
@@ -919,6 +929,7 @@ export function InsightsBody({
     ) : null;
 
   return (
+    <TerritoryScopeOverrideProvider value={insightsScopeOverride}>
     <div
       id="performance"
       className="space-y-4 lg:space-y-5 w-full"
@@ -947,7 +958,7 @@ export function InsightsBody({
           followed by the narrative summary paired alongside Next Moves only when populated. */}
       {tenantId && !omitStage && adminStageContent ? (
         <ErrorBoundary
-          key={`${tenantId}|${startDate}|${endDate}|${comparisonPeriod}|${omitNarration ? "0" : "1"}`}
+          key={`${tenantId}|${startDate}|${endDate}|${comparisonPeriod}|${omitNarration ? "0" : "1"}|${selectedState ?? ""}`}
           fallback={adminStageContent}
         >
           <Suspense fallback={<DashboardSkeleton />}>
@@ -981,8 +992,24 @@ export function InsightsBody({
               <span className="label-mini block text-spark-meta">
                 Performance Drivers &amp; Deep Dive
               </span>
-              <p className="text-xs tab-num m-0 mt-0.5 text-spark-meta">
-                {formatFriendlyDateRange(startDate, endDate)}
+              <p className="text-xs tab-num m-0 mt-0.5 text-spark-meta inline-flex items-center gap-1.5 flex-wrap">
+                <span>{formatFriendlyDateRange(startDate, endDate)}</span>
+                {selectedState ? (
+                  <span
+                    data-testid="insights-drivers-active-state-pill"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-[var(--spark-ok-bg)] text-[var(--spark-ok-ink)] border border-[var(--spark-ok-border)]"
+                  >
+                    <span>State: {selectedState}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedState(null)}
+                      aria-label={`Clear ${selectedState} filter`}
+                      className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer text-inherit"
+                    >
+                      <X size={11} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </span>
+                ) : null}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1377,6 +1404,7 @@ export function InsightsBody({
       </>
       ) : null}
     </div>
+    </TerritoryScopeOverrideProvider>
   );
 }
 

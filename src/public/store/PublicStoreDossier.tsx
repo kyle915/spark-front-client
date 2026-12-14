@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useParams } from "react-router";
 import { Archive, Check, CheckCircle2, Copy, Download, Link2, Printer, Send } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import {
   downloadCsvFile,
   escapeCsvCell,
@@ -782,16 +783,6 @@ export const PublicStoreDossier: React.FC = () => {
   }>({ key: "date", dir: "desc" });
 
   useEffect(() => {
-    const root = document.documentElement;
-    const prev = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", "spark-v2");
-    return () => {
-      if (prev) root.setAttribute("data-theme", prev);
-      else root.removeAttribute("data-theme");
-    };
-  }, []);
-
-  useEffect(() => {
     let active = true;
     if (!token) {
       setError("This store dossier link isn't valid. Double-check it or ask for a new one.");
@@ -880,59 +871,63 @@ export const PublicStoreDossier: React.FC = () => {
 
   if (loading) {
     return (
-      <div data-public-leavebehind="store-dossier">
-        <RecapDocument page>
-        <main
-          className="recap-doc-body space-y-6"
-          aria-busy="true"
-          aria-label="Loading store dossier"
-        >
-          <header className="px-1 pt-1 space-y-2.5">
-            <div className="skeleton-block rounded" style={{ height: 12, width: 150 }} />
-            <div className="skeleton-block rounded-lg" style={{ height: 34, width: "min(60%, 360px)" }} />
-            <div className="skeleton-block rounded" style={{ height: 14, width: "min(44%, 260px)" }} />
-          </header>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="rounded-2xl p-4 space-y-2"
-                style={{ background: "#ffffff", border: `1px solid ${border}` }}
-              >
-                <div className="skeleton-block rounded" style={{ height: 11, width: 78 }} />
-                <div className="skeleton-block rounded" style={{ height: 26, width: 64 }} />
-              </div>
-            ))}
-          </div>
-          <div
-            className="rounded-2xl p-5 space-y-3"
-            style={{ background: "#ffffff", border: `1px solid ${border}` }}
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <div data-public-leavebehind="store-dossier">
+          <RecapDocument page>
+          <main
+            className="recap-doc-body space-y-6"
+            aria-busy="true"
+            aria-label="Loading store dossier"
           >
-            <div className="skeleton-block rounded" style={{ height: 16, width: 160 }} />
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <header className="px-1 pt-1 space-y-2.5">
+              <div className="skeleton-block rounded" style={{ height: 12, width: 150 }} />
+              <div className="skeleton-block rounded-lg" style={{ height: 34, width: "min(60%, 360px)" }} />
+              <div className="skeleton-block rounded" style={{ height: 14, width: "min(44%, 260px)" }} />
+            </header>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="skeleton-block rounded-xl"
-                  style={{ aspectRatio: "4 / 3" }}
-                />
+                  className="rounded-2xl p-4 space-y-2"
+                  style={{ background: "#ffffff", border: `1px solid ${border}` }}
+                >
+                  <div className="skeleton-block rounded" style={{ height: 11, width: 78 }} />
+                  <div className="skeleton-block rounded" style={{ height: 26, width: 64 }} />
+                </div>
               ))}
             </div>
-          </div>
-        </main>
-      </RecapDocument>
-      </div>
+            <div
+              className="rounded-2xl p-5 space-y-3"
+              style={{ background: "#ffffff", border: `1px solid ${border}` }}
+            >
+              <div className="skeleton-block rounded" style={{ height: 16, width: 160 }} />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="skeleton-block rounded-xl"
+                    style={{ aspectRatio: "4 / 3" }}
+                  />
+                ))}
+              </div>
+            </div>
+          </main>
+        </RecapDocument>
+        </div>
+      </PublicPaperAppearanceGuard>
     );
   }
 
   const store = data?.profile ?? data?.store;
   if (error || !data || !store) {
     return (
-      <PublicDeadLink
-        eyebrow="Store Dossier"
-        title="Store dossier unavailable."
-        message={error || "This store dossier link has expired or is no longer available."}
-      />
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <PublicDeadLink
+          eyebrow="Store Dossier"
+          title="Store dossier unavailable."
+          message={error || "This store dossier link has expired or is no longer available."}
+        />
+      </PublicPaperAppearanceGuard>
     );
   }
 
@@ -963,7 +958,8 @@ export const PublicStoreDossier: React.FC = () => {
   };
 
   return (
-    <div data-public-leavebehind="store-dossier">
+    <PublicPaperAppearanceGuard className="min-h-dvh">
+      <div data-public-leavebehind="store-dossier">
       <RecapDocument
         page
         brandName={brandName}
@@ -1805,7 +1801,8 @@ export const PublicStoreDossier: React.FC = () => {
           loop
         />
       ) : null}
-    </div>
+      </div>
+    </PublicPaperAppearanceGuard>
   );
 };
 

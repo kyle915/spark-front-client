@@ -87,6 +87,9 @@ import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
 import type { WeeklyOverlayMetric } from "@/components/charts/ConsumerCharts";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import { pickTopStoresForWave } from "@/components/charts/rebookTopStores";
+import { ChannelComparisonStrip } from "@/components/charts/ProgramPerformanceStage";
+import type { TenantChannelSplitData } from "@/components/charts/programPerformanceHelpers";
+import { buildTrackerUrlParams } from "@/requests/masterTrackerFilters";
 
 const ReportsRebookTopStores: React.FC<{
   tenantId: string;
@@ -377,9 +380,19 @@ const EventsPerWeekChart: React.FC<{
   labels: string[];
   values: number[];
   hoveredIndex: number | null;
+  selectedIndex?: number | null;
   onHoverIndex: (idx: number | null) => void;
+  onSelectWeek?: (idx: number, label: string, value: number) => void;
   attachBarRef: (instance: ChartJS<"bar", number[], string> | null | undefined) => void;
-}> = ({ labels, values, hoveredIndex, onHoverIndex, attachBarRef }) => {
+}> = ({
+  labels,
+  values,
+  hoveredIndex,
+  selectedIndex = null,
+  onHoverIndex,
+  onSelectWeek,
+  attachBarRef,
+}) => {
   if (values.every((v) => v === 0)) {
     return <ChartEmpty>No requests created in this window.</ChartEmpty>;
   }
@@ -396,7 +409,9 @@ const EventsPerWeekChart: React.FC<{
         labels={labels}
         values={values}
         hoveredIndex={hoveredIndex}
+        selectedIndex={selectedIndex}
         onHoverIndex={onHoverIndex}
+        onSelectWeek={onSelectWeek}
         attachBarRef={attachBarRef}
       />
     </Suspense>
@@ -407,6 +422,7 @@ const RequestsPerWeekCard: React.FC = () => {
   const rollup = useReportsRequestsRollup();
   const range = useReportsRange();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const lastHoveredIndexRef = useRef<number | null>(null);
   const canvasCleanupRef = useRef<(() => void) | null>(null);
 
@@ -419,6 +435,10 @@ const RequestsPerWeekCard: React.FC = () => {
   const resetHover = useCallback(() => {
     setHoveredIndexSafe(null);
   }, [setHoveredIndexSafe]);
+
+  const handleSelectWeek = useCallback((idx: number) => {
+    setSelectedIndex((prev) => (prev === idx ? null : idx));
+  }, []);
 
   const attachBarRef = useCallback(
     (instance: ChartJS<"bar", number[], string> | null | undefined) => {
@@ -456,33 +476,93 @@ const RequestsPerWeekCard: React.FC = () => {
 
   useEffect(() => {
     resetHover();
+    setSelectedIndex(null);
   }, [labels.length, values, resetHover]);
 
   const hasRequests = values.some((v) => v > 0);
+  const activeScrubIndex = hoveredIndex ?? selectedIndex;
   const readout = useMemo(
     () =>
       computeWeeklyScrubReadout({
         labels,
         values,
-        hoveredIndex,
+        hoveredIndex: activeScrubIndex,
         restingContextLabel:
           values.length === 1 ? labels[0] || "1 week" : `${values.length}-week total`,
       }),
-    [labels, values, hoveredIndex],
+    [labels, values, activeScrubIndex],
   );
+
+  const selectedWeekInfo = useMemo(() => {
+    if (selectedIndex === null || selectedIndex < 0 || selectedIndex >= labels.length) {
+      return null;
+    }
+    const startKey = labels[selectedIndex];
+    const startDateObj = parseYmd(startKey);
+    let endKey = startKey;
+    if (startDateObj) {
+      const endDateObj = new Date(startDateObj);
+      endDateObj.setDate(startDateObj.getDate() + 6);
+      endKey = ymdLocal(endDateObj);
+    }
+    const params = buildTrackerUrlParams(new URLSearchParams(), {
+      dateRange: "custom",
+      customRange: { startDate: startKey, endDate: endKey },
+    });
+    return {
+      label: startKey,
+      count: values[selectedIndex] ?? 0,
+      href: `/requests/list?${params.toString()}`,
+    };
+  }, [selectedIndex, labels, values]);
 
   return (
     <ChartCard
       title="Requests per week"
-      subtitle="Inbound activation volume."
-      headline={hasRequests ? <ChartHeadlineMetric readout={readout} /> : undefined}
+      subtitle="Inbound activation volume. Click a week bar to inspect."
+      headline={
+        hasRequests ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ChartHeadlineMetric readout={readout} />
+            {selectedWeekInfo ? (
+              <div
+                data-testid="requests-week-inspection-bar"
+                className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1 text-xs tab-num bg-spark-surface-2 border border-spark-border"
+              >
+                <span className="text-spark-secondary">
+                  Week of{" "}
+                  <strong className="text-spark-text">{selectedWeekInfo.label}</strong>{" "}
+                  · {selectedWeekInfo.count.toLocaleString("en-US")}{" "}
+                  {selectedWeekInfo.count === 1 ? "request" : "requests"}
+                </span>
+                <Link
+                  to={selectedWeekInfo.href}
+                  className="font-semibold no-underline hover:underline text-spark-text whitespace-nowrap"
+                >
+                  View in tracker →
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIndex(null)}
+                  aria-label="Clear selected week"
+                  className="inline-flex items-center justify-center p-0.5 rounded bg-transparent border-0 cursor-pointer text-spark-meta hover:text-spark-text"
+                >
+                  <X size={12} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : undefined
+      }
       onPlotMouseLeave={resetHover}
     >
       <EventsPerWeekChart
         labels={labels}
         values={values}
         hoveredIndex={hoveredIndex}
+        selectedIndex={selectedIndex}
         onHoverIndex={setHoveredIndexSafe}
+        onSelectWeek={handleSelectWeek}
         attachBarRef={attachBarRef}
       />
     </ChartCard>
@@ -963,9 +1043,7 @@ const SummaryItem: React.FC<{
 }) => (
   <div className={`min-w-0 ${className}`.trim()} style={style}>
     <dt
-      className={`inline align-middle text-spark-secondary ${
-        tier === "headline" ? "text-[13px] font-medium" : "text-xs font-medium"
-      }`}
+      className="inline align-middle text-xs font-medium leading-snug text-spark-secondary"
     >
       {label}
     </dt>
@@ -983,15 +1061,15 @@ const SummaryItem: React.FC<{
     <dd
       className={
         tier === "headline"
-          ? "display tab-num m-0 mt-1 text-3xl sm:text-4xl font-semibold truncate leading-none text-spark-text tracking-[-0.035em]"
-          : "display tab-num m-0 mt-1 text-2xl font-semibold truncate leading-tight text-spark-text tracking-[-0.035em]"
+          ? "display tab-num m-0 mt-1.5 text-2xl sm:text-3xl font-semibold truncate leading-none text-spark-text tracking-[-0.03em]"
+          : "display tab-num m-0 mt-1.5 text-xl sm:text-2xl font-semibold truncate leading-none text-spark-text tracking-[-0.03em]"
       }
     >
       {figure}
     </dd>
     <DeltaPill badge={delta ?? null} />
     {note ? (
-      <dd className="m-0 mt-1 text-xs text-spark-meta">
+      <dd className="m-0 mt-1.5 text-xs tab-num leading-snug text-spark-meta">
         {note}
       </dd>
     ) : null}
@@ -2237,15 +2315,32 @@ function ProgramReportBodyInner({
     () => (crossChain.trim() || crossState.trim() ? territoryArgs : null),
     [crossChain, crossState, territoryArgs],
   );
+  const headerVariables = {
+    tenantId: tenantId || "",
+    startDate: startYmd,
+    endDate: endYmd,
+    ...(territoryArgs.states && territoryArgs.states.length > 0
+      ? { states: territoryArgs.states }
+      : {}),
+    ...(territoryArgs.chains && territoryArgs.chains.length > 0
+      ? { chains: territoryArgs.chains }
+      : {}),
+    includeChannelSplit: Boolean(tenantId),
+    filters: headerFilters,
+    priorFilters: priorHeaderFilters,
+    comparePrior: Boolean(comparePrior && tenantId && priorWin),
+  } as ProgramReportHeaderQueryType["variables"];
   const headerData = useLazyLoadQuery<ProgramReportHeaderQueryType>(
     ProgramReportHeaderQuery,
-    {
-      filters: headerFilters,
-      priorFilters: priorHeaderFilters,
-      comparePrior: Boolean(comparePrior && tenantId && priorWin),
-    },
+    headerVariables,
     { fetchPolicy: "store-or-network" },
   );
+  const channelSplit: TenantChannelSplitData | null =
+    (
+      headerData as {
+        readonly tenantChannelSplit?: TenantChannelSplitData | null;
+      }
+    ).tenantChannelSplit ?? null;
   const showAlert = useAlertStore((st) => st.showAlert);
   const selectedDayRange: DateRange | undefined = useMemo(() => {
     const from = parseYmdLocal(customFrom);
@@ -3495,6 +3590,12 @@ function ProgramReportBodyInner({
                 />
               </div>
             </dl>
+            {channelSplit?.hasMultipleChannels ? (
+              <ChannelComparisonStrip
+                split={channelSplit}
+                className="mt-4 rounded-[10px] border border-spark-hairline"
+              />
+            ) : null}
             {tenantId ? (
               <div
                 className="mt-4 pt-3 border-t border-spark-hairline"

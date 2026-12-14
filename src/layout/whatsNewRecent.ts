@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s66o",
+    date: "December 13, 2026",
+    title: "Wave 28 Clean-Tech Polish (All 22 P0/P1/P2 Audit Upgrades): Token/Dark-Mode Cleanup, Offline BA Photo Queue Recovery, Event Detail Parity, Financial/Staffing Guards & Ops Triage Flow",
+    staffOnly: true,
+    items: [
+      "P0 Visual Integrity, Skeletons, Analytics & Ask Spark (`index.css`, `tokens.css`, `SparkInfoTip.tsx`, `ui/{button-variants,daterange-picker,select}.tsx`, `PublicPaperAppearanceGuard.tsx`, `PageSkeletons.tsx`, `FusedKpiHeaderBand.tsx`, `StudioKpiCard.tsx`, `SparkInsights.tsx`, `SparkReports.tsx`, `report_types.py`, `TenantAiAnswerQuery.ts`, `AskAiModal.tsx`, `BrandChatPanel.tsx`): retired residual `#c5f546` dark-mode lime in favor of calm emerald (`#6ee7b7`), scoped `.spark-dark-surface` focus rings, portaled `SparkInfoTip`, locked `data-spark-mode=\"light\"` across all 4 public `RecapDocument` leave-behinds, matched `AppShellSkeleton`/`DashboardSkeleton` and `--spark-topbar-h`, stripped `KpiTrendSparkline` SVGs, fixed `SparkInsights` `selectedState` `TerritoryScopeOverrideProvider` cross-filtering + `SparkReports` `ChannelComparisonStrip`, and shipped grounded `TenantAiAnswer.sources` + `AskAiModal` `conversationId` cache fix, `Retry`/`Edit prompt`, `Copy thread`, and thread deletion.",
+      "P0/P1 Mobile BA Reliability, Creation Forms, Events & Financial/Staffing Guards (`RecapForm.tsx`, `offlineRecap.ts`, `RecapPhotoStep.tsx`, `OfflineQueueDrawer.tsx`, `SparkCheckin.tsx`, `SparkRecapCreate.tsx`, `SparkRequestCreate.tsx`, `NaturalLanguageBulkPanel.tsx`, `SparkEventView.tsx`, `EditEvent.tsx`, `EventForm.tsx`, `EventsList.tsx`, `CalendarConnection.tsx`, `SparkPayroll.tsx`, `SparkPayments.tsx`, `SparkBilling.tsx`, `SparkJobDetail.tsx`): short-circuited offline BA photo uploads directly into IndexedDB without 60s timeout submit locks, added per-tile `Retry`, `Edit & fix`, `Discard`, and validation scroll-to-field highlights; added `localStorage` autosave, inline errors, and mobile dock clearance on `SparkRecapCreate` & `SparkRequestCreate`; rebuilt `SparkEventView`/`EditEvent`/`EventsList`/`CalendarConnection` onto Spark Studio v2; and added `SparkConfirm` / `showUndoable` safety guards across Payroll payouts, Billing invoice status mutations, and multi-applicant Job Detail accepts.",
+      "P1/P2 Workspace Flow & Polish (`SparkSidebar.tsx`, `SparkTopbar.tsx`, `Layout.tsx`, `SparkNotFound.tsx`, `CommandPalette.tsx`, `SparkAccountMap.tsx`, `AccountMapFiltersPopover.tsx`, `SparkGoogleClusters.tsx`, `StoreSheet.tsx`, `SparkApprovals.tsx`, `SparkWalkups.tsx`, `SparkLiveBoard.tsx`, `AdminPunchControls.tsx`, `SparkRecapsList.tsx`, `SparkRecapView.tsx`, `MasterTracker.tsx`, `SparkRequestEdit.tsx`, `SparkClientDetail.tsx`, `SparkChatPage.tsx`, `SparkPnl.tsx`, `UpcomingList.tsx`, `SparkPhotoGallery.tsx`, `SparkClientRecapDraft.tsx`): consolidated client sidebar groups & skip-to-content link; unified `SparkAccountMap` bounds tracking + rail Wave Builder + cluster breakdown; deduped `StoreSheet` header links; turned `OpsCleanQueueInner` `Needs Eyes` badges into brand-switching links and replaced hidden DOM `querySelectorAll` punch triggers; added mobile `Approve Clean (N)` + `SparkRecapView` Send back/Retake; split `SparkClientDetail` into 3 lazy `LeafTabs`; fixed `SparkChatPage` mobile split deadlock; and normalized P&L exception links, `UpcomingList` mobile overflow, `SparkPhotoGallery` deck options popover, and sentence-case 12px typography.",
+    ],
+  },
+  {
     id: "2026-12-13s65o",
     date: "December 13, 2026",
     title: "Wave 27 Clean-Tech Polish (All 8 Upgrades): Single-POST Reports/Approvals/Tracker/Jobs Hydrators, Actionable Ask Spark MCP Tool, Field Form Re-Tokening, Store Triage Sync & Split-Pane Receipt Cockpit",
@@ -747,6 +758,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-13s66o",
+  "2026-12-13s66",
   "2026-12-13s65o",
   "2026-12-13s65",
   "2026-12-13s64o",

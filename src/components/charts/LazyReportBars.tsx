@@ -44,18 +44,23 @@ export function LazyEventsPerWeekBar({
   labels,
   values,
   hoveredIndex,
+  selectedIndex = null,
   onHoverIndex,
+  onSelectWeek,
   attachBarRef,
 }: {
   labels: string[];
   values: number[];
   hoveredIndex: number | null;
+  selectedIndex?: number | null;
   onHoverIndex: (idx: number | null) => void;
+  onSelectWeek?: (idx: number, label: string, value: number) => void;
   attachBarRef: (
     instance: ChartJS<"bar", number[], string> | null | undefined,
   ) => void;
 }) {
   const appearance = useAppearance();
+  const activeIndex = hoveredIndex ?? selectedIndex;
   const data = useMemo(() => {
     void appearance;
     const ink = chartInk();
@@ -67,13 +72,13 @@ export function LazyEventsPerWeekBar({
         {
           ...baseSeries,
           backgroundColor:
-            hoveredIndex === null
+            activeIndex === null
               ? ink
-              : values.map((_, idx) => (idx === hoveredIndex ? ink : quiet)),
+              : values.map((_, idx) => (idx === activeIndex ? ink : quiet)),
         },
       ],
     };
-  }, [labels, values, hoveredIndex, appearance]);
+  }, [labels, values, activeIndex, appearance]);
 
   const options = useMemo<ChartOptions<"bar">>(() => {
     void appearance;
@@ -101,8 +106,14 @@ export function LazyEventsPerWeekBar({
         const idx = elements[0]?.index;
         onHoverIndex(typeof idx === "number" ? idx : null);
       },
+      onClick: (_event, elements) => {
+        const idx = elements[0]?.index;
+        if (typeof idx === "number" && idx >= 0 && idx < labels.length) {
+          onSelectWeek?.(idx, labels[idx] ?? "", values[idx] ?? 0);
+        }
+      },
     };
-  }, [appearance, onHoverIndex]);
+  }, [appearance, onHoverIndex, onSelectWeek, labels, values]);
 
   return <Bar ref={attachBarRef} data={data} options={options} />;
 }

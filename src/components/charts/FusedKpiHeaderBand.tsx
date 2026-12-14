@@ -10,7 +10,6 @@ import { HelpCircle } from "lucide-react";
 import { KpiDeltaBadge } from "@/motion/StudioKpiCard";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
-  computeInlineSparklineGeometry,
   fusedKpiCellBorderClass,
   fusedKpiGridClass,
   type FusedKpiTabItem,
@@ -183,51 +182,6 @@ const KpiInfoPopover: React.FC<{
   );
 };
 
-const SPARKLINE_WIDTH = 56;
-const SPARKLINE_HEIGHT = 18;
-
-const KpiTrendSparkline: React.FC<{
-  values?: readonly number[] | null;
-}> = ({ values }) => {
-  const geom = computeInlineSparklineGeometry(
-    values,
-    SPARKLINE_WIDTH,
-    SPARKLINE_HEIGHT,
-  );
-  if (!geom) return null;
-  const stroke = geom.trendingUp
-    ? "var(--spark-ok-ink)"
-    : "var(--spark-text-meta)";
-
-  return (
-    <svg
-      width={SPARKLINE_WIDTH}
-      height={SPARKLINE_HEIGHT}
-      viewBox={`0 0 ${SPARKLINE_WIDTH} ${SPARKLINE_HEIGHT}`}
-      aria-hidden="true"
-      focusable="false"
-      data-testid="fused-kpi-sparkline"
-      data-trend={geom.trendingUp ? "up" : "neutral"}
-      className="hidden sm:inline-block shrink-0"
-    >
-      <polyline
-        fill="none"
-        stroke={stroke}
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={geom.points}
-      />
-      <circle
-        cx={geom.lastPoint.x}
-        cy={geom.lastPoint.y}
-        r={1.8}
-        fill={stroke}
-      />
-    </svg>
-  );
-};
-
 /**
  * Hairline-divided KPI header band fused directly to the top of a chart card.
  * Clicking a KPI tab switches the active chart series below it while displaying
@@ -242,16 +196,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 }) => {
   if (items.length === 0) return null;
   const interactive = typeof onSelect === "function";
-  const anyHasTrendRow = items.some(
-    (it) =>
-      Boolean(it.delta) ||
-      (!it.untracked &&
-        computeInlineSparklineGeometry(
-          it.sparkline,
-          SPARKLINE_WIDTH,
-          SPARKLINE_HEIGHT,
-        ) !== null),
-  );
+  const anyHasTrendRow = items.some((it) => Boolean(it.delta));
 
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (!interactive || items.length < 2) return;
@@ -279,13 +224,6 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
         const trimmedTip = item.infoTip?.trim() ?? "";
         const hasInfoTip = trimmedTip.length > 0;
         const hasExplainer = hasInfoTip || Boolean(item.explainSlot);
-        const hasSparkline =
-          !item.untracked &&
-          computeInlineSparklineGeometry(
-            item.sparkline,
-            SPARKLINE_WIDTH,
-            SPARKLINE_HEIGHT,
-          ) !== null;
 
         const cellInner = (
           <>
@@ -333,7 +271,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
             {anyHasTrendRow ? (
               <div
                 className="w-full mt-2 flex items-center justify-between gap-2 min-h-[20px]"
-                aria-hidden={!item.delta && !hasSparkline ? true : undefined}
+                aria-hidden={!item.delta ? true : undefined}
               >
                 <div className="min-w-0">
                   {item.delta ? (
@@ -344,9 +282,6 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
                     />
                   ) : null}
                 </div>
-                {hasSparkline ? (
-                  <KpiTrendSparkline values={item.sparkline} />
-                ) : null}
               </div>
             ) : null}
 

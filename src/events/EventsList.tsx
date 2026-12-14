@@ -2,6 +2,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -9,6 +10,12 @@ import {
 import { fetchQuery } from "react-relay";
 import DataTableRelay from "@/shared/DataTableRelay";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkFilterBar from "@/shared/SparkFilterBar";
+import SparkGhostButton from "@/shared/SparkGhostButton";
+import SparkConfirm from "@/shared/SparkConfirm";
+import LeafTabs, { type LeafTabOption } from "@/motion/LeafTabs";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { EventsQuery } from "@api/queries/EventsQuery";
 import type { EventsQuery as EventsQueryType } from "@api/queries/__generated__/EventsQuery.graphql";
 import { StatesQuery } from "@api/queries/StatesQuery";
@@ -27,7 +34,7 @@ import type { PreloadedQuery } from "react-relay";
 import type { EventRow } from "../types/columnsTypes";
 import { eventColumns } from "@utils/columns";
 import { useLocation, useNavigate } from "react-router";
-import { useForm } from "react-hook-form";
+import { useForm, type Control } from "react-hook-form";
 import CatalogsProvider from "@shared/CatalogsProvider";
 import FormAutocomplete from "@shared/FormAutocomplete";
 import FormDatePicker from "@/shared/FormDatePicker";
@@ -46,25 +53,31 @@ import { DeclineEventMutation } from "@api/mutations/DeclineEventMutation";
 import type { DeclineEventMutation as DeclineEventMutationType } from "@api/mutations/__generated__/DeclineEventMutation.graphql";
 import environment from "@api/relay/environment";
 
-//Icons
 import {
   Archive,
-  CalendarDays,
-  CheckCircleIcon,
+  CheckCircle2,
   ChevronDown,
   Eye,
-  FilterIcon,
-  FunnelXIcon,
-  PauseCircleIcon,
+  FunnelX,
+  PauseCircle,
   Pencil,
+  SlidersHorizontal,
   XCircle,
 } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
-import ConfirmationModal from "@/shared/ConfirmationModal";
-import { toEventStatusFilterEnum } from "@/events/eventStatusFilter";
 import type { EventStatusFilterEnum } from "@api/queries/__generated__/EventsQuery.graphql";
 
 const PAGE_SIZE = 10;
+
+type StatusTabKey = "" | "APPROVED" | "PENDING" | "SUSPENDED" | "DECLINED";
+
+const STATUS_TAB_OPTIONS: readonly LeafTabOption<StatusTabKey>[] = [
+  { key: "", label: "All" },
+  { key: "APPROVED", label: "Approved" },
+  { key: "PENDING", label: "Pending" },
+  { key: "SUSPENDED", label: "Suspended" },
+  { key: "DECLINED", label: "Declined" },
+];
 
 type EventsTableContentProps = {
   queryReference: PreloadedQuery<EventsQueryType>;
@@ -104,8 +117,8 @@ const EventsTableContent = ({
 
   if (!connection) {
     return (
-      <div className="alert alert-warning">
-        <span>Event data is not available.</span>
+      <div className="spark-card p-6 text-sm text-spark-secondary border border-spark-border bg-spark-surface">
+        Event data is not available right now.
       </div>
     );
   }
@@ -145,11 +158,21 @@ type EventsListInnerProps = {
     eventStatus?: EventStatusFilterEnum;
     requestId?: string;
     date?: string;
+    stateId?: string;
+    retailerStateId?: string;
+    distributorStateId?: string;
     edited?: boolean;
+    rmmAsigned?: string;
   };
   isArchivedView?: boolean;
   onRefreshReady?: (refreshFn: () => void) => void;
 };
+
+type PendingAction =
+  | { kind: "approve"; row: EventRow }
+  | { kind: "suspend"; row: EventRow }
+  | { kind: "decline"; row: EventRow }
+  | { kind: "archive"; row: EventRow };
 
 const EventsListInner = ({
   filters,
@@ -185,14 +208,9 @@ const EventsListInner = ({
     useMutation<ApproveEventMutationType>(ApproveEventMutation);
   const [commitDecline, isDeclining] =
     useMutation<DeclineEventMutationType>(DeclineEventMutation);
-  const [isSuspendModalOpen, setIsSuspendModalOpen] = useState(false);
-  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
-  const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
-  const [isDeclineModalOpen, setIsDeclineModalOpen] = useState(false);
-  const [eventToSuspend, setEventToSuspend] = useState<EventRow | null>(null);
-  const [eventToArchive, setEventToArchive] = useState<EventRow | null>(null);
-  const [eventToApprove, setEventToApprove] = useState<EventRow | null>(null);
-  const [eventToDecline, setEventToDecline] = useState<EventRow | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(
+    null,
+  );
 
   useEffect(() => {
     if (onRefreshReady) {
@@ -218,66 +236,79 @@ const EventsListInner = ({
     [navigate, location.pathname],
   );
 
-  const handleSuspendClick = useCallback((dataEvent: EventRow) => {
-    setEventToSuspend(dataEvent);
-    setIsSuspendModalOpen(true);
-  }, []);
-
-  const handleArchiveClick = useCallback((dataEvent: EventRow) => {
-    setEventToArchive(dataEvent);
-    setIsArchiveModalOpen(true);
-  }, []);
-
-  const handleApproveClick = useCallback((dataEvent: EventRow) => {
-    setEventToApprove(dataEvent);
-    setIsApproveModalOpen(true);
-  }, []);
-
-  const handleDeclineClick = useCallback((dataEvent: EventRow) => {
-    setEventToDecline(dataEvent);
-    setIsDeclineModalOpen(true);
-  }, []);
-
-  const handleConfirmSuspend = useCallback(() => {
-    if (!eventToSuspend?.id) {
-      console.error("Event ID is missing");
+  const handleConfirmPending = useCallback(() => {
+    if (!pendingAction?.row?.id) return;
+    const { kind, row } = pendingAction;
+    if (kind === "approve") {
+      commitApprove({
+        variables: { input: { id: row.id } },
+        onCompleted: (response) => {
+          setPendingAction(null);
+          if (response.approveEvent?.success) {
+            showAlert("Event approved successfully", "success");
+            refresh();
+          } else {
+            showAlert(
+              `Error: ${response.approveEvent?.message ?? "Unable to approve event"}`,
+              "error",
+            );
+          }
+        },
+        onError: (error) => {
+          setPendingAction(null);
+          showAlert(`Error approving event: ${error.message}`, "error");
+        },
+      });
       return;
     }
-    commitSuspend({
-      variables: {
-        input: {
-          id: eventToSuspend.id,
+    if (kind === "suspend") {
+      commitSuspend({
+        variables: { input: { id: row.id } },
+        onCompleted: (response) => {
+          setPendingAction(null);
+          if (response.suspendEvent?.success) {
+            showAlert("Event suspended successfully", "success");
+            refresh();
+          } else {
+            showAlert(
+              `Error: ${response.suspendEvent?.message ?? "Unable to suspend event"}`,
+              "error",
+            );
+          }
         },
-      },
-      onCompleted: (response) => {
-        if (response.suspendEvent?.success) {
-          showAlert("Event suspended successfully", "success");
-          refresh();
-        } else {
-          showAlert(
-            `Error: ${response.suspendEvent?.message ?? "Unable to suspend event"}`,
-            "error",
-          );
-        }
-      },
-      onError: (error) => {
-        showAlert(`Error suspending event: ${error.message}`, "error");
-      },
-    });
-  }, [commitSuspend, eventToSuspend, refresh, showAlert]);
-
-  const handleConfirmArchive = useCallback(() => {
-    if (!eventToArchive?.id) {
-      console.error("Event ID is missing");
+        onError: (error) => {
+          setPendingAction(null);
+          showAlert(`Error suspending event: ${error.message}`, "error");
+        },
+      });
+      return;
+    }
+    if (kind === "decline") {
+      commitDecline({
+        variables: { input: { id: row.id } },
+        onCompleted: (response) => {
+          setPendingAction(null);
+          if (response.declineEvent?.success) {
+            showAlert("Event declined successfully", "success");
+            refresh();
+          } else {
+            showAlert(
+              `Error: ${response.declineEvent?.message ?? "Unable to decline event"}`,
+              "error",
+            );
+          }
+        },
+        onError: (error) => {
+          setPendingAction(null);
+          showAlert(`Error declining event: ${error.message}`, "error");
+        },
+      });
       return;
     }
     commitArchive({
-      variables: {
-        input: {
-          id: eventToArchive.id,
-        },
-      },
+      variables: { input: { id: row.id } },
       onCompleted: (response) => {
+        setPendingAction(null);
         if (response.archiveEvent?.success) {
           showAlert("Event archived successfully", "success");
           refresh();
@@ -289,86 +320,19 @@ const EventsListInner = ({
         }
       },
       onError: (error) => {
+        setPendingAction(null);
         showAlert(`Error archiving event: ${error.message}`, "error");
       },
     });
-  }, [commitArchive, eventToArchive, refresh, showAlert]);
-
-  const handleConfirmApprove = useCallback(() => {
-    if (!eventToApprove?.id) {
-      console.error("Event ID is missing");
-      return;
-    }
-    commitApprove({
-      variables: {
-        input: {
-          id: eventToApprove.id,
-        },
-      },
-      onCompleted: (response) => {
-        if (response.approveEvent?.success) {
-          showAlert("Event approved successfully", "success");
-          refresh();
-        } else {
-          showAlert(
-            `Error: ${response.approveEvent?.message ?? "Unable to approve event"}`,
-            "error",
-          );
-        }
-      },
-      onError: (error) => {
-        showAlert(`Error approving event: ${error.message}`, "error");
-      },
-    });
-  }, [commitApprove, eventToApprove, refresh, showAlert]);
-
-  const handleConfirmDecline = useCallback(() => {
-    if (!eventToDecline?.id) {
-      console.error("Event ID is missing");
-      return;
-    }
-    commitDecline({
-      variables: {
-        input: {
-          id: eventToDecline.id,
-        },
-      },
-      onCompleted: (response) => {
-        if (response.declineEvent?.success) {
-          showAlert("Event declined successfully", "success");
-          refresh();
-        } else {
-          showAlert(
-            `Error: ${response.declineEvent?.message ?? "Unable to decline event"}`,
-            "error",
-          );
-        }
-      },
-      onError: (error) => {
-        showAlert(`Error declining event: ${error.message}`, "error");
-      },
-    });
-  }, [commitDecline, eventToDecline, refresh, showAlert]);
-
-  const handleCloseSuspendModal = useCallback(() => {
-    setIsSuspendModalOpen(false);
-    setEventToSuspend(null);
-  }, []);
-
-  const handleCloseArchiveModal = useCallback(() => {
-    setIsArchiveModalOpen(false);
-    setEventToArchive(null);
-  }, []);
-
-  const handleCloseApproveModal = useCallback(() => {
-    setIsApproveModalOpen(false);
-    setEventToApprove(null);
-  }, []);
-
-  const handleCloseDeclineModal = useCallback(() => {
-    setIsDeclineModalOpen(false);
-    setEventToDecline(null);
-  }, []);
+  }, [
+    commitApprove,
+    commitArchive,
+    commitDecline,
+    commitSuspend,
+    pendingAction,
+    refresh,
+    showAlert,
+  ]);
 
   const renderEventsActions = useCallback(
     (dataEvent: EventRow) => {
@@ -391,62 +355,78 @@ const EventsListInner = ({
         statusName === "declined" ||
         statusName === "declinado";
       return (
-        <div className="flex gap-2">
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            className="btn btn-xs btn-ghost"
+            className="spark-btn-ghost !p-1.5"
             onClick={() => handleViewEvent(dataEvent)}
+            title="View event"
+            aria-label={`View ${dataEvent.name || "event"}`}
           >
-            <Eye className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
+            <Eye size={15} strokeWidth={1.85} aria-hidden="true" />
           </button>
           <button
             type="button"
-            className="btn btn-xs btn-ghost"
+            className="spark-btn-ghost !p-1.5"
             onClick={() => handleEditEvent(dataEvent)}
+            title="Edit event"
+            aria-label={`Edit ${dataEvent.name || "event"}`}
           >
-            <Pencil className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
+            <Pencil size={15} strokeWidth={1.85} aria-hidden="true" />
           </button>
           {isArchivedView ? null : (
             <>
               <button
                 type="button"
-                className={`btn btn-xs btn-ghost tooltip ${isApproved ? "text-success/50 btn-disabled" : "text-success"}`}
-                data-tip={isApproved ? "Already approved" : "Approve event"}
-                onClick={() => handleApproveClick(dataEvent)}
+                className="spark-btn-ghost !p-1.5 disabled:opacity-35"
+                title={isApproved ? "Already approved" : "Approve event"}
+                onClick={() =>
+                  setPendingAction({ kind: "approve", row: dataEvent })
+                }
                 disabled={isApproved || isApproving}
                 aria-label="Approve event"
+                style={{ color: "var(--spark-ok-ink)" }}
               >
-                <CheckCircleIcon className="w-5 h-5" />
+                <CheckCircle2 size={15} strokeWidth={1.85} aria-hidden="true" />
               </button>
               <button
                 type="button"
-                className={`btn btn-xs btn-ghost tooltip ${isDeclined ? "text-error/50 btn-disabled" : "text-error"}`}
-                data-tip={isDeclined ? "Already declined" : "Decline event"}
-                onClick={() => handleDeclineClick(dataEvent)}
+                className="spark-btn-ghost !p-1.5 disabled:opacity-35"
+                title={isDeclined ? "Already declined" : "Decline event"}
+                onClick={() =>
+                  setPendingAction({ kind: "decline", row: dataEvent })
+                }
                 disabled={isDeclined || isDeclining}
                 aria-label="Decline event"
+                style={{ color: "var(--spark-orange)" }}
               >
-                <XCircle className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
+                <XCircle size={15} strokeWidth={1.85} aria-hidden="true" />
               </button>
               <button
                 type="button"
-                className={`btn btn-xs btn-ghost tooltip ${isSuspended ? "text-warning/50 btn-disabled" : "text-warning"}`}
-                data-tip={isSuspended ? "Already suspended" : "Suspend event"}
-                onClick={() => handleSuspendClick(dataEvent)}
+                className="spark-btn-ghost !p-1.5 disabled:opacity-35"
+                title={isSuspended ? "Already suspended" : "Suspend event"}
+                onClick={() =>
+                  setPendingAction({ kind: "suspend", row: dataEvent })
+                }
                 disabled={isSuspended || isSuspending}
                 aria-label="Suspend event"
+                style={{ color: "var(--spark-gold, var(--spark-orange))" }}
               >
-                <PauseCircleIcon className="w-5 h-5" />
+                <PauseCircle size={15} strokeWidth={1.85} aria-hidden="true" />
               </button>
               <button
                 type="button"
-                className={`btn btn-xs btn-ghost tooltip ${isArchived ? "text-error/50 btn-disabled" : "text-error"}`}
-                data-tip={isArchived ? "Already archived" : "Archive event"}
-                onClick={() => handleArchiveClick(dataEvent)}
+                className="spark-btn-ghost !p-1.5 disabled:opacity-35"
+                title={isArchived ? "Already archived" : "Archive event"}
+                onClick={() =>
+                  setPendingAction({ kind: "archive", row: dataEvent })
+                }
                 disabled={isArchived || isArchiving}
                 aria-label="Archive event"
+                style={{ color: "var(--spark-text-meta)" }}
               >
-                <Archive className="w-5 h-5" />
+                <Archive size={15} strokeWidth={1.85} aria-hidden="true" />
               </button>
             </>
           )}
@@ -456,10 +436,6 @@ const EventsListInner = ({
     [
       handleEditEvent,
       handleViewEvent,
-      handleApproveClick,
-      handleDeclineClick,
-      handleSuspendClick,
-      handleArchiveClick,
       isApproving,
       isDeclining,
       isSuspending,
@@ -468,48 +444,59 @@ const EventsListInner = ({
     ],
   );
 
+  const actionMeta = useMemo(() => {
+    if (!pendingAction) return null;
+    const label = pendingAction.row.name || "this event";
+    switch (pendingAction.kind) {
+      case "approve":
+        return {
+          title: "Approve event?",
+          body: `Approve "${label}" so it moves into the active schedule?`,
+          confirmLabel: "Approve",
+          tone: "default" as const,
+          busy: isApproving,
+        };
+      case "suspend":
+        return {
+          title: "Suspend event?",
+          body: `Suspend "${label}"? Staff will see it paused until reactivated.`,
+          confirmLabel: "Suspend",
+          tone: "danger" as const,
+          busy: isSuspending,
+        };
+      case "decline":
+        return {
+          title: "Decline event?",
+          body: `Decline "${label}"? This marks the event as declined.`,
+          confirmLabel: "Decline",
+          tone: "danger" as const,
+          busy: isDeclining,
+        };
+      case "archive":
+        return {
+          title: "Archive event?",
+          body: `Archive "${label}"? Archived events move out of the active list.`,
+          confirmLabel: "Archive",
+          tone: "danger" as const,
+          busy: isArchiving,
+        };
+    }
+  }, [isApproving, isArchiving, isDeclining, isSuspending, pendingAction]);
+
   return (
     <>
-      <ConfirmationModal
-        isOpen={isApproveModalOpen}
-        onClose={handleCloseApproveModal}
-        onConfirm={handleConfirmApprove}
-        title="Approve Event"
-        message={`Are you sure you want to approve the event "${eventToApprove?.name || ""}"?`}
-        confirmText="Approve"
-        cancelText="Cancel"
-        confirmButtonClass="btn-success"
-      />
-      <ConfirmationModal
-        isOpen={isSuspendModalOpen}
-        onClose={handleCloseSuspendModal}
-        onConfirm={handleConfirmSuspend}
-        title="Suspend Event"
-        message={`Are you sure you want to suspend the event "${eventToSuspend?.name || ""}"?`}
-        confirmText="Suspend"
-        cancelText="Cancel"
-        confirmButtonClass="btn-warning"
-      />
-      <ConfirmationModal
-        isOpen={isDeclineModalOpen}
-        onClose={handleCloseDeclineModal}
-        onConfirm={handleConfirmDecline}
-        title="Decline Event"
-        message={`Are you sure you want to decline the event "${eventToDecline?.name || ""}"?`}
-        confirmText="Decline"
-        cancelText="Cancel"
-        confirmButtonClass="btn-error"
-      />
-      <ConfirmationModal
-        isOpen={isArchiveModalOpen}
-        onClose={handleCloseArchiveModal}
-        onConfirm={handleConfirmArchive}
-        title="Archive Event"
-        message={`Are you sure you want to archive the event "${eventToArchive?.name || ""}"?`}
-        confirmText="Archive"
-        cancelText="Cancel"
-        confirmButtonClass="btn-error"
-      />
+      {pendingAction && actionMeta ? (
+        <SparkConfirm
+          title={actionMeta.title}
+          body={actionMeta.body}
+          confirmLabel={actionMeta.confirmLabel}
+          tone={actionMeta.tone}
+          busy={actionMeta.busy}
+          onConfirm={handleConfirmPending}
+          onCancel={() => setPendingAction(null)}
+        />
+      ) : null}
+
       <Suspense fallback={<RecapsListSkeleton />}>
         {queryRef ? (
           <EventsTableContent
@@ -576,7 +563,7 @@ type EventsListProps = {
 
 type EventsListFiltersForm = {
   eventType: string;
-  status: EventStatusFilterEnum | "";
+  status: StatusTabKey;
   request: string;
   date: string;
   stateId: string;
@@ -585,32 +572,20 @@ type EventsListFiltersForm = {
   rmmAsigned: string;
 };
 
-const EventsList = ({ fixedFilters }: EventsListProps) => {
-  const { tenantId } = useAuthStore();
-
-  const { control, watch, reset } = useForm<EventsListFiltersForm>({
-    defaultValues: {
-      // tenant: "",
-      eventType: "",
-      status: "",
-      request: "",
-      date: "",
-      stateId: "",
-      retailerStateId: "",
-      distributorStateId: "",
-      rmmAsigned: "",
-    },
-  });
-
-  // const selectedTenant = watch("tenant");
-  const selectedEventType = watch("eventType");
-  const selectedStatus = watch("status");
-  const selectedRequest = watch("request");
-  const selectedDate = watch("date");
-  const selectedStateId = watch("stateId");
-  const selectedRetailerStateId = watch("retailerStateId");
-  const selectedDistributorStateId = watch("distributorStateId");
-  const selectedRmmClient = watch("rmmAsigned");
+/**
+ * Deferred secondary catalog loader: keeps `CatalogsProvider` (eventTypes +
+ * requests), `RmmClientsQuery`, and `StatesQuery` off the cold mount of
+ * `EventsList` until the user opens Advanced filters.
+ */
+const DeferredEventsFilterCatalogs = ({
+  tenantId,
+  control,
+  selectedStateId,
+}: {
+  tenantId: string | null | undefined;
+  control: Control<EventsListFiltersForm>;
+  selectedStateId: string;
+}) => {
   const [retailerStateOptions, setRetailerStateOptions] = useState<
     StateOption[]
   >([]);
@@ -625,31 +600,10 @@ const EventsList = ({ fixedFilters }: EventsListProps) => {
   const retailerStateRequestIdRef = useRef(0);
   const distributorStateRequestIdRef = useRef(0);
 
-  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
-  const [filtersOverflow, setFiltersOverflow] = useState<"hidden" | "visible">(
-    "hidden",
-  );
-  const filtersTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleToggleFilters = () => {
-    if (filtersTimerRef.current) clearTimeout(filtersTimerRef.current);
-    if (isFiltersOpen) {
-      setFiltersOverflow("hidden");
-      setIsFiltersOpen(false);
-    } else {
-      setIsFiltersOpen(true);
-      filtersTimerRef.current = setTimeout(
-        () => setFiltersOverflow("visible"),
-        320,
-      );
-    }
-  };
-
-  // rmm clients query (for filters)
   const rmmClientsData = useLazyLoadQuery<RmmClientsQueryType>(
     RmmClientsQuery,
     { tenantId: tenantId ?? "" },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   useEffect(() => {
@@ -660,11 +614,8 @@ const EventsList = ({ fixedFilters }: EventsListProps) => {
     const subscription = fetchQuery<StatesQueryType>(
       environment,
       StatesQuery,
-      {
-        q: q || null,
-        first: 200,
-      },
-      { fetchPolicy: "network-only" },
+      { q: q || null, first: 200 },
+      { fetchPolicy: "store-or-network" },
     ).subscribe({
       next: (data) => {
         if (retailerStateRequestIdRef.current !== requestId) return;
@@ -692,11 +643,8 @@ const EventsList = ({ fixedFilters }: EventsListProps) => {
     const subscription = fetchQuery<StatesQueryType>(
       environment,
       StatesQuery,
-      {
-        q: q || null,
-        first: 200,
-      },
-      { fetchPolicy: "network-only" },
+      { q: q || null, first: 200 },
+      { fetchPolicy: "store-or-network" },
     ).subscribe({
       next: (data) => {
         if (distributorStateRequestIdRef.current !== requestId) return;
@@ -716,8 +664,138 @@ const EventsList = ({ fixedFilters }: EventsListProps) => {
     return () => subscription?.unsubscribe();
   }, [distributorStateSearch]);
 
-  const derivedStatus =
-    fixedFilters?.archived === true ? "ARCHIVED" : selectedStatus || undefined;
+  return (
+    <CatalogsProvider eventTypes requests>
+      {(catalogs) => (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <FormAutocomplete
+            control={control}
+            name="eventType"
+            label="Event type"
+            options={catalogs.eventTypes.map((t) => ({
+              label: t.name,
+              value: t.id,
+            }))}
+            placeholder="Search event type…"
+          />
+          <FormAutocomplete
+            control={control}
+            name="stateId"
+            label="State"
+            options={retailerStateOptions}
+            placeholder={
+              isRetailerStateLoading ? "Loading states…" : "Search state…"
+            }
+            onSearch={setRetailerStateSearch}
+          />
+          <FormAutocomplete
+            control={control}
+            name="request"
+            label="Linked request"
+            options={catalogs.requests.map((r) => ({
+              label: r.name,
+              value: r.id,
+            }))}
+            placeholder="Search request…"
+          />
+          <FormAutocomplete
+            control={control}
+            name="retailerStateId"
+            label="Retailer state"
+            options={retailerStateOptions}
+            placeholder={
+              isRetailerStateLoading ? "Loading states…" : "Search state…"
+            }
+            onSearch={setRetailerStateSearch}
+            disabled={Boolean(selectedStateId)}
+          />
+          <FormAutocomplete
+            control={control}
+            name="distributorStateId"
+            label="Distributor state"
+            options={distributorStateOptions}
+            placeholder={
+              isDistributorStateLoading ? "Loading states…" : "Search state…"
+            }
+            onSearch={setDistributorStateSearch}
+            disabled={Boolean(selectedStateId)}
+          />
+          <FormDatePicker
+            control={control}
+            name="date"
+            label="Event date"
+            placeholder="Select date"
+          />
+          <FormAutocomplete
+            control={control}
+            name="rmmAsigned"
+            label="Assigned RMM"
+            options={rmmClientsData.rmmClients.map((c) => ({
+              label: `${c.firstName} ${c.lastName}`,
+              value: c.id,
+            }))}
+            placeholder="Search RMM…"
+          />
+        </div>
+      )}
+    </CatalogsProvider>
+  );
+};
+
+const EventsList = ({ fixedFilters }: EventsListProps) => {
+  const { tenantId } = useAuthStore();
+
+  const { control, watch, setValue, reset } = useForm<EventsListFiltersForm>({
+    defaultValues: {
+      eventType: "",
+      status: "",
+      request: "",
+      date: "",
+      stateId: "",
+      retailerStateId: "",
+      distributorStateId: "",
+      rmmAsigned: "",
+    },
+  });
+
+  const selectedEventType = watch("eventType");
+  const selectedStatus = watch("status");
+  const selectedRequest = watch("request");
+  const selectedDate = watch("date");
+  const selectedStateId = watch("stateId");
+  const selectedRetailerStateId = watch("retailerStateId");
+  const selectedDistributorStateId = watch("distributorStateId");
+  const selectedRmmClient = watch("rmmAsigned");
+
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const [catalogsMounted, setCatalogsMounted] = useState(false);
+
+  const handleToggleFilters = () => {
+    setIsFiltersOpen((prev) => {
+      const next = !prev;
+      if (next) setCatalogsMounted(true);
+      return next;
+    });
+  };
+
+  const activeFilterCount = [
+    selectedEventType,
+    selectedRequest,
+    selectedDate,
+    selectedStateId,
+    selectedRetailerStateId,
+    selectedDistributorStateId,
+    selectedRmmClient,
+  ].filter(Boolean).length;
+
+  const hasAnyFilter = activeFilterCount > 0 || Boolean(selectedStatus);
+
+  const derivedStatus: EventStatusFilterEnum | undefined =
+    fixedFilters?.archived === true
+      ? "ARCHIVED"
+      : selectedStatus
+        ? selectedStatus
+        : undefined;
 
   const filters = {
     tenantId: tenantId || undefined,
@@ -732,222 +810,115 @@ const EventsList = ({ fixedFilters }: EventsListProps) => {
     rmmAsigned: selectedRmmClient || undefined,
   };
 
-  const catalogFilters = undefined;
-
-  // Layout helpers
   const isEditedView = fixedFilters?.edited;
   const isArchivedView = fixedFilters?.archived;
 
   const pageTitle = isEditedView
-    ? "Edited Events"
+    ? "Edited events"
     : isArchivedView
-      ? "Archived Events"
-      : "All Events";
+      ? "Archived events"
+      : "All events";
 
   const pageDescription = isEditedView
-    ? "List of events that have been edited."
+    ? "Scheduled activations that have been edited after creation."
     : isArchivedView
-      ? "List of archived events in the system."
-      : "List of all events in the system.";
+      ? "Archived events removed from the active schedule."
+      : "Browse, filter, and moderate scheduled events across your workspace.";
 
   return (
     <Layout>
-      <div className="mb-4 flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-          <div className="p-2 rounded-xl bg-primary/10 text-primary">
-            {isEditedView ? (
-              <Pencil className="w-8 h-8" strokeWidth={1.85} aria-hidden="true" />
-            ) : isArchivedView ? (
-              <Archive className="w-8 h-8" />
-            ) : (
-              <CalendarDays className="w-8 h-8" strokeWidth={1.85} aria-hidden="true" />
-            )}
-          </div>
-          <h1>{pageTitle}</h1>
-        </div>
-        <p className="text-base-content/70 p-2">{pageDescription}</p>
-      </div>
+      <div className="spark-page spark-fade-in spark-scale w-full max-w-[1600px] space-y-4">
+        <SparkPageHeader title={pageTitle} support={pageDescription} />
 
-      <CatalogsProvider
-        tenants
-        eventTypes
-        eventTypesFilters={catalogFilters}
-        eventStatuses
-        eventStatusesFilters={catalogFilters}
-        requests
-        requestsFilters={catalogFilters}
-      >
-        {(catalogs) => (
-          <div className="flex flex-col gap-4">
-            {/* <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-base-200 rounded-lg">
-              <FormAutocomplete
-                control={control}
-                name="tenant"
-                label="Filter by Tenant"
-                options={catalogs.tenants.map((t) => ({
-                  label: t.name,
-                  value: t.id,
-                }))}
-                placeholder="Search tenant..."
-              />
-            </div> */}
-            <div className="spark-card">
-              <div
-                className="flex items-center justify-between cursor-pointer px-6 py-4 select-none"
+        <SparkFilterBar
+          label="Events"
+          trailing={
+            <div className="flex items-center gap-2">
+              {hasAnyFilter ? (
+                <SparkGhostButton
+                  onClick={() => reset()}
+                  className="!py-1.5 !px-2.5 !text-xs"
+                >
+                  <FunnelX size={13} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Clear</span>
+                </SparkGhostButton>
+              ) : null}
+              <SparkGhostButton
                 onClick={handleToggleFilters}
+                aria-expanded={isFiltersOpen}
+                className="!py-1.5 !px-3 !text-xs"
               >
-                <div className="flex items-center justify-between w-full">
-                  <div className="flex items-center gap-3">
-                    <div className="bg-primary/10 p-2 rounded-lg">
-                      <FilterIcon size={18} className="text-primary" />
-                    </div>
-                    <h3 className="text-lg font-semibold text-base-content">
-                      Filters
-                    </h3>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3">
-                    {Object.entries(watch()).some(([, value]) => value) && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-xs"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          reset();
-                        }}
-                      >
-                        <FunnelXIcon className="w-4 h-4" />
-                        Clear
-                      </button>
-                    )}
-
-                    <span className="text-xs text-base-content/60">
-                      {isFiltersOpen ? "Hide" : "Show"}
-                    </span>
-
-                    <ChevronDown
-                      size={20}
-                      className={`transition-transform duration-300 ${
-                        isFiltersOpen ? "rotate-180" : "rotate-0"
-                      }`}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  maxHeight: isFiltersOpen ? "900px" : "0px",
-                  overflow: filtersOverflow,
-                  transition: "max-height 0.3s ease",
-                }}
-              >
-                <div className="px-6 pb-6 pt-2">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <FormAutocomplete
-                      control={control}
-                      name="eventType"
-                      label="Filter by Event Type"
-                      options={catalogs.eventTypes.map((t) => ({
-                        label: t.name,
-                        value: t.id,
-                      }))}
-                      placeholder="Search event type..."
-                    />
-                    <FormAutocomplete
-                      control={control}
-                      name="stateId"
-                      label="Filter by State"
-                      options={retailerStateOptions}
-                      placeholder={
-                        isRetailerStateLoading
-                          ? "Loading states..."
-                          : "Search state..."
-                      }
-                      onSearch={setRetailerStateSearch}
-                    />
-
-                    {!fixedFilters?.archived ? (
-                      <FormAutocomplete
-                        control={control}
-                        name="status"
-                        label="Filter by Status"
-                        options={catalogs.eventStatuses.flatMap((status) => {
-                          const enumValue = toEventStatusFilterEnum(status);
-                          return enumValue
-                            ? [{ label: status.name, value: enumValue }]
-                            : [];
-                        })}
-                        placeholder="Search status..."
-                      />
-                    ) : null}
-
-                    <FormAutocomplete
-                      control={control}
-                      name="request"
-                      label="Filter by Request"
-                      options={catalogs.requests.map((r) => ({
-                        label: r.name,
-                        value: r.id,
-                      }))}
-                      placeholder="Search request..."
-                    />
-                    <FormAutocomplete
-                      control={control}
-                      name="retailerStateId"
-                      label="Filter by Retailer State"
-                      options={retailerStateOptions}
-                      placeholder={
-                        isRetailerStateLoading
-                          ? "Loading states..."
-                          : "Search state..."
-                      }
-                      onSearch={setRetailerStateSearch}
-                      disabled={Boolean(selectedStateId)}
-                    />
-                    <FormAutocomplete
-                      control={control}
-                      name="distributorStateId"
-                      label="Filter by Distributor State"
-                      options={distributorStateOptions}
-                      placeholder={
-                        isDistributorStateLoading
-                          ? "Loading states..."
-                          : "Search state..."
-                      }
-                      onSearch={setDistributorStateSearch}
-                      disabled={Boolean(selectedStateId)}
-                    />
-                    <FormDatePicker
-                      control={control}
-                      name="date"
-                      label="Filter by Date"
-                      placeholder="Select date"
-                    />
-
-                    <FormAutocomplete
-                      control={control}
-                      name="rmmAsigned"
-                      label="RMM Client"
-                      options={rmmClientsData.rmmClients.map((c) => ({
-                        label: `${c.firstName} ${c.lastName}`,
-                        value: c.id,
-                      }))}
-                      placeholder="Search client..."
-                    />
-                  </div>
-                </div>
-              </div>
+                <SlidersHorizontal
+                  size={13}
+                  strokeWidth={1.85}
+                  aria-hidden="true"
+                />
+                <span>
+                  More filters
+                  {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+                </span>
+                <ChevronDown
+                  size={13}
+                  strokeWidth={1.85}
+                  className={`transition-transform duration-200 ${
+                    isFiltersOpen ? "rotate-180" : "rotate-0"
+                  }`}
+                  aria-hidden="true"
+                />
+              </SparkGhostButton>
             </div>
-
-            <EventsListInner
-              key={`${selectedEventType}-${selectedStatus}-${selectedRequest}-${selectedStateId}-${selectedRetailerStateId}-${selectedDistributorStateId}-${selectedDate}-${selectedRmmClient}`}
-              filters={filters}
-              isArchivedView={isArchivedView}
+          }
+        >
+          {!isArchivedView ? (
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter events by status"
+              value={selectedStatus}
+              onChange={(next) => setValue("status", next)}
+              options={STATUS_TAB_OPTIONS}
             />
+          ) : (
+            <span className="chip chip-muted">Archived</span>
+          )}
+        </SparkFilterBar>
+
+        {catalogsMounted ? (
+          <div
+            className={
+              isFiltersOpen
+                ? "spark-card bg-spark-surface border border-spark-border p-5"
+                : "hidden"
+            }
+          >
+            <ErrorBoundary fallback={null}>
+              <Suspense
+                fallback={
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {[0, 1, 2].map((idx) => (
+                      <div
+                        key={idx}
+                        className="spark-skeleton skeleton-block h-11 rounded-xl"
+                      />
+                    ))}
+                  </div>
+                }
+              >
+                <DeferredEventsFilterCatalogs
+                  tenantId={tenantId}
+                  control={control}
+                  selectedStateId={selectedStateId}
+                />
+              </Suspense>
+            </ErrorBoundary>
           </div>
-        )}
-      </CatalogsProvider>
+        ) : null}
+
+        <EventsListInner
+          key={`${selectedEventType}-${selectedStatus}-${selectedRequest}-${selectedStateId}-${selectedRetailerStateId}-${selectedDistributorStateId}-${selectedDate}-${selectedRmmClient}`}
+          filters={filters}
+          isArchivedView={isArchivedView}
+        />
+      </div>
     </Layout>
   );
 };

@@ -1,24 +1,39 @@
 /**
  * Spark v2 — Event detail view.
  *
- * Replaces the legacy EventCard (DaisyUI, duplicate Notes panel,
- * stacked daisy badges) with a focused Spark-chrome detail page.
- *
- * Layout principles:
- *   - One header: store name, one meta line (date, time, city, address),
- *     and the status chips once. Cancel, assign, and edit stay here.
- *   - Account & venue only shows facts the header does not (map link,
- *     timezone, the associated request, and anything else unique).
- *   - Contacts are one quiet row per person.
- *   - Empty roster and recaps are a single line. Filled states keep
- *     the real cards.
- *   - Notes shown once. Shift Replay stays below when GPS pings exist.
- *   - Back link respects history state, falls back to the Master Tracker.
+ * Aligns with SparkRequestView's `.spark-scale` 2-column workspace:
+ *   - SparkPageHeader masthead with back link, status/type/scope/scheduling
+ *     chips, clickable StoreSheet trigger on the venue, .ics / Google Calendar
+ *     export, and disciplined staff/client actions.
+ *   - Left main column: cancellation banner, notes/brief, products & co-brands,
+ *     roster, recaps, and staff-only GPS replay / attendance / mileage / activity.
+ *   - Sticky 340px right rail: sentence-case 12px `<dl>` Account & venue
+ *     properties, Contacts, and Event reference metadata.
  */
 
 import RequestActivityTimeline from "@/requests/RequestActivityTimeline";
 import { clientSafeBaName } from "@/utils/clientSafeBaName";
-import React, { lazy, Suspense, useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Calendar,
+  CalendarCheck,
+  CalendarPlus,
+  Check,
+  Clock,
+  Download,
+  ExternalLink,
+  FileText,
+  Globe,
+  Image as ImageIcon,
+  MapPin,
+  Package,
+  Pencil,
+  Store,
+  UserPlus,
+  X,
+} from "lucide-react";
 import { subscribeRecapApprovalChanged } from "@/recap/recapApprovalSync";
 import { displayBaCount } from "@/public/form/eventActivationSchedule";
 import { useAdoptRecordTenant } from "@/hooks/useAdoptRecordTenant";
@@ -26,8 +41,25 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import Layout from "@/layout/Layout";
 import AskAiButton from "@/components/ai/AskAiButton";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
+import { useStoreSheetStore } from "@/store/storeSheetStore";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
+import {
+  buildGoogleCalendarUrl,
+  downloadShiftsIcs,
+  type BookedShiftCalendarData,
+} from "@/public/jobs/shiftCalendar";
+import {
+  ianaForVenueTz,
+  pickHourMinute,
+  pickYmd,
+  venueLocalToUtcIso,
+} from "@/utils/venueTimezone";
 
 import { EventUuidQuery } from "@/api/queries/EventUuidQuery";
 import type { EventUuidQuery as EventUuidQueryType } from "@api/queries/__generated__/EventUuidQuery.graphql";
@@ -43,6 +75,7 @@ const CancelDemoDialog = lazy(() => import("@/requests/CancelDemoDialog"));
 
 // Element id the header recap chip scrolls to when an event has >1 recap.
 const RECAPS_SECTION_ID = "event-recaps";
+const HAIRLINE = "1px solid var(--spark-hairline, var(--spark-border))";
 
 type Event = NonNullable<EventUuidQueryType["response"]["event"]>;
 
@@ -147,12 +180,9 @@ const initials = (label: string) => {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
-// A recap can be a legacy `Recap` or a custom-template `CustomRecap`. The
-// two share a chip on the Master Tracker but differ in shape, so we
-// normalize each into this one card model and render a single grid below.
+// A recap can be a legacy `Recap` or a custom-template `CustomRecap`.
 type RecapCard = {
   uuid: string;
-  // Detail route — legacy and custom recaps live on different pages.
   viewPath: string;
   name: string | null;
   approved: boolean;
@@ -189,71 +219,16 @@ const normalizeLegacyRecap = (recap: LegacyRecap): RecapCard => ({
 
 const normalizeCustomRecap = (recap: CustomRecap): RecapCard => ({
   uuid: String(recap.uuid),
-  // Custom recaps render on their own detail page (RecapCustomView).
   viewPath: `/recap/view-custom/${recap.uuid}`,
   name: recap.name ?? null,
   approved: Boolean(recap.approved),
   createdAt: recap.createdAt ?? null,
   baName: baNameFrom(recap.ambassador?.user),
   totalEngagements: recap.totalEngagements ?? null,
-  // CustomRecap exposes a single soldUnits count rather than productsSold.
   productsSold: recap.soldUnits ?? null,
-  // CustomRecap precomputes a browser-renderable hero URL server-side; the
-  // file list isn't fetched here, just its count.
   hero: recap.heroImageUrl ?? null,
   fileCount: recap.customRecapFilesCount ?? 0,
 });
-
-const Field: React.FC<{
-  label: string;
-  children: React.ReactNode;
-}> = ({ label, children }) => (
-  <div>
-    <p
-      className="mono text-[10px] mb-1"
-      style={{
-        letterSpacing: "0.18em",
-        color: "var(--spark-text-meta)",
-      }}
-    >
-      {label}
-    </p>
-    <div
-      className="text-sm"
-      style={{ color: "var(--spark-text)" }}
-    >
-      {children}
-    </div>
-  </div>
-);
-
-const ContactLine: React.FC<{
-  name: string;
-  detail?: string | null;
-  note?: string | null;
-}> = ({ name, detail, note }) => (
-  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
-    <span className="font-medium" style={{ color: "var(--spark-text)" }}>
-      {name}
-    </span>
-    {detail ? (
-      <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-        {detail}
-      </span>
-    ) : null}
-    {note ? (
-      <span
-        className="mono text-[10px]"
-        style={{
-          letterSpacing: "0.12em",
-          color: "var(--spark-text-meta)",
-        }}
-      >
-        {note}
-      </span>
-    ) : null}
-  </div>
-);
 
 const Inner: React.FC<{
   uuid: string;
@@ -262,11 +237,15 @@ const Inner: React.FC<{
 }> = ({ uuid, backTo, backLabel }) => {
   const role = useSparkRole();
   const { tenantSlug } = useAuthStore();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const navigate = useNavigate();
   const location = useLocation();
   const [refreshKey, setRefreshKey] = useState(0);
   const load = () => setRefreshKey((k) => k + 1);
-  useEffect(() => subscribeRecapApprovalChanged(() => setRefreshKey((k) => k + 1)), []);
+  useEffect(
+    () => subscribeRecapApprovalChanged(() => setRefreshKey((k) => k + 1)),
+    [],
+  );
   const data = useLazyLoadQuery<EventUuidQueryType>(
     EventUuidQuery,
     { uuid },
@@ -281,6 +260,15 @@ const Inner: React.FC<{
   const [showAssign, setShowAssign] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [changeDateOpen, setChangeDateOpen] = useState(false);
+  const [calendarMenuOpen, setCalendarMenuOpen] = useState(false);
+  const calendarMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useDismissableLayer(
+    calendarMenuOpen,
+    () => setCalendarMenuOpen(false),
+    calendarMenuRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
 
   if (!event) {
     return (
@@ -297,6 +285,7 @@ const Inner: React.FC<{
   const slug = (event.status?.name ?? req?.status?.name ?? "").toLowerCase();
   const reqSlug = (req?.status?.slug ?? req?.status?.name ?? "").toLowerCase();
   const chipClass = STATUS_CHIP[slug] ?? "chip chip-muted";
+  const statusLabel = event.status?.name ?? req?.status?.name ?? "Event";
   const venue =
     cleanVenueTitle(
       req?.retailer?.name ||
@@ -353,7 +342,9 @@ const Inner: React.FC<{
     ? [req.approvedBy.firstName, req.approvedBy.lastName]
         .filter(Boolean)
         .join(" ")
-        .trim() || req.approvedBy.email?.trim() || null
+        .trim() ||
+      req.approvedBy.email?.trim() ||
+      null
     : null;
   const approvedByEmail = req?.approvedBy?.email?.trim() || null;
 
@@ -371,8 +362,9 @@ const Inner: React.FC<{
       nameA !== "—" &&
       nameB !== "—" &&
       norm(nameA) === norm(nameB)
-    )
+    ) {
       return true;
+    }
     return false;
   };
   const rmmSameAsRequestor = samePerson(
@@ -409,6 +401,10 @@ const Inner: React.FC<{
     req?.retailerAddress ??
     ""
   ).trim();
+  const stateCode =
+    event.retailer?.location?.state?.code ??
+    req?.retailer?.location?.state?.code ??
+    null;
   const primaryDateIso =
     event.startTime ?? req?.startTime ?? event.date ?? req?.date ?? null;
   const primaryDateLabel = fmtDate(primaryDateIso);
@@ -439,8 +435,6 @@ const Inner: React.FC<{
   const cancelTargetId = req?.id || req?.uuid || event.uuid;
   const canCancelEvent =
     Boolean(cancelTargetId) && !isCancelledOrDeclined && !hasApprovedRecap;
-  // Brands can move their own events (date + times only). Admins keep the
-  // full Edit page. The backend also refuses clocked-in and past events.
   const canChangeDate =
     role.isClient && !isCancelledOrDeclined && recaps.length === 0;
   const brandName =
@@ -459,191 +453,270 @@ const Inner: React.FC<{
     .filter(Boolean)
     .join(" · ");
 
-  const venueFacts: {
+  const openVenueStoreSheet = () => {
+    const storeName = venue !== "—" ? venue : displayTitle;
+    if (!storeName) return;
+    useStoreSheetStore.getState().openStoreSheet({
+      requestId: req?.id ?? undefined,
+      storeName,
+      address: addressText || undefined,
+      state: stateCode ?? undefined,
+      fallbackTitle: storeName,
+    });
+  };
+
+  // Build RFC 5545 / Google Calendar payload using venue-local timezone.
+  const calendarShiftData: BookedShiftCalendarData | null = (() => {
+    const ymd = pickYmd(event.date ?? startRaw ?? req?.date);
+    if (!ymd) return null;
+    const iana = ianaForVenueTz(tz);
+    const startHm = startRaw ? pickHourMinute(startRaw) : "12:00";
+    const endHm = endRaw ? pickHourMinute(endRaw) : null;
+    const startsAt = venueLocalToUtcIso(ymd, startHm, iana);
+    const endsAt = endHm ? venueLocalToUtcIso(ymd, endHm, iana) : undefined;
+    return {
+      id: String(event.uuid || event.id),
+      title: `${brandName ? `${brandName} · ` : ""}${displayTitle}`,
+      brandLabel: brandName ?? undefined,
+      typeLabel: eventTypeName !== "—" ? eventTypeName : undefined,
+      venue: venue !== "—" ? venue : displayTitle,
+      address: addressText || undefined,
+      startsAt,
+      endsAt,
+      timezone: iana ?? tz?.name ?? undefined,
+      brief: notesText || undefined,
+    };
+  })();
+
+  const propertyRows: {
     key: string;
     label: string;
-    wide?: boolean;
     value: React.ReactNode;
   }[] = [];
-  if (venue !== "—" && norm(venue) !== norm(displayTitle)) {
-    venueFacts.push({ key: "retailer", label: "RETAILER", value: venue });
+  if (primaryDateLabel !== "—") {
+    propertyRows.push({
+      key: "date",
+      label: "Date",
+      value: <span className="tab-num font-medium">{primaryDateLabel}</span>,
+    });
   }
-  if (storeNumber) {
-    venueFacts.push({ key: "store", label: "STORE #", value: storeNumber });
-  }
-  if (mapsHref) {
-    venueFacts.push({
-      key: "map",
-      label: "MAP",
+  if (timeRangeLabel) {
+    propertyRows.push({
+      key: "time",
+      label: "Time",
       value: (
-        <a
-          href={mapsHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ color: "var(--spark-sky)", textDecoration: "none" }}
-        >
-          Open in Maps ↗
-        </a>
+        <span className="tab-num font-medium">
+          {timeRangeLabel}
+          {tz?.code ? ` ${tz.code}` : ""}
+        </span>
       ),
     });
   }
+  if (market) {
+    propertyRows.push({ key: "market", label: "Market", value: market });
+  }
+  if (venue !== "—") {
+    propertyRows.push({
+      key: "retailer",
+      label: "Venue",
+      value: (
+        <button
+          type="button"
+          onClick={openVenueStoreSheet}
+          className="inline-flex items-center gap-1 font-medium underline underline-offset-2 text-left cursor-pointer bg-transparent border-0 p-0"
+          style={{ color: "var(--spark-text)" }}
+        >
+          <span>{venue}</span>
+          <Store size={11.5} strokeWidth={1.85} aria-hidden="true" />
+        </button>
+      ),
+    });
+  }
+  if (addressText) {
+    propertyRows.push({
+      key: "address",
+      label: "Address",
+      value: (
+        <span className="break-words">
+          {addressText}
+          {mapsHref ? (
+            <>
+              {" "}
+              <a
+                href={mapsHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-0.5 text-xs underline underline-offset-2"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                <span>Maps</span>
+                <ExternalLink size={11} strokeWidth={1.85} aria-hidden="true" />
+              </a>
+            </>
+          ) : null}
+        </span>
+      ),
+    });
+  }
+  if (storeNumber) {
+    propertyRows.push({
+      key: "store",
+      label: "Store #",
+      value: <span className="tab-num">{storeNumber}</span>,
+    });
+  }
   if (distributor) {
-    venueFacts.push({
+    propertyRows.push({
       key: "distributor",
-      label: "DISTRIBUTOR",
+      label: "Distributor",
       value: distributor,
     });
   }
   if (billingEntityName) {
-    venueFacts.push({
+    propertyRows.push({
       key: "billing",
-      label: "BILLING ENTITY",
+      label: "Billing entity",
       value: billingEntityName,
     });
   }
   if (tz?.name) {
-    venueFacts.push({
+    propertyRows.push({
       key: "tz",
-      label: "TIMEZONE",
+      label: "Timezone",
       value: `${tz.name}${tz.code ? ` · ${tz.code}` : ""}`,
     });
   }
   if (baCount) {
-    venueFacts.push({ key: "ba", label: "BA COUNT", value: baCount });
+    propertyRows.push({
+      key: "ba",
+      label: "BA count",
+      value: <span className="tab-num">{baCount}</span>,
+    });
   }
   if (
     req?.isNonActiveProductRequired !== null &&
     req?.isNonActiveProductRequired !== undefined
   ) {
-    venueFacts.push({
+    propertyRows.push({
       key: "nonactive",
-      label: "Is Non-Active Product Required?",
-      value: req.isNonActiveProductRequired ? "Yes" : "No",
+      label: "Non-active SKU",
+      value: req.isNonActiveProductRequired ? "Required" : "No",
     });
   }
   if (req?.casesToBeShipped?.trim()) {
-    venueFacts.push({
+    propertyRows.push({
       key: "cases",
-      label: "How many cases to be shipped?",
-      value: req.casesToBeShipped.trim(),
+      label: "Cases to ship",
+      value: <span className="tab-num">{req.casesToBeShipped.trim()}</span>,
     });
   }
   if (req?.accountSpendAmount?.trim()) {
-    venueFacts.push({
+    propertyRows.push({
       key: "spend",
-      label: "Account Spend Amount",
-      value: req.accountSpendAmount.trim(),
-    });
-  }
-  if (req?.eventAssetsNeeded?.trim()) {
-    venueFacts.push({
-      key: "assets",
-      label: "What assets are needed at this event?",
-      wide: true,
-      value: req.eventAssetsNeeded.trim(),
+      label: "Account spend",
+      value: <span className="tab-num">{req.accountSpendAmount.trim()}</span>,
     });
   }
   if (req?.loadInTime?.trim()) {
-    venueFacts.push({
+    propertyRows.push({
       key: "loadin",
-      label: "What time is Load-In",
+      label: "Load-in",
       value: req.loadInTime.trim(),
     });
   }
   if (req?.onsitePoc?.trim()) {
-    venueFacts.push({
+    propertyRows.push({
       key: "poc",
-      label: "Who is the onsite POC",
+      label: "Onsite POC",
       value: req.onsitePoc.trim(),
     });
   }
-  if (req?.additionalTeamDetails?.trim()) {
-    venueFacts.push({
-      key: "team",
-      label: "Any additional details for the team to know?",
-      wide: true,
-      value: req.additionalTeamDetails.trim(),
-    });
-  }
   if (requestUuid) {
-    venueFacts.push({
+    propertyRows.push({
       key: "request",
-      label: "ASSOCIATED REQUEST",
+      label: "Request",
       value: (
         <Link
           to={`/request/view/${requestUuid}`}
-          style={{ color: "var(--spark-sky)", textDecoration: "none" }}
+          className="inline-flex items-center gap-1 font-medium underline underline-offset-2"
+          style={{ color: "var(--spark-text)" }}
         >
-          {requestName ?? "View request →"}
+          <span className="truncate">{requestName ?? "View request"}</span>
+          <ArrowUpRight size={12} strokeWidth={1.85} aria-hidden="true" />
         </Link>
       ),
     });
   }
   if (req?.createdAt) {
-    venueFacts.push({
+    propertyRows.push({
       key: "submitted",
-      label: "SUBMITTED",
-      value: `${fmtDate(req.createdAt)} · ${fmtTime(req.createdAt)}`,
+      label: "Submitted",
+      value: (
+        <span className="tab-num">
+          {fmtDate(req.createdAt)} · {fmtTime(req.createdAt)}
+        </span>
+      ),
     });
   }
 
   const contactLines: {
     key: string;
+    role: string;
     name: string;
     detail: string | null;
-    note: string | null;
   }[] = [];
   if ((requestorName && requestorName !== "—") || requestorEmail) {
-    const notes = [
+    const roles = [
+      "Requestor",
       rmmSameAsRequestor ? "Assigned RMM" : null,
       approverSameAsRequestor ? "Auto-approved" : null,
-    ].filter((note): note is string => Boolean(note));
+    ].filter((r): r is string => Boolean(r));
     contactLines.push({
       key: "requestor",
+      role: roles.join(" · "),
       name: requestorName !== "—" ? requestorName : (requestorEmail ?? "—"),
       detail:
         requestorEmail && requestorEmail !== requestorName
           ? requestorEmail
           : null,
-      note: notes.length > 0 ? notes.join(" · ") : null,
     });
   }
   if (!rmmSameAsRequestor && (rmmName || rmmEmail)) {
     contactLines.push({
       key: "rmm",
+      role: approverSameAsRmm ? "Assigned RMM · Approved" : "Assigned RMM",
       name: rmmName || rmmEmail || "—",
       detail: rmmEmail && rmmEmail !== rmmName ? rmmEmail : null,
-      note: approverSameAsRmm ? "Assigned RMM · Approved" : "Assigned RMM",
     });
   }
   if (approvedByName && !approverSameAsRequestor && !approverSameAsRmm) {
     contactLines.push({
       key: "approver",
+      role: "Approved by",
       name: approvedByName,
       detail:
         approvedByEmail && approvedByEmail !== approvedByName
           ? approvedByEmail
           : null,
-      note: "Approved",
     });
   }
   if (hasStoreManager) {
     contactLines.push({
       key: "store-manager",
+      role: "Store manager",
       name: storeManagerName || storeManagerPhone || "Store manager",
       detail:
         storeManagerPhone && storeManagerPhone !== storeManagerName
           ? storeManagerPhone
           : null,
-      note: "Store manager",
     });
   }
   if (distributorEmail) {
     contactLines.push({
       key: "distributor-contact",
+      role: "Distributor",
       name: distributorEmail,
       detail: null,
-      note: "Distributor",
     });
   }
 
@@ -669,742 +742,910 @@ const Inner: React.FC<{
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  return (
-    <div className="space-y-6 max-w-5xl">
-      {/* Back */}
-      <Link
-        to={backTo}
-        className="mono text-[11px] inline-flex items-center gap-2 transition"
-        style={{
-          letterSpacing: "0.14em",
-          color: "var(--spark-text-meta)",
-          textDecoration: "none",
-        }}
-      >
-        ← {backLabel ? backLabel.toUpperCase() : "BACK"}
-      </Link>
+  const hasBriefSection = Boolean(
+    hasNotes ||
+      req?.eventAssetsNeeded?.trim() ||
+      req?.additionalTeamDetails?.trim(),
+  );
 
-      {/* Header */}
-      <div>
-        <div className="flex items-center justify-between flex-wrap gap-x-4 gap-y-3">
-          <div className="min-w-0">
-            <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              EVENT
-            </p>
-            <h1
-              className="display text-4xl font-bold mt-2"
-              style={{ letterSpacing: "-0.04em" }}
-            >
-              {displayTitle}
-            </h1>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-          <span className={chipClass}>
-            {event.status?.name ?? req?.status?.name ?? "—"}
+  return (
+    <div className="spark-page spark-fade-in spark-scale w-full max-w-[1440px] space-y-5">
+      {/* Studio masthead */}
+      <div className="pb-4 space-y-2.5" style={{ borderBottom: HAIRLINE }}>
+        <div className="flex items-center gap-2 flex-wrap">
+          <SparkGhostLink to={backTo} className="!py-1 !px-2 !text-xs">
+            <ArrowLeft size={13} strokeWidth={1.85} aria-hidden="true" />
+            <span>{backLabel || "Back"}</span>
+          </SparkGhostLink>
+          <span className={chipClass}>{statusLabel}</span>
+          {eventTypeName !== "—" ? (
+            <span className="chip chip-muted">{eventTypeName}</span>
+          ) : null}
+          <span className="chip chip-muted inline-flex items-center gap-1">
+            {scope === "National" ? (
+              <Globe size={11.5} strokeWidth={1.85} aria-hidden="true" />
+            ) : (
+              <MapPin size={11.5} strokeWidth={1.85} aria-hidden="true" />
+            )}
+            <span>{scope}</span>
           </span>
-          {eventTypeName !== "—" && (
-            <span className="chip chip-sky">{eventTypeName}</span>
-          )}
-          <span className="chip chip-muted">
-            {scope === "National" ? "◉ NATIONAL" : "⌖ LOCAL"}
-          </span>
-          {schedulingStatus === "already_scheduled" && (
-            <span className="chip chip-lime">✓ SCHEDULED WITH ACCOUNT</span>
-          )}
-          {schedulingStatus === "needs_scheduling" && (
-            <span className="chip chip-gold">◌ NEEDS SCHEDULING</span>
-          )}
-          {recaps.length > 0 && (
+          {schedulingStatus === "already_scheduled" ? (
+            <span className="chip chip-lime inline-flex items-center gap-1">
+              <CalendarCheck size={11.5} strokeWidth={1.9} aria-hidden="true" />
+              <span>Scheduled with account</span>
+            </span>
+          ) : schedulingStatus === "needs_scheduling" ? (
+            <span className="chip chip-gold inline-flex items-center gap-1">
+              <Clock size={11.5} strokeWidth={1.9} aria-hidden="true" />
+              <span>Needs scheduling</span>
+            </span>
+          ) : null}
+          {recaps.length > 0 ? (
             <button
               type="button"
               onClick={onRecapChip}
-              className="chip chip-lime"
-              style={{ cursor: "pointer", border: "none" }}
+              className="chip chip-lime inline-flex items-center gap-1 cursor-pointer border-0"
               title={
                 recaps.length === 1
                   ? "View recap"
                   : `View ${recaps.length} recaps`
               }
             >
-              ● {recaps.length} RECAP{recaps.length === 1 ? "" : "S"}
+              <FileText size={11.5} strokeWidth={1.9} aria-hidden="true" />
+              <span className="tab-num">
+                {recaps.length} {recaps.length === 1 ? "recap" : "recaps"}
+              </span>
             </button>
-          )}
-          {recaps.length === 0 &&
-            (event.request?.recapsFiledCount ?? 0) > 0 &&
-            event.request?.recapEventUuid &&
-            event.request.recapEventUuid !== event.uuid && (
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(`/event/view/${event.request!.recapEventUuid}`, {
-                    state: { from: location.pathname },
-                  })
-                }
-                className="chip chip-lime"
-                style={{ cursor: "pointer", border: "none" }}
-                title="Recap filed on a linked shift for this request"
-              >
-                ● {event.request.recapsFiledCount} RECAP
-                {(event.request.recapsFiledCount ?? 0) === 1 ? "" : "S"} ON
-                LINKED SHIFT
-              </button>
-            )}
-          {role.isAdmin && event.tenantId ? (
-            <AskAiButton
-              tenantId={String(event.tenantId)}
-              scope="event"
-              eventId={String(event.id)}
-              subjectLabel={event.name ?? undefined}
-            />
           ) : null}
-          {role.isAdmin && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowAssign(true)}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold transition"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                  border: "1px solid var(--spark-lime)",
-                }}
-              >
-                ✚ Assign BA
-              </button>
-              <Link
-                to={`/event/edit/${event.uuid}`}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold transition"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text)",
-                  border: "1px solid var(--spark-border)",
-                  textDecoration: "none",
-                }}
-              >
-                ✎ Edit
-              </Link>
-            </>
-          )}
-          {canChangeDate && (
+          {recaps.length === 0 && recapLivesOnSibling && siblingEventUuid ? (
             <button
               type="button"
-              onClick={() => setChangeDateOpen(true)}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold transition"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              Change date
-            </button>
-          )}
-          {canCancelEvent && (
-            <button
-              type="button"
-              onClick={() => setCancelOpen(true)}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold transition"
-              style={{
-                background: "transparent",
-                color: "var(--spark-orange)",
-                border: "1px solid rgba(239,90,42,0.4)",
-              }}
-            >
-              Cancel event
-            </button>
-          )}
-          </div>
-        </div>
-        {headerMeta ? (
-          <p
-            className="mt-2 text-sm"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
-            {headerMeta}
-          </p>
-        ) : null}
-      </div>
-
-      {/* Cancellation / decline reason banner */}
-      {isCancelledOrDeclined && req?.declineReason && (
-        <div
-          className="spark-card p-5"
-          style={{
-            borderColor: "rgba(239,90,42,0.4)",
-            background:
-              "linear-gradient(180deg, rgba(239,90,42,0.08), transparent)",
-          }}
-        >
-          <p
-            className="mono text-[10px] mb-1"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-orange)",
-            }}
-          >
-            CANCELLATION / DECLINE REASON
-          </p>
-          <p
-            className="text-sm italic"
-            style={{ color: "var(--spark-text)", lineHeight: 1.55 }}
-          >
-            "{req.declineReason}"
-          </p>
-        </div>
-      )}
-
-      {venueFacts.length > 0 && (
-        <div className="spark-card px-5 py-4">
-          <p
-            className="mono text-[10px] mb-3"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-ok-ink)",
-            }}
-          >
-            ACCOUNT & VENUE
-          </p>
-          <div className="flex flex-wrap gap-x-10 gap-y-4">
-            {venueFacts.map((fact) => (
-              <div
-                key={fact.key}
-                className={fact.wide ? "basis-full" : undefined}
-              >
-                <Field label={fact.label}>{fact.value}</Field>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {contactLines.length > 0 && (
-        <div className="spark-card px-5 py-4">
-          <p
-            className="mono text-[10px] mb-3"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-ok-ink)",
-            }}
-          >
-            CONTACTS
-          </p>
-          <div className="space-y-2">
-            {contactLines.map((line) => (
-              <ContactLine
-                key={line.key}
-                name={line.name}
-                detail={line.detail}
-                note={line.note}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Multi-brand co-activations */}
-      {coBrands.length > 0 && (
-        <div className="spark-card p-6">
-          <p
-            className="mono text-[10px] mb-4"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-ok-ink)",
-            }}
-          >
-            MULTI-BRAND ACTIVATION · +{coBrands.length}
-          </p>
-          <div className="space-y-4">
-            {coBrands.map((cb) => (
-              <div
-                key={cb.tenantPk}
-                style={{
-                  background: "rgba(var(--spark-ink-rgb),0.03)",
-                  border: "1px solid var(--spark-border)",
-                  borderRadius: 12,
-                  padding: "0.75rem 1rem",
-                }}
-              >
-                <p className="text-sm font-semibold">{cb.tenantName}</p>
-                {cb.products.length > 0 && (
-                  <p
-                    className="text-xs mt-1"
-                    style={{ color: "var(--spark-text-secondary)" }}
-                  >
-                    {cb.products.map((p) => p.name).join(", ")}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Notes (single source of truth — event notes or original request notes) */}
-      {hasNotes && (
-        <div className="spark-card p-6">
-          <p
-            className="mono text-[10px] mb-3"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-ok-ink)",
-            }}
-          >
-            NOTES
-          </p>
-          <p
-            className="text-sm leading-relaxed whitespace-pre-wrap"
-            style={{ color: "var(--spark-text)" }}
-          >
-            {notesText}
-          </p>
-        </div>
-      )}
-
-      {/* Products */}
-      {products.length > 0 && (
-        <div className="spark-card p-6">
-          <p
-            className="mono text-[10px] mb-4"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-ok-ink)",
-            }}
-          >
-            PRODUCTS · {products.length}
-          </p>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {products.map((p) =>
-              p ? (
-                <div
-                  key={p.id}
-                  className="flex items-center gap-3"
-                  style={{
-                    background: "rgba(var(--spark-ink-rgb),0.03)",
-                    border: "1px solid var(--spark-border)",
-                    borderRadius: 12,
-                    padding: "0.75rem",
-                  }}
-                >
-                  {p.image ? (
-                    <img
-                      src={p.image}
-                      alt=""
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 8,
-                        objectFit: "cover",
-                      }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 8,
-                        background: "rgba(var(--spark-accent-rgb),0.10)",
-                        color: "var(--spark-ok-ink)",
-                        display: "grid",
-                        placeItems: "center",
-                        fontSize: 12,
-                      }}
-                    >
-                      ◇
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold truncate">
-                      {p.name}
-                    </p>
-                    {p.productType?.name && (
-                      <p
-                        className="text-xs truncate"
-                        style={{ color: "var(--spark-text-meta)" }}
-                      >
-                        {p.productType.name}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ) : null,
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Roster — a line when empty; cards only once people are assigned. */}
-      {ambassadors.length === 0 ? (
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-ok-ink)",
-            }}
-          >
-            ROSTER · 0
-          </p>
-          <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-            No brand ambassadors assigned yet.
-          </p>
-          {role.isAdmin && (
-            <button
-              type="button"
-              onClick={() => setShowAssign(true)}
-              className="text-xs font-semibold"
-              style={{
-                color: "var(--spark-ok-ink)",
-                background: "transparent",
-                border: "none",
-                padding: 0,
-                cursor: "pointer",
-              }}
-            >
-              Assign BA
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="spark-card p-6">
-          <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-            <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-ok-ink)",
-              }}
-            >
-              ROSTER · {ambassadors.length}
-            </p>
-            <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.14em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              {confirmedCount} CONFIRMED · {ambassadors.length - confirmedCount}{" "}
-              INVITED
-            </p>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {ambassadors.map((a) => (
-              <div
-                key={a.uuid}
-                className="flex items-center gap-3"
-                style={{
-                  background: "rgba(var(--spark-ink-rgb),0.03)",
-                  border: "1px solid var(--spark-border)",
-                  borderRadius: 12,
-                  padding: "0.75rem",
-                }}
-              >
-                <div
-                  aria-hidden
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: "50%",
-                    background: a.isApproved
-                      ? "rgba(var(--spark-accent-rgb),0.14)"
-                      : "rgba(var(--spark-ink-rgb),0.06)",
-                    color: a.isApproved
-                      ? "var(--spark-ok-ink)"
-                      : "rgba(var(--spark-ink-rgb),0.55)",
-                    display: "grid",
-                    placeItems: "center",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    flexShrink: 0,
-                  }}
-                >
-                  {initials(
-                    role.isClient
-                      ? clientSafeBaName(a.name) || "Ambassador"
-                      : a.name || a.email,
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate">
-                    {role.isClient
-                      ? clientSafeBaName(a.name) || "Ambassador"
-                      : a.name || a.email || "Unnamed BA"}
-                  </p>
-                  {role.isAdmin && a.email && (
-                    <p
-                      className="text-xs truncate"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      {a.email}
-                    </p>
-                  )}
-                </div>
-                <span
-                  className={
-                    a.isApproved ? "chip chip-lime" : "chip chip-muted"
-                  }
-                >
-                  {a.isApproved ? "✓ Confirmed" : "◷ Invited"}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Recaps — a line when empty; cards once a report is filed.
-          The header chip scrolls to this id. */}
-      {recaps.length === 0 ? (
-        <div
-          id={RECAPS_SECTION_ID}
-          className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1"
-        >
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-ok-ink)",
-            }}
-          >
-            RECAPS · 0
-          </p>
-          <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-            No recap filed on this event yet.
-          </p>
-          {recapLivesOnSibling && siblingEventUuid ? (
-            <button
-              type="button"
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.12em",
-                color: "var(--spark-ok-ink)",
-                background: "transparent",
-                border: "none",
-                padding: 0,
-                cursor: "pointer",
-              }}
               onClick={() =>
                 navigate(`/event/view/${siblingEventUuid}`, {
                   state: { from: location.pathname },
                 })
               }
+              className="chip chip-lime inline-flex items-center gap-1 cursor-pointer border-0"
+              title="Recap filed on a linked shift for this request"
             >
-              {filedElsewhere} RECAP{filedElsewhere === 1 ? "" : "S"} ON LINKED
-              SHIFT →
-            </button>
-          ) : requestUuid ? (
-            <button
-              type="button"
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.12em",
-                color: "var(--spark-text-meta)",
-                background: "transparent",
-                border: "none",
-                padding: 0,
-                cursor: "pointer",
-              }}
-              onClick={() =>
-                navigate(`/request/view/${requestUuid}`, {
-                  state: { from: location.pathname },
-                })
-              }
-            >
-              Open request field reports →
+              <FileText size={11.5} strokeWidth={1.9} aria-hidden="true" />
+              <span className="tab-num">
+                {filedElsewhere} {filedElsewhere === 1 ? "recap" : "recaps"} on
+                linked shift
+              </span>
             </button>
           ) : null}
         </div>
-      ) : (
-        <div id={RECAPS_SECTION_ID} className="spark-card p-6">
-          <p
-            className="mono text-[10px] mb-4"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-ok-ink)",
-            }}
-          >
-            RECAPS · {recaps.length}
-          </p>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {recaps.map((recap) => {
-              const { hero, baName, fileCount } = recap;
-              return (
-                <div
-                  key={recap.uuid}
-                  onClick={() =>
-                    navigate(recap.viewPath, { state: recapReturnState })
-                  }
-                  className="rounded-xl border border-[var(--spark-border)] bg-[rgba(var(--spark-ink-rgb),0.02)] hover:border-[rgba(var(--spark-ink-rgb),0.22)] transition overflow-hidden cursor-pointer"
-                >
-                  <div
-                    className="h-32 relative overflow-hidden"
-                    style={{
-                      background:
-                        "radial-gradient(circle at 50% 50%, rgba(var(--spark-accent-rgb),0.10), transparent 70%)",
-                    }}
+
+        <SparkPageHeader
+          title={
+            <button
+              type="button"
+              onClick={openVenueStoreSheet}
+              className="inline-flex items-center gap-2 text-left bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-4"
+              style={{ color: "var(--spark-text)" }}
+              title="Open store profile drawer"
+            >
+              <span>{displayTitle}</span>
+            </button>
+          }
+          support={headerMeta || undefined}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              {role.isAdmin && event.tenantId ? (
+                <AskAiButton
+                  tenantId={String(event.tenantId)}
+                  scope="event"
+                  eventId={String(event.id)}
+                  subjectLabel={event.name ?? undefined}
+                />
+              ) : null}
+
+              {calendarShiftData ? (
+                <div ref={calendarMenuRef} className="relative">
+                  <SparkGhostButton
+                    onClick={() => setCalendarMenuOpen((v) => !v)}
+                    aria-haspopup="menu"
+                    aria-expanded={calendarMenuOpen}
+                    className="!py-2 !px-3 !text-xs"
                   >
-                    {hero ? (
-                      <RecapPhotoImg
-                        displayUrl={hero}
-                        rawUrl={hero}
-                        width={400}
-                        alt={recap.name ?? displayTitle}
-                        className="absolute inset-0 w-full h-full"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 grid place-items-center">
-                        <span
-                          className="text-xs font-medium"
-                          style={{ color: "var(--spark-text-meta)" }}
-                        >
-                          No photo
-                        </span>
-                      </div>
-                    )}
-                    <span
-                      className={`absolute top-2 right-2 chip ${recap.approved ? "chip-lime" : "chip-orange"}`}
-                    >
-                      {recap.approved ? "APPROVED" : "DRAFT"}
-                    </span>
-                    {fileCount > 0 && (
-                      <span
-                        className="absolute bottom-2 left-2 mono"
-                        style={{
-                          fontSize: 9,
-                          letterSpacing: "0.14em",
-                          padding: "2px 6px",
-                          borderRadius: 999,
-                          background: "rgba(20, 22, 15, 0.72)",
-                          color: "#ffffff",
-                          border: "1px solid rgba(255,255,255,0.22)",
-                        }}
-                      >
-                        {fileCount} FILE{fileCount === 1 ? "" : "S"}
-                      </span>
-                    )}
-                  </div>
-                  <div className="p-4">
-                    <p
-                      className="font-bold text-sm truncate"
-                      title={recap.name ?? displayTitle}
-                    >
-                      {cleanVenueTitle(recap.name) || displayTitle}
-                    </p>
-                    <p
-                      className="mono text-[10px] uppercase mt-1 truncate"
+                    <CalendarPlus
+                      size={13.5}
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
+                    <span>Calendar</span>
+                  </SparkGhostButton>
+                  {calendarMenuOpen ? (
+                    <div
+                      role="menu"
+                      aria-label="Add event to calendar"
+                      className="absolute right-0 top-full mt-1.5 w-48 rounded-xl p-1.5 z-30 flex flex-col gap-0.5"
                       style={{
-                        letterSpacing: "0.14em",
-                        color: "var(--spark-text-meta)",
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        boxShadow:
+                          "var(--spark-elev-2, 0 12px 28px rgba(0,0,0,0.16))",
                       }}
                     >
-                      {baName ? `BY ${baName} · ` : ""}
-                      {fmtDate(recap.createdAt ?? primaryDateIso)}
-                    </p>
-                    <div
-                      className="mt-3 pt-3 grid grid-cols-2 gap-2 text-center"
-                      style={{ borderTop: "1px solid var(--spark-border)" }}
-                    >
-                      <div>
-                        <p
-                          className="tab-num text-base font-bold"
-                          style={{ color: "var(--spark-ok-ink)" }}
-                        >
-                          {recap.totalEngagements != null
-                            ? recap.totalEngagements.toLocaleString()
-                            : "—"}
-                        </p>
-                        <p className="label-mini">ENG</p>
-                      </div>
-                      <div>
-                        <p className="tab-num text-base font-bold">
-                          {recap.productsSold != null
-                            ? recap.productsSold.toLocaleString()
-                            : "—"}
-                        </p>
-                        <p className="label-mini">SOLD</p>
-                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setCalendarMenuOpen(false);
+                          downloadShiftsIcs([calendarShiftData]);
+                          showAlert(
+                            "Calendar invite (.ics) downloaded.",
+                            "success",
+                          );
+                        }}
+                        className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer bg-transparent border-0"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <Download
+                          size={13}
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
+                        <span>Download .ics</span>
+                      </button>
+                      <a
+                        role="menuitem"
+                        href={buildGoogleCalendarUrl(calendarShiftData)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setCalendarMenuOpen(false)}
+                        className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium no-underline spark-row-hover"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <Calendar
+                          size={13}
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
+                        <span>Google Calendar</span>
+                        <ExternalLink
+                          size={11}
+                          strokeWidth={1.8}
+                          className="ml-auto opacity-70"
+                          aria-hidden="true"
+                        />
+                      </a>
                     </div>
-                  </div>
+                  ) : null}
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+              ) : null}
 
-      {/* GPS trail and punches: Ignite staff only. A brand user never sees
-          an ambassador's route, full name, punch coordinates or the punch
-          editor. */}
-      {role.isClient ? null : (
-        <>
-          <Suspense fallback={null}>
-            <ShiftReplayPanel eventUuid={String(event.uuid)} />
-          </Suspense>
-          <EventAttendanceTable eventUuid={String(event.uuid)} />
-        </>
-      )}
-      {role.isAdmin && <EventMileagePanel eventUuid={String(event.uuid)} />}
-      {role.isAdmin && requestUuid ? (
-        <RequestActivityTimeline requestUuid={String(requestUuid)} />
-      ) : null}
+              {venue !== "—" ? (
+                <SparkGhostButton
+                  onClick={openVenueStoreSheet}
+                  className="!py-2 !px-3 !text-xs"
+                >
+                  <Store size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Store details</span>
+                </SparkGhostButton>
+              ) : null}
 
-      {/* Audit footer */}
-      <div className="spark-card p-5">
-        <div className="grid sm:grid-cols-2 gap-4 text-xs">
-          <div>
-            <p
-              className="mono text-[10px] mb-1"
+              {role.isAdmin ? (
+                <>
+                  <SparkPrimaryButton
+                    onClick={() => setShowAssign(true)}
+                    className="!py-2 !px-3.5 !text-xs"
+                  >
+                    <UserPlus
+                      size={13.5}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <span>Assign BA</span>
+                  </SparkPrimaryButton>
+                  <SparkGhostLink
+                    to={`/event/edit/${event.uuid}`}
+                    className="!py-2 !px-3 !text-xs"
+                  >
+                    <Pencil size={13} strokeWidth={1.85} aria-hidden="true" />
+                    <span>Edit</span>
+                  </SparkGhostLink>
+                </>
+              ) : null}
+
+              {canChangeDate ? (
+                <SparkGhostButton
+                  onClick={() => setChangeDateOpen(true)}
+                  className="!py-2 !px-3 !text-xs"
+                >
+                  <Calendar size={13} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Change date</span>
+                </SparkGhostButton>
+              ) : null}
+
+              {canCancelEvent ? (
+                <SparkGhostButton
+                  onClick={() => setCancelOpen(true)}
+                  className="!py-2 !px-3 !text-xs"
+                  style={{
+                    color: "var(--spark-orange)",
+                    borderColor: "rgba(239,90,42,0.4)",
+                  }}
+                >
+                  <X size={13.5} strokeWidth={2} aria-hidden="true" />
+                  <span>Cancel event</span>
+                </SparkGhostButton>
+              ) : null}
+            </div>
+          }
+        />
+      </div>
+
+      {/* 2-Column Workspace */}
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+        {/* Left Main Column */}
+        <div className="min-w-0 space-y-5">
+          {/* Cancellation / decline reason banner */}
+          {isCancelledOrDeclined && req?.declineReason ? (
+            <div
+              className="spark-card p-4 space-y-1.5"
               style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-text-meta)",
+                borderColor: "rgba(239,90,42,0.4)",
+                background: "rgba(239,90,42,0.06)",
               }}
             >
-              EVENT UUID
-            </p>
-            <p
-              className="mono text-xs"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              {event.uuid}
-            </p>
-          </div>
-          {event.coordinates && event.coordinates.length === 2 && (
-            <div>
               <p
-                className="mono text-[10px] mb-1"
-                style={{
-                  letterSpacing: "0.18em",
-                  color: "var(--spark-text-meta)",
-                }}
+                className="text-xs font-semibold m-0"
+                style={{ color: "var(--spark-orange)" }}
               >
-                COORDINATES
+                Cancellation / decline reason
               </p>
-              <a
-                href={`https://www.google.com/maps?q=${event.coordinates[0]},${event.coordinates[1]}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mono text-xs"
+              <p
+                className="text-sm italic m-0"
+                style={{ color: "var(--spark-text)", lineHeight: 1.55 }}
+              >
+                “{req.declineReason}”
+              </p>
+            </div>
+          ) : null}
+
+          {/* Notes & activation brief */}
+          {hasBriefSection ? (
+            <section
+              className="spark-card p-5 space-y-4"
+              aria-label="Event notes"
+            >
+              <h2
+                className="text-sm font-semibold m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Notes
+              </h2>
+              {hasNotes ? (
+                <p
+                  className="text-sm leading-relaxed whitespace-pre-wrap m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {notesText}
+                </p>
+              ) : null}
+              {req?.eventAssetsNeeded?.trim() ? (
+                <div className="pt-3" style={{ borderTop: HAIRLINE }}>
+                  <p
+                    className="text-xs font-medium m-0 mb-1"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Assets needed
+                  </p>
+                  <p
+                    className="text-sm whitespace-pre-wrap m-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {req.eventAssetsNeeded.trim()}
+                  </p>
+                </div>
+              ) : null}
+              {req?.additionalTeamDetails?.trim() ? (
+                <div className="pt-3" style={{ borderTop: HAIRLINE }}>
+                  <p
+                    className="text-xs font-medium m-0 mb-1"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Additional team details
+                  </p>
+                  <p
+                    className="text-sm whitespace-pre-wrap m-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {req.additionalTeamDetails.trim()}
+                  </p>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          {/* Products & multi-brand co-activations */}
+          {products.length > 0 || coBrands.length > 0 ? (
+            <section
+              className="spark-card p-5 space-y-4"
+              aria-label="Products"
+            >
+              {products.length > 0 ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2
+                      className="text-sm font-semibold m-0"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      Products
+                    </h2>
+                    <span
+                      className="text-xs tab-num"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {products.length}{" "}
+                      {products.length === 1 ? "SKU" : "SKUs"}
+                    </span>
+                  </div>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {products.map((p) =>
+                      p ? (
+                        <div
+                          key={p.id}
+                          className="flex items-center gap-3 rounded-xl p-3"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            border: "1px solid var(--spark-border)",
+                          }}
+                        >
+                          {p.image ? (
+                            <img
+                              src={p.image}
+                              alt={p.name ?? ""}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-11 h-11 rounded-lg object-cover shrink-0"
+                            />
+                          ) : (
+                            <div
+                              className="w-11 h-11 rounded-lg grid place-items-center shrink-0"
+                              style={{
+                                background: "rgba(var(--spark-ink-rgb),0.04)",
+                                color: "var(--spark-text-meta)",
+                              }}
+                            >
+                              <Package
+                                size={18}
+                                strokeWidth={1.65}
+                                aria-hidden="true"
+                              />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <p
+                              className="text-sm font-semibold truncate m-0"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {p.name}
+                            </p>
+                            {p.productType?.name ? (
+                              <p
+                                className="text-xs truncate m-0 mt-0.5"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                {p.productType.name}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                      ) : null,
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {coBrands.length > 0 ? (
+                <div
+                  className={
+                    products.length > 0 ? "pt-4 space-y-2.5" : "space-y-2.5"
+                  }
+                  style={products.length > 0 ? { borderTop: HAIRLINE } : undefined}
+                >
+                  <h3
+                    className="text-sm font-semibold m-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    Multi-brand activation (+{coBrands.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {coBrands.map((cb) => (
+                      <div
+                        key={cb.tenantPk}
+                        className="rounded-xl px-3.5 py-2.5"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <p
+                          className="text-sm font-semibold m-0"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {cb.tenantName}
+                        </p>
+                        {cb.products.length > 0 ? (
+                          <p
+                            className="text-xs mt-1 m-0"
+                            style={{ color: "var(--spark-text-secondary)" }}
+                          >
+                            {cb.products.map((p) => p.name).join(", ")}
+                          </p>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          {/* Roster */}
+          <section className="spark-card p-5 space-y-3" aria-label="Roster">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2">
+                <h2
+                  className="text-sm font-semibold m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Roster
+                </h2>
+                <span
+                  className="text-xs tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {ambassadors.length}
+                </span>
+              </div>
+              {ambassadors.length > 0 ? (
+                <span
+                  className="text-xs tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {confirmedCount} confirmed ·{" "}
+                  {ambassadors.length - confirmedCount} invited
+                </span>
+              ) : role.isAdmin ? (
+                <SparkGhostButton
+                  onClick={() => setShowAssign(true)}
+                  className="!py-1 !px-2.5 !text-xs"
+                >
+                  <UserPlus size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                  <span>Assign BA</span>
+                </SparkGhostButton>
+              ) : null}
+            </div>
+
+            {ambassadors.length === 0 ? (
+              <p
+                className="text-sm m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                No brand ambassadors assigned yet.
+              </p>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {ambassadors.map((a) => (
+                  <div
+                    key={a.uuid}
+                    className="flex items-center gap-3 rounded-xl p-3"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="w-9 h-9 rounded-full grid place-items-center text-xs font-semibold shrink-0"
+                      style={{
+                        background: a.isApproved
+                          ? "var(--spark-ok-bg)"
+                          : "rgba(var(--spark-ink-rgb),0.06)",
+                        color: a.isApproved
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text-secondary)",
+                      }}
+                    >
+                      {initials(
+                        role.isClient
+                          ? clientSafeBaName(a.name) || "Ambassador"
+                          : a.name || a.email,
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p
+                        className="text-sm font-semibold truncate m-0"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {role.isClient
+                          ? clientSafeBaName(a.name) || "Ambassador"
+                          : a.name || a.email || "Unnamed BA"}
+                      </p>
+                      {role.isAdmin && a.email ? (
+                        <p
+                          className="text-xs truncate m-0 mt-0.5"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {a.email}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span
+                      className={`${
+                        a.isApproved ? "chip chip-lime" : "chip chip-muted"
+                      } inline-flex items-center gap-1`}
+                    >
+                      {a.isApproved ? (
+                        <>
+                          <Check size={11.5} strokeWidth={2.2} aria-hidden="true" />
+                          <span>Confirmed</span>
+                        </>
+                      ) : (
+                        <>
+                          <Clock size={11.5} strokeWidth={1.9} aria-hidden="true" />
+                          <span>Invited</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Recaps */}
+          <section
+            id={RECAPS_SECTION_ID}
+            className="spark-card p-5 space-y-4"
+            aria-label="Recaps"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2
+                  className="text-sm font-semibold m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Recaps
+                </h2>
+                <span
+                  className="text-xs tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {recaps.length}
+                </span>
+              </div>
+              {recaps.length === 0 && recapLivesOnSibling && siblingEventUuid ? (
+                <SparkGhostButton
+                  onClick={() =>
+                    navigate(`/event/view/${siblingEventUuid}`, {
+                      state: { from: location.pathname },
+                    })
+                  }
+                  className="!py-1 !px-2.5 !text-xs"
+                >
+                  <span>
+                    {filedElsewhere}{" "}
+                    {filedElsewhere === 1 ? "recap" : "recaps"} on linked shift
+                  </span>
+                  <ArrowUpRight size={12} strokeWidth={1.85} aria-hidden="true" />
+                </SparkGhostButton>
+              ) : recaps.length === 0 && requestUuid ? (
+                <SparkGhostButton
+                  onClick={() =>
+                    navigate(`/request/view/${requestUuid}`, {
+                      state: { from: location.pathname },
+                    })
+                  }
+                  className="!py-1 !px-2.5 !text-xs"
+                >
+                  <span>Open request field reports</span>
+                  <ArrowUpRight size={12} strokeWidth={1.85} aria-hidden="true" />
+                </SparkGhostButton>
+              ) : null}
+            </div>
+
+            {recaps.length === 0 ? (
+              <p
+                className="text-sm m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                No recap filed on this event yet.
+              </p>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-4">
+                {recaps.map((recap) => {
+                  const { hero, baName, fileCount } = recap;
+                  return (
+                    <button
+                      key={recap.uuid}
+                      type="button"
+                      onClick={() =>
+                        navigate(recap.viewPath, { state: recapReturnState })
+                      }
+                      className="text-left rounded-xl border border-spark-border bg-spark-surface-2 hover:border-[rgba(var(--spark-ink-rgb),0.26)] transition overflow-hidden cursor-pointer p-0"
+                    >
+                      <div className="h-32 relative overflow-hidden bg-spark-surface">
+                        {hero ? (
+                          <RecapPhotoImg
+                            displayUrl={hero}
+                            rawUrl={hero}
+                            width={400}
+                            alt={recap.name ?? displayTitle}
+                            className="absolute inset-0 w-full h-full"
+                          />
+                        ) : (
+                          <div className="absolute inset-0 grid place-items-center">
+                            <span
+                              className="text-xs font-medium inline-flex items-center gap-1.5"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              <ImageIcon
+                                size={14}
+                                strokeWidth={1.7}
+                                aria-hidden="true"
+                              />
+                              <span>No photo</span>
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className="font-semibold text-sm truncate m-0"
+                              style={{ color: "var(--spark-text)" }}
+                              title={recap.name ?? displayTitle}
+                            >
+                              {cleanVenueTitle(recap.name) || displayTitle}
+                            </p>
+                            <p
+                              className="text-xs mt-0.5 truncate m-0"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              {baName
+                                ? `${role.isClient ? clientSafeBaName(baName) : baName} · `
+                                : ""}
+                              {fmtDate(recap.createdAt ?? primaryDateIso)}
+                            </p>
+                          </div>
+                          <span
+                            className={`chip text-xs shrink-0 ${
+                              recap.approved ? "chip-lime" : "chip-orange"
+                            }`}
+                          >
+                            {recap.approved ? "Approved" : "Needs review"}
+                          </span>
+                        </div>
+                        <div
+                          className="pt-2.5 flex items-center justify-between gap-3 text-xs"
+                          style={{ borderTop: HAIRLINE }}
+                        >
+                          <div className="flex items-center gap-4">
+                            <div>
+                              <span
+                                className="tab-num font-semibold text-sm"
+                                style={{ color: "var(--spark-ok-ink)" }}
+                              >
+                                {recap.totalEngagements != null
+                                  ? recap.totalEngagements.toLocaleString()
+                                  : "—"}
+                              </span>{" "}
+                              <span style={{ color: "var(--spark-text-meta)" }}>
+                                engaged
+                              </span>
+                            </div>
+                            <div>
+                              <span
+                                className="tab-num font-semibold text-sm"
+                                style={{ color: "var(--spark-text)" }}
+                              >
+                                {recap.productsSold != null
+                                  ? recap.productsSold.toLocaleString()
+                                  : "—"}
+                              </span>{" "}
+                              <span style={{ color: "var(--spark-text-meta)" }}>
+                                sold
+                              </span>
+                            </div>
+                          </div>
+                          {fileCount > 0 ? (
+                            <span
+                              className="inline-flex items-center gap-1 tab-num text-xs"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              <ImageIcon
+                                size={12}
+                                strokeWidth={1.8}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {fileCount} {fileCount === 1 ? "file" : "files"}
+                              </span>
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* GPS trail, punches, mileage & activity: Ignite staff only. */}
+          {role.isClient ? null : (
+            <>
+              <Suspense fallback={null}>
+                <ShiftReplayPanel eventUuid={String(event.uuid)} />
+              </Suspense>
+              <EventAttendanceTable eventUuid={String(event.uuid)} />
+            </>
+          )}
+          {role.isAdmin ? (
+            <EventMileagePanel eventUuid={String(event.uuid)} />
+          ) : null}
+          {role.isAdmin && requestUuid ? (
+            <RequestActivityTimeline requestUuid={String(requestUuid)} />
+          ) : null}
+        </div>
+
+        {/* Sticky Right Rail (340px) */}
+        <aside
+          className="min-w-0 space-y-4 xl:sticky xl:top-4"
+          aria-label="Event properties and context"
+        >
+          {/* Account & venue properties */}
+          {propertyRows.length > 0 ? (
+            <section
+              className="spark-card p-4 space-y-2"
+              aria-label="Account & venue"
+            >
+              <h2
+                className="text-sm font-semibold m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Account &amp; venue
+              </h2>
+              <dl className="m-0 text-xs" style={{ borderTop: HAIRLINE }}>
+                {propertyRows.map((row) => (
+                  <div
+                    key={row.key}
+                    className="grid grid-cols-[100px_minmax(0,1fr)] gap-2.5 py-2 items-start"
+                    style={{ borderBottom: HAIRLINE }}
+                  >
+                    <dt
+                      className="font-medium"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {row.label}
+                    </dt>
+                    <dd
+                      className="min-w-0 m-0"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
+
+          {/* Contacts */}
+          {contactLines.length > 0 ? (
+            <section className="spark-card p-4 space-y-2" aria-label="Contacts">
+              <h2
+                className="text-sm font-semibold m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Contacts
+              </h2>
+              <ul
+                className="m-0 p-0 list-none divide-y"
                 style={{
-                  color: "var(--spark-sky)",
-                  textDecoration: "none",
+                  borderTop: HAIRLINE,
+                  borderColor: "var(--spark-hairline, var(--spark-border))",
                 }}
               >
-                {event.coordinates[0].toFixed(4)},{" "}
-                {event.coordinates[1].toFixed(4)} ↗
-              </a>
-            </div>
-          )}
-        </div>
+                {contactLines.map((line) => (
+                  <li key={line.key} className="py-2 last:pb-0 space-y-0.5">
+                    <p
+                      className="text-xs font-medium m-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {line.role}
+                    </p>
+                    <p
+                      className="text-sm font-medium m-0 truncate"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {line.name}
+                    </p>
+                    {line.detail ? (
+                      <p
+                        className="text-xs m-0 truncate"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {line.detail}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {/* Reference / Audit */}
+          <section
+            className="spark-card p-4 space-y-2"
+            aria-label="Event reference"
+          >
+            <h2
+              className="text-sm font-semibold m-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              Reference
+            </h2>
+            <dl className="m-0 text-xs" style={{ borderTop: HAIRLINE }}>
+              <div
+                className="grid grid-cols-[100px_minmax(0,1fr)] gap-2.5 py-2 items-start"
+                style={{ borderBottom: HAIRLINE }}
+              >
+                <dt
+                  className="font-medium"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Event ID
+                </dt>
+                <dd
+                  className="min-w-0 m-0 mono text-xs break-all"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  {event.uuid}
+                </dd>
+              </div>
+              {event.coordinates && event.coordinates.length === 2 ? (
+                <div className="grid grid-cols-[100px_minmax(0,1fr)] gap-2.5 pt-2 items-start">
+                  <dt
+                    className="font-medium"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Coordinates
+                  </dt>
+                  <dd className="min-w-0 m-0">
+                    <a
+                      href={`https://www.google.com/maps?q=${event.coordinates[0]},${event.coordinates[1]}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 mono text-xs underline underline-offset-2 tab-num"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      <span>
+                        {event.coordinates[0].toFixed(4)},{" "}
+                        {event.coordinates[1].toFixed(4)}
+                      </span>
+                      <ExternalLink
+                        size={11}
+                        strokeWidth={1.85}
+                        aria-hidden="true"
+                      />
+                    </a>
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </section>
+        </aside>
       </div>
 
       {/* Assign-BA modal */}
-      {showAssign && (
+      {showAssign ? (
         <Suspense fallback={null}>
           <InviteBAModal
             eventId={String(event.id)}
@@ -1417,10 +1658,10 @@ const Inner: React.FC<{
             }}
           />
         </Suspense>
-      )}
+      ) : null}
 
       {/* Change date modal (brand users) */}
-      {canChangeDate && (
+      {canChangeDate ? (
         <ChangeEventDateDialog
           open={changeDateOpen}
           onClose={() => setChangeDateOpen(false)}
@@ -1432,7 +1673,7 @@ const Inner: React.FC<{
           timezoneLabel={tz?.name ?? null}
           onChanged={() => load()}
         />
-      )}
+      ) : null}
 
       {/* Cancel event modal */}
       {cancelOpen ? (

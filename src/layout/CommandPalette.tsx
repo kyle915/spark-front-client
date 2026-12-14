@@ -14,6 +14,12 @@ import { MyPreferencesQuery } from "@/api/queries/MyPreferencesQuery";
 import type { MyPreferencesQuery as MyPreferencesQueryType } from "@api/queries/__generated__/MyPreferencesQuery.graphql";
 import { SavedReportViewsQuery } from "@/api/queries/SavedViewsWebhooksQueries";
 import type { SavedViewsWebhooksQueriesSavedReportViewsQuery as SavedReportViewsQueryType } from "@api/queries/__generated__/SavedViewsWebhooksQueriesSavedReportViewsQuery.graphql";
+import { SidebarWorkspaceCapabilitiesQuery } from "@/api/queries/SidebarWorkspaceCapabilitiesQuery";
+import type { SidebarWorkspaceCapabilitiesQuery as SidebarWorkspaceCapabilitiesQueryType } from "@api/queries/__generated__/SidebarWorkspaceCapabilitiesQuery.graphql";
+import {
+  shouldShowMultiAgencySidebarLinks,
+  type WorkspaceCapabilitySnapshot,
+} from "./clientSidebarNav";
 import {
   Aperture,
   ArrowLeftRight,
@@ -123,11 +129,14 @@ import {
 type CommandEntry = {
   id: string;
   label: string;
+  clientLabel?: string;
   hint: string;
+  clientHint?: string;
   to: string;
   clientTo?: string;
   adminOnly?: boolean;
   staffOnly?: boolean;
+  multiAgencyOnly?: boolean;
   hideForAgency?: boolean;
   Icon: React.ComponentType<{
     size?: number;
@@ -147,18 +156,18 @@ const AGENCY_ROLES = new Set([
 ]);
 
 const ENTRIES: CommandEntry[] = [
-  { id: "dashboard", label: "Dashboard", hint: "Ops pulse · pace · program KPIs", to: "/", clientTo: "/client-dashboard", Icon: LayoutDashboard, keywords: "home overview work insights kpis analytics" },
+  { id: "dashboard", label: "Dashboard", clientLabel: "Home", hint: "Ops pulse · pace · program KPIs", clientHint: "Program overview · KPIs · next actions", to: "/", clientTo: "/client-dashboard", Icon: LayoutDashboard, keywords: "home overview work insights kpis analytics" },
   { id: "recaps-missing", label: "Missing recaps", hint: "Events with no recap filed", to: "/recaps/missing", Icon: AlertCircle, keywords: "missing due file recaps due", adminOnly: true },
   { id: "today", label: "Today", hint: "On the ground", to: "/today", Icon: Sun, keywords: "today map live field" },
   { id: "clock", label: "On the clock", hint: "Who's working now", to: "/live-board", Icon: Clock, keywords: "clock timesheet live board", adminOnly: true },
-  { id: "tracker", label: "Master Tracker", hint: "Active requests. All is one click", to: "/requests/list", Icon: ListChecks, keywords: "events list table due active pending" },
+  { id: "tracker", label: "Master Tracker", clientLabel: "My Requests", hint: "Active requests. All is one click", clientHint: "Your active & upcoming demo requests", to: "/requests/list", Icon: ListChecks, keywords: "events list table due active pending my requests" },
   { id: "calendar", label: "Calendar", hint: "Shifts board", to: "/calendar", Icon: Calendar, keywords: "schedule shifts" },
   { id: "map", label: "Account Map", hint: "Venues by status", to: "/account-map", Icon: MapPin, keywords: "map accounts retailers" },
   { id: "store-names", label: "Store names", hint: "Combine spellings of one store", to: "/catalogs/store-names", Icon: Store, keywords: "store names retailers duplicates spelling alias combine", adminOnly: true },
   { id: "approvals", label: "Approvals", hint: "Review pending requests", to: "/approvals", clientTo: "/my-approvals", Icon: CheckCircle2, keywords: "pending review approve" },
   { id: "jobs", label: "Jobs", hint: "Open + filling roles", to: "/jobs", Icon: Hammer, keywords: "ba shifts hire", adminOnly: true },
   { id: "talent", label: "Search Talent", hint: "BA roster", to: "/talent", Icon: Users, keywords: "ba ambassador roster", adminOnly: true },
-  { id: "recaps", label: "Recaps", hint: "Jump to a recap", to: "/recaps/list", Icon: FileText, keywords: "reports recap photos jump" },
+  { id: "recaps", label: "Recaps", clientLabel: "My Recaps", hint: "Jump to a recap", to: "/recaps/list", Icon: FileText, keywords: "reports recap photos jump" },
   { id: "recaps-needs-review", label: "Needs review", hint: "Recaps awaiting approval", to: "/recaps/list?status=needs_review", Icon: FileText, keywords: "needs review recaps filter", adminOnly: true },
   { id: "recaps-this-week", label: "This week", hint: "Recaps from the last 7 days", to: "/recaps/list?range=week", Icon: Calendar, keywords: "this week recaps filter" },
   { id: "templates", label: "Recap Templates", hint: "Custom recap shapes", to: "/recaps/templates", Icon: Star, keywords: "templates", adminOnly: true },
@@ -195,7 +204,7 @@ const ENTRIES: CommandEntry[] = [
   { id: "people-pending", label: "Pending Ambassadors", hint: "Review and approve new BA applicants", to: "/people/pending", Icon: UserPlus, keywords: "pending ambassadors applicants onboarding approve ba", staffOnly: true },
   { id: "billing", label: "Billing & Invoices", hint: "Invoices, billing history & payment status", to: "/billing", Icon: DollarSign, keywords: "billing invoices statements payments ar", hideForAgency: true },
   { id: "payments", label: "Payments · Wingspan", hint: "Ambassador payouts & Wingspan disbursements", to: "/payments", Icon: CreditCard, keywords: "payments wingspan payouts disbursements ba pay", staffOnly: true },
-  { id: "finance-queue", label: "Finance Queue", hint: "Exception queue for unmatched costs & proofs", to: "/finance-queue", Icon: ShieldCheck, keywords: "finance queue exceptions reconciliation costs audit", hideForAgency: true },
+  { id: "finance-queue", label: "Finance Queue", hint: "Exception queue for unmatched costs & proofs", to: "/finance-queue", Icon: ShieldCheck, keywords: "finance queue exceptions reconciliation costs audit", hideForAgency: true, multiAgencyOnly: true },
   { id: "demo-costs", label: "Demo Costs", hint: "Actual cost per activation & rate rollups", to: "/demo-costs", Icon: DollarSign, keywords: "demo costs economics spend rate card cost per sample", hideForAgency: true },
   { id: "pnl", label: "Event P&L", hint: "Labor & receipt margin breakdown per event", to: "/pnl", Icon: TrendingUp, keywords: "pnl profit loss margin labor economics cost", staffOnly: true },
   { id: "field-marketing", label: "Field Marketing", hint: "Field plan board, tactics & Ignite booking", to: "/field-marketing", Icon: Megaphone, keywords: "field marketing plans torch rmm guerilla seeding" },
@@ -306,6 +315,7 @@ function buildRecapSavedViewHref(view: Record<string, unknown>): string {
 
 function readLocalSavedViewEntries(
   tenantId: string | null | undefined,
+  isClient: boolean,
 ): CommandEntry[] {
   if (
     typeof localStorage === "undefined" ||
@@ -374,7 +384,9 @@ function readLocalSavedViewEntries(
         out.push({
           id,
           label: name,
-          hint: "Saved view · Master Tracker",
+          hint: isClient
+            ? "Saved view · My Requests"
+            : "Saved view · Master Tracker",
           to: buildTrackerSavedViewHref(snap),
           Icon: Bookmark,
           keywords: `saved view tracker filter requests ${name}`,
@@ -460,16 +472,55 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const canToggleRole = Boolean(sparkRole.canToggleRole);
   const setRole =
     typeof sparkRole.setRole === "function" ? sparkRole.setRole : null;
-  const { user, tenantId, tenantUuid, tenantSlug, tenantMeta, workspaceRole } =
+  const { user, token, tenantId, tenantUuid, tenantSlug, tenantMeta, workspaceRole } =
     useAuthStore();
   const isAgencyUser =
     isClient &&
     Boolean(workspaceRole && AGENCY_ROLES.has(workspaceRole.toLowerCase()));
+  const [capabilities, setCapabilities] = useState<Pick<
+    WorkspaceCapabilitySnapshot,
+    "contexts" | "workspaceOverview"
+  > | null>(null);
   const missingRecapsOn = showsMissingRecaps(
     tenantSlug,
     tenantMeta?.requestUrlName,
   );
   const [open, setOpen] = useState(initialOpen);
+
+  useEffect(() => {
+    if (!open || !isClient || !token) {
+      if (!isClient) setCapabilities(null);
+      return;
+    }
+    let cancelled = false;
+    fetchQuery<SidebarWorkspaceCapabilitiesQueryType>(
+      environment,
+      SidebarWorkspaceCapabilitiesQuery,
+      {},
+      { fetchPolicy: "store-or-network" },
+    )
+      .toPromise()
+      .then((res) => {
+        if (cancelled || !res) return;
+        setCapabilities({
+          contexts: res.myWorkspaceContexts ?? undefined,
+          workspaceOverview: res.workspaceOverview ?? null,
+        });
+      })
+      .catch(() => {
+        /* keep conservative single-agency defaults when offline/unmocked */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, isClient, token, tenantId, tenantUuid]);
+
+  const showMultiAgencyLinks = shouldShowMultiAgencySidebarLinks({
+    isClient,
+    workspaceRole,
+    contexts: capabilities?.contexts,
+    workspaceOverview: capabilities?.workspaceOverview,
+  });
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [origin, setOrigin] = useState<JumpOrigin | null>(initialOrigin);
@@ -545,7 +596,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   // Saved Views (localStorage recaps/tracker views + cached Relay preferences & savedReportViews).
   // Never blocks palette open and degrades silently when offline/unmocked.
   const [savedViewEntries, setSavedViewEntries] = useState<CommandEntry[]>(() =>
-    open ? readLocalSavedViewEntries(tenantId) : [],
+    open ? readLocalSavedViewEntries(tenantId, isClient) : [],
   );
   useEffect(() => {
     if (!tenantId || !user?.uuid) {
@@ -554,8 +605,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [tenantId, user?.uuid]);
   useEffect(() => {
     if (!open) return;
-    const localEntries = readLocalSavedViewEntries(tenantId);
-    const cacheKey = `${tenantId ? String(tenantId) : "none"}:${user?.uuid ?? "anon"}`;
+    const localEntries = readLocalSavedViewEntries(tenantId, isClient);
+    const cacheKey = `${tenantId ? String(tenantId) : "none"}:${user?.uuid ?? "anon"}:${isClient ? "client" : "admin"}`;
     const cached = remoteSavedViewsCache.get(cacheKey);
     const mergeUnique = (
       primary: CommandEntry[],
@@ -619,7 +670,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           remote.push({
             id: `view-tracker-${name.toLowerCase()}`,
             label: name,
-            hint: "Saved view · Master Tracker",
+            hint: isClient
+              ? "Saved view · My Requests"
+              : "Saved view · Master Tracker",
             to: buildTrackerSavedViewHref(snap),
             Icon: Bookmark,
             keywords: `saved view tracker requests filter ${name}`,
@@ -661,7 +714,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, tenantId, user?.uuid]);
+  }, [open, tenantId, user?.uuid, isClient]);
 
   // Single composite GraphQL search replacing 6 parallel queries per keystroke.
   const [searchBuckets, setSearchBuckets] = useState<SearchBuckets>(EMPTY_BUCKETS);
@@ -697,7 +750,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             hint: [
               "Recap",
               formatShortEntityCode("R", r.uuid),
-              r.approved ? "APPROVED" : "DRAFT",
+              r.approved ? "Approved" : "Draft",
               formatShortDate(r.eventDate),
             ]
               .filter(Boolean)
@@ -957,11 +1010,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     const trackerPendingEntry: CommandEntry = {
       id: "action-tracker-pending",
-      label: "View pending in Master Tracker",
-      hint: "Action · Filter Master Tracker to pending requests",
+      label: isClient
+        ? "View pending in My Requests"
+        : "View pending in Master Tracker",
+      hint: isClient
+        ? "Action · Filter My Requests to pending requests"
+        : "Action · Filter Master Tracker to pending requests",
       to: "",
       Icon: ListChecks,
-      keywords: "pending requests tracker filter status",
+      keywords: "pending requests tracker filter status my requests",
       actionBadge: "↵ Run",
       run: () => navigate("/requests/list?status=pending"),
     };
@@ -973,10 +1030,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       location.pathname.replace(/\/+$/, "") === "/requests/list";
     const exportCsvEntry: CommandEntry = {
       id: "action-export-tracker-csv",
-      label: "Export tracker CSV",
+      label: isClient ? "Export requests CSV" : "Export tracker CSV",
       hint: isOnTrackerList
-        ? "Action · Download visible Master Tracker rows as CSV"
-        : "Action · Open Master Tracker and download CSV",
+        ? isClient
+          ? "Action · Download visible My Requests rows as CSV"
+          : "Action · Download visible Master Tracker rows as CSV"
+        : isClient
+          ? "Action · Open My Requests and download CSV"
+          : "Action · Open Master Tracker and download CSV",
       to: "",
       Icon: Download,
       keywords: "export tracker csv download spreadsheet requests",
@@ -1537,11 +1598,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const visible = ENTRIES.filter(
       (e) =>
         !(isClient && (e.adminOnly || e.staffOnly)) &&
+        !(e.multiAgencyOnly && !showMultiAgencyLinks) &&
         !(isAgencyUser && e.hideForAgency) &&
         !(e.id === "recaps-missing" && !missingRecapsOn),
-    ).map((e) =>
-      isClient && e.clientTo ? { ...e, to: e.clientTo } : e,
-    );
+    ).map((e) => ({
+      ...e,
+      to: isClient && e.clientTo ? e.clientTo : e.to,
+      label: isClient && e.clientLabel ? e.clientLabel : e.label,
+      hint: isClient && e.clientHint ? e.clientHint : e.hint,
+    }));
     const scoredPages = visible
       .map((e) => ({ entry: e, s: score(e, q) }))
       .filter((x) => x.s > 0)
@@ -1664,6 +1729,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     recents,
     isClient,
     isAgencyUser,
+    showMultiAgencyLinks,
     missingRecapsOn,
     tenantId,
   ]);

@@ -188,6 +188,7 @@ function shortDay(iso: string | null): string | null {
 }
 
 const LIST_ROWS = 200;
+const WAVE_BATCH_CAP = 50;
 const VIRTUAL_RAIL_THRESHOLD = 80;
 const ESTIMATED_RAIL_ROW_HEIGHT = 76;
 const VIRTUAL_RAIL_OVERSCAN = 8;
@@ -336,66 +337,6 @@ type MapViewportBounds = {
   west: number;
 };
 
-function computeMercatorBounds(
-  centerLat: number,
-  centerLng: number,
-  zoom: number,
-  widthPx: number,
-  heightPx: number,
-): MapViewportBounds | null {
-  if (
-    !Number.isFinite(centerLat) ||
-    !Number.isFinite(centerLng) ||
-    !Number.isFinite(zoom) ||
-    widthPx <= 0 ||
-    heightPx <= 0
-  ) {
-    return null;
-  }
-  const clampedLat = Math.max(-85, Math.min(85, centerLat));
-  const worldSize = 256 * Math.pow(2, zoom);
-  const halfLngSpan = ((widthPx / 2) / worldSize) * 360;
-  const west = centerLng - halfLngSpan;
-  const east = centerLng + halfLngSpan;
-
-  const sinLat = Math.sin((clampedLat * Math.PI) / 180);
-  const mercY =
-    (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * worldSize;
-  const yToLat = (y: number) => {
-    const clampedY = Math.max(0, Math.min(worldSize, y));
-    const n = Math.PI - (2 * Math.PI * clampedY) / worldSize;
-    return (180 / Math.PI) * Math.atan(Math.sinh(n));
-  };
-  return {
-    north: yToLat(mercY - heightPx / 2),
-    south: yToLat(mercY + heightPx / 2),
-    east,
-    west,
-  };
-}
-
-function readGoogleMapViewportBounds(
-  container: HTMLElement | null,
-): MapViewportBounds | null {
-  if (!container) return null;
-  const anchor = container.querySelector<HTMLAnchorElement>('a[href*="ll="]');
-  if (!anchor) return null;
-  try {
-    const parsed = new URL(anchor.href);
-    const ll = parsed.searchParams.get("ll");
-    const zRaw = parsed.searchParams.get("z");
-    if (!ll || !zRaw) return null;
-    const [latStr, lngStr] = ll.split(",");
-    const lat = Number(latStr);
-    const lng = Number(lngStr);
-    const zoom = Number(zRaw);
-    const rect = container.getBoundingClientRect();
-    return computeMercatorBounds(lat, lng, zoom, rect.width, rect.height);
-  } catch {
-    return null;
-  }
-}
-
 function storeInsideBounds(store: Store, bounds: MapViewportBounds): boolean {
   if (!store.position) return false;
   const { lat, lng } = store.position;
@@ -523,10 +464,10 @@ export const StoreRow = memo(function StoreRow({
                   e.stopPropagation();
                   onSchedule(store);
                 }}
-                className={`items-center px-1.5 py-0.5 rounded-[6px] text-xs font-medium transition-colors cursor-pointer hover:bg-[var(--spark-surface-2)] ${
+                className={`inline-flex items-center px-1.5 py-0.5 rounded-[6px] text-xs font-medium transition-[opacity,background-color] cursor-pointer hover:bg-[var(--spark-surface-2)] ${
                   selected
-                    ? "inline-flex"
-                    : "hidden group-hover:inline-flex group-focus-within:inline-flex"
+                    ? "opacity-100"
+                    : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                 }`}
                 style={{
                   color: "var(--spark-text)",
@@ -1135,13 +1076,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [filtersPopoverOpen, setFiltersPopoverOpen] = useState(false);
   const filtersPopoverRef = useRef<HTMLDivElement | null>(null);
   const [bannerOpen, setBannerOpen] = useState(false);
-  const mapStageRef = useRef<HTMLDivElement | null>(null);
   const listScrollRef = useRef<HTMLUListElement | null>(null);
   const [railScrollTop, setRailScrollTop] = useState(0);
   const [railViewportHeight, setRailViewportHeight] = useState(640);
   const railScrollRafRef = useRef<number | null>(null);
-  const mapDragOriginRef = useRef<{ x: number; y: number } | null>(null);
-  const mapBoundsTimerRef = useRef<number | null>(null);
   const [mapMoved, setMapMoved] = useState(false);
   const [pendingMapBounds, setPendingMapBounds] = useState<MapViewportBounds | null>(null);
   const [activeMapBounds, setActiveMapBounds] = useState<MapViewportBounds | null>(null);
@@ -1166,14 +1104,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setMapMoved(false);
   }, [scope]);
 
-  useEffect(() => {
-    return () => {
-      if (mapBoundsTimerRef.current != null) {
-        window.clearTimeout(mapBoundsTimerRef.current);
-      }
-    };
-  }, []);
-
   const handleUserViewportChange = useCallback((next: MapViewportBounds) => {
     setPendingMapBounds((prev) =>
       areMapViewportBoundsEqual(prev, next) ? prev : next,
@@ -1181,30 +1111,16 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setMapMoved((prev) => (prev ? prev : true));
   }, []);
 
-  const scheduleBoundsRead = useCallback(() => {
-    if (mapBoundsTimerRef.current != null) {
-      window.clearTimeout(mapBoundsTimerRef.current);
-    }
-    mapBoundsTimerRef.current = window.setTimeout(() => {
-      mapBoundsTimerRef.current = null;
-      const next = readGoogleMapViewportBounds(mapStageRef.current);
-      if (next) {
-        handleUserViewportChange(next);
-      }
-    }, 300);
-  }, [handleUserViewportChange]);
-
   const applyMapAreaFilter = useCallback(() => {
-    const live = readGoogleMapViewportBounds(mapStageRef.current) ?? pendingMapBounds;
-    if (live) {
-      setActiveMapBounds(live);
-      setPendingMapBounds(live);
+    if (pendingMapBounds) {
+      setActiveMapBounds(pendingMapBounds);
     }
     setMapMoved(false);
   }, [pendingMapBounds]);
 
   const clearMapAreaFilter = useCallback(() => {
     setActiveMapBounds(null);
+    setPendingMapBounds(null);
     setMapMoved(false);
   }, []);
 
@@ -1825,11 +1741,67 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     () => summarizeWaveIsland(selectedWaveList),
     [selectedWaveList],
   );
+  const railWaveCandidates = useMemo(
+    () => sortedListStores.slice(0, WAVE_BATCH_CAP),
+    [sortedListStores],
+  );
   const allFilteredSelected =
-    listStores.length > 0 && listStores.every((s) => selectedWaveMap.has(s.key));
+    railWaveCandidates.length > 0 &&
+    railWaveCandidates.every((s) => selectedWaveMap.has(s.key));
   const toggleSelectAllFiltered = useCallback(() => {
-    selectManyWaveStores(listStores.map(toWaveStore));
-  }, [listStores, selectManyWaveStores, toWaveStore]);
+    selectManyWaveStores(railWaveCandidates.map(toWaveStore));
+  }, [railWaveCandidates, selectManyWaveStores, toWaveStore]);
+  const handleBookRailWave = useCallback(() => {
+    if (selectedWaveList.length > 0) {
+      setWaveSheetOpen(true);
+      return;
+    }
+    if (railWaveCandidates.length === 0) return;
+    const next = new Map<string, WaveTargetStore>();
+    for (const s of railWaveCandidates) next.set(s.key, toWaveStore(s));
+    setSelectedWaveMap(next);
+    setWaveSheetOpen(true);
+  }, [railWaveCandidates, selectedWaveList.length, toWaveStore]);
+  const handleAddClusterToWave = useCallback(
+    (clusterStores: ReadonlyArray<Store>) => {
+      if (clusterStores.length === 0) return;
+      setActiveRoute(null);
+      let addedCount = 0;
+      let capped = false;
+      setSelectedWaveMap((prev) => {
+        const next = new Map(prev);
+        for (const s of clusterStores) {
+          if (next.has(s.key)) continue;
+          if (next.size >= WAVE_BATCH_CAP) {
+            capped = true;
+            break;
+          }
+          next.set(s.key, toWaveStore(s));
+          addedCount += 1;
+        }
+        return next;
+      });
+      if (capped) {
+        showAlert(
+          addedCount > 0
+            ? `Added ${addedCount} cluster ${addedCount === 1 ? "door" : "doors"} — reached the ${WAVE_BATCH_CAP}-door wave batch cap.`
+            : `Wave already at the ${WAVE_BATCH_CAP}-door batch cap.`,
+          "warning",
+        );
+      } else if (addedCount > 0) {
+        showAlert(
+          `Added ${addedCount} cluster ${addedCount === 1 ? "store" : "stores"} to wave.`,
+          "success",
+        );
+      } else {
+        showAlert(
+          "All stores in this cluster are already selected in your wave.",
+          "info",
+        );
+      }
+    },
+    [showAlert, toWaveStore],
+  );
 
   const handlePlanBlitzRoute = useCallback(async () => {
     if (plottableWaveStores.length < 2) {
@@ -2207,32 +2179,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         }
         trailing={
           <div className="inline-flex items-center gap-2 shrink-0">
-            {(filtering || Boolean(activeMapBounds)) && listStores.length > 0 && listStores.length <= 50 ? (
-              <button
-                type="button"
-                onPointerEnter={() => {
-                  void loadWaveScheduleSheet().catch(() => {});
-                }}
-                onFocus={() => {
-                  void loadWaveScheduleSheet().catch(() => {});
-                }}
-                onClick={() => {
-                  const next = new Map(selectedWaveMap);
-                  for (const s of listStores) next.set(s.key, toWaveStore(s));
-                  setSelectedWaveMap(next);
-                  setWaveSheetOpen(true);
-                }}
-                className="chip chip-sm font-semibold cursor-pointer whitespace-nowrap"
-                style={{
-                  background: "var(--spark-text)",
-                  color: "var(--spark-surface)",
-                  border: "none",
-                }}
-              >
-                Book wave ({listStores.length}) →
-              </button>
-            ) : null}
-
             <div ref={filtersPopoverRef} className="relative">
               <button
                 type="button"
@@ -2289,8 +2235,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     retailerFilter={retailerFilter}
                     retailers={retailers}
                     mapViewSnapshot={mapViewSnapshot}
-                    filteredCount={listStores.length}
-                    allFilteredSelected={allFilteredSelected}
                     roster={roster}
                     onClearFilters={clearFilters}
                     onToggleOverdue={() => {
@@ -2320,7 +2264,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     onRetailerChange={setRetailerFilter}
                     onApplySnapshot={applyMapViewSnapshot}
                     buildShareUrl={buildMapShareUrl}
-                    onToggleSelectAllFiltered={toggleSelectAllFiltered}
                     onClose={() => setFiltersPopoverOpen(false)}
                   />
                 </Suspense>
@@ -2598,41 +2541,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             mobilePane === "map" ? "flex" : "hidden lg:flex"
           }`}
         >
-          <div
-            ref={mapStageRef}
-            className="relative flex-1 min-h-0"
-            onPointerDown={(e) => {
-              const target = e.target as HTMLElement | null;
-              if (target?.closest('[data-map-overlay="true"]')) return;
-              const btn = target?.closest("button");
-              if (btn && btn.textContent?.trim() === "Show all stores") {
-                setActiveMapBounds(null);
-                setPendingMapBounds(null);
-                setMapMoved(false);
-                return;
-              }
-              mapDragOriginRef.current = { x: e.clientX, y: e.clientY };
-            }}
-            onPointerUp={(e) => {
-              const target = e.target as HTMLElement | null;
-              const origin = mapDragOriginRef.current;
-              mapDragOriginRef.current = null;
-              if (target?.closest('[data-map-overlay="true"]')) return;
-              const btn = target?.closest("button");
-              const isZoomBtn = Boolean(btn?.getAttribute("aria-label")?.toLowerCase().includes("zoom"));
-              const movedFar =
-                origin != null &&
-                Math.hypot(e.clientX - origin.x, e.clientY - origin.y) >= 6;
-              if (movedFar || isZoomBtn) {
-                scheduleBoundsRead();
-              }
-            }}
-            onWheel={(e) => {
-              const target = e.target as HTMLElement | null;
-              if (target?.closest('[data-testid="spark-map-pin-card"]')) return;
-              scheduleBoundsRead();
-            }}
-          >
+          <div className="relative flex-1 min-h-0">
             {prospectAnchor || mapMoved || activeMapBounds ? (
               <div
                 data-map-overlay="true"
@@ -2774,6 +2683,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   signalKeys={signalStoreKeys}
                   overdueKeys={overdueStoreKeys}
                   onUserViewportChange={handleUserViewportChange}
+                  onResetViewport={clearMapAreaFilter}
+                  onAddClusterToWave={handleAddClusterToWave}
                 />
               </Suspense>
             ) : null}
@@ -2982,6 +2893,63 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   barColor="var(--spark-ok-ink, var(--spark-lime))"
                   ariaLabel={`Account list coverage: ${coverageSummary.headline}`}
                 />
+              </div>
+            ) : null}
+
+            {listStores.length > 0 ? (
+              <div
+                data-testid="account-map-rail-wave-bar"
+                className="pt-1.5 space-y-1.5"
+                style={{
+                  borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    data-testid="account-map-select-filtered-btn"
+                    onClick={toggleSelectAllFiltered}
+                    className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium cursor-pointer whitespace-nowrap tab-num"
+                  >
+                    {allFilteredSelected
+                      ? `Deselect filtered (${railWaveCandidates.length})`
+                      : `Select filtered (${railWaveCandidates.length})`}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="account-map-rail-book-wave-btn"
+                    onPointerEnter={() => {
+                      void loadWaveScheduleSheet().catch(() => {});
+                    }}
+                    onFocus={() => {
+                      void loadWaveScheduleSheet().catch(() => {});
+                    }}
+                    onClick={handleBookRailWave}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap tab-num transition hover:opacity-90"
+                    style={{
+                      background: "var(--spark-text)",
+                      color: "var(--spark-surface)",
+                      border: "none",
+                    }}
+                  >
+                    Book wave (
+                    {selectedWaveList.length > 0
+                      ? selectedWaveList.length.toLocaleString("en-US")
+                      : railWaveCandidates.length.toLocaleString("en-US")}
+                    ) →
+                  </button>
+                </div>
+                {filtered.length > WAVE_BATCH_CAP ? (
+                  <p
+                    data-testid="account-map-wave-cap-notice"
+                    className="text-[11px] m-0 leading-snug tab-num"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {listStores.length > WAVE_BATCH_CAP
+                      ? `${WAVE_BATCH_CAP}-door wave batch cap: actions select the first ${WAVE_BATCH_CAP} of ${listStores.length.toLocaleString("en-US")} shown doors. Narrow filters to target specific doors.`
+                      : `Showing ${listStores.length.toLocaleString("en-US")} of ${filtered.length.toLocaleString("en-US")} filtered doors in this area (within ${WAVE_BATCH_CAP}-door wave batch cap).`}
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </div>
