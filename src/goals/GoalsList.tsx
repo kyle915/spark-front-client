@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { useMutation } from "react-relay/hooks";
 
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import DataTableRelay from "@/shared/DataTableRelay";
@@ -148,7 +149,7 @@ const GoalsList = () => {
   const { tenantId } = useAuthStore();
   const { showAlert } = useAlertStore();
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => Boolean(tenantId));
   const [rows, setRows] = useState<GoalRow[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [editingGoal, setEditingGoal] = useState<GoalRow | null>(null);
@@ -361,7 +362,7 @@ const GoalsList = () => {
               >
                 <RefreshCw
                   className={loading ? "w-3.5 h-3.5 animate-spin" : "w-3.5 h-3.5"}
-                  strokeWidth={1.85}
+                  strokeWidth={1.75}
                   aria-hidden="true"
                 />
                 Reload
@@ -381,39 +382,45 @@ const GoalsList = () => {
           }
         />
 
-        <DataTableRelay<GoalRow>
-          columns={goalsColumns}
-          edges={edges}
-          totalCount={rows.length}
-          pageInfo={{
-            hasNextPage: clampedCurrentPage < totalPages,
-            hasPreviousPage: clampedCurrentPage > 1,
-            startCursor: edges[0]?.cursor ?? null,
-            endCursor: edges[edges.length - 1]?.cursor ?? null,
-          }}
-          currentPage={clampedCurrentPage}
-          totalPages={totalPages}
-          pageSize={PAGE_SIZE}
-          onNext={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-          onPrevious={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-          onGoToPage={(page) => setCurrentPage(page)}
-          isNavigating={loading}
-          customActions={{
-            headerLabel: "Actions",
-            render: (row) => (
-              <button
-                type="button"
-                className="btn btn-xs btn-ghost"
-                onClick={() => openEditModal(row)}
-              >
-                <Pencil className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-              </button>
-            ),
-          }}
-          emptyState={
-            <SparkEmptyState title="No goals found for this tenant." />
-          }
-        />
+        {loading && rows.length === 0 ? (
+          <PanelSkeleton label="Loading goals" />
+        ) : (
+          <DataTableRelay<GoalRow>
+            columns={goalsColumns}
+            edges={edges}
+            totalCount={rows.length}
+            pageInfo={{
+              hasNextPage: clampedCurrentPage < totalPages,
+              hasPreviousPage: clampedCurrentPage > 1,
+              startCursor: edges[0]?.cursor ?? null,
+              endCursor: edges[edges.length - 1]?.cursor ?? null,
+            }}
+            currentPage={clampedCurrentPage}
+            totalPages={totalPages}
+            pageSize={PAGE_SIZE}
+            onNext={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+            onPrevious={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+            onGoToPage={(page) => setCurrentPage(page)}
+            isNavigating={loading}
+            customActions={{
+              headerLabel: "Actions",
+              render: (row) => (
+                <button
+                  type="button"
+                  className="spark-btn-ghost !p-1.5"
+                  aria-label="Edit goal"
+                  title="Edit goal"
+                  onClick={() => openEditModal(row)}
+                >
+                  <Pencil className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              ),
+            }}
+            emptyState={
+              <SparkEmptyState title="No goals found for this tenant." />
+            }
+          />
+        )}
       </div>
 
       {isEditModalOpen && editingGoal ? (
@@ -424,11 +431,13 @@ const GoalsList = () => {
           label="Edit Goal"
         >
           <div>
-            <h3 className="font-bold text-lg mb-2">Edit Goal</h3>
-            <p className="text-sm text-base-content/70 mb-4">
+            <h3 className="font-bold text-lg mb-2" style={{ color: "var(--spark-text)" }}>
+              Edit Goal
+            </h3>
+            <p className="text-sm mb-2" style={{ color: "var(--spark-text-secondary)" }}>
               Update goals for <strong>{editingGoal.userName}</strong>.
             </p>
-            <p className="text-xs text-base-content/60 mb-4">
+            <p className="text-xs tab-num mb-4" style={{ color: "var(--spark-text-meta)" }}>
               Year: {editingGoal.year}
             </p>
 

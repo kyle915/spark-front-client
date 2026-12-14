@@ -14,6 +14,18 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14s68",
+    date: "December 14, 2026",
+    title:
+      "Instant Notification Bell, Tabbed Email & Channel Preferences, Live Brand Contrast Preview & Editorial Policy Pages",
+    items: [
+      "Notification bell — Reopening your notification bell now shows recent updates right away while refreshing quietly in the background, with zero loading flash between opens.",
+      "Email & channel preferences — Organized Email Preferences into focused tabs for Email Alerts, Digest Territory, and Team Channels with smoother toggle switches and cleaner Slack or Teams test actions.",
+      "Home & data exports — Recommended Actions now holds its space cleanly as Home loads, Deeper Performance Breakdown expands smoothly, and Brand Data Pack exports let you switch date windows in one click.",
+      "Brand theme & legal pages — Added live paper-contrast previews when picking brand accent colors, refreshed Workspace Invitations, and redesigned Terms, Privacy, and Data Processing pages in an easy-to-read layout with a sticky contents rail.",
+    ],
+  },
+  {
     id: "2026-12-13s67",
     date: "December 13, 2026",
     title: "Seamless Buyer Inquiries on Shared Links, Branded Reports & Photo Albums, Accurate Weekly Drill-Downs & Crisp Mobile Forms",

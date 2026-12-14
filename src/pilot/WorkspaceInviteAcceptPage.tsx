@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation } from "react-relay/hooks";
 import { ArrowRight, CheckCircle2, KeyRound, ShieldCheck } from "lucide-react";
+import { holdAppearance } from "@/theme/appearance";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { AcceptWorkspaceInvitationMutation } from "@/api/mutations/AcceptWorkspaceInvitationMutation";
@@ -21,6 +22,8 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
     string | null
   >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => holdAppearance(), []);
 
   const cleanToken = token.trim();
   const loginReturnUrl = `/login?next=${encodeURIComponent(`/workspace-invite/${cleanToken}`)}`;
@@ -60,34 +63,28 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
   return (
     <div
       className="min-h-[100dvh] flex items-center justify-center p-4 sm:p-8"
-      style={{ background: "var(--spark-bg, #0A0B0D)", color: "var(--spark-text)" }}
+      style={{ background: "var(--spark-bg)", color: "var(--spark-text)" }}
     >
       <div className="spark-card w-full max-w-lg p-6 sm:p-8 space-y-5">
         <div className="flex items-center gap-3">
           <span
             className="inline-flex items-center justify-center w-10 h-10 rounded-xl shrink-0"
             style={{
-              background: "rgba(var(--spark-accent-rgb), 0.14)",
-              border: "1px solid rgba(var(--spark-accent-rgb), 0.35)",
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
               color: "var(--spark-lime)",
             }}
             aria-hidden="true"
           >
             {acceptedMembershipUuid ? (
-              <CheckCircle2 size={20} strokeWidth={1.9} />
+              <CheckCircle2 size={20} strokeWidth={1.75} />
             ) : (
-              <ShieldCheck size={20} strokeWidth={1.9} />
+              <ShieldCheck size={20} strokeWidth={1.75} />
             )}
           </span>
           <div>
-            <p
-              className="mono text-[10px] uppercase m-0"
-              style={{
-                letterSpacing: "0.14em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              Spark Workspace Invitation
+            <p className="spark-section-kicker m-0">
+              Spark workspace invitation
             </p>
             <h1 className="display text-xl sm:text-2xl font-bold m-0 mt-0.5">
               {acceptedMembershipUuid
@@ -108,7 +105,7 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
             </p>
             <Link to="/login" className="spark-btn-ghost inline-flex items-center gap-1.5">
               <span>Back to sign in</span>
-              <ArrowRight size={14} aria-hidden="true" />
+              <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
             </Link>
           </div>
         ) : acceptedMembershipUuid ? (
@@ -137,7 +134,7 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
                 className="spark-btn-primary inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Open Brand Workspace</span>
-                <ArrowRight size={14} aria-hidden="true" />
+                <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -171,7 +168,7 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
               to={loginReturnUrl}
               className="spark-btn-primary inline-flex items-center gap-2 no-underline"
             >
-              <KeyRound size={14} aria-hidden="true" />
+              <KeyRound size={14} strokeWidth={1.75} aria-hidden="true" />
               <span>Sign in to accept invitation</span>
             </Link>
           </div>
@@ -194,9 +191,9 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
                 role="alert"
                 className="rounded-xl p-3 text-xs font-medium"
                 style={{
-                  background: "rgba(239, 90, 42, 0.14)",
-                  border: "1px solid rgba(239, 90, 42, 0.4)",
-                  color: "var(--spark-orange)",
+                  background: "var(--spark-danger-bg)",
+                  border: "1px solid var(--spark-danger-border)",
+                  color: "var(--spark-danger-ink)",
                 }}
               >
                 {errorMessage}
@@ -210,7 +207,7 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
                 onClick={handleAccept}
                 className="spark-btn-primary inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
               >
-                <CheckCircle2 size={15} strokeWidth={2} aria-hidden="true" />
+                <CheckCircle2 size={15} strokeWidth={1.75} aria-hidden="true" />
                 <span>
                   {accepting ? "Activating membership…" : "Accept Workspace Invitation"}
                 </span>

@@ -152,6 +152,55 @@ export function PanelSkeleton({ label = "Loading" }: { label?: string }) {
   );
 }
 
+/** 3-row Recommended Actions & Signals workbench skeleton matching Client Home geometry. */
+export function RecommendedActionsSkeleton({
+  delayed = true,
+}: {
+  delayed?: boolean;
+}) {
+  return (
+    <div
+      className={`spark-card overflow-hidden${delayed ? " spark-delayed-fallback" : ""}`}
+      aria-busy="true"
+      aria-label="Loading recommended actions"
+    >
+      <div
+        className="px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}
+      >
+        <div className="space-y-1.5">
+          <Block style={{ height: 16, width: 188 }} />
+          <Block style={{ height: 12, width: 248 }} />
+        </div>
+        <Block style={{ height: 30, width: 264, borderRadius: 8 }} />
+      </div>
+      <div className="divide-y divide-spark-hairline">
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className="px-4 py-3.5 flex items-center justify-between gap-4"
+          >
+            <div className="flex items-start gap-3 flex-1 min-w-0">
+              <Block
+                className="shrink-0 mt-0.5"
+                style={{ height: 28, width: 28, borderRadius: 8 }}
+              />
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <Block style={{ height: 14, width: row === 0 ? "58%" : row === 1 ? "46%" : "52%" }} />
+                <Block style={{ height: 12, width: row === 0 ? "78%" : row === 1 ? "66%" : "70%" }} />
+              </div>
+            </div>
+            <Block
+              className="shrink-0"
+              style={{ height: 30, width: 96, borderRadius: 8 }}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function DashboardSkeleton() {
   return (
     <div className="space-y-4 w-full" aria-busy="true" aria-label="Loading dashboard">
@@ -205,41 +254,7 @@ export function DashboardSkeleton() {
       </div>
 
       {/* 3-row Recommended Actions & Signals workbench skeleton */}
-      <div className="spark-card overflow-hidden">
-        <div
-          className="px-4 py-3 flex flex-wrap items-center justify-between gap-3"
-          style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}
-        >
-          <div className="space-y-1.5">
-            <Block style={{ height: 16, width: 188 }} />
-            <Block style={{ height: 12, width: 248 }} />
-          </div>
-          <Block style={{ height: 30, width: 264, borderRadius: 8 }} />
-        </div>
-        <div className="divide-y divide-spark-hairline">
-          {[0, 1, 2].map((row) => (
-            <div
-              key={row}
-              className="px-4 py-3.5 flex items-center justify-between gap-4"
-            >
-              <div className="flex items-start gap-3 flex-1 min-w-0">
-                <Block
-                  className="shrink-0 mt-0.5"
-                  style={{ height: 28, width: 28, borderRadius: 8 }}
-                />
-                <div className="space-y-1.5 flex-1 min-w-0">
-                  <Block style={{ height: 14, width: row === 0 ? "58%" : row === 1 ? "46%" : "52%" }} />
-                  <Block style={{ height: 12, width: row === 0 ? "78%" : row === 1 ? "66%" : "70%" }} />
-                </div>
-              </div>
-              <Block
-                className="shrink-0"
-                style={{ height: 30, width: 96, borderRadius: 8 }}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
+      <RecommendedActionsSkeleton delayed={false} />
     </div>
   );
 }

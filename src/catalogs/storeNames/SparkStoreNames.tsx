@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GitMerge } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import LeafTabs from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -84,7 +86,7 @@ function GroupCard({
                 <label className="flex items-start gap-2 text-sm cursor-pointer">
                   <input
                     type="checkbox"
-                    className="mt-0.5"
+                    className="mt-0.5 w-4 h-4 rounded accent-[var(--color-primary)] cursor-pointer"
                     checked={!unticked.has(alias.uuid)}
                     onChange={() => toggle(alias.uuid)}
                     disabled={busy}
@@ -210,6 +212,7 @@ export function SparkStoreNamesContent() {
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [note, setNote] = useState("");
+  const [viewFilter, setViewFilter] = useState<"all" | "pending" | "combined">("all");
   // Bumped when the client changes, so a slow answer for the previous
   // client never lands on the new one's page.
   const run = useRef(0);
@@ -230,6 +233,7 @@ export function SparkStoreNamesContent() {
     run.current += 1;
     setData(null);
     setNote("");
+    setViewFilter("all");
     if (!tenantId) {
       setStatus("off");
       return;
@@ -307,7 +311,27 @@ export function SparkStoreNamesContent() {
     }
   };
 
-  const groups = data?.groups ?? [];
+  const groups = useMemo(() => data?.groups ?? [], [data?.groups]);
+  const accepted = useMemo(() => data?.accepted ?? [], [data?.accepted]);
+  const pendingAffectedRecords = useMemo(
+    () => groups.reduce((sum, g) => sum + g.affectedRecords, 0),
+    [groups],
+  );
+  const combinedAffectedRecords = useMemo(
+    () => accepted.reduce((sum, a) => sum + a.records, 0),
+    [accepted],
+  );
+  const hasBothSections = groups.length > 0 && accepted.length > 0;
+  const effectiveView = hasBothSections ? viewFilter : "all";
+  const filterOptions = useMemo(
+    () =>
+      [
+        { key: "all" as const, label: "All", count: groups.length + accepted.length },
+        { key: "pending" as const, label: "Needs review", count: groups.length },
+        { key: "combined" as const, label: "Combined", count: accepted.length },
+      ] as const,
+    [groups.length, accepted.length],
+  );
 
   return (
     <div className="space-y-5 max-w-4xl spark-fade-in spark-scale">
@@ -324,7 +348,7 @@ export function SparkStoreNamesContent() {
                   onClick={() => setMergeOpen(true)}
                   disabled={busy}
                 >
-                  <GitMerge size={14} strokeWidth={1.85} aria-hidden="true" />
+                  <GitMerge size={14} strokeWidth={1.75} aria-hidden="true" />
                   Merge Duplicate Retailers
                 </button>
               ) : null}
@@ -347,9 +371,7 @@ export function SparkStoreNamesContent() {
         </p>
       )}
       {status === "loading" && (
-        <p className="spark-card p-6 text-sm" style={meta}>
-          Loading store names…
-        </p>
+        <PanelSkeleton label="Loading store names" />
       )}
       {status === "error" && (
         <div className="spark-card p-6 flex flex-wrap items-center gap-3">
@@ -378,34 +400,108 @@ export function SparkStoreNamesContent() {
 
       {status === "ready" && (
         <>
-          <section className="space-y-3">
-            <div>
-              <h2 className="font-semibold">These look like the same store</h2>
-              <p className="text-sm mt-0.5" style={meta}>
-                {groups.length > 0
-                  ? "Accepting changes the name shown in reports only. Requests, events and retailers stay as they were typed, and you can separate names again below."
-                  : "Nothing is waiting. Use Check store names after new requests or recaps come in."}
-              </p>
+          {/* 3-cell store-name rollup strip */}
+          <div className="spark-kpi-band">
+            <div
+              className="grid grid-cols-2 lg:grid-cols-3 gap-px"
+              style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+            >
+              <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+                <p className="text-xs font-medium m-0" style={meta}>
+                  Candidate groups
+                </p>
+                <p
+                  className="display tab-num text-xl font-bold mt-1 mb-0"
+                  style={{
+                    color: groups.length > 0 ? "var(--spark-orange)" : "var(--spark-ok-ink)",
+                    letterSpacing: "-0.02em",
+                  }}
+                >
+                  {groups.length.toLocaleString()}
+                </p>
+                <p className="text-xs mt-1 mb-0" style={meta}>
+                  {groups.length === 0 ? "Queue clear" : "Waiting for review"}
+                </p>
+              </div>
+              <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+                <p className="text-xs font-medium m-0" style={meta}>
+                  Records affected
+                </p>
+                <p
+                  className="display tab-num text-xl font-bold mt-1 mb-0"
+                  style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+                >
+                  {pendingAffectedRecords.toLocaleString()}
+                </p>
+                <p className="text-xs mt-1 mb-0 tab-num" style={meta}>
+                  {combinedAffectedRecords > 0
+                    ? `${combinedAffectedRecords.toLocaleString()} already combined`
+                    : "Across candidate groups"}
+                </p>
+              </div>
+              <div
+                className="col-span-2 lg:col-span-1 px-4 py-3.5"
+                style={{ background: "var(--spark-surface)" }}
+              >
+                <p className="text-xs font-medium m-0" style={meta}>
+                  Combined aliases
+                </p>
+                <p
+                  className="display tab-num text-xl font-bold mt-1 mb-0"
+                  style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+                >
+                  {accepted.length.toLocaleString()}
+                </p>
+                <p className="text-xs mt-1 mb-0" style={meta}>
+                  {accepted.length > 0 ? "Active report mappings" : "None combined yet"}
+                </p>
+              </div>
             </div>
-            {groups.length > 0 && (
-              <ul className="space-y-3">
-                {groups.map((group) => (
-                  <GroupCard
-                    key={group.groupKey}
-                    group={group}
-                    maxGroupSize={data?.maxGroupSize ?? 8}
-                    busy={busy}
-                    onAccept={(keepName, aliasUuids) =>
-                      void decide(group, "accept", keepName, aliasUuids)
-                    }
-                    onDismiss={() => void decide(group, "dismiss")}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
+          </div>
 
-          <AcceptedList rows={data?.accepted ?? []} busy={busy} onUndo={(row) => void undo(row)} />
+          {hasBothSections ? (
+            <LeafTabs<"all" | "pending" | "combined">
+              size="sm"
+              ariaLabel="Filter store name groups"
+              value={effectiveView}
+              onChange={setViewFilter}
+              className="self-start"
+              options={filterOptions}
+            />
+          ) : null}
+
+          {effectiveView === "all" || effectiveView === "pending" ? (
+            <section className="space-y-3">
+              <div>
+                <h2 className="font-semibold">These look like the same store</h2>
+                <p className="text-sm mt-0.5" style={meta}>
+                  {groups.length > 0
+                    ? "Accepting changes the name shown in reports only. Requests, events and retailers stay as they were typed, and you can separate names again below."
+                    : "Nothing is waiting. Use Check store names after new requests or recaps come in."}
+                </p>
+              </div>
+              {groups.length > 0 && (
+                <ul className="space-y-3">
+                  {groups.map((group) => (
+                    <GroupCard
+                      key={group.groupKey}
+                      group={group}
+                      maxGroupSize={data?.maxGroupSize ?? 8}
+                      busy={busy}
+                      onAccept={(keepName, aliasUuids) =>
+                        void decide(group, "accept", keepName, aliasUuids)
+                      }
+                      onDismiss={() => void decide(group, "dismiss")}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
+
+          {effectiveView === "all" || effectiveView === "combined" ? (
+            <AcceptedList rows={accepted} busy={busy} onUndo={(row) => void undo(row)} />
+          ) : null}
         </>
       )}
 

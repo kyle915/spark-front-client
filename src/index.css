@@ -451,7 +451,7 @@ code, kbd, samp, pre, .mono-code {
   --spark-selection-fg: #14160f;
   --spark-selected-row: rgba(20, 22, 15, 0.06);
   --spark-selected-row-hover: rgba(20, 22, 15, 0.10);
-  --spark-card-shadow: 0 1px 2px rgba(20, 22, 15, 0.04), 0 6px 20px -4px rgba(20, 22, 15, 0.05);
+  --spark-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 1px 2px rgba(20, 22, 15, 0.04), 0 6px 20px -4px rgba(20, 22, 15, 0.05);
   --spark-toast-bg: #14160f;
   /* The toast stays a dark slab in light mode, so its text cannot use the
      page's ink (near-black here): it was dark on dark and read as blank. */
@@ -4432,7 +4432,41 @@ main table th {
   }
 }
 
+/* Smooth GPU-safe disclosure choreography (Client Home deeper insights, etc.) */
+.spark-disclosure-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.spark-disclosure-grid.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+.spark-disclosure-grid > .spark-disclosure-inner {
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0s linear 220ms;
+}
+.spark-disclosure-grid.is-open > .spark-disclosure-inner {
+  visibility: visible;
+  transition: visibility 0s linear 0s;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .spark-disclosure-grid,
+  .spark-disclosure-grid > .spark-disclosure-inner {
+    transition: none !important;
+  }
+  .spark-disclosure-grid {
+    transform: none !important;
+  }
   .spark-floating-bulk-bar {
     animation: none !important;
   }

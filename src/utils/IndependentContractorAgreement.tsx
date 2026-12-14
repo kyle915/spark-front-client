@@ -1,4 +1,8 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { ArrowLeft, Printer } from "lucide-react";
+import { CONTRACTOR_AGREEMENT_LINK, LEGAL_DOCUMENTS } from "@/legal";
+import { holdAppearance } from "@/theme/appearance";
 
 const agreementSections = [
   {
@@ -280,30 +284,6 @@ const agreementSections = [
   { id: "contact", title: "27. Contact Information", subsections: [] },
 ];
 
-const scrollToId = (
-  id: string,
-  setActive: (id: string) => void,
-  setManual: (v: boolean) => void,
-) => {
-  const el = document.getElementById(id);
-  if (!el) return;
-
-  setManual(true); // bloquea observer
-  setActive(id); // highlight inmediato
-
-  const yOffset = -90;
-  const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
-
-  window.scrollTo({
-    top: y,
-    behavior: "smooth",
-  });
-
-  setTimeout(() => {
-    setManual(false);
-  }, 700);
-};
-
 const AgreementSection = ({
   id,
   title,
@@ -311,18 +291,18 @@ const AgreementSection = ({
 }: {
   id: string;
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) => (
   <section
     id={id}
-    className="scroll-mt-24 rounded-3xl border border-base-300 bg-base-100 shadow-sm"
+    className="spark-card scroll-mt-24 overflow-hidden print:!break-inside-auto print:!border-0 print:!shadow-none print:!bg-white"
   >
-    <div className="border-b border-base-300 px-6 py-5 sm:px-8">
-      <h2 className="text-xl font-bold text-base-content sm:text-2xl">
+    <div className="border-b border-[var(--spark-border)] px-6 py-5 sm:px-8 print:px-0">
+      <h2 className="editorial-serif text-xl font-medium tracking-tight text-[var(--spark-text)] sm:text-2xl">
         {title}
       </h2>
     </div>
-    <div className="space-y-4 px-6 py-6 text-sm leading-7 text-base-content/80 sm:px-8 sm:text-base">
+    <div className="space-y-4 px-6 py-6 text-[15px] leading-7 text-[var(--spark-text-secondary)] sm:px-8 print:px-0">
       {children}
     </div>
   </section>
@@ -335,137 +315,250 @@ const SubSection = ({
 }: {
   id: string;
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) => (
   <div
     id={id}
-    className="scroll-mt-24 rounded-2xl border border-base-200 bg-base-200/40 p-4 sm:p-5"
+    className="scroll-mt-24 rounded-xl border border-[var(--spark-border)] bg-[var(--spark-surface-2)] p-4 sm:p-5 print:bg-white print:break-inside-avoid"
   >
-    <h3 className="mb-2 text-base font-semibold text-base-content sm:text-lg">
+    <h3 className="editorial-serif mb-2 text-base font-medium tracking-tight text-[var(--spark-text)] sm:text-lg">
       {title}
     </h3>
 
-    <div className="space-y-3 text-sm leading-7 text-base-content/80 sm:text-base">
+    <div className="space-y-3 text-[15px] leading-7 text-[var(--spark-text-secondary)]">
       {children}
     </div>
   </div>
 );
 
 export default function IndependentContractorAgreementPage() {
-  const [activeSection, setActiveSection] = useState<string | null>(null);
-  const [manualScroll, setManualScroll] = useState(false);
+  const navigate = useNavigate();
+  const { pathname, hash } = useLocation();
+  const [activeSection, setActiveSection] = useState<string | null>(
+    agreementSections[0]?.id ?? null,
+  );
+  const manualScrollRef = useRef(false);
+  const manualTimerRef = useRef<number | null>(null);
+
+  useEffect(() => holdAppearance(), []);
 
   useEffect(() => {
+    if (!hash) return;
+    const targetId = decodeURIComponent(hash.slice(1));
+    const el = document.getElementById(targetId);
+    el?.scrollIntoView({ block: "start" });
+  }, [hash]);
+
+  useEffect(() => {
+    return () => {
+      if (manualTimerRef.current !== null) {
+        window.clearTimeout(manualTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+
     const elements = agreementSections
       .map((section) => document.getElementById(section.id))
-      .filter(Boolean) as HTMLElement[];
+      .filter((el): el is HTMLElement => el !== null);
+    if (elements.length === 0) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (manualScroll) return; // 🚨 ignora durante scroll manual
+        if (manualScrollRef.current) return;
 
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveSection(entry.target.id);
-          }
-        });
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveSection(visible[0].target.id);
+        }
       },
       {
         rootMargin: "-120px 0px -60% 0px",
-        threshold: 0.3,
+        threshold: 0,
       },
     );
 
     elements.forEach((el) => observer.observe(el));
 
     return () => observer.disconnect();
-  }, [manualScroll]);
+  }, []);
+
+  const handleJumpTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+
+    manualScrollRef.current = true;
+    setActiveSection(id);
+
+    const yOffset = -90;
+    const y = el.getBoundingClientRect().top + window.scrollY + yOffset;
+
+    window.scrollTo({
+      top: y,
+      behavior: "smooth",
+    });
+
+    if (manualTimerRef.current !== null) {
+      window.clearTimeout(manualTimerRef.current);
+    }
+    manualTimerRef.current = window.setTimeout(() => {
+      manualScrollRef.current = false;
+      manualTimerRef.current = null;
+    }, 700);
+  };
+
+  const navItems = [
+    ...LEGAL_DOCUMENTS.map((d) => ({ label: d.navLabel, path: d.path })),
+    CONTRACTOR_AGREEMENT_LINK,
+  ];
 
   return (
-    <div className="min-h-screen bg-base-200">
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-        <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:gap-8">
-          <aside className="lg:sticky lg:top-6 lg:self-start">
-            <div className="rounded-2xl border border-base-300 bg-base-100">
-              <div className="border-b border-base-300 p-5">
-                <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-base-content/60 mb-2">
+    <div className="min-h-[100dvh] bg-[var(--spark-bg)] text-[var(--spark-text)] print:bg-white print:text-black">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10 print:max-w-none print:p-0">
+        <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:gap-8 print:block">
+          <aside className="lg:sticky lg:top-6 lg:self-start print:hidden">
+            <nav
+              aria-label="Table of contents"
+              className="spark-card overflow-hidden"
+            >
+              <div className="border-b border-[var(--spark-border)] px-5 py-4">
+                <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)] mb-1.5">
                   Spark by Ignite
                 </p>
-                <h1 className="editorial-serif text-lg font-semibold leading-tight text-base-content">
+                <h2 className="editorial-serif text-lg font-medium leading-tight text-[var(--spark-text)]">
                   Table of Contents
-                </h1>
+                </h2>
               </div>
 
-              <div className="max-h-[70vh] overflow-y-auto p-4">
-                <div className="space-y-4">
-                  {agreementSections.map((section) => (
-                    <div key={section.id}>
-                      <button
-                        onClick={() =>
-                          scrollToId(
-                            section.id,
-                            setActiveSection,
-                            setManualScroll,
-                          )
-                        }
-                        className={`w-full rounded-lg px-3 py-2 text-left text-sm font-semibold leading-snug transition
-                        ${
-                          activeSection === section.id
-                            ? "bg-base-content text-base-100"
-                            : "text-base-content hover:bg-base-200"
-                        }`}
-                      >
-                        {section.title}
-                      </button>
+              <div className="max-h-[45dvh] lg:max-h-[calc(100dvh-9rem)] overflow-y-auto p-3">
+                <div className="space-y-3">
+                  {agreementSections.map((section) => {
+                    const isSectionActive = activeSection === section.id;
+                    return (
+                      <div key={section.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleJumpTo(section.id)}
+                          aria-current={isSectionActive ? "location" : undefined}
+                          className={`w-full rounded-r-lg border-l-2 px-3 py-2 text-left text-sm leading-snug transition-colors cursor-pointer ${
+                            isSectionActive
+                              ? "border-[var(--spark-orange)] bg-[var(--spark-surface-2)] font-semibold text-[var(--spark-text)]"
+                              : "border-transparent font-medium text-[var(--spark-text-secondary)] hover:bg-[var(--spark-surface-2)] hover:text-[var(--spark-text)]"
+                          }`}
+                        >
+                          {section.title}
+                        </button>
 
-                      {section.subsections?.length > 0 && (
-                        <div className="mt-1 space-y-1 pl-4">
-                          {section.subsections.map((sub) => (
-                            <button
-                              key={sub.id}
-                              onClick={() =>
-                                scrollToId(
-                                  sub.id,
-                                  setActiveSection,
-                                  setManualScroll,
-                                )
-                              }
-                              className={`w-full rounded-lg px-3 py-2 text-left text-xs leading-snug transition
-                              ${
-                                activeSection === sub.id
-                                  ? "bg-base-300 text-base-content font-semibold"
-                                  : "text-base-content/70 hover:bg-base-200"
-                              }`}
-                            >
-                              {sub.title}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                        {section.subsections?.length > 0 && (
+                          <div className="mt-1 space-y-0.5 pl-3">
+                            {section.subsections.map((sub) => {
+                              const isSubActive = activeSection === sub.id;
+                              return (
+                                <button
+                                  type="button"
+                                  key={sub.id}
+                                  onClick={() => handleJumpTo(sub.id)}
+                                  aria-current={
+                                    isSubActive ? "location" : undefined
+                                  }
+                                  className={`w-full rounded-r-lg border-l-2 px-3 py-1.5 text-left text-xs leading-snug transition-colors cursor-pointer ${
+                                    isSubActive
+                                      ? "border-[var(--spark-orange)] bg-[var(--spark-surface-2)] font-semibold text-[var(--spark-text)]"
+                                      : "border-transparent text-[var(--spark-text-meta)] hover:bg-[var(--spark-surface-2)] hover:text-[var(--spark-text)]"
+                                  }`}
+                                >
+                                  {sub.title}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            </div>
+            </nav>
           </aside>
 
-          <main className="space-y-6">
-            <section className="rounded-2xl border border-base-300 bg-base-100 px-6 py-8 sm:px-8 lg:px-10">
+          <main className="min-w-0 space-y-6 print:space-y-4">
+            <section className="spark-card px-6 py-6 sm:px-8 sm:py-8 lg:px-10 space-y-6 print:!break-inside-auto print:!border-0 print:!shadow-none print:!bg-white print:px-0 print:pt-0">
+              <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+                <button
+                  type="button"
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs sm:!text-sm"
+                  onClick={() =>
+                    typeof window !== "undefined" && window.history.length > 1
+                      ? navigate(-1)
+                      : navigate("/")
+                  }
+                >
+                  <ArrowLeft
+                    className="h-4 w-4"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  Back
+                </button>
+                <button
+                  type="button"
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs sm:!text-sm print:hidden"
+                  onClick={() => window.print()}
+                >
+                  <Printer
+                    className="h-4 w-4"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  Print
+                </button>
+              </div>
+
+              <nav
+                aria-label="Legal documents"
+                className="flex flex-wrap gap-2 print:hidden"
+              >
+                {navItems.map((item) => {
+                  const active =
+                    item.path === pathname ||
+                    (item.path === CONTRACTOR_AGREEMENT_LINK.path &&
+                      !LEGAL_DOCUMENTS.some((d) => d.path === pathname));
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      aria-current={active ? "page" : undefined}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                        active
+                          ? "border-[var(--spark-text)] bg-[var(--spark-text)] text-[var(--spark-surface)]"
+                          : "border-[var(--spark-border)] bg-transparent text-[var(--spark-text-secondary)] hover:bg-[var(--spark-surface-2)] hover:text-[var(--spark-text)]"
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+
               <div className="max-w-3xl">
-                <p className="mono text-[10px] font-semibold uppercase tracking-[0.2em] text-base-content/60 mb-3">
+                <p className="mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--spark-text-meta)] mb-3">
                   Legal Document View
                 </p>
-                <h1 className="editorial-serif text-3xl font-semibold tracking-tight leading-tight text-base-content sm:text-4xl">
+                <h1 className="editorial-serif text-3xl font-medium tracking-tight leading-tight text-[var(--spark-text)] sm:text-4xl">
                   Ignite Productions LLC Independent Contractor Agreement
                 </h1>
-                <p className="mt-4 max-w-3xl text-sm leading-7 text-base-content/75 sm:text-base">
+                <p className="mt-4 max-w-3xl text-[15px] leading-7 text-[var(--spark-text-secondary)]">
                   Effective Date: See Signature Block. This Agreement is
                   between Ignite Productions LLC, a Nevada limited
                   liability company and Veteran-Owned Small Business, and
                   the contractor whose name, contact information, and
                   signature appear in the signature block.
                 </p>
-                <p className="mt-3 max-w-3xl text-sm leading-7 text-base-content/75 sm:text-base">
+                <p className="mt-3 max-w-3xl text-[15px] leading-7 text-[var(--spark-text-secondary)]">
                   By signing this Agreement or accepting an Activation
                   through the Spark by Ignite platform, the contractor
                   agrees to all terms below.
@@ -473,7 +566,7 @@ export default function IndependentContractorAgreementPage() {
               </div>
             </section>
 
-            <div className="rounded-xl border border-base-300 border-l-2 border-l-base-content/40 bg-base-100 px-4 py-3 text-sm leading-6 text-base-content/80">
+            <div className="rounded-xl border border-[var(--spark-border)] border-l-2 border-l-[var(--spark-orange)] bg-[var(--spark-surface-2)] px-4 py-3 text-sm leading-6 text-[var(--spark-text-secondary)] print:bg-white">
               <span>
                 This page is a structured web presentation of the Independent
                 Contractor Agreement content for Spark by Ignite.
@@ -1661,18 +1754,18 @@ export default function IndependentContractorAgreementPage() {
               </SubSection>
             </AgreementSection>
 
-            <section className="rounded-3xl border border-warning/30 bg-warning/10 px-6 py-6 sm:px-8">
-              <h2 className="text-lg font-bold text-base-content sm:text-xl">
+            <section className="rounded-xl border border-[var(--spark-border)] border-l-2 border-l-[var(--spark-orange)] bg-[var(--spark-surface-2)] px-6 py-6 sm:px-8 print:bg-white print:px-0">
+              <h2 className="editorial-serif text-xl font-medium tracking-tight text-[var(--spark-text)] sm:text-2xl">
                 State-Specific Addendums
               </h2>
 
-              <p className="mt-3 text-sm leading-7 text-base-content/80 sm:text-base">
+              <p className="mt-3 text-[15px] leading-7 text-[var(--spark-text-secondary)]">
                 The following addendums apply when you perform Services in the
                 listed state. Each addendum supplements — but does not replace —
                 the remainder of this Agreement.
               </p>
 
-              <p className="mt-3 text-sm leading-7 text-base-content/80 sm:text-base">
+              <p className="mt-3 text-[15px] leading-7 text-[var(--spark-text-secondary)]">
                 If a state-specific provision conflicts with the general terms
                 of this Agreement, the state-specific provision controls for
                 Activations performed in that state.
@@ -2258,11 +2351,11 @@ export default function IndependentContractorAgreementPage() {
             <AgreementSection id="contact" title="27. Contact Information">
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {/* Company */}
-                <div className="rounded-2xl border border-base-300 bg-base-200/50 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-base-content/50">
+                <div className="spark-card p-4">
+                  <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                     Company
                   </p>
-                  <p className="mt-2 font-semibold leading-snug">
+                  <p className="mt-2 font-semibold leading-snug text-[var(--spark-text)]">
                     Ignite Productions
                     <br />
                     LLC
@@ -2270,41 +2363,41 @@ export default function IndependentContractorAgreementPage() {
                 </div>
 
                 {/* Email */}
-                <div className="rounded-2xl border border-base-300 bg-base-200/50 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-base-content/50">
+                <div className="spark-card p-4">
+                  <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                     Email
                   </p>
                   <a
                     href="mailto:events@igniteproductions.co"
-                    className="mt-2 block font-semibold break-all hover:underline"
+                    className="mt-2 block font-semibold break-all text-[var(--spark-text)] underline-offset-2 decoration-[var(--spark-border)] hover:underline hover:decoration-current"
                   >
                     events@igniteproductions.co
                   </a>
                 </div>
 
                 {/* Phone */}
-                <div className="rounded-2xl border border-base-300 bg-base-200/50 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-base-content/50">
+                <div className="spark-card p-4">
+                  <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                     Phone
                   </p>
                   <a
                     href="tel:+17754060435"
-                    className="mt-2 block font-semibold hover:underline"
+                    className="mt-2 block font-semibold text-[var(--spark-text)] underline-offset-2 decoration-[var(--spark-border)] hover:underline hover:decoration-current"
                   >
                     775.406.0435
                   </a>
                 </div>
 
                 {/* Website */}
-                <div className="rounded-2xl border border-base-300 bg-base-200/50 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-base-content/50">
+                <div className="spark-card p-4">
+                  <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                     Website
                   </p>
                   <a
                     href="https://www.igniteproductions.co"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2 block font-semibold break-all hover:underline"
+                    className="mt-2 block font-semibold break-all text-[var(--spark-text)] underline-offset-2 decoration-[var(--spark-border)] hover:underline hover:decoration-current"
                   >
                     www.igniteproductions.co
                   </a>

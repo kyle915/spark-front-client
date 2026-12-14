@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
+  AlertTriangle,
   ArrowUpRight,
   Check,
+  CheckCircle2,
   HelpCircle,
   Package,
   Palette,
@@ -13,6 +15,11 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { SparkIllustration } from "@/shared/SparkIllustration";
+import {
+  contrastRatio,
+  evaluateElementContrast,
+  parseCssColor,
+} from "@/theme/wcagContrast";
 import {
   addBrandOnboardingFaq,
   addBrandOnboardingSku,
@@ -41,10 +48,10 @@ const OK_PILL = {
 } as const;
 
 const STEP_ICON: Record<BrandOnboardingStepId, React.ReactNode> = {
-  identity: <Palette size={15} strokeWidth={1.9} />,
-  products: <Package size={15} strokeWidth={1.9} />,
-  faqs: <HelpCircle size={15} strokeWidth={1.9} />,
-  team: <Users size={15} strokeWidth={1.9} />,
+  identity: <Palette size={15} strokeWidth={1.75} aria-hidden="true" />,
+  products: <Package size={15} strokeWidth={1.75} aria-hidden="true" />,
+  faqs: <HelpCircle size={15} strokeWidth={1.75} aria-hidden="true" />,
+  team: <Users size={15} strokeWidth={1.75} aria-hidden="true" />,
 };
 
 export const BrandOnboardingWizard: React.FC = () => {
@@ -116,6 +123,36 @@ export const BrandOnboardingWizard: React.FC = () => {
     () => (snapshot ? computeBrandOnboardingSummary(snapshot) : null),
     [snapshot],
   );
+
+  const pickerHex = normalizeHexColor(accentHex) ?? "#EF5A2A";
+
+  const accentContrast = useMemo(() => {
+    const accentRgba = parseCssColor(pickerHex) ?? { r: 239, g: 90, b: 42, a: 1 };
+    const whiteContrast = contrastRatio(
+      { r: 255, g: 255, b: 255, a: 1 },
+      accentRgba,
+    );
+    const darkContrast = contrastRatio(
+      { r: 17, g: 19, b: 21, a: 1 },
+      accentRgba,
+    );
+    const buttonInk = whiteContrast >= darkContrast ? "#FFFFFF" : "#111315";
+
+    const paperEval = evaluateElementContrast({
+      foreground: accentRgba,
+      backgroundLayers: ["#FFFFFF"],
+      fallbackBackground: "#FFFFFF",
+      fontSizePx: 13,
+      fontWeight: 600,
+    });
+    const paperRatio = contrastRatio(paperEval.effectiveFg, paperEval.effectiveBg);
+
+    return {
+      buttonInk,
+      paperEval,
+      paperRatio,
+    };
+  }, [pickerHex]);
 
   if (!tenantId) return null;
 
@@ -217,8 +254,6 @@ export const BrandOnboardingWizard: React.FC = () => {
       setSendingInvite(false);
     }
   };
-
-  const pickerHex = normalizeHexColor(accentHex) ?? "#EF5A2A";
 
   return (
     <section
@@ -488,6 +523,83 @@ export const BrandOnboardingWizard: React.FC = () => {
                       >
                         {savingColor ? "Saving…" : "Save color"}
                       </button>
+                    </div>
+
+                    {/* Live light-paper brand accent & WCAG 2.1 contrast preview pill */}
+                    <div
+                      className="rounded-lg px-2.5 py-2 flex flex-wrap items-center justify-between gap-2"
+                      style={{
+                        background: "#FFFFFF",
+                        border: "1px solid #E2E4D8",
+                        color: "#14160F",
+                      }}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold shrink-0"
+                          style={{
+                            background: pickerHex,
+                            color: accentContrast.buttonInk,
+                          }}
+                        >
+                          Recap button
+                        </span>
+                        <span
+                          className="inline-flex items-center gap-1.5 text-[11px] font-medium truncate"
+                          style={{ color: "#52554A" }}
+                        >
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ background: pickerHex }}
+                            aria-hidden="true"
+                          />
+                          <span>On light paper</span>
+                        </span>
+                      </div>
+
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num shrink-0"
+                        style={
+                          accentContrast.paperEval.passes
+                            ? {
+                                background: "rgba(63, 92, 18, 0.11)",
+                                color: "#2B4C08",
+                                border: "1px solid rgba(63, 92, 18, 0.28)",
+                              }
+                            : {
+                                background: "rgba(180, 83, 9, 0.10)",
+                                color: "#92400E",
+                                border: "1px solid rgba(180, 83, 9, 0.28)",
+                              }
+                        }
+                        title={
+                          accentContrast.paperEval.passes
+                            ? "Passes WCAG 2.1 AA contrast on white paper (#FFFFFF)"
+                            : "Consider a deeper shade for readable text accents on light recap pages"
+                        }
+                      >
+                        {accentContrast.paperEval.passes ? (
+                          <CheckCircle2
+                            size={12}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <AlertTriangle
+                            size={12}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>
+                          Paper contrast {accentContrast.paperRatio.toFixed(1)}:1 ·{" "}
+                          {accentContrast.paperEval.forbiddenNeonLime
+                            ? "Neon on light"
+                            : accentContrast.paperEval.passes
+                              ? "AA"
+                              : "Low contrast"}
+                        </span>
+                      </span>
                     </div>
                   </form>
                 ) : null}

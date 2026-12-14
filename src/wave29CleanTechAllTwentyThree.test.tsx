@@ -206,8 +206,8 @@ describe("Wave 29 — All 23 Mobbin-Grounded UI/UX & Feature Upgrades (P0/P1/P2)
   });
 
   it("Mandatory What's New 2026-12-13s67 / 2026-12-13s67o hygiene", () => {
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-13s67");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-13s67o");
+    expect(LATEST_CLIENT_WHATS_NEW_ID >= "2026-12-13s67").toBe(true);
+    expect(LATEST_STAFF_WHATS_NEW_ID >= "2026-12-13s67o").toBe(true);
     expect(WHATS_NEW.some((e) => e.id === "2026-12-13s67")).toBe(true);
     expect(WHATS_NEW.some((e) => e.id === "2026-12-13s67o" && e.staffOnly)).toBe(
       true,

@@ -95,19 +95,27 @@ export function ThemeVariableRow({
   };
 
   return (
-    <div className="rounded-xl border border-base-300 bg-base-100 p-4 space-y-3">
+    <div className="spark-card p-4 space-y-3">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="font-semibold text-base-content">
+          <div
+            className="font-semibold text-sm truncate"
+            style={{ color: "var(--spark-text)" }}
+          >
             {TENANT_THEME_LABELS[variableKey]}
           </div>
-          <div className="text-xs opacity-70">{variableKey}</div>
+          <div
+            className="mono text-xs truncate mt-0.5"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {variableKey}
+          </div>
         </div>
 
         <button
           type="button"
-          className="btn btn-sm btn-ghost border border-base-300"
+          className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
           onClick={handleReset}
           disabled={!isDirty}
         >
@@ -120,8 +128,11 @@ export function ThemeVariableRow({
         {/* Color swatch button */}
         <button
           type="button"
-          className="w-10 h-10 shrink-0 rounded-lg border border-base-300 cursor-pointer"
-          style={{ background: cssColor }}
+          className="w-10 h-10 shrink-0 rounded-lg cursor-pointer transition-transform active:scale-95"
+          style={{
+            background: cssColor,
+            border: "1px solid var(--spark-border)",
+          }}
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-label={`Choose color for ${TENANT_THEME_LABELS[variableKey]}`}
@@ -130,7 +141,7 @@ export function ThemeVariableRow({
 
         {/* Text input */}
         <input
-          className="input input-bordered w-full font-mono text-sm"
+          className="spark-input w-full rounded-lg px-3 py-2 mono text-xs focus:outline-none"
           value={value}
           onChange={(e) => onChange(variableKey, e.target.value)}
           placeholder={defaultValue}
@@ -141,7 +152,8 @@ export function ThemeVariableRow({
       {open && (
         <div
           ref={popoverRef}
-          className="relative z-50 mt-2 rounded-xl border border-base-300 bg-base-200 p-3 space-y-3 shadow-lg max-w-xs"
+          className="spark-popover relative z-50 mt-2 rounded-xl border p-3 space-y-3 max-w-xs"
+          style={{ background: "var(--spark-surface-2)" }}
         >
           <div className="flex items-center gap-3">
             <label className="relative inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -150,9 +162,18 @@ export function ThemeVariableRow({
                 value={hexColor}
                 onChange={(e) => onChange(variableKey, e.target.value)}
                 aria-label={`Pick hex color for ${TENANT_THEME_LABELS[variableKey]}`}
-                className="w-10 h-9 rounded-lg border border-base-300 bg-transparent cursor-pointer p-0.5"
+                className="w-10 h-9 rounded-lg cursor-pointer p-0.5"
+                style={{
+                  border: "1px solid var(--spark-border)",
+                  background: "var(--spark-surface)",
+                }}
               />
-              <span className="font-mono text-xs opacity-80">{hexColor}</span>
+              <span
+                className="mono text-xs"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {hexColor}
+              </span>
             </label>
             <input
               type="text"
@@ -162,12 +183,16 @@ export function ThemeVariableRow({
                 onChange(variableKey, next);
               }}
               aria-label={`Hex value for ${TENANT_THEME_LABELS[variableKey]}`}
-              className="input input-bordered input-sm flex-1 font-mono text-xs"
+              className="spark-input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 mono text-xs focus:outline-none"
               placeholder="#000000"
             />
           </div>
 
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick swatches">
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label="Quick swatches"
+          >
             {QUICK_SWATCHES.map((swatch) => (
               <button
                 key={swatch}
@@ -175,8 +200,11 @@ export function ThemeVariableRow({
                 onClick={() => onChange(variableKey, swatch)}
                 title={swatch}
                 aria-label={`Set color to ${swatch}`}
-                className="w-6 h-6 rounded-md border border-base-300 cursor-pointer transition-transform hover:scale-110"
-                style={{ background: swatch }}
+                className="w-6 h-6 rounded-md cursor-pointer transition-transform hover:scale-110"
+                style={{
+                  background: swatch,
+                  border: "1px solid var(--spark-border)",
+                }}
               />
             ))}
           </div>
@@ -184,11 +212,21 @@ export function ThemeVariableRow({
       )}
 
       {/* Footer */}
-      <div className="flex items-center justify-end gap-3 text-xs">
-        <div className="opacity-70">
-          Default:&nbsp;
-          <code className="bg-base-200 px-2 py-1 rounded">{defaultValue}</code>
-        </div>
+      <div
+        className="flex items-center justify-end gap-2 text-xs"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        <span>Default:</span>
+        <code
+          className="mono px-2 py-0.5 rounded-md text-[11px]"
+          style={{
+            background: "var(--spark-surface-2)",
+            color: "var(--spark-text-secondary)",
+            border: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          {defaultValue}
+        </code>
       </div>
     </div>
   );

@@ -12,6 +12,18 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14s68o",
+    date: "December 14, 2026",
+    title:
+      "System Health Tabs, Instant Notification Bell & Refreshed Admin Directory Tools",
+    staffOnly: true,
+    items: [
+      "System Health cockpit — Added a five-metric health summary bar and organized backend errors, cron heartbeats, field check-in signals, email suppressions, and AI spend into four fast tabs.",
+      "Instant notification bell — Reopening the notification bell now displays cached alerts and shift-extension requests immediately while refreshing in the background, with quick preset reply notes.",
+      "Admin summaries & directories — Added review progress bars and status tabs to Client Summaries and Store Names, and refreshed Users, Create User, Goals, and Theme Studio with consistent controls.",
+    ],
+  },
+  {
     id: "2026-12-13s67o",
     date: "December 13, 2026",
     title: "Shared Buyer Inquiries, Smoother BA Check-In & Clearer Queue Limits",
@@ -775,6 +787,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-14s68o",
+  "2026-12-14s68",
   "2026-12-13s67o",
   "2026-12-13s67",
   "2026-12-13s66o",

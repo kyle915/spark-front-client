@@ -31,6 +31,54 @@ type AnnouncementItem = {
 
 type FilterTab = "all" | "unread" | "action";
 
+type CachedBellSnapshot = {
+  feed: NotificationFeedItem[];
+  pending: PendingExtension[];
+  announcements: AnnouncementItem[];
+  fetchedAt: number;
+};
+
+const BELL_SNAPSHOT_CACHE = new Map<string, CachedBellSnapshot>();
+
+function bellCacheKey(
+  isAdmin: boolean,
+  tenantId: string | number | null | undefined,
+): string {
+  return `${isAdmin ? "admin" : "client"}:${tenantId ? String(tenantId) : "all"}`;
+}
+
+function syncBellSnapshotCache(
+  cacheKey: string,
+  patch: Partial<Pick<CachedBellSnapshot, "feed" | "pending" | "announcements">>,
+  fallback: Pick<CachedBellSnapshot, "feed" | "pending" | "announcements">,
+) {
+  const existing = BELL_SNAPSHOT_CACHE.get(cacheKey);
+  BELL_SNAPSHOT_CACHE.set(cacheKey, {
+    feed: patch.feed ?? existing?.feed ?? fallback.feed,
+    pending: patch.pending ?? existing?.pending ?? fallback.pending,
+    announcements:
+      patch.announcements ?? existing?.announcements ?? fallback.announcements,
+    fetchedAt: Date.now(),
+  });
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function clearNotificationBellCache() {
+  BELL_SNAPSHOT_CACHE.clear();
+}
+
+const APPROVE_EXTENSION_PRESETS = [
+  "Approved — finish strong",
+  "Approved — wrap up current shoppers",
+  "Approved — log final time on recap",
+] as const;
+
+const DECLINE_EXTENSION_PRESETS = [
+  "Store hard-stop at scheduled end",
+  "Budget capped at scheduled hours",
+  "Wrap on time and submit recap",
+] as const;
+
 const ANNOUNCEMENT_FEED_Q = `query AnnFeed($tenantId: ID) {
   myAnnouncements(tenantId: $tenantId) {
     uuid
@@ -87,11 +135,19 @@ export default function NotificationBellPopover({
   onBusyChange,
 }: NotificationBellPopoverProps) {
   const navigate = useNavigate();
-  const [pending, setPending] = useState<PendingExtension[]>([]);
-  const [feed, setFeed] = useState<NotificationFeedItem[]>([]);
-  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const initialCached = BELL_SNAPSHOT_CACHE.get(bellCacheKey(isAdmin, tenantId));
+  const [pending, setPending] = useState<PendingExtension[]>(
+    () => initialCached?.pending ?? [],
+  );
+  const [feed, setFeed] = useState<NotificationFeedItem[]>(
+    () => initialCached?.feed ?? [],
+  );
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(
+    () => initialCached?.announcements ?? [],
+  );
   const [filter, setFilter] = useState<FilterTab>("all");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCached);
+  const [revalidating, setRevalidating] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -122,7 +178,20 @@ export default function NotificationBellPopover({
   );
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const cacheKey = bellCacheKey(isAdmin, tenantId);
+    const hasCached = BELL_SNAPSHOT_CACHE.has(cacheKey);
+    if (!hasCached) {
+      setLoading(true);
+    } else {
+      const cached = BELL_SNAPSHOT_CACHE.get(cacheKey);
+      if (cached) {
+        setFeed(cached.feed);
+        setPending(cached.pending);
+        setAnnouncements(cached.announcements);
+        setLoading(false);
+      }
+      setRevalidating(true);
+    }
     setErr(null);
     try {
       const normalizedTenantId = tenantId ? String(tenantId) : null;
@@ -138,13 +207,23 @@ export default function NotificationBellPopover({
           { tenantId: normalizedTenantId },
         ).catch(() => ({ myAnnouncements: [] })),
       ]);
-      setFeed(notifRes.myNotifications ?? []);
-      setPending(extRes.pendingShiftExtensions ?? []);
-      setAnnouncements(annRes.myAnnouncements ?? []);
+      const nextFeed = notifRes.myNotifications ?? [];
+      const nextPending = extRes.pendingShiftExtensions ?? [];
+      const nextAnnouncements = annRes.myAnnouncements ?? [];
+      setFeed(nextFeed);
+      setPending(nextPending);
+      setAnnouncements(nextAnnouncements);
+      BELL_SNAPSHOT_CACHE.set(cacheKey, {
+        feed: nextFeed,
+        pending: nextPending,
+        announcements: nextAnnouncements,
+        fetchedAt: Date.now(),
+      });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setLoading(false);
+      setRevalidating(false);
     }
   }, [isAdmin, tenantId]);
 
@@ -175,17 +254,29 @@ export default function NotificationBellPopover({
 
   const markAllRead = async () => {
     if (markingAllRead) return;
+    const cacheKey = bellCacheKey(isAdmin, tenantId);
     const prevFeed = feed;
+    const nextFeed = feed.map((row) => (row.read ? row : { ...row, read: true }));
     const normalizedTenantId = tenantId ? String(tenantId) : null;
     setMarkingAllRead(true);
     setErr(null);
-    setFeed((rows) => rows.map((row) => (row.read ? row : { ...row, read: true })));
+    setFeed(nextFeed);
+    syncBellSnapshotCache(
+      cacheKey,
+      { feed: nextFeed },
+      { feed: nextFeed, pending, announcements },
+    );
     writeSeenAnnouncementsTimestamp(normalizedTenantId);
     onUnreadCleared();
     try {
       await postNotificationGql(MARK_READ_M, { uuids: null });
     } catch (e) {
       setFeed(prevFeed);
+      syncBellSnapshotCache(
+        cacheKey,
+        { feed: prevFeed },
+        { feed: prevFeed, pending, announcements },
+      );
       setErr((e as Error).message);
       onRefreshCount();
     } finally {
@@ -196,10 +287,15 @@ export default function NotificationBellPopover({
   const handleNotificationClick = async (item: NotificationFeedItem) => {
     const href = resolveNotificationHref(item, { isAdmin });
     if (!item.read) {
-      setFeed((rows) =>
-        rows.map((row) =>
-          row.uuid === item.uuid ? { ...row, read: true } : row,
-        ),
+      const cacheKey = bellCacheKey(isAdmin, tenantId);
+      const nextFeed = feed.map((row) =>
+        row.uuid === item.uuid ? { ...row, read: true } : row,
+      );
+      setFeed(nextFeed);
+      syncBellSnapshotCache(
+        cacheKey,
+        { feed: nextFeed },
+        { feed: nextFeed, pending, announcements },
       );
       void postNotificationGql(MARK_READ_M, { uuids: [item.uuid] })
         .then(() => {
@@ -225,6 +321,7 @@ export default function NotificationBellPopover({
       setErr("Add a quick note for the BA first.");
       return;
     }
+    const cacheKey = bellCacheKey(isAdmin, tenantId);
     setBusy(uuid);
     setErr(null);
     try {
@@ -234,7 +331,13 @@ export default function NotificationBellPopover({
         input: { extensionUuid: uuid, decision, reason: reason.trim() },
       });
       if (d.resolveShiftExtension?.success) {
-        setPending((p) => p.filter((x) => x.uuid !== uuid));
+        const nextPending = pending.filter((x) => x.uuid !== uuid);
+        setPending(nextPending);
+        syncBellSnapshotCache(
+          cacheKey,
+          { pending: nextPending },
+          { feed, pending: nextPending, announcements },
+        );
         setConfirm(null);
         setReasonText("");
       } else {
@@ -249,13 +352,25 @@ export default function NotificationBellPopover({
 
   // Clear (delete) notifications — one uuid, or all (undefined). Optimistic.
   const clear = async (uuid?: string) => {
+    const cacheKey = bellCacheKey(isAdmin, tenantId);
     const prev = feed;
-    setFeed((f) => (uuid ? f.filter((n) => n.uuid !== uuid) : []));
+    const nextFeed = uuid ? feed.filter((n) => n.uuid !== uuid) : [];
+    setFeed(nextFeed);
+    syncBellSnapshotCache(
+      cacheKey,
+      { feed: nextFeed },
+      { feed: nextFeed, pending, announcements },
+    );
     try {
       await postNotificationGql(DISMISS_M, { uuids: uuid ? [uuid] : null });
       onRefreshCount();
     } catch (e) {
       setFeed(prev); // roll back on failure
+      syncBellSnapshotCache(
+        cacheKey,
+        { feed: prev },
+        { feed: prev, pending, announcements },
+      );
       setErr((e as Error).message);
     }
   };
@@ -345,7 +460,7 @@ export default function NotificationBellPopover({
                 className="inline-flex items-center gap-1 text-xs font-medium hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
                 style={{ color: "var(--spark-text-secondary)" }}
               >
-                <CheckCheck size={12} strokeWidth={2} aria-hidden="true" />
+                <CheckCheck size={12} strokeWidth={1.75} aria-hidden="true" />
                 <span>Mark all read</span>
               </button>
               {feed.length > 0 && (
@@ -360,11 +475,19 @@ export default function NotificationBellPopover({
               )}
               <button
                 type="button"
+                disabled={loading || revalidating}
                 onClick={() => void load()}
-                className="text-xs font-medium hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-medium hover:underline cursor-pointer disabled:opacity-60 disabled:no-underline"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                Refresh
+                {revalidating ? (
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-1.5 w-1.5 rounded-full animate-pulse"
+                    style={{ background: "var(--spark-text-meta)" }}
+                  />
+                ) : null}
+                <span>{revalidating ? "Syncing…" : "Refresh"}</span>
               </button>
               {onClose ? (
                 <button
@@ -378,7 +501,7 @@ export default function NotificationBellPopover({
                     border: "1px solid var(--spark-border)",
                   }}
                 >
-                  <X size={14} strokeWidth={2} />
+                  <X size={14} strokeWidth={1.75} />
                 </button>
               ) : null}
             </div>
@@ -443,7 +566,7 @@ export default function NotificationBellPopover({
                   >
                     <Clock
                       size={14}
-                      strokeWidth={2}
+                      strokeWidth={1.75}
                       className="shrink-0"
                       style={{ color: "var(--spark-orange)" }}
                       aria-hidden="true"
@@ -467,7 +590,64 @@ export default function NotificationBellPopover({
                     </p>
                   ) : null}
                   {confirm?.uuid === p.uuid ? (
-                    <div className="mt-2">
+                    <div
+                      className="mt-2.5 pt-2.5 space-y-2"
+                      style={{
+                        borderTop:
+                          "1px solid var(--spark-hairline, var(--spark-border))",
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="text-[11px] font-semibold"
+                          style={{
+                            color:
+                              confirm.decision === "approve"
+                                ? "var(--spark-text)"
+                                : "var(--spark-orange)",
+                          }}
+                        >
+                          {confirm.decision === "approve"
+                            ? `Approve +${p.minutesRequested}m · Quick note`
+                            : "Decline extension · Quick note"}
+                        </span>
+                      </div>
+                      <div
+                        className="flex flex-wrap gap-1.5"
+                        role="group"
+                        aria-label="Quick reply presets"
+                      >
+                        {(confirm.decision === "approve"
+                          ? APPROVE_EXTENSION_PRESETS
+                          : DECLINE_EXTENSION_PRESETS
+                        ).map((preset) => {
+                          const selected = reasonText.trim() === preset;
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => {
+                                setReasonText(preset);
+                                setErr(null);
+                              }}
+                              className="px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors"
+                              style={{
+                                background: selected
+                                  ? "var(--spark-surface)"
+                                  : "transparent",
+                                border: selected
+                                  ? "1px solid var(--spark-text)"
+                                  : "1px solid var(--spark-border)",
+                                color: selected
+                                  ? "var(--spark-text)"
+                                  : "var(--spark-text-secondary)",
+                              }}
+                            >
+                              {preset}
+                            </button>
+                          );
+                        })}
+                      </div>
                       <textarea
                         autoFocus
                         rows={2}
@@ -475,17 +655,17 @@ export default function NotificationBellPopover({
                         onChange={(e) => setReasonText(e.target.value)}
                         placeholder={
                           confirm.decision === "approve"
-                            ? "Note to the BA (required) — e.g. Approved, finish the demo."
-                            : "Note to the BA (required) — e.g. Can't extend, store closes at 8."
+                            ? "Note to the BA (required) — e.g. Approved — finish strong."
+                            : "Note to the BA (required) — e.g. Store hard-stop at scheduled end."
                         }
-                        className="w-full text-xs rounded-lg p-2 outline-none"
+                        className="w-full text-xs rounded-lg px-2.5 py-2 outline-none resize-none"
                         style={{
                           background: "var(--spark-surface)",
                           border: "1px solid var(--spark-border)",
                           color: "var(--spark-text)",
                         }}
                       />
-                      <div className="flex gap-2 mt-2">
+                      <div className="flex gap-2">
                         <button
                           type="button"
                           disabled={busy === p.uuid || !reasonText.trim()}
@@ -708,7 +888,7 @@ export default function NotificationBellPopover({
                             {href ? (
                               <ArrowUpRight
                                 size={13}
-                                strokeWidth={1.9}
+                                strokeWidth={1.75}
                                 className="shrink-0 mt-0.5 opacity-60 group-hover:opacity-100 transition-opacity"
                                 style={{ color: "var(--spark-text-meta)" }}
                                 aria-hidden="true"
@@ -748,7 +928,7 @@ export default function NotificationBellPopover({
                           color: "var(--spark-text-meta)",
                         }}
                       >
-                        <X size={14} strokeWidth={2} aria-hidden="true" />
+                        <X size={14} strokeWidth={1.75} aria-hidden="true" />
                       </button>
                     </div>
                   );

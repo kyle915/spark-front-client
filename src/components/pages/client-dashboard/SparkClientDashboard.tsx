@@ -38,7 +38,11 @@ import { useLocation, useNavigate } from "react-router";
 import environment from "@/api/relay/environment";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import Layout from "@/layout/Layout";
-import { DashboardSkeleton, PanelSkeleton } from "@/layout/PageSkeletons";
+import {
+  DashboardSkeleton,
+  PanelSkeleton,
+  RecommendedActionsSkeleton,
+} from "@/layout/PageSkeletons";
 import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useSidebarCounts } from "@/hooks/useSidebarCounts";
@@ -648,6 +652,7 @@ const ClientInner: React.FC = () => {
       "#performance",
   );
   const [deeperInsightsOpen, setDeeperInsightsOpen] = useState(false);
+  const [hasOpenedDeeperInsights, setHasOpenedDeeperInsights] = useState(false);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const [approvalsMounted, setApprovalsMounted] = useState(false);
   useEffect(() => {
@@ -1208,7 +1213,7 @@ const ClientInner: React.FC = () => {
                       </ErrorBoundary>
                     </div>
                     <ErrorBoundary fallback={null}>
-                      <Suspense fallback={null}>
+                      <Suspense fallback={<RecommendedActionsSkeleton />}>
                         <ClientRecommendedActionsWorkbench
                           tenantId={tenantId}
                           brandName={brandLabel}
@@ -1255,7 +1260,6 @@ const ClientInner: React.FC = () => {
                     id="client-performance"
                     data-testid="client-home-performance-detail"
                     aria-label="Performance insights and breakdown"
-                    className="space-y-4"
                   >
                     <div
                       data-testid="client-home-deeper-insights-disclosure"
@@ -1281,7 +1285,13 @@ const ClientInner: React.FC = () => {
                           onFocus={() => {
                             void loadInsightsModule().catch(() => {});
                           }}
-                          onClick={() => setDeeperInsightsOpen((prev) => !prev)}
+                          onClick={() => {
+                            setDeeperInsightsOpen((prev) => {
+                              const next = !prev;
+                              if (next) setHasOpenedDeeperInsights(true);
+                              return next;
+                            });
+                          }}
                           className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-85 bg-spark-surface-2 text-spark-text border border-spark-border"
                         >
                           <span>
@@ -1308,25 +1318,33 @@ const ClientInner: React.FC = () => {
                       </div>
                     </div>
 
-                    {deeperInsightsOpen ? (
-                      <div id="client-deeper-insights-panel">
-                        <ErrorBoundary fallback={null}>
-                          <Suspense
-                            fallback={
-                              <PanelSkeleton label="Loading performance insights" />
-                            }
-                          >
-                            <InsightsBody
-                              embedded
-                              omitNarration
-                              omitStage
-                              omitTakeawayText
-                              initialRange={horizon}
-                            />
-                          </Suspense>
-                        </ErrorBoundary>
+                    <div
+                      id="client-deeper-insights-panel"
+                      aria-hidden={!deeperInsightsOpen}
+                      className={`spark-disclosure-grid${deeperInsightsOpen ? " is-open" : ""}`}
+                    >
+                      <div className="spark-disclosure-inner">
+                        {hasOpenedDeeperInsights ? (
+                          <div className="pt-4">
+                            <ErrorBoundary fallback={null}>
+                              <Suspense
+                                fallback={
+                                  <PanelSkeleton label="Loading performance insights" />
+                                }
+                              >
+                                <InsightsBody
+                                  embedded
+                                  omitNarration
+                                  omitStage
+                                  omitTakeawayText
+                                  initialRange={horizon}
+                                />
+                              </Suspense>
+                            </ErrorBoundary>
+                          </div>
+                        ) : null}
                       </div>
-                    ) : null}
+                    </div>
                   </section>
                 ) : null}
 

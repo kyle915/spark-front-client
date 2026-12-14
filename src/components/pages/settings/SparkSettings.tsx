@@ -1,8 +1,16 @@
 import { useEffect, useState, Suspense, lazy } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Circle, Diamond, LayoutGrid } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Circle,
+  Diamond,
+  LayoutGrid,
+} from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { InkSwitch } from "@/motion/InkSwitch";
 import { useAuthStore } from "@/store/authStore";
@@ -114,9 +122,10 @@ const LinkedSheetRow: React.FC = () => {
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline"
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline inline-flex items-center gap-1"
             >
-              Open ↗
+              <span>Open</span>
+              <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
             </a>
           )}
           <button
@@ -152,7 +161,7 @@ const LinkedSheetRow: React.FC = () => {
   );
 };
 
-export default function SparkSettings() {
+function SparkSettingsBody() {
   const { tenantMeta, tenantId } = useAuthStore();
   const { isAdmin } = useSparkRole();
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -232,6 +241,269 @@ export default function SparkSettings() {
   };
 
   return (
+    <div className="space-y-6">
+      {/* Workspace card */}
+      <div className="spark-card p-6 space-y-5">
+        {isAdmin ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+              Workspace name and slug are managed on the brand client record.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to={
+                  tenantId
+                    ? `/clients/${encodeURIComponent(tenantId)}`
+                    : "/clients"
+                }
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline inline-flex items-center gap-1"
+              >
+                <span>Client profile</span>
+                <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+              <Link
+                to="/customize-theme"
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline inline-flex items-center gap-1"
+              >
+                <span>Customize theme</span>
+                <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label className="label-mini block mb-1.5">Workspace name</label>
+            <input
+              className="spark-input w-full rounded-lg px-3.5 py-2.5 text-sm focus:outline-none"
+              style={readOnlyFieldStyle}
+              value={displayName}
+              readOnly
+              aria-readonly="true"
+              title="Managed in your brand client record"
+            />
+          </div>
+          <div>
+            <label className="label-mini block mb-1.5">Slug</label>
+            <input
+              className="spark-input w-full rounded-lg px-3.5 py-2.5 text-sm focus:outline-none"
+              style={readOnlyFieldStyle}
+              value={slug}
+              readOnly
+              aria-readonly="true"
+              title="Managed in your brand client record"
+            />
+          </div>
+          <div>
+            <label className="label-mini block mb-1.5">Time zone</label>
+            <select
+              className="spark-input w-full rounded-lg px-3.5 py-2.5 text-sm focus:outline-none cursor-pointer"
+              value={tzSel}
+              onChange={(e) => onTzChange(e.target.value)}
+            >
+              {TZ_OPTIONS.map((tz) => (
+                <option key={tz}>{tz}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label-mini block mb-1.5">Currency</label>
+            <select
+              className="spark-input w-full rounded-lg px-3.5 py-2.5 text-sm focus:outline-none cursor-pointer"
+              value={curSel}
+              onChange={(e) => onCurrencyChange(e.target.value)}
+            >
+              <option>USD ($)</option>
+              <option>CAD ($)</option>
+              <option>EUR (€)</option>
+            </select>
+          </div>
+        </div>
+
+        <hr style={{ border: "none", borderTop: "1px solid var(--spark-border)" }} />
+
+        <div>
+          <h3 className="font-semibold text-sm mb-1">Activation types</h3>
+          <div className="divide-y divide-[var(--spark-border)]">
+            {ACTIVATION_TYPES.map((t) => {
+              const id = t.id as keyof ActivationPrefs;
+              return (
+                <div
+                  key={t.id}
+                  className="flex items-center justify-between gap-3 py-3"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <t.Icon
+                      size={15}
+                      strokeWidth={1.75}
+                      aria-hidden
+                      className="shrink-0"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    />
+                    <span className="text-sm font-medium truncate">
+                      {t.label}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span
+                      className="text-xs"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {enabled[id] ? "Enabled" : "Disabled"}
+                    </span>
+                    <InkSwitch
+                      checked={enabled[id]}
+                      onChange={() => onToggleActivation(id)}
+                      ariaLabel={`${t.label} activation type`}
+                      size="md"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Integrations card */}
+      <div className="spark-card p-6">
+        <h3 className="font-semibold text-sm mb-2">Integrations</h3>
+        <div className="divide-y divide-[var(--spark-border)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+            <div className="flex-1 min-w-[200px]">
+              <p className="text-sm font-medium m-0">Google Calendar</p>
+              <p
+                className="text-xs m-0 mt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Sync scheduled events into Google Calendar.
+              </p>
+            </div>
+            <Link
+              to="/settings/calendar"
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline shrink-0 inline-flex items-center gap-1"
+            >
+              <span>Manage</span>
+              <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+            <div className="flex-1 min-w-[200px]">
+              <p className="text-sm font-medium m-0">
+                AI Connector (MCP) &amp; Outbound Webhooks
+              </p>
+              <p
+                className="text-xs m-0 mt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Connect Claude / ChatGPT and send signed webhooks (recap.approved, request.created, shelf.oos_detected) to HubSpot, Klaviyo, Airtable, or Zapier.
+              </p>
+            </div>
+            <Link
+              to="/ai-connector"
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline shrink-0 inline-flex items-center gap-1"
+            >
+              <span>Configure</span>
+              <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          </div>
+
+          {isAdmin ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                <div className="flex-1 min-w-[200px]">
+                  <p className="text-sm font-medium m-0">
+                    Brand Theme &amp; Public Page Styling
+                  </p>
+                  <p
+                    className="text-xs m-0 mt-0.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Customize brand colors and logo styling applied to public rebate, request, and report links.
+                  </p>
+                </div>
+                <Link
+                  to="/customize-theme"
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline shrink-0 inline-flex items-center gap-1"
+                >
+                  <span>Customize</span>
+                  <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                <div className="flex-1 min-w-[200px]">
+                  <p className="text-sm font-medium m-0">
+                    Legal Acceptances &amp; Compliance Audit
+                  </p>
+                  <p
+                    className="text-xs m-0 mt-0.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Review which admin and brand users have accepted the Terms of Service and export compliance CSVs.
+                  </p>
+                </div>
+                <Link
+                  to="/legal-acceptances"
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline shrink-0 inline-flex items-center gap-1"
+                >
+                  <span>View Audit</span>
+                  <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                <div className="flex-1 min-w-[200px]">
+                  <p className="text-sm font-medium m-0">
+                    Sample Brand Sandbox (Admin Preview)
+                  </p>
+                  <p
+                    className="text-xs m-0 mt-0.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Internal admin-only preview using fictional brand and store data ahead of future public launch.
+                  </p>
+                </div>
+                <Link
+                  to="/sandbox"
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline shrink-0 inline-flex items-center gap-1"
+                >
+                  <span>Open Sandbox</span>
+                  <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              </div>
+
+              <div className="py-3.5">
+                <Suspense
+                  fallback={<PanelSkeleton label="Loading AI usage breakdown" />}
+                >
+                  <AdminAiSpendCard />
+                </Suspense>
+              </div>
+            </>
+          ) : null}
+
+          {/* Google Sheet append observability — last sync, errors, REQ link */}
+          <div className="py-3.5">
+            <Suspense
+              fallback={<PanelSkeleton label="Loading integration status" />}
+            >
+              <LinkedSheetIntegrationPanel />
+            </Suspense>
+          </div>
+
+          {/* Linked Google Sheet for this tenant. */}
+          <LinkedSheetRow />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function SparkSettings() {
+  return (
     <Layout>
       <div className="space-y-6 max-w-5xl">
         <SparkPageHeader
@@ -240,273 +512,22 @@ export default function SparkSettings() {
           support="Manage workspace identity, time zone, currency, and automated sheet/digest behavior."
         />
 
-        {/* Workspace card */}
-        <div className="spark-card p-6 space-y-5">
-          {isAdmin ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-                Workspace name and slug are managed on the brand client record.
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  to={
-                    tenantId
-                      ? `/clients/${encodeURIComponent(tenantId)}`
-                      : "/clients"
-                  }
-                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline"
-                >
-                  Client profile →
-                </Link>
-                <Link
-                  to="/customize-theme"
-                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline"
-                >
-                  Customize theme →
-                </Link>
-              </div>
+        <ErrorBoundary
+          fallback={
+            <div
+              className="spark-card p-6 text-sm"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Couldn&apos;t load workspace settings. Reload the page to try again.
             </div>
-          ) : null}
-
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="label-mini block mb-1.5">Workspace name</label>
-              <input
-                className="spark-input w-full rounded-lg px-3.5 py-2.5 text-sm focus:outline-none"
-                style={readOnlyFieldStyle}
-                value={displayName}
-                readOnly
-                aria-readonly="true"
-                title="Managed in your brand client record"
-              />
-            </div>
-            <div>
-              <label className="label-mini block mb-1.5">Slug</label>
-              <input
-                className="spark-input w-full rounded-lg px-3.5 py-2.5 text-sm focus:outline-none"
-                style={readOnlyFieldStyle}
-                value={slug}
-                readOnly
-                aria-readonly="true"
-                title="Managed in your brand client record"
-              />
-            </div>
-            <div>
-              <label className="label-mini block mb-1.5">Time zone</label>
-              <select
-                className="spark-input w-full rounded-lg px-3.5 py-2.5 text-sm focus:outline-none cursor-pointer"
-                value={tzSel}
-                onChange={(e) => onTzChange(e.target.value)}
-              >
-                {TZ_OPTIONS.map((tz) => (
-                  <option key={tz}>{tz}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label-mini block mb-1.5">Currency</label>
-              <select
-                className="spark-input w-full rounded-lg px-3.5 py-2.5 text-sm focus:outline-none cursor-pointer"
-                value={curSel}
-                onChange={(e) => onCurrencyChange(e.target.value)}
-              >
-                <option>USD ($)</option>
-                <option>CAD ($)</option>
-                <option>EUR (€)</option>
-              </select>
-            </div>
-          </div>
-
-          <hr style={{ border: "none", borderTop: "1px solid var(--spark-border)" }} />
-
-          <div>
-            <h3 className="font-semibold text-sm mb-1">Activation types</h3>
-            <div className="divide-y divide-[var(--spark-border)]">
-              {ACTIVATION_TYPES.map((t) => {
-                const id = t.id as keyof ActivationPrefs;
-                return (
-                  <div
-                    key={t.id}
-                    className="flex items-center justify-between gap-3 py-3"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <t.Icon
-                        size={15}
-                        strokeWidth={1.75}
-                        aria-hidden
-                        className="shrink-0"
-                        style={{ color: "var(--spark-text-secondary)" }}
-                      />
-                      <span className="text-sm font-medium truncate">
-                        {t.label}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <span
-                        className="text-xs"
-                        style={{ color: "var(--spark-text-meta)" }}
-                      >
-                        {enabled[id] ? "Enabled" : "Disabled"}
-                      </span>
-                      <InkSwitch
-                        checked={enabled[id]}
-                        onChange={() => onToggleActivation(id)}
-                        ariaLabel={`${t.label} activation type`}
-                        size="md"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Integrations card */}
-        <div className="spark-card p-6">
-          <h3 className="font-semibold text-sm mb-2">Integrations</h3>
-          <div className="divide-y divide-[var(--spark-border)]">
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-              <div className="flex-1 min-w-[200px]">
-                <p className="text-sm font-medium m-0">Google Calendar</p>
-                <p
-                  className="text-xs m-0 mt-0.5"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  Sync scheduled events into Google Calendar.
-                </p>
-              </div>
-              <Link
-                to="/settings/calendar"
-                className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline shrink-0"
-              >
-                Manage →
-              </Link>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-              <div className="flex-1 min-w-[200px]">
-                <p className="text-sm font-medium m-0">
-                  AI Connector (MCP) &amp; Outbound Webhooks
-                </p>
-                <p
-                  className="text-xs m-0 mt-0.5"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  Connect Claude / ChatGPT and send signed webhooks (recap.approved, request.created, shelf.oos_detected) to HubSpot, Klaviyo, Airtable, or Zapier.
-                </p>
-              </div>
-              <Link
-                to="/ai-connector"
-                className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline shrink-0"
-              >
-                Configure →
-              </Link>
-            </div>
-
-            {isAdmin ? (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                  <div className="flex-1 min-w-[200px]">
-                    <p className="text-sm font-medium m-0">
-                      Brand Theme &amp; Public Page Styling
-                    </p>
-                    <p
-                      className="text-xs m-0 mt-0.5"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      Customize brand colors and logo styling applied to public rebate, request, and report links.
-                    </p>
-                  </div>
-                  <Link
-                    to="/customize-theme"
-                    className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline shrink-0"
-                  >
-                    Customize →
-                  </Link>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                  <div className="flex-1 min-w-[200px]">
-                    <p className="text-sm font-medium m-0">
-                      Legal Acceptances &amp; Compliance Audit
-                    </p>
-                    <p
-                      className="text-xs m-0 mt-0.5"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      Review which admin and brand users have accepted the Terms of Service and export compliance CSVs.
-                    </p>
-                  </div>
-                  <Link
-                    to="/legal-acceptances"
-                    className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline shrink-0"
-                  >
-                    View Audit →
-                  </Link>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                  <div className="flex-1 min-w-[200px]">
-                    <p className="text-sm font-medium m-0">
-                      Sample Brand Sandbox (Admin Preview)
-                    </p>
-                    <p
-                      className="text-xs m-0 mt-0.5"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      Internal admin-only preview using fictional brand and store data ahead of future public launch.
-                    </p>
-                  </div>
-                  <Link
-                    to="/sandbox"
-                    className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline shrink-0"
-                  >
-                    Open Sandbox →
-                  </Link>
-                </div>
-
-                <div className="py-3.5">
-                  <Suspense
-                    fallback={
-                      <div
-                        aria-busy="true"
-                        aria-label="Loading AI usage breakdown"
-                        className="space-y-2 py-1"
-                      >
-                        <div className="skeleton-block h-4 w-44 rounded" />
-                        <div className="skeleton-block h-10 w-full rounded-lg" />
-                      </div>
-                    }
-                  >
-                    <AdminAiSpendCard />
-                  </Suspense>
-                </div>
-              </>
-            ) : null}
-
-            {/* Google Sheet append observability — last sync, errors, REQ link */}
-            <div className="py-3.5">
-              <Suspense
-                fallback={
-                  <div
-                    aria-busy="true"
-                    aria-label="Loading integration status"
-                    className="space-y-2 py-1"
-                  >
-                    <div className="skeleton-block h-4 w-44 rounded" />
-                    <div className="skeleton-block h-10 w-full rounded-lg" />
-                  </div>
-                }
-              >
-                <LinkedSheetIntegrationPanel />
-              </Suspense>
-            </div>
-
-            {/* Linked Google Sheet for this tenant. */}
-            <LinkedSheetRow />
-          </div>
-        </div>
+          }
+        >
+          <Suspense
+            fallback={<PanelSkeleton label="Loading workspace settings" />}
+          >
+            <SparkSettingsBody />
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </Layout>
   );

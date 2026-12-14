@@ -5,7 +5,8 @@ import { useForm } from "react-hook-form";
 import { usePreloadedQuery } from "react-relay/hooks";
 import type { PreloadedQuery } from "react-relay";
 import Layout from "@/layout/Layout";
-import Loading from "@shared/Loading";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import DataTableRelay from "@shared/DataTableRelay";
 import {
   useRelayPagination,
@@ -26,7 +27,7 @@ import { fetchQuery, graphql } from "react-relay";
 import type { GraphQLTaggedNode } from "react-relay";
 import environment from "@api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
-import { Funnel, FunnelXIcon, KeyIcon, Pencil, Users } from "lucide-react";
+import { Funnel, FunnelXIcon, KeyIcon, Pencil } from "lucide-react";
 import FormInputPassword from "@/shared/FormInputPassword";
 
 const PAGE_SIZE = 10;
@@ -61,7 +62,7 @@ const UsersTableContent = ({
 
   if (!connection) {
     return (
-      <div className="alert alert-warning">
+      <div className="spark-studio-banner is-warn">
         <span>User data is not available.</span>
       </div>
     );
@@ -81,22 +82,25 @@ const UsersTableContent = ({
       customActions={{
         headerLabel: "Actions",
         render: (row) => (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              className="btn btn-xs btn-ghost"
+              className="spark-btn-ghost !p-1.5"
               onClick={() => onEditUser(row)}
+              aria-label="Edit user"
+              title="Edit user"
             >
-              <Pencil className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
+              <Pencil className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
 
             <button
               type="button"
-              className="btn btn-xs btn-ghost tooltip"
+              className="spark-btn-ghost !p-1.5"
               onClick={() => onChangePassword(row)}
-              data-tip="Change password"
+              aria-label="Change password"
+              title="Change password"
             >
-              <KeyIcon className="w-4 h-4 text-primary" />
+              <KeyIcon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
         ),
@@ -140,7 +144,7 @@ const UsersListInner = ({
   }, [onReady, refresh]);
 
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PanelSkeleton label="Loading users" />}>
       {queryRef ? (
         <UsersTableContent
           queryReference={queryRef}
@@ -155,7 +159,7 @@ const UsersListInner = ({
           onChangePassword={onChangePassword}
         />
       ) : (
-        <Loading />
+        <PanelSkeleton label="Loading users" />
       )}
     </Suspense>
   );
@@ -506,83 +510,77 @@ const UsersList = () => {
 
   return (
     <Layout>
-      <div className="mb-4 flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-          <div className="p-2 rounded-xl bg-primary/10 text-primary">
-            <Users className="w-8 h-8" strokeWidth={1.85} aria-hidden="true" />
-          </div>
-          <h1>All Users</h1>
-        </div>
-        <p className="text-sm text-base-content/70">
-          Filter by role to manage platform users.
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <div className="spark-card">
-          <div className="flex items-center justify-between cursor-pointer px-6 py-4 select-none">
-            <div className="flex items-center justify-between w-full">
-              <div className="flex items-center gap-3">
-                <div className="bg-primary/10 p-2 rounded-lg">
-                  <Funnel size={18} className="text-primary" />
-                </div>
-                <h3 className="text-lg font-semibold text-base-content">
-                  Filters
-                </h3>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                {hasActiveFilters && (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => reset()}
-                    >
-                      <FunnelXIcon className="w-4 h-4" />
-                      Clear filters
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="px-6 pb-6 pt-2 flex flex-col gap-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <FormInputText
-                control={control}
-                name="name"
-                label="Filter by Name"
-                placeholder="Enter name"
-              />
-              <FormInputText
-                control={control}
-                name="email"
-                placeholder="e.g., demo@email.com"
-                label="Filter by Email"
-              />
-              {/*
-            <FormAutocomplete
-              control={control}
-              name="role"
-              label="Role"
-              options={roleOptions}
-              placeholder="Select a role"
-            />
-            */}
-            </div>
-          </div>
-        </div>
-
-        <UsersListInner
-          key={listKey}
-          filters={filters}
-          onEditUser={handleEditUser}
-          onChangePassword={handleChangePassword}
-          onReady={(refreshFn) => {
-            refreshListRef.current = refreshFn;
-          }}
+      <div className="space-y-5 w-full max-w-[1600px]">
+        <SparkPageHeader
+          eyebrow="System"
+          title="Users"
+          support="Filter and manage platform users, profile details, and passwords."
         />
+
+        <div className="flex flex-col gap-4">
+          <div className="spark-card">
+            <div
+              className="flex items-center justify-between gap-3 px-5 py-3.5"
+              style={{ borderBottom: "1px solid var(--spark-border)" }}
+            >
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="p-1.5 rounded-lg"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-secondary)",
+                  }}
+                >
+                  <Funnel size={15} strokeWidth={1.75} aria-hidden="true" />
+                </div>
+                <h2
+                  className="text-sm font-semibold m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Filters
+                </h2>
+              </div>
+
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                  onClick={() => reset()}
+                >
+                  <FunnelXIcon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  Clear filters
+                </button>
+              ) : null}
+            </div>
+            <div className="px-5 py-4 flex flex-col gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <FormInputText
+                  control={control}
+                  name="name"
+                  label="Filter by Name"
+                  placeholder="Enter name"
+                />
+                <FormInputText
+                  control={control}
+                  name="email"
+                  placeholder="e.g., demo@email.com"
+                  label="Filter by Email"
+                />
+              </div>
+            </div>
+          </div>
+
+          <UsersListInner
+            key={listKey}
+            filters={filters}
+            onEditUser={handleEditUser}
+            onChangePassword={handleChangePassword}
+            onReady={(refreshFn) => {
+              refreshListRef.current = refreshFn;
+            }}
+          />
+        </div>
       </div>
 
       {isModalOpen && editingUser ? (
@@ -593,8 +591,10 @@ const UsersList = () => {
           label="Edit User"
         >
           <div>
-            <h3 className="font-bold text-lg mb-2">Edit User</h3>
-            <p className="text-sm text-base-content/70 mb-4">
+            <h3 className="font-bold text-lg mb-2" style={{ color: "var(--spark-text)" }}>
+              Edit User
+            </h3>
+            <p className="text-sm mb-4" style={{ color: "var(--spark-text-secondary)" }}>
               Update the user details. Tenant is only required for Client role.
             </p>
 
@@ -626,53 +626,42 @@ const UsersList = () => {
                     rules={{ required: "Email is required" }}
                   />
                 </div>
-                {/*
-                <FormAutocomplete
-                  control={editControl}
-                  name="role"
-                  label="Role"
-                  options={roleOptionsNoAll}
-                  placeholder="Select role"
-                  rules={
-                    currentRoleLabel && !effectiveEditRole
-                      ? undefined
-                      : { required: "Role is required" }
-                  }
-                />
-                {currentRoleLabel && !effectiveEditRole ? (
-                  <div className="md:col-span-2 text-sm text-warning">
-                    Current role: {currentRoleLabel}. This role does not match
-                    available options; leave unchanged or pick a new one.
-                  </div>
-                ) : null}
-                */}
 
-                <label className="form-control md:col-span-2">
-                  <div className="label pb-1">
-                    <span className="label-text">Profile Image</span>
-                  </div>
+                <div className="md:col-span-2 space-y-2">
+                  <label
+                    htmlFor="edit-user-profile-image"
+                    className="block text-xs font-medium"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    Profile image
+                  </label>
                   <input
+                    id="edit-user-profile-image"
                     type="file"
                     accept="image/*"
-                    className="file-input file-input-bordered w-full"
+                    className="spark-input w-full rounded-lg px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:px-2.5 file:py-1 file:text-xs file:font-medium file:bg-[rgba(var(--spark-ink-rgb),0.08)] file:text-[var(--spark-text)] file:cursor-pointer cursor-pointer"
                     onChange={(e) =>
                       setProfileFile(e.target.files?.[0] ?? null)
                     }
                   />
                   {profilePreview ? (
-                    <div className="mt-3 flex items-center gap-3">
-                      <div className="avatar">
-                        <div className="w-16 h-16 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
-                          <img
-                            src={profilePreview}
-                            alt="Profile preview"
-                            className="object-cover"
-                          />
-                        </div>
+                    <div className="pt-2 flex items-center gap-3">
+                      <div
+                        className="w-16 h-16 rounded-full overflow-hidden shrink-0"
+                        style={{
+                          border: "1px solid var(--spark-border)",
+                          background: "var(--spark-surface-2)",
+                        }}
+                      >
+                        <img
+                          src={profilePreview}
+                          alt="Profile preview"
+                          className="w-full h-full object-cover"
+                        />
                       </div>
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm"
+                        className="spark-btn-ghost text-xs !px-3 !py-1.5"
                         onClick={() => setProfileFile(null)}
                         disabled={isSaving || isUploading}
                       >
@@ -680,10 +669,10 @@ const UsersList = () => {
                       </button>
                     </div>
                   ) : null}
-                  <span className="text-xs text-base-content/70 mt-1">
+                  <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
                     Optional. Upload to update the user profile picture.
-                  </span>
-                </label>
+                  </p>
+                </div>
               </div>
 
               <div className="spark-overlay-actions">
@@ -716,8 +705,10 @@ const UsersList = () => {
           label="Change Password"
         >
           <div>
-            <h3 className="font-bold text-lg mb-2">Change Password</h3>
-            <p className="text-sm text-base-content/70 mb-4">
+            <h3 className="font-bold text-lg mb-2" style={{ color: "var(--spark-text)" }}>
+              Change Password
+            </h3>
+            <p className="text-sm mb-4" style={{ color: "var(--spark-text-secondary)" }}>
               Set a new password for {passwordUser.firstName}{" "}
               {passwordUser.lastName}.
             </p>

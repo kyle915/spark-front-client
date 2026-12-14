@@ -19,18 +19,20 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { territoryFilterArgs, useActiveTerritoryScope } from "@/store/territoryStore";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 
 const META = { color: "var(--spark-text-meta)" } as const;
-const FIELD_STYLE = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
-const PRIMARY_BTN = {
-  background: "var(--spark-lime)",
-  color: "var(--spark-on-accent)",
-  border: "1px solid var(--spark-lime)",
-} as const;
+
+type PackWindow = "30" | "90" | "180" | "ytd" | "all";
+
+const PACK_WINDOW_OPTIONS: readonly LeafTabOption<PackWindow>[] = [
+  { key: "30", label: "30d", title: "Last 30 days" },
+  { key: "90", label: "90d", title: "Last 90 days" },
+  { key: "180", label: "180d", title: "Last 6 months" },
+  { key: "ytd", label: "YTD", title: "Year to date" },
+  { key: "all", label: "All", title: "All time" },
+];
 
 function apiOrigin(): string {
   const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
@@ -80,7 +82,7 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
   const [sheetUrl, setSheetUrl] = useState(cfg?.sheetUrl || "");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [packWindow, setPackWindow] = useState<"30" | "90" | "180" | "ytd" | "all">("90");
+  const [packWindow, setPackWindow] = useState<PackWindow>("90");
   const [biToken, setBiToken] = useState<string | null>(null);
   const [biExpires, setBiExpires] = useState<string | null>(null);
 
@@ -233,7 +235,13 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       <div className="spark-card p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-start gap-2.5">
-            <FileSpreadsheet size={18} className="mt-0.5 shrink-0" style={META} />
+            <FileSpreadsheet
+              size={18}
+              strokeWidth={1.75}
+              aria-hidden="true"
+              className="mt-0.5 shrink-0"
+              style={META}
+            />
             <div>
               <h2 className="text-lg font-semibold m-0">
                 Live Google Sheets Sync ({cfg.availableTabs.length} Tabs)
@@ -253,10 +261,7 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             Step 1 — Share your Google Sheet (Editor access) with:
           </span>
           <div className="flex items-center gap-2">
-            <code
-              className="flex-1 min-w-0 truncate px-3 py-2 rounded-lg text-xs"
-              style={FIELD_STYLE}
-            >
+            <code className="spark-input flex-1 min-w-0 truncate px-3 py-2 rounded-lg text-xs mono">
               {cfg.serviceAccountEmail}
             </code>
             <button
@@ -266,7 +271,11 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               }
               className="spark-btn-ghost !py-2 !px-3 !text-xs inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
-              {copiedKey === "sa-email" ? <Check size={12.5} /> : <Copy size={12.5} />}
+              {copiedKey === "sa-email" ? (
+                <Check size={12.5} strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Copy size={12.5} strokeWidth={1.75} aria-hidden="true" />
+              )}
               <span>{copiedKey === "sa-email" ? "Copied" : "Copy"}</span>
             </button>
           </div>
@@ -282,8 +291,7 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               value={sheetUrl}
               onChange={(e) => setSheetUrl(e.target.value)}
               placeholder="https://docs.google.com/spreadsheets/d/…"
-              className="flex-1 min-w-[220px] rounded-lg px-3 py-2 text-xs"
-              style={FIELD_STYLE}
+              className="spark-input flex-1 min-w-[220px] rounded-lg px-3 py-2 text-xs focus:outline-none"
             />
             <button
               type="submit"
@@ -296,10 +304,14 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               type="button"
               disabled={syncing || !sheetUrl.trim()}
               onClick={handleSyncNow}
-              className="rounded-lg px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              style={PRIMARY_BTN}
+              className="spark-btn-primary !py-2 !px-3.5 !text-xs"
             >
-              <RefreshCw size={12.5} className={syncing ? "animate-spin" : ""} />
+              <RefreshCw
+                size={12.5}
+                strokeWidth={1.75}
+                aria-hidden="true"
+                className={syncing ? "animate-spin" : ""}
+              />
               <span>
                 {syncing ? `Syncing ${cfg.availableTabs.length} tabs…` : "Sync Now"}
               </span>
@@ -327,27 +339,20 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <select
-              aria-label="Data pack date window"
+            <LeafTabs<PackWindow>
+              size="sm"
+              ariaLabel="Data pack date window"
+              options={PACK_WINDOW_OPTIONS}
               value={packWindow}
-              onChange={(e) => setPackWindow(e.target.value as typeof packWindow)}
-              className="rounded-lg px-2.5 py-2 text-xs"
-              style={FIELD_STYLE}
-            >
-              <option value="30">Last 30 days</option>
-              <option value="90">Last 90 days</option>
-              <option value="180">Last 6 months</option>
-              <option value="ytd">Year to date</option>
-              <option value="all">All time</option>
-            </select>
+              onChange={setPackWindow}
+            />
             <button
               type="button"
               disabled={exportingPack}
               onClick={handleExportDataPack}
-              className="rounded-lg px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              style={PRIMARY_BTN}
+              className="spark-btn-primary !py-2 !px-4 !text-xs"
             >
-              <Download size={13} />
+              <Download size={13} strokeWidth={1.75} aria-hidden="true" />
               <span>{exportingPack ? "Building .xlsx…" : "Download .xlsx Data Pack"}</span>
             </button>
           </div>
@@ -358,7 +363,13 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       <div className="spark-card p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
-            <Database size={18} className="mt-0.5 shrink-0" style={META} />
+            <Database
+              size={18}
+              strokeWidth={1.75}
+              aria-hidden="true"
+              className="mt-0.5 shrink-0"
+              style={META}
+            />
             <div>
               <h2 className="text-lg font-semibold m-0">
                 Read-Only BI CSV Feeds (Sheets, Looker Studio, Power BI, Tableau)
@@ -463,27 +474,7 @@ export const DataSyncPanel: React.FC = () => {
       }
     >
       <Suspense
-        fallback={
-          <div
-            aria-busy="true"
-            aria-label="Loading data sync settings"
-            className="space-y-5"
-          >
-            <div className="spark-card p-5 space-y-3">
-              <div className="skeleton-block h-5 w-56 rounded" />
-              <div className="skeleton-block h-3.5 w-96 max-w-full rounded" />
-              <div className="skeleton-block h-9 w-full rounded-lg" />
-              <div className="skeleton-block h-9 w-full rounded-lg" />
-            </div>
-            <div className="spark-card p-5 flex items-center justify-between gap-3 flex-wrap">
-              <div className="space-y-2 flex-1 min-w-[200px]">
-                <div className="skeleton-block h-5 w-48 rounded" />
-                <div className="skeleton-block h-3.5 w-80 max-w-full rounded" />
-              </div>
-              <div className="skeleton-block h-9 w-44 rounded-lg shrink-0" />
-            </div>
-          </div>
-        }
+        fallback={<PanelSkeleton label="Loading data sync settings" />}
       >
         <DataSyncInner tenantId={String(tenantId)} />
       </Suspense>

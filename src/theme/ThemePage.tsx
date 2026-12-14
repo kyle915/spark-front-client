@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { Upload } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import Loading from "@shared/Loading";
 import { useAuthStore } from "@/store/authStore";
 import { useMutation } from "react-relay";
 import useTenantTheme from "@/hooks/useTenantTheme";
@@ -43,27 +44,16 @@ function applyCssVariablesToRoot(vars: CssVariablesMap) {
 // already work server-side but aren't in the local hand-patched
 // schema_clients.graphql, and this app never does a full schema re-export
 // (see spark-front-client conventions) — Relay codegen would fail on them.
-function LogoUploadIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      className="w-4 h-4"
-    >
-      <path
-        d="M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5M7 9l5-5 5 5M12 4v12"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function TenantLogoCard({ tenantId }: { tenantId?: string }) {
+function TenantLogoCard({
+  tenantId,
+  logoUrl,
+  onLogoChange,
+}: {
+  tenantId?: string;
+  logoUrl: string | null;
+  onLogoChange: (url: string | null) => void;
+}) {
   const { showAlert } = useAlertStore();
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
 
@@ -73,6 +63,7 @@ function TenantLogoCard({ tenantId }: { tenantId?: string }) {
       return;
     }
     let cancelled = false;
+    setLoading(true);
     (async () => {
       try {
         const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
@@ -87,9 +78,9 @@ function TenantLogoCard({ tenantId }: { tenantId?: string }) {
           }),
         });
         const json = await res.json();
-        if (!cancelled) setImageUrl(json?.data?.tenant?.image ?? null);
+        if (!cancelled) onLogoChange(json?.data?.tenant?.image ?? null);
       } catch {
-        // Leave imageUrl null — the card just shows the empty state.
+        // Leave logoUrl as-is — the card just shows the current or empty state.
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -97,7 +88,7 @@ function TenantLogoCard({ tenantId }: { tenantId?: string }) {
     return () => {
       cancelled = true;
     };
-  }, [tenantId]);
+  }, [tenantId, onLogoChange]);
 
   const onPickFile = async (file: File | null) => {
     if (!file || !tenantId) return;
@@ -150,7 +141,7 @@ function TenantLogoCard({ tenantId }: { tenantId?: string }) {
           result?.message ?? updateJson.errors?.[0]?.message ?? "Unknown error"
         );
       }
-      setImageUrl(result.tenant?.image ?? null);
+      onLogoChange(result.tenant?.image ?? null);
       showAlert("Logo updated.", "success");
     } catch (e) {
       showAlert(`Logo upload failed: ${(e as Error).message}`, "error");
@@ -160,33 +151,57 @@ function TenantLogoCard({ tenantId }: { tenantId?: string }) {
   };
 
   return (
-    <div className="rounded-xl border border-base-300 bg-base-100 p-4">
+    <div className="spark-card p-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <div className="font-semibold text-base-content">Brand Logo</div>
-          <div className="text-xs opacity-70">
+          <div
+            className="font-semibold text-sm"
+            style={{ color: "var(--spark-text)" }}
+          >
+            Brand Logo
+          </div>
+          <div
+            className="text-xs mt-0.5"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
             Shown on your public receipt/rebate pages and request forms.
           </div>
         </div>
         <div className="flex items-center gap-3">
           {loading ? (
-            <span className="text-xs opacity-60">Loading…</span>
-          ) : imageUrl ? (
+            <span
+              className="text-xs"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Loading…
+            </span>
+          ) : logoUrl ? (
             <img
-              src={imageUrl}
+              src={logoUrl}
               alt="Current logo"
-              className="h-10 w-auto max-w-[160px] object-contain rounded border border-base-300 bg-white p-1"
+              className="h-10 w-auto max-w-[160px] object-contain rounded-lg p-1"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "#FFFFFF",
+              }}
             />
           ) : (
-            <span className="text-xs opacity-60">No logo uploaded yet</span>
+            <span
+              className="text-xs"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              No logo uploaded yet
+            </span>
           )}
-          <label className="btn btn-sm btn-ghost border border-base-300 gap-2">
-            <LogoUploadIcon />
-            {uploading
-              ? "Uploading…"
-              : imageUrl
-                ? "Replace logo"
-                : "Upload logo"}
+          <label className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold gap-2 cursor-pointer">
+            <Upload size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              {uploading
+                ? "Uploading…"
+                : logoUrl
+                  ? "Replace logo"
+                  : "Upload logo"}
+            </span>
             <input
               type="file"
               accept="image/*"
@@ -210,11 +225,20 @@ type ThemeEditorContentProps = {
 };
 
 function ThemeEditorContent({ tenantId }: ThemeEditorContentProps) {
+  const { tenantMeta, tenantSlug } = useAuthStore();
   const { colorScheme, setColorScheme } = useColorScheme("light");
   const { showAlert } = useAlertStore();
   const [commit, isInFlight] = useMutation<UpsertTenantThemeMutationType>(
     UpsertTenantThemeMutation
   );
+
+  const [logoUrl, setLogoUrl] = useState<string | null>(
+    tenantMeta?.logo ?? null
+  );
+
+  useEffect(() => {
+    setLogoUrl(tenantMeta?.logo ?? null);
+  }, [tenantId, tenantMeta?.logo]);
 
   // Load theme from DB
   const { theme } = useTenantTheme({
@@ -222,6 +246,20 @@ function ThemeEditorContent({ tenantId }: ThemeEditorContentProps) {
     colorScheme,
     enabled: true,
   });
+
+  const brandDisplayName = useMemo(() => {
+    const rawSlug = tenantMeta?.requestUrlName || tenantSlug || "";
+    if (rawSlug) {
+      const formatted = rawSlug
+        .split("-")
+        .filter(Boolean)
+        .filter((p) => !["ighn", "ig", "ign"].includes(p.toLowerCase()))
+        .map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
+        .join(" ");
+      if (formatted) return formatted;
+    }
+    return theme?.name?.trim() || "Brand Workspace";
+  }, [tenantMeta?.requestUrlName, tenantSlug, theme?.name]);
 
   // Resolve base theme (defaults + DB overrides)
   const baseResolved = useMemo(() => {
@@ -346,12 +384,7 @@ function ThemeEditorContent({ tenantId }: ThemeEditorContentProps) {
 
             <button
               type="button"
-              className="spark-press px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer disabled:opacity-45"
-              style={{
-                background: "var(--spark-surface)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold disabled:opacity-45"
               onClick={onResetAll}
               disabled={!hasChanges || isInFlight}
             >
@@ -360,11 +393,7 @@ function ThemeEditorContent({ tenantId }: ThemeEditorContentProps) {
 
             <button
               type="button"
-              className="spark-press px-3.5 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer disabled:opacity-45"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-              }}
+              className="spark-btn-primary !py-1.5 !px-3.5 !text-xs"
               disabled={!hasChanges || isInFlight}
               onClick={onSubmit}
             >
@@ -374,32 +403,49 @@ function ThemeEditorContent({ tenantId }: ThemeEditorContentProps) {
         }
       />
 
-      <TenantLogoCard tenantId={tenantId} />
+      <TenantLogoCard
+        tenantId={tenantId}
+        logoUrl={logoUrl}
+        onLogoChange={setLogoUrl}
+      />
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1.5fr_0.5fr] gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.25fr)_minmax(340px,0.75fr)] gap-6 items-start">
         {/* Editor */}
         <div className="space-y-4">
-          <div className="rounded-xl border border-base-300 bg-base-100 p-4">
-            <div className="flex items-center justify-between gap-3">
+          <div className="spark-card p-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <div className="font-semibold text-base-content">
+                <div
+                  className="font-semibold text-sm"
+                  style={{ color: "var(--spark-text)" }}
+                >
                   Theme Variables
                 </div>
-                <div className="text-xs opacity-70">
-                  Accepted values include <code>oklch()</code>,{" "}
-                  <code>hsl()</code>, <code>#hex</code>, etc.
+                <div
+                  className="text-xs mt-0.5"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Accepted values include <code className="mono">oklch()</code>,{" "}
+                  <code className="mono">hsl()</code>,{" "}
+                  <code className="mono">#hex</code>, etc.
                 </div>
               </div>
-              <span className="text-sm">
+              <span
+                className="text-xs tab-num"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
                 Changes:{" "}
-                <span className="font-semibold">
+                <span
+                  className="font-semibold"
+                  style={{ color: "var(--spark-text)" }}
+                >
                   {Object.keys(overridesDraft).length}
                 </span>
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {TENANT_THEME_VARIABLES.map((key) => (
               <ThemeVariableRow
                 key={key}
@@ -414,9 +460,13 @@ function ThemeEditorContent({ tenantId }: ThemeEditorContentProps) {
         </div>
 
         {/* Preview */}
-
-        <div className="space-y-4">
-          <ThemeLivePreview />
+        <div className="space-y-4 xl:sticky xl:top-4">
+          <ThemeLivePreview
+            draft={draft}
+            colorScheme={colorScheme}
+            logoUrl={logoUrl}
+            brandName={brandDisplayName}
+          />
         </div>
       </div>
     </div>
@@ -435,18 +485,28 @@ const CustomThemeContent = () => {
     );
   }
   return (
-    <>
-      <Suspense fallback={<Loading />}>
-        <ThemeEditorContent tenantId={tenantId ?? ""} />
-      </Suspense>
-    </>
+    <Suspense
+      fallback={
+        <div className="p-4">
+          <PanelSkeleton label="Loading workspace theme" />
+        </div>
+      }
+    >
+      <ThemeEditorContent tenantId={tenantId ?? ""} />
+    </Suspense>
   );
 };
 
 export default function ThemeEditorPage() {
   return (
     <Layout>
-      <Suspense fallback={<Loading />}>
+      <Suspense
+        fallback={
+          <div className="p-4">
+            <PanelSkeleton label="Loading workspace theme" />
+          </div>
+        }
+      >
         <CustomThemeContent />
       </Suspense>
     </Layout>

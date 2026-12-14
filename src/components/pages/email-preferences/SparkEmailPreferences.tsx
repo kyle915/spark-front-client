@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   BellRing,
@@ -11,6 +12,10 @@ import {
   X,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { InkSwitch } from "@/motion/InkSwitch";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkConfirm from "@/shared/SparkConfirm";
 import { US_STATES, normalizeTerritoryChains, normalizeTerritoryStates } from "@/shared/usStates";
@@ -48,6 +53,21 @@ import {
   upsertClientChannelWebhook,
   type ClientChannelWebhook,
 } from "./digestTerritoryAndWebhooks";
+
+type EmailPrefsTab = "alerts" | "territory" | "channels";
+
+const EMAIL_PREFS_TABS: readonly LeafTabOption<EmailPrefsTab>[] = [
+  { key: "alerts", label: "Email alerts" },
+  { key: "territory", label: "Digest territory" },
+  { key: "channels", label: "Team channels" },
+];
+
+function parseEmailPrefsTab(raw: string | null): EmailPrefsTab {
+  if (raw === "territory" || raw === "channels" || raw === "alerts") {
+    return raw;
+  }
+  return "alerts";
+}
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
@@ -113,21 +133,24 @@ const List: React.FC<{ audience: EmailPrefAudience }> = ({ audience }) => {
             className="flex items-center justify-between gap-4 p-4"
             style={{ borderColor: "var(--spark-border)" }}
           >
-            <label htmlFor={`pref-${p.category}`} className="min-w-0 cursor-pointer">
+            <div
+              className="min-w-0 flex-1 cursor-pointer select-none"
+              onClick={() => {
+                if (saving === null) toggle(p);
+              }}
+            >
               <span className="block text-sm font-semibold">{p.label}</span>
               <span className="block text-xs" style={META}>
                 {p.description}
               </span>
-            </label>
-            <input
-              id={`pref-${p.category}`}
-              type="checkbox"
-              role="switch"
+            </div>
+            <InkSwitch
+              size="md"
               checked={p.emailEnabled}
               onChange={() => toggle(p)}
               disabled={saving !== null}
-              className="w-5 h-5 shrink-0"
-              style={{ accentColor: "var(--spark-lime)" }}
+              ariaLabel={p.label}
+              className="shrink-0"
             />
           </li>
         ))}
@@ -234,6 +257,10 @@ const DigestTerritoryScopeCard: React.FC = () => {
 
   const isNationwide = states.length === 0 && retailers.length === 0;
 
+  if (loading) {
+    return <PanelSkeleton label="Loading territory filters" />;
+  }
+
   return (
     <section
       aria-label="Territory filter for digests and recap alerts"
@@ -242,7 +269,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1">
           <div className="flex items-center gap-1.5">
-            <MapPin size={15} strokeWidth={1.9} style={SECONDARY} />
+            <MapPin size={15} strokeWidth={1.75} style={SECONDARY} />
             <h2 className="text-base font-bold m-0">
               Territory Filter for Digests &amp; Recap Alerts
             </h2>
@@ -274,13 +301,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
         </span>
       </div>
 
-      {loading ? (
-        <div className="space-y-2" aria-busy="true">
-          <div className="skeleton-block h-8 w-full rounded-lg" />
-          <div className="skeleton-block h-8 w-2/3 rounded-lg" />
-        </div>
-      ) : (
-        <div className="space-y-4">
+      <div className="space-y-4">
           {/* US States multi-select */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -316,7 +337,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
                     }}
                   >
                     {code}
-                    <X size={11} strokeWidth={2.2} />
+                    <X size={11} strokeWidth={1.75} />
                   </button>
                 ))}
               </div>
@@ -401,7 +422,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
                     }}
                   >
                     {name}
-                    <X size={11} strokeWidth={2.2} />
+                    <X size={11} strokeWidth={1.75} />
                   </button>
                 ))}
               </div>
@@ -485,12 +506,11 @@ const DigestTerritoryScopeCard: React.FC = () => {
               disabled={saving || (!isDirty && !customStateInput.trim() && !retailerInput.trim())}
               className="spark-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              <Check size={13} strokeWidth={2.2} />
+              <Check size={13} strokeWidth={1.75} />
               {saving ? "Saving…" : "Save territory filter"}
             </button>
           </div>
         </div>
-      )}
     </section>
   );
 };
@@ -543,7 +563,48 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
     void loadWebhooks();
   }, [loadWebhooks]);
 
-  if (!tenantId || permitted === false) return null;
+  if (!tenantId) {
+    return (
+      <section
+        aria-label="Slack and Microsoft Teams channel alerts"
+        className="spark-card p-5 space-y-1.5"
+      >
+        <div className="flex items-center gap-1.5">
+          <BellRing size={15} strokeWidth={1.75} style={SECONDARY} />
+          <h2 className="text-base font-bold m-0">
+            Slack &amp; Microsoft Teams Channel Alerts
+          </h2>
+        </div>
+        <p className="text-xs m-0 leading-relaxed" style={META}>
+          Select a brand workspace to connect Slack or Microsoft Teams channel alerts.
+        </p>
+      </section>
+    );
+  }
+
+  if (loading && webhooks.length === 0) {
+    return <PanelSkeleton label="Loading team channels" />;
+  }
+
+  if (permitted === false) {
+    return (
+      <section
+        aria-label="Slack and Microsoft Teams channel alerts"
+        className="spark-card p-5 space-y-1.5"
+      >
+        <div className="flex items-center gap-1.5">
+          <BellRing size={15} strokeWidth={1.75} style={SECONDARY} />
+          <h2 className="text-base font-bold m-0">
+            Slack &amp; Microsoft Teams Channel Alerts
+          </h2>
+        </div>
+        <p className="text-xs m-0 leading-relaxed" style={META}>
+          Team channel webhooks are managed by workspace admins. Contact your workspace
+          administrator to connect a Slack or Microsoft Teams channel.
+        </p>
+      </section>
+    );
+  }
 
   const detectedProvider = detectWebhookProvider(url);
 
@@ -690,7 +751,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-1.5">
-            <BellRing size={15} strokeWidth={1.9} style={SECONDARY} />
+            <BellRing size={15} strokeWidth={1.75} style={SECONDARY} />
             <h2 className="text-base font-bold m-0">
               Slack &amp; Microsoft Teams Channel Alerts
             </h2>
@@ -707,7 +768,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
             onClick={openNewForm}
             className="spark-btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
           >
-            <Plus size={13} strokeWidth={2.2} />
+            <Plus size={13} strokeWidth={1.75} />
             Add channel
           </button>
         ) : null}
@@ -736,7 +797,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
               className="p-1 rounded-lg cursor-pointer"
               style={META}
             >
-              <X size={14} />
+              <X size={14} strokeWidth={1.75} />
             </button>
           </div>
 
@@ -806,9 +867,26 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                       onChange={() =>
                         setEvents((cur) => toggleListValue(cur, ev.key))
                       }
-                      className="mt-0.5"
-                      style={{ accentColor: "var(--spark-lime)" }}
+                      className="sr-only"
                     />
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] transition-colors"
+                      style={
+                        checked
+                          ? {
+                              background: "var(--spark-lime)",
+                              color: "var(--spark-on-accent)",
+                              border: "1px solid var(--spark-lime)",
+                            }
+                          : {
+                              background: "var(--spark-surface)",
+                              border: "1px solid var(--spark-border)",
+                            }
+                      }
+                    >
+                      {checked ? <Check size={11} strokeWidth={1.75} /> : null}
+                    </span>
                     <span className="min-w-0">
                       <span className="block text-xs font-semibold">{ev.label}</span>
                       <span className="block text-[11px]" style={META}>
@@ -822,16 +900,17 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
-              <input
-                type="checkbox"
-                role="switch"
-                checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
-                className="toggle toggle-sm"
-              />
-              <span>{isActive ? "Active" : "Paused"}</span>
-            </label>
+            <InkSwitch
+              size="sm"
+              checked={isActive}
+              onChange={setIsActive}
+              ariaLabel="Channel alert status"
+              label={
+                <span className="text-xs font-medium">
+                  {isActive ? "Active" : "Paused"}
+                </span>
+              }
+            />
 
             <div className="flex items-center gap-2">
               <button
@@ -857,11 +936,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
         </form>
       ) : null}
 
-      {loading ? (
-        <div className="space-y-2" aria-busy="true">
-          <div className="skeleton-block h-16 w-full rounded-xl" />
-        </div>
-      ) : webhooks.length === 0 ? (
+      {webhooks.length === 0 ? (
         <div
           className="rounded-xl p-4 text-xs"
           style={{
@@ -970,8 +1045,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                     type="button"
                     disabled={togglingUuid === w.uuid}
                     onClick={() => void handleToggleActive(w)}
-                    className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition"
-                    style={FIELD}
+                    className="spark-btn-ghost min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-semibold"
                   >
                     {togglingUuid === w.uuid
                       ? "Updating…"
@@ -980,38 +1054,34 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                         : "Resume"}
                   </button>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={testingUuid === w.uuid}
                       onClick={() => void handleTest(w)}
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition"
-                      style={FIELD}
+                      className="spark-btn-ghost min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-semibold"
                     >
-                      <Send size={11.5} strokeWidth={1.9} />
-                      {testingUuid === w.uuid ? "Sending…" : "Send Test Card"}
+                      <Send size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>{testingUuid === w.uuid ? "Sending…" : "Send Test Card"}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => openEditForm(w)}
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition"
-                      style={FIELD}
+                      className="spark-btn-ghost min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-semibold"
                     >
-                      <Pencil size={11.5} strokeWidth={1.9} />
-                      Edit
+                      <Pencil size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Edit</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(w)}
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                      className="spark-btn-ghost min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-semibold"
                       style={{
-                        background: "var(--spark-surface)",
-                        border: "1px solid var(--spark-border)",
                         color: "var(--spark-danger-ink, var(--spark-orange))",
                       }}
                     >
-                      <Trash2 size={11.5} strokeWidth={1.9} />
-                      Remove
+                      <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Remove</span>
                     </button>
                   </div>
                 </div>
@@ -1045,36 +1115,71 @@ const SparkEmailPreferences: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
   const { isClient } = useSparkRole();
   const audience = emailPrefsAudience(isClient);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = parseEmailPrefsTab(searchParams.get("tab"));
+
+  const handleTabChange = useCallback(
+    (next: EmailPrefsTab) => {
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          if (next === "alerts") {
+            params.delete("tab");
+          } else {
+            params.set("tab", next);
+          }
+          return params;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
   return (
     <Layout>
       <div className="max-w-3xl space-y-6">
         <SparkPageHeader
           title="Email preferences"
-          eyebrow="ACCOUNT"
+          eyebrow="Account"
           support={
             email
               ? `Choose which emails Spark sends to ${email}, scope digests by territory, and connect team channel alerts.`
               : "Choose which emails Spark sends you, scope digests by territory, and connect team channel alerts."
           }
         />
-        <div>
-          <Suspense
-            fallback={
-              <p className="text-sm" style={META}>
-                Loading your preferences…
-              </p>
-            }
-          >
-            <List audience={audience} />
-          </Suspense>
-          <p className="text-xs mt-3" style={META}>
-            {emailPrefsAlwaysSentNote(isClient)}
-          </p>
+
+        <div className="max-w-full overflow-x-auto spark-scroll-fade">
+          <LeafTabs<EmailPrefsTab>
+            ariaLabel="Email preference sections"
+            value={activeTab}
+            onChange={handleTabChange}
+            options={EMAIL_PREFS_TABS}
+          />
         </div>
 
-        <DigestTerritoryScopeCard />
-
-        <ClientChannelWebhooksCard tenantId={tenantId ? String(tenantId) : null} />
+        {activeTab === "alerts" ? (
+          <div>
+            <ErrorBoundary
+              fallback={
+                <div className="spark-card p-5 text-sm" style={META}>
+                  Couldn&apos;t load your email preferences. Refresh to try again.
+                </div>
+              }
+            >
+              <Suspense fallback={<PanelSkeleton label="Loading email preferences" />}>
+                <List audience={audience} />
+              </Suspense>
+            </ErrorBoundary>
+            <p className="text-xs mt-3" style={META}>
+              {emailPrefsAlwaysSentNote(isClient)}
+            </p>
+          </div>
+        ) : activeTab === "territory" ? (
+          <DigestTerritoryScopeCard />
+        ) : (
+          <ClientChannelWebhooksCard tenantId={tenantId ? String(tenantId) : null} />
+        )}
       </div>
     </Layout>
   );

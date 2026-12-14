@@ -1695,10 +1695,10 @@ describe("Wave 15 Item #7d — SparkSettings Lucide icons, responsive flex-wrap 
 
     const links = dom.findAll(dom.container, (n) => n.tagName === "A");
     const clientProfileLink = links.find((a) =>
-      a.textContent.includes("Client profile →"),
+      a.textContent.includes("Client profile"),
     );
     const customizeThemeLink = links.find((a) =>
-      a.textContent.includes("Customize theme →"),
+      a.textContent.includes("Customize theme"),
     );
     expect(clientProfileLink?.getAttribute("href")).toBe(
       "/clients/Tenant%3A10",

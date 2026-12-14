@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
+import { RefreshCw } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import LeafTabs from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import {
   fetchAdminAiTelemetry,
@@ -201,26 +204,55 @@ const fmtAgo = (hours: number | null): string => {
   return `${Math.round(hours / 24)}d ago`;
 };
 
-const Stat: React.FC<{ label: string; value: string; tone?: string }> = ({
-  label, value, tone,
-}) => (
-  <div className="spark-card p-4">
+type SystemHealthTab = "overview" | "crons" | "checkin" | "ai";
+const VALID_TABS: readonly SystemHealthTab[] = ["overview", "crons", "checkin", "ai"];
+
+const fmtUsd = (n: number): string =>
+  `$${n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2)}`;
+
+const fmtTok = (n: number): string =>
+  n >= 1_000_000
+    ? `${(n / 1_000_000).toFixed(2)}M`
+    : n >= 1_000
+      ? `${(n / 1_000).toFixed(1)}k`
+      : String(n);
+
+const KpiCell: React.FC<{
+  label: string;
+  value: string;
+  subline?: ReactNode;
+  tone?: string;
+  className?: string;
+}> = ({ label, value, subline, tone, className = "" }) => (
+  <div
+    className={`px-4 py-3.5 min-w-0 ${className}`.trim()}
+    style={{ background: "var(--spark-surface)" }}
+  >
     <p
-      className="mono text-[10px]"
-      style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+      className="text-xs font-medium m-0"
+      style={{ color: "var(--spark-text-meta)" }}
     >
       {label}
     </p>
     <p
-      className="display text-3xl font-bold mt-1"
-      style={{ color: tone ?? "var(--spark-text)", letterSpacing: "-0.03em" }}
+      className="display tab-num text-xl font-bold mt-1 mb-0 truncate"
+      style={{ color: tone ?? "var(--spark-text)", letterSpacing: "-0.02em" }}
     >
       {value}
     </p>
+    {subline ? (
+      <p
+        className="text-xs mt-1 mb-0 truncate"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        {subline}
+      </p>
+    ) : null}
   </div>
 );
 
 const Inner: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [health, setHealth] = useState<Health | null>(null);
   const [emailConfig, setEmailConfig] = useState<EmailDeliveryConfigHealth | null>(null);
   const [suppressed, setSuppressed] = useState<SuppressedEmailRow[]>([]);
@@ -233,6 +265,22 @@ const Inner: React.FC = () => {
   const [aiWindowHours, setAiWindowHours] = useState<AiTelemetryWindowHours>(24);
   const [aiWindowData, setAiWindowData] = useState<AdminAiTelemetrySnapshot | null>(null);
   const [aiWindowLoading, setAiWindowLoading] = useState(false);
+
+  const rawTab = searchParams.get("tab");
+  const activeTab: SystemHealthTab =
+    rawTab && (VALID_TABS as readonly string[]).includes(rawTab)
+      ? (rawTab as SystemHealthTab)
+      : "overview";
+
+  const handleTabChange = useCallback(
+    (next: SystemHealthTab) => {
+      const nextParams = new URLSearchParams(searchParams);
+      if (next === "overview") nextParams.delete("tab");
+      else nextParams.set("tab", next);
+      setSearchParams(nextParams, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
 
   const handleSelectAiWindow = useCallback(async (nextHours: AiTelemetryWindowHours) => {
     setAiWindowHours(nextHours);
@@ -305,28 +353,146 @@ const Inner: React.FC = () => {
   }, [load]);
 
   const errTone = (n: number) =>
-    n > 0 ? "var(--spark-orange)" : "var(--spark-lime)";
+    n > 0 ? "var(--spark-orange)" : "var(--spark-ok-ink)";
+
+  const totalCrons = health?.cronRuns.length ?? 0;
+  const healthyCrons = useMemo(
+    () => (health?.cronRuns ?? []).filter((c) => c.lastOk).length,
+    [health?.cronRuns],
+  );
+  const failingCrons = totalCrons - healthyCrons;
+  const suppressedBadgeCount = Math.max(
+    suppressed.length,
+    emailConfig?.suppressedCount ?? 0,
+  );
+  const checkinIssues24h = health?.checkinIssues24h ?? 0;
+  const checkinIssues72h = health?.checkinIssues72h ?? 0;
+  const checkinBadgeCount =
+    checkinIssues24h > 0 ? checkinIssues24h : checkinIssues72h;
+
+  const sectionTabs = useMemo(
+    () =>
+      [
+        {
+          key: "overview" as const,
+          label: "Overview & errors",
+          count: health && health.errors24h > 0 ? health.errors24h : null,
+        },
+        {
+          key: "crons" as const,
+          label: "Crons & email",
+          count: suppressedBadgeCount > 0 ? suppressedBadgeCount : null,
+        },
+        {
+          key: "checkin" as const,
+          label: "Check-in signals",
+          count: checkinBadgeCount > 0 ? checkinBadgeCount : null,
+        },
+        {
+          key: "ai" as const,
+          label: "AI telemetry",
+          count:
+            health?.aiTelemetry && health.aiTelemetry.errors > 0
+              ? health.aiTelemetry.errors
+              : null,
+        },
+      ] as const,
+    [health, suppressedBadgeCount, checkinBadgeCount],
+  );
+
+  const issueKindOptions = useMemo(() => {
+    const summary = health?.checkinIssueSummary ?? [];
+    return [
+      { key: "all", label: "All", count: checkinIssues72h },
+      ...summary.map((s) => ({
+        key: s.kind,
+        label: s.label,
+        count: s.count72h,
+      })),
+    ];
+  }, [health?.checkinIssueSummary, checkinIssues72h]);
+
+  const aiWindowOptions = useMemo(
+    () =>
+      [
+        { key: "24" as const, label: "24h" },
+        { key: "168" as const, label: "7d" },
+        { key: "720" as const, label: "30d" },
+      ] as const,
+    [],
+  );
+
+  const activeAi =
+    health?.aiTelemetry
+      ? aiWindowHours !== 24 && aiWindowData
+        ? aiWindowData
+        : health.aiTelemetry
+      : null;
+
+  const aiBreakdownOptions = useMemo(
+    () =>
+      [
+        {
+          key: "feature" as const,
+          label: "Feature",
+          count: activeAi?.byFeature.length ?? 0,
+        },
+        {
+          key: "model" as const,
+          label: "Model",
+          count: activeAi?.byModel.length ?? 0,
+        },
+        {
+          key: "tenant" as const,
+          label: "Brand",
+          count: activeAi?.byTenant.length ?? 0,
+        },
+      ] as const,
+    [activeAi?.byFeature.length, activeAi?.byModel.length, activeAi?.byTenant.length],
+  );
+
+  const topAiCapPct =
+    health?.aiTelemetry && health.aiTelemetry.dailyCapUsd > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (health.aiTelemetry.dailySpendUsd / health.aiTelemetry.dailyCapUsd) * 100,
+          ),
+        )
+      : 0;
+
+  const configuredWebhooks = emailConfig
+    ? [
+        emailConfig.resendApiConfigured,
+        emailConfig.resendWebhookConfigured,
+        emailConfig.posInboundSecretConfigured,
+      ].filter(Boolean).length
+    : null;
 
   return (
-    <div className="space-y-6 w-full max-w-[1600px]">
+    <div className="space-y-5 w-full max-w-[1600px]">
       <SparkPageHeader
         eyebrow="System"
         title="System health"
         support="Backend errors, webhook/email delivery status, and the running production build."
         action={
-          <SparkGhostButton onClick={() => void load()}>
-            ↻ Refresh
+          <SparkGhostButton onClick={() => void load()} disabled={loading}>
+            <RefreshCw
+              size={14}
+              strokeWidth={1.75}
+              className={loading ? "animate-spin" : ""}
+              aria-hidden="true"
+            />
+            Refresh
           </SparkGhostButton>
         }
       />
 
       {loading ? (
-        <div className="spark-card p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
-          Loading system health…
-        </div>
+        <PanelSkeleton label="Loading system health" />
       ) : error ? (
-        <div className="spark-card p-6 text-sm" style={{ color: "var(--spark-gold)" }}>
-          Couldn't load system health: {error}
+        <div className="spark-studio-banner is-warn">
+          <span>Couldn't load system health: {error}</span>
         </div>
       ) : !health ? (
         <div className="spark-card p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
@@ -334,215 +500,200 @@ const Inner: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <Stat label="ERRORS · 24H" value={String(health.errors24h)} tone={errTone(health.errors24h)} />
-            <Stat label="ERRORS · 7D" value={String(health.errors7d)} tone={errTone(health.errors7d)} />
-            <Stat
-              label="FIELD ISSUES · 24H"
-              value={String(health.checkinIssues24h ?? 0)}
-              tone={errTone(health.checkinIssues24h ?? 0)}
-            />
-            <Stat label="DISTINCT SIGNATURES" value={String(health.distinctSignatures)} />
-            <Stat
-              label="DATABASE"
-              value={health.databaseOk ? "OK" : "DOWN"}
-              tone={health.databaseOk ? "var(--spark-lime)" : "var(--spark-orange)"}
-            />
+          {/* Unified 5-cell cockpit summary band */}
+          <div className="spark-kpi-band">
+            <div
+              className="grid grid-cols-2 lg:grid-cols-5 gap-px"
+              style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+            >
+              <KpiCell
+                label="DB & build"
+                value={health.databaseOk ? "OK" : "DOWN"}
+                tone={health.databaseOk ? "var(--spark-ok-ink)" : "var(--spark-orange)"}
+                subline={
+                  <span title={`${health.gitSha} · ${health.revision} · ${fmt(health.serverTime)}`}>
+                    <span className="mono">{health.gitSha}</span> · {health.revision} · {fmt(health.serverTime)}
+                  </span>
+                }
+              />
+              <KpiCell
+                label="24h errors"
+                value={health.errors24h.toLocaleString()}
+                tone={errTone(health.errors24h)}
+                subline={
+                  <span className="tab-num">
+                    {health.distinctSignatures} distinct · {health.errors7d} in 7d
+                  </span>
+                }
+              />
+              <KpiCell
+                label="Cron heartbeats"
+                value={`${healthyCrons}/${totalCrons} OK`}
+                tone={
+                  failingCrons > 0
+                    ? "var(--spark-orange)"
+                    : healthyCrons > 0
+                      ? "var(--spark-ok-ink)"
+                      : undefined
+                }
+                subline={
+                  totalCrons === 0
+                    ? "No heartbeats yet"
+                    : failingCrons === 0
+                      ? "All schedules healthy"
+                      : `${failingCrons} needing attention`
+                }
+              />
+              <KpiCell
+                label="Check-in signals"
+                value={checkinIssues24h.toLocaleString()}
+                tone={errTone(checkinIssues24h)}
+                subline={<span className="tab-num">{checkinIssues72h} in last 72h</span>}
+              />
+              <KpiCell
+                label="Daily AI spend"
+                value={
+                  health.aiTelemetry
+                    ? `${fmtUsd(health.aiTelemetry.dailySpendUsd)} / ${fmtUsd(health.aiTelemetry.dailyCapUsd)}`
+                    : "—"
+                }
+                tone={
+                  health.aiTelemetry?.capExceeded
+                    ? "var(--spark-orange)"
+                    : undefined
+                }
+                subline={
+                  health.aiTelemetry ? (
+                    <span className="tab-num">{topAiCapPct}% of daily cap</span>
+                  ) : (
+                    "Telemetry unavailable"
+                  )
+                }
+                className="col-span-2 lg:col-span-1"
+              />
+            </div>
           </div>
 
-          <div className="spark-card p-4">
-            <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}>
-              RUNNING BUILD
-            </p>
-            <p className="mt-1 text-sm" style={{ color: "var(--spark-text-secondary)" }}>
-              <span className="mono">{health.gitSha}</span> · {health.revision} · as of {fmt(health.serverTime)}
-            </p>
-          </div>
+          {/* 4-tab cockpit navigation synced to ?tab= */}
+          <LeafTabs<SystemHealthTab>
+            ariaLabel="System health sections"
+            value={activeTab}
+            onChange={handleTabChange}
+            className="self-start flex-wrap"
+            options={sectionTabs}
+          />
 
-          {health.aiTelemetry ? (() => {
-            const ai = aiWindowHours !== 24 && aiWindowData ? aiWindowData : health.aiTelemetry;
-            const windowSpend =
-              "windowSpendUsd" in ai && typeof ai.windowSpendUsd === "number"
-                ? ai.windowSpendUsd
-                : ai.dailySpendUsd;
-            const windowLabel =
-              ai.windowHours >= 720 ? "30D" : ai.windowHours >= 168 ? "7D" : `${ai.windowHours}H`;
-            const capPct = ai.dailyCapUsd > 0 ? Math.min(100, Math.round((ai.dailySpendUsd / ai.dailyCapUsd) * 100)) : 0;
-            const tabRows =
-              aiTab === "model"
-                ? ai.byModel
-                : aiTab === "tenant"
-                  ? ai.byTenant
-                  : ai.byFeature;
-            const fmtUsd = (n: number) => `$${n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2)}`;
-            const fmtTok = (n: number) =>
-              n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}k` : String(n);
-            return (
-              <section aria-label="OpenAI spend, cache, and reliability" className="space-y-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
-                      AI Spend, Cache &amp; Reliability
-                    </h2>
-                    <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                      Rolling {ai.windowHours >= 168 ? `${Math.round(ai.windowHours / 24)}d` : `${ai.windowHours}h`} across all Spark OpenAI endpoints
-                      {aiWindowLoading ? " · Updating…" : ""}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <div className="pill-group" role="tablist" aria-label="System Health AI spend timeframe">
-                      {(
-                        [
-                          { hours: 24 as const, label: "24h" },
-                          { hours: 168 as const, label: "7d" },
-                          { hours: 720 as const, label: "30d" },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.hours}
-                          type="button"
-                          role="tab"
-                          aria-selected={aiWindowHours === opt.hours}
-                          onClick={() => void handleSelectAiWindow(opt.hours)}
-                          className={`pill-btn ${aiWindowHours === opt.hours ? "on" : ""}`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+          {activeTab === "overview" ? (
+            <div className="space-y-6">
+              {/* Quick status summary */}
+              <div className="spark-card overflow-hidden">
+                <div
+                  className="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+                  style={{ borderBottom: "1px solid var(--spark-border)" }}
+                >
+                  <h2 className="text-sm font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+                    Operational snapshot
+                  </h2>
+                  <span className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                    <span className="mono">{health.gitSha}</span> · {health.revision} · as of {fmt(health.serverTime)}
+                  </span>
+                </div>
+                <div className="divide-y divide-spark-hairline">
+                  <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <div>
+                      <span className="font-medium">Automations &amp; email delivery</span>
+                      <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                        {healthyCrons}/{totalCrons} crons OK
+                        {configuredWebhooks !== null ? ` · ${configuredWebhooks}/3 mail secrets configured` : ""}
+                        {` · ${suppressedBadgeCount} suppressed address${suppressedBadgeCount === 1 ? "" : "es"}`}
+                      </p>
                     </div>
-                    {ai.promptCacheRetention ? (
-                      <span className="chip chip-sm chip-muted">
-                        Prompt cache: {ai.promptCacheRetention}
-                      </span>
-                    ) : null}
-                    <span className="chip chip-sm chip-lime">
-                      {ai.storeDisabled ? "Privacy: store=false" : "store=default"}
-                    </span>
-                    {ai.capExceeded ? (
-                      <span className="chip chip-sm chip-orange">Daily cap exceeded</span>
-                    ) : null}
+                    <button
+                      type="button"
+                      className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                      onClick={() => handleTabChange("crons")}
+                    >
+                      Inspect crons &amp; email
+                    </button>
+                  </div>
+                  <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <div>
+                      <span className="font-medium">Field check-in signals</span>
+                      <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                        {checkinIssues24h} in last 24h · {checkinIssues72h} in last 72h across BA phone uploads, GPS, and crashes
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                      onClick={() => handleTabChange("checkin")}
+                    >
+                      View signals
+                    </button>
+                  </div>
+                  <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <div>
+                      <span className="font-medium">AI spend &amp; reliability</span>
+                      <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                        {health.aiTelemetry
+                          ? `${fmtUsd(health.aiTelemetry.dailySpendUsd)} of ${fmtUsd(health.aiTelemetry.dailyCapUsd)} daily cap (${topAiCapPct}%) · ${health.aiTelemetry.cacheHitRatePct.toFixed(1)}% cache hit · ${health.aiTelemetry.errors} errors`
+                          : "AI telemetry is not available in this environment."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                      onClick={() => handleTabChange("ai")}
+                    >
+                      Open AI telemetry
+                    </button>
                   </div>
                 </div>
+              </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                  <Stat
-                    label={`${windowLabel} EST. SPEND`}
-                    value={fmtUsd(windowSpend)}
-                    tone={ai.capExceeded ? "var(--spark-orange)" : "var(--spark-lime)"}
-                  />
-                  <Stat
-                    label="CACHE HIT RATE"
-                    value={`${ai.cacheHitRatePct.toFixed(1)}%`}
-                    tone={ai.cacheHitRatePct >= 25 ? "var(--spark-lime)" : undefined}
-                  />
-                  <Stat
-                    label="FLEX TIER SHARE"
-                    value={`${ai.flexSharePct.toFixed(1)}%`}
-                  />
-                  <Stat
-                    label="FALLBACKS / ERRORS"
-                    value={`${ai.fallbacks} / ${ai.errors}`}
-                    tone={ai.errors > 0 ? "var(--spark-orange)" : undefined}
-                  />
-                  <Stat
-                    label="AVG LATENCY"
-                    value={ai.avgLatencyMs > 0 ? `${ai.avgLatencyMs}ms` : "—"}
-                  />
+              {/* Recent errors */}
+              <div>
+                <div className="flex flex-wrap items-baseline gap-3 mb-3">
+                  <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
+                    Recent errors
+                  </h2>
+                  <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                    Most recent 25 signatures · throttled to one alert email per signature per hour.
+                  </span>
                 </div>
-
-                <div className="spark-card p-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span style={{ color: "var(--spark-text-secondary)" }}>
-                      Daily spend cap: <strong className="tab-num">{fmtUsd(ai.dailySpendUsd)}</strong> /{" "}
-                      <span className="tab-num">{fmtUsd(ai.dailyCapUsd)}</span> ({capPct}%)
-                    </span>
-                    <span className="tab-num" style={{ color: "var(--spark-text-meta)" }}>
-                      {ai.calls.toLocaleString()} calls · {fmtTok(ai.inputTokens)} in ({fmtTok(ai.cachedTokens)} cached) · {fmtTok(ai.outputTokens)} out
-                      {ai.flexCalls > 0 ? ` · ${ai.flexCalls} flex (${ai.flexFallbacks} auto-retried)` : ""}
-                    </span>
-                  </div>
-                  <div
-                    className="h-2 rounded-full overflow-hidden"
-                    style={{ background: "var(--spark-surface-2)" }}
-                  >
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${capPct}%`,
-                        background: ai.capExceeded
-                          ? "var(--spark-orange)"
-                          : capPct >= 80
-                            ? "var(--spark-gold)"
-                            : "var(--spark-lime)",
-                      }}
-                    />
-                  </div>
-                </div>
-
                 <div className="spark-card overflow-hidden">
-                  <div
-                    className="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
-                    style={{ borderBottom: "1px solid var(--spark-border)" }}
-                  >
-                    <span className="mono text-[10px]" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-                      BREAKDOWN BY
-                    </span>
-                    <div className="pill-group" role="tablist" aria-label="AI telemetry breakdown dimension">
-                      {(
-                        [
-                          { id: "feature" as const, label: `Feature (${ai.byFeature.length})` },
-                          { id: "model" as const, label: `Model (${ai.byModel.length})` },
-                          { id: "tenant" as const, label: `Brand (${ai.byTenant.length})` },
-                        ] as const
-                      ).map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={aiTab === tab.id}
-                          onClick={() => setAiTab(tab.id)}
-                          className={`pill-btn ${aiTab === tab.id ? "on" : ""}`}
-                        >
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  {tabRows.length === 0 ? (
-                    <div className="p-5 text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                      No OpenAI calls recorded in this rolling {ai.windowHours}h window yet.
+                  {health.recentErrors.length === 0 ? (
+                    <div className="p-6 text-sm" style={{ color: "var(--spark-ok-ink)" }}>
+                      No backend errors recorded. All clear.
                     </div>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-xs" style={{ minWidth: 680 }}>
+                      <table className="w-full text-sm" style={{ minWidth: 800 }}>
                         <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
                           <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-                            <th className="px-4 py-2.5">{aiTab.toUpperCase()}</th>
-                            <th className="px-4 py-2.5 text-right">CALLS</th>
-                            <th className="px-4 py-2.5 text-right">TOKENS (IN / OUT)</th>
-                            <th className="px-4 py-2.5 text-right">CACHE HIT</th>
-                            <th className="px-4 py-2.5 text-right">FALLBACKS / ERR</th>
-                            <th className="px-4 py-2.5 text-right">EST. SPEND</th>
+                            <th className="px-4 py-3">SIGNATURE</th>
+                            <th className="px-4 py-3">COUNT</th>
+                            <th className="px-4 py-3">LAST SEEN</th>
+                            <th className="px-4 py-3">MESSAGE</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {tabRows.map((r) => (
-                            <tr key={r.key} style={{ borderBottom: "1px solid var(--spark-border)" }}>
-                              <td className="px-4 py-2.5 font-medium mono">{r.key}</td>
-                              <td className="px-4 py-2.5 text-right tab-num">{r.calls.toLocaleString()}</td>
-                              <td className="px-4 py-2.5 text-right tab-num" style={{ color: "var(--spark-text-secondary)" }}>
-                                {fmtTok(r.inputTokens)} / {fmtTok(r.outputTokens)}
+                          {health.recentErrors.map((r) => (
+                            <tr key={r.signature} style={{ borderBottom: "1px solid var(--spark-border)" }}>
+                              <td className="px-4 py-3">
+                                <div className="mono text-xs">{r.signature}</div>
+                                <div className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                                  {r.location}
+                                </div>
                               </td>
-                              <td className="px-4 py-2.5 text-right tab-num">
-                                {r.cacheHitRatePct.toFixed(1)}%
+                              <td className="px-4 py-3 tab-num">
+                                <span className="chip chip-gold">×{r.count}</span>
                               </td>
-                              <td className="px-4 py-2.5 text-right tab-num">
-                                <span style={{ color: r.errors > 0 ? "var(--spark-orange)" : "var(--spark-text-meta)" }}>
-                                  {r.fallbacks} / {r.errors}
-                                </span>
-                              </td>
-                              <td className="px-4 py-2.5 text-right tab-num font-semibold">
-                                {fmtUsd(r.spendUsd)}
+                              <td className="px-4 py-3 whitespace-nowrap tab-num">{fmt(r.lastSeen)}</td>
+                              <td className="px-4 py-3">
+                                <div className="text-xs" style={{ color: "var(--spark-text-secondary)", maxWidth: 420 }}>
+                                  {r.message}
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -551,398 +702,538 @@ const Inner: React.FC = () => {
                     </div>
                   )}
                 </div>
-              </section>
-            );
-          })() : null}
-
-          <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">
-              <div className="flex flex-wrap items-baseline gap-3">
-                <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
-                  Field check-in issues
-                </h2>
-                <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                  Last 72 hours ({health.checkinIssues72h ?? 0} total · {health.checkinIssues24h ?? 0} in last 24h) — reported directly from BA phones on photo uploads, GPS, and crashes.
-                </span>
               </div>
-              {(health.checkinIssueSummary ?? []).length > 0 ? (
-                <div className="pill-group" role="tablist" aria-label="Filter field issues by kind">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={issueKindFilter === "all"}
-                    onClick={() => setIssueKindFilter("all")}
-                    className={`pill-btn ${issueKindFilter === "all" ? "on" : ""}`}
-                  >
-                    All ({health.checkinIssues72h ?? 0})
-                  </button>
-                  {(health.checkinIssueSummary ?? []).map((s) => (
-                    <button
-                      key={s.kind}
-                      type="button"
-                      role="tab"
-                      aria-selected={issueKindFilter === s.kind}
-                      onClick={() => setIssueKindFilter(s.kind)}
-                      className={`pill-btn ${issueKindFilter === s.kind ? "on" : ""}`}
-                    >
-                      {s.label} ({s.count72h})
-                    </button>
-                  ))}
-                </div>
-              ) : null}
             </div>
-            <div className="spark-card overflow-hidden">
-              {(() => {
-                const allIssues = health.recentCheckinIssues ?? [];
-                const visibleIssues =
-                  issueKindFilter === "all"
-                    ? allIssues
-                    : allIssues.filter((row) => row.kind === issueKindFilter);
-                if (visibleIssues.length === 0) {
-                  return (
-                    <div className="p-6 text-sm" style={{ color: "var(--spark-lime)" }}>
-                      No field check-in issues recorded in the last 72 hours.
+          ) : null}
+
+          {activeTab === "crons" ? (
+            <div className="space-y-6">
+              <div>
+                <div className="flex flex-wrap items-baseline gap-3 mb-3">
+                  <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
+                    Automations
+                  </h2>
+                  <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                    Every internal cron stamps a heartbeat when it fires — this is
+                    the thing that was invisible when the scheduler silently died.
+                  </span>
+                </div>
+                <div className="spark-card overflow-hidden">
+                  {health.cronRuns.length === 0 ? (
+                    <div className="p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                      No cron has fired yet. Heartbeats appear here the first time
+                      each scheduled job runs.
                     </div>
-                  );
-                }
-                return (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm" style={{ minWidth: 820 }}>
-                      <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                        <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-                          <th className="px-4 py-3">WHEN</th>
-                          <th className="px-4 py-3">ISSUE</th>
-                          <th className="px-4 py-3">BRAND / CODE</th>
-                          <th className="px-4 py-3">EVENT</th>
-                          <th className="px-4 py-3">DETAIL</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {visibleIssues.map((row) => {
-                          const urgent =
-                            row.kind === "photo_upload_failed" ||
-                            row.kind === "page_crashed" ||
-                            row.kind === "recap_submit_failed";
-                          return (
-                            <tr key={row.id} style={{ borderBottom: "1px solid var(--spark-border)" }}>
-                              <td className="px-4 py-3 whitespace-nowrap text-xs">
-                                {fmt(row.createdAt)}
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <span
-                                  className="chip text-xs"
-                                  style={
-                                    urgent
-                                      ? {
-                                          borderColor: "rgba(239, 90, 42, 0.45)",
-                                          color: "var(--spark-orange)",
-                                        }
-                                      : undefined
-                                  }
-                                >
-                                  {row.label}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <div className="text-xs font-medium">{row.tenantName || "—"}</div>
-                                {row.code ? (
-                                  <div className="mono text-[10px]" style={{ color: "var(--spark-text-meta)" }}>
-                                    {row.code}
-                                  </div>
-                                ) : null}
-                              </td>
-                              <td className="px-4 py-3">
-                                {row.eventUuid ? (
-                                  <Link
-                                    to={`/event/view/${row.eventUuid}`}
-                                    className="text-xs underline underline-offset-2"
-                                    style={{ color: "var(--spark-text)" }}
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm" style={{ minWidth: 640 }}>
+                        <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
+                          <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                            <th className="px-4 py-3">AUTOMATION</th>
+                            <th className="px-4 py-3">STATUS</th>
+                            <th className="px-4 py-3">LAST RUN</th>
+                            <th className="px-4 py-3">RUNS</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {[...health.cronRuns]
+                            .sort((a, b) => (b.hoursSince ?? 1e9) - (a.hoursSince ?? 1e9))
+                            .map((c) => (
+                              <tr key={c.name} style={{ borderBottom: "1px solid var(--spark-border)" }}>
+                                <td className="px-4 py-3 mono text-xs">{c.name}</td>
+                                <td className="px-4 py-3">
+                                  <span
+                                    className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                                    style={{ color: c.lastOk ? "var(--spark-ok-ink)" : "var(--spark-orange)" }}
                                   >
-                                    {row.eventName || "View event"}
-                                  </Link>
-                                ) : (
-                                  <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                                    {row.eventName || "—"}
+                                    <span
+                                      style={{
+                                        width: 8, height: 8, borderRadius: "50%",
+                                        background: c.lastOk ? "var(--spark-ok-ink)" : "var(--spark-orange)",
+                                        display: "inline-block",
+                                      }}
+                                    />
+                                    {c.lastOk ? "OK" : `HTTP ${c.lastStatus}`}
                                   </span>
-                                )}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap tab-num">
+                                  {fmtAgo(c.hoursSince)}
+                                  <span className="text-xs ml-2" style={{ color: "var(--spark-text-meta)" }}>
+                                    {c.lastRunAt ? fmt(c.lastRunAt) : ""}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 tab-num">
+                                  <span className="chip">{c.runCount}</span>
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">
+                  <div className="flex flex-wrap items-baseline gap-3">
+                    <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
+                      Email Delivery &amp; Suppressed Addresses
+                    </h2>
+                    <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                      Webhook secret health and recipients auto-suppressed on Resend hard bounces or complaints.
+                    </span>
+                  </div>
+                  {emailConfig && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {[
+                        { label: "Resend API", ok: emailConfig.resendApiConfigured },
+                        { label: "Resend Bounce Webhook", ok: emailConfig.resendWebhookConfigured },
+                        { label: "POS Inbound Secret", ok: emailConfig.posInboundSecretConfigured },
+                      ].map((pill) => (
+                        <span
+                          key={pill.label}
+                          className="mono text-[11px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full"
+                          style={{
+                            letterSpacing: "0.06em",
+                            background: pill.ok ? "var(--spark-ok-bg)" : "var(--spark-warn-bg)",
+                            color: pill.ok ? "var(--spark-ok-ink)" : "var(--spark-warn-badge-ink)",
+                            border: `1px solid ${pill.ok ? "var(--spark-ok-border)" : "var(--spark-warn-border)"}`,
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: 999,
+                              background: pill.ok ? "var(--spark-ok-ink)" : "var(--spark-warn-badge-ink)",
+                            }}
+                          />
+                          {pill.label}: {pill.ok ? "CONFIGURED" : "MISSING"}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {emailActionNote && (
+                  <div
+                    className="mb-3 px-4 py-2.5 rounded-xl text-xs"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text-secondary)",
+                    }}
+                  >
+                    {emailActionNote}
+                  </div>
+                )}
+                <div className="spark-card overflow-hidden">
+                  {suppressed.length === 0 ? (
+                    <div className="p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                      No suppressed addresses ({emailConfig?.suppressedCount ?? 0} active). Hard-bounced or complained
+                      recipients logged via <span className="mono text-xs">/api/webhooks/resend</span> appear here with
+                      one-click recovery.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm" style={{ minWidth: 720 }}>
+                        <thead
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            borderBottom: "1px solid var(--spark-border)",
+                          }}
+                        >
+                          <tr
+                            className="text-left mono"
+                            style={{
+                              fontSize: 10,
+                              letterSpacing: "0.14em",
+                              color: "var(--spark-text-meta)",
+                            }}
+                          >
+                            <th className="px-4 py-3">EMAIL</th>
+                            <th className="px-4 py-3">EVENT</th>
+                            <th className="px-4 py-3">REASON</th>
+                            <th className="px-4 py-3">SUPPRESSED</th>
+                            <th className="px-4 py-3 text-right">ACTION</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {suppressed.map((row) => (
+                            <tr
+                              key={row.email}
+                              style={{ borderBottom: "1px solid var(--spark-border)" }}
+                            >
+                              <td className="px-4 py-3 mono text-xs font-medium">{row.email}</td>
+                              <td className="px-4 py-3">
+                                <span
+                                  className="mono text-[10px] uppercase px-2 py-0.5 rounded-full"
+                                  style={{
+                                    letterSpacing: "0.08em",
+                                    background: "var(--spark-danger-bg)",
+                                    color: "var(--spark-danger-ink)",
+                                    border: "1px solid var(--spark-danger-border)",
+                                  }}
+                                >
+                                  {row.bounceType || row.eventType || "suppressed"}
+                                </span>
                               </td>
                               <td className="px-4 py-3">
                                 <div
-                                  className="mono text-xs break-words"
-                                  style={{ color: "var(--spark-text-secondary)", maxWidth: 360 }}
+                                  className="text-xs"
+                                  style={{ color: "var(--spark-text-secondary)", maxWidth: 340 }}
                                 >
-                                  {row.detail || "—"}
+                                  {row.reason || "—"}
                                 </div>
                               </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-xs tab-num">
+                                {fmt(row.suppressedAt)}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <button
+                                  type="button"
+                                  disabled={unsuppressing === row.email}
+                                  onClick={() => void handleUnsuppress(row.email)}
+                                  className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                                  style={{
+                                    opacity: unsuppressing === row.email ? 0.5 : 1,
+                                  }}
+                                >
+                                  {unsuppressing === row.email ? "Clearing…" : "Unsuppress"}
+                                </button>
+                              </td>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-
-          <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">
-              <div className="flex items-baseline gap-3">
-                <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
-                  Email Delivery &amp; Suppressed Addresses
-                </h2>
-                <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                  Webhook secret health and recipients auto-suppressed on Resend hard bounces or complaints.
-                </span>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
               </div>
-              {emailConfig && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {[
-                    { label: "Resend API", ok: emailConfig.resendApiConfigured },
-                    { label: "Resend Bounce Webhook", ok: emailConfig.resendWebhookConfigured },
-                    { label: "POS Inbound Secret", ok: emailConfig.posInboundSecretConfigured },
-                  ].map((pill) => (
-                    <span
-                      key={pill.label}
-                      className="mono text-[10px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full"
-                      style={{
-                        letterSpacing: "0.08em",
-                        background: pill.ok ? "var(--spark-ok-bg)" : "var(--spark-warn-bg)",
-                        color: pill.ok ? "var(--spark-ok-ink)" : "var(--spark-warn-badge-ink)",
-                        border: `1px solid ${pill.ok ? "var(--spark-ok-border)" : "var(--spark-warn-border)"}`,
-                      }}
+            </div>
+          ) : null}
+
+          {activeTab === "checkin" ? (
+            <div>
+              <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">
+                <div className="flex flex-wrap items-baseline gap-3">
+                  <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
+                    Field check-in issues
+                  </h2>
+                  <span className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                    Last 72 hours ({checkinIssues72h} total · {checkinIssues24h} in last 24h) — reported directly from BA phones on photo uploads, GPS, and crashes.
+                  </span>
+                </div>
+                {(health.checkinIssueSummary ?? []).length > 0 ? (
+                  <LeafTabs<string>
+                    size="sm"
+                    ariaLabel="Filter field issues by kind"
+                    value={issueKindFilter}
+                    onChange={setIssueKindFilter}
+                    className="flex-wrap"
+                    options={issueKindOptions}
+                  />
+                ) : null}
+              </div>
+              <div className="spark-card overflow-hidden">
+                {(() => {
+                  const allIssues = health.recentCheckinIssues ?? [];
+                  const visibleIssues =
+                    issueKindFilter === "all"
+                      ? allIssues
+                      : allIssues.filter((row) => row.kind === issueKindFilter);
+                  if (visibleIssues.length === 0) {
+                    return (
+                      <div className="p-6 text-sm" style={{ color: "var(--spark-ok-ink)" }}>
+                        No field check-in issues recorded in the last 72 hours.
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm" style={{ minWidth: 820 }}>
+                        <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
+                          <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                            <th className="px-4 py-3">WHEN</th>
+                            <th className="px-4 py-3">ISSUE</th>
+                            <th className="px-4 py-3">BRAND / CODE</th>
+                            <th className="px-4 py-3">EVENT</th>
+                            <th className="px-4 py-3">DETAIL</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visibleIssues.map((row) => {
+                            const urgent =
+                              row.kind === "photo_upload_failed" ||
+                              row.kind === "page_crashed" ||
+                              row.kind === "recap_submit_failed";
+                            return (
+                              <tr key={row.id} style={{ borderBottom: "1px solid var(--spark-border)" }}>
+                                <td className="px-4 py-3 whitespace-nowrap text-xs tab-num">
+                                  {fmt(row.createdAt)}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <span
+                                    className="chip text-xs"
+                                    style={
+                                      urgent
+                                        ? {
+                                            borderColor: "rgba(239, 90, 42, 0.45)",
+                                            color: "var(--spark-orange)",
+                                          }
+                                        : undefined
+                                    }
+                                  >
+                                    {row.label}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <div className="text-xs font-medium">{row.tenantName || "—"}</div>
+                                  {row.code ? (
+                                    <div className="mono text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                                      {row.code}
+                                    </div>
+                                  ) : null}
+                                </td>
+                                <td className="px-4 py-3">
+                                  {row.eventUuid ? (
+                                    <Link
+                                      to={`/event/view/${row.eventUuid}`}
+                                      className="text-xs underline underline-offset-2"
+                                      style={{ color: "var(--spark-text)" }}
+                                    >
+                                      {row.eventName || "View event"}
+                                    </Link>
+                                  ) : (
+                                    <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                                      {row.eventName || "—"}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div
+                                    className="mono text-xs break-words"
+                                    style={{ color: "var(--spark-text-secondary)", maxWidth: 360 }}
+                                  >
+                                    {row.detail || "—"}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          ) : null}
+
+          {activeTab === "ai" ? (
+            activeAi ? (() => {
+              const ai = activeAi;
+              const windowSpend =
+                "windowSpendUsd" in ai && typeof ai.windowSpendUsd === "number"
+                  ? ai.windowSpendUsd
+                  : ai.dailySpendUsd;
+              const windowLabel =
+                ai.windowHours >= 720 ? "30d" : ai.windowHours >= 168 ? "7d" : `${ai.windowHours}h`;
+              const capPct = ai.dailyCapUsd > 0 ? Math.min(100, Math.round((ai.dailySpendUsd / ai.dailyCapUsd) * 100)) : 0;
+              const tabRows =
+                aiTab === "model"
+                  ? ai.byModel
+                  : aiTab === "tenant"
+                    ? ai.byTenant
+                    : ai.byFeature;
+              const maxRowSpend = Math.max(0, ...tabRows.map((r) => r.spendUsd));
+              return (
+                <section aria-label="OpenAI spend, cache, and reliability" className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-baseline gap-2.5">
+                      <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
+                        AI Spend, Cache &amp; Reliability
+                      </h2>
+                      <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                        Rolling {ai.windowHours >= 168 ? `${Math.round(ai.windowHours / 24)}d` : `${ai.windowHours}h`} across all Spark OpenAI endpoints
+                        {aiWindowLoading ? " · Updating…" : ""}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <LeafTabs<"24" | "168" | "720">
+                        size="sm"
+                        ariaLabel="System Health AI spend timeframe"
+                        value={String(aiWindowHours) as "24" | "168" | "720"}
+                        onChange={(next) =>
+                          void handleSelectAiWindow(Number(next) as AiTelemetryWindowHours)
+                        }
+                        options={aiWindowOptions}
+                      />
+                      {ai.promptCacheRetention ? (
+                        <span className="chip chip-sm chip-muted">
+                          Prompt cache: {ai.promptCacheRetention}
+                        </span>
+                      ) : null}
+                      <span className="chip chip-sm chip-lime">
+                        {ai.storeDisabled ? "Privacy: store=false" : "store=default"}
+                      </span>
+                      {ai.capExceeded ? (
+                        <span className="chip chip-sm chip-orange">Daily cap exceeded</span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="spark-kpi-band">
+                    <div
+                      className="grid grid-cols-2 lg:grid-cols-5 gap-px"
+                      style={{ background: "var(--spark-hairline, var(--spark-border))" }}
                     >
-                      <span
+                      <KpiCell
+                        label={`${windowLabel} est. spend`}
+                        value={fmtUsd(windowSpend)}
+                        tone={ai.capExceeded ? "var(--spark-orange)" : "var(--spark-ok-ink)"}
+                      />
+                      <KpiCell
+                        label="Cache hit rate"
+                        value={`${ai.cacheHitRatePct.toFixed(1)}%`}
+                        tone={ai.cacheHitRatePct >= 25 ? "var(--spark-ok-ink)" : undefined}
+                      />
+                      <KpiCell
+                        label="Flex tier share"
+                        value={`${ai.flexSharePct.toFixed(1)}%`}
+                      />
+                      <KpiCell
+                        label="Fallbacks / errors"
+                        value={`${ai.fallbacks} / ${ai.errors}`}
+                        tone={ai.errors > 0 ? "var(--spark-orange)" : undefined}
+                      />
+                      <KpiCell
+                        label="Avg latency"
+                        value={ai.avgLatencyMs > 0 ? `${ai.avgLatencyMs}ms` : "—"}
+                        className="col-span-2 lg:col-span-1"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="spark-card p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span style={{ color: "var(--spark-text-secondary)" }}>
+                        Daily spend cap: <strong className="tab-num">{fmtUsd(ai.dailySpendUsd)}</strong> /{" "}
+                        <span className="tab-num">{fmtUsd(ai.dailyCapUsd)}</span> ({capPct}%)
+                      </span>
+                      <span className="tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                        {ai.calls.toLocaleString()} calls · {fmtTok(ai.inputTokens)} in ({fmtTok(ai.cachedTokens)} cached) · {fmtTok(ai.outputTokens)} out
+                        {ai.flexCalls > 0 ? ` · ${ai.flexCalls} flex (${ai.flexFallbacks} auto-retried)` : ""}
+                      </span>
+                    </div>
+                    <div
+                      className="h-2 rounded-full overflow-hidden"
+                      style={{ background: "var(--spark-surface-2)" }}
+                    >
+                      <div
+                        className="h-full rounded-full transition-all"
                         style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: 999,
-                          background: pill.ok ? "var(--spark-ok-ink)" : "var(--spark-warn-badge-ink)",
+                          width: `${capPct}%`,
+                          background: ai.capExceeded
+                            ? "var(--spark-orange)"
+                            : capPct >= 80
+                              ? "var(--spark-gold)"
+                              : "var(--spark-lime)",
                         }}
                       />
-                      {pill.label}: {pill.ok ? "CONFIGURED" : "MISSING"}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-            {emailActionNote && (
-              <div
-                className="mb-3 px-4 py-2.5 rounded-xl text-xs"
-                style={{
-                  background: "var(--spark-surface-2)",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text-secondary)",
-                }}
-              >
-                {emailActionNote}
-              </div>
-            )}
-            <div className="spark-card overflow-hidden">
-              {suppressed.length === 0 ? (
-                <div className="p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
-                  No suppressed addresses ({emailConfig?.suppressedCount ?? 0} active). Hard-bounced or complained
-                  recipients logged via <span className="mono text-xs">/api/webhooks/resend</span> appear here with
-                  one-click recovery.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm" style={{ minWidth: 720 }}>
-                    <thead
-                      style={{
-                        background: "var(--spark-surface-2)",
-                        borderBottom: "1px solid var(--spark-border)",
-                      }}
+                    </div>
+                  </div>
+
+                  <div className="spark-card overflow-hidden">
+                    <div
+                      className="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+                      style={{ borderBottom: "1px solid var(--spark-border)" }}
                     >
-                      <tr
-                        className="text-left mono"
-                        style={{
-                          fontSize: 10,
-                          letterSpacing: "0.14em",
-                          color: "var(--spark-text-meta)",
-                        }}
-                      >
-                        <th className="px-4 py-3">EMAIL</th>
-                        <th className="px-4 py-3">EVENT</th>
-                        <th className="px-4 py-3">REASON</th>
-                        <th className="px-4 py-3">SUPPRESSED</th>
-                        <th className="px-4 py-3 text-right">ACTION</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {suppressed.map((row) => (
-                        <tr
-                          key={row.email}
-                          style={{ borderBottom: "1px solid var(--spark-border)" }}
-                        >
-                          <td className="px-4 py-3 mono text-xs font-medium">{row.email}</td>
-                          <td className="px-4 py-3">
-                            <span
-                              className="mono text-[10px] uppercase px-2 py-0.5 rounded-full"
-                              style={{
-                                letterSpacing: "0.08em",
-                                background: "var(--spark-danger-bg)",
-                                color: "var(--spark-danger-ink)",
-                                border: "1px solid var(--spark-danger-border)",
-                              }}
-                            >
-                              {row.bounceType || row.eventType || "suppressed"}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div
-                              className="text-xs"
-                              style={{ color: "var(--spark-text-secondary)", maxWidth: 340 }}
-                            >
-                              {row.reason || "—"}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-xs">
-                            {fmt(row.suppressedAt)}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <button
-                              type="button"
-                              disabled={unsuppressing === row.email}
-                              onClick={() => void handleUnsuppress(row.email)}
-                              className="mono text-[11px] uppercase px-3 py-1.5 rounded-lg cursor-pointer"
-                              style={{
-                                letterSpacing: "0.08em",
-                                background: "var(--spark-surface-2)",
-                                color: "var(--spark-text)",
-                                border: "1px solid var(--spark-border)",
-                                opacity: unsuppressing === row.email ? 0.5 : 1,
-                              }}
-                            >
-                              {unsuppressing === row.email ? "Clearing…" : "Unsuppress"}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-baseline gap-3 mb-3">
-              <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
-                Automations
-              </h2>
-              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                Every internal cron stamps a heartbeat when it fires — this is
-                the thing that was invisible when the scheduler silently died.
-              </span>
-            </div>
-            <div className="spark-card overflow-hidden">
-              {health.cronRuns.length === 0 ? (
-                <div className="p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
-                  No cron has fired yet. Heartbeats appear here the first time
-                  each scheduled job runs.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm" style={{ minWidth: 640 }}>
-                    <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                      <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-                        <th className="px-4 py-3">AUTOMATION</th>
-                        <th className="px-4 py-3">STATUS</th>
-                        <th className="px-4 py-3">LAST RUN</th>
-                        <th className="px-4 py-3">RUNS</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...health.cronRuns]
-                        .sort((a, b) => (b.hoursSince ?? 1e9) - (a.hoursSince ?? 1e9))
-                        .map((c) => (
-                          <tr key={c.name} style={{ borderBottom: "1px solid var(--spark-border)" }}>
-                            <td className="px-4 py-3 mono text-xs">{c.name}</td>
-                            <td className="px-4 py-3">
-                              <span
-                                className="inline-flex items-center gap-1.5 text-xs font-semibold"
-                                style={{ color: c.lastOk ? "var(--spark-lime)" : "var(--spark-orange)" }}
-                              >
-                                <span
-                                  style={{
-                                    width: 8, height: 8, borderRadius: "50%",
-                                    background: c.lastOk ? "var(--spark-lime)" : "var(--spark-orange)",
-                                    display: "inline-block",
-                                  }}
-                                />
-                                {c.lastOk ? "OK" : `HTTP ${c.lastStatus}`}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              {fmtAgo(c.hoursSince)}
-                              <span className="text-[10px] ml-2" style={{ color: "var(--spark-text-meta)" }}>
-                                {c.lastRunAt ? fmt(c.lastRunAt) : ""}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="chip">{c.runCount}</span>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-baseline gap-3 mb-3">
-              <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
-                Recent errors
-              </h2>
-              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                Most recent 25 signatures · throttled to one alert email per signature per hour.
-              </span>
-            </div>
-            <div className="spark-card overflow-hidden">
-              {health.recentErrors.length === 0 ? (
-                <div className="p-6 text-sm" style={{ color: "var(--spark-lime)" }}>
-                  No backend errors recorded. All clear.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm" style={{ minWidth: 800 }}>
-                    <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                      <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-                        <th className="px-4 py-3">SIGNATURE</th>
-                        <th className="px-4 py-3">COUNT</th>
-                        <th className="px-4 py-3">LAST SEEN</th>
-                        <th className="px-4 py-3">MESSAGE</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {health.recentErrors.map((r) => (
-                        <tr key={r.signature} style={{ borderBottom: "1px solid var(--spark-border)" }}>
-                          <td className="px-4 py-3">
-                            <div className="mono text-xs">{r.signature}</div>
-                            <div className="text-[10px] mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
-                              {r.location}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className="chip chip-gold">×{r.count}</span>
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap">{fmt(r.lastSeen)}</td>
-                          <td className="px-4 py-3">
-                            <div className="text-xs" style={{ color: "var(--spark-text-secondary)", maxWidth: 420 }}>
-                              {r.message}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
+                      <span className="text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
+                        Breakdown by
+                      </span>
+                      <LeafTabs<"feature" | "model" | "tenant">
+                        size="sm"
+                        ariaLabel="AI telemetry breakdown dimension"
+                        value={aiTab}
+                        onChange={setAiTab}
+                        options={aiBreakdownOptions}
+                      />
+                    </div>
+                    {tabRows.length === 0 ? (
+                      <div className="p-5 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                        No OpenAI calls recorded in this rolling {ai.windowHours}h window yet.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs" style={{ minWidth: 680 }}>
+                          <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
+                            <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                              <th className="px-4 py-2.5">{aiTab.toUpperCase()}</th>
+                              <th className="px-4 py-2.5 text-right">CALLS</th>
+                              <th className="px-4 py-2.5 text-right">TOKENS (IN / OUT)</th>
+                              <th className="px-4 py-2.5 text-right">CACHE HIT</th>
+                              <th className="px-4 py-2.5 text-right">FALLBACKS / ERR</th>
+                              <th className="px-4 py-2.5 text-right">EST. SPEND</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {tabRows.map((r) => {
+                              const spendScale =
+                                maxRowSpend > 0
+                                  ? Math.max(0, Math.min(1, r.spendUsd / maxRowSpend))
+                                  : 0;
+                              return (
+                                <tr key={r.key} style={{ borderBottom: "1px solid var(--spark-border)" }}>
+                                  <td className="px-4 py-2.5 font-medium mono">{r.key}</td>
+                                  <td className="px-4 py-2.5 text-right tab-num">{r.calls.toLocaleString()}</td>
+                                  <td className="px-4 py-2.5 text-right tab-num" style={{ color: "var(--spark-text-secondary)" }}>
+                                    {fmtTok(r.inputTokens)} / {fmtTok(r.outputTokens)}
+                                  </td>
+                                  <td className="px-4 py-2.5 text-right tab-num">
+                                    {r.cacheHitRatePct.toFixed(1)}%
+                                  </td>
+                                  <td className="px-4 py-2.5 text-right tab-num">
+                                    <span style={{ color: r.errors > 0 ? "var(--spark-orange)" : "var(--spark-text-meta)" }}>
+                                      {r.fallbacks} / {r.errors}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-2.5 text-right tab-num font-semibold">
+                                    <div>{fmtUsd(r.spendUsd)}</div>
+                                    <div
+                                      aria-hidden="true"
+                                      className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
+                                      style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                                    >
+                                      {spendScale > 0 ? (
+                                        <div
+                                          className="h-full w-full rounded-full origin-right transition-transform duration-200"
+                                          style={{
+                                            transform: `scaleX(${spendScale})`,
+                                            background: ai.capExceeded
+                                              ? "var(--spark-orange)"
+                                              : "rgba(var(--spark-ink-rgb), 0.42)",
+                                          }}
+                                        />
+                                      ) : null}
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              );
+            })() : (
+              <div className="spark-card p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                AI telemetry is not available for this environment.
+              </div>
+            )
+          ) : null}
         </>
       )}
     </div>

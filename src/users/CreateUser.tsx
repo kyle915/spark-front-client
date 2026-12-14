@@ -11,7 +11,8 @@ import { fetchQuery, graphql } from "react-relay";
 import type { GraphQLTaggedNode } from "react-relay";
 import environment from "@api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
-import { ArrowLeft, Pencil, SaveIcon, XCircle } from "lucide-react";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import { ArrowLeft, Loader2, SaveIcon, XCircle } from "lucide-react";
 
 type RoleOption = "CLIENT" | "AMBASSADOR" | "SPARK";
 
@@ -193,175 +194,155 @@ const CreateUser = () => {
 
   return (
     <Layout>
-      <form onSubmit={handleSubmit(onSubmit)} className="w-full">
-        <div
-          className="w-full spark-card rounded-2xl text-base-content"
-          style={{
-            background: "var(--spark-surface)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          <div className="p-6 md:p-8 space-y-6">
-            <div
-              className="flex flex-col gap-4 pb-4"
-              style={{ borderBottom: "1px solid var(--spark-border)" }}
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="w-full max-w-4xl space-y-6"
+      >
+        <SparkPageHeader
+          eyebrow="System"
+          title="Create user"
+          support="Add a client account and optional profile image for the active workspace."
+          action={
+            <Link to="/users/list" className="spark-btn-ghost">
+              <ArrowLeft className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              Back to list
+            </Link>
+          }
+        />
+
+        <section className="spark-card p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              className="font-semibold text-base m-0"
+              style={{ color: "var(--spark-text)" }}
             >
-              <div className="flex items-center justify-between gap-4">
-                <Link
-                  to="/users/list"
-                  className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
-                >
-                  <ArrowLeft className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-                  Back to list
-                </Link>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <Pencil className="w-5 h-5 opacity-70" strokeWidth={1.85} aria-hidden="true" />
-                <h1 className="display text-2xl font-bold tracking-tight m-0">
-                  Create User
-                </h1>
-              </div>
-            </div>
-
-            <section
-              className="space-y-4 rounded-xl p-5"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              <div className="flex items-center justify-between">
-                <p className="font-semibold text-lg">Basic Information</p>
-                <span className="text-xs text-base-content/60">
-                  Required fields
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <FormInputText
-                  control={control}
-                  name="firstName"
-                  placeholder="Enter name"
-                  label="First Name"
-                  rules={{ required: "First name is required" }}
-                />
-                <FormInputText
-                  control={control}
-                  name="email"
-                  placeholder="Enter email"
-                  label="Email"
-                  type="email"
-                  rules={{ required: "Email is required" }}
-                />
-
-                <FormInputText
-                  control={control}
-                  name="password1"
-                  label="Password"
-                  placeholder="Enter a secure password"
-                  type="password"
-                  rules={{ required: "Password is required" }}
-                />
-
-                <FormInputText
-                  control={control}
-                  name="password2"
-                  label="Confirm password"
-                  placeholder="Re-enter your password"
-                  type="password"
-                  rules={{
-                    required: "Please confirm your password",
-                    validate: (value) =>
-                      value === password1 || "Passwords do not match",
-                  }}
-                />
-
-                {/*
-                <FormAutocomplete
-                  control={control}
-                  name="role"
-                  label="Select role for user"
-                  options={roleOptions}
-                  placeholder="Select role"
-                  rules={{ required: "Role is required" }}
-                />
-                */}
-              </div>
-            </section>
-
-            <section className="space-y-6 rounded-2xl bg-base-300/60 border border-[var(--spark-border)] p-6">
-              <div className="flex items-center justify-between">
-                <label className="label">
-                  <span className="label-text font-semibold">
-                    Profile Image
-                  </span>
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1">
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="file-input file-input-bordered w-full"
-                  onChange={(e) => setProfileFile(e.target.files?.[0] ?? null)}
-                />
-                {profilePreview ? (
-                  <div className="mt-3 flex items-center gap-3">
-                    <div className="avatar">
-                      <div className="w-16 h-16 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
-                        <img
-                          src={profilePreview}
-                          alt="Profile preview"
-                          className="object-cover"
-                        />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setProfileFile(null)}
-                      disabled={isSubmitting || isCreating || isUploading}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ) : null}
-                <span className="text-xs text-base-content/70 mt-1">
-                  Optional. This image will be used as the user profile picture.
-                </span>
-              </div>
-            </section>
-
-            <div className="pt-2 flex items-center justify-end gap-2">
-              <div className="flex items-center gap-2">
-                <Link
-                  type="button"
-                  className="btn btn-sm btn-outline"
-                  to="/users/list"
-                >
-                  <XCircle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-                  Cancel
-                </Link>
-              </div>
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm"
-                disabled={isSubmitting || isCreating || isUploading}
-              >
-                {isSubmitting || isCreating || isUploading ? (
-                  <>
-                    <span className="loading loading-spinner" />
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <SaveIcon className="w-4 h-4" />
-                    Create User
-                  </>
-                )}
-              </button>
-            </div>
+              Basic information
+            </h2>
+            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              Required fields
+            </span>
           </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormInputText
+              control={control}
+              name="firstName"
+              placeholder="Enter name"
+              label="First Name"
+              rules={{ required: "First name is required" }}
+            />
+            <FormInputText
+              control={control}
+              name="email"
+              placeholder="Enter email"
+              label="Email"
+              type="email"
+              rules={{ required: "Email is required" }}
+            />
+
+            <FormInputText
+              control={control}
+              name="password1"
+              label="Password"
+              placeholder="Enter a secure password"
+              type="password"
+              rules={{ required: "Password is required" }}
+            />
+
+            <FormInputText
+              control={control}
+              name="password2"
+              label="Confirm password"
+              placeholder="Re-enter your password"
+              type="password"
+              rules={{
+                required: "Please confirm your password",
+                validate: (value) =>
+                  value === password1 || "Passwords do not match",
+              }}
+            />
+          </div>
+        </section>
+
+        <section className="spark-card p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="create-user-profile-image"
+              className="font-semibold text-base"
+              style={{ color: "var(--spark-text)" }}
+            >
+              Profile image
+            </label>
+            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              Optional
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            <input
+              id="create-user-profile-image"
+              type="file"
+              accept="image/*"
+              className="spark-input w-full rounded-lg px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:px-2.5 file:py-1 file:text-xs file:font-medium file:bg-[rgba(var(--spark-ink-rgb),0.08)] file:text-[var(--spark-text)] file:cursor-pointer cursor-pointer"
+              onChange={(e) => setProfileFile(e.target.files?.[0] ?? null)}
+            />
+            {profilePreview ? (
+              <div className="pt-2 flex items-center gap-3">
+                <div
+                  className="w-16 h-16 rounded-full overflow-hidden shrink-0"
+                  style={{
+                    border: "1px solid var(--spark-border)",
+                    background: "var(--spark-surface-2)",
+                  }}
+                >
+                  <img
+                    src={profilePreview}
+                    alt="Profile preview"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                  onClick={() => setProfileFile(null)}
+                  disabled={isSubmitting || isCreating || isUploading}
+                >
+                  Remove
+                </button>
+              </div>
+            ) : null}
+            <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+              Optional. This image will be used as the user profile picture.
+            </p>
+          </div>
+        </section>
+
+        <div className="pt-1 flex items-center justify-end gap-2">
+          <Link className="spark-btn-ghost" to="/users/list">
+            <XCircle className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            Cancel
+          </Link>
+          <button
+            type="submit"
+            className="spark-btn-primary"
+            disabled={isSubmitting || isCreating || isUploading}
+          >
+            {isSubmitting || isCreating || isUploading ? (
+              <>
+                <Loader2
+                  className="w-4 h-4 animate-spin"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                Saving…
+              </>
+            ) : (
+              <>
+                <SaveIcon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                Create user
+              </>
+            )}
+          </button>
         </div>
       </form>
     </Layout>

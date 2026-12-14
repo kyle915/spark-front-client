@@ -3,6 +3,8 @@ import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Download } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import LeafTabs from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkConfirm from "@/shared/SparkConfirm";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -390,6 +392,27 @@ const WeekBody: React.FC<{
     });
   }, [scopedRows, statusFilter, brandQuery]);
 
+  const scopeOptions = useMemo(
+    () =>
+      [
+        { key: "workspace" as const, label: "This workspace" },
+        { key: "all" as const, label: "All brands", count: week?.rows.length ?? 0 },
+      ] as const,
+    [week?.rows.length],
+  );
+
+  const statusOptions = useMemo(
+    () =>
+      [
+        { key: "all" as const, label: "All", count: queueCounts.all },
+        { key: "needs_draft" as const, label: "Needs draft", count: queueCounts.needs_draft },
+        { key: "draft" as const, label: "Draft", count: queueCounts.draft },
+        { key: "reviewed" as const, label: "Reviewed", count: queueCounts.reviewed },
+        { key: "sent" as const, label: "Sent", count: queueCounts.sent },
+      ] as const,
+    [queueCounts],
+  );
+
   // With no week asked for, the server answers with the last finished one;
   // the arrows step from whichever week came back.
 
@@ -462,59 +485,118 @@ const WeekBody: React.FC<{
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {activeTenantId && (
-            <div className="pill-group" role="group" aria-label="Workspace scope">
-              <button
-                type="button"
-                onClick={() => setScopeMode("workspace")}
-                className={`pill-btn ${scopeMode === "workspace" ? "on" : ""}`}
-              >
-                This workspace
-              </button>
-              <button
-                type="button"
-                onClick={() => setScopeMode("all")}
-                className={`pill-btn ${scopeMode === "all" ? "on" : ""}`}
-              >
-                All brands ({week.rows.length})
-              </button>
-            </div>
-          )}
+          {activeTenantId ? (
+            <LeafTabs<"workspace" | "all">
+              size="sm"
+              ariaLabel="Workspace scope"
+              value={scopeMode}
+              onChange={setScopeMode}
+              options={scopeOptions}
+            />
+          ) : null}
           <button
             type="button"
             onClick={exportStatusCsv}
             disabled={visibleRows.length === 0}
             className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
           >
-            <Download size={13} aria-hidden />
+            <Download size={13} strokeWidth={1.75} aria-hidden="true" />
             Export Status CSV
           </button>
         </div>
       </div>
 
+      {/* 4-cell summary progress strip */}
+      <div className="spark-kpi-band">
+        <div
+          className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-xs font-medium m-0" style={META}>
+              Brands in period
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {queueCounts.all.toLocaleString()}
+            </p>
+            <p className="text-xs mt-1 mb-0" style={META}>
+              {scopeMode === "workspace" && activeTenantId
+                ? "Active workspace"
+                : "Across all brands"}
+            </p>
+          </div>
+          <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-xs font-medium m-0" style={META}>
+              Reviewed or sent
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{
+                color:
+                  queueCounts.all > 0 &&
+                  queueCounts.reviewed + queueCounts.sent === queueCounts.all
+                    ? "var(--spark-ok-ink)"
+                    : "var(--spark-text)",
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {(queueCounts.reviewed + queueCounts.sent).toLocaleString()} of{" "}
+              {queueCounts.all.toLocaleString()}
+            </p>
+            <p className="text-xs mt-1 mb-0 tab-num" style={META}>
+              {queueCounts.sent} sent · {queueCounts.reviewed} reviewed
+            </p>
+          </div>
+          <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-xs font-medium m-0" style={META}>
+              Drafts ready
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {queueCounts.draft.toLocaleString()}
+            </p>
+            <p className="text-xs mt-1 mb-0" style={META}>
+              Waiting for review
+            </p>
+          </div>
+          <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-xs font-medium m-0" style={META}>
+              Needs draft
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{
+                color:
+                  queueCounts.needs_draft > 0
+                    ? "var(--spark-orange)"
+                    : "var(--spark-ok-ink)",
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {queueCounts.needs_draft.toLocaleString()}
+            </p>
+            <p className="text-xs mt-1 mb-0" style={META}>
+              {queueCounts.needs_draft > 0 ? "Ready to write" : "All drafted"}
+            </p>
+          </div>
+        </div>
+      </div>
+
       {scopedRows.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="pill-group flex-wrap" role="group" aria-label="Filter summaries by status">
-            {(
-              [
-                { id: "all", label: "All" },
-                { id: "needs_draft", label: "Needs draft" },
-                { id: "draft", label: "Draft" },
-                { id: "reviewed", label: "Reviewed" },
-                { id: "sent", label: "Sent" },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={statusFilter === f.id}
-                onClick={() => setStatusFilter(f.id)}
-                className={`pill-btn ${statusFilter === f.id ? "on" : ""}`}
-              >
-                {f.label} ({queueCounts[f.id]})
-              </button>
-            ))}
-          </div>
+          <LeafTabs<SummaryQueueFilter>
+            size="sm"
+            ariaLabel="Filter summaries by status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            className="flex-wrap"
+            options={statusOptions}
+          />
           <input
             ref={brandSearchRef}
             type="search"
@@ -585,6 +667,12 @@ const VIEW_LABELS: Record<View, string> = {
   insights: "Store insights",
 };
 
+const VIEW_OPTIONS = [
+  { key: "week" as const, label: VIEW_LABELS.week },
+  { key: "month" as const, label: VIEW_LABELS.month },
+  { key: "insights" as const, label: VIEW_LABELS.insights },
+] as const;
+
 export default function SparkWeeklySummaries() {
   const [params, setParams] = useSearchParams();
   const view: View = params.get("view") === "insights" ? "insights" : params.get("view") === "month" ? "month" : "week";
@@ -601,7 +689,7 @@ export default function SparkWeeklySummaries() {
   };
   return (
     <Layout>
-      <div className="spark-scale max-w-3xl flex flex-col gap-5">
+      <div className="spark-scale max-w-5xl flex flex-col gap-5">
         <SparkPageHeader
           title="Client summaries"
           infoTip="Weekly briefs, monthly email drafts, and store recommendations written from approved recaps."
@@ -609,19 +697,13 @@ export default function SparkWeeklySummaries() {
         <p className="text-xs sm:hidden" style={META}>
           Written from approved recaps. Use Send to email the branded summary to the brand.
         </p>
-        <div className="pill-group self-start" role="group" aria-label="View">
-          {(["week", "month", "insights"] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={view === key}
-              onClick={() => choose(key)}
-              className={`pill-btn ${view === key ? "on" : ""}`}
-            >
-              {VIEW_LABELS[key]}
-            </button>
-          ))}
-        </div>
+        <LeafTabs<View>
+          ariaLabel="View"
+          value={view}
+          onChange={choose}
+          className="self-start"
+          options={VIEW_OPTIONS}
+        />
         {view === "insights" ? (
           <p className="text-sm" style={SECONDARY}>
             Where to go next and alerts, worked out each day from approved recaps. A brand sees a
@@ -637,11 +719,7 @@ export default function SparkWeeklySummaries() {
           }
         >
           <Suspense
-            fallback={
-              <p className="text-sm" style={META}>
-                Loading
-              </p>
-            }
+            fallback={<PanelSkeleton label="Loading client summaries" />}
           >
             {view === "insights" ? (
               <StoreInsightsReview />
