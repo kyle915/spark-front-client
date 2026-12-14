@@ -1008,6 +1008,203 @@ function buildGraphqlData(
     };
   }
 
+  if (op === "ProgramReportOverviewQuery") {
+    const comparePrior = Boolean(variables.comparePrior);
+    const hasPrior = Boolean(variables.hasPrior);
+    return {
+      eventDashboard: {
+        metrics: {
+          totalEvents: 18,
+          consumersSampled: 810,
+          brandAwareness: 61.5,
+          purchaseIntent: 74.2,
+          brandAwarenessBase: 640,
+          purchaseIntentBase: 640,
+        },
+      },
+      ...(comparePrior
+        ? {
+            priorDashboard: {
+              metrics: {
+                totalEvents: 14,
+                consumersSampled: 690,
+                brandAwareness: 58.0,
+                purchaseIntent: 69.5,
+                brandAwarenessBase: 540,
+                purchaseIntentBase: 540,
+              },
+            },
+          }
+        : {}),
+      currentBreakdown: {
+        total: 810,
+        recaps: 18,
+        events: 18,
+        storeCount: 2,
+        stateCount: 2,
+        byWeek: [],
+        byStore: [
+          {
+            label: "Whole Foods #104 — Austin, TX",
+            kind: "named",
+            consumers: 420,
+            recaps: 10,
+          },
+          {
+            label: "Sprouts #218 — Denver, CO",
+            kind: "named",
+            consumers: 390,
+            recaps: 8,
+          },
+        ],
+        byState: [
+          { label: "TX", kind: "state", consumers: 420, recaps: 10 },
+          { label: "CO", kind: "state", consumers: 390, recaps: 8 },
+        ],
+      },
+      ...(hasPrior
+        ? {
+            priorBreakdown: {
+              total: 690,
+              recaps: 14,
+              events: 14,
+              storeCount: 2,
+              stateCount: 2,
+              byWeek: [],
+              byStore: [],
+              byState: [],
+            },
+          }
+        : {}),
+      tenantConversionKpis: {
+        sold: 312,
+        engagements: 810,
+        pct: 38.5,
+        previousSold: 260,
+        previousEngagements: 760,
+        previousPct: 34.1,
+        drySold: 0,
+        dryEngagements: 0,
+        dryRecaps: 0,
+        unpairedDryRecaps: 0,
+        recaps: 18,
+        previousRecaps: 14,
+        sparseNote: null,
+        currentLabel: "This period",
+        previousLabel: "prior 30d",
+      },
+      tenantSkuPulse: {
+        mode: "samples",
+        totalSamples: 940,
+        items: [
+          { product: "Citrus Spark 12oz", samples: 560 },
+          { product: "Berry Reserve 12oz", samples: 380 },
+        ],
+      },
+      tenantRequestsRollup: {
+        totalCount: 6,
+        byDay: [
+          { date: "2026-11-15", count: 2 },
+          { date: "2026-11-22", count: 4 },
+        ],
+        byRequestType: [{ name: "In-Store Sampling", count: 6 }],
+        topRetailers: [
+          { name: "Whole Foods #104", count: 4 },
+          { name: "Sprouts #218", count: 2 },
+        ],
+      },
+      tenantPhotoGallery: {
+        total: 0,
+        photos: [],
+      },
+    };
+  }
+
+  if (op === "ClientApprovalsOverviewQuery") {
+    return {
+      recapListKinds: { hasLegacy: false, hasCustom: true },
+      recaps: {
+        totalCount: 0,
+        pageInfo: {
+          hasNextPage: false,
+          hasPreviousPage: false,
+          startCursor: null,
+          endCursor: null,
+        },
+        edges: [],
+      },
+      customRecaps: {
+        totalCount: 0,
+        pageInfo: {
+          hasNextPage: false,
+          hasPreviousPage: false,
+          startCursor: null,
+          endCursor: null,
+        },
+        edges: [],
+      },
+    };
+  }
+
+  if (op === "AdminApprovalsOverviewQuery") {
+    return {
+      queueRequests: { edges: [] },
+      decidedRequests: { edges: [] },
+      ...(variables.includeOpsCleanQueue ? { opsCleanRecapQueue: [] } : {}),
+    };
+  }
+
+  if (op === "JobDetailOverviewQuery") {
+    return {
+      ...(variables.includeJobs
+        ? {
+            jobs: {
+              totalCount: 0,
+              pageInfo: {
+                hasNextPage: false,
+                hasPreviousPage: false,
+                startCursor: null,
+                endCursor: null,
+              },
+              edges: [],
+            },
+          }
+        : {}),
+      ...(variables.includeJobScoped ? { jobApplications: [] } : {}),
+      ...(variables.includeAdminPools
+        ? {
+            invitedGroupsByJob: { edges: [] },
+            ambassadorGroups: {
+              edges: [
+                {
+                  node: {
+                    id: "R3JvdXA6MQ==",
+                    uuid: "group-uuid-1",
+                    name: "Austin VIP Captains",
+                    members: [{ id: "QW1iYXNzYWRvcjoxMDE=" }],
+                  },
+                },
+              ],
+            },
+          }
+        : {}),
+    };
+  }
+
+  if (op === "MasterTrackerOverviewQuery") {
+    return {
+      requests: {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        edges: [],
+      },
+      trackerStatusCounts: {
+        total: 0,
+        buckets: [],
+        marketCodes: [],
+      },
+    };
+  }
+
   if (
     op === "TenantStoreInsightsQuery" ||
     queryText.includes("tenantStoreInsights")

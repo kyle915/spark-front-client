@@ -253,7 +253,8 @@ describe("Wave 17 Track B — Tabbed Insights Deep Dive, Shared Period Sync & Da
           <ShelfVoicePage />
         </MemoryRouter>,
       );
-      expect(syncedHtml).toContain('class="pill-btn on">YTD</button>');
+      expect(syncedHtml).toContain("spark-leaf-tab-btn");
+      expect(syncedHtml).toMatch(/aria-selected="true"[^>]*><span>YTD<\/span>/);
       expect(syncedHtml).toContain('data-testid="shelf-voice-ask-spark-btn"');
 
       const urlOverrideHtml = renderToStaticMarkup(
@@ -261,7 +262,10 @@ describe("Wave 17 Track B — Tabbed Insights Deep Dive, Shared Period Sync & Da
           <ShelfVoicePage />
         </MemoryRouter>,
       );
-      expect(urlOverrideHtml).toContain('class="pill-btn on">30 days</button>');
+      expect(urlOverrideHtml).toContain("spark-leaf-tab-btn");
+      expect(urlOverrideHtml).toMatch(
+        /aria-selected="true"[^>]*><span>30 days<\/span>/,
+      );
     });
 
     it("hydrates BuyerReportPage from shared reportingPeriodStore unless URL ?range=/?period= overrides", () => {
@@ -277,7 +281,10 @@ describe("Wave 17 Track B — Tabbed Insights Deep Dive, Shared Period Sync & Da
           <BuyerReportPage />
         </MemoryRouter>,
       );
-      expect(syncedHtml).toContain('class="pill-btn on">30 days</button>');
+      expect(syncedHtml).toContain("spark-leaf-tab-btn");
+      expect(syncedHtml).toMatch(
+        /aria-selected="true"[^>]*><span>30 days<\/span>/,
+      );
 
       useReportingPeriodStore.getState().clearPeriod();
       const defaultHtml = renderToStaticMarkup(
@@ -285,7 +292,8 @@ describe("Wave 17 Track B — Tabbed Insights Deep Dive, Shared Period Sync & Da
           <BuyerReportPage />
         </MemoryRouter>,
       );
-      expect(defaultHtml).toContain('class="pill-btn on">All</button>');
+      expect(defaultHtml).toContain("spark-leaf-tab-btn");
+      expect(defaultHtml).toMatch(/aria-selected="true"[^>]*><span>All<\/span>/);
     });
 
     it("wires useReportingPeriodStore and dispatchOpenAskSpark across all 4 reporting surfaces", () => {

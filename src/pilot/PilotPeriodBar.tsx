@@ -1,11 +1,6 @@
 import React from "react";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { PILOT_RANGE_OPTIONS, type PilotRangeKey } from "./pilotPeriodFilter";
-
-const FIELD_STYLE: React.CSSProperties = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-};
 
 export interface PilotPeriodBarProps {
   range: PilotRangeKey;
@@ -27,18 +22,13 @@ export const PilotPeriodBar: React.FC<PilotPeriodBarProps> = ({
   ariaLabel = "Reporting date window",
 }) => (
   <div className="flex flex-wrap items-center gap-2">
-    <div className="pill-group" role="group" aria-label={ariaLabel}>
-      {PILOT_RANGE_OPTIONS.map((opt) => (
-        <button
-          key={opt.key}
-          type="button"
-          onClick={() => onRangeChange(opt.key)}
-          className={`pill-btn ${range === opt.key ? "on" : ""}`}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
+    <LeafTabs
+      size="sm"
+      ariaLabel={ariaLabel}
+      options={PILOT_RANGE_OPTIONS}
+      value={range}
+      onChange={onRangeChange}
+    />
     {range === "custom" ? (
       <div className="inline-flex flex-wrap items-center gap-1.5 text-xs">
         <input
@@ -46,17 +36,15 @@ export const PilotPeriodBar: React.FC<PilotPeriodBarProps> = ({
           aria-label="Period start date"
           value={customStart}
           onChange={(e) => onCustomStartChange(e.target.value)}
-          className="px-2.5 py-1.5 rounded-lg tab-num"
-          style={FIELD_STYLE}
+          className="px-2.5 py-1.5 rounded-lg tab-num border border-spark-border bg-[var(--spark-field-bg,var(--spark-surface))] text-spark-text"
         />
-        <span style={{ color: "var(--spark-text-meta)" }}>to</span>
+        <span className="text-spark-meta">to</span>
         <input
           type="date"
           aria-label="Period end date"
           value={customEnd}
           onChange={(e) => onCustomEndChange(e.target.value)}
-          className="px-2.5 py-1.5 rounded-lg tab-num"
-          style={FIELD_STYLE}
+          className="px-2.5 py-1.5 rounded-lg tab-num border border-spark-border bg-[var(--spark-field-bg,var(--spark-surface))] text-spark-text"
         />
       </div>
     ) : null}

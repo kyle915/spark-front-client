@@ -12,18 +12,25 @@ import {
   AlertTriangle,
   ArrowUpDown,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
+  ExternalLink,
+  Maximize2,
   Pause,
   Pencil,
   Play,
   Plus,
   Table2,
+  X,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { CountReel } from "@/motion/CountReel";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { escapeCsvCell } from "@/lib/sparkChart";
 import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 
@@ -485,17 +492,14 @@ const CountTile: React.FC<{
   value: number;
   tone?: string;
 }> = ({ label, value, tone }) => (
-  <div className="px-2.5 py-2 text-center" style={{ borderColor: "var(--spark-border)" }}>
+  <div className="px-2.5 py-2 text-center border-spark-border">
     <p
       className="display text-xl font-bold tab-num"
       style={{ color: tone ?? "var(--spark-text)", lineHeight: 1.1 }}
     >
       {value}
     </p>
-    <p
-      className="text-[11px] font-medium mt-0.5"
-      style={{ color: "var(--spark-text-meta)" }}
-    >
+    <p className="text-[11px] font-medium mt-0.5 text-spark-meta">
       {label}
     </p>
   </div>
@@ -515,16 +519,10 @@ const BudgetBar: React.FC<{ campaign: Campaign }> = ({ campaign }) => {
     cap && cap > 0 ? Math.min(100, Math.max(0, (paid / cap) * 100)) : 0;
 
   return (
-    <div
-      className="mt-4 pt-4"
-      style={{ borderTop: "1px solid var(--spark-border)" }}
-    >
+    <div className="mt-4 pt-4 border-t border-spark-border">
       <div className="flex items-center justify-between gap-2">
         <p className="label-mini">BUDGET</p>
-        <p
-          className="mono text-[11px]"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
+        <p className="mono text-[11px] text-spark-secondary">
           Paid {formatMoney(campaign.totalPaid)} of {formatMoney(campaign.budgetCap)}
         </p>
       </div>
@@ -547,16 +545,16 @@ const BudgetBar: React.FC<{ campaign: Campaign }> = ({ campaign }) => {
       </div>
       {committed > 0 && (
         <p
-          className="mono text-[10px] mt-1.5"
-          style={{ letterSpacing: "0.08em", color: "var(--spark-text-meta)" }}
+          className="mono text-[10px] mt-1.5 text-spark-meta"
+          style={{ letterSpacing: "0.08em" }}
         >
           {formatMoney(campaign.totalCommitted)} awaiting payout
         </p>
       )}
       {reached && (
         <p
-          className="mono text-[10px] mt-1.5"
-          style={{ letterSpacing: "0.08em", color: "var(--spark-text-meta)" }}
+          className="mono text-[10px] mt-1.5 text-spark-meta"
+          style={{ letterSpacing: "0.08em" }}
         >
           Budget reached
         </p>
@@ -602,8 +600,8 @@ const CampaignCard: React.FC<{
             {campaign.name}
           </p>
           <p
-            className="mono text-[10px] uppercase mt-1"
-            style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+            className="mono text-[10px] uppercase mt-1 text-spark-meta"
+            style={{ letterSpacing: "0.14em" }}
           >
             {formatMoney(campaign.rewardAmount)} reward
             {campaign.product ? ` · ${campaign.product}` : ""}
@@ -619,7 +617,7 @@ const CampaignCard: React.FC<{
       </div>
 
       {campaign.headline && (
-        <p className="text-sm mt-2" style={{ color: "var(--spark-text-secondary)" }}>
+        <p className="text-sm mt-2 text-spark-secondary">
           {campaign.headline}
         </p>
       )}
@@ -639,11 +637,8 @@ const CampaignCard: React.FC<{
       </div>
 
       <div
-        className="grid grid-cols-4 divide-x rounded-xl overflow-hidden mt-4"
-        style={{
-          background: inkRgba(0.025),
-          border: "1px solid var(--spark-border)",
-        }}
+        className="grid grid-cols-4 divide-x divide-spark-border rounded-xl overflow-hidden mt-4 border border-spark-border"
+        style={{ background: inkRgba(0.025) }}
       >
         <CountTile label="Total" value={campaign.receiptsCount} />
         <CountTile
@@ -665,10 +660,7 @@ const CampaignCard: React.FC<{
 
       {hasBudget && <BudgetBar campaign={campaign} />}
 
-      <div
-        className="flex items-center justify-between gap-3 mt-4 pt-4"
-        style={{ borderTop: "1px solid var(--spark-border)" }}
-      >
+      <div className="flex items-center justify-between gap-3 mt-4 pt-4 border-t border-spark-border">
         <button
           type="button"
           onClick={(e) => {
@@ -676,11 +668,10 @@ const CampaignCard: React.FC<{
             onToggleActive(!campaign.isActive);
           }}
           disabled={toggling}
-          className="mono text-[11px] disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
-          style={{
-            letterSpacing: "0.12em",
-            color: campaign.isActive ? "var(--spark-orange)" : "var(--spark-lime)",
-          }}
+          className={`mono text-[11px] disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer ${
+            campaign.isActive ? "text-spark-orange" : "text-spark-lime"
+          }`}
+          style={{ letterSpacing: "0.12em" }}
         >
           {toggling ? (
             "…"
@@ -703,8 +694,8 @@ const CampaignCard: React.FC<{
               e.stopPropagation();
               onEdit();
             }}
-            className="mono text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-text-secondary)" }}
+            className="mono text-[11px] inline-flex items-center gap-1.5 cursor-pointer text-spark-secondary"
+            style={{ letterSpacing: "0.12em" }}
           >
             <Pencil size={14} strokeWidth={1.85} aria-hidden />
             <span>EDIT</span>
@@ -716,8 +707,8 @@ const CampaignCard: React.FC<{
               onDelete();
             }}
             disabled={deleting}
-            className="mono text-[11px] disabled:opacity-40"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-orange)" }}
+            className="mono text-[11px] disabled:opacity-40 text-spark-orange"
+            style={{ letterSpacing: "0.12em" }}
           >
             {deleting ? "…" : "DELETE"}
           </button>
@@ -1476,122 +1467,66 @@ const ReceiptCard: React.FC<{
   );
 };
 
-const ReceiptSplitInspector: React.FC<{
-  receipts: Receipt[];
+type ReceiptZoomScale = 1 | 1.75 | 2.5;
+
+const RECEIPT_ZOOM_STEPS: readonly ReceiptZoomScale[] = [1, 1.75, 2.5];
+
+const QUICK_REJECT_REASONS = [
+  "Duplicate receipt",
+  "Blurry / unreadable",
+  "Wrong product",
+  "Outside promo dates",
+  "Missing store or total",
+] as const;
+
+const ReceiptQuickInspectCockpit: React.FC<{
+  receipt: Receipt;
+  index: number;
+  total: number;
   tab: TabKey;
   busy: boolean;
-  busyId: string | null;
-  ocrBusyId: string | null;
-  modalOpen: boolean;
+  ocrBusy: boolean;
+  zoomScale: ReceiptZoomScale;
+  onZoomChange: (next: ReceiptZoomScale) => void;
+  rejectOpen: boolean;
+  onRejectOpenChange: (open: boolean) => void;
+  rejectNote: string;
+  onRejectNoteChange: (note: string) => void;
+  rejectInputRef: React.RefObject<HTMLInputElement | null>;
+  onPrev: () => void;
+  onNextPending: () => void;
+  hasPrev: boolean;
+  hasNext: boolean;
   onReview: (receipt: Receipt, status: "validated" | "rejected", note: string) => void;
   onMarkPaid: (receipt: Receipt) => void;
   onOcr: (receipt: Receipt) => void;
+  onExpandModal?: () => void;
+  expanded?: boolean;
 }> = ({
-  receipts,
+  receipt: active,
+  index: activeIdx,
+  total,
   tab,
-  busy,
-  busyId,
-  ocrBusyId,
-  modalOpen,
+  busy: isRowBusy,
+  ocrBusy: isOcrBusy,
+  zoomScale,
+  onZoomChange,
+  rejectOpen,
+  onRejectOpenChange,
+  rejectNote,
+  onRejectNoteChange,
+  rejectInputRef,
+  onPrev,
+  onNextPending,
+  hasPrev,
+  hasNext,
   onReview,
   onMarkPaid,
   onOcr,
+  onExpandModal,
+  expanded = false,
 }) => {
-  const [selectedUuid, setSelectedUuid] = useState<string>(
-    () => receipts[0]?.uuid ?? "",
-  );
-  const [zoomed, setZoomed] = useState(false);
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const [rejectNote, setRejectNote] = useState("");
-  const rejectInputRef = useRef<HTMLInputElement | null>(null);
-
-  const activeIdx = useMemo(() => {
-    const idx = receipts.findIndex((r) => r.uuid === selectedUuid);
-    return idx >= 0 ? idx : 0;
-  }, [receipts, selectedUuid]);
-
-  const active = receipts[activeIdx] ?? null;
-
-  useEffect(() => {
-    if (!active) return;
-    if (active.uuid !== selectedUuid) {
-      setSelectedUuid(active.uuid);
-    }
-    setRejectOpen(false);
-    setRejectNote("");
-    setZoomed(false);
-  }, [active?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (rejectOpen) {
-      window.setTimeout(() => rejectInputRef.current?.focus(), 0);
-    }
-  }, [rejectOpen]);
-
-  useEffect(() => {
-    if (!active || modalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toUpperCase() ?? "";
-      if (
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        tag === "SELECT" ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-
-      const key = e.key.toLowerCase();
-      if (key === "j" || e.key === "ArrowDown") {
-        e.preventDefault();
-        const next = receipts[Math.min(receipts.length - 1, activeIdx + 1)];
-        if (next) setSelectedUuid(next.uuid);
-      } else if (key === "k" || e.key === "ArrowUp") {
-        e.preventDefault();
-        const prev = receipts[Math.max(0, activeIdx - 1)];
-        if (prev) setSelectedUuid(prev.uuid);
-      } else if (key === "z") {
-        e.preventDefault();
-        setZoomed((z) => !z);
-      } else if (key === "o") {
-        e.preventDefault();
-        if (ocrBusyId !== active.id) onOcr(active);
-      } else if (key === "a" && active.status === "pending") {
-        e.preventDefault();
-        if (!busy) onReview(active, "validated", "");
-      } else if (key === "r" && active.status === "pending") {
-        e.preventDefault();
-        setRejectOpen(true);
-      } else if (
-        key === "p" &&
-        active.status === "validated" &&
-        !active.paidAt
-      ) {
-        e.preventDefault();
-        if (!busy) onMarkPaid(active);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    active,
-    activeIdx,
-    busy,
-    modalOpen,
-    ocrBusyId,
-    onMarkPaid,
-    onOcr,
-    onReview,
-    receipts,
-  ]);
-
-  if (!active) return null;
-
-  const isRowBusy = busy && busyId === active.id;
-  const isOcrBusy = ocrBusyId === active.id;
-  const activeChip = statusChip(active.status);
+  const activeChip = statusChip(active.paidAt ? "paid" : active.status);
   const activeBadge = precheckBadgeMeta(active.precheckStatus);
 
   const subStore = active.storeName ?? "";
@@ -1603,7 +1538,7 @@ const ReceiptSplitInspector: React.FC<{
 
   const compareRows = [
     {
-      label: "Store",
+      label: "Retailer",
       submitted: subStore || "—",
       ocr: ocrStoreVal || "—",
       mismatch:
@@ -1612,7 +1547,7 @@ const ReceiptSplitInspector: React.FC<{
         !subStore.toLowerCase().includes(ocrStoreVal.toLowerCase().slice(0, 4)),
     },
     {
-      label: "Date",
+      label: "Purchase date",
       submitted: subDate ? formatDate(subDate) : "—",
       ocr: ocrDateVal ? formatDate(ocrDateVal) : "—",
       mismatch:
@@ -1620,7 +1555,7 @@ const ReceiptSplitInspector: React.FC<{
         subDate.slice(0, 10) !== ocrDateVal.slice(0, 10),
     },
     {
-      label: "Amount",
+      label: "Receipt total",
       submitted: subAmount ? formatMoney(subAmount) : "—",
       ocr: ocrAmountVal ? formatMoney(ocrAmountVal) : "—",
       mismatch:
@@ -1628,280 +1563,270 @@ const ReceiptSplitInspector: React.FC<{
         Math.abs(Number(subAmount) - Number(ocrAmountVal)) > 0.05,
     },
     {
-      label: "Product",
+      label: "Matched SKU",
       submitted: active.product || "—",
       ocr: active.matchedProduct || "—",
       mismatch: false,
     },
   ];
 
+  const cycleZoom = () => {
+    const idx = RECEIPT_ZOOM_STEPS.indexOf(zoomScale);
+    const next = RECEIPT_ZOOM_STEPS[(idx + 1) % RECEIPT_ZOOM_STEPS.length] ?? 1;
+    onZoomChange(next);
+  };
+
+  const photoWidthClass =
+    zoomScale === 2.5
+      ? "w-[250%] max-w-none cursor-zoom-out"
+      : zoomScale === 1.75
+        ? "w-[175%] max-w-none cursor-zoom-in"
+        : expanded
+          ? "w-full h-auto max-h-[58vh] cursor-zoom-in"
+          : "w-full h-auto max-h-[260px] cursor-zoom-in";
+
+  const payoutStatusLabel = active.paidAt
+    ? `Paid ${formatDateTime(active.paidAt)}`
+    : active.status === "validated"
+      ? "Approved · awaiting payout"
+      : active.status === "rejected"
+        ? "Rejected"
+        : "Pending validation";
+
   return (
     <div
-      data-testid="receipts-split-triage"
-      className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-4 items-start"
+      className={
+        expanded
+          ? "space-y-4"
+          : "spark-card p-4 bg-spark-surface border-spark-border space-y-3.5"
+      }
     >
-      {/* Left compact queue rail */}
-      <div
-        className="spark-card overflow-hidden divide-y max-h-[72vh] overflow-y-auto"
-        style={{ borderColor: "var(--spark-border)" }}
-        role="listbox"
-        aria-label="Receipts queue"
-      >
-        {receipts.map((r, idx) => {
-          const isSelected = r.uuid === active.uuid;
-          const badge = precheckBadgeMeta(r.precheckStatus);
-          return (
-            <button
-              key={r.uuid}
-              type="button"
-              role="option"
-              aria-selected={isSelected}
-              onClick={() => setSelectedUuid(r.uuid)}
-              className="w-full text-left px-3.5 py-3 transition cursor-pointer flex items-start justify-between gap-2.5 border-0"
+      {/* Header: receipt id, status, precheck, step controls & expand */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="mono text-[11px] font-semibold tab-num text-spark-meta">
+              RC-{active.uuid.slice(-4).toUpperCase()} ({activeIdx + 1}/{total})
+            </span>
+            <span className={activeChip.cls}>
+              {active.paidAt ? "PAID" : activeChip.label}
+            </span>
+            <span
+              className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px]"
               style={{
-                background: isSelected
-                  ? "rgba(var(--spark-accent-rgb), 0.12)"
-                  : "transparent",
-                borderLeft: isSelected
-                  ? "3px solid var(--spark-lime)"
-                  : "3px solid transparent",
+                background: activeBadge.bg,
+                border: `1px solid ${activeBadge.border}`,
+                color: activeBadge.color,
               }}
             >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="mono text-[10px]"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {idx + 1}. RC-{r.uuid.slice(-4).toUpperCase()}
-                  </span>
-                  {r.isFlagged && (
-                    <span
-                      className="text-[11px] px-1.5 py-0.5 rounded font-semibold leading-none"
-                      style={{
-                        background: "rgba(217, 119, 6, 0.16)",
-                        color: "var(--spark-orange)",
-                      }}
-                    >
-                      Flag
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs font-semibold truncate mt-0.5">
-                  {r.consumerName || r.consumerEmail || "Anonymous"}
-                </p>
-                <p
-                  className="text-[11px] truncate"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {r.storeName || r.ocrStore || "Unknown store"}
-                  {r.amount || r.ocrAmount
-                    ? ` · ${formatMoney(r.amount || r.ocrAmount)}`
-                    : ""}
-                </p>
-              </div>
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0 mt-1"
-                style={{ background: badge.color }}
-                title={badge.label}
-              />
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Right sticky keyboard inspector */}
-      <div className="spark-card p-5 lg:sticky lg:top-4 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span
-                className="mono text-[11px] font-semibold"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                RC-{active.uuid.slice(-4).toUpperCase()} ({activeIdx + 1}/
-                {receipts.length})
-              </span>
-              <span className={activeChip.cls}>{activeChip.label}</span>
-              <span
-                className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px]"
-                style={{
-                  background: activeBadge.bg,
-                  border: `1px solid ${activeBadge.border}`,
-                  color: activeBadge.color,
-                }}
-              >
-                {isOcrBusy ? (
-                  <>
-                    <Spinner /> Scanning…
-                  </>
-                ) : (
-                  activeBadge.label
-                )}
-              </span>
-            </div>
-            <h3 className="text-base font-bold mt-1">
-              {active.consumerName || "Anonymous shopper"}
-            </h3>
-            <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-              {[active.consumerEmail, active.consumerPhone]
-                .filter(Boolean)
-                .join(" · ") || "No contact info"}
-            </p>
+              {isOcrBusy ? (
+                <>
+                  <Spinner /> Scanning…
+                </>
+              ) : (
+                activeBadge.label
+              )}
+            </span>
           </div>
-          <p
-            className="hidden sm:block mono text-[10px]"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            j/k move · z zoom · o OCR
-            {tab === "pending" ? " · a validate · r reject" : ""}
-            {tab === "awaiting" ? " · p mark paid" : ""}
+          <h3 className="text-sm font-bold mt-1 truncate text-spark-text">
+            {active.consumerName || "Anonymous shopper"}
+          </h3>
+          <p className="text-xs truncate text-spark-meta">
+            {[active.consumerEmail, active.consumerPhone]
+              .filter(Boolean)
+              .join(" · ") || "No contact info"}
           </p>
         </div>
-
-        {active.isFlagged && active.flagReason && (
-          <div
-            className="rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-start gap-2"
-            style={{
-              background: "rgba(217, 119, 6, 0.12)",
-              border: "1px solid rgba(217, 119, 6, 0.35)",
-              color: "var(--spark-orange)",
-            }}
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            disabled={!hasPrev}
+            onClick={onPrev}
+            title="Previous receipt (K)"
+            aria-label="Previous receipt"
+            className="p-1.5 rounded-lg border border-spark-border bg-transparent text-spark-text cursor-pointer disabled:opacity-35"
           >
-            <AlertTriangle size={14} strokeWidth={2} className="shrink-0 mt-0.5" aria-hidden />
-            <span>{active.flagReason}</span>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 items-start">
-          {/* Zoomable receipt photo */}
-          <div className="space-y-2">
-            <div
-              className="rounded-xl overflow-auto relative"
-              style={{
-                maxHeight: 420,
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
-              }}
+            <ChevronLeft size={14} strokeWidth={1.85} aria-hidden />
+          </button>
+          <button
+            type="button"
+            disabled={!hasNext}
+            onClick={onNextPending}
+            title="Next receipt (J)"
+            aria-label="Next receipt"
+            className="p-1.5 rounded-lg border border-spark-border bg-transparent text-spark-text cursor-pointer disabled:opacity-35"
+          >
+            <ChevronRight size={14} strokeWidth={1.85} aria-hidden />
+          </button>
+          {!expanded && onExpandModal ? (
+            <button
+              type="button"
+              onClick={onExpandModal}
+              title="Open full inspection modal"
+              className="px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-spark-border bg-transparent text-spark-text inline-flex items-center gap-1 cursor-pointer hover:bg-spark-surface-2"
             >
-              {active.publicUrl ? (
-                <RecapPhotoImg
-                  displayUrl={active.publicUrl}
-                  rawUrl={active.publicUrl}
-                  width="full"
-                  fit="contain"
-                  alt="Receipt photo"
-                  onClick={() => setZoomed((z) => !z)}
-                  className={`block transition-transform duration-150 ${
-                    zoomed
-                      ? "w-[185%] max-w-none cursor-zoom-out"
-                      : "w-full h-auto max-h-[410px] cursor-zoom-in"
-                  }`}
-                />
-              ) : (
-                <div className="h-56 grid place-items-center text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                  No receipt image
-                </div>
-              )}
-            </div>
-            {active.publicUrl && (
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setZoomed((z) => !z)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-                  style={ghostButton}
-                >
-                  {zoomed ? "1× Fit photo (z)" : "2× Zoom photo (z)"}
-                </button>
-                <a
-                  href={active.publicUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline text-xs"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  Open original ↗
-                </a>
+              <Maximize2 size={12} strokeWidth={1.85} aria-hidden />
+              <span>Open full</span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Duplicate / precheck alert banner */}
+      {(active.isFlagged || active.flagReason || active.precheckSummary) && (
+        <div
+          className="rounded-xl px-3 py-2 text-xs font-medium flex items-start gap-2"
+          style={
+            active.isFlagged ||
+            active.precheckStatus === "duplicate" ||
+            active.precheckStatus === "wrong_item"
+              ? {
+                  background: "rgba(217, 119, 6, 0.12)",
+                  border: "1px solid rgba(217, 119, 6, 0.35)",
+                  color: "var(--spark-orange)",
+                }
+              : {
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                }
+          }
+        >
+          {active.isFlagged ||
+          active.precheckStatus === "duplicate" ||
+          active.precheckStatus === "wrong_item" ? (
+            <AlertTriangle
+              size={14}
+              strokeWidth={2}
+              className="shrink-0 mt-0.5"
+              aria-hidden
+            />
+          ) : null}
+          <div className="min-w-0 space-y-0.5">
+            {active.flagReason ? <p className="m-0">{active.flagReason}</p> : null}
+            {active.precheckSummary &&
+            active.precheckSummary !== active.flagReason ? (
+              <p className="m-0">{active.precheckSummary}</p>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      <div
+        className={
+          expanded
+            ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-5 items-start"
+            : "space-y-3"
+        }
+      >
+        {/* Zoomable receipt photo preview */}
+        <div className="space-y-2">
+          <div
+            className="rounded-xl overflow-auto relative bg-spark-surface-2 border border-spark-border"
+            style={{ maxHeight: expanded ? "60vh" : 270 }}
+          >
+            {active.publicUrl ? (
+              <RecapPhotoImg
+                displayUrl={active.publicUrl}
+                rawUrl={active.publicUrl}
+                width="full"
+                fit="contain"
+                alt="Receipt photo"
+                onClick={cycleZoom}
+                className={`block transition-all duration-150 ${photoWidthClass}`}
+              />
+            ) : (
+              <div className="h-44 grid place-items-center text-xs text-spark-meta">
+                No receipt image
               </div>
             )}
           </div>
-
-          {/* Side-by-side Submitted vs OCR table + actions */}
-          <div className="space-y-3.5">
-            <div
-              className="rounded-xl overflow-hidden"
-              style={{ border: "1px solid var(--spark-border)" }}
-            >
-              <table className="w-full text-xs border-collapse">
-                <thead>
-                  <tr
-                    style={{
-                      background: "var(--spark-surface-2)",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
-                    <th className="text-left px-3 py-2 font-semibold">Field</th>
-                    <th className="text-left px-3 py-2 font-semibold">Submitted</th>
-                    <th className="text-left px-3 py-2 font-semibold">OCR Read</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y" style={{ borderColor: "var(--spark-border)" }}>
-                  {compareRows.map((row) => (
-                    <tr
-                      key={row.label}
-                      style={
-                        row.mismatch
-                          ? { background: "rgba(217, 119, 6, 0.1)" }
-                          : undefined
-                      }
+          {active.publicUrl ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div
+                className="inline-flex items-center gap-1"
+                role="group"
+                aria-label="Receipt photo zoom level"
+              >
+                {RECEIPT_ZOOM_STEPS.map((z) => {
+                  const isActive = zoomScale === z;
+                  return (
+                    <button
+                      key={z}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => onZoomChange(z)}
+                      className={`px-2 py-1 rounded-lg mono text-[11px] font-semibold cursor-pointer border transition ${
+                        isActive
+                          ? "border-spark-text bg-spark-surface-2 text-spark-text"
+                          : "border-spark-border bg-transparent text-spark-secondary hover:text-spark-text"
+                      }`}
                     >
-                      <td
-                        className="px-3 py-2 font-semibold"
-                        style={{ color: "var(--spark-text-meta)" }}
-                      >
-                        {row.label}
-                      </td>
-                      <td className="px-3 py-2">{row.submitted}</td>
-                      <td
-                        className="px-3 py-2 font-medium"
-                        style={
-                          row.mismatch
-                            ? { color: "var(--spark-orange)" }
-                            : undefined
-                        }
-                      >
-                        {row.ocr}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      {z}x
+                    </button>
+                  );
+                })}
+              </div>
+              <a
+                href={active.publicUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs underline text-spark-secondary hover:text-spark-text"
+              >
+                <span>Original</span>
+                <ExternalLink size={11} strokeWidth={1.85} aria-hidden />
+              </a>
             </div>
+          ) : null}
+        </div>
 
-            {active.precheckSummary && (
-              <p className="text-xs" style={{ color: "var(--spark-text-secondary)" }}>
-                {active.precheckSummary}
-              </p>
-            )}
+        {/* Extracted fields + payout + review controls */}
+        <div className="space-y-3">
+          <div className="rounded-xl overflow-hidden border border-spark-border">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-spark-surface-2 text-spark-meta">
+                  <th className="text-left px-2.5 py-1.5 font-semibold">Field</th>
+                  <th className="text-left px-2.5 py-1.5 font-semibold">Submitted</th>
+                  <th className="text-left px-2.5 py-1.5 font-semibold">OCR Read</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-spark-border">
+                {compareRows.map((row) => (
+                  <tr
+                    key={row.label}
+                    style={
+                      row.mismatch
+                        ? { background: "rgba(217, 119, 6, 0.1)" }
+                        : undefined
+                    }
+                  >
+                    <td className="px-2.5 py-1.5 font-semibold text-spark-meta whitespace-nowrap">
+                      {row.label}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-spark-text">{row.submitted}</td>
+                    <td
+                      className={`px-2.5 py-1.5 font-medium ${
+                        row.mismatch ? "text-spark-orange" : "text-spark-text"
+                      }`}
+                    >
+                      {row.ocr}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-            <div
-              className="rounded-xl px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
+          <div className="rounded-xl px-3 py-2.5 text-xs bg-spark-surface-2 border border-spark-border space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span style={{ color: "var(--spark-text-meta)" }}>Payout: </span>
-                <strong className="font-semibold">
-                  {active.payoutHandle || "No handle"}
+                <span className="text-spark-meta">Rebate: </span>
+                <strong className="font-semibold tab-num text-spark-text">
+                  {formatMoney(active.rewardAmount) || "—"}
                 </strong>
-                {active.rewardAmount && (
-                  <span className="ml-1.5 tab-num">
-                    ({formatMoney(active.rewardAmount)})
-                  </span>
-                )}
+                <span className="mx-1.5 text-spark-meta">·</span>
+                <span className="text-spark-secondary">{payoutStatusLabel}</span>
               </div>
               <button
                 type="button"
@@ -1910,71 +1835,110 @@ const ReceiptSplitInspector: React.FC<{
                 className="mono text-[10px] font-semibold cursor-pointer bg-transparent border-0 p-0 disabled:opacity-50"
                 style={{ color: "var(--spark-sky)" }}
               >
-                {isOcrBusy ? "READING…" : active.ocrRanAt ? "RE-RUN OCR (o)" : "RUN OCR (o)"}
+                {isOcrBusy
+                  ? "READING…"
+                  : active.ocrRanAt
+                    ? "RE-RUN OCR (O)"
+                    : "RUN OCR (O)"}
               </button>
             </div>
+            <div className="text-[11px] text-spark-secondary truncate">
+              <span className="text-spark-meta">Payout handle: </span>
+              <span className="mono font-medium text-spark-text">
+                {active.payoutHandle || "No handle"}
+              </span>
+            </div>
+          </div>
 
-            {active.status === "pending" && (
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isRowBusy}
-                    onClick={() => onReview(active, "validated", "")}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1.5"
-                    style={limeButton}
-                  >
-                    {isRowBusy ? (
-                      "Saving…"
-                    ) : (
-                      <>
-                        <Check size={14} strokeWidth={2} aria-hidden />
-                        <span>Validate (a)</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isRowBusy}
-                    onClick={() => setRejectOpen((v) => !v)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45"
-                    style={ghostButton}
-                  >
-                    ✕ Reject (r)
-                  </button>
-                </div>
+          {active.status === "pending" && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isRowBusy}
+                  onClick={() => onReview(active, "validated", "")}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1.5"
+                  style={limeButton}
+                >
+                  {isRowBusy ? (
+                    "Saving…"
+                  ) : (
+                    <>
+                      <Check size={14} strokeWidth={2} aria-hidden />
+                      <span>Approve</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={isRowBusy}
+                  aria-expanded={rejectOpen}
+                  onClick={() => onRejectOpenChange(!rejectOpen)}
+                  className="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1 border border-spark-border bg-transparent text-spark-text hover:bg-spark-surface-2"
+                >
+                  <X size={13} strokeWidth={2} aria-hidden />
+                  <span>Flag / Reject</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasNext}
+                  onClick={onNextPending}
+                  className="ml-auto px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer disabled:opacity-40 inline-flex items-center gap-1 border border-spark-border bg-transparent text-spark-secondary hover:text-spark-text"
+                >
+                  <span>Next pending</span>
+                  <ChevronRight size={13} strokeWidth={1.85} aria-hidden />
+                </button>
+              </div>
 
-                {rejectOpen && (
+              {rejectOpen && (
+                <div className="space-y-2 pt-1">
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick reject reasons">
+                    {QUICK_REJECT_REASONS.map((reason) => {
+                      const picked = rejectNote === reason;
+                      return (
+                        <button
+                          key={reason}
+                          type="button"
+                          onClick={() => {
+                            onRejectNoteChange(reason);
+                            window.setTimeout(() => rejectInputRef.current?.focus(), 0);
+                          }}
+                          className={`px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer border transition ${
+                            picked
+                              ? "border-spark-orange text-spark-orange bg-spark-surface-2"
+                              : "border-spark-border text-spark-secondary bg-transparent hover:text-spark-text"
+                          }`}
+                        >
+                          {reason}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       onReview(active, "rejected", rejectNote);
                     }}
-                    className="flex flex-wrap items-center gap-2 pt-1"
+                    className="flex flex-wrap items-center gap-2"
                   >
                     <input
                       ref={rejectInputRef}
                       type="text"
                       value={rejectNote}
-                      onChange={(e) => setRejectNote(e.target.value)}
+                      onChange={(e) => onRejectNoteChange(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Escape") {
                           e.stopPropagation();
-                          setRejectOpen(false);
+                          onRejectOpenChange(false);
                         }
                       }}
                       placeholder="Rejection reason (shown to shopper)…"
-                      className="flex-1 min-w-[200px] rounded-xl px-3 py-2 text-xs"
-                      style={{
-                        background: "var(--spark-surface)",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                      }}
+                      className="flex-1 min-w-[180px] rounded-xl px-3 py-1.5 text-xs bg-spark-bg border border-spark-border text-spark-text"
                     />
                     <button
                       type="submit"
                       disabled={isRowBusy}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
                       style={{
                         background: "rgba(217, 119, 6, 0.16)",
                         border: "1px solid rgba(217, 119, 6, 0.4)",
@@ -1984,49 +1948,110 @@ const ReceiptSplitInspector: React.FC<{
                       Confirm reject
                     </button>
                   </form>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+            </div>
+          )}
 
-            {active.status === "validated" && !active.paidAt && (
-              <div className="flex flex-wrap items-center gap-2">
-                {active.payoutLink && (
-                  <a
-                    href={active.payoutLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3.5 py-2 rounded-xl text-xs font-semibold no-underline"
-                    style={ghostButton}
-                  >
-                    Open PayPal.Me ↗
-                  </a>
-                )}
-                <button
-                  type="button"
-                  disabled={isRowBusy}
-                  onClick={() => onMarkPaid(active)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1.5"
-                  style={limeButton}
+          {active.status === "validated" && !active.paidAt && (
+            <div className="flex flex-wrap items-center gap-2">
+              {active.payoutLink && (
+                <a
+                  href={active.payoutLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-2 rounded-xl text-xs font-semibold no-underline border border-spark-border bg-transparent text-spark-text"
                 >
-                  {isRowBusy ? (
-                    "Saving…"
-                  ) : (
-                    <>
-                      <Check size={14} strokeWidth={2} aria-hidden />
-                      <span>Mark paid (p)</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
+                  Open PayPal.Me ↗
+                </a>
+              )}
+              <button
+                type="button"
+                disabled={isRowBusy}
+                onClick={() => onMarkPaid(active)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1.5"
+                style={limeButton}
+              >
+                {isRowBusy ? (
+                  "Saving…"
+                ) : (
+                  <>
+                    <Check size={14} strokeWidth={2} aria-hidden />
+                    <span>Mark paid</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={!hasNext}
+                onClick={onNextPending}
+                className="ml-auto px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer disabled:opacity-40 inline-flex items-center gap-1 border border-spark-border bg-transparent text-spark-secondary hover:text-spark-text"
+              >
+                <span>Next</span>
+                <ChevronRight size={13} strokeWidth={1.85} aria-hidden />
+              </button>
+            </div>
+          )}
 
-            {active.reviewNote && active.status !== "pending" && (
-              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                Review note: {active.reviewNote}
-              </p>
-            )}
-          </div>
+          {active.reviewNote && active.status !== "pending" && (
+            <p className="text-xs text-spark-meta">
+              Review note: {active.reviewNote}
+            </p>
+          )}
         </div>
+      </div>
+
+      {/* Subtle desktop keyboard shortcut footer */}
+      <div
+        className="hidden lg:flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-2.5 border-t border-spark-border text-[11px] text-spark-meta"
+        aria-label="Keyboard shortcuts"
+      >
+        <span className="inline-flex items-center gap-1">
+          <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+            J
+          </kbd>
+          <span>/</span>
+          <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+            K
+          </kbd>
+          <span>step</span>
+        </span>
+        {tab === "pending" ? (
+          <>
+            <span aria-hidden>·</span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+                A
+              </kbd>
+              <span>approve</span>
+            </span>
+            <span aria-hidden>·</span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+                R
+              </kbd>
+              <span>flag/reject</span>
+            </span>
+          </>
+        ) : null}
+        {tab === "awaiting" ? (
+          <>
+            <span aria-hidden>·</span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+                P
+              </kbd>
+              <span>mark paid</span>
+            </span>
+          </>
+        ) : null}
+        <span aria-hidden>·</span>
+        <span className="inline-flex items-center gap-1">
+          <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+            Z
+          </kbd>
+          <span>zoom</span>
+        </span>
       </div>
     </div>
   );
@@ -2035,10 +2060,11 @@ const ReceiptSplitInspector: React.FC<{
 // ─── Submissions queue (suspends on the receipts query) ────────────────
 const SubmissionsQueue: React.FC<{
   campaignId: string;
+  campaign: Campaign;
   tab: TabKey;
   refreshKey: number;
   onQueueChanged?: () => void;
-}> = ({ campaignId, tab, refreshKey, onQueueChanged }) => {
+}> = ({ campaignId, campaign, tab, refreshKey, onQueueChanged }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const { status, paid } = tabFilters(tab);
 
@@ -2092,6 +2118,12 @@ const SubmissionsQueue: React.FC<{
   const [batchConfirmOpen, setBatchConfirmOpen] = useState(false);
   const [bulkPayConfirmOpen, setBulkPayConfirmOpen] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
+  const [selectedUuid, setSelectedUuid] = useState<string>("");
+  const [zoomScale, setZoomScale] = useState<ReceiptZoomScale>(1);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectNote, setRejectNote] = useState("");
+  const [expandedModalOpen, setExpandedModalOpen] = useState(false);
+  const rejectInputRef = useRef<HTMLInputElement | null>(null);
   const autoOcrAttemptedRef = useRef<Set<string>>(new Set());
   const autoOcrHaltedRef = useRef(false);
 
@@ -2349,84 +2381,89 @@ const SubmissionsQueue: React.FC<{
     [visible],
   );
 
-  const review = (
-    receipt: Receipt,
-    status: "validated" | "rejected",
-    note: string,
-  ) => {
-    if (busyId) return;
-    setBusyId(receipt.id);
-    reviewCommit({
-      variables: {
-        input: { id: receipt.id, status, note: note.trim() || null },
-      },
-      onCompleted: (res) => {
-        setBusyId(null);
-        const payload = res.reviewReceipt;
-        if (payload?.success) {
-          showAlert(
-            payload.message ||
-              `Receipt ${status === "validated" ? "validated" : "rejected"}.`,
-            "success",
-          );
-          setOverrides((prev) => ({
-            ...prev,
-            [receipt.id]: {
-              ...prev[receipt.id],
-              status: payload.receipt?.status ?? status,
-              reviewNote: payload.receipt?.reviewNote ?? (note.trim() || null),
-            },
-          }));
-          onQueueChanged?.();
-        } else {
-          showAlert(payload?.message ?? "Receipt review failed.", "error");
-        }
-      },
-      onError: (err) => {
-        setBusyId(null);
-        showAlert(`Receipt review failed: ${err.message}`, "error");
-      },
-    });
-  };
-
-  const markPaid = (receipt: Receipt) => {
-    if (busyId) return;
-    setBusyId(receipt.id);
-    paidCommit({
-      variables: {
-        input: {
-          id: receipt.id,
-          payoutHandle: receipt.payoutHandle?.trim() || null,
+  const review = useCallback(
+    (receipt: Receipt, status: "validated" | "rejected", note: string) => {
+      if (busyId) return;
+      setBusyId(receipt.id);
+      reviewCommit({
+        variables: {
+          input: { id: receipt.id, status, note: note.trim() || null },
         },
-      },
-      onCompleted: (res) => {
-        setBusyId(null);
-        const payload = res.markReceiptPaid;
-        if (payload?.success) {
-          showAlert(payload.message || "Marked paid.", "success");
-          setOverrides((prev) => ({
-            ...prev,
-            [receipt.id]: {
-              ...prev[receipt.id],
-              status: payload.receipt?.status ?? receipt.status,
-              paidAt:
-                payload.receipt?.paidAt ?? new Date().toISOString(),
-              payoutLink: payload.receipt?.payoutLink ?? receipt.payoutLink,
-              rewardAmount:
-                payload.receipt?.rewardAmount ?? receipt.rewardAmount,
-            },
-          }));
-          onQueueChanged?.();
-        } else {
-          showAlert(payload?.message ?? "Couldn't mark it paid.", "error");
-        }
-      },
-      onError: (err) => {
-        setBusyId(null);
-        showAlert(`Mark paid failed: ${err.message}`, "error");
-      },
-    });
-  };
+        onCompleted: (res) => {
+          setBusyId(null);
+          const payload = res.reviewReceipt;
+          if (payload?.success) {
+            showAlert(
+              payload.message ||
+                `Receipt ${status === "validated" ? "validated" : "rejected"}.`,
+              "success",
+            );
+            setOverrides((prev) => ({
+              ...prev,
+              [receipt.id]: {
+                ...prev[receipt.id],
+                status: payload.receipt?.status ?? status,
+                reviewNote:
+                  payload.receipt?.reviewNote ?? (note.trim() || null),
+              },
+            }));
+            setRejectOpen(false);
+            setRejectNote("");
+            onQueueChanged?.();
+          } else {
+            showAlert(payload?.message ?? "Receipt review failed.", "error");
+          }
+        },
+        onError: (err) => {
+          setBusyId(null);
+          showAlert(`Receipt review failed: ${err.message}`, "error");
+        },
+      });
+    },
+    [busyId, onQueueChanged, reviewCommit, showAlert],
+  );
+
+  const markPaid = useCallback(
+    (receipt: Receipt) => {
+      if (busyId) return;
+      setBusyId(receipt.id);
+      paidCommit({
+        variables: {
+          input: {
+            id: receipt.id,
+            payoutHandle: receipt.payoutHandle?.trim() || null,
+          },
+        },
+        onCompleted: (res) => {
+          setBusyId(null);
+          const payload = res.markReceiptPaid;
+          if (payload?.success) {
+            showAlert(payload.message || "Marked paid.", "success");
+            setOverrides((prev) => ({
+              ...prev,
+              [receipt.id]: {
+                ...prev[receipt.id],
+                status: payload.receipt?.status ?? receipt.status,
+                paidAt:
+                  payload.receipt?.paidAt ?? new Date().toISOString(),
+                payoutLink: payload.receipt?.payoutLink ?? receipt.payoutLink,
+                rewardAmount:
+                  payload.receipt?.rewardAmount ?? receipt.rewardAmount,
+              },
+            }));
+            onQueueChanged?.();
+          } else {
+            showAlert(payload?.message ?? "Couldn't mark it paid.", "error");
+          }
+        },
+        onError: (err) => {
+          setBusyId(null);
+          showAlert(`Mark paid failed: ${err.message}`, "error");
+        },
+      });
+    },
+    [busyId, onQueueChanged, paidCommit, showAlert],
+  );
 
   // Admin-triggered or silent background OCR for unscanned pending receipts.
   // Independent of review/payout so it never blocks them, and degrades safely
@@ -2659,17 +2696,221 @@ const SubmissionsQueue: React.FC<{
     });
   };
 
-  if (visible.length === 0) {
-    return (
-      <SparkEmptyState
-        illustration="receipts"
-        title={`Nothing in ${TABS.find((t) => t.key === tab)?.label.toLowerCase()} right now.`}
-      />
-    );
-  }
-
   const busy =
     reviewing || payingMut || batchBusy || bulkApproving || bulkPaying;
+
+  const activeIdx = useMemo(() => {
+    if (displayed.length === 0) return -1;
+    const idx = displayed.findIndex((r) => r.uuid === selectedUuid);
+    return idx >= 0 ? idx : 0;
+  }, [displayed, selectedUuid]);
+
+  const activeReceipt = activeIdx >= 0 ? (displayed[activeIdx] ?? null) : null;
+  const activeReceiptUuid = activeReceipt?.uuid ?? "";
+
+  useEffect(() => {
+    setRejectOpen(false);
+    setRejectNote("");
+    setZoomScale(1);
+    if (!activeReceiptUuid) {
+      setExpandedModalOpen(false);
+    }
+  }, [activeReceiptUuid]);
+
+  useEffect(() => {
+    if (rejectOpen) {
+      window.setTimeout(() => rejectInputRef.current?.focus(), 0);
+    }
+  }, [rejectOpen]);
+
+  const selectReceipt = useCallback((uuid: string) => {
+    setSelectedUuid(uuid);
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 1023px)").matches
+    ) {
+      setExpandedModalOpen(true);
+    }
+  }, []);
+
+  const stepPrev = useCallback(() => {
+    if (activeIdx <= 0) return;
+    const prev = displayed[activeIdx - 1];
+    if (prev) setSelectedUuid(prev.uuid);
+  }, [activeIdx, displayed]);
+
+  const stepNextPending = useCallback(() => {
+    if (activeIdx < 0 || displayed.length === 0) return;
+    const nextPending = displayed.find(
+      (r, idx) => idx > activeIdx && r.status === "pending",
+    );
+    const next = nextPending ?? displayed[Math.min(displayed.length - 1, activeIdx + 1)];
+    if (next && next.uuid !== activeReceiptUuid) {
+      setSelectedUuid(next.uuid);
+    }
+  }, [activeIdx, activeReceiptUuid, displayed]);
+
+  useEffect(() => {
+    if (!activeReceipt || batchConfirmOpen || bulkPayConfirmOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase() ?? "";
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      if (key === "j" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = displayed[Math.min(displayed.length - 1, activeIdx + 1)];
+        if (next) setSelectedUuid(next.uuid);
+      } else if (key === "k" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const prev = displayed[Math.max(0, activeIdx - 1)];
+        if (prev) setSelectedUuid(prev.uuid);
+      } else if (key === "z") {
+        e.preventDefault();
+        setZoomScale((prev) => {
+          const idx = RECEIPT_ZOOM_STEPS.indexOf(prev);
+          return RECEIPT_ZOOM_STEPS[(idx + 1) % RECEIPT_ZOOM_STEPS.length] ?? 1;
+        });
+      } else if (key === "o") {
+        e.preventDefault();
+        if (ocrBusyId !== activeReceipt.id) runOcr(activeReceipt);
+      } else if (key === "a" && activeReceipt.status === "pending") {
+        e.preventDefault();
+        if (!busy) review(activeReceipt, "validated", "");
+      } else if (key === "r" && activeReceipt.status === "pending") {
+        e.preventDefault();
+        setRejectOpen((prev) => !prev);
+      } else if (
+        key === "p" &&
+        activeReceipt.status === "validated" &&
+        !activeReceipt.paidAt
+      ) {
+        e.preventDefault();
+        if (!busy) markPaid(activeReceipt);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    activeIdx,
+    activeReceipt,
+    batchConfirmOpen,
+    bulkPayConfirmOpen,
+    busy,
+    displayed,
+    markPaid,
+    ocrBusyId,
+    review,
+    runOcr,
+  ]);
+
+  const pendingReviewCount =
+    tab === "pending" ? precheckCounts.all : campaign.pendingCount;
+  const cleanPrecheckCount = precheckCounts.matched;
+  const flaggedNeedsEyesCount =
+    precheckCounts.flagged + precheckCounts.needsReview;
+  const approvedPayoutsCount = campaign.validatedCount;
+
+  const precheckKpiBand = (
+    <div
+      data-testid="receipts-precheck-kpi-band"
+      className="spark-kpi-band grid grid-cols-2 lg:grid-cols-4"
+      aria-label="Receipt precheck summary"
+    >
+      <div className="px-4 py-3 border-r border-b lg:border-b-0 border-spark-border">
+        <div className="text-[11px] font-medium text-spark-meta">
+          Pending review
+        </div>
+        <div
+          className={`text-lg font-bold tab-num mt-0.5 ${
+            pendingReviewCount > 0 ? "text-spark-orange" : "text-spark-text"
+          }`}
+        >
+          <CountReel value={pendingReviewCount} className="tab-num" />
+        </div>
+      </div>
+      <button
+        type="button"
+        disabled={tab !== "pending"}
+        onClick={() =>
+          setTriageFilter((prev) => (prev === "matched" ? "all" : "matched"))
+        }
+        className="px-4 py-3 text-left bg-transparent border-0 lg:border-r border-b lg:border-b-0 border-spark-border cursor-pointer disabled:cursor-default transition hover:bg-spark-surface-2"
+      >
+        <div className="text-[11px] font-medium text-spark-meta">
+          Clean precheck pass
+        </div>
+        <div
+          className="text-lg font-bold tab-num mt-0.5"
+          style={{
+            color:
+              cleanPrecheckCount > 0
+                ? "var(--spark-ok-ink, var(--spark-lime))"
+                : "var(--spark-text)",
+          }}
+        >
+          <CountReel value={cleanPrecheckCount} className="tab-num" />
+        </div>
+      </button>
+      <button
+        type="button"
+        disabled={tab !== "pending"}
+        onClick={() =>
+          setTriageFilter((prev) => (prev === "flagged" ? "all" : "flagged"))
+        }
+        className="px-4 py-3 text-left bg-transparent border-0 border-r border-spark-border cursor-pointer disabled:cursor-default transition hover:bg-spark-surface-2"
+      >
+        <div className="text-[11px] font-medium text-spark-meta">
+          Flagged / needs eyes
+        </div>
+        <div
+          className={`text-lg font-bold tab-num mt-0.5 ${
+            flaggedNeedsEyesCount > 0 ? "text-spark-orange" : "text-spark-text"
+          }`}
+        >
+          <CountReel value={flaggedNeedsEyesCount} className="tab-num" />
+        </div>
+      </button>
+      <div className="px-4 py-3">
+        <div className="text-[11px] font-medium text-spark-meta">
+          Approved payouts
+        </div>
+        <div className="flex items-baseline gap-2 mt-0.5">
+          <span
+            className="text-lg font-bold tab-num"
+            style={{ color: "var(--spark-ok-ink, var(--spark-lime))" }}
+          >
+            <CountReel value={approvedPayoutsCount} className="tab-num" />
+          </span>
+          <span className="text-[11px] tab-num text-spark-meta">
+            {campaign.paidCount} paid
+            {campaign.totalPaid ? ` · ${formatMoney(campaign.totalPaid)}` : ""}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (visible.length === 0) {
+    return (
+      <div className="space-y-4">
+        {precheckKpiBand}
+        <SparkEmptyState
+          illustration="receipts"
+          title={`Nothing in ${TABS.find((t) => t.key === tab)?.label.toLowerCase()} right now.`}
+        />
+      </div>
+    );
+  }
 
   const triageOptions: Array<{
     key: PendingTriageFilter;
@@ -2697,37 +2938,38 @@ const SubmissionsQueue: React.FC<{
     },
   ];
 
+  const hasPrev = activeIdx > 0;
+  const hasNext = activeIdx >= 0 && activeIdx < displayed.length - 1;
+
   return (
     <div className="space-y-4">
+      {precheckKpiBand}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         {tab === "pending" ? (
-          <div
-            className="pill-group flex-wrap"
-            role="group"
-            aria-label="Filter pending receipts"
-          >
-            {triageOptions.map((opt) => {
-              const active = triageFilter === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setTriageFilter(opt.key)}
-                  className={`pill-btn text-xs cursor-pointer inline-flex items-center gap-1.5 ${active ? "on" : ""}`}
-                >
+          <LeafTabs
+            size="sm"
+            ariaLabel="Filter pending receipts"
+            className="flex-wrap"
+            value={triageFilter}
+            onChange={setTriageFilter}
+            options={triageOptions.map((opt) => ({
+              key: opt.key,
+              label: (
+                <span className="inline-flex items-center gap-1.5">
                   {opt.icon === "check" ? (
-                    <Check size={14} strokeWidth={2} aria-hidden />
+                    <Check size={13} strokeWidth={2} aria-hidden />
                   ) : opt.icon === "warn" ? (
-                    <AlertTriangle size={14} strokeWidth={2} aria-hidden />
+                    <AlertTriangle size={13} strokeWidth={2} aria-hidden />
                   ) : null}
                   <span>{opt.label}</span>
-                  <span className="tab-num">({opt.count})</span>
-                </button>
-              );
-            })}
-          </div>
+                </span>
+              ),
+              count: opt.count,
+            }))}
+          />
         ) : (
-          <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+          <span className="text-xs text-spark-meta">
             {displayed.length} receipt{displayed.length === 1 ? "" : "s"}
           </span>
         )}
@@ -2739,12 +2981,7 @@ const SubmissionsQueue: React.FC<{
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search shopper, store, code… ( / )"
             aria-label="Search rebate receipts"
-            className="rounded-xl px-3 py-1.5 text-xs min-w-[200px]"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
+            className="rounded-xl px-3 py-1.5 text-xs min-w-[200px] bg-spark-bg border border-spark-border text-spark-text"
           />
           {viewMode !== "table" ? (
             <select
@@ -2759,12 +2996,7 @@ const SubmissionsQueue: React.FC<{
                 )
               }
               aria-label="Sort rebate receipts"
-              className="rounded-xl px-2.5 py-1.5 text-xs cursor-pointer"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
+              className="rounded-xl px-2.5 py-1.5 text-xs cursor-pointer bg-spark-bg border border-spark-border text-spark-text"
             >
               <option value="newest">Sort: Newest</option>
               <option value="highest_rebate">Sort: Highest Rebate</option>
@@ -2794,33 +3026,26 @@ const SubmissionsQueue: React.FC<{
               <span>Validate {readyToValidate.length} pre-matched</span>
             </button>
           )}
-          <div
-            data-testid="receipts-view-toggle"
-            className="pill-group"
-            role="group"
-            aria-label="Receipt queue view mode"
-          >
-            {(
-              [
-                { id: "split", label: "Split Triage" },
-                { id: "grid", label: "Grid" },
-                { id: "table", label: "Table" },
-              ] as const
-            ).map((opt) => {
-              const active = viewMode === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setViewMode(opt.id)}
-                  className={`pill-btn text-xs inline-flex items-center gap-1 cursor-pointer ${active ? "on" : ""}`}
-                >
-                  {opt.id === "table" ? <Table2 size={14} strokeWidth={1.85} aria-hidden /> : null}
-                  <span>{opt.label}</span>
-                </button>
-              );
-            })}
+          <div data-testid="receipts-view-toggle">
+            <LeafTabs
+              size="sm"
+              ariaLabel="Receipt queue view mode"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { key: "split", label: "Split Triage" },
+                { key: "grid", label: "Grid" },
+                {
+                  key: "table",
+                  label: (
+                    <span className="inline-flex items-center gap-1">
+                      <Table2 size={13} strokeWidth={1.85} aria-hidden />
+                      <span>Table</span>
+                    </span>
+                  ),
+                },
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -2831,11 +3056,11 @@ const SubmissionsQueue: React.FC<{
           aria-label="Batch payout actions"
         >
           <div className="min-w-0">
-            <p className="text-xs font-semibold">
+            <p className="text-xs font-semibold text-spark-text">
               {visible.length} validated receipt{visible.length === 1 ? "" : "s"} awaiting payout
               {awaitingTotal > 0 ? ` · $${awaitingTotal.toFixed(2)} total` : ""}
             </p>
-            <p className="text-[11px] mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+            <p className="text-[11px] mt-0.5 text-spark-meta">
               Export a PayPal Mass Pay CSV to pay shoppers in one batch, then mark all paid to send confirmation alerts.
             </p>
           </div>
@@ -2869,220 +3094,368 @@ const SubmissionsQueue: React.FC<{
           illustration="receipts"
           title="No receipts match your current filter."
         />
-      ) : viewMode === "split" ? (
-        <ReceiptSplitInspector
-          receipts={displayed}
-          tab={tab}
-          busy={busy}
-          busyId={busyId}
-          ocrBusyId={ocrBusyId}
-          modalOpen={batchConfirmOpen || bulkPayConfirmOpen}
-          onReview={review}
-          onMarkPaid={markPaid}
-          onOcr={(r) => runOcr(r)}
-        />
-      ) : viewMode === "table" ? (
-        <div className="spark-card overflow-hidden">
-          <div className="overflow-x-auto max-h-[65vh]">
-            <table className="w-full text-xs border-collapse">
-              <thead
-                className="sticky top-0 z-10"
-                style={{
-                  background: "var(--spark-surface-2)",
-                  borderBottom: "1px solid var(--spark-border)",
-                }}
+      ) : (
+        <div
+          data-testid="receipts-split-pane-cockpit"
+          className="lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-4 lg:items-start"
+        >
+          {/* Left submissions list / table / grid */}
+          <div className="min-w-0">
+            {viewMode === "split" ? (
+              <div
+                data-testid="receipts-split-triage"
+                className="spark-card bg-spark-surface border-spark-border overflow-hidden divide-y divide-spark-border"
+                role="listbox"
+                aria-label="Receipts queue"
               >
-                <tr style={{ color: "var(--spark-text-meta)" }}>
-                  {(
-                    [
-                      ["submitted", "Submitted", "left"],
-                      ["shopper", "Shopper", "left"],
-                      ["store", "Store", "left"],
-                      ["rebate", "Rebate $", "right"],
-                      ["ocr", "OCR / Match", "left"],
-                      ["status", "Status", "left"],
-                    ] as const
-                  ).map(([colKey, lbl, align]) => (
-                    <th
-                      key={colKey}
-                      aria-sort={
-                        tableSortKey === colKey
-                          ? tableSortDir === "asc"
-                            ? "ascending"
-                            : "descending"
-                          : "none"
-                      }
-                      className={`py-2.5 px-3 font-semibold whitespace-nowrap ${
-                        align === "right" ? "text-right" : "text-left"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleTableSort(colKey)}
-                        className={`inline-flex items-center gap-1 cursor-pointer ${
-                          align === "right" ? "ml-auto" : ""
-                        }`}
-                      >
-                        {lbl} <ArrowUpDown size={10} />
-                      </button>
-                    </th>
-                  ))}
-                  <th className="py-2.5 px-3 text-right font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayed.map((r) => {
+                {displayed.map((r, idx) => {
+                  const isSelected = activeReceipt?.uuid === r.uuid;
+                  const badge = precheckBadgeMeta(r.precheckStatus);
                   const chip = statusChip(r.paidAt ? "paid" : r.status);
-                  const pre = precheckBadgeMeta(r.precheckStatus);
-                  const rowBusy = busy && busyId === r.id;
                   return (
-                    <tr
+                    <button
                       key={r.uuid}
-                      style={{ borderBottom: "1px solid var(--spark-border)" }}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => selectReceipt(r.uuid)}
+                      className="w-full text-left px-4 py-3 transition cursor-pointer flex items-center justify-between gap-3 border-0 hover:bg-spark-surface-2"
+                      style={{
+                        background: isSelected
+                          ? "rgba(var(--spark-accent-rgb), 0.1)"
+                          : "transparent",
+                        borderLeft: isSelected
+                          ? "3px solid var(--spark-lime)"
+                          : "3px solid transparent",
+                      }}
                     >
-                      <td className="py-2.5 px-3 mono tab-num whitespace-nowrap">
-                        {r.submittedAt ? r.submittedAt.slice(0, 10) : "—"}
-                      </td>
-                      <td className="py-2.5 px-3 min-w-[160px]">
-                        <div className="font-semibold">
-                          {r.consumerName || r.consumerEmail || "Shopper"}
-                        </div>
-                        {r.payoutHandle ? (
-                          <div
-                            className="mono text-[11px] truncate max-w-[200px]"
-                            style={{ color: "var(--spark-text-meta)" }}
-                          >
-                            {r.payoutHandle}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <div className="font-medium">
-                          {r.storeName || r.ocrStore || "—"}
-                        </div>
-                        {r.matchedProduct || r.product ? (
-                          <div
-                            className="text-[11px]"
-                            style={{ color: "var(--spark-text-meta)" }}
-                          >
-                            {r.matchedProduct || r.product}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="py-2.5 px-3 text-right mono font-semibold tab-num whitespace-nowrap">
-                        {formatMoney(r.rewardAmount) || "—"}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className="text-[11px] font-medium">
-                          {pre.label}
-                        </span>
-                        {r.isFlagged ? (
-                          <span
-                            className="ml-1.5 text-[10px] font-semibold"
-                            style={{ color: "var(--spark-orange)" }}
-                          >
-                            Flagged
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="mono text-[10px] tab-num text-spark-meta">
+                            {idx + 1}. RC-{r.uuid.slice(-4).toUpperCase()}
                           </span>
-                        ) : null}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className={chip.cls}>
-                          {r.paidAt ? "PAID" : chip.label}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        {r.status === "pending" ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={rowBusy}
-                              onClick={() => review(r, "validated", "")}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-40"
-                              style={limeButton}
-                            >
-                              Validate
-                            </button>
-                            <button
-                              type="button"
-                              disabled={rowBusy}
-                              onClick={() => review(r, "rejected", "")}
-                              className="px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer disabled:opacity-40"
-                              style={ghostButton}
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        ) : r.status === "validated" && !r.paidAt ? (
-                          <button
-                            type="button"
-                            disabled={rowBusy}
-                            onClick={() => markPaid(r)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-40"
-                            style={limeButton}
+                          <span className={chip.cls}>
+                            {r.paidAt ? "PAID" : chip.label}
+                          </span>
+                          <span
+                            className="mono inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px]"
+                            style={{
+                              background: badge.bg,
+                              border: `1px solid ${badge.border}`,
+                              color: badge.color,
+                            }}
                           >
-                            Mark paid
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setViewMode("split")}
-                            className="text-[11px] underline cursor-pointer"
-                            style={{ color: "var(--spark-text-secondary)" }}
-                          >
-                            Inspect
-                          </button>
-                        )}
-                      </td>
-                    </tr>
+                            {badge.label}
+                          </span>
+                          {r.isFlagged ? (
+                            <span
+                              className="text-[10px] px-1.5 py-0.5 rounded font-semibold leading-none text-spark-orange"
+                              style={{ background: "rgba(217, 119, 6, 0.16)" }}
+                            >
+                              Flagged
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="text-sm font-semibold truncate text-spark-text">
+                          {r.consumerName || r.consumerEmail || "Anonymous shopper"}
+                        </p>
+                        <p className="text-xs truncate text-spark-secondary">
+                          {r.storeName || r.ocrStore || "Unknown store"}
+                          {r.matchedProduct || r.product
+                            ? ` · ${r.matchedProduct || r.product}`
+                            : ""}
+                          {r.purchaseDate || r.ocrDate
+                            ? ` · ${formatDate(r.purchaseDate || r.ocrDate)}`
+                            : ""}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0 space-y-0.5">
+                        <p className="mono text-xs font-semibold tab-num text-spark-text">
+                          {formatMoney(r.rewardAmount) || "—"}
+                        </p>
+                        <p className="mono text-[10px] tab-num text-spark-meta">
+                          {r.amount || r.ocrAmount
+                            ? formatMoney(r.amount || r.ocrAmount)
+                            : r.submittedAt
+                              ? r.submittedAt.slice(0, 10)
+                              : "—"}
+                        </p>
+                      </div>
+                    </button>
                   );
                 })}
-              </tbody>
-              <tfoot
-                className="sticky bottom-0"
-                style={{
-                  background: "var(--spark-surface-2)",
-                  borderTop: "1px solid var(--spark-border)",
-                }}
-              >
-                <tr className="font-semibold">
-                  <td colSpan={3} className="py-2 px-3">
-                    {displayedFinancialTotals.count}{" "}
-                    {displayedFinancialTotals.count === 1 ? "receipt" : "receipts"}{" "}
-                    shown
-                    {displayedFinancialTotals.flaggedCount > 0
-                      ? ` · ${displayedFinancialTotals.flaggedCount} flagged`
-                      : ""}
-                  </td>
-                  <td className="py-2 px-3 text-right mono tab-num">
-                    ${displayedFinancialTotals.rebateSum.toFixed(2)}
-                  </td>
-                  <td
-                    colSpan={3}
-                    className="py-2 px-3 text-right mono tab-num text-[11px]"
-                    style={{ color: "var(--spark-text-meta)" }}
+              </div>
+            ) : viewMode === "table" ? (
+              <div className="spark-card overflow-hidden">
+                <div className="overflow-x-auto max-h-[65vh]">
+                  <table className="w-full text-xs border-collapse">
+                    <thead className="sticky top-0 z-10 bg-spark-surface-2 border-b border-spark-border">
+                      <tr className="text-spark-meta">
+                        {(
+                          [
+                            ["submitted", "Submitted", "left"],
+                            ["shopper", "Shopper", "left"],
+                            ["store", "Store", "left"],
+                            ["rebate", "Rebate $", "right"],
+                            ["ocr", "OCR / Match", "left"],
+                            ["status", "Status", "left"],
+                          ] as const
+                        ).map(([colKey, lbl, align]) => (
+                          <th
+                            key={colKey}
+                            aria-sort={
+                              tableSortKey === colKey
+                                ? tableSortDir === "asc"
+                                  ? "ascending"
+                                  : "descending"
+                                : "none"
+                            }
+                            className={`py-2.5 px-3 font-semibold whitespace-nowrap ${
+                              align === "right" ? "text-right" : "text-left"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleTableSort(colKey)}
+                              className={`inline-flex items-center gap-1 cursor-pointer ${
+                                align === "right" ? "ml-auto" : ""
+                              }`}
+                            >
+                              {lbl} <ArrowUpDown size={10} />
+                            </button>
+                          </th>
+                        ))}
+                        <th className="py-2.5 px-3 text-right font-semibold">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayed.map((r) => {
+                        const chip = statusChip(r.paidAt ? "paid" : r.status);
+                        const pre = precheckBadgeMeta(r.precheckStatus);
+                        const rowBusy = busy && busyId === r.id;
+                        const isSelected = activeReceipt?.uuid === r.uuid;
+                        return (
+                          <tr
+                            key={r.uuid}
+                            onClick={() => selectReceipt(r.uuid)}
+                            className="border-b border-spark-border cursor-pointer transition hover:bg-spark-surface-2"
+                            style={
+                              isSelected
+                                ? { background: "rgba(var(--spark-accent-rgb), 0.08)" }
+                                : undefined
+                            }
+                          >
+                            <td className="py-2.5 px-3 mono tab-num whitespace-nowrap">
+                              {r.submittedAt ? r.submittedAt.slice(0, 10) : "—"}
+                            </td>
+                            <td className="py-2.5 px-3 min-w-[150px]">
+                              <div className="font-semibold">
+                                {r.consumerName || r.consumerEmail || "Shopper"}
+                              </div>
+                              {r.payoutHandle ? (
+                                <div className="mono text-[11px] truncate max-w-[180px] text-spark-meta">
+                                  {r.payoutHandle}
+                                </div>
+                              ) : null}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div className="font-medium">
+                                {r.storeName || r.ocrStore || "—"}
+                              </div>
+                              {r.matchedProduct || r.product ? (
+                                <div className="text-[11px] text-spark-meta">
+                                  {r.matchedProduct || r.product}
+                                </div>
+                              ) : null}
+                            </td>
+                            <td className="py-2.5 px-3 text-right mono font-semibold tab-num whitespace-nowrap">
+                              {formatMoney(r.rewardAmount) || "—"}
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              <span className="text-[11px] font-medium">
+                                {pre.label}
+                              </span>
+                              {r.isFlagged ? (
+                                <span className="ml-1.5 text-[10px] font-semibold text-spark-orange">
+                                  Flagged
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              <span className={chip.cls}>
+                                {r.paidAt ? "PAID" : chip.label}
+                              </span>
+                            </td>
+                            <td
+                              className="py-2.5 px-3 text-right whitespace-nowrap"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {r.status === "pending" ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={rowBusy}
+                                    onClick={() => review(r, "validated", "")}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                                    style={limeButton}
+                                  >
+                                    Validate
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={rowBusy}
+                                    onClick={() => review(r, "rejected", "")}
+                                    className="px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer disabled:opacity-40"
+                                    style={ghostButton}
+                                  >
+                                    Reject
+                                  </button>
+                                </div>
+                              ) : r.status === "validated" && !r.paidAt ? (
+                                <button
+                                  type="button"
+                                  disabled={rowBusy}
+                                  onClick={() => markPaid(r)}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                                  style={limeButton}
+                                >
+                                  Mark paid
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => selectReceipt(r.uuid)}
+                                  className="text-[11px] underline cursor-pointer text-spark-secondary"
+                                >
+                                  Inspect
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot className="sticky bottom-0 bg-spark-surface-2 border-t border-spark-border">
+                      <tr className="font-semibold">
+                        <td colSpan={3} className="py-2 px-3">
+                          {displayedFinancialTotals.count}{" "}
+                          {displayedFinancialTotals.count === 1 ? "receipt" : "receipts"}{" "}
+                          shown
+                          {displayedFinancialTotals.flaggedCount > 0
+                            ? ` · ${displayedFinancialTotals.flaggedCount} flagged`
+                            : ""}
+                        </td>
+                        <td className="py-2 px-3 text-right mono tab-num">
+                          ${displayedFinancialTotals.rebateSum.toFixed(2)}
+                        </td>
+                        <td
+                          colSpan={3}
+                          className="py-2 px-3 text-right mono tab-num text-[11px] text-spark-meta"
+                        >
+                          Receipt spend: ${displayedFinancialTotals.receiptSpendSum.toFixed(2)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <div className="grid gap-4 xl:grid-cols-2">
+                {displayed.map((r) => (
+                  <div
+                    key={r.uuid}
+                    onClick={() => selectReceipt(r.uuid)}
+                    className="rounded-xl transition cursor-pointer"
+                    style={
+                      activeReceipt?.uuid === r.uuid
+                        ? { boxShadow: "0 0 0 1.5px var(--spark-lime)" }
+                        : undefined
+                    }
                   >
-                    Receipt spend: ${displayedFinancialTotals.receiptSpendSum.toFixed(2)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+                    <ReceiptCard
+                      receipt={r}
+                      busy={busy && busyId === r.id}
+                      ocrBusy={ocrBusyId === r.id}
+                      onReview={(status, note) => review(r, status, note)}
+                      onMarkPaid={() => markPaid(r)}
+                      onOcr={() => runOcr(r)}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {displayed.map((r) => (
-            <ReceiptCard
-              key={r.uuid}
-              receipt={r}
-              busy={busy && busyId === r.id}
-              ocrBusy={ocrBusyId === r.id}
-              onReview={(status, note) => review(r, status, note)}
-              onMarkPaid={() => markPaid(r)}
-              onOcr={() => runOcr(r)}
-            />
-          ))}
+
+          {/* Right docked sticky Quick-Inspect Cockpit (desktop) */}
+          {activeReceipt ? (
+            <aside
+              aria-label="Receipt quick-inspect cockpit"
+              className="hidden lg:block lg:sticky lg:top-[84px]"
+            >
+              <ReceiptQuickInspectCockpit
+                receipt={activeReceipt}
+                index={activeIdx}
+                total={displayed.length}
+                tab={tab}
+                busy={busy && busyId === activeReceipt.id}
+                ocrBusy={ocrBusyId === activeReceipt.id}
+                zoomScale={zoomScale}
+                onZoomChange={setZoomScale}
+                rejectOpen={rejectOpen}
+                onRejectOpenChange={setRejectOpen}
+                rejectNote={rejectNote}
+                onRejectNoteChange={setRejectNote}
+                rejectInputRef={rejectInputRef}
+                onPrev={stepPrev}
+                onNextPending={stepNextPending}
+                hasPrev={hasPrev}
+                hasNext={hasNext}
+                onReview={review}
+                onMarkPaid={markPaid}
+                onOcr={(r) => runOcr(r)}
+                onExpandModal={() => setExpandedModalOpen(true)}
+              />
+            </aside>
+          ) : null}
         </div>
       )}
+
+      {expandedModalOpen && activeReceipt ? (
+        <Suspense fallback={null}>
+          <LazySparkOverlay
+            onClose={() => setExpandedModalOpen(false)}
+            saving={busy && busyId === activeReceipt.id}
+            size="lg"
+            label={`Receipt RC-${activeReceipt.uuid.slice(-4).toUpperCase()}`}
+          >
+            <div className="max-h-[82vh] overflow-y-auto">
+              <ReceiptQuickInspectCockpit
+                receipt={activeReceipt}
+                index={activeIdx}
+                total={displayed.length}
+                tab={tab}
+                busy={busy && busyId === activeReceipt.id}
+                ocrBusy={ocrBusyId === activeReceipt.id}
+                zoomScale={zoomScale}
+                onZoomChange={setZoomScale}
+                rejectOpen={rejectOpen}
+                onRejectOpenChange={setRejectOpen}
+                rejectNote={rejectNote}
+                onRejectNoteChange={setRejectNote}
+                rejectInputRef={rejectInputRef}
+                onPrev={stepPrev}
+                onNextPending={stepNextPending}
+                hasPrev={hasPrev}
+                hasNext={hasNext}
+                onReview={review}
+                onMarkPaid={markPaid}
+                onOcr={(r) => runOcr(r)}
+                expanded
+              />
+            </div>
+          </LazySparkOverlay>
+        </Suspense>
+      ) : null}
 
       {batchConfirmOpen && (
         <Suspense fallback={null}>
@@ -3402,10 +3775,7 @@ const ImagePickerField: React.FC<{
   onPick: (file: File | null) => void;
   emptyLabel: string;
 }> = ({ previewUrl, uploading, onPick, emptyLabel }) => (
-  <label
-    className="flex items-center gap-3 rounded-xl border border-dashed cursor-pointer p-2"
-    style={{ borderColor: "var(--spark-border)" }}
-  >
+  <label className="flex items-center gap-3 rounded-xl border border-dashed border-spark-border cursor-pointer p-2">
     {previewUrl ? (
       <img
         src={previewUrl}
@@ -3414,13 +3784,13 @@ const ImagePickerField: React.FC<{
       />
     ) : (
       <div
-        className="h-10 w-16 rounded-lg flex-shrink-0 flex items-center justify-center text-[10px]"
-        style={{ background: inkRgba(0.06), color: "var(--spark-text-meta)" }}
+        className="h-10 w-16 rounded-lg flex-shrink-0 flex items-center justify-center text-[10px] text-spark-meta"
+        style={{ background: inkRgba(0.06) }}
       >
         none
       </div>
     )}
-    <span className="text-xs" style={{ color: "var(--spark-text-secondary)" }}>
+    <span className="text-xs text-spark-secondary">
       {uploading ? "Uploading…" : previewUrl ? "Replace" : emptyLabel}
     </span>
     <input
@@ -3611,11 +3981,7 @@ export default function SparkReceipts() {
         {meta.total > 0 ? (
           <div className="space-y-3">
             <div
-              className="grid grid-cols-2 lg:grid-cols-4 rounded-xl overflow-hidden"
-              style={{
-                border: "1px solid var(--spark-border)",
-                background: "var(--spark-surface)",
-              }}
+              className="spark-kpi-band grid grid-cols-2 lg:grid-cols-4"
               aria-label="Rebate program KPI summary"
             >
               {[
@@ -3648,16 +4014,11 @@ export default function SparkReceipts() {
               ].map((stat, idx) => (
                 <div
                   key={stat.label}
-                  className="px-4 py-3"
-                  style={{
-                    borderRight:
-                      idx < 3 ? "1px solid var(--spark-border)" : undefined,
-                  }}
+                  className={`px-4 py-3 ${
+                    idx < 3 ? "border-r border-spark-border" : ""
+                  }`.trim()}
                 >
-                  <div
-                    className="text-[11px] font-medium"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
+                  <div className="text-[11px] font-medium text-spark-meta">
                     {stat.label}
                   </div>
                   <div
@@ -3670,24 +4031,25 @@ export default function SparkReceipts() {
               ))}
             </div>
 
-            <div className="pill-group" role="group" aria-label="Filter rebate campaigns">
-              {(
-                [
-                  ["all", `All (${meta.rollup.totalCampaigns})`],
-                  ["active", `Active (${meta.rollup.activeCampaigns})`],
-                  ["paused", `Paused (${meta.rollup.pausedCampaigns})`],
-                ] as const
-              ).map(([k, lbl]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setCampaignFilter(k)}
-                  className={`pill-btn ${campaignFilter === k ? "on" : ""}`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter rebate campaigns"
+              value={campaignFilter}
+              onChange={setCampaignFilter}
+              options={[
+                { key: "all", label: "All", count: meta.rollup.totalCampaigns },
+                {
+                  key: "active",
+                  label: "Active",
+                  count: meta.rollup.activeCampaigns,
+                },
+                {
+                  key: "paused",
+                  label: "Paused",
+                  count: meta.rollup.pausedCampaigns,
+                },
+              ]}
+            />
           </div>
         ) : null}
 
@@ -3710,10 +4072,7 @@ export default function SparkReceipts() {
         {/* Selected campaign's submissions queue */}
         {selected && (
           <div className="space-y-4">
-            <div
-              className="flex items-end justify-between flex-wrap gap-3 pt-2"
-              style={{ borderTop: "1px solid var(--spark-border)" }}
-            >
+            <div className="flex items-end justify-between flex-wrap gap-3 pt-2 border-t border-spark-border">
               <div>
                 <p className="label-mini">SUBMISSIONS</p>
                 <h2 className="display text-2xl font-bold mt-1">
@@ -3723,11 +4082,8 @@ export default function SparkReceipts() {
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="mono text-[11px]"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-text-meta)",
-                }}
+                className="mono text-[11px] text-spark-meta"
+                style={{ letterSpacing: "0.14em" }}
               >
                 ✕ CLOSE QUEUE
               </button>
@@ -3761,6 +4117,7 @@ export default function SparkReceipts() {
               <SubmissionsQueue
                 key={`${selected.id}:${tab}`}
                 campaignId={selected.id}
+                campaign={selected}
                 tab={tab}
                 refreshKey={queueKey}
                 onQueueChanged={() => setCampaignsKey((k) => k + 1)}

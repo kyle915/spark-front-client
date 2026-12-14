@@ -178,18 +178,19 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
   it("6. SparkReports unifies single sticky bar, compact Overlay popover, .spark-hub-tabs sub-tabs, and ConsumerCharts uses seriesColor(0) instead of warning-orange", () => {
     const reports = read("src/components/pages/reports/SparkReports.tsx");
 
-    // Single slim sticky bar with segmented .pill-group for Focus Lens (no -mb-[7px] double underline tabs)
+    // Single slim sticky bar with segmented <LeafTabs> for Focus Lens (no -mb-[7px] double underline tabs)
     const toolbarIdx = reports.indexOf("spark-insights-range");
     const kpisIdx = reports.indexOf('id="report-kpis"');
     const toolbarSlice = reports.slice(toolbarIdx, kpisIdx);
-    expect(toolbarSlice).toContain('className="pill-group');
-    expect(toolbarSlice).toContain('aria-label="Report focus lens"');
+    expect(toolbarSlice).toContain("<LeafTabs");
+    expect(toolbarSlice).toContain('ariaLabel="Report focus lens"');
     expect(toolbarSlice).not.toContain("-mb-[7px]");
 
-    // #report-kpis uses .pill-group metric selector + compact Overlay popover (no orange + Overlay: chip wall)
+    // #report-kpis uses <LeafTabs> metric selector + compact Overlay popover (no orange + Overlay: chip wall)
     const briefIdx = reports.indexOf("<ProgramBriefCard");
     const kpisSlice = reports.slice(kpisIdx, briefIdx);
-    expect(kpisSlice).toContain('aria-label="Primary weekly chart metric"');
+    expect(kpisSlice).toContain("<LeafTabs");
+    expect(kpisSlice).toContain('ariaLabel="Primary weekly chart metric"');
     expect(kpisSlice).toContain('aria-label="Secondary overlay metric"');
     expect(kpisSlice).toContain('aria-label="Overlay metric options"');
     expect(kpisSlice).not.toContain("+ Overlay:");

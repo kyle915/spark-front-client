@@ -966,6 +966,344 @@ export async function installSprintR2Mocks(
       return;
     }
 
+    if (operationName === "ProgramReportOverviewQuery") {
+      const totalMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.consumers, 0);
+      const recapsMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.recaps, 0);
+      const isEmpty = state.chartMode === "empty";
+      const comparePrior = Boolean(variables.comparePrior);
+      const hasPrior = Boolean(variables.hasPrior);
+      await fulfill({
+        eventDashboard: {
+          metrics: {
+            totalEvents: isEmpty ? 0 : 18,
+            consumersSampled: isEmpty ? 0 : totalMulti,
+            brandAwareness: isEmpty ? null : 61.5,
+            purchaseIntent: isEmpty ? null : 74.2,
+            brandAwarenessBase: isEmpty ? 0 : 900,
+            purchaseIntentBase: isEmpty ? 0 : 900,
+          },
+        },
+        ...(comparePrior
+          ? {
+              priorDashboard: {
+                metrics: {
+                  totalEvents: isEmpty ? 0 : 14,
+                  consumersSampled: isEmpty ? 0 : 980,
+                  brandAwareness: isEmpty ? null : 58.0,
+                  purchaseIntent: isEmpty ? null : 69.5,
+                  brandAwarenessBase: isEmpty ? 0 : 720,
+                  purchaseIntentBase: isEmpty ? 0 : 720,
+                },
+              },
+            }
+          : {}),
+        currentBreakdown: {
+          total: isEmpty ? 0 : totalMulti,
+          recaps: isEmpty ? 0 : recapsMulti,
+          events: isEmpty ? 0 : recapsMulti,
+          storeCount: isEmpty ? 0 : 3,
+          stateCount: isEmpty ? 0 : 3,
+          byWeek: isEmpty
+            ? []
+            : R2_WEEKLY_BUCKETS.map((b) => ({
+                weekStart: mondayWeeksAgo(b.weeksAgo),
+                consumers: b.consumers,
+                recaps: b.recaps,
+              })),
+          byStore: isEmpty
+            ? []
+            : [
+                {
+                  label: "Whole Foods #104 — Austin, TX",
+                  kind: "named",
+                  consumers: 480,
+                  recaps: 7,
+                },
+                {
+                  label: "Sprouts #218 — Denver, CO",
+                  kind: "named",
+                  consumers: 350,
+                  recaps: 6,
+                },
+              ],
+          byState: isEmpty
+            ? []
+            : [
+                { label: "TX", kind: "state", consumers: 480, recaps: 7 },
+                { label: "CO", kind: "state", consumers: 350, recaps: 6 },
+              ],
+        },
+        ...(hasPrior
+          ? {
+              priorBreakdown: {
+                total: isEmpty ? 0 : 960,
+                recaps: isEmpty ? 0 : 15,
+                events: isEmpty ? 0 : 15,
+                storeCount: isEmpty ? 0 : 3,
+                stateCount: isEmpty ? 0 : 3,
+                byWeek: [],
+                byStore: [],
+                byState: [],
+              },
+            }
+          : {}),
+        tenantConversionKpis: {
+          sold: isEmpty ? 0 : 492,
+          engagements: isEmpty ? 0 : totalMulti,
+          pct: isEmpty ? null : 38.1,
+          previousSold: isEmpty ? 0 : 380,
+          previousEngagements: isEmpty ? 0 : 1090,
+          previousPct: isEmpty ? null : 34.9,
+          drySold: 0,
+          dryEngagements: 0,
+          dryRecaps: 0,
+          unpairedDryRecaps: 0,
+          recaps: isEmpty ? 0 : 18,
+          previousRecaps: isEmpty ? 0 : 14,
+          sparseNote: null,
+          currentLabel: "This period",
+          previousLabel: "prior window",
+        },
+        tenantSkuPulse: {
+          mode: "samples",
+          totalSamples: isEmpty ? 0 : 1420,
+          items: isEmpty
+            ? []
+            : [
+                { product: "Citrus Spark 12oz", samples: 840 },
+                { product: "Berry Reserve 12oz", samples: 580 },
+              ],
+        },
+        tenantRequestsRollup: {
+          totalCount: isEmpty ? 0 : 6,
+          byDay: isEmpty
+            ? []
+            : [
+                { date: mondayWeeksAgo(2), count: 2 },
+                { date: mondayWeeksAgo(1), count: 2 },
+                { date: opsTodayYmd(), count: 2 },
+              ],
+          byRequestType: isEmpty ? [] : [{ name: "In-Store Sampling", count: 6 }],
+          topRetailers: isEmpty
+            ? []
+            : [
+                { name: "Whole Foods Market", count: 3 },
+                { name: "Sprouts Farmers Market", count: 2 },
+              ],
+        },
+        tenantPhotoGallery: {
+          total: state.fieldProofMode === "populated" ? 1 : 0,
+          photos:
+            state.fieldProofMode === "populated"
+              ? [
+                  {
+                    id: "photo-e2e-1",
+                    url: "https://storage.googleapis.com/spark-e2e-assets/field/bottles-sc.jpg",
+                    caption: "Chilled endcap display",
+                    store: "Whole Foods #104 — Austin, TX",
+                    state: "TX",
+                    eventDate: mondayWeeksAgo(1),
+                  },
+                ]
+              : [],
+        },
+      });
+      return;
+    }
+
+    if (operationName === "ClientApprovalsOverviewQuery") {
+      const filters = (variables.customRecapFilters ?? {}) as {
+        approved?: boolean;
+      };
+      const isPendingFilter = filters.approved === false;
+      const includeLongStore = state.recapMode === "long-store";
+      const heroUrl =
+        state.fieldProofMode === "populated"
+          ? "https://storage.googleapis.com/spark-e2e-assets/field/bottles-sc.jpg"
+          : null;
+      await fulfill({
+        recapListKinds: { hasLegacy: false, hasCustom: true },
+        recaps: {
+          totalCount: 0,
+          pageInfo: {
+            hasNextPage: false,
+            hasPreviousPage: false,
+            startCursor: null,
+            endCursor: null,
+          },
+          edges: [],
+        },
+        customRecaps: includeLongStore
+          ? {
+              totalCount: 1,
+              pageInfo: {
+                hasNextPage: false,
+                hasPreviousPage: false,
+                startCursor: "c-1",
+                endCursor: "c-1",
+              },
+              edges: [
+                {
+                  cursor: "c-1",
+                  node: {
+                    id: "Q3VzdG9tUmVjYXA6MTAx",
+                    uuid: "11111111-2222-4333-8444-555555555101",
+                    name: "Bottles Beverage Superstore Mount Pleasant Sampling",
+                    createdAt: "2026-11-29T18:00:00Z",
+                    totalEngagements: 120,
+                    approved: !isPendingFilter,
+                    approvedAt: isPendingFilter ? null : "2026-11-29T20:22:00Z",
+                    approvedBy: isPendingFilter
+                      ? null
+                      : {
+                          firstName: "Nena",
+                          lastName: "Admin",
+                          email: "nena@sparkdemo.example",
+                        },
+                    isThirdParty: false,
+                    excludeFromAggregates: false,
+                    sourceLabel: null,
+                    coActivation: null,
+                    storeMappingStatus: "mapped",
+                    shareToken: "share-bottles-101",
+                    sharedAt: null,
+                    archivedAt: null,
+                    eventId: 101,
+                    eventDate: "2026-11-28",
+                    eventAddress: "1525 Highway 17 N, Mount Pleasant, SC 29464",
+                    eventRetailer: "Bottles Beverage Superstore Mount Pleasant",
+                    eventState: "SC",
+                    ambassador: {
+                      id: "QW1iYXNzYWRvcjo1",
+                      user: {
+                        firstName: "Kathy",
+                        lastName: "Shoemaker",
+                      },
+                    },
+                    customRecapTemplate: {
+                      id: "VGVtcGxhdGU6MQ==",
+                      name: "Standard Retail Sampling",
+                    },
+                    recapType: "retail",
+                    soldUnits: 24,
+                    consumersSampled: 100,
+                    isDryDemo: false,
+                    peopleEngaged: 120,
+                    heroImageUrl: heroUrl,
+                    customRecapFilesCount: 2,
+                    customRecapPhotosCount: 2,
+                    accountSpend: 250,
+                    baDisplayName: "Kathy Shoemaker",
+                  },
+                },
+              ],
+            }
+          : {
+              totalCount: 0,
+              pageInfo: {
+                hasNextPage: false,
+                hasPreviousPage: false,
+                startCursor: null,
+                endCursor: null,
+              },
+              edges: [],
+            },
+      });
+      return;
+    }
+
+    if (operationName === "AdminApprovalsOverviewQuery") {
+      await fulfill({
+        queueRequests: { edges: [] },
+        decidedRequests: { edges: [] },
+        ...(variables.includeOpsCleanQueue ? { opsCleanRecapQueue: [] } : {}),
+      });
+      return;
+    }
+
+    if (operationName === "JobDetailOverviewQuery") {
+      await fulfill({
+        ...(variables.includeJobs
+          ? {
+              jobs: {
+                totalCount: 0,
+                pageInfo: {
+                  hasNextPage: false,
+                  hasPreviousPage: false,
+                  startCursor: null,
+                  endCursor: null,
+                },
+                edges: [],
+              },
+            }
+          : {}),
+        ...(variables.includeJobScoped ? { jobApplications: [] } : {}),
+        ...(variables.includeAdminPools
+          ? {
+              invitedGroupsByJob: { edges: [] },
+              ambassadorGroups: { edges: [] },
+            }
+          : {}),
+      });
+      return;
+    }
+
+    if (operationName === "MasterTrackerOverviewQuery") {
+      if (state.trackerMode === "empty") {
+        await fulfill({
+          requests: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            edges: [],
+          },
+          trackerStatusCounts: {
+            total: 0,
+            buckets: [],
+            marketCodes: [],
+          },
+        });
+        return;
+      }
+      const q =
+        typeof variables.q === "string" ? variables.q.toLowerCase().trim() : "";
+      const filtered = q
+        ? state.trackerRequests.filter((r) =>
+            `${r.name} ${r.retailerName} ${r.address} ${r.market}`
+              .toLowerCase()
+              .includes(q),
+          )
+        : state.trackerRequests;
+      const countsBySlug = new Map<string, number>();
+      const markets = new Set<string>();
+      for (const r of state.trackerRequests) {
+        countsBySlug.set(
+          r.statusSlug,
+          (countsBySlug.get(r.statusSlug) ?? 0) + 1,
+        );
+        if (r.market) markets.add(r.market);
+      }
+      await fulfill({
+        requests: {
+          pageInfo: {
+            hasNextPage: false,
+            endCursor: filtered.length > 0 ? `r${filtered.length - 1}` : null,
+          },
+          edges: filtered.map((r, idx) => ({
+            cursor: `r${idx}`,
+            node: buildTrackerNode(r),
+          })),
+        },
+        trackerStatusCounts: {
+          total: state.trackerRequests.length,
+          buckets: [...countsBySlug.entries()].map(([slug, count]) => ({
+            slug,
+            count,
+          })),
+          marketCodes: [...markets],
+        },
+      });
+      return;
+    }
+
     // ── Consolidated Client Home snapshot & performance stage queries ───────
     if (
       operationName === "ClientProgramSnapshotQuery" ||

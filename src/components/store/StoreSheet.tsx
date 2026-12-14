@@ -5,11 +5,14 @@ import {
   ArrowUpRight,
   CalendarPlus,
   Check,
+  Clock,
   Link2,
+  Mail,
   MapPin,
   MessageSquare,
   MoreHorizontal,
   Presentation,
+  RotateCcw,
 } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkSheet from "@/shared/SparkSheet";
@@ -31,6 +34,43 @@ import {
   StoreProfileContent,
   type ResolvedStoreMeta,
 } from "@/components/pages/store/SparkStoreProfile";
+import {
+  actionTriageStorageKey,
+  buildRmmActionMailto,
+  isActionTriaged,
+  markActionDone,
+  readActionTriageState,
+  restoreAction,
+  snoozeAction,
+  type ActionTriageMap,
+} from "@/components/pages/client-dashboard/recommendedActionsTriage";
+
+const STORE_TRIAGE_SYNC_EVENT = "spark:action-triage-updated";
+
+function storeTriageActionId(
+  storeKey?: string | null,
+  storeName?: string | null,
+): string {
+  const cleanKey = (storeKey ?? "").trim();
+  if (cleanKey) return `store:${cleanKey}`;
+  const slug = (storeName ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `store:name:${slug || "door"}`;
+}
+
+function notifyStoreTriageUpdated(tenantId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent(STORE_TRIAGE_SYNC_EVENT, { detail: { tenantId } }),
+    );
+  } catch {
+    /* ignore custom event errors in minimal test runtimes */
+  }
+}
 import { buildStoreScheduleHref, isStoreKey, storeHref } from "@/lib/storeProfile";
 import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import { storeDossierPublicUrl } from "@/utils/publicHosts";
@@ -74,14 +114,54 @@ const StoreProfileSkeleton: React.FC = () => (
 
 const FirstTimeDoorCard: React.FC<{
   target: StoreSheetTarget;
+  storeKey?: string | null;
   storeName?: string | null;
   address?: string | null;
   city?: string | null;
   state?: string | null;
   tenantId?: string;
+  brandName?: string | null;
   onClose: () => void;
-}> = ({ target, storeName, address, city, state, tenantId, onClose }) => {
+}> = ({
+  target,
+  storeKey,
+  storeName,
+  address,
+  city,
+  state,
+  tenantId,
+  brandName,
+  onClose,
+}) => {
   const navigate = useNavigate();
+  const effectiveTenant = (tenantId ?? "").trim();
+  const [triageState, setTriageState] = useState<ActionTriageMap>(() =>
+    effectiveTenant ? readActionTriageState(effectiveTenant) : {},
+  );
+
+  useEffect(() => {
+    setTriageState(effectiveTenant ? readActionTriageState(effectiveTenant) : {});
+    if (typeof window === "undefined" || !effectiveTenant) return;
+    const expectedKey = actionTriageStorageKey(effectiveTenant);
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === null || ev.key === expectedKey) {
+        setTriageState(readActionTriageState(effectiveTenant));
+      }
+    };
+    const onCustomSync = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tenantId?: string }>).detail;
+      if (!detail?.tenantId || detail.tenantId === effectiveTenant) {
+        setTriageState(readActionTriageState(effectiveTenant));
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(STORE_TRIAGE_SYNC_EVENT, onCustomSync);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(STORE_TRIAGE_SYNC_EVENT, onCustomSync);
+    };
+  }, [effectiveTenant]);
+
   const name = (
     storeName ||
     target.storeName ||
@@ -100,13 +180,158 @@ const FirstTimeDoorCard: React.FC<{
     city: city || null,
     state: state ?? target.state ?? null,
   });
+  const waveHref =
+    buildRepeatDemoHref({
+      isAuthenticated: true,
+      storeName: name,
+      address: cleanAddress || null,
+      state: state ?? target.state ?? null,
+      sourceLabel: "store profile drawer",
+    }) ?? scheduleHref;
   const mapHref = `/account-map?q=${encodeURIComponent(name)}`;
+
+  const triageActionId = storeTriageActionId(storeKey ?? target.storeKey, name);
+  const triageEntry = triageState[triageActionId];
+  const isTriaged = isActionTriaged(triageState, triageActionId);
+  const snoozedUntilLabel =
+    triageEntry?.status === "snoozed" &&
+    triageEntry.snoozedUntilMs &&
+    Number.isFinite(triageEntry.snoozedUntilMs)
+      ? new Date(triageEntry.snoozedUntilMs).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        })
+      : "";
+
+  const locationSummary = [
+    cleanAddress,
+    territory && !cleanAddress.includes(territory) ? territory : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const rmmMailtoHref = buildRmmActionMailto({
+    brandName,
+    storeLabel: name,
+    categoryLabel: "First-time door follow-up",
+    summary: [
+      locationSummary ? `Location: ${locationSummary}` : "",
+      banner ? `Banner: ${banner}` : "",
+      "First-time door with 0 historical recaps — ready to align on initial sampling wave or shelf placement.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  });
+
+  const handleMarkDone = () => {
+    if (!effectiveTenant) return;
+    setTriageState(markActionDone(effectiveTenant, triageActionId));
+    notifyStoreTriageUpdated(effectiveTenant);
+  };
+
+  const handleSnooze = () => {
+    if (!effectiveTenant) return;
+    setTriageState(snoozeAction(effectiveTenant, triageActionId, 7));
+    notifyStoreTriageUpdated(effectiveTenant);
+  };
+
+  const handleUndo = () => {
+    if (!effectiveTenant) return;
+    setTriageState(restoreAction(effectiveTenant, triageActionId));
+    notifyStoreTriageUpdated(effectiveTenant);
+  };
 
   return (
     <div
       className="space-y-4 py-1"
       data-testid="store-sheet-first-time-door"
     >
+      <div
+        data-testid="store-sheet-triage-bar"
+        aria-label="Store action and triage controls"
+        className="rounded-xl border border-spark-hairline bg-spark-surface px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {isTriaged && triageEntry ? (
+            <>
+              <span
+                data-testid="store-sheet-triage-status"
+                className={
+                  triageEntry.status === "done"
+                    ? "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border"
+                    : "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-spark-surface-2 text-spark-secondary border border-spark-border"
+                }
+              >
+                {triageEntry.status === "done" ? (
+                  <Check size={12} strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <Clock size={12} strokeWidth={1.85} aria-hidden="true" />
+                )}
+                <span>
+                  {triageEntry.status === "done"
+                    ? "Done"
+                    : snoozedUntilLabel
+                      ? `Snoozed until ${snoozedUntilLabel}`
+                      : "Snoozed 7d"}
+                </span>
+              </span>
+              <button
+                type="button"
+                data-testid="store-sheet-triage-undo-btn"
+                onClick={handleUndo}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
+              >
+                <RotateCcw size={12} strokeWidth={1.85} aria-hidden="true" />
+                <span>Undo</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                data-testid="store-sheet-triage-done-btn"
+                onClick={handleMarkDone}
+                disabled={!effectiveTenant}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer disabled:opacity-45 bg-transparent text-spark-secondary border border-spark-hairline"
+              >
+                <Check size={12} strokeWidth={1.85} aria-hidden="true" />
+                <span>Done</span>
+              </button>
+              <button
+                type="button"
+                data-testid="store-sheet-triage-snooze-btn"
+                onClick={handleSnooze}
+                disabled={!effectiveTenant}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer disabled:opacity-45 bg-transparent text-spark-secondary border border-spark-hairline"
+              >
+                <Clock size={12} strokeWidth={1.85} aria-hidden="true" />
+                <span>Snooze 7d</span>
+              </button>
+            </>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Link
+            to={waveHref}
+            onClick={onClose}
+            data-testid="store-sheet-wave-link"
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition hover:bg-spark-surface-2 active:scale-[0.98] no-underline bg-spark-surface text-spark-text border border-spark-border"
+          >
+            <CalendarPlus size={12} strokeWidth={1.85} aria-hidden="true" />
+            <span>+ Wave</span>
+          </Link>
+          <a
+            href={rmmMailtoHref}
+            data-testid="store-sheet-rmm-email-link"
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] no-underline bg-spark-surface text-spark-secondary border border-spark-border"
+          >
+            <Mail size={12} strokeWidth={1.85} aria-hidden="true" />
+            <span>Draft RMM email</span>
+          </a>
+        </div>
+      </div>
+
       <div className="spark-card p-5 space-y-4">
         <div className="space-y-2">
           <span
@@ -233,6 +458,7 @@ const FirstTimeDoorCard: React.FC<{
 
 const StoreProfileDrawerContent: React.FC<{
   tenantId: string;
+  brandName?: string;
   storeKey: string;
   target: StoreSheetTarget;
   onClose: () => void;
@@ -240,6 +466,7 @@ const StoreProfileDrawerContent: React.FC<{
   onResolvedStoreMeta: (meta: ResolvedStoreMeta) => void;
 }> = ({
   tenantId,
+  brandName,
   storeKey,
   target,
   onClose,
@@ -280,11 +507,13 @@ const StoreProfileDrawerContent: React.FC<{
     return (
       <FirstTimeDoorCard
         target={target}
+        storeKey={storeKey}
         storeName={store?.name}
         address={store?.address}
         city={store?.city}
         state={store?.state}
         tenantId={tenantId}
+        brandName={brandName}
         onClose={onClose}
       />
     );
@@ -304,6 +533,7 @@ const StoreProfileDrawerContent: React.FC<{
 
 const LookupStoreKeyLoader: React.FC<{
   tenantId: string;
+  brandName?: string;
   target: StoreSheetTarget;
   onClose: () => void;
   onResolvedStoreKey: (key: string | null) => void;
@@ -311,6 +541,7 @@ const LookupStoreKeyLoader: React.FC<{
   onResolvedStoreMeta: (meta: ResolvedStoreMeta) => void;
 }> = ({
   tenantId,
+  brandName,
   target,
   onClose,
   onResolvedStoreKey,
@@ -338,13 +569,19 @@ const LookupStoreKeyLoader: React.FC<{
 
   if (!resolvedKey) {
     return (
-      <FirstTimeDoorCard target={target} tenantId={tenantId} onClose={onClose} />
+      <FirstTimeDoorCard
+        target={target}
+        tenantId={tenantId}
+        brandName={brandName}
+        onClose={onClose}
+      />
     );
   }
 
   return (
     <StoreProfileDrawerContent
       tenantId={tenantId}
+      brandName={brandName}
       storeKey={resolvedKey}
       target={target}
       onClose={onClose}
@@ -356,6 +593,7 @@ const LookupStoreKeyLoader: React.FC<{
 
 const ResolvedStoreLoader: React.FC<{
   tenantId: string;
+  brandName?: string;
   target: StoreSheetTarget;
   onClose: () => void;
   onResolvedStoreKey: (key: string | null) => void;
@@ -363,6 +601,7 @@ const ResolvedStoreLoader: React.FC<{
   onResolvedStoreMeta: (meta: ResolvedStoreMeta) => void;
 }> = ({
   tenantId,
+  brandName,
   target,
   onClose,
   onResolvedStoreKey,
@@ -379,6 +618,7 @@ const ResolvedStoreLoader: React.FC<{
     return (
       <StoreProfileDrawerContent
         tenantId={tenantId}
+        brandName={brandName}
         storeKey={directKey}
         target={target}
         onClose={onClose}
@@ -391,6 +631,7 @@ const ResolvedStoreLoader: React.FC<{
   return (
     <LookupStoreKeyLoader
       tenantId={tenantId}
+      brandName={brandName}
       target={target}
       onClose={onClose}
       onResolvedStoreKey={onResolvedStoreKey}
@@ -690,7 +931,9 @@ export const StoreSheet: React.FC = () => {
           fallback={
             <FirstTimeDoorCard
               target={target}
+              storeKey={resolvedKey ?? target.storeKey}
               tenantId={tenant}
+              brandName={brandName}
               onClose={closeStoreSheet}
             />
           }
@@ -698,6 +941,7 @@ export const StoreSheet: React.FC = () => {
           <Suspense fallback={<StoreProfileSkeleton />}>
             <ResolvedStoreLoader
               tenantId={tenant}
+              brandName={brandName}
               target={target}
               onClose={closeStoreSheet}
               onResolvedStoreKey={setResolvedKey}

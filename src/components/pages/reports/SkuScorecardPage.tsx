@@ -77,6 +77,8 @@ import {
   computeSkuTableFooter,
   rateCellTintStyle,
 } from "./tableMagnitudeMath";
+import { LeafTabs } from "@/motion/LeafTabs";
+import { TableHairlineMeter } from "./TableHairlineMeter";
 
 export type SkuScorecardItemWithBases = SkuScorecardItemLike & {
   readonly conversionSampledBase?: number | null | undefined;
@@ -183,28 +185,6 @@ const SkuWeeklyTrendSvg: React.FC<{
     </svg>
   );
 };
-
-const VolumeMicroBar: React.FC<{ pct: number; accent?: boolean }> = ({
-  pct,
-  accent = false,
-}) =>
-  pct > 0 ? (
-    <div
-      className="mt-1 h-1 w-full rounded-full overflow-hidden ml-auto max-w-[84px]"
-      style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
-      aria-hidden="true"
-    >
-      <div
-        className="h-full rounded-full"
-        style={{
-          width: `${pct}%`,
-          background: accent
-            ? "rgba(var(--spark-ok-rgb), 0.72)"
-            : "rgba(var(--spark-ink-rgb), 0.34)",
-        }}
-      />
-    </div>
-  ) : null;
 
 /**
  * Shared-row SKU comparison matrix: aligns Units / Demo, Conversion %,
@@ -400,16 +380,16 @@ export const SkuComparisonMatrix: React.FC<{
                   style={{
                     borderLeft:
                       "1px solid var(--spark-hairline, var(--spark-border))",
-                    ...(tint ?? {}),
                   }}
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span
-                      className="text-base font-bold"
+                      className={`text-base font-bold ${tint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
                       style={{
                         color: isLeader
                           ? "var(--spark-ok-ink)"
                           : "var(--spark-text)",
+                        ...(tint ?? {}),
                       }}
                     >
                       {sku.conversionPct != null
@@ -432,6 +412,15 @@ export const SkuComparisonMatrix: React.FC<{
                       {isLeader ? <LeaderPill /> : null}
                     </div>
                   </div>
+                  {sku.conversionPct != null ? (
+                    <TableHairlineMeter
+                      pct={sku.conversionPct}
+                      name="conversion"
+                      tone={showRateColors && !lowSample ? "ok" : "default"}
+                      align="left"
+                      className="mt-1.5"
+                    />
+                  ) : null}
                   {sampledBase > 0 ? (
                     <div
                       className="text-xs font-normal mt-0.5"
@@ -490,16 +479,16 @@ export const SkuComparisonMatrix: React.FC<{
                   style={{
                     borderLeft:
                       "1px solid var(--spark-hairline, var(--spark-border))",
-                    ...(tint ?? {}),
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="text-base font-bold"
+                      className={`text-base font-bold ${tint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
                       style={{
                         color: isLeader
                           ? "var(--spark-ok-ink)"
                           : "var(--spark-text)",
+                        ...(tint ?? {}),
                       }}
                     >
                       {sku.firstTimePct != null
@@ -508,6 +497,15 @@ export const SkuComparisonMatrix: React.FC<{
                     </span>
                     {isLeader ? <LeaderPill /> : null}
                   </div>
+                  {sku.firstTimePct != null ? (
+                    <TableHairlineMeter
+                      pct={sku.firstTimePct}
+                      name="first-time"
+                      tone={showRateColors && !lowSample ? "ok" : "default"}
+                      align="left"
+                      className="mt-1.5"
+                    />
+                  ) : null}
                   {firstTimeBase > 0 ? (
                     <div
                       className="text-xs font-normal mt-0.5"
@@ -596,23 +594,13 @@ export const SkuComparisonMatrix: React.FC<{
                       <SkuWeeklyTrendSvg points={sku.weeklyTrend} width={72} height={18} />
                     </div>
                   ) : null}
-                  {pct > 0 ? (
-                    <div
-                      className="mt-1.5 h-1.5 w-full rounded-full overflow-hidden"
-                      style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
-                      aria-hidden="true"
-                    >
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${pct}%`,
-                          background: isLeader
-                            ? "rgba(var(--spark-ok-rgb), 0.72)"
-                            : "rgba(var(--spark-ink-rgb), 0.34)",
-                        }}
-                      />
-                    </div>
-                  ) : null}
+                  <TableHairlineMeter
+                    pct={pct}
+                    name="units-sold"
+                    tone={isLeader ? "ok" : "default"}
+                    align="left"
+                    className="mt-1.5"
+                  />
                 </td>
               );
             })}
@@ -647,21 +635,12 @@ export const SkuComparisonMatrix: React.FC<{
                   >
                     {sku.samplesCount.toLocaleString("en-US")}
                   </span>
-                  {pct > 0 ? (
-                    <div
-                      className="mt-1.5 h-1 w-full rounded-full overflow-hidden"
-                      style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
-                      aria-hidden="true"
-                    >
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${pct}%`,
-                          background: "rgba(var(--spark-ink-rgb), 0.34)",
-                        }}
-                      />
-                    </div>
-                  ) : null}
+                  <TableHairlineMeter
+                    pct={pct}
+                    name="samples"
+                    align="left"
+                    className="mt-1.5"
+                  />
                 </td>
               );
             })}
@@ -1280,7 +1259,12 @@ export const SkuScorecardTable: React.FC<{
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap align-top">
                     <div>{item.samplesCount.toLocaleString("en-US")}</div>
-                    <VolumeMicroBar pct={samplesBarPct} />
+                    <TableHairlineMeter
+                      pct={samplesBarPct}
+                      name="samples"
+                      align="right"
+                      className="ml-auto max-w-[84px]"
+                    />
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-semibold whitespace-nowrap align-top">
                     <div className="flex items-center justify-end gap-1.5">
@@ -1303,7 +1287,13 @@ export const SkuScorecardTable: React.FC<{
                         </span>
                       ) : null}
                     </div>
-                    <VolumeMicroBar pct={soldBarPct} accent />
+                    <TableHairlineMeter
+                      pct={soldBarPct}
+                      name="units-sold"
+                      tone="ok"
+                      align="right"
+                      className="ml-auto max-w-[84px]"
+                    />
                     {item.weeklyTrend && item.weeklyTrend.length >= 2 ? (
                       <div className="mt-1 flex justify-end">
                         <SkuWeeklyTrendSvg points={item.weeklyTrend} width={60} height={14} />
@@ -1315,15 +1305,30 @@ export const SkuScorecardTable: React.FC<{
                       ? item.unitsPerDemo.toFixed(1)
                       : "—"}
                   </td>
-                  <td
-                    className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top"
-                    style={convTint}
-                  >
+                  <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top">
                     <div>
-                      {item.conversionPct != null
-                        ? `${item.conversionPct.toFixed(1)}%`
-                        : "—"}
+                      <span
+                        className={
+                          convTint
+                            ? "inline-flex items-center px-1.5 py-0.5 rounded-md"
+                            : undefined
+                        }
+                        style={convTint}
+                      >
+                        {item.conversionPct != null
+                          ? `${item.conversionPct.toFixed(1)}%`
+                          : "—"}
+                      </span>
                     </div>
+                    {item.conversionPct != null ? (
+                      <TableHairlineMeter
+                        pct={item.conversionPct}
+                        name="conversion"
+                        tone={showRateColors && !lowSample ? "ok" : "default"}
+                        align="right"
+                        className="ml-auto max-w-[84px]"
+                      />
+                    ) : null}
                     {item.conversionDeltaPp != null ? (
                       <div
                         className="text-xs"
@@ -1365,15 +1370,30 @@ export const SkuScorecardTable: React.FC<{
                       </div>
                     ) : null}
                   </td>
-                  <td
-                    className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top"
-                    style={firstTimeTint}
-                  >
+                  <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top">
                     <div>
-                      {item.firstTimePct != null
-                        ? `${item.firstTimePct.toFixed(1)}%`
-                        : "—"}
+                      <span
+                        className={
+                          firstTimeTint
+                            ? "inline-flex items-center px-1.5 py-0.5 rounded-md"
+                            : undefined
+                        }
+                        style={firstTimeTint}
+                      >
+                        {item.firstTimePct != null
+                          ? `${item.firstTimePct.toFixed(1)}%`
+                          : "—"}
+                      </span>
                     </div>
+                    {item.firstTimePct != null ? (
+                      <TableHairlineMeter
+                        pct={item.firstTimePct}
+                        name="first-time"
+                        tone={showRateColors && !lowSample ? "ok" : "default"}
+                        align="right"
+                        className="ml-auto max-w-[84px]"
+                      />
+                    ) : null}
                     {firstTimeBase > 0 ? (
                       <div
                         className="text-xs font-normal mt-0.5"
@@ -1977,22 +1997,13 @@ export default function SkuScorecardPage() {
                       Updating…
                     </span>
                   ) : null}
-                  <div
-                    className="pill-group"
-                    role="group"
-                    aria-label="Date window"
-                  >
-                    {RANGE_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => handleRangeKey(opt.key)}
-                        className={`pill-btn ${uiRangeKey === opt.key ? "on" : ""}`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
+                  <LeafTabs
+                    size="sm"
+                    ariaLabel="Date window"
+                    options={RANGE_OPTIONS}
+                    value={uiRangeKey}
+                    onChange={handleRangeKey}
+                  />
                   <button
                     type="button"
                     data-testid="toggle-saved-views-btn"

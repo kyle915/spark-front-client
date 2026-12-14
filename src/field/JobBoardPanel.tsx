@@ -8,7 +8,10 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { InkSwitch } from "@/motion/InkSwitch";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkGhostButton from "@/shared/SparkGhostButton";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import { jobBoardUrl } from "@/utils/publicHosts";
 import { postGql } from "./fieldMarketingGql";
 
@@ -135,9 +138,10 @@ const CANCEL_BOOKING = `
   }
 `;
 
-const MUTED = "rgba(var(--spark-ink-rgb),0.45)";
-const LIME = "var(--spark-lime, #f2f3ee)";
-const ORANGE = "var(--spark-orange, #ef5a2a)";
+const FIELD_INPUT_CLASS =
+  "rounded-lg border border-spark-border bg-spark-surface text-spark-text placeholder:text-spark-meta px-3 py-1.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20 disabled:opacity-50 disabled:cursor-not-allowed";
+const FIELD_TEXTAREA_CLASS =
+  "w-full rounded-lg border border-spark-border bg-spark-surface text-spark-text placeholder:text-spark-meta px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20 disabled:opacity-50 disabled:cursor-not-allowed";
 
 function startsOnLabel(iso: string | null): string {
   if (!iso) return "Date TBD";
@@ -203,7 +207,7 @@ function ShiftsInput({
       max={50}
       inputMode="numeric"
       aria-label={`Open shifts for ${gig.venue}`}
-      className="input input-bordered input-sm w-16 text-center mono"
+      className={`${FIELD_INPUT_CLASS} w-16 !px-2 text-center mono`}
       value={draft}
       disabled={busy}
       onChange={(e) => setDraft(e.target.value)}
@@ -227,13 +231,15 @@ function PublicNotesInput({
   const [draft, setDraft] = useState(gig.publicNotes);
   useEffect(() => setDraft(gig.publicNotes), [gig.publicNotes]);
   return (
-    <label className="block text-xs space-y-1" style={{ color: MUTED }}>
-      <span>Public gig notes · BAs see these on the board and in their booking email</span>
+    <label className="block text-xs space-y-1.5 text-spark-secondary">
+      <span className="font-medium">
+        Public gig notes · <span className="font-normal text-spark-meta">BAs see these on the board and in their booking email</span>
+      </span>
       <textarea
         rows={2}
         maxLength={2000}
         aria-label={`Public gig notes for ${gig.venue}`}
-        className="textarea textarea-bordered textarea-sm w-full text-sm"
+        className={FIELD_TEXTAREA_CLASS}
         placeholder="Optional. e.g. Park in lot C, wear black. Plan and request notes stay internal."
         value={draft}
         disabled={busy}
@@ -400,33 +406,33 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
     return (
       <section className="spark-card p-5 space-y-4" aria-labelledby="job-board-enable-title">
         <div>
-          <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: MUTED }}>
+          <p className="label-mini text-spark-meta">
             JOB BOARD · BA SIGN-UPS
           </p>
-          <h2 id="job-board-enable-title" className="spark-title text-lg mt-1">
+          <h2 id="job-board-enable-title" className="spark-title text-lg text-spark-text mt-1">
             Enable public job board for this brand
           </h2>
           <p className="spark-support text-sm mt-1">
-            Mint a shareable <span className="mono">/jobs/:token</span> link so BAs can claim upcoming
+            Mint a shareable <span className="mono-code text-spark-text">/jobs/:token</span> link so BAs can claim upcoming
             field events and retail sampling shifts directly, see hourly pay, and join backup waitlists
             when shifts fill.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_180px] gap-3">
-          <label className="block text-xs space-y-1" style={{ color: MUTED }}>
-            <span>Board tagline (optional)</span>
+          <label className="block text-xs space-y-1.5 text-spark-secondary">
+            <span className="font-medium">Board tagline (optional)</span>
             <input
               type="text"
               maxLength={240}
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
               placeholder="e.g. Pick up upcoming retail demos and field events with Ignite."
-              className="input input-bordered input-sm w-full text-sm"
+              className={`${FIELD_INPUT_CLASS} w-full`}
             />
           </label>
-          <label className="block text-xs space-y-1" style={{ color: MUTED }}>
-            <span>Default hourly rate ($/hr)</span>
+          <label className="block text-xs space-y-1.5 text-spark-secondary">
+            <span className="font-medium">Default hourly rate ($/hr)</span>
             <input
               type="number"
               min={0}
@@ -435,31 +441,30 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
               value={defaultHourlyRate}
               onChange={(e) => setDefaultHourlyRate(e.target.value)}
               placeholder="e.g. 28"
-              className="input input-bordered input-sm w-full mono text-sm"
+              className={`${FIELD_INPUT_CLASS} w-full mono`}
             />
           </label>
         </div>
 
         {error ? (
-          <p className="text-sm" role="alert" style={{ color: ORANGE }}>
+          <p className="text-sm font-medium text-spark-orange" role="alert">
             {error}
           </p>
         ) : null}
         {notice ? (
-          <p className="text-sm" style={{ color: LIME }}>
+          <p className="text-sm font-medium text-spark-ok-ink">
             {notice}
           </p>
         ) : null}
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
+          <SparkPrimaryButton
+            className="!px-3.5 !py-1.5 !text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
             disabled={togglingBoard}
             onClick={() => void saveBoardConfig(true)}
           >
             {togglingBoard ? "Enabling…" : "Enable Job Board"}
-          </button>
+          </SparkPrimaryButton>
         </div>
       </section>
     );
@@ -548,17 +553,17 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
     <section className="spark-card p-5 space-y-4" aria-labelledby="job-board-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: MUTED }}>
+          <p className="label-mini text-spark-meta">
             JOB BOARD · BA SIGN-UPS
           </p>
-          <h2 id="job-board-title" className="spark-title text-lg mt-1">
+          <h2 id="job-board-title" className="spark-title text-lg text-spark-text mt-1">
             {liveGigs.length} gig{liveGigs.length === 1 ? "" : "s"} on the board
             {totalWaitlisted > 0 ? (
               <span
                 className="mono text-xs font-semibold ml-2 px-2 py-0.5 rounded-full align-middle"
                 style={{
-                  background: "rgba(245, 158, 11, 0.14)",
-                  color: "var(--spark-gold, #d97706)",
+                  background: "var(--spark-warn-badge-bg)",
+                  color: "var(--spark-warn-badge-ink)",
                 }}
               >
                 {totalWaitlisted} waitlisted
@@ -566,42 +571,35 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
             ) : null}
           </h2>
           <p className="spark-support text-sm mt-1">
-            Share this link with BAs (append <span className="mono">?ref=CODE</span> for referral
+            Share this link with BAs (append <span className="mono-code text-spark-text">?ref=CODE</span> for referral
             attribution). They pick gigs, see hourly pay, or join backup waitlists on full shifts.
           </p>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-xs btn-ghost"
+        <SparkGhostButton
+          className="!px-2.5 !py-1 !text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
           onClick={() => setSettingsOpen((v) => !v)}
         >
           {settingsOpen ? "Hide settings" : "Board settings"}
-        </button>
+        </SparkGhostButton>
       </div>
 
       {settingsOpen ? (
-        <div
-          className="rounded-xl p-3.5 space-y-3"
-          style={{
-            background: "rgba(var(--spark-ink-rgb),0.03)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
+        <div className="rounded-xl p-3.5 space-y-3 bg-spark-surface-2 border border-spark-border">
           <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_180px] gap-3">
-            <label className="block text-xs space-y-1" style={{ color: MUTED }}>
-              <span>Update tagline (optional)</span>
+            <label className="block text-xs space-y-1.5 text-spark-secondary">
+              <span className="font-medium">Update tagline (optional)</span>
               <input
                 type="text"
                 maxLength={240}
                 value={tagline}
                 onChange={(e) => setTagline(e.target.value)}
                 placeholder="Custom intro copy on /jobs/:token"
-                className="input input-bordered input-sm w-full text-sm"
+                className={`${FIELD_INPUT_CLASS} w-full`}
               />
             </label>
-            <label className="block text-xs space-y-1" style={{ color: MUTED }}>
-              <span>Default hourly rate ($/hr)</span>
+            <label className="block text-xs space-y-1.5 text-spark-secondary">
+              <span className="font-medium">Default hourly rate ($/hr)</span>
               <input
                 type="number"
                 min={0}
@@ -610,28 +608,25 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                 value={defaultHourlyRate}
                 onChange={(e) => setDefaultHourlyRate(e.target.value)}
                 placeholder="e.g. 28"
-                className="input input-bordered input-sm w-full mono text-sm"
+                className={`${FIELD_INPUT_CLASS} w-full mono`}
               />
             </label>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              className="btn btn-xs btn-ghost"
-              style={{ color: ORANGE }}
+            <SparkGhostButton
+              className="!px-2.5 !py-1 !text-xs !text-spark-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
               disabled={togglingBoard}
               onClick={() => setConfirmDisable(true)}
             >
               Disable job board
-            </button>
-            <button
-              type="button"
-              className="btn btn-xs btn-primary"
+            </SparkGhostButton>
+            <SparkPrimaryButton
+              className="!px-3 !py-1 !text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
               disabled={togglingBoard}
               onClick={() => void saveBoardConfig(true)}
             >
               {togglingBoard ? "Saving…" : "Save board settings"}
-            </button>
+            </SparkPrimaryButton>
           </div>
         </div>
       ) : null}
@@ -641,24 +636,32 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
           readOnly
           value={link}
           aria-label="Job board link"
-          className="input input-bordered input-sm mono flex-1 min-w-[240px]"
+          className={`${FIELD_INPUT_CLASS} mono flex-1 min-w-[240px]`}
           onFocus={(e) => e.currentTarget.select()}
         />
-        <button type="button" className="btn btn-sm btn-primary" onClick={() => void copy()}>
+        <SparkPrimaryButton
+          className="!px-3.5 !py-1.5 !text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
+          onClick={() => void copy()}
+        >
           {copied ? "Copied" : "Copy link"}
-        </button>
-        <a className="btn btn-sm btn-ghost" href={link} target="_blank" rel="noreferrer">
+        </SparkPrimaryButton>
+        <a
+          className="spark-btn-ghost !px-3 !py-1.5 !text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
+          href={link}
+          target="_blank"
+          rel="noreferrer"
+        >
           Open
         </a>
       </div>
 
       {error ? (
-        <p className="text-sm" role="alert" style={{ color: ORANGE }}>
+        <p className="text-sm font-medium text-spark-orange" role="alert">
           {error}
         </p>
       ) : null}
       {notice ? (
-        <p className="text-sm" style={{ color: LIME }}>
+        <p className="text-sm font-medium text-spark-ok-ink">
           {notice}
         </p>
       ) : null}
@@ -669,7 +672,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
           scheduled.
         </p>
       ) : (
-        <ul className="divide-y" style={{ borderColor: "rgba(var(--spark-ink-rgb),0.08)" }}>
+        <ul className="divide-y divide-spark-hairline">
           {board.gigs.map((gig) => {
             const busy = busyGig === gig.id;
             const full = gig.spotsLeft <= 0 && gig.openShifts > 0;
@@ -680,63 +683,47 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
             const waitlistExpanded = expandedWaitlist.has(gig.id);
 
             return (
-              <li
-                key={gig.id}
-                className="py-3 space-y-2"
-                style={{ borderColor: "rgba(var(--spark-ink-rgb),0.08)" }}
-              >
+              <li key={gig.id} className="py-3 space-y-2">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="min-w-[220px] flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-sm m-0">
-                        {gig.dateLabel} · <span style={{ color: MUTED }}>{gig.timeLabel}</span>
+                      <p className="font-semibold text-sm text-spark-text m-0">
+                        {gig.dateLabel} · <span className="font-normal text-spark-meta">{gig.timeLabel}</span>
                       </p>
                       {kindLabel ? (
-                        <span
-                          className="mono text-[10px] px-2 py-0.5 rounded-full"
-                          style={{
-                            background: "rgba(var(--spark-ink-rgb),0.08)",
-                            color: "var(--spark-text-secondary)",
-                          }}
-                        >
+                        <span className="mono text-[10px] px-2 py-0.5 rounded-full bg-spark-surface-2 text-spark-secondary border border-spark-hairline">
                           {kindLabel}
                         </span>
                       ) : null}
                       {rateLabel || payoutLabel ? (
-                        <span
-                          className="mono text-[10.5px] font-semibold px-2 py-0.5 rounded-full tab-num"
-                          style={{
-                            background: "rgba(var(--spark-accent-rgb),0.12)",
-                            color: LIME,
-                          }}
-                        >
+                        <span className="mono text-[10.5px] font-semibold px-2 py-0.5 rounded-full tab-num bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border">
                           {[rateLabel, payoutLabel].filter(Boolean).join(" · ")}
                         </span>
                       ) : null}
                     </div>
-                    <p className="text-sm m-0 mt-0.5">{gig.venue}</p>
-                    <p className="mono text-[10px] mt-0.5 m-0" style={{ letterSpacing: "0.12em", color: MUTED }}>
+                    <p className="text-sm text-spark-text m-0 mt-0.5">{gig.venue}</p>
+                    <p className="mono text-[10px] tracking-[0.12em] text-spark-meta mt-0.5 m-0">
                       {[gig.market, gig.typeLabel].filter(Boolean).join(" · ").toUpperCase()}
                       {gig.requestCode ? (
                         <>
                           {" · "}
-                          <a href={gig.requestUrl} className="underline">
+                          <a href={gig.requestUrl} className="underline text-spark-secondary hover:text-spark-text">
                             {gig.requestCode}
                           </a>
                         </>
                       ) : null}
                     </p>
                   </div>
-                  <label className="flex items-center gap-2 text-xs" style={{ color: MUTED }}>
+                  <label className="flex items-center gap-2 text-xs text-spark-secondary">
                     Open shifts
                     <ShiftsInput gig={gig} busy={busy} onSave={(value) => void saveGig(gig, { openShifts: value })} />
                   </label>
                   <span
-                    className="mono text-[11px] px-2 py-1 rounded"
-                    style={{
-                      background: full ? "rgba(239,90,42,0.14)" : "rgba(var(--spark-accent-rgb),0.12)",
-                      color: full ? ORANGE : LIME,
-                    }}
+                    className={`mono text-[11px] font-medium px-2 py-1 rounded-md border ${
+                      full
+                        ? "bg-spark-orange/15 text-spark-orange border-spark-orange/35"
+                        : "bg-spark-ok-bg text-spark-ok-ink border-spark-ok-border"
+                    }`}
                   >
                     {gig.booked} booked · {full ? "FULL" : `${gig.spotsLeft} open`}
                   </span>
@@ -745,26 +732,22 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                       type="button"
                       onClick={() => void toggleWaitlist(gig.id)}
                       aria-expanded={waitlistExpanded}
-                      className="mono text-[11px] px-2 py-1 rounded cursor-pointer"
+                      className="mono text-[11px] font-medium px-2 py-1 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
                       style={{
-                        background: "rgba(245, 158, 11, 0.14)",
-                        color: "var(--spark-gold, #d97706)",
-                        border: "1px solid rgba(245, 158, 11, 0.35)",
+                        background: "var(--spark-warn-badge-bg)",
+                        color: "var(--spark-warn-badge-ink)",
+                        border: "1px solid var(--spark-warn-border)",
                       }}
                     >
                       {gig.waitlistCount} waitlisted {waitlistExpanded ? "▾" : "▸"}
                     </button>
                   ) : null}
-                  <label className="flex items-center gap-2 text-xs cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="toggle toggle-sm toggle-success"
-                      checked={gig.listed}
-                      disabled={busy}
-                      onChange={(e) => void saveGig(gig, { listed: e.target.checked })}
-                    />
-                    Show on job board
-                  </label>
+                  <InkSwitch
+                    checked={gig.listed}
+                    disabled={busy}
+                    onChange={(next) => void saveGig(gig, { listed: next })}
+                    label={<span className="text-xs text-spark-secondary">Show on job board</span>}
+                  />
                 </div>
                 <PublicNotesInput
                   gig={gig}
@@ -772,29 +755,27 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                   onSave={(value) => void saveGig(gig, { publicNotes: value })}
                 />
                 {gig.bookings.length ? (
-                  <ul className="space-y-1 pl-3" style={{ borderLeft: "2px solid rgba(var(--spark-accent-rgb),0.35)" }}>
+                  <ul className="space-y-1 pl-3 border-l-2 border-spark-border">
                     {gig.bookings.map((b) => (
                       <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                        <span className="font-semibold">{b.name}</span>
-                        <a href={`tel:${b.phone.replace(/\D/g, "")}`} className="mono text-xs" style={{ color: MUTED }}>
+                        <span className="font-semibold text-spark-text">{b.name}</span>
+                        <a href={`tel:${b.phone.replace(/\D/g, "")}`} className="mono text-xs text-spark-meta hover:text-spark-text">
                           {b.phone}
                         </a>
-                        <a href={`mailto:${b.email}`} className="text-xs" style={{ color: MUTED }}>
+                        <a href={`mailto:${b.email}`} className="text-xs text-spark-meta hover:text-spark-text">
                           {b.email}
                         </a>
                         {b.note ? (
-                          <span className="text-xs italic" style={{ color: MUTED }}>
+                          <span className="text-xs italic text-spark-meta">
                             “{b.note}”
                           </span>
                         ) : null}
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs ml-auto"
-                          style={{ color: ORANGE }}
+                        <SparkGhostButton
+                          className="!px-2 !py-0.5 !text-xs !text-spark-orange ml-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
                           onClick={() => setCancelling({ gig, booking: b })}
                         >
                           Cancel booking
-                        </button>
+                        </SparkGhostButton>
                       </li>
                     ))}
                   </ul>
@@ -802,45 +783,44 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
 
                 {gig.waitlistCount > 0 && waitlistExpanded ? (
                   <div
-                    className="pl-3 space-y-1.5"
-                    style={{ borderLeft: "2px solid rgba(245, 158, 11, 0.45)" }}
+                    className="pl-3 space-y-1.5 border-l-2"
+                    style={{ borderColor: "var(--spark-warn-border)" }}
                   >
                     <p
-                      className="mono text-[10px] font-semibold m-0"
-                      style={{ letterSpacing: "0.14em", color: "var(--spark-gold, #d97706)" }}
+                      className="mono text-[10px] font-semibold tracking-[0.14em] m-0"
+                      style={{ color: "var(--spark-warn-badge-ink)" }}
                     >
                       BACKUP WAITLIST ({waitlistEntries.length || gig.waitlistCount})
                     </p>
                     {loadingWaitlistGig === gig.id ? (
-                      <p className="text-xs m-0" style={{ color: MUTED }}>
+                      <p className="text-xs text-spark-meta m-0">
                         Loading backup waitlist…
                       </p>
                     ) : waitlistEntries.length === 0 ? (
-                      <p className="text-xs m-0" style={{ color: MUTED }}>
+                      <p className="text-xs text-spark-meta m-0">
                         No waitlist entries returned yet.
                       </p>
                     ) : (
                       <ul className="space-y-1">
                         {waitlistEntries.map((w) => (
                           <li key={w.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                            <span className="font-semibold">{w.name}</span>
+                            <span className="font-semibold text-spark-text">{w.name}</span>
                             <a
                               href={`tel:${w.phone.replace(/\D/g, "")}`}
-                              className="mono text-xs"
-                              style={{ color: MUTED }}
+                              className="mono text-xs text-spark-meta hover:text-spark-text"
                             >
                               {w.phone}
                             </a>
-                            <a href={`mailto:${w.email}`} className="text-xs" style={{ color: MUTED }}>
+                            <a href={`mailto:${w.email}`} className="text-xs text-spark-meta hover:text-spark-text">
                               {w.email}
                             </a>
                             {w.note ? (
-                              <span className="text-xs italic" style={{ color: MUTED }}>
+                              <span className="text-xs italic text-spark-meta">
                                 “{w.note}”
                               </span>
                             ) : null}
                             {w.joinedAt ? (
-                              <span className="mono text-[10.5px] ml-auto" style={{ color: MUTED }}>
+                              <span className="mono text-[10.5px] text-spark-meta ml-auto">
                                 Joined {fmtJoinedAt(w.joinedAt)}
                               </span>
                             ) : null}
@@ -859,7 +839,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
       {board.pending.length ? (
         <div className="space-y-2">
           <div>
-            <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: MUTED }}>
+            <p className="label-mini text-spark-meta">
               NOT ON THE BOARD YET
             </p>
             <p className="spark-support text-xs mt-1">
@@ -867,37 +847,35 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
               shifts.
             </p>
           </div>
-          <ul className="divide-y" style={{ borderColor: "rgba(var(--spark-ink-rgb),0.08)" }}>
+          <ul className="divide-y divide-spark-hairline">
             {board.pending.map((p) => (
               <li
                 key={p.id}
                 className="py-2 flex flex-wrap items-center gap-x-4 gap-y-1"
-                style={{ borderColor: "rgba(var(--spark-ink-rgb),0.08)" }}
               >
                 <div className="min-w-[220px] flex-1">
-                  <p className="text-sm">
+                  <p className="text-sm text-spark-text">
                     {startsOnLabel(p.startsOn)} · {p.name}
                   </p>
-                  <p className="mono text-[10px] mt-0.5" style={{ letterSpacing: "0.12em", color: MUTED }}>
+                  <p className="mono text-[10px] tracking-[0.12em] text-spark-meta mt-0.5">
                     {[p.market, `${p.openShifts} BA${p.openShifts === 1 ? "" : "s"}`].filter(Boolean).join(" · ").toUpperCase()}{" "}
                     ·{" "}
-                    <a href={p.requestUrl} className="underline">
+                    <a href={p.requestUrl} className="underline text-spark-secondary hover:text-spark-text">
                       {p.requestCode}
                     </a>
                   </p>
                 </div>
-                <span className="text-xs" style={{ color: p.actionLabel ? ORANGE : MUTED }}>
+                <span className={`text-xs ${p.actionLabel ? "text-spark-orange font-medium" : "text-spark-meta"}`}>
                   {p.reasonLabel}
                 </span>
                 {p.actionLabel ? (
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-primary"
+                  <SparkPrimaryButton
+                    className="!px-2.5 !py-1 !text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
                     disabled={postingPlan === p.id}
                     onClick={() => onPlanAction(p)}
                   >
                     {postingPlan === p.id ? "Posting…" : p.actionLabel}
-                  </button>
+                  </SparkPrimaryButton>
                 ) : null}
               </li>
             ))}

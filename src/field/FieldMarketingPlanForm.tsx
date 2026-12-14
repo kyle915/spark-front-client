@@ -1,3 +1,5 @@
+import SparkGhostButton from "@/shared/SparkGhostButton";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import type { Manager } from "./fieldMarketingTypes";
 import {
   TIME_OPTIONS,
@@ -7,6 +9,16 @@ import {
   showsPours,
 } from "./fieldMarketingRules";
 import { PLAN_ACTIVITIES, SUPPORT_TYPES, type PlanFormState } from "./fieldMarketingForm";
+
+const LABEL_TEXT_CLASS = "block text-xs font-medium text-spark-secondary";
+const FIELD_INPUT_CLASS =
+  "w-full rounded-lg border border-spark-border bg-spark-surface text-spark-text placeholder:text-spark-meta px-3 py-1.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20 disabled:opacity-50 disabled:cursor-not-allowed";
+const FIELD_SELECT_CLASS =
+  "w-full rounded-lg border border-spark-border bg-spark-surface text-spark-text px-3 py-1.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20 disabled:opacity-50 disabled:cursor-not-allowed";
+const FIELD_TEXTAREA_CLASS =
+  "w-full rounded-lg border border-spark-border bg-spark-surface text-spark-text placeholder:text-spark-meta px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20 disabled:opacity-50 disabled:cursor-not-allowed";
+const CHECKBOX_CLASS =
+  "h-4 w-4 rounded border border-spark-border accent-[var(--spark-lime)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20";
 
 type Props = {
   form: PlanFormState;
@@ -38,14 +50,14 @@ export default function FieldMarketingPlanForm({
 
   return (
     <section className="spark-card p-5 space-y-4">
-      <p className="label-mini" style={{ color: "var(--spark-text-meta)" }}>
+      <p className="label-mini text-spark-meta">
         {editing ? `Edit · ${form.name || "plan"}` : "Add to plan"}
       </p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <label className="text-sm space-y-1">
-          <span className="opacity-70">Market / RMM</span>
+        <label className="text-sm space-y-1.5">
+          <span className={LABEL_TEXT_CLASS}>Market / RMM</span>
           <select
-            className="input input-bordered w-full input-sm"
+            className={FIELD_SELECT_CLASS}
             value={form.market}
             onChange={(e) => set({ market: e.target.value })}
           >
@@ -56,10 +68,10 @@ export default function FieldMarketingPlanForm({
             ))}
           </select>
         </label>
-        <label className="text-sm space-y-1">
-          <span className="opacity-70">Activity</span>
+        <label className="text-sm space-y-1.5">
+          <span className={LABEL_TEXT_CLASS}>Activity</span>
           <select
-            className="input input-bordered w-full input-sm"
+            className={FIELD_SELECT_CLASS}
             value={form.activity}
             onChange={(e) => set({ activity: e.target.value })}
           >
@@ -70,30 +82,30 @@ export default function FieldMarketingPlanForm({
             ))}
           </select>
         </label>
-        <label className="text-sm space-y-1">
-          <span className="opacity-70">Name</span>
+        <label className="text-sm space-y-1.5">
+          <span className={LABEL_TEXT_CLASS}>Name</span>
           <input
-            className="input input-bordered w-full input-sm"
+            className={FIELD_INPUT_CLASS}
             value={form.name}
             onChange={(e) => set({ name: e.target.value })}
             placeholder="Wynwood product drop"
           />
         </label>
-        <label className="text-sm space-y-1">
-          <span className="opacity-70">Date</span>
+        <label className="text-sm space-y-1.5">
+          <span className={LABEL_TEXT_CLASS}>Date</span>
           <input
             type="date"
-            className="input input-bordered w-full input-sm"
+            className={FIELD_INPUT_CLASS}
             value={form.startsOn}
             onChange={(e) => set({ startsOn: e.target.value })}
           />
         </label>
         {staffed ? (
           <>
-            <label className="text-sm space-y-1">
-              <span className="opacity-70">Start time</span>
+            <label className="text-sm space-y-1.5">
+              <span className={LABEL_TEXT_CLASS}>Start time</span>
               <select
-                className="input input-bordered w-full input-sm"
+                className={FIELD_SELECT_CLASS}
                 value={form.startTime}
                 onChange={(e) => set({ startTime: e.target.value })}
               >
@@ -105,10 +117,10 @@ export default function FieldMarketingPlanForm({
                 ))}
               </select>
             </label>
-            <label className="text-sm space-y-1">
-              <span className="opacity-70">End time</span>
+            <label className="text-sm space-y-1.5">
+              <span className={LABEL_TEXT_CLASS}>End time</span>
               <select
-                className="input input-bordered w-full input-sm"
+                className={FIELD_SELECT_CLASS}
                 value={form.endTime}
                 disabled={!form.startTime}
                 onChange={(e) => set({ endTime: e.target.value })}
@@ -124,36 +136,37 @@ export default function FieldMarketingPlanForm({
           </>
         ) : null}
         {showsDays(activity) ? (
-          <label className="text-sm space-y-1">
-            <span className="opacity-70">Days</span>
+          <label className="text-sm space-y-1.5">
+            <span className={LABEL_TEXT_CLASS}>Days</span>
             <input
               inputMode="numeric"
-              className="input input-bordered w-full input-sm"
+              className={`${FIELD_INPUT_CLASS} tab-num`}
               value={form.days}
               onChange={(e) => set({ days: e.target.value })}
             />
           </label>
         ) : null}
         {showsDays(activity) ? (
-          <label className="text-sm flex items-center gap-2 self-end pb-1.5">
+          <label className="text-sm flex items-center gap-2 self-end pb-1.5 cursor-pointer">
             <input
               type="checkbox"
-              className="checkbox checkbox-xs"
+              className={CHECKBOX_CLASS}
               checked={form.setupDay}
               onChange={(e) => set({ setupDay: e.target.checked })}
             />
-            <span className="opacity-80">
-              Setup / load-in day <span className="opacity-60">(doesn't count as an event day)</span>
+            <span className="text-xs text-spark-text">
+              Setup / load-in day{" "}
+              <span className="text-spark-meta">(doesn't count as an event day)</span>
             </span>
           </label>
         ) : null}
         {staffed ? (
-          <label className="text-sm space-y-1">
-            <span className="opacity-70">
+          <label className="text-sm space-y-1.5">
+            <span className={LABEL_TEXT_CLASS}>
               Sampling format{activity === "guerilla" ? "" : " (optional)"}
             </span>
             <select
-              className="input input-bordered w-full input-sm"
+              className={FIELD_SELECT_CLASS}
               value={form.samplingFormat}
               onChange={(e) => set({ samplingFormat: e.target.value })}
             >
@@ -164,10 +177,10 @@ export default function FieldMarketingPlanForm({
           </label>
         ) : null}
         {activity === "sales_support" ? (
-          <label className="text-sm space-y-1">
-            <span className="opacity-70">Sales support</span>
+          <label className="text-sm space-y-1.5">
+            <span className={LABEL_TEXT_CLASS}>Sales support</span>
             <select
-              className="input input-bordered w-full input-sm"
+              className={FIELD_SELECT_CLASS}
               value={form.supportType}
               onChange={(e) => set({ supportType: e.target.value })}
             >
@@ -180,29 +193,29 @@ export default function FieldMarketingPlanForm({
           </label>
         ) : null}
         {activity === "sales_support" && form.supportType === "other" ? (
-          <label className="text-sm space-y-1">
-            <span className="opacity-70">What kind</span>
+          <label className="text-sm space-y-1.5">
+            <span className={LABEL_TEXT_CLASS}>What kind</span>
             <input
-              className="input input-bordered w-full input-sm"
+              className={FIELD_INPUT_CLASS}
               value={form.supportOther}
               onChange={(e) => set({ supportOther: e.target.value })}
             />
           </label>
         ) : null}
-        <label className="text-sm space-y-1 md:col-span-2">
-          <span className="opacity-70">Address</span>
+        <label className="text-sm space-y-1.5 md:col-span-2">
+          <span className={LABEL_TEXT_CLASS}>Address</span>
           <input
-            className="input input-bordered w-full input-sm"
+            className={FIELD_INPUT_CLASS}
             value={form.address}
             onChange={(e) => set({ address: e.target.value })}
             placeholder="Required before Ignite can execute"
           />
         </label>
         {showSkus ? (
-          <fieldset className="text-sm space-y-1 md:col-span-2">
-            <legend className="opacity-70">SKUs</legend>
+          <fieldset className="text-sm space-y-1.5 md:col-span-2">
+            <legend className={LABEL_TEXT_CLASS}>SKUs</legend>
             {skuOptions.length === 0 ? (
-              <p className="text-xs opacity-60">
+              <p className="text-xs text-spark-meta">
                 Black Cherry 10mg, Strawberry Lemonade 10mg, Watermelon Limeade 10mg,
                 and Nonactive are not in the Torch catalog yet.
               </p>
@@ -211,10 +224,17 @@ export default function FieldMarketingPlanForm({
                 {skuOptions.map((name) => {
                   const on = form.skuNames.includes(name);
                   return (
-                    <label key={name} className="inline-flex items-center gap-1.5 text-xs">
+                    <label
+                      key={name}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs cursor-pointer transition ${
+                        on
+                          ? "border-spark-text/40 bg-spark-surface-2 text-spark-text font-medium"
+                          : "border-spark-border bg-spark-surface text-spark-secondary hover:text-spark-text"
+                      }`}
+                    >
                       <input
                         type="checkbox"
-                        className="checkbox checkbox-xs"
+                        className={CHECKBOX_CLASS}
                         checked={on}
                         onChange={() =>
                           set({
@@ -224,7 +244,7 @@ export default function FieldMarketingPlanForm({
                           })
                         }
                       />
-                      {name}
+                      <span>{name}</span>
                     </label>
                   );
                 })}
@@ -233,10 +253,10 @@ export default function FieldMarketingPlanForm({
           </fieldset>
         ) : null}
         {staffed ? (
-          <label className="text-sm space-y-1">
-            <span className="opacity-70">Need field support?</span>
+          <label className="text-sm space-y-1.5">
+            <span className={LABEL_TEXT_CLASS}>Need field support?</span>
             <select
-              className="input input-bordered w-full input-sm"
+              className={FIELD_SELECT_CLASS}
               value={form.needsFieldSupport ? "yes" : "no"}
               onChange={(e) => set({ needsFieldSupport: e.target.value === "yes" })}
             >
@@ -247,19 +267,19 @@ export default function FieldMarketingPlanForm({
         ) : null}
         {staffed && form.needsFieldSupport ? (
           <>
-            <label className="text-sm space-y-1">
-              <span className="opacity-70">Brand ambassadors</span>
+            <label className="text-sm space-y-1.5">
+              <span className={LABEL_TEXT_CLASS}>Brand ambassadors</span>
               <input
                 inputMode="numeric"
-                className="input input-bordered w-full input-sm"
+                className={`${FIELD_INPUT_CLASS} tab-num`}
                 value={form.ambassadorCount}
                 onChange={(e) => set({ ambassadorCount: e.target.value })}
               />
             </label>
-            <label className="text-sm space-y-1 md:col-span-2">
-              <span className="opacity-70">Scope</span>
+            <label className="text-sm space-y-1.5 md:col-span-2">
+              <span className={LABEL_TEXT_CLASS}>Scope</span>
               <input
-                className="input input-bordered w-full input-sm"
+                className={FIELD_INPUT_CLASS}
                 value={form.supportScope}
                 onChange={(e) => set({ supportScope: e.target.value })}
                 placeholder="What you need on site"
@@ -268,11 +288,11 @@ export default function FieldMarketingPlanForm({
           </>
         ) : null}
         {showsCans(activity) ? (
-          <label className="text-sm space-y-1">
-            <span className="opacity-70">Planned full cans</span>
+          <label className="text-sm space-y-1.5">
+            <span className={LABEL_TEXT_CLASS}>Planned full cans</span>
             <input
               inputMode="numeric"
-              className="input input-bordered w-full input-sm"
+              className={`${FIELD_INPUT_CLASS} tab-num`}
               value={form.plannedFullCans}
               onChange={(e) => set({ plannedFullCans: e.target.value })}
               placeholder="Blank = not forecast"
@@ -280,31 +300,31 @@ export default function FieldMarketingPlanForm({
           </label>
         ) : null}
         {showsPours(activity) ? (
-          <label className="text-sm space-y-1">
-            <span className="opacity-70">Planned 4oz pours</span>
+          <label className="text-sm space-y-1.5">
+            <span className={LABEL_TEXT_CLASS}>Planned 4oz pours</span>
             <input
               inputMode="numeric"
-              className="input input-bordered w-full input-sm"
+              className={`${FIELD_INPUT_CLASS} tab-num`}
               value={form.plannedPourSamples}
               onChange={(e) => set({ plannedPourSamples: e.target.value })}
               placeholder="Blank = not forecast"
             />
           </label>
         ) : null}
-        <label className="text-sm space-y-1">
-          <span className="opacity-70">Planned emails</span>
+        <label className="text-sm space-y-1.5">
+          <span className={LABEL_TEXT_CLASS}>Planned emails</span>
           <input
             inputMode="numeric"
-            className="input input-bordered w-full input-sm"
+            className={`${FIELD_INPUT_CLASS} tab-num`}
             value={form.plannedEmails}
             onChange={(e) => set({ plannedEmails: e.target.value })}
             placeholder="Blank = not forecast"
           />
         </label>
-        <label className="text-sm space-y-1 md:col-span-2 xl:col-span-4">
-          <span className="opacity-70">Notes</span>
+        <label className="text-sm space-y-1.5 md:col-span-2 xl:col-span-4">
+          <span className={LABEL_TEXT_CLASS}>Notes</span>
           <textarea
-            className="textarea textarea-bordered w-full textarea-sm"
+            className={FIELD_TEXTAREA_CLASS}
             rows={2}
             value={form.notes}
             onChange={(e) => set({ notes: e.target.value })}
@@ -312,31 +332,33 @@ export default function FieldMarketingPlanForm({
         </label>
       </div>
       {error ? (
-        <p className="text-sm font-medium" role="alert" style={{ color: "var(--spark-flag-ink, #a8340f)" }}>
+        <p className="text-sm font-medium text-spark-orange" role="alert">
           {error}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="spark-btn-ghost"
+        <SparkGhostButton
           disabled={saving}
           onClick={() => onSave(false)}
+          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
         >
           {editing ? "Save changes" : "Save draft"}
-        </button>
-        <button
-          type="button"
-          className="spark-btn-primary"
+        </SparkGhostButton>
+        <SparkPrimaryButton
           disabled={saving}
           onClick={() => onSave(true)}
+          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
         >
           Save + book with Ignite
-        </button>
+        </SparkPrimaryButton>
         {editing ? (
-          <button type="button" className="spark-btn-ghost" disabled={saving} onClick={onCancel}>
+          <SparkGhostButton
+            disabled={saving}
+            onClick={onCancel}
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
+          >
             Cancel
-          </button>
+          </SparkGhostButton>
         ) : null}
       </div>
     </section>

@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s65",
+    date: "December 13, 2026",
+    title: "Instant Program Reports & Approvals, Actionable Ask Spark Follow-Up Chips, Synced Store Triage & Unified Sliding Report Filters",
+    items: [
+      "Program Reports and Approvals now hydrate in a single combined request behind layout-matched skeletons—cutting pop-in across standalone Reports, the embedded Home Program Report tab, and My Approvals while adding desktop keyboard triage hints (J/K, Space, A, D).",
+      "Ask Spark now connects directly to your recommended next actions and surfaces compact 1-click inline action pills (+ Wave, Store profile, Build Buyer Pack, and Draft RMM email) right beneath answers citing stores, restock alerts, or buyer opportunities.",
+      "Store Profiles and Account Map store drawers now stay synced with your Home Recommended Actions triage—letting you schedule a repeat wave, draft a regional manager email, or mark a door Done / Snooze 7d from whichever store view you have open.",
+      "Sliding studio filter tabs and clean bottom hairline meters now unify Shelf & Voice, SKU Scorecard, shared date pickers, Store Profiles, and refreshed Field Marketing planning forms across light and dark mode.",
+    ],
+  },
+  {
     id: "2026-12-13s64",
     date: "December 13, 2026",
     title: "Faster Single-Load Dashboards, Unified Recommended Actions Workbench, Cleaner Financial Report Tables & Print-Ready Buyer Leave-Behinds",

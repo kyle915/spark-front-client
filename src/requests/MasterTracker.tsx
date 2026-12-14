@@ -15,6 +15,9 @@ import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate, fetchQuery } from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { MasterTrackerOverviewQuery } from "@/api/queries/MasterTrackerOverviewQuery";
+import type { MasterTrackerOverviewQuery as MasterTrackerOverviewQueryType } from "@api/queries/__generated__/MasterTrackerOverviewQuery.graphql";
 import { TrackerListQuery } from "@/api/queries/TrackerListQuery";
 import type { TrackerListQuery as TrackerListQueryType } from "@api/queries/__generated__/TrackerListQuery.graphql";
 import { TrackerStatusCountsQuery } from "@/api/queries/TrackerStatusCountsQuery";
@@ -2242,6 +2245,253 @@ const reqCodeOf = (id: string): string => id.slice(-4).toUpperCase();
 
 const TRACKER_PAGE_SIZE = 50;
 
+const parseReqNeedle = (search: string): string | null => {
+  const m = search.trim().match(/^req[-\s]*([a-z0-9]{1,4})$/i);
+  return m ? m[1].toUpperCase() : null;
+};
+
+const buildTrackerCountsFilters = ({
+  tenantId,
+  rmmFilter,
+  dateRange,
+  customRange,
+  territoryArgs,
+  schedulingFilter,
+  marketFilter,
+  planId,
+  reqNeedle,
+}: {
+  tenantId: string;
+  rmmFilter: string;
+  dateRange: TrackerDateRange;
+  customRange: TrackerCustomRange | null;
+  territoryArgs: ReturnType<typeof territoryFilterArgs>;
+  schedulingFilter: string;
+  marketFilter: string;
+  planId: string | null;
+  reqNeedle: string | null;
+}) => {
+  const dateBounds = reqNeedle
+    ? {}
+    : trackerDateRangeToServer(dateRange, customRange);
+  return {
+    tenantId,
+    rmmAsigned: rmmFilter === "all" ? null : rmmFilter,
+    ...dateBounds,
+    ...territoryArgs,
+    // Status intentionally omitted — trackerStatusCounts ignores it
+    // server-side too, but don't send a chip filter that could confuse
+    // future schema changes.
+    schedulingStatus:
+      reqNeedle || !isSchedulingStatus(schedulingFilter)
+        ? null
+        : schedulingFilter,
+    unstaffed: reqNeedle ? null : staffingFlag(schedulingFilter),
+    stateCode: reqNeedle || marketFilter === "all" ? null : marketFilter,
+    activationPlanId: reqNeedle || !planId ? null : planId,
+  };
+};
+
+const buildTrackerListFilters = ({
+  tenantId,
+  rmmFilter,
+  dateRange,
+  customRange,
+  activeStatus,
+  sortMode,
+  territoryArgs,
+  schedulingFilter,
+  marketFilter,
+  planId,
+  reqNeedle,
+}: {
+  tenantId: string | null;
+  rmmFilter: string;
+  dateRange: TrackerDateRange;
+  customRange: TrackerCustomRange | null;
+  activeStatus: string;
+  sortMode: TrackerHeaderSortMode;
+  territoryArgs: ReturnType<typeof territoryFilterArgs>;
+  schedulingFilter: string;
+  marketFilter: string;
+  planId: string | null;
+  reqNeedle: string | null;
+}) => {
+  if (!tenantId) return null;
+  const dateBounds = reqNeedle
+    ? {}
+    : trackerDateRangeToServer(dateRange, customRange);
+  const statusBounds = reqNeedle ? {} : trackerStatusToServer(activeStatus);
+  const sortBounds = reqNeedle ? {} : trackerSortToServer(toServerSortMode(sortMode));
+  return {
+    tenantId,
+    rmmAsigned: rmmFilter === "all" ? null : rmmFilter,
+    ...dateBounds,
+    ...statusBounds,
+    ...sortBounds,
+    ...territoryArgs,
+    schedulingStatus:
+      reqNeedle || !isSchedulingStatus(schedulingFilter)
+        ? null
+        : schedulingFilter,
+    unstaffed: reqNeedle ? null : staffingFlag(schedulingFilter),
+    stateCode: reqNeedle || marketFilter === "all" ? null : marketFilter,
+    activationPlanId: reqNeedle || !planId ? null : planId,
+  };
+};
+
+/**
+ * Single composite GraphQL hydrator for `/requests` (`MasterTracker`).
+ * Hydrates both `requests` (page 1) and `trackerStatusCounts` in 1 network
+ * round-trip so `TrackerStatusCountsLoader` and `MasterTrackerInner` read
+ * synchronously from Relay's normalized store via `store-or-network`.
+ */
+const MasterTrackerOverviewHydrator: React.FC<{
+  tenantId: string;
+  activeStatus: string;
+  search: string;
+  rmmFilter: string;
+  dateRange: TrackerDateRange;
+  customRange: TrackerCustomRange | null;
+  sortMode: TrackerHeaderSortMode;
+  marketFilter: string;
+  schedulingFilter: string;
+  planId: string | null;
+  territoryScope: ActiveTerritoryScope;
+  refreshKey: number;
+  children: React.ReactNode;
+}> = ({
+  tenantId,
+  activeStatus,
+  search,
+  rmmFilter,
+  dateRange,
+  customRange,
+  sortMode,
+  marketFilter,
+  schedulingFilter,
+  planId,
+  territoryScope,
+  refreshKey,
+  children,
+}) => {
+  const reqNeedle = useMemo(() => parseReqNeedle(search), [search]);
+  const territoryArgs = useMemo(
+    () => territoryFilterArgs(territoryScope),
+    [territoryScope],
+  );
+  const territoryKey = useMemo(
+    () => trackerTerritoryKey(territoryArgs.states, territoryArgs.chains),
+    [territoryArgs],
+  );
+
+  const listFilters = useMemo(
+    () =>
+      buildTrackerListFilters({
+        tenantId,
+        rmmFilter,
+        dateRange,
+        customRange,
+        activeStatus,
+        sortMode,
+        territoryArgs,
+        schedulingFilter,
+        marketFilter,
+        planId,
+        reqNeedle,
+      }),
+    [
+      tenantId,
+      rmmFilter,
+      dateRange,
+      customRange,
+      activeStatus,
+      sortMode,
+      territoryArgs,
+      schedulingFilter,
+      marketFilter,
+      planId,
+      reqNeedle,
+    ],
+  );
+
+  const countsFilters = useMemo(
+    () =>
+      buildTrackerCountsFilters({
+        tenantId,
+        rmmFilter,
+        dateRange,
+        customRange,
+        territoryArgs,
+        schedulingFilter,
+        marketFilter,
+        planId,
+        reqNeedle,
+      }),
+    [
+      tenantId,
+      rmmFilter,
+      dateRange,
+      customRange,
+      territoryArgs,
+      schedulingFilter,
+      marketFilter,
+      planId,
+      reqNeedle,
+    ],
+  );
+
+  const overviewKey = useMemo(
+    () =>
+      [
+        tenantId,
+        rmmFilter,
+        dateRange,
+        customRange?.startDate ?? "",
+        customRange?.endDate ?? "",
+        activeStatus,
+        sortMode,
+        schedulingFilter,
+        marketFilter,
+        planId ?? "",
+        search,
+        territoryKey,
+        refreshKey,
+      ].join("|"),
+    [
+      tenantId,
+      rmmFilter,
+      dateRange,
+      customRange,
+      activeStatus,
+      sortMode,
+      schedulingFilter,
+      marketFilter,
+      planId,
+      search,
+      territoryKey,
+      refreshKey,
+    ],
+  );
+
+  useLazyLoadQuery<MasterTrackerOverviewQueryType>(
+    MasterTrackerOverviewQuery,
+    {
+      first: TRACKER_PAGE_SIZE,
+      after: null,
+      q: reqNeedle ? null : search || null,
+      listFilters,
+      countsFilters,
+    },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
+      fetchKey: overviewKey,
+    },
+  );
+
+  return <>{children}</>;
+};
+
 /**
  * Server status-chip + market totals. Independent of the paged rows query
  * so chips stay accurate past page 1 and while a status filter is active.
@@ -2273,10 +2523,7 @@ const TrackerStatusCountsLoader: React.FC<{
   onCounts,
   onMarkets,
 }) => {
-  const reqNeedle = useMemo(() => {
-    const m = search.trim().match(/^req[-\s]*([a-z0-9]{1,4})$/i);
-    return m ? m[1].toUpperCase() : null;
-  }, [search]);
+  const reqNeedle = useMemo(() => parseReqNeedle(search), [search]);
 
   const territoryArgs = useMemo(
     () => territoryFilterArgs(territoryScope),
@@ -2287,37 +2534,31 @@ const TrackerStatusCountsLoader: React.FC<{
     [territoryArgs],
   );
 
-  const filters = useMemo(() => {
-    const dateBounds = reqNeedle
-      ? {}
-      : trackerDateRangeToServer(dateRange, customRange);
-    return {
+  const filters = useMemo(
+    () =>
+      buildTrackerCountsFilters({
+        tenantId,
+        rmmFilter,
+        dateRange,
+        customRange,
+        territoryArgs,
+        schedulingFilter,
+        marketFilter,
+        planId,
+        reqNeedle,
+      }),
+    [
       tenantId,
-      rmmAsigned: rmmFilter === "all" ? null : rmmFilter,
-      ...dateBounds,
-      ...territoryArgs,
-      // Status intentionally omitted — trackerStatusCounts ignores it
-      // server-side too, but don't send a chip filter that could confuse
-      // future schema changes.
-      schedulingStatus:
-        reqNeedle || !isSchedulingStatus(schedulingFilter)
-          ? null
-          : schedulingFilter,
-      unstaffed: reqNeedle ? null : staffingFlag(schedulingFilter),
-      stateCode: reqNeedle || marketFilter === "all" ? null : marketFilter,
-      activationPlanId: reqNeedle || !planId ? null : planId,
-    };
-  }, [
-    tenantId,
-    rmmFilter,
-    dateRange,
-    customRange,
-    territoryArgs,
-    schedulingFilter,
-    marketFilter,
-    planId,
-    reqNeedle,
-  ]);
+      rmmFilter,
+      dateRange,
+      customRange,
+      territoryArgs,
+      schedulingFilter,
+      marketFilter,
+      planId,
+      reqNeedle,
+    ],
+  );
 
   const filterKey = useMemo(
     () =>
@@ -2355,7 +2596,7 @@ const TrackerStatusCountsLoader: React.FC<{
       q: reqNeedle ? null : search || null,
     },
     {
-      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchPolicy: "store-or-network",
       fetchKey: filterKey,
     },
   );
@@ -2447,10 +2688,7 @@ const MasterTrackerInner: React.FC<{
   const { tenantId } = useAuthStore();
   const environment = useRelayEnvironment();
 
-  const reqNeedle = useMemo(() => {
-    const m = search.trim().match(/^req[-\s]*([a-z0-9]{1,4})$/i);
-    return m ? m[1].toUpperCase() : null;
-  }, [search]);
+  const reqNeedle = useMemo(() => parseReqNeedle(search), [search]);
 
   const territoryArgs = useMemo(
     () => territoryFilterArgs(territoryScope),
@@ -2461,41 +2699,35 @@ const MasterTrackerInner: React.FC<{
     [territoryArgs],
   );
 
-  const serverFilters = useMemo(() => {
-    if (!tenantId) return null;
-    const dateBounds = reqNeedle
-      ? {}
-      : trackerDateRangeToServer(dateRange, customRange);
-    const statusBounds = reqNeedle ? {} : trackerStatusToServer(activeStatus);
-    const sortBounds = reqNeedle ? {} : trackerSortToServer(toServerSortMode(sortMode));
-    return {
+  const serverFilters = useMemo(
+    () =>
+      buildTrackerListFilters({
+        tenantId: tenantId ?? null,
+        rmmFilter,
+        dateRange,
+        customRange,
+        activeStatus,
+        sortMode,
+        territoryArgs,
+        schedulingFilter,
+        marketFilter,
+        planId,
+        reqNeedle,
+      }),
+    [
       tenantId,
-      rmmAsigned: rmmFilter === "all" ? null : rmmFilter,
-      ...dateBounds,
-      ...statusBounds,
-      ...sortBounds,
-      ...territoryArgs,
-      schedulingStatus:
-        reqNeedle || !isSchedulingStatus(schedulingFilter)
-          ? null
-          : schedulingFilter,
-      unstaffed: reqNeedle ? null : staffingFlag(schedulingFilter),
-      stateCode: reqNeedle || marketFilter === "all" ? null : marketFilter,
-      activationPlanId: reqNeedle || !planId ? null : planId,
-    };
-  }, [
-    tenantId,
-    rmmFilter,
-    dateRange,
-    customRange,
-    activeStatus,
-    sortMode,
-    territoryArgs,
-    schedulingFilter,
-    marketFilter,
-    planId,
-    reqNeedle,
-  ]);
+      rmmFilter,
+      dateRange,
+      customRange,
+      activeStatus,
+      sortMode,
+      territoryArgs,
+      schedulingFilter,
+      marketFilter,
+      planId,
+      reqNeedle,
+    ],
+  );
 
   const filterKey = useMemo(
     () =>
@@ -2539,7 +2771,7 @@ const MasterTrackerInner: React.FC<{
       filters: serverFilters,
     },
     {
-      fetchPolicy: listRefreshKey > 0 ? "network-only" : "store-and-network",
+      fetchPolicy: "store-or-network",
       fetchKey: filterKey,
     },
   );
@@ -2907,9 +3139,12 @@ export default function MasterTracker() {
   const [rmmList, setRmmList] = useState<Mentionable[]>([]);
   const [planList, setPlanList] = useState<PlanOption[]>([]);
   const [adminList, setAdminList] = useState<Mentionable[]>([]);
-  // Defer UsersQuery until someone expands Notes — most tracker visits
-  // never open the @-mention panel.
+  // Defer UsersQuery, RmmClientsQuery, and ActivationPlansQuery until the user
+  // opens the relevant filter popover, Notes/@-mention panel, or plan-attach
+  // bulk bar — or when an active URL/filter parameter needs label lookup.
   const [needAdminRoster, setNeedAdminRoster] = useState(false);
+  const [needRmmRoster, setNeedRmmRoster] = useState(false);
+  const [needPlanRoster, setNeedPlanRoster] = useState(false);
   const [visibleRows, setVisibleRows] = useState<Row[]>([]);
   const [rowsReady, setRowsReady] = useState(false);
   const [rowEdits, setRowEdits] = useState<Record<string, TrackerQuickEditPatch>>(
@@ -4127,39 +4362,44 @@ export default function MasterTracker() {
                 ]}
               />
               {tenantId ? (
-                <TrackerFilterPopover
-                  label="Plan"
-                  value={planId ?? "all"}
-                  searchable
-                  onChange={(v) => setPlanFilter(v === "all" ? null : v)}
-                  options={[
-                    { value: "all", label: "All plans" },
-                    ...planList.map((p) => ({
-                      value: p.id,
-                      label: p.name,
-                      count: p.requestCount,
-                    })),
-                  ]}
-                  footer={
-                    planId ? (
-                      <Link
-                        to={`/plans/${planList.find((p) => p.id === planId)?.uuid ?? ""}`}
-                        className="font-semibold hover:underline"
-                        style={{ color: "var(--spark-lime)" }}
-                      >
-                        Open selected plan ↗
-                      </Link>
-                    ) : (
-                      <Link
-                        to={torchProgram ? "/field-marketing" : "/plans"}
-                        className="hover:underline"
-                        style={{ color: "var(--spark-text-meta)" }}
-                      >
-                        Manage plans ↗
-                      </Link>
-                    )
-                  }
-                />
+                <div
+                  onPointerDown={() => setNeedPlanRoster(true)}
+                  onFocusCapture={() => setNeedPlanRoster(true)}
+                >
+                  <TrackerFilterPopover
+                    label="Plan"
+                    value={planId ?? "all"}
+                    searchable
+                    onChange={(v) => setPlanFilter(v === "all" ? null : v)}
+                    options={[
+                      { value: "all", label: "All plans" },
+                      ...planList.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                        count: p.requestCount,
+                      })),
+                    ]}
+                    footer={
+                      planId ? (
+                        <Link
+                          to={`/plans/${planList.find((p) => p.id === planId)?.uuid ?? ""}`}
+                          className="font-semibold hover:underline"
+                          style={{ color: "var(--spark-lime)" }}
+                        >
+                          Open selected plan ↗
+                        </Link>
+                      ) : (
+                        <Link
+                          to={torchProgram ? "/field-marketing" : "/plans"}
+                          className="hover:underline"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          Manage plans ↗
+                        </Link>
+                      )
+                    }
+                  />
+                </div>
               ) : null}
               <TrackerFilterPopover
                 label="Staffing"
@@ -4189,16 +4429,21 @@ export default function MasterTracker() {
                 ]}
               />
               {tenantId ? (
-                <TrackerFilterPopover
-                  label="RMM"
-                  value={rmmFilter}
-                  searchable
-                  onChange={setRmmFilter}
-                  options={[
-                    { value: "all", label: "All RMMs" },
-                    ...rmmList.map((r) => ({ value: r.id, label: r.name })),
-                  ]}
-                />
+                <div
+                  onPointerDown={() => setNeedRmmRoster(true)}
+                  onFocusCapture={() => setNeedRmmRoster(true)}
+                >
+                  <TrackerFilterPopover
+                    label="RMM"
+                    value={rmmFilter}
+                    searchable
+                    onChange={setRmmFilter}
+                    options={[
+                      { value: "all", label: "All RMMs" },
+                      ...rmmList.map((r) => ({ value: r.id, label: r.name })),
+                    ]}
+                  />
+                </div>
               ) : null}
               <TrackerFilterPopover
                 label="Type"
@@ -4304,290 +4549,354 @@ export default function MasterTracker() {
           </div>
         ) : null}
 
-        {/* Background loaders: populate RMM & Plan rosters on demand when Refine
-            opens or a filter is active, plus status-chip counts and @-mentions. */}
-        {tenantId && (refineOpen || rmmFilter !== "all" || needAdminRoster) && (
-          <Suspense fallback={null}>
-            <RmmRosterLoader tenantId={tenantId} onRmms={setRmmList} />
-          </Suspense>
-        )}
-        {tenantId && (refineOpen || Boolean(planId)) && (
-          <Suspense fallback={null}>
-            <PlanRosterLoader tenantId={tenantId} onPlans={setPlanList} />
-          </Suspense>
-        )}
-        {tenantId && needAdminRoster && (
-          <Suspense fallback={null}>
-            <AdminMentionablesLoader
-              tenantId={tenantId}
-              onLoaded={setAdminList}
-            />
-          </Suspense>
-        )}
+        {/* Deferred catalog loaders: mount ONLY when the filter popover, Notes
+            @-mention panel, or bulk plan-attach bar is open, or when an active
+            URL/filter parameter (`rmm`, `plan`, `assignee`) needs label lookup. */}
+        {(() => {
+          const hasRmmParam = Boolean(searchParams.get("rmm"));
+          const hasAssigneeParam = Boolean(searchParams.get("assignee"));
+          const shouldLoadRmmRoster =
+            Boolean(tenantId) &&
+            (moreFiltersOpen ||
+              needRmmRoster ||
+              rmmFilter !== "all" ||
+              needAdminRoster ||
+              hasRmmParam ||
+              hasAssigneeParam);
+          const shouldLoadPlanRoster =
+            Boolean(tenantId) &&
+            (moreFiltersOpen ||
+              needPlanRoster ||
+              Boolean(planId) ||
+              (isAdmin && selectedIds.size > 0));
+          const shouldLoadAdminRoster =
+            Boolean(tenantId) && (needAdminRoster || hasAssigneeParam);
 
-        {tenantId && (
-          <Suspense fallback={null}>
-            <TrackerStatusCountsLoader
-              tenantId={tenantId}
-              search={search}
-              rmmFilter={rmmFilter}
-              dateRange={dateRange}
-              customRange={customRange}
-              marketFilter={marketFilter}
-              schedulingFilter={schedulingFilter}
-              planId={planId}
-              territoryScope={territoryScope}
-              refreshKey={refetchTick}
-              onCounts={handleCounts}
-              onMarkets={setMarkets}
-            />
-          </Suspense>
-        )}
+          return (
+            <>
+              {shouldLoadRmmRoster && tenantId ? (
+                <ErrorBoundary fallback={null}>
+                  <Suspense fallback={null}>
+                    <RmmRosterLoader tenantId={tenantId} onRmms={setRmmList} />
+                  </Suspense>
+                </ErrorBoundary>
+              ) : null}
+              {shouldLoadPlanRoster && tenantId ? (
+                <ErrorBoundary fallback={null}>
+                  <Suspense fallback={null}>
+                    <PlanRosterLoader tenantId={tenantId} onPlans={setPlanList} />
+                  </Suspense>
+                </ErrorBoundary>
+              ) : null}
+              {shouldLoadAdminRoster && tenantId ? (
+                <ErrorBoundary fallback={null}>
+                  <Suspense fallback={null}>
+                    <AdminMentionablesLoader
+                      tenantId={tenantId}
+                      onLoaded={setAdminList}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              ) : null}
+            </>
+          );
+        })()}
 
-        {rowsReady &&
-        (visibleRows.length > 0 ||
-          recapFilter !== "all" ||
-          schedulingFilter === STAFFING_UNSTAFFED) ? (
-          <div
-            data-testid="tracker-slice-summary-strip"
-            role="region"
-            aria-label="Filtered schedule summary"
-            className="spark-tracker-slice-bar"
-          >
-            <div className="spark-tracker-slice-metrics">
-              <span
-                className="mono text-xs uppercase tracking-[0.14em]"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                Slice · {sliceScopeText}
-              </span>
-              <span className="spark-tracker-slice-sep" aria-hidden="true" />
-              <span
-                data-testid="tracker-slice-booked-pending"
-                className="inline-flex flex-wrap items-center gap-1.5"
-              >
-                <span>
-                  <strong
-                    className="tab-num font-semibold"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    {sliceSummary.bookedCount.toLocaleString("en-US")}
-                  </strong>{" "}
-                  booked
-                </span>
-                <span aria-hidden="true" style={{ color: "var(--spark-text-meta)" }}>
-                  ·
-                </span>
-                <span>
-                  <strong
-                    className="tab-num font-semibold"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    {sliceSummary.pendingCount.toLocaleString("en-US")}
-                  </strong>{" "}
-                  pending
-                </span>
-                {sliceSummary.completedCount > 0 ? (
-                  <>
-                    <span aria-hidden="true" style={{ color: "var(--spark-text-meta)" }}>
-                      ·
-                    </span>
-                    <span>
-                      <strong
-                        className="tab-num font-semibold"
-                        style={{ color: "var(--spark-text)" }}
-                      >
-                        {sliceSummary.completedCount.toLocaleString("en-US")}
-                      </strong>{" "}
-                      done
-                    </span>
-                  </>
-                ) : null}
-              </span>
-              <span className="spark-tracker-slice-sep" aria-hidden="true" />
-              <button
-                type="button"
-                data-testid="tracker-slice-unstaffed-btn"
-                aria-pressed={schedulingFilter === STAFFING_UNSTAFFED}
-                onClick={() =>
-                  startFilterTransition(() =>
-                    setSchedulingFilter((prev) =>
-                      prev === STAFFING_UNSTAFFED ? "all" : STAFFING_UNSTAFFED,
-                    ),
-                  )
-                }
-                title={
-                  schedulingFilter === STAFFING_UNSTAFFED
-                    ? "Show all staffing states"
-                    : "Filter tracker to shifts with no ambassador assigned"
-                }
-                className={[
-                  "spark-tracker-slice-pill",
-                  schedulingFilter === STAFFING_UNSTAFFED
-                    ? "is-active"
-                    : sliceSummary.unstaffed72hCount > 0
-                      ? "is-alert"
-                      : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                <strong className="tab-num font-semibold">
-                  {sliceSummary.unstaffed72hCount.toLocaleString("en-US")}
-                </strong>
-                <span>
-                  {isClient
-                    ? "awaiting staffing ≤72h"
-                    : "unstaffed ≤72h"}
-                  {!isClient &&
-                  sliceSummary.unstaffedUpcomingCount >
-                    sliceSummary.unstaffed72hCount
-                    ? ` (${sliceSummary.unstaffedUpcomingCount.toLocaleString("en-US")} upcoming)`
-                    : ""}
-                </span>
-              </button>
-              <button
-                type="button"
-                data-testid="tracker-slice-recap-due-btn"
-                aria-pressed={recapFilter === "due"}
-                onClick={() =>
-                  startFilterTransition(() =>
-                    setRecapFilter((prev) => (prev === "due" ? "all" : "due")),
-                  )
-                }
-                title={
-                  recapFilter === "due"
-                    ? "Show all recap states"
-                    : "Filter loaded slice to past activations with an overdue recap"
-                }
-                className={[
-                  "spark-tracker-slice-pill",
-                  recapFilter === "due"
-                    ? "is-active"
-                    : sliceSummary.overdueRecapsCount > 0
-                      ? "is-alert"
-                      : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                <strong className="tab-num font-semibold">
-                  {sliceSummary.overdueRecapsCount.toLocaleString("en-US")}
-                </strong>
-                <span>
-                  {sliceSummary.overdueRecapsCount === 1
-                    ? "overdue recap"
-                    : "overdue recaps"}
-                </span>
-              </button>
-            </div>
-            <button
-              type="button"
-              data-testid="tracker-copy-dispatch-brief-btn"
-              disabled={visibleRows.length === 0}
-              onClick={() => void copyDispatchBrief()}
-              title={
-                isClient
-                  ? "Copy a paste-ready schedule and recap status summary for this filtered view"
-                  : "Copy a paste-ready staffing, 72h coverage, and overdue recap brief for ops or RMM threads"
-              }
-              className="spark-tracker-slice-brief-btn"
-            >
-              {briefCopied ? (
-                <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
-              ) : (
-                <Copy size={12.5} strokeWidth={1.9} aria-hidden="true" />
+        {(() => {
+          const trackerDataSection = (
+            <>
+              {tenantId && (
+                <Suspense fallback={null}>
+                  <TrackerStatusCountsLoader
+                    tenantId={tenantId}
+                    search={search}
+                    rmmFilter={rmmFilter}
+                    dateRange={dateRange}
+                    customRange={customRange}
+                    marketFilter={marketFilter}
+                    schedulingFilter={schedulingFilter}
+                    planId={planId}
+                    territoryScope={territoryScope}
+                    refreshKey={refetchTick}
+                    onCounts={handleCounts}
+                    onMarkets={setMarkets}
+                  />
+                </Suspense>
               )}
-              <span>
-                {briefCopied
-                  ? "Brief copied"
-                  : isClient
-                    ? "Copy Schedule Brief"
-                    : "Copy Dispatch Brief"}
-              </span>
-            </button>
-          </div>
-        ) : null}
 
-        {/* Table */}
-        <Suspense
-          fallback={<TrackerTableSkeleton selectionEnabled={isAdmin} />}
-        >
-          <div
-            className={
-              isFilterPending
-                ? "spark-pending-dim opacity-75 transition-opacity"
-                : "transition-opacity"
-            }
-          >
-          <MasterTrackerInner
-            listRefreshKey={refetchTick}
-            activeStatus={activeStatus}
-            search={search}
-            rmmFilter={rmmFilter}
-            typeFilter={typeFilter}
-            groupBy={groupBy}
-            dateRange={dateRange}
-            customRange={customRange}
-            sortMode={sortMode}
-            onSortColumn={handleSortColumn}
-            marketFilter={marketFilter}
-            schedulingFilter={schedulingFilter}
-            recapFilter={recapFilter}
-            planId={planId}
-            territoryScope={territoryScope}
-            selectedIds={selectedIds}
-            onToggleSelect={toggleSelect}
-            onToggleSelectAllVisible={toggleSelectAllVisible}
-            selectionEnabled={isAdmin}
-            kbdHintsOpen={kbdHintsOpen}
-            blockingOverlayOpen={
-              sheetMenuOpen ||
-              editingSheet ||
-              cancelDemoOpen ||
-              Boolean(
-                cloneSource || assignBaSource || postBoardSource || deleteSource,
-              )
-            }
-            rowEdits={rowEdits}
-            onRowPatched={handleRowPatched}
-            mentionables={[
-              ...rmmList,
-              ...(adminList.length > 0 ? adminList : ADMIN_ROSTER_FALLBACK),
-            ]}
-            onNotesOpened={() => setNeedAdminRoster(true)}
-            onVisibleRowsChange={handleVisibleRowsChange}
-            onTypesChange={setAvailableTypes}
-            onClone={(row) =>
-              setCloneSource({
-                id: row.uuid,
-                label: `${row.venue || "Request"} · ${row.dateLabel}`,
-              })
-            }
-            onAssignBa={(row) => {
-              if (row.eventId)
-                setAssignBaSource({
-                  eventId: row.eventId,
-                  eventDate: row.eventDate,
-                  eventAddress: row.eventAddress,
-                });
-            }}
-            onPostBoard={(row) => {
-              if (row.eventId)
-                setPostBoardSource({
-                  eventId: row.eventId,
-                  eventName: row.venue ?? null,
-                });
-            }}
-            onDelete={(row) =>
-              setDeleteSource({
-                id: row.id,
-                label: `${row.venue || "Request"} · ${row.dateLabel}`,
-              })
-            }
-          />
-          </div>
-        </Suspense>
+              {rowsReady &&
+              (visibleRows.length > 0 ||
+                recapFilter !== "all" ||
+                schedulingFilter === STAFFING_UNSTAFFED) ? (
+                <div
+                  data-testid="tracker-slice-summary-strip"
+                  role="region"
+                  aria-label="Filtered schedule summary"
+                  className="spark-tracker-slice-bar"
+                >
+                  <div className="spark-tracker-slice-metrics">
+                    <span
+                      className="mono text-xs uppercase tracking-[0.14em]"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Slice · {sliceScopeText}
+                    </span>
+                    <span className="spark-tracker-slice-sep" aria-hidden="true" />
+                    <span
+                      data-testid="tracker-slice-booked-pending"
+                      className="inline-flex flex-wrap items-center gap-1.5"
+                    >
+                      <span>
+                        <strong
+                          className="tab-num font-semibold"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {sliceSummary.bookedCount.toLocaleString("en-US")}
+                        </strong>{" "}
+                        booked
+                      </span>
+                      <span aria-hidden="true" style={{ color: "var(--spark-text-meta)" }}>
+                        ·
+                      </span>
+                      <span>
+                        <strong
+                          className="tab-num font-semibold"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {sliceSummary.pendingCount.toLocaleString("en-US")}
+                        </strong>{" "}
+                        pending
+                      </span>
+                      {sliceSummary.completedCount > 0 ? (
+                        <>
+                          <span aria-hidden="true" style={{ color: "var(--spark-text-meta)" }}>
+                            ·
+                          </span>
+                          <span>
+                            <strong
+                              className="tab-num font-semibold"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {sliceSummary.completedCount.toLocaleString("en-US")}
+                            </strong>{" "}
+                            done
+                          </span>
+                        </>
+                      ) : null}
+                    </span>
+                    <span className="spark-tracker-slice-sep" aria-hidden="true" />
+                    <button
+                      type="button"
+                      data-testid="tracker-slice-unstaffed-btn"
+                      aria-pressed={schedulingFilter === STAFFING_UNSTAFFED}
+                      onClick={() =>
+                        startFilterTransition(() =>
+                          setSchedulingFilter((prev) =>
+                            prev === STAFFING_UNSTAFFED ? "all" : STAFFING_UNSTAFFED,
+                          ),
+                        )
+                      }
+                      title={
+                        schedulingFilter === STAFFING_UNSTAFFED
+                          ? "Show all staffing states"
+                          : "Filter tracker to shifts with no ambassador assigned"
+                      }
+                      className={[
+                        "spark-tracker-slice-pill",
+                        schedulingFilter === STAFFING_UNSTAFFED
+                          ? "is-active"
+                          : sliceSummary.unstaffed72hCount > 0
+                            ? "is-alert"
+                            : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <strong className="tab-num font-semibold">
+                        {sliceSummary.unstaffed72hCount.toLocaleString("en-US")}
+                      </strong>
+                      <span>
+                        {isClient
+                          ? "awaiting staffing ≤72h"
+                          : "unstaffed ≤72h"}
+                        {!isClient &&
+                        sliceSummary.unstaffedUpcomingCount >
+                          sliceSummary.unstaffed72hCount
+                          ? ` (${sliceSummary.unstaffedUpcomingCount.toLocaleString("en-US")} upcoming)`
+                          : ""}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="tracker-slice-recap-due-btn"
+                      aria-pressed={recapFilter === "due"}
+                      onClick={() =>
+                        startFilterTransition(() =>
+                          setRecapFilter((prev) => (prev === "due" ? "all" : "due")),
+                        )
+                      }
+                      title={
+                        recapFilter === "due"
+                          ? "Show all recap states"
+                          : "Filter loaded slice to past activations with an overdue recap"
+                      }
+                      className={[
+                        "spark-tracker-slice-pill",
+                        recapFilter === "due"
+                          ? "is-active"
+                          : sliceSummary.overdueRecapsCount > 0
+                            ? "is-alert"
+                            : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <strong className="tab-num font-semibold">
+                        {sliceSummary.overdueRecapsCount.toLocaleString("en-US")}
+                      </strong>
+                      <span>
+                        {sliceSummary.overdueRecapsCount === 1
+                          ? "overdue recap"
+                          : "overdue recaps"}
+                      </span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="tracker-copy-dispatch-brief-btn"
+                    disabled={visibleRows.length === 0}
+                    onClick={() => void copyDispatchBrief()}
+                    title={
+                      isClient
+                        ? "Copy a paste-ready schedule and recap status summary for this filtered view"
+                        : "Copy a paste-ready staffing, 72h coverage, and overdue recap brief for ops or RMM threads"
+                    }
+                    className="spark-tracker-slice-brief-btn"
+                  >
+                    {briefCopied ? (
+                      <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
+                    ) : (
+                      <Copy size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                    )}
+                    <span>
+                      {briefCopied
+                        ? "Brief copied"
+                        : isClient
+                          ? "Copy Schedule Brief"
+                          : "Copy Dispatch Brief"}
+                    </span>
+                  </button>
+                </div>
+              ) : null}
+
+              {/* Table */}
+              <Suspense
+                fallback={<TrackerTableSkeleton selectionEnabled={isAdmin} />}
+              >
+                <div
+                  className={
+                    isFilterPending
+                      ? "spark-pending-dim opacity-75 transition-opacity"
+                      : "transition-opacity"
+                  }
+                >
+                <MasterTrackerInner
+                  listRefreshKey={refetchTick}
+                  activeStatus={activeStatus}
+                  search={search}
+                  rmmFilter={rmmFilter}
+                  typeFilter={typeFilter}
+                  groupBy={groupBy}
+                  dateRange={dateRange}
+                  customRange={customRange}
+                  sortMode={sortMode}
+                  onSortColumn={handleSortColumn}
+                  marketFilter={marketFilter}
+                  schedulingFilter={schedulingFilter}
+                  recapFilter={recapFilter}
+                  planId={planId}
+                  territoryScope={territoryScope}
+                  selectedIds={selectedIds}
+                  onToggleSelect={toggleSelect}
+                  onToggleSelectAllVisible={toggleSelectAllVisible}
+                  selectionEnabled={isAdmin}
+                  kbdHintsOpen={kbdHintsOpen}
+                  blockingOverlayOpen={
+                    sheetMenuOpen ||
+                    editingSheet ||
+                    cancelDemoOpen ||
+                    Boolean(
+                      cloneSource || assignBaSource || postBoardSource || deleteSource,
+                    )
+                  }
+                  rowEdits={rowEdits}
+                  onRowPatched={handleRowPatched}
+                  mentionables={[
+                    ...rmmList,
+                    ...(adminList.length > 0 ? adminList : ADMIN_ROSTER_FALLBACK),
+                  ]}
+                  onNotesOpened={() => setNeedAdminRoster(true)}
+                  onVisibleRowsChange={handleVisibleRowsChange}
+                  onTypesChange={setAvailableTypes}
+                  onClone={(row) =>
+                    setCloneSource({
+                      id: row.uuid,
+                      label: `${row.venue || "Request"} · ${row.dateLabel}`,
+                    })
+                  }
+                  onAssignBa={(row) => {
+                    if (row.eventId)
+                      setAssignBaSource({
+                        eventId: row.eventId,
+                        eventDate: row.eventDate,
+                        eventAddress: row.eventAddress,
+                      });
+                  }}
+                  onPostBoard={(row) => {
+                    if (row.eventId)
+                      setPostBoardSource({
+                        eventId: row.eventId,
+                        eventName: row.venue ?? null,
+                      });
+                  }}
+                  onDelete={(row) =>
+                    setDeleteSource({
+                      id: row.id,
+                      label: `${row.venue || "Request"} · ${row.dateLabel}`,
+                    })
+                  }
+                />
+                </div>
+              </Suspense>
+            </>
+          );
+
+          if (!tenantId) return trackerDataSection;
+          return (
+            <ErrorBoundary key={tenantId} fallback={trackerDataSection}>
+              <Suspense
+                fallback={<TrackerTableSkeleton selectionEnabled={isAdmin} />}
+              >
+                <MasterTrackerOverviewHydrator
+                  tenantId={tenantId}
+                  activeStatus={activeStatus}
+                  search={search}
+                  rmmFilter={rmmFilter}
+                  dateRange={dateRange}
+                  customRange={customRange}
+                  sortMode={sortMode}
+                  marketFilter={marketFilter}
+                  schedulingFilter={schedulingFilter}
+                  planId={planId}
+                  territoryScope={territoryScope}
+                  refreshKey={refetchTick}
+                >
+                  {trackerDataSection}
+                </MasterTrackerOverviewHydrator>
+              </Suspense>
+            </ErrorBoundary>
+          );
+        })()}
 
         {/* Unified bottom-centered floating selection pill (zero layout shift) */}
         {isAdmin && selectedIds.size > 0 ? (

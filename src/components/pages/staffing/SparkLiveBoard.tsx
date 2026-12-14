@@ -37,6 +37,7 @@ import { useAppearance } from "@/theme/appearance";
 import AdminPunchControls from "@/components/staffing/AdminPunchControls";
 import GeofenceBadge from "@/components/staffing/GeofenceBadge";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { checkinUrl } from "@/utils/publicHosts";
 import {
   buildLiveShiftMapPoints,
@@ -752,8 +753,13 @@ const Inner: React.FC<{
       {shifts.length > 0 ? (
         <div className="space-y-3 mb-4">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="pill-group flex-wrap">
-              {(
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter today's shifts by status"
+              className="flex-wrap"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={(
                 [
                   { id: "all", label: "All", count: filterCounts.all },
                   { id: "late", label: "Late / No-show", count: filterCounts.late },
@@ -764,32 +770,22 @@ const Inner: React.FC<{
                 ] as const
               ).map((pillItem) => {
                 const isLateAlert = pillItem.id === "late" && pillItem.count > 0;
-                return (
-                  <button
-                    key={pillItem.id}
-                    type="button"
-                    onClick={() => setStatusFilter(pillItem.id)}
-                    className={`pill-btn inline-flex items-center gap-1.5 ${statusFilter === pillItem.id ? "on" : ""}`}
-                    style={
-                      isLateAlert
-                        ? { color: "var(--spark-orange)" }
-                        : undefined
-                    }
-                  >
-                    <span>{pillItem.label}</span>
+                return {
+                  key: pillItem.id,
+                  label: isLateAlert ? (
                     <span
-                      className="tab-num"
-                      style={{
-                        opacity: isLateAlert ? 1 : 0.72,
-                        fontWeight: isLateAlert ? 700 : undefined,
-                      }}
+                      className="font-semibold"
+                      style={{ color: "var(--spark-orange)" }}
                     >
-                      {pillItem.count}
+                      {pillItem.label}
                     </span>
-                  </button>
-                );
+                  ) : (
+                    pillItem.label
+                  ),
+                  count: pillItem.count,
+                };
               })}
-            </div>
+            />
             <div className="flex items-center gap-2 flex-wrap">
               <input
                 ref={searchInputRef}

@@ -1,4 +1,10 @@
-import { Link } from "react-router";
+import { useNavigate } from "react-router";
+import { LeafTabs } from "@/motion/LeafTabs";
+
+const PROGRAM_OPTIONS = [
+  { key: "retail" as const, label: "Retail sampling" },
+  { key: "field" as const, label: "Plans" },
+] as const;
 
 /** Retail sampling and field marketing are separate programs. */
 export default function ProgramSwitch({
@@ -6,24 +12,18 @@ export default function ProgramSwitch({
 }: {
   active: "retail" | "field";
 }) {
+  const navigate = useNavigate();
+
   return (
-    <div className="pill-group" role="tablist" aria-label="Program">
-      <Link
-        to="/requests/list"
-        className={`pill-btn ${active === "retail" ? "on" : ""}`}
-        role="tab"
-        aria-selected={active === "retail"}
-      >
-        Retail sampling
-      </Link>
-      <Link
-        to="/field-marketing"
-        className={`pill-btn ${active === "field" ? "on" : ""}`}
-        role="tab"
-        aria-selected={active === "field"}
-      >
-        Plans
-      </Link>
-    </div>
+    <LeafTabs
+      ariaLabel="Program"
+      size="sm"
+      value={active}
+      onChange={(next) => {
+        if (next === active) return;
+        navigate(next === "retail" ? "/requests/list" : "/field-marketing");
+      }}
+      options={PROGRAM_OPTIONS}
+    />
   );
 }

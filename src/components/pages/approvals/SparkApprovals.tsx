@@ -5,6 +5,8 @@ import { commitLocalUpdate, type IEnvironment } from "relay-runtime";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { AdminApprovalsOverviewQuery } from "@/api/queries/AdminApprovalsOverviewQuery";
+import type { AdminApprovalsOverviewQuery as AdminApprovalsOverviewQueryType } from "@api/queries/__generated__/AdminApprovalsOverviewQuery.graphql";
 import { ApprovalsListQuery } from "@/api/queries/ApprovalsListQuery";
 import type {
   ApprovalsListQuery as ApprovalsListQueryType,
@@ -228,19 +230,10 @@ const ApprovalRow: React.FC<{
           className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
           aria-label={`Select ${row.reqId}`}
         />
-        <span
-          className="mono text-[10px] shrink-0"
-          style={{
-            letterSpacing: "0.14em",
-            color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-          }}
-        >
+        <span className="mono text-[10px] tracking-[0.14em] shrink-0 text-spark-meta">
           {row.reqId}
         </span>
-        <p
-          className="font-semibold truncate min-w-0 text-sm"
-          style={{ flex: "1 1 140px" }}
-        >
+        <p className="font-semibold truncate min-w-0 text-sm flex-[1_1_140px]">
           {row.venue && row.venue !== "—" ? (
             <button
               type="button"
@@ -253,8 +246,7 @@ const ApprovalRow: React.FC<{
                 });
               }}
               title={`Open store profile for ${row.venue}`}
-              className="font-semibold text-sm text-left truncate max-w-full hover:underline underline-offset-2 cursor-pointer"
-              style={{ color: "inherit", background: "none", border: 0, padding: 0 }}
+              className="font-semibold text-sm text-left truncate max-w-full hover:underline underline-offset-2 cursor-pointer text-inherit bg-transparent border-0 p-0"
             >
               {row.venue}
             </button>
@@ -262,16 +254,10 @@ const ApprovalRow: React.FC<{
             row.venue
           )}
         </p>
-        <span
-          className="text-xs truncate hidden md:inline"
-          style={{ color: "var(--spark-text-meta)", maxWidth: 220 }}
-        >
+        <span className="text-xs truncate hidden md:inline text-spark-meta max-w-[220px]">
           {row.locationDate}
         </span>
-        <span
-          className="text-xs shrink-0 hidden lg:inline"
-          style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
-        >
+        <span className="text-xs shrink-0 hidden lg:inline text-spark-meta">
           {row.type}
         </span>
         {ageChip}
@@ -318,12 +304,7 @@ const ApprovalRow: React.FC<{
               e.stopPropagation();
               onView();
             }}
-            className={`${actionPad} rounded-lg transition`}
-            style={{
-              background: "transparent",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
+            className={`${actionPad} rounded-lg transition bg-transparent text-spark-text border border-spark-border cursor-pointer`}
           >
             View
           </button>
@@ -377,6 +358,22 @@ function refreshAfterDecision(
   }
   void refreshSidebarCounts(environment, tenantId);
 }
+
+const QUEUE_SORT_OPTIONS = [
+  { key: "sla" as const, label: "SLA Age" },
+  { key: "soonest" as const, label: "Soonest Event" },
+  { key: "venue" as const, label: "Venue" },
+  { key: "requester" as const, label: "Requester" },
+] as const;
+
+const isInteractiveSpaceTarget = (el: EventTarget | null): boolean => {
+  if (!(el instanceof HTMLElement)) return false;
+  const tag = el.tagName.toLowerCase();
+  if (tag === "button" || tag === "a" || tag === "input" || tag === "textarea" || tag === "select") {
+    return true;
+  }
+  return Boolean(el.closest("button, a, [role='button'], [role='tab'], [role='checkbox']"));
+};
 
 type QueueSortKey = "sla" | "soonest" | "venue" | "requester";
 
@@ -457,7 +454,7 @@ const ApprovalsInner: React.FC<{
     ApprovalsListQuery,
     queueVariables(tenantId),
     {
-      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
       fetchKey: `approvals-queue:${tenantId ?? ""}:${refreshKey}`,
     },
   );
@@ -465,7 +462,7 @@ const ApprovalsInner: React.FC<{
     ApprovalsListQuery,
     decidedVariables(tenantId),
     {
-      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
       fetchKey: `approvals-decided:${tenantId ?? ""}:${refreshKey}`,
     },
   );
@@ -1244,6 +1241,15 @@ const ApprovalsInner: React.FC<{
           }
           break;
         case " ":
+          if (focused && !isInteractiveSpaceTarget(e.target)) {
+            e.preventDefault();
+            if (typeof window !== "undefined" && window.innerWidth >= 1024) {
+              setSplitInspect((v) => !v);
+            } else {
+              setPeekOpen((v) => !v);
+            }
+          }
+          break;
         case "x":
           if (focused) {
             e.preventDefault();
@@ -1287,49 +1293,35 @@ const ApprovalsInner: React.FC<{
 
   const StatsGrid = (
     <div className="spark-kpi-band">
-      <div
-        className="grid grid-cols-2 lg:grid-cols-4 gap-px"
-        style={{ background: "var(--spark-hairline, var(--spark-border))" }}
-      >
-        <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-spark-hairline">
+        <div className="px-4 py-3.5 bg-spark-surface">
           <p className="label-mini">Pending</p>
-          <p
-            className="tab-num text-3xl font-bold mt-1"
-            style={{ color: "var(--spark-text)" }}
-          >
+          <p className="tab-num text-3xl font-bold mt-1 text-spark-text">
             <CountReel value={stats.pending} />
           </p>
         </div>
-        <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+        <div className="px-4 py-3.5 bg-spark-surface">
           <p className="label-mini">Approved · 30d</p>
-          <p
-            className="tab-num text-3xl font-bold mt-1"
-            style={{ color: "var(--spark-text)" }}
-          >
+          <p className="tab-num text-3xl font-bold mt-1 text-spark-text">
             <CountReel value={stats.approvedLast30} />
           </p>
         </div>
-        <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+        <div className="px-4 py-3.5 bg-spark-surface">
           <p className="label-mini">Declined · 30d</p>
-          <p
-            className="tab-num text-3xl font-bold mt-1"
-            style={{ color: "var(--spark-text)" }}
-          >
+          <p className="tab-num text-3xl font-bold mt-1 text-spark-text">
             <CountReel value={stats.declinedLast30} />
           </p>
         </div>
-        <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+        <div className="px-4 py-3.5 bg-spark-surface">
           <p className="label-mini">Decided &lt; 24h</p>
           <p
-            className="tab-num text-3xl font-bold mt-1"
-            style={{
-              color:
-                stats.slaPct === null
-                  ? "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))"
-                  : stats.slaPct < 80
-                    ? "var(--spark-orange)"
-                    : "var(--spark-text)",
-            }}
+            className={`tab-num text-3xl font-bold mt-1 ${
+              stats.slaPct === null
+                ? "text-spark-meta"
+                : stats.slaPct < 80
+                  ? "text-spark-orange"
+                  : "text-spark-text"
+            }`}
           >
             {slaLabel}
           </p>
@@ -1368,8 +1360,7 @@ const ApprovalsInner: React.FC<{
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search pending queue — venue, requester, REQ-id…  ( / to focus )"
-        className="flex-1 min-w-[200px] bg-transparent text-sm focus:outline-none"
-        style={{ color: "var(--spark-text)" }}
+        className="flex-1 min-w-[200px] bg-transparent text-sm text-spark-text focus:outline-none"
       />
       {horizonTab === "past_due" && rows.length > 0 && (
         <button
@@ -1426,25 +1417,13 @@ const ApprovalsInner: React.FC<{
           SLA breach · {slaBreachCount}
         </button>
       )}
-      <div className="pill-group" role="group" aria-label="Sort pending approvals">
-        {(
-          [
-            ["sla", "SLA Age"],
-            ["soonest", "Soonest Event"],
-            ["venue", "Venue"],
-            ["requester", "Requester"],
-          ] as ReadonlyArray<[QueueSortKey, string]>
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setSortBy(key)}
-            className={`pill-btn ${sortBy === key ? "on" : ""}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <LeafTabs
+        size="sm"
+        ariaLabel="Sort pending approvals"
+        value={sortBy}
+        onChange={setSortBy}
+        options={QUEUE_SORT_OPTIONS}
+      />
       <button
         type="button"
         data-testid="approvals-split-inspect-toggle"
@@ -1487,24 +1466,11 @@ const ApprovalsInner: React.FC<{
 
   const RecentlyDecided = recentlyDecided.length === 0 ? null : (
     <div className="spark-card overflow-hidden">
-      <div
-        className="px-5 py-3 flex items-center justify-between"
-        style={{ borderBottom: "1px solid var(--spark-border)" }}
-      >
-        <p
-          className="text-xs font-medium"
-          style={{
-            color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-          }}
-        >
+      <div className="px-5 py-3 flex items-center justify-between border-b border-spark-border">
+        <p className="text-xs font-medium text-spark-meta">
           Recently decided · Last 7d
         </p>
-        <span
-          className="text-xs"
-          style={{
-            color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))",
-          }}
-        >
+        <span className="text-xs text-spark-meta">
           {recentlyDecided.length} {recentlyDecided.length === 1 ? "item" : "items"}
         </span>
       </div>
@@ -1759,6 +1725,7 @@ const ApprovalsInner: React.FC<{
       {/* Always show the filter/search toolbar whenever pending rows exist. */}
       {pendingRows.length > 0 && SearchBar}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
+        <div className="min-w-0">
         <div className="spark-card overflow-hidden">
           <div className="spark-queue-header">
             <input
@@ -1776,14 +1743,7 @@ const ApprovalsInner: React.FC<{
             <button
               type="button"
               onClick={toggleSelectAllVisible}
-              className="font-medium text-left"
-              style={{
-                background: "transparent",
-                border: 0,
-                padding: 0,
-                color: "var(--spark-text-secondary)",
-                cursor: "pointer",
-              }}
+              className="font-medium text-left bg-transparent border-0 p-0 text-spark-secondary cursor-pointer"
             >
               {allVisibleSelected ? "Deselect all visible" : "Select all visible"}
             </button>
@@ -1793,7 +1753,7 @@ const ApprovalsInner: React.FC<{
                 : `${rows.length} pending`}
             </span>
           </div>
-          <div className="divide-y" style={{ borderColor: "var(--spark-border)" }}>
+          <div className="divide-y divide-spark-border">
             {rows.map((r, idx) => (
               <ApprovalRow
                 key={r.uuid}
@@ -1822,6 +1782,46 @@ const ApprovalsInner: React.FC<{
               />
             ))}
           </div>
+        </div>
+        {rows.length > 0 ? (
+          <div
+            data-testid="approvals-keyboard-triage-footer"
+            className="hidden md:flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl border border-spark-border bg-spark-surface/80 text-xs text-spark-secondary mt-3"
+          >
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+                  J / K
+                </kbd>
+                <span>step</span>
+              </span>
+              <span className="text-spark-meta" aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+                  Space
+                </kbd>
+                <span>quick peek</span>
+              </span>
+              <span className="text-spark-meta" aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+                  A
+                </kbd>
+                <span>approve</span>
+              </span>
+              <span className="text-spark-meta" aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+                  D
+                </kbd>
+                <span>decline</span>
+              </span>
+            </div>
+            <span className="tab-num text-spark-meta shrink-0">
+              Item {Math.min(Math.max(activeTriageIdx, 0) + 1, rows.length)} of {rows.length}
+            </span>
+          </div>
+        ) : null}
         </div>
 
         {splitInspect && Boolean(peekItem) ? (
@@ -1965,7 +1965,8 @@ const ApprovalsInner: React.FC<{
             ["a", "Approve focused (instant, 6s undo)"],
             ["d", "Decline focused (1–5 quick reasons)"],
             ["z", "Undo last approval"],
-            ["space / x", "Toggle bulk-select"],
+            ["space", "Quick peek focused"],
+            ["x", "Toggle bulk-select"],
             ["enter", "Open full view"],
             ["/", "Focus search"],
             ["esc", "Clear selection / drop focus"],
@@ -2405,12 +2406,7 @@ const ApprovalsInner: React.FC<{
             onChange={(e) => setDeclineReason(e.target.value)}
             rows={4}
             placeholder="e.g., We don't have inventory in this market until Q3, please push the date."
-            className="w-full mt-3 rounded-xl px-3 py-2 text-sm"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
+            className="w-full mt-3 rounded-xl px-3 py-2 text-sm bg-spark-bg border border-spark-border text-spark-text"
           />
           <p
             className="mono text-[10px] mt-1.5"
@@ -2540,7 +2536,7 @@ const OpsCleanQueueInner: React.FC = () => {
     OpsCleanRecapQueueQuery,
     { perTenantLimit: 50, maxTenants: 50 },
     {
-      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
       fetchKey: `ops-clean-queue:${refreshKey}`,
     },
   );
@@ -3011,13 +3007,126 @@ const OpsCleanQueueInner: React.FC = () => {
  * The default export below wraps this in `<Layout>` for the
  * standalone `/approvals` route.
  */
+const ApprovalsQueueSkeleton: React.FC = () => (
+  <div
+    data-testid="admin-approvals-queue-skeleton"
+    aria-busy="true"
+    aria-label="Loading approvals"
+    className="space-y-6"
+  >
+    <div className="spark-kpi-band">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-spark-hairline">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="px-4 py-3.5 bg-spark-surface space-y-2">
+            <div className="skeleton-block h-2.5 w-20" />
+            <div className="skeleton-block h-7 w-14" />
+          </div>
+        ))}
+      </div>
+    </div>
+    <div className="spark-card px-4 py-3 flex items-center justify-between gap-3">
+      <div className="skeleton-block h-5 w-64" />
+      <div className="flex items-center gap-2">
+        <div className="skeleton-block h-7 w-40 rounded-lg" />
+        <div className="skeleton-block h-7 w-16 rounded-lg" />
+      </div>
+    </div>
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
+      <div className="spark-card overflow-hidden divide-y divide-spark-border">
+        {Array.from({ length: 5 }, (_, idx) => (
+          <div key={idx} className="px-4 py-3.5 flex items-center justify-between gap-3">
+            <div className="space-y-1.5 flex-1 min-w-0">
+              <div className="skeleton-block h-4 w-[52%]" />
+              <div className="skeleton-block h-3 w-[34%]" />
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="skeleton-block h-7 w-16 rounded-lg" />
+              <div className="skeleton-block h-7 w-16 rounded-lg" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="spark-card p-4 space-y-4">
+        <div className="space-y-2 pb-3 border-b border-spark-border">
+          <div className="skeleton-block h-3 w-24" />
+          <div className="skeleton-block h-5 w-[64%]" />
+        </div>
+        <div className="skeleton-block w-full aspect-[16/10] rounded-xl" />
+        <div className="space-y-2">
+          <div className="skeleton-block h-3.5 w-[80%]" />
+          <div className="skeleton-block h-3.5 w-[62%]" />
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+/**
+ * Single composite GraphQL hydrator for Admin Approvals (`/approvals`) so
+ * pending queue requests, decided requests, and (for staff only) the cross-brand
+ * Ops Clean Recap Queue settle in 1 HTTP POST.
+ */
+const AdminApprovalsOverviewHydrator: React.FC<{
+  tenantId: string | null | undefined;
+  includeOpsCleanQueue: boolean;
+  children: ReactNode;
+}> = ({ tenantId, includeOpsCleanQueue, children }) => {
+  const variables = useMemo(
+    () =>
+      ({
+        first: 300,
+        queueFilters: queueVariables(tenantId).filters ?? null,
+        decidedFilters: decidedVariables(tenantId).filters ?? null,
+        includeOpsCleanQueue,
+        perTenantLimit: 50,
+        maxTenants: 50,
+      }) as AdminApprovalsOverviewQueryType["variables"],
+    [tenantId, includeOpsCleanQueue],
+  );
+
+  useLazyLoadQuery<AdminApprovalsOverviewQueryType>(
+    AdminApprovalsOverviewQuery,
+    variables,
+    { fetchPolicy: "store-or-network" },
+  );
+
+  return <>{children}</>;
+};
+
 export const ApprovalsBody: React.FC = () => {
+  const { tenantId } = useAuthStore();
   const { isAdmin } = useSparkRole();
   const [queueActions, setQueueActions] = useState<{
     copyBrief: () => Promise<void>;
     exportCsv: () => void;
     count: number;
   } | null>(null);
+
+  const approvalsContent = (
+    <>
+      {isAdmin ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <OpsCleanQueueInner />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
+
+      {/* Queue (stats live inside ApprovalsInner so they share the data fetch).
+          ApprovalsErrorBoundary catches the case where ApprovalsInner's
+          RequestsQuery throws — historically (until the public /approve/<token>
+          flow shipped) clients clicking the email link landed here without
+          admin tenant access, the query 403'd, and the whole page
+          blank-screened. The boundary now renders a useful message
+          instead and points them to the email reply path. */}
+      <ApprovalsErrorBoundary>
+        <Suspense fallback={<ApprovalsQueueSkeleton />}>
+          <ApprovalsInner onRegisterActions={setQueueActions} />
+        </Suspense>
+      </ApprovalsErrorBoundary>
+    </>
+  );
+
   return (
     <div className="space-y-6 w-full max-w-[1600px] spark-fade-in spark-scale">
         <SparkPageHeader
@@ -3032,12 +3141,7 @@ export const ApprovalsBody: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void queueActions.copyBrief()}
-                    className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5 cursor-pointer"
-                    style={{
-                      background: "transparent",
-                      color: "var(--spark-text)",
-                      border: "1px solid var(--spark-border)",
-                    }}
+                    className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5 cursor-pointer bg-transparent text-spark-text border border-spark-border"
                     title="Copy the currently filtered approvals queue as a Slack-ready brief"
                   >
                     <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
@@ -3046,12 +3150,7 @@ export const ApprovalsBody: React.FC = () => {
                   <button
                     type="button"
                     onClick={queueActions.exportCsv}
-                    className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5 cursor-pointer"
-                    style={{
-                      background: "transparent",
-                      color: "var(--spark-text)",
-                      border: "1px solid var(--spark-border)",
-                    }}
+                    className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5 cursor-pointer bg-transparent text-spark-text border border-spark-border"
                     title="Export the currently filtered pending approvals to CSV"
                   >
                     <Download size={13} strokeWidth={1.85} aria-hidden="true" />
@@ -3063,35 +3162,19 @@ export const ApprovalsBody: React.FC = () => {
           }
         />
 
-        {isAdmin ? (
-          <ErrorBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <OpsCleanQueueInner />
-            </Suspense>
-          </ErrorBoundary>
-        ) : null}
-
-        {/* Queue (stats live inside ApprovalsInner so they share the data fetch).
-            ApprovalsErrorBoundary catches the case where ApprovalsInner's
-            RequestsQuery throws — historically (until the public /approve/<token>
-            flow shipped) clients clicking the email link landed here without
-            admin tenant access, the query 403'd, and the whole page
-            blank-screened. The boundary now renders a useful message
-            instead and points them to the email reply path. */}
-        <ApprovalsErrorBoundary>
-          <Suspense
-            fallback={
-              <div
-                className="spark-card p-8 text-center text-sm"
-                style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
-              >
-                Loading approvals…
-              </div>
-            }
-          >
-            <ApprovalsInner onRegisterActions={setQueueActions} />
+        <ErrorBoundary
+          key={`${tenantId ?? ""}|${isAdmin ? "1" : "0"}`}
+          fallback={approvalsContent}
+        >
+          <Suspense fallback={<ApprovalsQueueSkeleton />}>
+            <AdminApprovalsOverviewHydrator
+              tenantId={tenantId}
+              includeOpsCleanQueue={isAdmin}
+            >
+              {approvalsContent}
+            </AdminApprovalsOverviewHydrator>
           </Suspense>
-        </ApprovalsErrorBoundary>
+        </ErrorBoundary>
     </div>
   );
 };
@@ -3134,38 +3217,26 @@ class ApprovalsErrorBoundary extends Component<
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div
-        className="spark-card p-8"
-        style={{ borderColor: "rgba(255,138,76,0.3)" }}
-      >
-        <p
-          className="mono text-[10px]"
-          style={{ letterSpacing: "0.18em", color: "var(--spark-orange)" }}
-        >
+      <div className="spark-card p-8 border-spark-orange/30">
+        <p className="mono text-[10px] tracking-[0.18em] text-spark-orange">
           COULDN'T LOAD APPROVALS
         </p>
         <h2 className="display text-xl font-bold mt-2">
           We hit a snag opening this page.
         </h2>
-        <p
-          className="mt-2 text-sm"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
+        <p className="mt-2 text-sm text-spark-secondary">
           If you got here from an approval email, try clicking the button
           again — links sent after this fix lands open a no-login approval
           page directly. Otherwise, reach out to{" "}
           <a
             href="mailto:staffing@igniteproductions.co"
-            style={{ color: "var(--spark-lime)" }}
+            className="text-spark-lime underline underline-offset-2"
           >
             staffing@igniteproductions.co
           </a>
           .
         </p>
-        <p
-          className="mono text-[10px] mt-4"
-          style={{ letterSpacing: "0.14em", color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))" }}
-        >
+        <p className="mono text-[10px] tracking-[0.14em] mt-4 text-spark-meta">
           {this.state.error.message?.slice(0, 200)}
         </p>
       </div>

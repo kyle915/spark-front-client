@@ -1,14 +1,25 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
+import type { IEnvironment } from "relay-runtime";
 import { useNavigate, useParams } from "react-router";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { LeafTabs } from "@/motion/LeafTabs";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkOverlay from "@/shared/SparkOverlay";
 import SparkPromptOverlay from "@/shared/SparkPromptOverlay";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import WalkupCodePanel from "@/requests/WalkupCodePanel";
+import { JobDetailOverviewQuery } from "@/api/queries/JobDetailOverviewQuery";
+import type { JobDetailOverviewQuery as JobDetailOverviewQueryType } from "@api/queries/__generated__/JobDetailOverviewQuery.graphql";
 import { JobsQuery } from "@/api/queries/JobsQuery";
 import type { JobsQuery as JobsQueryType } from "@api/queries/__generated__/JobsQuery.graphql";
 import { JobApplicationsQuery } from "@/api/queries/JobApplicationsQuery";
@@ -194,7 +205,7 @@ const ApplicantsCard: React.FC<{
     JobApplicationsQuery,
     { jobId },
     {
-      fetchPolicy: refetchKey > 0 ? "network-only" : "store-and-network",
+      fetchPolicy: "store-or-network",
       fetchKey: refetchKey,
     },
   );
@@ -275,68 +286,49 @@ const ApplicantsCard: React.FC<{
 
   return (
     <div className="spark-card overflow-hidden flex flex-col">
-      <div
-        className="p-4 flex items-center justify-between"
-        style={{ borderBottom: "1px solid var(--spark-border)" }}
-      >
+      <div className="p-4 flex items-center justify-between border-b border-spark-border">
         <h3 className="font-bold">
           Applicants{" "}
-          <span className="mono text-xs ml-1" style={{ color: "var(--spark-text-meta)" }}>
+          <span className="mono text-xs ml-1 text-spark-meta">
             {apps.length}
           </span>
         </h3>
       </div>
 
       <div
-        className="px-4 pt-3 pb-2 flex gap-1.5 overflow-x-auto hide-scroll"
+        className="px-4 pt-3 pb-2 overflow-x-auto hide-scroll"
         role="group"
         aria-label="Filter applicants by status"
       >
-        {(
-          [
+        <LeafTabs
+          size="sm"
+          ariaLabel="Filter applicants by status"
+          value={statusFilter}
+          onChange={(next) =>
+            setStatusFilter((prev) =>
+              next === "all" ? "all" : prev === next ? "all" : next,
+            )
+          }
+          options={[
             { key: "all", label: `All ${apps.length}` },
             { key: "applied", label: `Applied ${counts.applied}` },
             { key: "accepted", label: `Accepted ${counts.accepted}` },
             { key: "declined", label: `Declined ${counts.declined}` },
-          ] as const
-        ).map((tab) => {
-          const active = statusFilter === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              aria-pressed={active}
-              onClick={() =>
-                setStatusFilter((prev) =>
-                  tab.key === "all"
-                    ? "all"
-                    : prev === tab.key
-                      ? "all"
-                      : tab.key,
-                )
-              }
-              className={`chip cursor-pointer transition ${
-                active ? "chip-lime" : "chip-muted"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+          ]}
+        />
       </div>
 
       {apps.length === 0 ? (
-        <div className="p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
+        <div className="p-6 text-sm text-spark-meta">
           No applications yet. Ambassadors who apply from the job board will show up here.
         </div>
       ) : filteredApps.length === 0 ? (
-        <div className="p-6 text-sm space-y-2" style={{ color: "var(--spark-text-meta)" }}>
+        <div className="p-6 text-sm space-y-2 text-spark-meta">
           <p className="m-0">No {statusFilter} applicants for this shift.</p>
           <button
             type="button"
             onClick={() => setStatusFilter("all")}
-            className="text-xs font-semibold underline cursor-pointer bg-transparent border-0 p-0"
-            style={{ color: "var(--spark-lime)" }}
+            className="text-xs font-semibold underline cursor-pointer bg-transparent border-0 p-0 text-spark-lime"
           >
             Show all applicants ({apps.length})
           </button>
@@ -357,13 +349,9 @@ const ApplicantsCard: React.FC<{
             return (
               <li
                 key={a.uuid}
-                className="p-3"
-                style={{
-                  borderBottom:
-                    i < filteredApps.length - 1
-                      ? "1px solid var(--spark-border)"
-                      : "none",
-                }}
+                className={`p-3 ${
+                  i < filteredApps.length - 1 ? "border-b border-spark-border" : ""
+                }`.trim()}
               >
                 <div className="flex items-center gap-3">
                   {a.ambassadorImage ? (
@@ -373,15 +361,14 @@ const ApplicantsCard: React.FC<{
                         setProfile({ uuid: a.ambassadorUuid, name })
                       }
                       title={`View ${name}'s profile`}
-                      style={{ padding: 0, border: "none", background: "none" }}
+                      className="p-0 border-0 bg-transparent"
                     >
                       <img
                         src={a.ambassadorImage}
                         alt={name}
                         loading="lazy"
                         decoding="async"
-                        className="spark-avatar"
-                        style={{ objectFit: "cover", cursor: "pointer" }}
+                        className="spark-avatar object-cover cursor-pointer"
                         onError={(e) => {
                           e.currentTarget.style.display = "none";
                         }}
@@ -394,8 +381,7 @@ const ApplicantsCard: React.FC<{
                         setProfile({ uuid: a.ambassadorUuid, name })
                       }
                       title={`View ${name}'s profile`}
-                      className="spark-avatar"
-                      style={{ cursor: "pointer", border: "none" }}
+                      className="spark-avatar cursor-pointer border-0"
                     >
                       {initialsOf(a.ambassadorFirstName, a.ambassadorLastName)}
                     </button>
@@ -407,14 +393,7 @@ const ApplicantsCard: React.FC<{
                         onClick={() =>
                           setProfile({ uuid: a.ambassadorUuid, name })
                         }
-                        className="font-semibold text-sm text-left"
-                        style={{
-                          background: "none",
-                          border: "none",
-                          padding: 0,
-                          color: "var(--spark-text)",
-                          cursor: "pointer",
-                        }}
+                        className="font-semibold text-sm text-left bg-transparent border-0 p-0 text-spark-text cursor-pointer"
                         title={`View ${name}'s profile`}
                       >
                         {name}
@@ -424,14 +403,14 @@ const ApplicantsCard: React.FC<{
                       </span>
                     </div>
                     <p
-                      className="mono text-[10px] uppercase mt-0.5 truncate"
-                      style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+                      className="mono text-[10px] uppercase mt-0.5 truncate text-spark-meta"
+                      style={{ letterSpacing: "0.14em" }}
                     >
                       {contact}
                       {a.appliedAt ? ` · applied ${fmtApplied(a.appliedAt)}` : ""}
                     </p>
                     {a.note ? (
-                      <p className="text-xs mt-1" style={{ color: "var(--spark-text-secondary)" }}>
+                      <p className="text-xs mt-1 text-spark-secondary">
                         “{a.note}”
                       </p>
                     ) : null}
@@ -453,10 +432,9 @@ const ApplicantsCard: React.FC<{
                         type="button"
                         onClick={() => messageApplicant(a.ambassadorUuid)}
                         disabled={dmBusy}
-                        className="mono text-[10px]"
+                        className="mono text-[10px] text-spark-lime"
                         style={{
                           letterSpacing: "0.14em",
-                          color: "var(--spark-lime)",
                           opacity: dmBusy ? 0.5 : 1,
                         }}
                       >
@@ -468,9 +446,8 @@ const ApplicantsCard: React.FC<{
                     <button
                       onClick={() => accept(a.ambassadorId, name)}
                       disabled={inFlight}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0"
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 bg-spark-lime"
                       style={{
-                        background: "var(--spark-lime)",
                         color: "var(--spark-on-accent)",
                         opacity: inFlight ? 0.6 : 1,
                       }}
@@ -509,7 +486,7 @@ const InviteTalentPoolCard: React.FC<{
     InvitedGroupsByJobQuery,
     { tenantId, jobId, jobUuid },
     {
-      fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only",
+      fetchPolicy: fetchKey === 0 ? "store-or-network" : "network-only",
       fetchKey,
     },
   );
@@ -572,8 +549,8 @@ const InviteTalentPoolCard: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <div>
           <p
-            className="mono text-[10px]"
-            style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}
+            className="mono text-[10px] text-spark-lime"
+            style={{ letterSpacing: "0.16em" }}
           >
             TALENT POOLS
           </p>
@@ -602,12 +579,7 @@ const InviteTalentPoolCard: React.FC<{
             value={selectedGroupId}
             onChange={(e) => setSelectedGroupId(e.target.value)}
             aria-label="Select talent pool to invite"
-            className="flex-1 rounded-xl px-2.5 py-1.5 text-xs"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
+            className="flex-1 rounded-xl px-2.5 py-1.5 text-xs bg-spark-bg border border-spark-border text-spark-text"
           >
             <option value="">Choose talent pool…</option>
             {availablePools.map((g) => (
@@ -620,17 +592,14 @@ const InviteTalentPoolCard: React.FC<{
             type="button"
             disabled={assigning || !selectedGroupId}
             onClick={handleInvitePool}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0 bg-spark-lime"
+            style={{ color: "var(--spark-on-accent)" }}
           >
             {assigning ? "Inviting…" : "Invite pool"}
           </button>
         </div>
       ) : (
-        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+        <p className="text-xs m-0 text-spark-meta">
           {invited.length > 0
             ? "All workspace talent pools have been invited."
             : "Create named BA pools under Search Talent → Talent Pools for 1-click invites."}
@@ -666,7 +635,7 @@ const BriefingTemplatePicker: React.FC<{
     BriefingTemplatesQuery,
     { tenantId, includeArchived: false },
     {
-      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
       fetchKey: refreshKey,
     },
   );
@@ -682,8 +651,8 @@ const BriefingTemplatePicker: React.FC<{
   if (templates.length === 0) {
     return (
       <span
-        className="mono text-[10px]"
-        style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+        className="mono text-[10px] text-spark-meta"
+        style={{ letterSpacing: "0.14em" }}
       >
         NO SAVED TEMPLATES YET
       </span>
@@ -697,15 +666,7 @@ const BriefingTemplatePicker: React.FC<{
         value={selectedUuid}
         onChange={(e) => setSelectedUuid(e.target.value)}
         disabled={applying}
-        className="rounded-xl text-xs"
-        style={{
-          padding: "0.45rem 0.9rem",
-          background: "var(--spark-bg)",
-          border: "1px solid var(--spark-border)",
-          color: "var(--spark-text)",
-          maxWidth: 240,
-          outline: "none",
-        }}
+        className="rounded-xl text-xs bg-spark-bg border border-spark-border text-spark-text max-w-[240px] outline-none px-3.5 py-2"
       >
         <option value="">Choose saved template…</option>
         {templates.map((t) => (
@@ -728,11 +689,8 @@ const BriefingTemplatePicker: React.FC<{
             });
             setSelectedUuid("");
           }}
-          className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition disabled:opacity-45"
-          style={{
-            background: "var(--spark-lime)",
-            color: "var(--spark-on-accent)",
-          }}
+          className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition disabled:opacity-45 bg-spark-lime"
+          style={{ color: "var(--spark-on-accent)" }}
         >
           {applying ? "Applying…" : "Apply to job"}
         </button>
@@ -746,12 +704,7 @@ const BriefingTemplatePicker: React.FC<{
             onPick(selected.title, selected.body);
             setSelectedUuid("");
           }}
-          className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition disabled:opacity-45"
-          style={{
-            background: "transparent",
-            color: "var(--spark-text)",
-            border: "1px solid var(--spark-border)",
-          }}
+          className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition disabled:opacity-45 bg-transparent text-spark-text border border-spark-border"
         >
           Prefill editor
         </button>
@@ -791,6 +744,7 @@ const BABriefingCard: React.FC<{
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [open, setOpen] = useState(false);
+  const [quickApplyOpen, setQuickApplyOpen] = useState(false);
   const [title, setTitle] = useState(initialTitle);
   const [body, setBody] = useState(initialBody);
   // Bump to refetch the template picker after saving a new template.
@@ -957,8 +911,8 @@ const BABriefingCard: React.FC<{
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <p
-            className="mono text-[10px]"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
+            className="mono text-[10px] text-spark-lime"
+            style={{ letterSpacing: "0.18em" }}
           >
             BA BRIEFING
           </p>
@@ -968,18 +922,17 @@ const BABriefingCard: React.FC<{
           >
             Pre-shift briefing
           </h3>
-          <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+          <p className="text-xs mt-0.5 text-spark-meta">
             Saved to Spark and shared with teammates and assigned ambassadors.
           </p>
         </div>
         {isAdmin && (
           <button
             onClick={() => setOpen((v) => !v)}
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.14em",
-              color: open ? "var(--spark-orange)" : "var(--spark-lime)",
-            }}
+            className={`mono text-[10px] ${
+              open ? "text-spark-orange" : "text-spark-lime"
+            }`}
+            style={{ letterSpacing: "0.14em" }}
           >
             {open ? "× CLOSE EDITOR" : "✎ EDIT BRIEFING"}
           </button>
@@ -994,11 +947,8 @@ const BABriefingCard: React.FC<{
               <Suspense
                 fallback={
                   <span
-                    className="mono text-[10px]"
-                    style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-text-meta)",
-                    }}
+                    className="mono text-[10px] text-spark-meta"
+                    style={{ letterSpacing: "0.14em" }}
                   >
                     LOADING TEMPLATES…
                   </span>
@@ -1028,16 +978,7 @@ const BABriefingCard: React.FC<{
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Liquid Death @ Whole Foods — Sampling 101"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                borderRadius: 12,
-                padding: "0.65rem 0.85rem",
-                color: "var(--spark-text)",
-                fontSize: "0.875rem",
-                outline: "none",
-                width: "100%",
-              }}
+              className="w-full rounded-xl bg-spark-bg border border-spark-border px-3.5 py-2.5 text-sm text-spark-text outline-none"
             />
           </div>
           <div>
@@ -1047,28 +988,15 @@ const BABriefingCard: React.FC<{
               onChange={(e) => setBody(e.target.value)}
               rows={8}
               placeholder="What the BA needs to know before clocking in — arrival, contact, dress code, talking points, what to bring."
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                borderRadius: 12,
-                padding: "0.65rem 0.85rem",
-                color: "var(--spark-text)",
-                fontSize: "0.875rem",
-                outline: "none",
-                width: "100%",
-                resize: "vertical",
-                minHeight: 180,
-                lineHeight: 1.6,
-              }}
+              className="w-full rounded-xl bg-spark-bg border border-spark-border px-3.5 py-2.5 text-sm text-spark-text outline-none resize-y min-h-[180px] leading-relaxed"
             />
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             <button
               onClick={save}
               disabled={inFlight || !dirty}
-              className="px-4 py-2 rounded-xl text-sm font-semibold"
+              className="px-4 py-2 rounded-xl text-sm font-semibold bg-spark-lime"
               style={{
-                background: "var(--spark-lime)",
                 color: "var(--spark-on-accent)",
                 opacity: inFlight || !dirty ? 0.5 : 1,
               }}
@@ -1083,11 +1011,8 @@ const BABriefingCard: React.FC<{
                   ? "Save the briefing first, then save it as a template."
                   : "Save this briefing as a reusable template"
               }
-              className="px-4 py-2 rounded-xl text-sm font-semibold"
+              className="px-4 py-2 rounded-xl text-sm font-semibold bg-transparent text-spark-text border border-spark-border"
               style={{
-                background: "transparent",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
                 opacity: savingTemplate || dirty || !hasContent ? 0.5 : 1,
               }}
             >
@@ -1095,11 +1020,8 @@ const BABriefingCard: React.FC<{
             </button>
             {dirty && !inFlight && (
               <span
-                className="mono text-[10px]"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-text-meta)",
-                }}
+                className="mono text-[10px] text-spark-meta"
+                style={{ letterSpacing: "0.14em" }}
               >
                 UNSAVED CHANGES
               </span>
@@ -1109,21 +1031,40 @@ const BABriefingCard: React.FC<{
       ) : (
         <div className="space-y-3">
           {isAdmin ? (
-            <div
-              className="flex items-center justify-between flex-wrap gap-2 pb-3"
-              style={{ borderBottom: "1px solid var(--spark-border)" }}
-            >
+            <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-spark-border">
               <span className="label-mini">QUICK APPLY SAVED TEMPLATE</span>
-              <ErrorBoundary fallback={null}>
-                <Suspense fallback={null}>
-                  <BriefingTemplatePicker
-                    tenantId={tenantId}
-                    refreshKey={templatesRefreshKey}
-                    applying={applyingTemplate || inFlight}
-                    onApply={applyTemplateToJob}
-                  />
-                </Suspense>
-              </ErrorBoundary>
+              {quickApplyOpen ? (
+                <ErrorBoundary fallback={null}>
+                  <Suspense
+                    fallback={
+                      <span
+                        className="mono text-[10px] text-spark-meta"
+                        style={{ letterSpacing: "0.14em" }}
+                      >
+                        LOADING TEMPLATES…
+                      </span>
+                    }
+                  >
+                    <BriefingTemplatePicker
+                      tenantId={tenantId}
+                      refreshKey={templatesRefreshKey}
+                      applying={applyingTemplate || inFlight}
+                      onApply={(tpl) => {
+                        applyTemplateToJob(tpl);
+                        setQuickApplyOpen(false);
+                      }}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setQuickApplyOpen(true)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer bg-transparent text-spark-text border border-spark-border transition hover:bg-spark-surface-2"
+                >
+                  Choose saved template…
+                </button>
+              )}
             </div>
           ) : null}
           {appliedOverride?.title || initialTitle ? (
@@ -1132,17 +1073,11 @@ const BABriefingCard: React.FC<{
             </p>
           ) : null}
           {appliedOverride?.body || initialBody ? (
-            <p
-              className="text-sm leading-relaxed whitespace-pre-wrap"
-              style={{ color: "var(--spark-text)" }}
-            >
+            <p className="text-sm leading-relaxed whitespace-pre-wrap text-spark-text">
               {appliedOverride?.body ?? initialBody}
             </p>
           ) : (
-            <p
-              className="text-xs italic"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
+            <p className="text-xs italic text-spark-meta">
               {isAdmin
                 ? "No briefing yet — click EDIT BRIEFING to write the pre-shift instructions BAs see in the app."
                 : "No briefing posted yet."}
@@ -1218,7 +1153,10 @@ const GigTemplatePicker: React.FC<{
   const data = useLazyLoadQuery<GigTemplatesQueryType>(
     GigTemplatesQuery,
     { tenantId, includeArchived: false },
-    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
+      fetchKey: refreshKey,
+    },
   );
   const templates = useMemo(
     () => (data.gigTemplates ?? []).filter((t) => !t.isArchived),
@@ -1228,8 +1166,8 @@ const GigTemplatePicker: React.FC<{
   if (templates.length === 0) {
     return (
       <span
-        className="mono text-[10px]"
-        style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+        className="mono text-[10px] text-spark-meta"
+        style={{ letterSpacing: "0.14em" }}
       >
         NO SAVED TEMPLATES YET
       </span>
@@ -1244,15 +1182,7 @@ const GigTemplatePicker: React.FC<{
         e.target.value = "";
       }}
       defaultValue=""
-      className="rounded-xl text-xs"
-      style={{
-        padding: "0.45rem 0.9rem",
-        background: "var(--spark-bg)",
-        border: "1px solid var(--spark-border)",
-        color: "var(--spark-text)",
-        maxWidth: 240,
-        outline: "none",
-      }}
+      className="rounded-xl text-xs bg-spark-bg border border-spark-border text-spark-text max-w-[240px] outline-none px-3.5 py-2"
     >
       <option value="">Use a template…</option>
       {templates.map((t) => (
@@ -1357,15 +1287,7 @@ const GigTemplateRow: React.FC<{
   const busy = updating || archiving;
 
   return (
-    <div
-      className="space-y-2.5"
-      style={{
-        padding: "0.85rem",
-        borderRadius: 14,
-        border: "1px solid var(--spark-border)",
-        background: "var(--spark-bg)",
-      }}
-    >
+    <div className="space-y-2.5 p-3.5 rounded-[14px] border border-spark-border bg-spark-bg">
       <div>
         <label className="label-mini block mb-1">NAME</label>
         <input
@@ -1418,7 +1340,7 @@ const GigTemplateRow: React.FC<{
           onChange={(e) => setOpenToAll(e.target.checked)}
           style={{ width: 16, height: 16, accentColor: "var(--spark-lime)" }}
         />
-        <span className="text-[12px]" style={{ color: "var(--spark-text-secondary)" }}>
+        <span className="text-[12px] text-spark-secondary">
           Open to all BAs by default
         </span>
       </label>
@@ -1426,9 +1348,8 @@ const GigTemplateRow: React.FC<{
         <button
           onClick={save}
           disabled={busy}
-          className="px-3 py-1.5 rounded-xl text-xs font-semibold"
+          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-spark-lime"
           style={{
-            background: "var(--spark-lime)",
             color: "var(--spark-on-accent)",
             opacity: busy ? 0.5 : 1,
           }}
@@ -1438,13 +1359,8 @@ const GigTemplateRow: React.FC<{
         <button
           onClick={archive}
           disabled={busy}
-          className="px-3 py-1.5 rounded-xl text-xs font-semibold"
-          style={{
-            background: "transparent",
-            color: "var(--spark-orange, #ef5a2a)",
-            border: "1px solid var(--spark-border)",
-            opacity: busy ? 0.5 : 1,
-          }}
+          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-transparent text-spark-orange border border-spark-border"
+          style={{ opacity: busy ? 0.5 : 1 }}
         >
           {archiving ? "Archiving…" : "Archive"}
         </button>
@@ -1480,7 +1396,10 @@ const GigTemplateManager: React.FC<{
   const data = useLazyLoadQuery<GigTemplatesQueryType>(
     GigTemplatesQuery,
     { tenantId, includeArchived: false },
-    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
+      fetchKey: refreshKey,
+    },
   );
   const templates = useMemo(
     () => (data.gigTemplates ?? []).filter((t) => !t.isArchived),
@@ -1489,7 +1408,7 @@ const GigTemplateManager: React.FC<{
 
   if (templates.length === 0) {
     return (
-      <p className="text-[12px]" style={{ color: "var(--spark-text-meta)" }}>
+      <p className="text-[12px] text-spark-meta">
         No templates yet. Fill the fields above and hit “Save as template”.
       </p>
     );
@@ -1637,21 +1556,15 @@ const PostJobModal: React.FC<{
         label="Post job"
       >
         <div className="max-h-[82vh] overflow-y-auto">
-          <div
-            className="pb-4"
-            style={{ borderBottom: "1px solid var(--spark-border)" }}
-          >
+          <div className="pb-4 border-b border-spark-border">
           <p
-            className="mono text-[10px] mb-1"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
+            className="mono text-[10px] mb-1 text-spark-lime"
+            style={{ letterSpacing: "0.18em" }}
           >
             POST JOB
           </p>
           <h2 className="display text-xl font-bold">Send this job live to BAs.</h2>
-          <p
-            className="text-[12px] mt-1.5"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
+          <p className="text-[12px] mt-1.5 text-spark-meta">
             {node.jobTitle?.name ?? "Brand Ambassador"} ·{" "}
             {node.event?.name ?? node.name}. BAs see it on the job board once
             posted.
@@ -1661,72 +1574,61 @@ const PostJobModal: React.FC<{
         <div className="p-5 space-y-4">
           {/* Gig templates (#265) — prefill / save / manage. */}
           <div
-            className="space-y-3"
-            style={{
-              padding: "0.85rem",
-              borderRadius: 14,
-              border: "1px solid var(--spark-border)",
-              background: "rgba(var(--spark-ink-rgb),0.02)",
-            }}
+            className="space-y-3 p-3.5 rounded-[14px] border border-spark-border"
+            style={{ background: "rgba(var(--spark-ink-rgb),0.02)" }}
           >
             <div className="flex items-center justify-between flex-wrap gap-2">
               <label className="label-mini block">START FROM A TEMPLATE</label>
               <div className="flex items-center gap-3">
-                <Suspense
-                  fallback={
-                    <span
-                      className="mono text-[10px]"
-                      style={{
-                        letterSpacing: "0.14em",
-                        color: "var(--spark-text-meta)",
-                      }}
-                    >
-                      LOADING TEMPLATES…
-                    </span>
-                  }
-                >
-                  <GigTemplatePicker
-                    tenantId={tenantId}
-                    refreshKey={templatesRefreshKey}
-                    onPick={applyTemplate}
-                  />
-                </Suspense>
+                <ErrorBoundary fallback={null}>
+                  <Suspense
+                    fallback={
+                      <span
+                        className="mono text-[10px] text-spark-meta"
+                        style={{ letterSpacing: "0.14em" }}
+                      >
+                        LOADING TEMPLATES…
+                      </span>
+                    }
+                  >
+                    <GigTemplatePicker
+                      tenantId={tenantId}
+                      refreshKey={templatesRefreshKey}
+                      onPick={applyTemplate}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
                 <button
                   type="button"
                   onClick={() => setManageOpen((v) => !v)}
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: manageOpen
-                      ? "var(--spark-orange, #ef5a2a)"
-                      : "var(--spark-lime)",
-                    whiteSpace: "nowrap",
-                  }}
+                  className={`mono text-[10px] whitespace-nowrap ${
+                    manageOpen ? "text-spark-orange" : "text-spark-lime"
+                  }`}
+                  style={{ letterSpacing: "0.14em" }}
                 >
                   {manageOpen ? "× CLOSE" : "⚙ MANAGE"}
                 </button>
               </div>
             </div>
             {manageOpen ? (
-              <Suspense
-                fallback={
-                  <span
-                    className="mono text-[10px]"
-                    style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
-                    LOADING…
-                  </span>
-                }
-              >
-                <GigTemplateManager
-                  tenantId={tenantId}
-                  refreshKey={templatesRefreshKey}
-                  onChanged={() => setTemplatesRefreshKey((k) => k + 1)}
-                />
-              </Suspense>
+              <ErrorBoundary fallback={null}>
+                <Suspense
+                  fallback={
+                    <span
+                      className="mono text-[10px] text-spark-meta"
+                      style={{ letterSpacing: "0.14em" }}
+                    >
+                      LOADING…
+                    </span>
+                  }
+                >
+                  <GigTemplateManager
+                    tenantId={tenantId}
+                    refreshKey={templatesRefreshKey}
+                    onChanged={() => setTemplatesRefreshKey((k) => k + 1)}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             ) : null}
           </div>
 
@@ -1812,21 +1714,12 @@ const PostJobModal: React.FC<{
           </label>
         </div>
 
-        <div
-          className="p-4 flex items-center justify-between gap-2 flex-wrap"
-          style={{ borderTop: "1px solid var(--spark-border)" }}
-        >
+        <div className="p-4 flex items-center justify-between gap-2 flex-wrap border-t border-spark-border">
           <button
             onClick={saveAsTemplate}
             disabled={posting || savingTemplate}
             title="Save the current fields as a reusable gig template"
-            className="px-3 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
-            style={{
-              background: "transparent",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-              whiteSpace: "nowrap",
-            }}
+            className="px-3 py-2 rounded-xl text-xs font-semibold disabled:opacity-50 bg-transparent text-spark-text border border-spark-border whitespace-nowrap"
           >
             {savingTemplate ? "Saving…" : "Save as template"}
           </button>
@@ -1834,21 +1727,15 @@ const PostJobModal: React.FC<{
             <button
               onClick={onClose}
               disabled={posting}
-              className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-              }}
+              className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50 bg-transparent text-spark-text border border-spark-border"
             >
               Cancel
             </button>
             <button
               onClick={submit}
               disabled={posting || !valid}
-              className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
+              className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 bg-spark-lime"
               style={{
-                background: "var(--spark-lime)",
                 color: "var(--spark-on-accent)",
                 boxShadow:
                   valid && !posting ? "0 0 16px rgba(var(--spark-accent-rgb),0.35)" : "none",
@@ -1987,13 +1874,10 @@ const EditJobModal: React.FC<{
       label="Edit job"
     >
       <div className="max-h-[82vh] overflow-y-auto">
-        <div
-          className="pb-4"
-          style={{ borderBottom: "1px solid var(--spark-border)" }}
-        >
+        <div className="pb-4 border-b border-spark-border">
           <p
-            className="mono text-[10px] mb-1"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
+            className="mono text-[10px] mb-1 text-spark-meta"
+            style={{ letterSpacing: "0.18em" }}
           >
             EDIT JOB
           </p>
@@ -2109,28 +1993,19 @@ const EditJobModal: React.FC<{
           )}
         </div>
 
-        <div
-          className="p-4 flex items-center justify-end gap-2"
-          style={{ borderTop: "1px solid var(--spark-border)" }}
-        >
+        <div className="p-4 flex items-center justify-end gap-2 border-t border-spark-border">
           <button
             onClick={onClose}
             disabled={saving}
-            className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
-            style={{
-              background: "transparent",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
+            className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50 bg-transparent text-spark-text border border-spark-border"
           >
             Cancel
           </button>
           <button
             onClick={submit}
             disabled={saving || !valid}
-            className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
+            className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 bg-spark-lime"
             style={{
-              background: "var(--spark-lime)",
               color: "var(--spark-on-accent)",
               boxShadow:
                 valid && !saving ? "0 0 16px rgba(var(--spark-accent-rgb),0.35)" : "none",
@@ -2141,6 +2016,238 @@ const EditJobModal: React.FC<{
         </div>
       </div>
     </SparkOverlay>
+  );
+};
+
+function findCachedJobId(
+  environment: IEnvironment,
+  uuid: string,
+): string | null {
+  if (!uuid) return null;
+  try {
+    const source = environment.getStore().getSource();
+    for (const recordId of source.getRecordIDs()) {
+      const rec = source.get(recordId);
+      if (
+        rec &&
+        rec.__typename === "Job" &&
+        String(rec.uuid ?? "") === uuid &&
+        typeof rec.id === "string"
+      ) {
+        return rec.id;
+      }
+    }
+  } catch {
+    // Fall back to hydrating jobs first when Relay store inspection is unavailable.
+  }
+  return null;
+}
+
+const JobDetailSkeleton: React.FC = () => (
+  <div
+    className="space-y-6 max-w-7xl"
+    aria-busy="true"
+    aria-label="Loading job detail"
+  >
+    <div className="skeleton-block h-4 w-28 rounded" />
+    <div className="spark-card p-6 space-y-5">
+      <div className="flex items-start justify-between flex-wrap gap-4">
+        <div className="flex items-start gap-4">
+          <div className="skeleton-block w-14 h-14 rounded-2xl shrink-0" />
+          <div className="space-y-2">
+            <div className="skeleton-block h-4 w-36 rounded" />
+            <div className="skeleton-block h-8 w-64 rounded" />
+            <div className="skeleton-block h-4 w-80 rounded" />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="skeleton-block h-9 w-24 rounded-xl" />
+          <div className="skeleton-block h-9 w-28 rounded-xl" />
+        </div>
+      </div>
+      <div className="pt-5 border-t border-spark-border grid grid-cols-2 lg:grid-cols-5 gap-4">
+        {[0, 1, 2, 3, 4].map((idx) => (
+          <div key={idx} className="space-y-1.5">
+            <div className="skeleton-block h-3 w-16 rounded" />
+            <div className="skeleton-block h-5 w-24 rounded" />
+          </div>
+        ))}
+      </div>
+    </div>
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(340px,1.1fr)] gap-5 items-start">
+      <div className="spark-card p-6 space-y-3">
+        <div className="skeleton-block h-5 w-32 rounded" />
+        <div className="skeleton-block h-4 w-full rounded" />
+        <div className="skeleton-block h-4 w-5/6 rounded" />
+        <div className="skeleton-block h-4 w-2/3 rounded" />
+      </div>
+      <div className="spark-card p-6 space-y-3">
+        <div className="skeleton-block h-5 w-28 rounded" />
+        <div className="skeleton-block h-8 w-64 rounded-lg" />
+        <div className="skeleton-block h-16 w-full rounded-xl" />
+        <div className="skeleton-block h-16 w-full rounded-xl" />
+      </div>
+    </div>
+  </div>
+);
+
+/**
+ * Single composite GraphQL hydrator for `/job/view/:uuid`. Hydrates `jobs`
+ * (and, whenever the job global ID is already cached in Relay's store or after
+ * the initial load, `jobApplications` + `invitedGroupsByJob` + `ambassadorGroups`)
+ * in one POST so child panels read synchronously via `store-or-network`.
+ */
+const JobDetailOverviewHydrator: React.FC<{
+  uuid: string;
+  tenantId: string | null;
+  isAdmin: boolean;
+  refetchKey: number;
+  children: ReactNode;
+}> = ({ uuid, tenantId, isAdmin, refetchKey, children }) => {
+  const environment = useRelayEnvironment();
+  const cachedJobId = findCachedJobId(environment, uuid);
+  const variables = useMemo(
+    () =>
+      ({
+        first: 500,
+        filters: tenantId ? { tenantId } : null,
+        tenantId,
+        jobId: cachedJobId ?? (uuid || "0"),
+        jobUuid: uuid || null,
+        includeJobs: true,
+        includeJobScoped: Boolean(cachedJobId),
+        includeAdminPools: Boolean(cachedJobId) && isAdmin,
+      }) as JobDetailOverviewQueryType["variables"],
+    [tenantId, cachedJobId, uuid, isAdmin],
+  );
+
+  useLazyLoadQuery<JobDetailOverviewQueryType>(
+    JobDetailOverviewQuery,
+    variables,
+    {
+      fetchPolicy: refetchKey > 0 ? "network-only" : "store-or-network",
+      fetchKey: refetchKey,
+    },
+  );
+
+  return <>{children}</>;
+};
+
+/**
+ * Secondary composite hydrator for job-scoped slices (`jobApplications` +
+ * `invitedGroupsByJob` + `ambassadorGroups`) once `node.id` is resolved.
+ * On warm navigations or refetches this hits the Relay store synchronously (0 POSTs);
+ * on cold direct URL reloads it batches applicants + talent pools into 1 POST
+ * without re-fetching `jobs`.
+ */
+const JobScopedOverviewHydrator: React.FC<{
+  jobId: string;
+  jobUuid: string;
+  tenantId: string | null;
+  isAdmin: boolean;
+  refetchKey: number;
+  children: ReactNode;
+}> = ({ jobId, jobUuid, tenantId, isAdmin, refetchKey, children }) => {
+  const variables = useMemo(
+    () =>
+      ({
+        first: 500,
+        filters: tenantId ? { tenantId } : null,
+        tenantId,
+        jobId,
+        jobUuid,
+        includeJobs: false,
+        includeJobScoped: true,
+        includeAdminPools: isAdmin,
+      }) as JobDetailOverviewQueryType["variables"],
+    [tenantId, jobId, jobUuid, isAdmin],
+  );
+
+  useLazyLoadQuery<JobDetailOverviewQueryType>(
+    JobDetailOverviewQuery,
+    variables,
+    {
+      fetchPolicy: "store-or-network",
+      fetchKey: refetchKey,
+    },
+  );
+
+  return <>{children}</>;
+};
+
+/**
+ * Deferred Academy training catalog list — mounts ONLY when the user expands
+ * the Brand training library panel so cold `/job/view/:uuid` loads skip the
+ * `AcademyModulesAdminQuery` round-trip.
+ */
+const BrandTrainingLibraryList: React.FC<{
+  tenantId: string | null;
+}> = ({ tenantId }) => {
+  const navigate = useNavigate();
+  const academyData = useLazyLoadQuery<AcademyModulesAdminQueryType>(
+    AcademyModulesAdminQuery,
+    { filters: tenantId ? { tenantId } : {} },
+    { fetchPolicy: "store-or-network" },
+  );
+  const publishedModules = useMemo<AcademyModuleRow[]>(
+    () =>
+      (academyData.academyModulesAdmin ?? [])
+        .filter((m): m is NonNullable<typeof m> => Boolean(m) && Boolean(m.published))
+        .map((m) => ({
+          uuid: String(m.uuid),
+          title: m.title,
+          kind: m.kind,
+          body: m.body,
+          published: m.published,
+        })),
+    [academyData],
+  );
+
+  if (publishedModules.length === 0) {
+    return (
+      <p className="text-xs text-spark-meta">
+        No published Academy modules yet for this workspace.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {publishedModules.slice(0, 6).map((m) => {
+        const color = kindColor(m.kind);
+        return (
+          <div
+            key={m.uuid}
+            className="flex items-center gap-3 p-3 rounded-xl transition border border-spark-border"
+            style={{ background: "rgba(var(--spark-ink-rgb),0.025)" }}
+          >
+            <span
+              className="mono text-[10px] w-20 shrink-0"
+              style={{ letterSpacing: "0.14em", color }}
+            >
+              {kindLabel(m.kind).split(" ")[0].toUpperCase()}
+            </span>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">{m.title}</p>
+              <p
+                className="mono text-[10px] truncate text-spark-meta"
+                style={{ letterSpacing: "0.14em" }}
+              >
+                ~{readMinutes(m.body)} MIN READ
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(`/academy/${m.uuid}`)}
+              className="mono text-[10px] cursor-pointer shrink-0 text-spark-lime"
+              style={{ letterSpacing: "0.14em" }}
+            >
+              READ →
+            </button>
+          </div>
+        );
+      })}
+    </div>
   );
 };
 
@@ -2155,6 +2262,7 @@ const JobDetailLoader: React.FC<{
   const { isAdmin } = useSparkRole();
   const [showPost, setShowPost] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [trainingOpen, setTrainingOpen] = useState(false);
   const [savedPay, setSavedPay] = useState<{
     hourlyRate: number | null;
     totalHours: number | null;
@@ -2173,24 +2281,6 @@ const JobDetailLoader: React.FC<{
     saving: cloning,
   });
 
-  const academyData = useLazyLoadQuery<AcademyModulesAdminQueryType>(
-    AcademyModulesAdminQuery,
-    { filters: tenantId ? { tenantId } : {} },
-    { fetchPolicy: "store-and-network" },
-  );
-  const publishedModules = useMemo<AcademyModuleRow[]>(
-    () =>
-      (academyData.academyModulesAdmin ?? [])
-        .filter((m): m is NonNullable<typeof m> => Boolean(m) && Boolean(m.published))
-        .map((m) => ({
-          uuid: String(m.uuid),
-          title: m.title,
-          kind: m.kind,
-          body: m.body,
-          published: m.published,
-        })),
-    [academyData],
-  );
   const handleJobMutated = useCallback(() => {
     void refreshSidebarCounts(environment, tenantId);
     onMutated();
@@ -2200,7 +2290,7 @@ const JobDetailLoader: React.FC<{
     JobsQuery,
     { first: 500, filters: tenantId ? { tenantId } : null },
     {
-      fetchPolicy: refetchKey > 0 ? "network-only" : "store-and-network",
+      fetchPolicy: "store-or-network",
       fetchKey: refetchKey,
     },
   );
@@ -2211,10 +2301,7 @@ const JobDetailLoader: React.FC<{
 
   if (!node) {
     return (
-      <div
-        className="spark-card p-8 text-center text-sm"
-        style={{ color: "var(--spark-text-meta)" }}
-      >
+      <div className="spark-card p-8 text-center text-sm text-spark-meta">
         Job not found.
       </div>
     );
@@ -2321,11 +2408,8 @@ const JobDetailLoader: React.FC<{
     <div className="space-y-6 max-w-7xl">
       <button
         onClick={() => navigate("/jobs")}
-        className="mono text-[11px] transition"
-        style={{
-          letterSpacing: "0.14em",
-          color: "var(--spark-text-meta)",
-        }}
+        className="mono text-[11px] transition text-spark-meta"
+        style={{ letterSpacing: "0.14em" }}
       >
         ← BACK TO JOBS
       </button>
@@ -2343,11 +2427,8 @@ const JobDetailLoader: React.FC<{
             <div>
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 <span
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.18em",
-                    color: "var(--spark-lime)",
-                  }}
+                  className="mono text-[10px] text-spark-lime"
+                  style={{ letterSpacing: "0.18em" }}
                 >
                   {code}
                 </span>
@@ -2366,10 +2447,7 @@ const JobDetailLoader: React.FC<{
               >
                 {node.jobTitle?.name ?? "Brand Ambassador"}
               </h1>
-              <p
-                className="mt-1"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
+              <p className="mt-1 text-spark-secondary">
                 {node.event?.name ?? node.name ?? "—"}
                 {node.address ? ` · ${node.address}` : ""}
               </p>
@@ -2380,28 +2458,24 @@ const JobDetailLoader: React.FC<{
               <button
                 onClick={() => setShowPost(true)}
                 title="Send this job live so BAs see it on the job board"
-                className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                }}
+                className="px-4 py-2 rounded-xl text-sm font-semibold transition bg-spark-lime"
+                style={{ color: "var(--spark-on-accent)" }}
               >
                 Post job
               </button>
             )}
             {isLive && (
               <span
-                className="px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+                className="px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 text-spark-lime"
                 title="This job is live to BAs on the job board"
                 style={{
                   background: "rgba(var(--spark-accent-rgb),0.12)",
-                  color: "var(--spark-lime)",
                   border: "1px solid rgba(var(--spark-accent-rgb),0.35)",
                 }}
               >
                 <span style={{ fontSize: "0.7rem" }}>●</span> Live to BAs
                 {node.postedAt ? (
-                  <span style={{ color: "var(--spark-text-meta)" }}>
+                  <span className="text-spark-meta">
                     · {fmtDate(node.postedAt)}
                   </span>
                 ) : null}
@@ -2409,12 +2483,7 @@ const JobDetailLoader: React.FC<{
             )}
             <button
               onClick={() => setShowEdit(true)}
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-              }}
+              className="px-4 py-2 rounded-xl text-sm font-semibold transition bg-transparent text-spark-text border border-spark-border"
             >
               ✎ Edit
             </button>
@@ -2422,20 +2491,12 @@ const JobDetailLoader: React.FC<{
               onClick={duplicate}
               disabled={cloning}
               title="Duplicate this gig to a new date"
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition disabled:opacity-50"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-              }}
+              className="px-4 py-2 rounded-xl text-sm font-semibold transition disabled:opacity-50 bg-transparent text-spark-text border border-spark-border"
             >
               {cloning ? "Duplicating…" : "⎘ Duplicate"}
             </button>
             {dupOpen && (
-              <span
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl"
-                style={{ border: "1px solid var(--spark-border)" }}
-              >
+              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-spark-border">
                 <label className="text-sm" htmlFor="job-dup-date">
                   Copy to
                 </label>
@@ -2445,28 +2506,22 @@ const JobDetailLoader: React.FC<{
                   value={dupDate}
                   onChange={(e) => setDupDate(e.target.value)}
                   autoFocus
-                  className="text-sm rounded-lg px-2 py-1"
-                  style={{
-                    background: "transparent",
-                    color: "var(--spark-text)",
-                    border: "1px solid var(--spark-border)",
-                    colorScheme: inputColorScheme(),
-                  }}
+                  className="text-sm rounded-lg px-2 py-1 bg-transparent text-spark-text border border-spark-border"
+                  style={{ colorScheme: inputColorScheme() }}
                 />
                 <button
                   type="button"
                   onClick={confirmDuplicate}
                   disabled={cloning || !dupDate}
-                  className="px-3 py-1 rounded-lg text-sm font-semibold disabled:opacity-50"
-                  style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
+                  className="px-3 py-1 rounded-lg text-sm font-semibold disabled:opacity-50 bg-spark-lime"
+                  style={{ color: "var(--spark-on-accent)" }}
                 >
                   Duplicate
                 </button>
                 <button
                   type="button"
                   onClick={() => setDupOpen(false)}
-                  className="text-sm underline"
-                  style={{ color: "var(--spark-text-secondary)" }}
+                  className="text-sm underline text-spark-secondary"
                 >
                   Cancel
                 </button>
@@ -2475,20 +2530,14 @@ const JobDetailLoader: React.FC<{
             <button
               onClick={shareJobLink}
               title="Copy a link to this job"
-              className="px-4 py-2 rounded-xl text-sm font-semibold"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-              }}
+              className="px-4 py-2 rounded-xl text-sm font-semibold bg-spark-lime"
+              style={{ color: "var(--spark-on-accent)" }}
             >
               ⤴ Share job link
             </button>
           </div>
         </div>
-        <div
-          className="mt-5 pt-5 grid grid-cols-2 lg:grid-cols-5 gap-4"
-          style={{ borderTop: "1px solid var(--spark-border)" }}
-        >
+        <div className="mt-5 pt-5 grid grid-cols-2 lg:grid-cols-5 gap-4 border-t border-spark-border">
           <div>
             <p className="label-mini">DATE</p>
             <p className="font-bold mt-1">{dateLabel}</p>
@@ -2499,10 +2548,7 @@ const JobDetailLoader: React.FC<{
           </div>
           <div>
             <p className="label-mini">PAY</p>
-            <p
-              className="font-bold mt-1 tab-num"
-              style={{ color: "var(--spark-lime)" }}
-            >
+            <p className="font-bold mt-1 tab-num text-spark-lime">
               {paySummary || "—"}
             </p>
           </div>
@@ -2518,14 +2564,7 @@ const JobDetailLoader: React.FC<{
                   .getElementById("job-applicants")
                   ?.scrollIntoView({ behavior: "smooth", block: "start" })
               }
-              className="font-bold mt-1 text-left"
-              style={{
-                color: "var(--spark-lime)",
-                background: "none",
-                border: "none",
-                padding: 0,
-                cursor: "pointer",
-              }}
+              className="font-bold mt-1 text-left text-spark-lime bg-transparent border-0 p-0 cursor-pointer"
             >
               See list →
             </button>
@@ -2551,148 +2590,127 @@ const JobDetailLoader: React.FC<{
         tenantId={tenantId ?? null}
       />
 
-      {/* Published Academy training modules (server-backed) */}
-      <div className="spark-card p-6 space-y-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div>
-            <h3 className="display font-bold">Brand training library</h3>
-            <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
-              Published Academy modules for this workspace. Put shift-specific notes in the Pre-shift briefing above so teammates and ambassadors see them.
-            </p>
-          </div>
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => navigate("/academy")}
-              className="mono text-[10px] cursor-pointer"
-              style={{
-                letterSpacing: "0.14em",
-                color: "var(--spark-lime)",
-              }}
-            >
-              MANAGE ACADEMY →
-            </button>
-          )}
-        </div>
-        {publishedModules.length === 0 ? (
-          <p
-            className="text-xs"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            No published Academy modules yet for this workspace.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {publishedModules.slice(0, 6).map((m) => {
-              const color = kindColor(m.kind);
-              return (
-                <div
-                  key={m.uuid}
-                  className="flex items-center gap-3 p-3 rounded-xl transition"
-                  style={{
-                    background: "rgba(var(--spark-ink-rgb),0.025)",
-                    border: "1px solid var(--spark-border)",
-                  }}
+      {/* Published Academy training modules (deferred until expanded) */}
+      {(() => {
+        const active = trainingOpen;
+        return (
+          <div className="spark-card p-6 space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 className="display font-bold">Brand training library</h3>
+                <p className="text-xs mt-0.5 text-spark-meta">
+                  Published Academy modules for this workspace. Put shift-specific notes in the Pre-shift briefing above so teammates and ambassadors see them.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  aria-expanded={active}
+                  onClick={() => setTrainingOpen((v) => !v)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer bg-transparent text-spark-text border border-spark-border transition hover:bg-spark-surface-2"
                 >
-                  <span
-                    className="mono text-[10px] w-20 shrink-0"
-                    style={{
-                      letterSpacing: "0.14em",
-                      color,
-                    }}
-                  >
-                    {kindLabel(m.kind).split(" ")[0].toUpperCase()}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{m.title}</p>
-                    <p
-                      className="mono text-[10px] truncate"
-                      style={{
-                        letterSpacing: "0.14em",
-                        color: "var(--spark-text-meta)",
-                      }}
-                    >
-                      ~{readMinutes(m.body)} MIN READ
-                    </p>
-                  </div>
+                  {active ? "Hide training library" : "Show training library"}
+                </button>
+                {isAdmin && (
                   <button
                     type="button"
-                    onClick={() => navigate(`/academy/${m.uuid}`)}
-                    className="mono text-[10px] cursor-pointer shrink-0"
-                    style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-lime)",
-                    }}
+                    onClick={() => navigate("/academy")}
+                    className="mono text-[10px] cursor-pointer text-spark-lime"
+                    style={{ letterSpacing: "0.14em" }}
                   >
-                    READ →
+                    MANAGE ACADEMY →
                   </button>
-                </div>
-              );
-            })}
+                )}
+              </div>
+            </div>
+            {active ? (
+              <ErrorBoundary fallback={null}>
+                <Suspense
+                  fallback={
+                    <div className="space-y-2" aria-busy="true">
+                      <div className="skeleton-block h-12 w-full rounded-xl" />
+                      <div className="skeleton-block h-12 w-full rounded-xl" />
+                    </div>
+                  }
+                >
+                  <BrandTrainingLibraryList tenantId={tenantId ?? null} />
+                </Suspense>
+              </ErrorBoundary>
+            ) : null}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* Responsive two-col: Role overview | Applicants */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(340px,1.1fr)] gap-5 items-start">
         <div className="spark-card p-6 min-w-0">
           <h3 className="font-bold mb-3">Role overview</h3>
           {node.description?.trim() ? (
-            <p
-              className="text-sm leading-relaxed whitespace-pre-wrap"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
+            <p className="text-sm leading-relaxed whitespace-pre-wrap text-spark-secondary">
               {node.description}
             </p>
           ) : (
-            <p
-              className="text-sm leading-relaxed"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
+            <p className="text-sm leading-relaxed text-spark-meta">
               No role overview added yet. Click Edit to add shift responsibilities and brand notes.
             </p>
           )}
           <h4 className="font-semibold text-sm mt-5 mb-2">Shift credentials &amp; expectations</h4>
-          <ul
-            className="text-sm space-y-1.5 list-disc list-inside"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
+          <ul className="text-sm space-y-1.5 list-disc list-inside text-spark-secondary">
             {shiftRequirements.map((req) => (
               <li key={req}>{req}</li>
             ))}
           </ul>
         </div>
 
-        <Suspense
-          fallback={
-            <div
-              className="spark-card p-6 text-sm min-w-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Loading applicants…
+        {(() => {
+          const rightCol = (
+            <div id="job-applicants" className="min-w-0" style={{ scrollMarginTop: 24 }}>
+              {isAdmin ? (
+                <ErrorBoundary fallback={null}>
+                  <Suspense fallback={null}>
+                    <InviteTalentPoolCard
+                      jobId={node.id}
+                      jobUuid={String(node.uuid)}
+                      tenantId={tenantId ?? null}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              ) : null}
+              <ApplicantsCard
+                jobId={node.id}
+                jobUuid={String(node.uuid)}
+                isAdmin={isAdmin}
+                jobFilled={status === "confirmed"}
+                refetchKey={refetchKey}
+                onMutated={handleJobMutated}
+              />
             </div>
-          }
-        >
-          <div id="job-applicants" className="min-w-0" style={{ scrollMarginTop: 24 }}>
-            {isAdmin ? (
-              <Suspense fallback={null}>
-                <InviteTalentPoolCard
+          );
+          return (
+            <ErrorBoundary fallback={rightCol}>
+              <Suspense
+                fallback={
+                  <div className="spark-card p-6 space-y-3 min-w-0" aria-busy="true">
+                    <div className="skeleton-block h-5 w-28 rounded" />
+                    <div className="skeleton-block h-8 w-56 rounded-lg" />
+                    <div className="skeleton-block h-16 w-full rounded-xl" />
+                  </div>
+                }
+              >
+                <JobScopedOverviewHydrator
                   jobId={node.id}
                   jobUuid={String(node.uuid)}
                   tenantId={tenantId ?? null}
-                />
+                  isAdmin={isAdmin}
+                  refetchKey={refetchKey}
+                >
+                  {rightCol}
+                </JobScopedOverviewHydrator>
               </Suspense>
-            ) : null}
-            <ApplicantsCard
-              jobId={node.id}
-              jobUuid={String(node.uuid)}
-              isAdmin={isAdmin}
-              jobFilled={status === "confirmed"}
-              refetchKey={refetchKey}
-              onMutated={handleJobMutated}
-            />
-          </div>
-        </Suspense>
+            </ErrorBoundary>
+          );
+        })()}
       </div>
 
       {isAdmin && showPost && (
@@ -2734,26 +2752,36 @@ const JobDetailLoader: React.FC<{
 
 export default function SparkJobDetail() {
   const { uuid } = useParams<{ uuid: string }>();
+  const { tenantId } = useAuthStore();
+  const { isAdmin } = useSparkRole();
   const [refetchKey, setRefetchKey] = useState(0);
   const handleMutated = useCallback(() => setRefetchKey((k) => k + 1), []);
+  const detailContent = (
+    <Suspense fallback={<JobDetailSkeleton />}>
+      <JobDetailLoader
+        uuid={uuid ?? ""}
+        refetchKey={refetchKey}
+        onMutated={handleMutated}
+      />
+    </Suspense>
+  );
   return (
     <Layout>
-      <Suspense
-        fallback={
-          <div
-            className="spark-card p-8 text-center text-sm max-w-7xl"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Loading job…
-          </div>
-        }
+      <ErrorBoundary
+        key={`${uuid ?? ""}:${tenantId ?? ""}`}
+        fallback={detailContent}
       >
-        <JobDetailLoader
-          uuid={uuid ?? ""}
-          refetchKey={refetchKey}
-          onMutated={handleMutated}
-        />
-      </Suspense>
+        <Suspense fallback={<JobDetailSkeleton />}>
+          <JobDetailOverviewHydrator
+            uuid={uuid ?? ""}
+            tenantId={tenantId ?? null}
+            isAdmin={isAdmin}
+            refetchKey={refetchKey}
+          >
+            {detailContent}
+          </JobDetailOverviewHydrator>
+        </Suspense>
+      </ErrorBoundary>
     </Layout>
   );
 }

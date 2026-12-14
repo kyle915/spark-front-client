@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s65o",
+    date: "December 13, 2026",
+    title: "Wave 27 Clean-Tech Polish (All 8 Upgrades): Single-POST Reports/Approvals/Tracker/Jobs Hydrators, Actionable Ask Spark MCP Tool, Field Form Re-Tokening, Store Triage Sync & Split-Pane Receipt Cockpit",
+    staffOnly: true,
+    items: [
+      "Single-Round-Trip Hydrators & Sub-Report Polish (`ProgramReportOverviewQuery.ts`, `ClientApprovalsOverviewQuery.ts`, `AdminApprovalsOverviewQuery.ts`, `JobDetailOverviewQuery.ts`, `MasterTrackerOverviewQuery.ts`, `SparkReports.tsx`, `PilotPeriodBar.tsx`, `ShelfVoicePage.tsx`, `SkuScorecardPage.tsx`, `SparkLiveBoard.tsx`, `SparkJobDetail.tsx`, `MasterTracker.tsx`): consolidated cold-mount waterfalls across Program Reports (6 root slices), Client & Admin Approvals (with `@include(if: $includeOpsCleanQueue)` staff guard), Job Detail (deferring `BriefingTemplatesQuery`, `GigTemplatesQuery`, and `AcademyModulesAdminQuery` until modal/drawer open), and Master Tracker (deferring `UsersQuery`, `RmmClientsQuery`, and `ActivationPlansQuery` until needed); unified `<LeafTabs>` and GPU `TableHairlineMeter` across reports and live dispatch.",
+      "Actionable Ask Spark MCP Tool & Cross-Surface Store Triage (`spark_mcp/tools.py`, `brand_chat/tools.py`, `askSparkActionChips.ts`, `BrandChatPanel.tsx`, `AskAiModal.tsx`, `SparkStoreProfile.tsx`, `StoreSheet.tsx`): added read-only, privacy-scrubbed, agency/distributor-scoped `get_recommended_next_actions` to MCP & `CHAT_TOOLS` combining published recommendations, OOS/reorder signals, and deck engagement counts; surfaced safe 1-click inline action pills (`+ Wave`, `Store profile`, `Build Buyer Pack`, `Draft RMM email`) beneath Ask Spark answers; and synced `recommendedActionsTriage.ts` (`Done / Snooze 7d / Undo`, `+ Wave`, `Draft RMM email`) across Home, `StoreSheet`, and `/stores/:storeKey`.",
+      "Field Marketing Re-Tokening, Approvals Keyboard Footer & Split-Pane Receipt Cockpit (`FieldMarketingPlanForm.tsx`, `FieldMarketing.tsx`, `JobBoardPanel.tsx`, `ProgramSwitch.tsx`, `SparkClientApprovals.tsx`, `SparkApprovals.tsx`, `SparkReceipts.tsx`): replaced raw DaisyUI inputs/selects/buttons and low-contrast labels across Field Marketing & Job Board with Spark Tailwind v4 tokens and `<LeafTabs>`; added desktop `J/K · Space · A · D` keyboard triage footers on Approvals; and upgraded `SparkReceipts.tsx` with a `.spark-kpi-band` precheck summary strip, `<LeafTabs>` view/campaign filters, and an inline sticky Quick-Inspect split-pane cockpit featuring zoomable receipt imagery (`1x/1.75x/2.5x`), Submitted vs. OCR fields, and `J/K/A/R/Z` keyboard validation without modal bounce.",
+    ],
+  },
+  {
     id: "2026-12-13s64o",
     date: "December 13, 2026",
     title: "Wave 26 Clean-Tech Polish (All 8 Upgrades): Composite Dashboard Queries, Unified Actions Workbench, Admin Cockpit Parity, Table Meter Sweep, Modular CSS/Print & BA Check-In Cohesion",
@@ -736,6 +747,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-13s65o",
+  "2026-12-13s65",
   "2026-12-13s64o",
   "2026-12-13s64",
   "2026-12-13s63o",

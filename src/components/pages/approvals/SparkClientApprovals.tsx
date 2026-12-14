@@ -32,6 +32,7 @@ import {
   type RequestDecision,
 } from "@/requests/requestApprovalSync";
 import Layout from "@/layout/Layout";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { LeafTabs } from "@/motion/LeafTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -56,6 +57,8 @@ import {
   useTerritoryStore,
   type ActiveTerritoryScope,
 } from "@/store/territoryStore";
+import { ClientApprovalsOverviewQuery } from "@/api/queries/ClientApprovalsOverviewQuery";
+import type { ClientApprovalsOverviewQuery as ClientApprovalsOverviewQueryType } from "@api/queries/__generated__/ClientApprovalsOverviewQuery.graphql";
 import { RecapsListQuery } from "@/api/queries/RecapsListQuery";
 import type { RecapsListQuery as RecapsListQueryType } from "@api/queries/__generated__/RecapsListQuery.graphql";
 import { CustomRecapsListQuery } from "@/api/queries/CustomRecapsListQuery";
@@ -186,6 +189,61 @@ const joinWhere = (venue: string | null, city: string | null, st: string | null)
 const hasFinePointer = (): boolean =>
   typeof window !== "undefined" &&
   Boolean(window.matchMedia?.("(pointer: fine)")?.matches);
+
+const isInteractiveSpaceTarget = (el: EventTarget | null): boolean => {
+  if (!(el instanceof HTMLElement)) return false;
+  const tag = el.tagName.toLowerCase();
+  if (tag === "button" || tag === "a" || tag === "input" || tag === "textarea" || tag === "select") {
+    return true;
+  }
+  return Boolean(el.closest("button, a, [role='button'], [role='tab'], [role='checkbox']"));
+};
+
+const ApprovalsKeyboardTriageFooter: React.FC<{
+  activeIndex: number;
+  total: number;
+}> = ({ activeIndex, total }) => {
+  if (total <= 0) return null;
+  return (
+    <div
+      data-testid="approvals-keyboard-triage-footer"
+      className="hidden md:flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl border border-spark-border bg-spark-surface/80 text-xs text-spark-secondary mt-3"
+    >
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span className="inline-flex items-center gap-1.5">
+          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+            J / K
+          </kbd>
+          <span>step</span>
+        </span>
+        <span className="text-spark-meta" aria-hidden="true">·</span>
+        <span className="inline-flex items-center gap-1.5">
+          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+            Space
+          </kbd>
+          <span>quick peek</span>
+        </span>
+        <span className="text-spark-meta" aria-hidden="true">·</span>
+        <span className="inline-flex items-center gap-1.5">
+          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+            A
+          </kbd>
+          <span>approve</span>
+        </span>
+        <span className="text-spark-meta" aria-hidden="true">·</span>
+        <span className="inline-flex items-center gap-1.5">
+          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+            D
+          </kbd>
+          <span>decline</span>
+        </span>
+      </div>
+      <span className="tab-num text-spark-meta shrink-0">
+        Item {Math.min(activeIndex + 1, total)} of {total}
+      </span>
+    </div>
+  );
+};
 
 /* ─────────────────── row ─────────────────── */
 
@@ -380,10 +438,7 @@ const ApprovalRow: React.FC<{
           )}
         </div>
         {row.date ? (
-          <div
-            className="mt-1 flex items-center gap-1.5 text-[12px] font-medium shrink-0 whitespace-nowrap tab-num"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
+          <div className="mt-1 flex items-center gap-1.5 text-[12px] font-medium text-spark-secondary shrink-0 whitespace-nowrap tab-num">
             <Calendar
               size={12}
               strokeWidth={1.85}
@@ -393,7 +448,7 @@ const ApprovalRow: React.FC<{
             <span className="shrink-0 whitespace-nowrap">{fmtDate(row.date)}</span>
           </div>
         ) : null}
-        <p className="text-[13px] mt-1 truncate" style={{ color: "var(--spark-text-meta)" }}>
+        <p className="text-[13px] mt-1 truncate text-spark-meta">
           {row.venue ? (
             <>
               <button
@@ -407,13 +462,7 @@ const ApprovalRow: React.FC<{
                   });
                 }}
                 title={`Open store profile for ${row.venue}`}
-                className="underline underline-offset-2 cursor-pointer"
-                style={{
-                  color: "var(--spark-text-secondary)",
-                  background: "none",
-                  border: 0,
-                  padding: 0,
-                }}
+                className="underline underline-offset-2 cursor-pointer text-spark-secondary bg-transparent border-0 p-0"
               >
                 {row.venue}
               </button>
@@ -430,7 +479,7 @@ const ApprovalRow: React.FC<{
             {numberParts.map((part) => (
               <span key={part.label}>
                 <span className="font-semibold tabular-nums">{part.value}</span>{" "}
-                <span style={{ color: "var(--spark-text-meta)" }}>{part.label}</span>
+                <span className="text-spark-meta">{part.label}</span>
               </span>
             ))}
           </p>
@@ -449,19 +498,13 @@ const ApprovalRow: React.FC<{
       </div>
 
       <div
-        className="flex items-center justify-end gap-2 flex-wrap pt-2"
-        style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+        className="flex items-center justify-end gap-2 flex-wrap pt-2 border-t border-spark-hairline"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onQuickPeek}
-          className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer"
-          style={{
-            background: "transparent",
-            color: "var(--spark-text-secondary)",
-            border: "1px solid var(--spark-border)",
-          }}
+          className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer bg-transparent text-spark-secondary border border-spark-border hover:text-spark-text"
           title="Quick peek in side drawer (j / k to step, a to approve)"
         >
           Quick peek
@@ -536,19 +579,17 @@ const ApprovalRow: React.FC<{
       </div>
       {feedbackOpen ? (
         <div
-          className="w-full pt-3 mt-1 flex flex-col gap-2"
-          style={{ borderTop: "1px solid var(--spark-border)" }}
+          className="w-full pt-3 mt-1 flex flex-col gap-2 border-t border-spark-border"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <label
               htmlFor={`client-feedback-${row.kind}-${row.id}`}
-              className="text-xs font-medium"
-              style={{ color: "var(--spark-text-secondary)" }}
+              className="text-xs font-medium text-spark-secondary"
             >
               Request changes or leave feedback for Ignite Ops
             </label>
-            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            <span className="text-xs text-spark-meta">
               Press <kbd className="mono text-xs">1</kbd>–<kbd className="mono text-xs">5</kbd> for quick notes
             </span>
           </div>
@@ -575,14 +616,7 @@ const ApprovalRow: React.FC<{
                     color: active ? "var(--spark-text)" : "var(--spark-text-secondary)",
                   }}
                 >
-                  <kbd
-                    className="mono text-xs px-1 rounded"
-                    style={{
-                      background: "var(--spark-surface)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
+                  <kbd className="mono text-xs px-1 rounded bg-spark-surface border border-spark-border text-spark-meta">
                     {preset.key}
                   </kbd>
                   <span>{preset.label}</span>
@@ -600,12 +634,7 @@ const ApprovalRow: React.FC<{
               if (error) setError(null);
             }}
             placeholder="e.g. Missing close-up of endcap display, or please double-check units sold…"
-            className="w-full rounded-xl px-3 py-2 text-sm resize-y"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
+            className="w-full rounded-xl px-3 py-2 text-sm resize-y bg-spark-bg border border-spark-border text-spark-text"
           />
           <div className="flex items-center justify-end gap-2">
             <button
@@ -615,12 +644,7 @@ const ApprovalRow: React.FC<{
                 onToggleFeedback();
                 setError(null);
               }}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-border)",
-              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-transparent text-spark-secondary border border-spark-border"
             >
               Cancel
             </button>
@@ -628,12 +652,7 @@ const ApprovalRow: React.FC<{
               type="button"
               disabled={inFlight}
               onClick={sendFeedback}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
-              style={{
-                background: "var(--spark-orange)",
-                color: "#ffffff",
-                border: "none",
-              }}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer bg-spark-orange text-white border-0"
             >
               {inFlight ? "Sending…" : "Send feedback"}
             </button>
@@ -654,7 +673,7 @@ const ApprovalsLegacyLive: React.FC<{
   const data = useLazyLoadQuery<RecapsListQueryType>(
     RecapsListQuery,
     variables,
-    { fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only", fetchKey },
+    { fetchPolicy: fetchKey === 0 ? "store-or-network" : "network-only", fetchKey },
   );
   return <>{children(data)}</>;
 };
@@ -681,7 +700,7 @@ const ApprovalsCustomLive: React.FC<{
   const data = useLazyLoadQuery<CustomRecapsListQueryType>(
     CustomRecapsListQuery,
     variables,
-    { fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only", fetchKey },
+    { fetchPolicy: fetchKey === 0 ? "store-or-network" : "network-only", fetchKey },
   );
   return <>{children(data)}</>;
 };
@@ -1208,6 +1227,22 @@ const ClientApprovalsMerged: React.FC<{
       );
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      const overlayOpen =
+        peekIndex != null || bulkConfirming || feedbackRowKey !== null;
+      if (
+        e.key === " " &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !overlayOpen &&
+        filteredRows.length > 0 &&
+        !isTypingTarget(e.target) &&
+        !isInteractiveSpaceTarget(e.target)
+      ) {
+        e.preventDefault();
+        setPeekIndex(Math.min(focusedIdx, filteredRows.length - 1));
+        return;
+      }
       const action = resolveApprovalListKey({
         key: e.key,
         metaKey: e.metaKey,
@@ -1215,7 +1250,7 @@ const ClientApprovalsMerged: React.FC<{
         altKey: e.altKey,
         isTypingTarget: isTypingTarget(e.target),
         hasRows: filteredRows.length > 0,
-        overlayOpen: peekIndex != null || bulkConfirming || feedbackRowKey !== null,
+        overlayOpen,
         hasPendingUndo: undoSignoffOrderRef.current.length > 0,
       });
       if (!action) return;
@@ -1344,37 +1379,27 @@ const ClientApprovalsMerged: React.FC<{
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
       <div className="min-w-0">
-      <div
-        className="spark-card mb-3 px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-xs"
-        style={{ color: "var(--spark-text-secondary)" }}
-      >
+      <div className="spark-card mb-3 px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-xs text-spark-secondary">
         <div className="flex items-center gap-2 flex-wrap min-w-0">
           {visibleRows.length > 1 ? (
-            <div className="pill-group" role="group" aria-label="Filter pending recaps by photos">
-              {(
-                [
-                  { id: "all", label: `All (${visibleRows.length})` },
-                  { id: "with_photos", label: `With photos (${photoCounts.withPhotos})` },
-                  { id: "missing_photos", label: `No photos (${photoCounts.missingPhotos})` },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setPhotoFilter(opt.id)}
-                  className={`pill-btn !py-1 !px-2.5 !text-xs ${photoFilter === opt.id ? "on" : ""}`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter pending recaps by photos"
+              value={photoFilter}
+              onChange={setPhotoFilter}
+              options={[
+                { key: "all", label: `All (${visibleRows.length})` },
+                { key: "with_photos", label: `With photos (${photoCounts.withPhotos})` },
+                { key: "missing_photos", label: `No photos (${photoCounts.missingPhotos})` },
+              ]}
+            />
           ) : (
             <span className="tabular-nums font-medium">
               {recapSummary.count} pending · {recapSummary.withPhotos} with photos
             </span>
           )}
           {recapSummary.sampled > 0 || recapSummary.sold > 0 ? (
-            <span className="tabular-nums" style={{ color: "var(--spark-text-meta)" }}>
+            <span className="tabular-nums text-spark-meta">
               {[
                 recapSummary.sampled > 0
                   ? `${recapSummary.sampled.toLocaleString()} sampled`
@@ -1397,23 +1422,13 @@ const ClientApprovalsMerged: React.FC<{
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter store, market, or program…"
                 aria-label="Filter pending recaps"
-                className="rounded-lg px-2.5 py-1 text-xs min-w-[175px]"
-                style={{
-                  background: "var(--spark-field-bg, var(--spark-bg))",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text)",
-                }}
+                className="rounded-lg px-2.5 py-1 text-xs min-w-[175px] bg-[var(--spark-field-bg,var(--spark-bg))] border border-spark-border text-spark-text"
               />
               <select
                 aria-label="Sort pending recaps"
                 value={recapSort}
                 onChange={(e) => setRecapSort(e.target.value as RecapSortKey)}
-                className="rounded-lg px-2 py-1 text-xs cursor-pointer"
-                style={{
-                  background: "var(--spark-field-bg, var(--spark-bg))",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text)",
-                }}
+                className="rounded-lg px-2 py-1 text-xs cursor-pointer bg-[var(--spark-field-bg,var(--spark-bg))] border border-spark-border text-spark-text"
               >
                 <option value="newest">Sort: Newest</option>
                 <option value="oldest">Sort: Oldest</option>
@@ -1425,12 +1440,7 @@ const ClientApprovalsMerged: React.FC<{
           <button
             type="button"
             onClick={() => void copyRecapsBrief()}
-            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              background: "transparent",
-            }}
+            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer border border-spark-border text-spark-text bg-transparent"
           >
             {recapBriefCopied ? <Check size={12} /> : <Copy size={12} />}
             {recapBriefCopied ? "Brief copied" : "Copy Approval Brief"}
@@ -1438,12 +1448,7 @@ const ClientApprovalsMerged: React.FC<{
           <button
             type="button"
             onClick={exportRecapsCsv}
-            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              background: "transparent",
-            }}
+            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer border border-spark-border text-spark-text bg-transparent"
           >
             <Download size={12} />
             Export CSV
@@ -1453,17 +1458,13 @@ const ClientApprovalsMerged: React.FC<{
       {bulkNote ? (
         <p
           role="alert"
-          className="text-xs font-medium mb-2.5 m-0"
-          style={{ color: "var(--spark-orange)" }}
+          className="text-xs font-medium mb-2.5 m-0 text-spark-orange"
         >
           {bulkNote}
         </p>
       ) : null}
       {filteredRows.length === 0 ? (
-        <div
-          className="spark-card p-6 text-center text-sm"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
+        <div className="spark-card p-6 text-center text-sm text-spark-meta">
           No pending recaps match your filter.{" "}
           <button
             type="button"
@@ -1471,8 +1472,7 @@ const ClientApprovalsMerged: React.FC<{
               setPhotoFilter("all");
               setSearchQuery("");
             }}
-            className="underline font-semibold"
-            style={{ color: "var(--spark-text)" }}
+            className="underline font-semibold text-spark-text bg-transparent border-0 cursor-pointer"
           >
             Reset filters
           </button>
@@ -1480,7 +1480,7 @@ const ClientApprovalsMerged: React.FC<{
       ) : (
         <div className="spark-card overflow-hidden">
           <div className="spark-queue-header flex-wrap">
-            <label className="inline-flex items-center gap-2 cursor-pointer font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+            <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-spark-secondary">
               <input
                 type="checkbox"
                 checked={allSelected}
@@ -1491,8 +1491,7 @@ const ClientApprovalsMerged: React.FC<{
                       : new Set(filteredRows.map((r) => `${r.kind}:${r.id}`)),
                   )
                 }
-                className="w-4 h-4 cursor-pointer"
-                style={{ accentColor: "var(--spark-lime)" }}
+                className="w-4 h-4 cursor-pointer accent-[var(--spark-lime)]"
               />
               Select all ({filteredRows.length})
             </label>
@@ -1506,14 +1505,7 @@ const ClientApprovalsMerged: React.FC<{
                     allWithPhotosSelected ? new Set() : new Set(filteredWithPhotosKeys),
                   );
                 }}
-                className="px-2 py-0.5 rounded-md text-xs font-semibold cursor-pointer"
-                style={{
-                  color: "var(--spark-text)",
-                  border: "1px solid var(--spark-border)",
-                  background: allWithPhotosSelected
-                    ? "var(--spark-surface)"
-                    : "transparent",
-                }}
+                className={`px-2 py-0.5 rounded-md text-xs font-semibold cursor-pointer text-spark-text border border-spark-border ${allWithPhotosSelected ? "bg-spark-surface" : "bg-transparent"}`}
               >
                 {allWithPhotosSelected
                   ? `Deselect with photos (${filteredWithPhotosKeys.size})`
@@ -1557,10 +1549,7 @@ const ClientApprovalsMerged: React.FC<{
               </button>
             </div>
           </div>
-          <ul
-            className="divide-y m-0 p-0 list-none"
-            style={{ borderColor: "var(--spark-border)" }}
-          >
+          <ul className="divide-y divide-spark-border m-0 p-0 list-none">
             {filteredRows.map((r, idx) => {
               const rowKey = `${r.kind}:${r.id}`;
               return (
@@ -1587,6 +1576,10 @@ const ClientApprovalsMerged: React.FC<{
           </ul>
         </div>
       )}
+      <ApprovalsKeyboardTriageFooter
+        activeIndex={safeFocusedIdx}
+        total={filteredRows.length}
+      />
       {selectedRows.length > 0 ? (
         <div
           className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
@@ -2064,25 +2057,17 @@ const RequestApprovalRow: React.FC<{
         />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className="mono text-xs tab-num"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
+            <span className="mono text-xs tab-num text-spark-meta">
               {row.reqLabel}
             </span>
             {age && (
               <>
-                <span aria-hidden style={{ color: "var(--spark-text-meta)", opacity: 0.5 }}>
+                <span aria-hidden className="text-spark-meta opacity-50">
                   ·
                 </span>
                 <span
-                  className="text-xs tab-num"
-                  style={{
-                    color: breached
-                      ? "var(--spark-flag-ink)"
-                      : "var(--spark-text-meta)",
-                    fontWeight: breached ? 600 : 400,
-                  }}
+                  className={`text-xs tab-num ${breached ? "font-semibold" : "font-normal text-spark-meta"}`}
+                  style={breached ? { color: "var(--spark-flag-ink)" } : undefined}
                 >
                   {age}
                 </span>
@@ -2102,8 +2087,7 @@ const RequestApprovalRow: React.FC<{
                   });
                 }}
                 title={`Open store profile for ${row.venue}`}
-                className="font-semibold text-sm text-left truncate max-w-full hover:underline underline-offset-2 cursor-pointer"
-                style={{ color: "inherit", background: "none", border: 0, padding: 0 }}
+                className="font-semibold text-sm text-left truncate max-w-full hover:underline underline-offset-2 cursor-pointer text-inherit bg-transparent border-0 p-0"
               >
                 {row.venue}
               </button>
@@ -2111,10 +2095,7 @@ const RequestApprovalRow: React.FC<{
               row.venue
             )}
           </p>
-          <div
-            className="text-[13px] flex items-center gap-1.5 min-w-0"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
+          <div className="text-[13px] flex items-center gap-1.5 min-w-0 text-spark-meta">
             {row.where ? (
               <span className="truncate min-w-0">{row.where}</span>
             ) : !row.date ? (
@@ -2131,10 +2112,7 @@ const RequestApprovalRow: React.FC<{
               </span>
             ) : null}
           </div>
-          <p
-            className="text-[12px] mt-0.5"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
+          <p className="text-[12px] mt-0.5 text-spark-meta">
             {[row.typeLabel, row.requester].filter(Boolean).join(" · ")}
           </p>
           {error && (
@@ -2203,19 +2181,17 @@ const RequestApprovalRow: React.FC<{
       </div>
       {declineOpen ? (
         <div
-          className="w-full pt-3 mt-3 flex flex-col gap-2"
-          style={{ borderTop: "1px solid var(--spark-border)" }}
+          className="w-full pt-3 mt-3 flex flex-col gap-2 border-t border-spark-border"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <label
               htmlFor={`client-decline-${row.id}`}
-              className="text-xs font-medium"
-              style={{ color: "var(--spark-text-secondary)" }}
+              className="text-xs font-medium text-spark-secondary"
             >
               Reason for declining {row.reqLabel} (optional — emailed to the requestor)
             </label>
-            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            <span className="text-xs text-spark-meta">
               Press <kbd className="mono text-xs">1</kbd>–<kbd className="mono text-xs">5</kbd> for quick reasons
             </span>
           </div>
@@ -2242,14 +2218,7 @@ const RequestApprovalRow: React.FC<{
                     color: active ? "var(--spark-text)" : "var(--spark-text-secondary)",
                   }}
                 >
-                  <kbd
-                    className="mono text-xs px-1 rounded"
-                    style={{
-                      background: "var(--spark-surface)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
+                  <kbd className="mono text-xs px-1 rounded bg-spark-surface border border-spark-border text-spark-meta">
                     {preset.key}
                   </kbd>
                   <span>{preset.label}</span>
@@ -2264,12 +2233,7 @@ const RequestApprovalRow: React.FC<{
             onChange={(e) => setReason(e.target.value)}
             placeholder="Reason (optional — emailed to the requestor)"
             rows={2}
-            className="w-full text-sm rounded-xl px-3 py-2 resize-y"
-            style={{
-              background: "var(--spark-bg)",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
+            className="w-full text-sm rounded-xl px-3 py-2 resize-y bg-spark-bg text-spark-text border border-spark-border"
           />
           <div className="flex items-center justify-end gap-2">
             <button
@@ -2280,12 +2244,7 @@ const RequestApprovalRow: React.FC<{
                 setError(null);
               }}
               disabled={inFlight}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-border)",
-              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-transparent text-spark-secondary border border-spark-border"
             >
               Cancel
             </button>
@@ -2293,12 +2252,7 @@ const RequestApprovalRow: React.FC<{
               type="button"
               onClick={decline}
               disabled={inFlight}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
-              style={{
-                background: "var(--spark-orange)",
-                color: "#ffffff",
-                border: "none",
-              }}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50 bg-spark-orange text-white border-0"
             >
               {inFlight ? "Declining…" : "Confirm decline"}
             </button>
@@ -2803,6 +2757,22 @@ const ClientRequestApprovalsInner: React.FC<{
       );
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      const overlayOpen =
+        reqBulkConfirming !== null || reqBulkBusy || decliningRowId !== null;
+      if (
+        e.key === " " &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !overlayOpen &&
+        filteredRequests.length > 0 &&
+        !isTypingTarget(e.target) &&
+        !isInteractiveSpaceTarget(e.target)
+      ) {
+        e.preventDefault();
+        setSplitInspect((prev) => !prev);
+        return;
+      }
       const action = resolveApprovalListKey({
         key: e.key,
         metaKey: e.metaKey,
@@ -2810,8 +2780,7 @@ const ClientRequestApprovalsInner: React.FC<{
         altKey: e.altKey,
         isTypingTarget: isTypingTarget(e.target),
         hasRows: filteredRequests.length > 0,
-        overlayOpen:
-          reqBulkConfirming !== null || reqBulkBusy || decliningRowId !== null,
+        overlayOpen,
         hasPendingUndo: undoReqOrderRef.current.length > 0,
       });
       if (!action) return;
@@ -2933,24 +2902,17 @@ const ClientRequestApprovalsInner: React.FC<{
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
       <div className="space-y-3 min-w-0">
       <div className="spark-card px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-        <div className="pill-group" role="group" aria-label="Filter pending requests by urgency">
-          {(
-            [
-              ["all", `All (${visible.length})`],
-              ["next7d", `Next 7d (${horizonCounts.next7d})`],
-              ["waiting72h", `Waiting 72h+ (${horizonCounts.waiting72h})`],
-            ] as ReadonlyArray<[ClientRequestHorizonFilter, string]>
-          ).map(([k, lbl]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setReqHorizon(k)}
-              className={`pill-btn !py-1 !px-2.5 !text-xs ${reqHorizon === k ? "on" : ""}`}
-            >
-              {lbl}
-            </button>
-          ))}
-        </div>
+        <LeafTabs
+          size="sm"
+          ariaLabel="Filter pending requests by urgency"
+          value={reqHorizon}
+          onChange={setReqHorizon}
+          options={[
+            { key: "all", label: `All (${visible.length})` },
+            { key: "next7d", label: `Next 7d (${horizonCounts.next7d})` },
+            { key: "waiting72h", label: `Waiting 72h+ (${horizonCounts.waiting72h})` },
+          ]}
+        />
 
         <div className="flex items-center gap-1.5 flex-wrap ml-auto">
           {visible.length > 1 ? (
@@ -2960,24 +2922,14 @@ const ClientRequestApprovalsInner: React.FC<{
               onChange={(e) => setReqSearch(e.target.value)}
               placeholder="Filter store, REQ-#, or requester…"
               aria-label="Filter pending requests"
-              className="rounded-lg px-2.5 py-1 text-xs min-w-[180px]"
-              style={{
-                background: "var(--spark-field-bg, var(--spark-bg))",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
+              className="rounded-lg px-2.5 py-1 text-xs min-w-[180px] bg-[var(--spark-field-bg,var(--spark-bg))] border border-spark-border text-spark-text"
             />
           ) : null}
           <select
             aria-label="Sort pending requests"
             value={reqSort}
             onChange={(e) => setReqSort(e.target.value as ClientRequestSortKey)}
-            className="rounded-lg px-2 py-1 text-xs cursor-pointer"
-            style={{
-              background: "var(--spark-field-bg, var(--spark-bg))",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
+            className="rounded-lg px-2 py-1 text-xs cursor-pointer bg-[var(--spark-field-bg,var(--spark-bg))] border border-spark-border text-spark-text"
           >
             <option value="newest">Sort: Newest</option>
             <option value="soonest">Sort: Soonest Event</option>
@@ -2987,12 +2939,7 @@ const ClientRequestApprovalsInner: React.FC<{
           <button
             type="button"
             onClick={() => void copyRequestsBrief()}
-            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              background: "transparent",
-            }}
+            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer border border-spark-border text-spark-text bg-transparent"
           >
             {reqBriefCopied ? <Check size={12} /> : <Copy size={12} />}
             {reqBriefCopied ? "Brief copied" : "Copy Approval Brief"}
@@ -3000,12 +2947,7 @@ const ClientRequestApprovalsInner: React.FC<{
           <button
             type="button"
             onClick={exportRequestsCsv}
-            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              background: "transparent",
-            }}
+            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer border border-spark-border text-spark-text bg-transparent"
           >
             <Download size={12} />
             Export CSV
@@ -3016,23 +2958,18 @@ const ClientRequestApprovalsInner: React.FC<{
       {reqBulkNote ? (
         <p
           role="alert"
-          className="text-xs font-medium m-0"
-          style={{ color: "var(--spark-orange)" }}
+          className="text-xs font-medium m-0 text-spark-orange"
         >
           {reqBulkNote}
         </p>
       ) : null}
       {filteredRequests.length === 0 ? (
-        <div
-          className="spark-card p-6 text-center text-sm"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
+        <div className="spark-card p-6 text-center text-sm text-spark-meta">
           No pending requests match &ldquo;{reqSearch}&rdquo;.{" "}
           <button
             type="button"
             onClick={() => setReqSearch("")}
-            className="underline font-semibold"
-            style={{ color: "var(--spark-text)" }}
+            className="underline font-semibold text-spark-text bg-transparent border-0 cursor-pointer"
           >
             Clear filter
           </button>
@@ -3040,7 +2977,7 @@ const ClientRequestApprovalsInner: React.FC<{
       ) : (
         <div className="spark-card overflow-hidden">
           <div className="spark-queue-header flex-wrap">
-            <label className="inline-flex items-center gap-2 cursor-pointer font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+            <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-spark-secondary">
               <input
                 type="checkbox"
                 checked={allRequestsSelected}
@@ -3052,8 +2989,7 @@ const ClientRequestApprovalsInner: React.FC<{
                       : new Set(filteredRequests.map((r) => r.id)),
                   );
                 }}
-                className="w-4 h-4 cursor-pointer"
-                style={{ accentColor: "var(--spark-lime)" }}
+                className="w-4 h-4 cursor-pointer accent-[var(--spark-lime)]"
               />
               Select all ({filteredRequests.length})
             </label>
@@ -3088,10 +3024,7 @@ const ClientRequestApprovalsInner: React.FC<{
               </button>
             </div>
           </div>
-          <ul
-            className="divide-y m-0 p-0 list-none"
-            style={{ borderColor: "var(--spark-border)" }}
-          >
+          <ul className="divide-y divide-spark-border m-0 p-0 list-none">
             {filteredRequests.map((r, idx) => (
               <RequestApprovalRow
                 key={r.id}
@@ -3111,6 +3044,10 @@ const ClientRequestApprovalsInner: React.FC<{
           </ul>
         </div>
       )}
+      <ApprovalsKeyboardTriageFooter
+        activeIndex={safeFocusedReqIdx}
+        total={filteredRequests.length}
+      />
       {selectedRequestRows.length > 0 ? (
         <div
           className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
@@ -3334,7 +3271,7 @@ const SidebarCountsSync: React.FC<{
   return null;
 };
 
-const ClientApprovalsSplitSkeleton: React.FC = () => (
+const ApprovalsQueueSkeleton: React.FC = () => (
   <div
     data-testid="client-approvals-split-skeleton"
     aria-busy="true"
@@ -3343,56 +3280,94 @@ const ClientApprovalsSplitSkeleton: React.FC = () => (
   >
     <div className="min-w-0 space-y-3">
       <div className="spark-card px-3 py-2.5 flex items-center justify-between gap-2">
-        <div className="skeleton-block" style={{ height: 14, width: 190 }} />
+        <div className="skeleton-block h-3.5 w-[190px]" />
         <div className="flex items-center gap-2">
-          <div className="skeleton-block" style={{ height: 26, width: 120 }} />
-          <div className="skeleton-block" style={{ height: 26, width: 84 }} />
+          <div className="skeleton-block h-[26px] w-[120px]" />
+          <div className="skeleton-block h-[26px] w-[84px]" />
         </div>
       </div>
       {Array.from({ length: 4 }, (_, idx) => (
         <div key={idx} className="spark-card p-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="skeleton-block shrink-0" style={{ width: 48, height: 48, borderRadius: 10 }} />
+            <div className="skeleton-block shrink-0 w-12 h-12 rounded-[10px]" />
             <div className="space-y-2 min-w-0 flex-1">
-              <div className="skeleton-block" style={{ height: 15, width: "56%" }} />
-              <div className="skeleton-block" style={{ height: 12, width: "38%" }} />
+              <div className="skeleton-block h-[15px] w-[56%]" />
+              <div className="skeleton-block h-3 w-[38%]" />
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <div className="skeleton-block" style={{ height: 32, width: 78, borderRadius: 10 }} />
-            <div className="skeleton-block" style={{ height: 32, width: 74, borderRadius: 10 }} />
+            <div className="skeleton-block h-8 w-[78px] rounded-[10px]" />
+            <div className="skeleton-block h-8 w-[74px] rounded-[10px]" />
           </div>
         </div>
       ))}
     </div>
     <div className="spark-card p-4 space-y-4">
-      <div className="flex items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: "var(--spark-border)" }}>
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-spark-border">
         <div className="space-y-1.5 flex-1">
-          <div className="skeleton-block" style={{ height: 11, width: 110 }} />
-          <div className="skeleton-block" style={{ height: 18, width: "68%" }} />
+          <div className="skeleton-block h-[11px] w-[110px]" />
+          <div className="skeleton-block h-[18px] w-[68%]" />
         </div>
-        <div className="skeleton-block" style={{ height: 28, width: 72, borderRadius: 8 }} />
+        <div className="skeleton-block h-7 w-[72px] rounded-lg" />
       </div>
-      <div className="skeleton-block w-full" style={{ aspectRatio: "16 / 10", borderRadius: 12 }} />
+      <div className="skeleton-block w-full aspect-[16/10] rounded-xl" />
       <div className="grid grid-cols-3 gap-2">
         {Array.from({ length: 3 }, (_, i) => (
           <div key={i} className="spark-card p-3 space-y-1.5">
-            <div className="skeleton-block" style={{ height: 10, width: "55%" }} />
-            <div className="skeleton-block" style={{ height: 20, width: "70%" }} />
+            <div className="skeleton-block h-2.5 w-[55%]" />
+            <div className="skeleton-block h-5 w-[70%]" />
           </div>
         ))}
       </div>
       <div className="space-y-2">
-        <div className="skeleton-block" style={{ height: 14, width: "84%" }} />
-        <div className="skeleton-block" style={{ height: 14, width: "66%" }} />
+        <div className="skeleton-block h-3.5 w-[84%]" />
+        <div className="skeleton-block h-3.5 w-[66%]" />
       </div>
     </div>
   </div>
 );
 
+/**
+ * Single composite GraphQL hydrator for Client Approvals (`/my-approvals` and
+ * Client Home's embedded Approvals drawer) so `RecapListKindsQuery`,
+ * `RecapsListQuery`, and `CustomRecapsListQuery` settle in 1 HTTP POST.
+ */
+const ClientApprovalsOverviewHydrator: React.FC<{
+  scope: ActiveTerritoryScope;
+  children: ReactNode;
+}> = ({ scope, children }) => {
+  const { tenantId } = useAuthStore();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const variables = useMemo(() => {
+    const listFilters = tenantId
+      ? {
+          tenantId,
+          approved: true,
+          hasClientFeedback: false,
+          ...territoryArgs,
+        }
+      : null;
+    return {
+      tenantId: tenantId ?? null,
+      first: APPROVALS_FIRST,
+      recapFilters: listFilters,
+      customRecapFilters: listFilters,
+    } as ClientApprovalsOverviewQueryType["variables"];
+  }, [tenantId, territoryArgs]);
+
+  useLazyLoadQuery<ClientApprovalsOverviewQueryType>(
+    ClientApprovalsOverviewQuery,
+    variables,
+    { fetchPolicy: "store-or-network" },
+  );
+
+  return <>{children}</>;
+};
+
 export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
   embedded = false,
 }) => {
+  const { tenantId } = useAuthStore();
   const [tab, setTab] = useState<"requests" | "recaps">("requests");
   const [userPickedTab, setUserPickedTab] = useState(false);
   const [requestsCount, setRequestsCount] = useState<number | null>(null);
@@ -3458,16 +3433,31 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
     [requestsCount, recapsCount],
   );
 
+  const tabChildren = (
+    <Suspense fallback={<ApprovalsQueueSkeleton />}>
+      {tab === "requests" ? (
+        <ClientRequestApprovalsInner
+          scope={scope}
+          onResetToNational={resetToNational}
+          onCountChange={setRequestsCount}
+        />
+      ) : (
+        <ClientApprovalsInner
+          scope={scope}
+          onResetToNational={resetToNational}
+          onCountChange={setRecapsCount}
+        />
+      )}
+    </Suspense>
+  );
+
   return (
     <div className="space-y-6 w-full">
       <Suspense fallback={null}>
         <SidebarCountsSync onSeed={handleSeedCounts} />
       </Suspense>
       {embedded ? (
-        <p
-          className="text-xs m-0"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
+        <p className="text-xs m-0 text-spark-secondary">
           {subtitle}
         </p>
       ) : (
@@ -3496,21 +3486,16 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
         />
       </div>
 
-      <Suspense fallback={<ClientApprovalsSplitSkeleton />}>
-        {tab === "requests" ? (
-          <ClientRequestApprovalsInner
-            scope={scope}
-            onResetToNational={resetToNational}
-            onCountChange={setRequestsCount}
-          />
-        ) : (
-          <ClientApprovalsInner
-            scope={scope}
-            onResetToNational={resetToNational}
-            onCountChange={setRecapsCount}
-          />
-        )}
-      </Suspense>
+      <ErrorBoundary
+        key={`${tenantId ?? ""}|${scope.mode}|${scope.states.join(",")}|${scope.chains.join(",")}`}
+        fallback={tabChildren}
+      >
+        <Suspense fallback={<ApprovalsQueueSkeleton />}>
+          <ClientApprovalsOverviewHydrator scope={scope}>
+            {tabChildren}
+          </ClientApprovalsOverviewHydrator>
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 };

@@ -2,14 +2,18 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
   ArrowUpRight,
+  CalendarPlus,
   Check,
   ChevronDown,
   Clock,
   CornerDownRight,
   History,
+  Mail,
   MessageSquare,
+  Presentation,
   RotateCcw,
   Square,
+  Store,
   Trash2,
 } from "lucide-react";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
@@ -43,6 +47,10 @@ import {
   resolveAskSparkDateWindow,
 } from "./AskSparkGroundingBar";
 import { deriveAskSparkFollowups } from "./askSparkFollowups";
+import {
+  deriveAskSparkActionChips,
+  type AskSparkActionChip,
+} from "./askSparkActionChips";
 import { routeContextLabel } from "./routeAskSparkPrompts";
 import { repairMojibakeText, streamBrandChat } from "./brandChatStream";
 import {
@@ -247,6 +255,69 @@ function SourceChips({ turn, onNavigate }: { turn: Turn; onNavigate: () => void 
   );
 }
 
+function AskSparkActionChipIcon({ kind }: { kind: AskSparkActionChip["kind"] }) {
+  switch (kind) {
+    case "wave":
+      return <CalendarPlus size={12} strokeWidth={1.85} aria-hidden="true" />;
+    case "store_profile":
+      return <Store size={12} strokeWidth={1.85} aria-hidden="true" />;
+    case "buyer_pack":
+      return <Presentation size={12} strokeWidth={1.85} aria-hidden="true" />;
+    case "rmm_email":
+      return <Mail size={12} strokeWidth={1.85} aria-hidden="true" />;
+  }
+}
+
+function AskSparkActionChipsRow({
+  chips,
+  onNavigate,
+}: {
+  chips: readonly AskSparkActionChip[];
+  onNavigate: () => void;
+}) {
+  if (chips.length === 0) return null;
+  const chipClass =
+    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium no-underline transition bg-spark-surface border border-spark-border text-spark-text hover:bg-spark-surface-2 hover:border-[rgba(var(--spark-ink-rgb),0.3)] active:scale-[0.98]";
+  return (
+    <div
+      data-testid="ask-spark-action-chips"
+      aria-label="Quick actions"
+      className="mt-2.5 flex flex-wrap items-center gap-1.5"
+    >
+      {chips.map((action) => {
+        const title = action.entityLabel
+          ? `${action.label} · ${action.entityLabel}`
+          : action.label;
+        if (action.externalMailto) {
+          return (
+            <a
+              key={action.key}
+              href={action.href}
+              title={title}
+              className={chipClass}
+            >
+              <AskSparkActionChipIcon kind={action.kind} />
+              <span>{action.label}</span>
+            </a>
+          );
+        }
+        return (
+          <Link
+            key={action.key}
+            to={action.href}
+            onClick={onNavigate}
+            title={title}
+            className={chipClass}
+          >
+            <AskSparkActionChipIcon kind={action.kind} />
+            <span>{action.label}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
 function TurnView({
   turn,
   flagged,
@@ -284,6 +355,17 @@ function TurnView({
     !turn.stopped &&
     !String(turn.id).startsWith("stopped-") &&
     !String(turn.id).startsWith("interrupted-");
+  const actionChips =
+    answered && canFlagUnhelpful
+      ? deriveAskSparkActionChips(
+          [
+            ...turn.sources,
+            ...turn.links.map((l) => ({ label: l.label, link: l.url })),
+          ],
+          linkedAnswer,
+          brandName,
+        )
+      : [];
   return (
     <li className="space-y-2.5">
       <div className="flex justify-end">
@@ -319,6 +401,9 @@ function TurnView({
             {cleanAnswer}
           </p>
         )}
+        {actionChips.length > 0 ? (
+          <AskSparkActionChipsRow chips={actionChips} onNavigate={onNavigate} />
+        ) : null}
         {STATUS_NOTE[turn.status] ? (
           <p className="text-xs mt-1.5" style={META}>
             {STATUS_NOTE[turn.status]}

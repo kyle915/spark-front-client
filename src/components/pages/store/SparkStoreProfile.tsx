@@ -5,18 +5,20 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
+  CalendarPlus,
   Camera,
   Check,
+  Clock,
   Copy,
   Download,
   ExternalLink,
   Link2,
+  Mail,
   MapPin,
   Maximize2,
   MessageSquare,
@@ -75,11 +77,52 @@ import {
   visitStatusLabel,
 } from "@/lib/storeProfile";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
+import { TableHairlineMeter } from "@/components/pages/reports/TableHairlineMeter";
+import {
+  actionTriageStorageKey,
+  buildRmmActionMailto,
+  isActionTriaged,
+  markActionDone,
+  readActionTriageState,
+  restoreAction,
+  snoozeAction,
+  type ActionTriageMap,
+} from "@/components/pages/client-dashboard/recommendedActionsTriage";
 
-const META: CSSProperties = { color: "var(--spark-text-meta)" };
-const SECONDARY: CSSProperties = { color: "var(--spark-text-secondary)" };
-const INK: CSSProperties = { color: "var(--spark-text)" };
-const RULE = "1px solid var(--spark-border)";
+const STORE_TRIAGE_SYNC_EVENT = "spark:action-triage-updated";
+
+function storeTriageActionId(
+  storeKey?: string | null,
+  storeName?: string | null,
+): string {
+  const cleanKey = (storeKey ?? "").trim();
+  if (cleanKey) return `store:${cleanKey}`;
+  const slug = (storeName ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `store:name:${slug || "door"}`;
+}
+
+function notifyStoreTriageUpdated(tenantId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent(STORE_TRIAGE_SYNC_EVENT, { detail: { tenantId } }),
+    );
+  } catch {
+    /* ignore custom event errors in minimal test runtimes */
+  }
+}
+
+function formatSnoozedUntil(snoozedUntilMs?: number): string {
+  if (!snoozedUntilMs || !Number.isFinite(snoozedUntilMs)) return "";
+  return new Date(snoozedUntilMs).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
 
 const COMMENT_KIND: Record<string, string> = {
   decline: "Reason to pass",
@@ -106,8 +149,6 @@ function downloadStoreCsv(filename: string, headers: string[], rows: (string | n
   URL.revokeObjectURL(url);
 }
 
-const HAIRLINE_COLOR = "var(--spark-hairline, var(--spark-border))";
-
 const Section: React.FC<{
   title: string;
   note?: string;
@@ -115,20 +156,24 @@ const Section: React.FC<{
   children: ReactNode;
 }> = ({ title, note, flat = false, children }) => (
   <section
-    className={flat ? "pt-4 border-t" : "spark-card p-5 sm:p-6"}
-    style={flat ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+    className={
+      flat
+        ? "pt-4 border-t border-spark-hairline"
+        : "spark-card p-5 sm:p-6"
+    }
     aria-label={title}
   >
     <h2
-      className={flat ? "text-sm font-semibold m-0" : "text-base font-semibold"}
-      style={INK}
+      className={
+        flat
+          ? "text-sm font-semibold m-0 text-spark-text"
+          : "text-base font-semibold text-spark-text"
+      }
     >
       {title}
     </h2>
     {note ? (
-      <p className="text-[13px] mt-1" style={META}>
-        {note}
-      </p>
+      <p className="text-[13px] mt-1 text-spark-meta">{note}</p>
     ) : null}
     <div className="mt-3">{children}</div>
   </section>
@@ -140,16 +185,12 @@ const Figure: React.FC<{ label: string; value: string; note?: string }> = ({
   note,
 }) => (
   <div className="min-w-0">
-    <dt className="text-[13px]" style={SECONDARY}>
-      {label}
-    </dt>
-    <dd className="m-0 text-2xl font-semibold tab-num" style={INK}>
+    <dt className="text-[13px] text-spark-secondary">{label}</dt>
+    <dd className="m-0 text-2xl font-semibold tab-num text-spark-text">
       {value}
     </dd>
     {note ? (
-      <dd className="m-0 text-xs" style={META}>
-        {note}
-      </dd>
+      <dd className="m-0 text-xs text-spark-meta">{note}</dd>
     ) : null}
   </div>
 );
@@ -159,11 +200,13 @@ const Message: React.FC<{ children: ReactNode; onNavigateAway?: () => void }> = 
   onNavigateAway,
 }) => (
   <div className="spark-card p-6">
-    <p className="text-sm" style={INK}>
-      {children}
-    </p>
+    <p className="text-sm text-spark-text">{children}</p>
     <p className="text-sm mt-2">
-      <Link to="/account-map" onClick={onNavigateAway} className="underline" style={SECONDARY}>
+      <Link
+        to="/account-map"
+        onClick={onNavigateAway}
+        className="underline text-spark-secondary"
+      >
         Back to the account map
       </Link>
     </p>
@@ -244,7 +287,33 @@ export const StoreProfileContent: React.FC<{
   const [dossierCopied, setDossierCopied] = useState(false);
   const [briefCopied, setBriefCopied] = useState(false);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const [triageState, setTriageState] = useState<ActionTriageMap>(() =>
+    readActionTriageState(tenantId),
+  );
   const moreActionsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setTriageState(readActionTriageState(tenantId));
+    if (typeof window === "undefined" || !tenantId) return;
+    const expectedKey = actionTriageStorageKey(tenantId);
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === null || ev.key === expectedKey) {
+        setTriageState(readActionTriageState(tenantId));
+      }
+    };
+    const onCustomSync = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tenantId?: string }>).detail;
+      if (!detail?.tenantId || detail.tenantId === tenantId) {
+        setTriageState(readActionTriageState(tenantId));
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(STORE_TRIAGE_SYNC_EVENT, onCustomSync);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(STORE_TRIAGE_SYNC_EVENT, onCustomSync);
+    };
+  }, [tenantId]);
 
   useDismissableLayer(moreActionsOpen, () => setMoreActionsOpen(false), moreActionsRef, {
     priority: LAYER_PRIORITY.MENU,
@@ -574,6 +643,151 @@ export const StoreProfileContent: React.FC<{
     });
   };
 
+  const triageActionId = storeTriageActionId(store.storeKey || storeKey, store.name);
+  const triageEntry = triageState[triageActionId];
+  const isTriaged = isActionTriaged(triageState, triageActionId);
+  const snoozedUntilLabel =
+    triageEntry?.status === "snoozed"
+      ? formatSnoozedUntil(triageEntry.snoozedUntilMs)
+      : "";
+
+  const handleMarkDone = () => {
+    const next = markActionDone(tenantId, triageActionId);
+    setTriageState(next);
+    notifyStoreTriageUpdated(tenantId);
+  };
+
+  const handleSnooze = () => {
+    const next = snoozeAction(tenantId, triageActionId, 7);
+    setTriageState(next);
+    notifyStoreTriageUpdated(tenantId);
+  };
+
+  const handleUndoTriage = () => {
+    const next = restoreAction(tenantId, triageActionId);
+    setTriageState(next);
+    notifyStoreTriageUpdated(tenantId);
+  };
+
+  const hasOosSignal = Boolean(store.fieldSignals?.stockoutDetail?.trim());
+  const hasReorderSignal = Boolean(store.fieldSignals?.reorderDetail?.trim());
+  const rmmSummaryLines = [
+    where ? `Location: ${where}` : "",
+    store.fieldSignals?.stockoutDetail?.trim()
+      ? `Stockout signal: ${store.fieldSignals.stockoutDetail.trim()}`
+      : "",
+    store.fieldSignals?.reorderDetail?.trim()
+      ? `Reorder signal: ${store.fieldSignals.reorderDetail.trim()}`
+      : "",
+    [
+      `${count(totals.visits)} ${totals.visits === 1 ? "visit" : "visits"}`,
+      `${count(totals.consumers)} sampled`,
+      `${count(totals.unitsSold)} sold`,
+      totals.conversion != null ? `${totals.conversion}% conv` : "",
+      totals.lastVisit ? `latest ${dayLabel(totals.lastVisit)}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    bestVisit?.summary ? `Best visit: ${bestVisit.summary}` : "",
+  ].filter(Boolean);
+
+  const rmmMailtoHref = buildRmmActionMailto({
+    brandName,
+    storeLabel: store.name || "Store",
+    categoryLabel: hasOosSignal
+      ? "Shelf / OOS follow-up"
+      : hasReorderSignal
+        ? "Reorder follow-up"
+        : "Store follow-up",
+    summary: rmmSummaryLines.join("\n"),
+  });
+
+  const storeTriageBar = (
+    <div
+      data-testid="store-profile-triage-bar"
+      aria-label="Store action and triage controls"
+      className="rounded-xl border border-spark-hairline bg-spark-surface px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        {isTriaged && triageEntry ? (
+          <>
+            <span
+              data-testid="store-profile-triage-status"
+              className={
+                triageEntry.status === "done"
+                  ? "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border"
+                  : "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-spark-surface-2 text-spark-secondary border border-spark-border"
+              }
+            >
+              {triageEntry.status === "done" ? (
+                <Check size={12} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Clock size={12} strokeWidth={1.85} aria-hidden="true" />
+              )}
+              <span>
+                {triageEntry.status === "done"
+                  ? "Done"
+                  : snoozedUntilLabel
+                    ? `Snoozed until ${snoozedUntilLabel}`
+                    : "Snoozed 7d"}
+              </span>
+            </span>
+            <button
+              type="button"
+              data-testid="store-profile-triage-undo-btn"
+              onClick={handleUndoTriage}
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
+            >
+              <RotateCcw size={12} strokeWidth={1.85} aria-hidden="true" />
+              <span>Undo</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              data-testid="store-profile-triage-done-btn"
+              onClick={handleMarkDone}
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
+            >
+              <Check size={12} strokeWidth={1.85} aria-hidden="true" />
+              <span>Done</span>
+            </button>
+            <button
+              type="button"
+              data-testid="store-profile-triage-snooze-btn"
+              onClick={handleSnooze}
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
+            >
+              <Clock size={12} strokeWidth={1.85} aria-hidden="true" />
+              <span>Snooze 7d</span>
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Link
+          to={scheduleHref}
+          onClick={onNavigateAway}
+          data-testid="store-profile-wave-link"
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition hover:bg-spark-surface-2 active:scale-[0.98] no-underline bg-spark-surface text-spark-text border border-spark-border"
+        >
+          <CalendarPlus size={12} strokeWidth={1.85} aria-hidden="true" />
+          <span>+ Wave</span>
+        </Link>
+        <a
+          href={rmmMailtoHref}
+          data-testid="store-profile-rmm-email-link"
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] no-underline bg-spark-surface text-spark-secondary border border-spark-border"
+        >
+          <Mail size={12} strokeWidth={1.85} aria-hidden="true" />
+          <span>Draft RMM email</span>
+        </a>
+      </div>
+    </div>
+  );
+
   const actionBar = (
     <div className="flex flex-wrap items-center gap-2">
       <button
@@ -585,12 +799,7 @@ export const StoreProfileContent: React.FC<{
             ? `Pre-fill a repeat demo with ${bestVisit.summary}${topSkus.length > 0 ? ` · Top SKUs: ${topSkus.slice(0, 3).join(", ")}` : ""}`
             : "Schedule a demo visit at this store"
         }
-        className="px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
-        style={{
-          background: "var(--spark-lime)",
-          color: "var(--spark-on-accent)",
-          border: "none",
-        }}
+        className="px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer bg-spark-lime text-[var(--spark-on-accent)] border-0"
       >
         {bestVisit ? "Repeat best visit" : "Schedule visit"}
       </button>
@@ -661,29 +870,19 @@ export const StoreProfileContent: React.FC<{
           <div
             role="menu"
             aria-label="Store actions"
-            className="absolute right-0 mt-1.5 w-64 rounded-xl p-1.5 z-30 space-y-1"
+            className="absolute right-0 mt-1.5 w-64 rounded-xl p-1.5 z-30 space-y-1 bg-spark-surface border border-spark-border"
             style={{
-              background: "var(--spark-surface)",
-              border: RULE,
               boxShadow: "var(--spark-elev-2, 0 14px 32px rgba(0, 0, 0, 0.24))",
             }}
           >
             {!isClient ? (
-              <div
-                className="px-2 py-1.5 space-y-1.5"
-                style={{ borderBottom: RULE }}
-              >
+              <div className="px-2 py-1.5 space-y-1.5 border-b border-spark-border">
                 {upcomingVisits.length > 1 ? (
                   <select
                     value={selectedUpcomingEventId}
                     onChange={(e) => setSelectedUpcomingEventId(e.target.value)}
                     aria-label="Target upcoming shift for rebook"
-                    className="w-full text-xs rounded-lg px-2 py-1.5"
-                    style={{
-                      background: "var(--spark-surface-2)",
-                      border: RULE,
-                      color: "var(--spark-text)",
-                    }}
+                    className="w-full text-xs rounded-lg px-2 py-1.5 bg-spark-surface-2 border border-spark-border text-spark-text"
                   >
                     {upcomingVisits.map((u) => (
                       <option key={u.eventId} value={u.eventId}>
@@ -711,8 +910,7 @@ export const StoreProfileContent: React.FC<{
                             ) || "the upcoming shift"
                           }`
                   }
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs font-medium text-left transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
-                  style={INK}
+                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs font-medium text-left text-spark-text transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
                 >
                   <RotateCcw size={13} strokeWidth={1.85} aria-hidden="true" />
                   <span>{rebooking ? "Rebooking…" : "Rebook last crew"}</span>
@@ -727,8 +925,7 @@ export const StoreProfileContent: React.FC<{
                 setMoreActionsOpen(false);
                 onNavigateAway?.();
               }}
-              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium no-underline transition hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
-              style={INK}
+              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-spark-text no-underline transition hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
             >
               <MapPin size={13} strokeWidth={1.85} aria-hidden="true" />
               <span>View on map</span>
@@ -745,8 +942,7 @@ export const StoreProfileContent: React.FC<{
                   tenantId,
                 });
               }}
-              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
-              style={INK}
+              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left text-spark-text transition cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
             >
               <MessageSquare size={13} strokeWidth={1.65} aria-hidden="true" />
               <span>Ask Spark</span>
@@ -770,8 +966,7 @@ export const StoreProfileContent: React.FC<{
                   ]),
                 );
               }}
-              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
-              style={INK}
+              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left text-spark-text transition cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
             >
               <Download size={13} strokeWidth={1.85} aria-hidden="true" />
               <span>Export CSV</span>
@@ -832,15 +1027,16 @@ export const StoreProfileContent: React.FC<{
   const totalsKpiBar = (
     <section
       aria-label="Totals"
-      className={inDrawer ? "pt-3 border-t space-y-3" : "spark-card p-4 sm:p-5 space-y-3"}
-      style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+      className={
+        inDrawer
+          ? "pt-3 border-t border-spark-hairline space-y-3"
+          : "spark-card p-4 sm:p-5 space-y-3"
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2 flex-wrap">
-          <h2 className="text-sm font-semibold m-0" style={INK}>
-            Totals
-          </h2>
-          <span className="text-xs" style={META}>
+          <h2 className="text-sm font-semibold m-0 text-spark-text">Totals</h2>
+          <span className="text-xs text-spark-meta">
             From approved recaps at this store
           </span>
         </div>
@@ -848,35 +1044,25 @@ export const StoreProfileContent: React.FC<{
         (store.benchmark.brandAvgConversion != null || store.benchmark.chainAvgConversion != null) ? (
           (() => {
             const lowSampleBenchmarks = totals.approvedRecaps < 3;
-            const mutedStyle: CSSProperties = {
-              background: "var(--spark-surface-2)",
-              color: "var(--spark-text-meta)",
-              border: RULE,
-            };
-            const okStyle: CSSProperties = {
-              background: "var(--spark-ok-bg)",
-              color: "var(--spark-ok-ink)",
-              border: "1px solid var(--spark-ok-border)",
-            };
-            const neutralStyle: CSSProperties = {
-              background: "var(--spark-surface-2)",
-              color: "var(--spark-text-secondary)",
-              border: RULE,
-            };
+            const mutedClass =
+              "bg-spark-surface-2 text-spark-meta border border-spark-border";
+            const okClass =
+              "bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border";
+            const neutralClass =
+              "bg-spark-surface-2 text-spark-secondary border border-spark-border";
             const chainPositive = (store.benchmark.conversionVsChainPp ?? 0) >= 0;
             const brandPositive = (store.benchmark.conversionVsBrandPp ?? 0) >= 0;
             return (
               <div className="flex flex-wrap items-center gap-1.5 text-xs tab-num">
                 {store.benchmark.chainName && store.benchmark.chainAvgConversion != null ? (
                   <span
-                    className="px-2.5 py-0.5 rounded-lg font-medium"
-                    style={
+                    className={`px-2.5 py-0.5 rounded-lg font-medium ${
                       lowSampleBenchmarks
-                        ? mutedStyle
+                        ? mutedClass
                         : chainPositive
-                          ? okStyle
-                          : neutralStyle
-                    }
+                          ? okClass
+                          : neutralClass
+                    }`}
                   >
                     vs {store.benchmark.chainName} avg ({store.benchmark.chainAvgConversion}%):{" "}
                     {store.benchmark.conversionVsChainPp != null
@@ -886,14 +1072,13 @@ export const StoreProfileContent: React.FC<{
                 ) : null}
                 {store.benchmark.brandAvgConversion != null ? (
                   <span
-                    className="px-2.5 py-0.5 rounded-lg font-medium"
-                    style={
+                    className={`px-2.5 py-0.5 rounded-lg font-medium ${
                       lowSampleBenchmarks
-                        ? mutedStyle
+                        ? mutedClass
                         : brandPositive
-                          ? okStyle
-                          : neutralStyle
-                    }
+                          ? okClass
+                          : neutralClass
+                    }`}
                   >
                     vs Brand avg ({store.benchmark.brandAvgConversion}%):{" "}
                     {store.benchmark.conversionVsBrandPp != null
@@ -904,12 +1089,7 @@ export const StoreProfileContent: React.FC<{
                 {lowSampleBenchmarks ? (
                   <span
                     data-testid="store-benchmark-low-sample"
-                    className="text-[11px] px-2 py-0.5 rounded-md"
-                    style={{
-                      background: "var(--spark-surface-2)",
-                      color: "var(--spark-text-meta)",
-                      border: RULE,
-                    }}
+                    className="text-[11px] px-2 py-0.5 rounded-md bg-spark-surface-2 text-spark-meta border border-spark-border"
                     title="Benchmarks are muted until at least 3 approved recaps exist at this door"
                   >
                     n={totals.approvedRecaps}
@@ -958,8 +1138,11 @@ export const StoreProfileContent: React.FC<{
   const visitTrendSection =
     visitChartPoints.length > 0 || series.values.length > 0 ? (
       <section
-        className={inDrawer ? "pt-4 border-t" : "spark-card p-5 sm:p-6"}
-        style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+        className={
+          inDrawer
+            ? "pt-4 border-t border-spark-hairline"
+            : "spark-card p-5 sm:p-6"
+        }
         aria-label="Performance trend"
       >
         {(() => {
@@ -986,24 +1169,17 @@ export const StoreProfileContent: React.FC<{
               categoryHeader="Visit"
               valueHeader={metricMeta.header}
               headerAction={
-                <div className="pill-group" role="group" aria-label="Visit chart metric">
-                  {(
-                    [
-                      ["sampled", "Sampled"],
-                      ["sold", "Units sold"],
-                      ["conversion", "Conv %"],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setVisitChartMetric(key)}
-                      className={`pill-btn ${visitChartMetric === key ? "on" : ""}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <LeafTabs
+                  size="sm"
+                  ariaLabel="Visit chart metric"
+                  value={visitChartMetric}
+                  onChange={setVisitChartMetric}
+                  options={[
+                    { key: "sampled", label: "Sampled" },
+                    { key: "sold", label: "Units sold" },
+                    { key: "conversion", label: "Conv %" },
+                  ]}
+                />
               }
               tableRows={pts.map((p) => ({
                 label: p.label,
@@ -1032,14 +1208,17 @@ export const StoreProfileContent: React.FC<{
     store.shelfBeforeAfter?.afterPhotoUrl ? (
       <section
         aria-label="Repeat-visit before and after shelf progression"
-        className={inDrawer ? "pt-4 border-t space-y-2.5" : "spark-card p-4 sm:p-5 space-y-2.5"}
-        style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+        className={
+          inDrawer
+            ? "pt-4 border-t border-spark-hairline space-y-2.5"
+            : "spark-card p-4 sm:p-5 space-y-2.5"
+        }
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold" style={INK}>
+          <span className="text-xs font-semibold text-spark-text">
             Before / After shelf progression
           </span>
-          <span className="text-[11px] tab-num" style={META}>
+          <span className="text-[11px] tab-num text-spark-meta">
             {store.shelfBeforeAfter.beforeDate} →{" "}
             {store.shelfBeforeAfter.afterDate}
           </span>
@@ -1060,8 +1239,9 @@ export const StoreProfileContent: React.FC<{
 
   const fieldSignalsSection = store.fieldSignals?.hasSignals ? (
     <div
-      className={inDrawer ? "pt-4 border-t" : "spark-card p-4"}
-      style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+      className={
+        inDrawer ? "pt-4 border-t border-spark-hairline" : "spark-card p-4"
+      }
     >
       <StoreFieldSignalsStrip
         signals={store.fieldSignals}
@@ -1078,17 +1258,17 @@ export const StoreProfileContent: React.FC<{
     contactSheetPhotos.length > 0 ? (
       <section
         aria-label="Store shelf and table setup contact sheet"
-        className={inDrawer ? "pt-4 border-t space-y-2.5" : "spark-card p-4 space-y-2.5"}
-        style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+        className={
+          inDrawer
+            ? "pt-4 border-t border-spark-hairline space-y-2.5"
+            : "spark-card p-4 space-y-2.5"
+        }
       >
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span
-            className="inline-flex items-center gap-1.5 text-xs font-semibold"
-            style={INK}
-          >
-            <Camera size={13.5} strokeWidth={1.9} style={SECONDARY} />
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-spark-text">
+            <Camera size={13.5} strokeWidth={1.9} className="text-spark-secondary" />
             Shelf &amp; setup proof
-            <span className="font-normal tab-num" style={META}>
+            <span className="font-normal tab-num text-spark-meta">
               · {store.photos.length.toLocaleString("en-US")} approved{" "}
               {store.photos.length === 1 ? "photo" : "photos"}
             </span>
@@ -1097,8 +1277,7 @@ export const StoreProfileContent: React.FC<{
             <button
               type="button"
               onClick={() => setLightboxIndex(0)}
-              className="text-xs underline cursor-pointer"
-              style={SECONDARY}
+              className="text-xs underline cursor-pointer text-spark-secondary"
             >
               Inspect all ({store.photos.length})
             </button>
@@ -1121,11 +1300,7 @@ export const StoreProfileContent: React.FC<{
                 type="button"
                 onClick={() => setLightboxIndex(idx)}
                 aria-label={`Inspect store photo: ${captionText || "Field photo"}`}
-                className="group relative rounded-xl overflow-hidden text-left cursor-zoom-in block"
-                style={{
-                  border: RULE,
-                  background: "var(--spark-surface-2)",
-                }}
+                className="group relative rounded-xl overflow-hidden text-left cursor-zoom-in block border border-spark-border bg-spark-surface-2"
               >
                 <RecapPhotoImg
                   displayUrl={p.url}
@@ -1160,10 +1335,7 @@ export const StoreProfileContent: React.FC<{
                   </span>
                 )}
                 {captionText ? (
-                  <span
-                    className="block px-2 py-1 text-[11px] truncate"
-                    style={META}
-                  >
+                  <span className="block px-2 py-1 text-[11px] truncate text-spark-meta">
                     {captionText}
                   </span>
                 ) : null}
@@ -1176,38 +1348,35 @@ export const StoreProfileContent: React.FC<{
 
   const addressCardSection = where ? (
     <section
-      className={inDrawer ? "pt-4 border-t space-y-2" : "spark-card p-4 space-y-2"}
-      style={inDrawer ? { borderColor: "var(--spark-hairline, var(--spark-border))" } : undefined}
+      className={
+        inDrawer
+          ? "pt-4 border-t border-spark-hairline space-y-2"
+          : "spark-card p-4 space-y-2"
+      }
       aria-label="Store address"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={INK}>
-          <MapPin size={13.5} strokeWidth={1.9} style={SECONDARY} aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-spark-text">
+          <MapPin size={13.5} strokeWidth={1.9} className="text-spark-secondary" aria-hidden="true" />
           Location
         </span>
         <Link
           to={mapHref}
           onClick={onNavigateAway}
-          className="text-xs underline"
-          style={SECONDARY}
+          className="text-xs underline text-spark-secondary"
         >
           View on map
         </Link>
       </div>
-      <p className="text-sm m-0 leading-snug" style={INK}>
-        {where}
-      </p>
+      <p className="text-sm m-0 leading-snug text-spark-text">{where}</p>
       {market && store.address && !store.address.toLowerCase().includes(market.toLowerCase()) ? (
-        <p className="text-xs m-0" style={META}>
-          {market}
-        </p>
+        <p className="text-xs m-0 text-spark-meta">{market}</p>
       ) : null}
       <a
         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1 text-xs underline pt-0.5"
-        style={SECONDARY}
+        className="inline-flex items-center gap-1 text-xs underline pt-0.5 text-spark-secondary"
       >
         <span>Open in Google Maps</span>
         <ExternalLink size={11} strokeWidth={1.9} aria-hidden="true" />
@@ -1231,15 +1400,10 @@ export const StoreProfileContent: React.FC<{
               maxLength={4000}
               placeholder="e.g. Check in with Maria at Customer Service; set 4ft table beside endcap #2; park in lot B."
               aria-label="Store logistics notes"
-              className="w-full rounded-xl p-3 text-sm resize-y"
-              style={{
-                background: "rgba(var(--spark-ink-rgb),0.03)",
-                border: RULE,
-                color: "var(--spark-text)",
-              }}
+              className="w-full rounded-xl p-3 text-sm resize-y border border-spark-border text-spark-text bg-[rgba(var(--spark-ink-rgb),0.03)]"
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs" style={META}>
+              <span className="text-xs text-spark-meta">
                 {savedAt
                   ? `Last saved ${formatSavedTimestamp(savedAt)}`
                   : savedNotes
@@ -1252,8 +1416,7 @@ export const StoreProfileContent: React.FC<{
                     type="button"
                     onClick={() => setNotesDraft(savedNotes)}
                     disabled={savingNotes}
-                    className="text-xs underline px-2 py-1"
-                    style={SECONDARY}
+                    className="text-xs underline px-2 py-1 text-spark-secondary"
                   >
                     Reset
                   </button>
@@ -1262,13 +1425,11 @@ export const StoreProfileContent: React.FC<{
                   type="button"
                   onClick={handleSaveLogistics}
                   disabled={savingNotes || !notesDirty}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition disabled:opacity-45"
-                  style={{
-                    background: notesDirty ? "var(--spark-lime)" : "rgba(var(--spark-ink-rgb),0.08)",
-                    color: notesDirty ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
-                    border: "none",
-                    cursor: savingNotes || !notesDirty ? "default" : "pointer",
-                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition disabled:opacity-45 border-0 ${
+                    notesDirty
+                      ? "bg-spark-lime text-[var(--spark-on-accent)]"
+                      : "bg-[rgba(var(--spark-ink-rgb),0.08)] text-spark-secondary"
+                  } ${savingNotes || !notesDirty ? "cursor-default" : "cursor-pointer"}`}
                 >
                   {savingNotes ? "Saving…" : notesDirty ? "Save notes" : "Saved"}
                 </button>
@@ -1282,7 +1443,7 @@ export const StoreProfileContent: React.FC<{
           title="Door & check-in notes"
           note="Pinned store check-in instructions on file."
         >
-          <p className="text-sm leading-relaxed whitespace-pre-line m-0" style={INK}>
+          <p className="text-sm leading-relaxed whitespace-pre-line m-0 text-spark-text">
             {savedNotes.trim()}
           </p>
         </Section>
@@ -1323,21 +1484,21 @@ export const StoreProfileContent: React.FC<{
         </dl>
         {store.shelfAudit.recentChecks.length > 0 ? (
           <details className="mt-3">
-            <summary
-              className="text-xs font-medium cursor-pointer select-none"
-              style={SECONDARY}
-            >
+            <summary className="text-xs font-medium cursor-pointer select-none text-spark-secondary">
               Show raw shelf audit log ({store.shelfAudit.recentChecks.length}) — inline checks appear on each visit below
             </summary>
             <ul className="m-0 mt-2 p-0 list-none text-xs">
               {store.shelfAudit.recentChecks.slice(0, 6).map((chk, idx) => (
                 <li
                   key={`${chk.recapUuid || chk.eventDate}-${idx}`}
-                  className="py-2 flex flex-wrap items-center justify-between gap-2 tab-num"
-                  style={idx > 0 ? { borderTop: RULE } : undefined}
+                  className={`py-2 flex flex-wrap items-center justify-between gap-2 tab-num ${
+                    idx > 0 ? "border-t border-spark-border" : ""
+                  }`}
                 >
-                  <span className="font-medium" style={INK}>{dayLabel(chk.eventDate) || chk.eventDate}</span>
-                  <span style={SECONDARY}>
+                  <span className="font-medium text-spark-text">
+                    {dayLabel(chk.eventDate) || chk.eventDate}
+                  </span>
+                  <span className="text-spark-secondary">
                     {chk.productOnShelf === "yes" ? "On shelf" : chk.productOnShelf === "no" ? "Not found" : chk.productOnShelf}
                     {chk.facings != null ? ` · ${chk.facings} facings` : ""}
                     {chk.price ? ` · $${chk.price}` : ""}
@@ -1361,17 +1522,17 @@ export const StoreProfileContent: React.FC<{
       >
         <div className="mb-3 flex flex-wrap items-center gap-2 text-xs tab-num">
           {store.posHalo.baselineAvgUnits != null ? (
-            <span className="px-2.5 py-1 rounded-lg font-medium" style={{ background: "var(--spark-surface-2)", border: RULE, color: "var(--spark-text-secondary)" }}>
+            <span className="px-2.5 py-1 rounded-lg font-medium bg-spark-surface-2 border border-spark-border text-spark-secondary">
               Pre-demo baseline: {store.posHalo.baselineAvgUnits} u/wk
             </span>
           ) : null}
           {store.posHalo.demoWeekLiftPct != null ? (
-            <span className="px-2.5 py-1 rounded-lg font-semibold" style={{ background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)", border: "1px solid var(--spark-ok-border)" }}>
+            <span className="px-2.5 py-1 rounded-lg font-semibold bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border">
               Demo week: {store.posHalo.demoWeekLiftPct > 0 ? "+" : ""}{store.posHalo.demoWeekLiftPct}%
             </span>
           ) : null}
           {store.posHalo.postDemoHaloPct != null ? (
-            <span className="px-2.5 py-1 rounded-lg font-semibold" style={{ background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)", border: "1px solid var(--spark-ok-border)" }}>
+            <span className="px-2.5 py-1 rounded-lg font-semibold bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border">
               Weeks +1–+4 halo: {store.posHalo.postDemoHaloPct > 0 ? "+" : ""}{store.posHalo.postDemoHaloPct}%
             </span>
           ) : null}
@@ -1459,9 +1620,7 @@ export const StoreProfileContent: React.FC<{
       }
     >
       {store.visits.length === 0 ? (
-        <p className="text-sm" style={META}>
-          No visits yet.
-        </p>
+        <p className="text-sm text-spark-meta">No visits yet.</p>
       ) : (
         <div className="space-y-3">
           <div
@@ -1497,20 +1656,11 @@ export const StoreProfileContent: React.FC<{
                   type="button"
                   onClick={() => setVisitFilter(pill.key)}
                   aria-pressed={active}
-                  className="px-2.5 py-1 rounded-full text-xs font-medium tab-num transition cursor-pointer"
-                  style={
+                  className={`px-2.5 py-1 rounded-full text-xs font-medium tab-num transition cursor-pointer ${
                     active
-                      ? {
-                          background: "var(--spark-text)",
-                          color: "var(--spark-surface)",
-                          border: "1px solid var(--spark-text)",
-                        }
-                      : {
-                          background: "transparent",
-                          color: "var(--spark-text-secondary)",
-                          border: RULE,
-                        }
-                  }
+                      ? "bg-spark-text text-spark-surface border border-spark-text"
+                      : "bg-transparent text-spark-secondary border border-spark-border"
+                  }`}
                 >
                   {pill.label} · {pill.n}
                 </button>
@@ -1520,7 +1670,7 @@ export const StoreProfileContent: React.FC<{
 
           {visitClassification.filtered.length === 0 ? (
             <div className="py-5 text-center space-y-2">
-              <p className="text-sm m-0" style={META}>
+              <p className="text-sm m-0 text-spark-meta">
                 No visits match this filter.
               </p>
               <button
@@ -1589,8 +1739,7 @@ export const StoreProfileContent: React.FC<{
                     {!isLast ? (
                       <span
                         aria-hidden="true"
-                        className="absolute left-[5px] top-3 bottom-0 w-px"
-                        style={{ background: "var(--spark-border)" }}
+                        className="absolute left-[5px] top-3 bottom-0 w-px bg-spark-border"
                       />
                     ) : null}
                     <span
@@ -1603,29 +1752,32 @@ export const StoreProfileContent: React.FC<{
                     />
 
                     <div
-                      className="space-y-2 pb-3"
-                      style={!isLast ? { borderBottom: RULE } : undefined}
+                      className={`space-y-2 pb-3 ${!isLast ? "border-b border-spark-border" : ""}`}
                     >
                       <div className="flex flex-wrap gap-x-4 gap-y-1 items-baseline justify-between">
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold m-0" style={INK}>
+                          <p className="text-sm font-semibold m-0 text-spark-text">
                             {dayLabel(v.date) || "No date"}
-                            <span className="font-normal" style={SECONDARY}>
+                            <span className="font-normal text-spark-secondary">
                               {activationLabel(v.activationType)
                                 ? ` · ${activationLabel(v.activationType)}`
                                 : ""}
                             </span>
                           </p>
                           {figures.length > 0 ? (
-                            <p className="text-[13px] tab-num m-0 mt-0.5" style={SECONDARY}>
+                            <p className="text-[13px] tab-num m-0 mt-0.5 text-spark-secondary">
                               {figures.join(" · ")}
                             </p>
                           ) : null}
                         </div>
-                        <div className="text-[12.5px] flex flex-wrap items-center gap-2 shrink-0" style={META}>
+                        <div className="text-[12.5px] flex flex-wrap items-center gap-2 shrink-0 text-spark-meta">
                           {shelfPillText ? (
                             <span
-                              className="text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num ${
+                                isOosOrMissing
+                                  ? ""
+                                  : "bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border"
+                              }`}
                               style={
                                 isOosOrMissing
                                   ? {
@@ -1633,24 +1785,13 @@ export const StoreProfileContent: React.FC<{
                                       color: "#d97706",
                                       border: "1px solid rgba(217, 119, 6, 0.28)",
                                     }
-                                  : {
-                                      background: "var(--spark-ok-bg)",
-                                      color: "var(--spark-ok-ink)",
-                                      border: "1px solid var(--spark-ok-border)",
-                                    }
+                                  : undefined
                               }
                             >
                               {shelfPillText}
                             </span>
                           ) : hasShelfSignal ? (
-                            <span
-                              className="text-[11px] font-medium px-2 py-0.5 rounded-full"
-                              style={{
-                                border: RULE,
-                                color: "var(--spark-text-secondary)",
-                                background: "var(--spark-surface-2)",
-                              }}
-                            >
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-spark-border text-spark-secondary bg-spark-surface-2">
                               Shelf signal
                             </span>
                           ) : null}
@@ -1658,12 +1799,7 @@ export const StoreProfileContent: React.FC<{
                             <button
                               type="button"
                               onClick={() => setLightboxIndex(photoInfo.firstIndex)}
-                              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer transition hover:opacity-80"
-                              style={{
-                                border: RULE,
-                                color: "var(--spark-text-secondary)",
-                                background: "transparent",
-                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer transition hover:opacity-80 border border-spark-border text-spark-secondary bg-transparent"
                               title="Inspect photos from this visit"
                             >
                               <Camera size={11} aria-hidden="true" />
@@ -1679,8 +1815,7 @@ export const StoreProfileContent: React.FC<{
                               to={recapHref(v.recapKind, v.recapUuid)}
                               state={recapReturnState}
                               onClick={onNavigateAway}
-                              className="underline"
-                              style={SECONDARY}
+                              className="underline text-spark-secondary"
                             >
                               Recap
                             </Link>
@@ -1701,11 +1836,7 @@ export const StoreProfileContent: React.FC<{
                                 type="button"
                                 onClick={() => setLightboxIndex(item.index)}
                                 aria-label={`Inspect visit photo: ${altText}`}
-                                className="group relative w-14 h-11 rounded-lg overflow-hidden shrink-0 cursor-zoom-in block"
-                                style={{
-                                  border: RULE,
-                                  background: "var(--spark-surface-2)",
-                                }}
+                                className="group relative w-14 h-11 rounded-lg overflow-hidden shrink-0 cursor-zoom-in block border border-spark-border bg-spark-surface-2"
                               >
                                 <RecapPhotoImg
                                   displayUrl={item.photo.url}
@@ -1723,12 +1854,7 @@ export const StoreProfileContent: React.FC<{
                             <button
                               type="button"
                               onClick={() => setLightboxIndex(visitPhotos[4].index)}
-                              className="h-11 px-2.5 rounded-lg text-[11px] font-semibold tab-num cursor-pointer transition hover:opacity-80"
-                              style={{
-                                border: RULE,
-                                background: "var(--spark-surface-2)",
-                                color: "var(--spark-text-secondary)",
-                              }}
+                              className="h-11 px-2.5 rounded-lg text-[11px] font-semibold tab-num cursor-pointer transition hover:opacity-80 border border-spark-border bg-spark-surface-2 text-spark-secondary"
                             >
                               +{visitPhotos.length - 4} more
                             </button>
@@ -1737,21 +1863,15 @@ export const StoreProfileContent: React.FC<{
                       ) : null}
 
                       {firstQuote ? (
-                        <blockquote
-                          className="m-0 pl-2.5 py-0.5 text-xs leading-relaxed"
-                          style={{
-                            borderLeft: "2px solid var(--spark-border)",
-                            color: "var(--spark-text-secondary)",
-                          }}
-                        >
+                        <blockquote className="m-0 pl-2.5 py-0.5 text-xs leading-relaxed border-l-2 border-spark-border text-spark-secondary">
                           <span>“{firstQuote.text}”</span>
                           {COMMENT_KIND[firstQuote.kind] ? (
-                            <span className="ml-1.5 text-[11px]" style={META}>
+                            <span className="ml-1.5 text-[11px] text-spark-meta">
                               · {COMMENT_KIND[firstQuote.kind]}
                             </span>
                           ) : null}
                           {visitComments.length > 1 ? (
-                            <span className="ml-1.5 text-[11px] tab-num" style={META}>
+                            <span className="ml-1.5 text-[11px] tab-num text-spark-meta">
                               (+{visitComments.length - 1} more)
                             </span>
                           ) : null}
@@ -1795,43 +1915,32 @@ export const StoreProfileContent: React.FC<{
                 return (
                   <li
                     key={p.label}
-                    className="py-2.5 space-y-1.5 text-sm"
-                    style={i > 0 ? { borderTop: RULE } : undefined}
+                    className={`py-2.5 space-y-1.5 text-sm ${
+                      i > 0 ? "border-t border-spark-border" : ""
+                    }`}
                   >
                     <div className="flex items-baseline justify-between gap-4">
                       <div className="flex items-baseline gap-2 min-w-0">
-                        <span
-                          className="text-[11px] font-semibold mono tab-num shrink-0"
-                          style={META}
-                        >
+                        <span className="text-[11px] font-semibold mono tab-num shrink-0 text-spark-meta">
                           #{i + 1}
                         </span>
-                        <span className="font-medium truncate" style={INK}>
+                        <span className="font-medium truncate text-spark-text">
                           {p.label}
                         </span>
                       </div>
-                      <span className="tab-num shrink-0 text-xs" style={SECONDARY}>
+                      <span className="tab-num shrink-0 text-xs text-spark-secondary">
                         {count(p.samples)} sampled
                         {p.sold != null ? ` · ${count(p.sold)} sold` : ""}
                         {convPct != null ? ` · ${convPct}% conv` : ""}
                       </span>
                     </div>
                     {barPct > 0 ? (
-                      <div
-                        className="h-1.5 w-full rounded-full overflow-hidden"
-                        style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
-                        aria-hidden="true"
-                      >
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${barPct}%`,
-                            background: hasSoldData
-                              ? "rgba(var(--spark-ok-rgb), 0.65)"
-                              : "var(--spark-text-secondary)",
-                          }}
-                        />
-                      </div>
+                      <TableHairlineMeter
+                        pct={barPct}
+                        name={hasSoldData ? "store-sku-sold" : "store-sku-samples"}
+                        tone={hasSoldData ? "ok" : "default"}
+                        align="left"
+                      />
                     ) : null}
                   </li>
                 );
@@ -1855,10 +1964,7 @@ export const StoreProfileContent: React.FC<{
       >
         {timelineJoin.unmatchedComments.length === 0 ? (
           <details>
-            <summary
-              className="text-xs font-medium cursor-pointer select-none"
-              style={SECONDARY}
-            >
+            <summary className="text-xs font-medium cursor-pointer select-none text-spark-secondary">
               Show all {store.comments.length} shopper{" "}
               {store.comments.length === 1 ? "quote" : "quotes"}
             </summary>
@@ -1866,21 +1972,19 @@ export const StoreProfileContent: React.FC<{
               {store.comments.map((c, i) => (
                 <li
                   key={`${c.recapUuid ?? ""}-${i}`}
-                  className="py-2.5"
-                  style={i > 0 ? { borderTop: RULE } : undefined}
+                  className={`py-2.5 ${i > 0 ? "border-t border-spark-border" : ""}`}
                 >
-                  <p className="text-sm leading-relaxed max-w-3xl m-0" style={INK}>
+                  <p className="text-sm leading-relaxed max-w-3xl m-0 text-spark-text">
                     {c.text}
                   </p>
-                  <p className="text-xs mt-1 mb-0 flex gap-3" style={META}>
+                  <p className="text-xs mt-1 mb-0 flex gap-3 text-spark-meta">
                     {COMMENT_KIND[c.kind] ? <span>{COMMENT_KIND[c.kind]}</span> : null}
                     {c.recapUuid ? (
                       <Link
                         to={recapHref(c.recapKind, c.recapUuid)}
                         state={recapReturnState}
                         onClick={onNavigateAway}
-                        className="underline"
-                        style={SECONDARY}
+                        className="underline text-spark-secondary"
                       >
                         Recap
                       </Link>
@@ -1896,21 +2000,19 @@ export const StoreProfileContent: React.FC<{
               {timelineJoin.unmatchedComments.map((c, i) => (
                 <li
                   key={`${c.recapUuid ?? ""}-${i}`}
-                  className="py-2.5"
-                  style={i > 0 ? { borderTop: RULE } : undefined}
+                  className={`py-2.5 ${i > 0 ? "border-t border-spark-border" : ""}`}
                 >
-                  <p className="text-sm leading-relaxed max-w-3xl m-0" style={INK}>
+                  <p className="text-sm leading-relaxed max-w-3xl m-0 text-spark-text">
                     {c.text}
                   </p>
-                  <p className="text-xs mt-1 mb-0 flex gap-3" style={META}>
+                  <p className="text-xs mt-1 mb-0 flex gap-3 text-spark-meta">
                     {COMMENT_KIND[c.kind] ? <span>{COMMENT_KIND[c.kind]}</span> : null}
                     {c.recapUuid ? (
                       <Link
                         to={recapHref(c.recapKind, c.recapUuid)}
                         state={recapReturnState}
                         onClick={onNavigateAway}
-                        className="underline"
-                        style={SECONDARY}
+                        className="underline text-spark-secondary"
                       >
                         Recap
                       </Link>
@@ -1921,10 +2023,7 @@ export const StoreProfileContent: React.FC<{
             </ul>
             {store.comments.length > timelineJoin.unmatchedComments.length ? (
               <details>
-                <summary
-                  className="text-xs font-medium cursor-pointer select-none"
-                  style={SECONDARY}
-                >
+                <summary className="text-xs font-medium cursor-pointer select-none text-spark-secondary">
                   Show all {store.comments.length} quotes (including{" "}
                   {store.comments.length - timelineJoin.unmatchedComments.length} shown on timeline)
                 </summary>
@@ -1932,10 +2031,9 @@ export const StoreProfileContent: React.FC<{
                   {store.comments.map((c, i) => (
                     <li
                       key={`all-${c.recapUuid ?? ""}-${i}`}
-                      className="py-2"
-                      style={i > 0 ? { borderTop: RULE } : undefined}
+                      className={`py-2 ${i > 0 ? "border-t border-spark-border" : ""}`}
                     >
-                      <p className="text-sm leading-relaxed max-w-3xl m-0" style={INK}>
+                      <p className="text-sm leading-relaxed max-w-3xl m-0 text-spark-text">
                         {c.text}
                       </p>
                     </li>
@@ -1952,10 +2050,7 @@ export const StoreProfileContent: React.FC<{
     store.photos.length > CONTACT_SHEET_MAX ? (
       <Section flat={inDrawer} title="All store photos" note="From approved recaps. Receipts are left out.">
         <details>
-          <summary
-            className="text-xs font-medium cursor-pointer select-none"
-            style={SECONDARY}
-          >
+          <summary className="text-xs font-medium cursor-pointer select-none text-spark-secondary">
             Show full photo gallery ({store.photos.length} photos)
           </summary>
           <ul className="m-0 mt-3 p-0 list-none grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -1975,12 +2070,11 @@ export const StoreProfileContent: React.FC<{
                       [p.category, dayLabel(p.eventDate)].filter(Boolean).join(", ") ||
                       "Recap photo"
                     }
-                    className="w-full aspect-square rounded-xl"
+                    className="w-full aspect-square rounded-xl border border-spark-border"
                     imgClassName="transition duration-200 group-hover:scale-[1.02]"
-                    style={{ border: RULE }}
                   />
                 </button>
-                <p className="text-xs mt-1 flex items-center justify-between gap-2" style={META}>
+                <p className="text-xs mt-1 flex items-center justify-between gap-2 text-spark-meta">
                   <span className="truncate">
                     {[p.category, dayLabel(p.eventDate)].filter(Boolean).join(" · ")}
                   </span>
@@ -1989,8 +2083,7 @@ export const StoreProfileContent: React.FC<{
                       to={recapHref("custom", p.recapUuid)}
                       state={recapReturnState}
                       onClick={onNavigateAway}
-                      className="underline shrink-0"
-                      style={SECONDARY}
+                      className="underline shrink-0 text-spark-secondary"
                     >
                       Recap
                     </Link>
@@ -2008,17 +2101,17 @@ export const StoreProfileContent: React.FC<{
       {isStaff && store.staff ? (
         <Section flat={inDrawer} title="Staff only" note="Clients do not see this section.">
           {store.staff.inReview > 0 ? (
-            <p className="text-sm mb-3" style={INK}>
+            <p className="text-sm mb-3 text-spark-text">
               {count(store.staff.inReview)}{" "}
               {store.staff.inReview === 1 ? "recap is" : "recaps are"} still in review and not
               counted above.
             </p>
           ) : null}
-          <h3 className="text-[13px] font-medium mb-1" style={SECONDARY}>
+          <h3 className="text-[13px] font-medium mb-1 text-spark-secondary">
             Who worked here
           </h3>
           {store.staff.people.length === 0 ? (
-            <p className="text-sm" style={META}>
+            <p className="text-sm text-spark-meta">
               No clock-ins or recaps with a name yet.
             </p>
           ) : (
@@ -2026,11 +2119,12 @@ export const StoreProfileContent: React.FC<{
               {store.staff.people.map((person, i) => (
                 <li
                   key={`${person.name}-${i}`}
-                  className="py-2 flex gap-4 justify-between text-sm"
-                  style={i > 0 ? { borderTop: RULE } : undefined}
+                  className={`py-2 flex gap-4 justify-between text-sm ${
+                    i > 0 ? "border-t border-spark-border" : ""
+                  }`}
                 >
-                  <span style={INK}>{person.name}</span>
-                  <span className="tab-num shrink-0" style={SECONDARY}>
+                  <span className="text-spark-text">{person.name}</span>
+                  <span className="tab-num shrink-0 text-spark-secondary">
                     {count(person.visits)} {person.visits === 1 ? "visit" : "visits"}
                     {person.lastDate ? ` · last ${dayLabel(person.lastDate)}` : ""}
                   </span>
@@ -2038,31 +2132,29 @@ export const StoreProfileContent: React.FC<{
               ))}
             </ul>
           )}
-          <h3 className="text-[13px] font-medium mt-4 mb-1" style={SECONDARY}>
+          <h3 className="text-[13px] font-medium mt-4 mb-1 text-spark-secondary">
             Review flags on the latest recaps
           </h3>
           {store.staff.flags.length === 0 ? (
-            <p className="text-sm" style={META}>
-              Nothing flagged.
-            </p>
+            <p className="text-sm text-spark-meta">Nothing flagged.</p>
           ) : (
             <ul className="m-0 p-0 list-none">
               {store.staff.flags.map((flag, i) => (
                 <li
                   key={flag.recapUuid}
-                  className="py-2 text-sm"
-                  style={i > 0 ? { borderTop: RULE } : undefined}
+                  className={`py-2 text-sm ${
+                    i > 0 ? "border-t border-spark-border" : ""
+                  }`}
                 >
                   <Link
                     to={recapHref(flag.recapKind, flag.recapUuid)}
                     state={recapReturnState}
                     onClick={onNavigateAway}
-                    className="underline"
-                    style={INK}
+                    className="underline text-spark-text"
                   >
                     {dayLabel(flag.date) || "Recap"}
                   </Link>
-                  <span style={SECONDARY}>: {flag.labels.join(", ")}</span>
+                  <span className="text-spark-secondary">: {flag.labels.join(", ")}</span>
                 </li>
               ))}
             </ul>
@@ -2094,7 +2186,7 @@ export const StoreProfileContent: React.FC<{
       {inDrawer ? (
         where ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[13px] m-0 inline-flex items-center gap-1.5" style={SECONDARY}>
+            <p className="text-[13px] m-0 inline-flex items-center gap-1.5 text-spark-secondary">
               <MapPin size={13} strokeWidth={1.85} aria-hidden="true" />
               <span>{where}</span>
             </p>
@@ -2102,8 +2194,7 @@ export const StoreProfileContent: React.FC<{
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs underline shrink-0"
-              style={META}
+              className="inline-flex items-center gap-1 text-xs underline shrink-0 text-spark-meta"
             >
               <span>Maps</span>
               <ExternalLink size={11} strokeWidth={1.85} aria-hidden="true" />
@@ -2120,20 +2211,20 @@ export const StoreProfileContent: React.FC<{
       )}
 
       {store.summary ? (
-        <p className="text-sm leading-relaxed max-w-3xl m-0" style={INK}>
+        <p className="text-sm leading-relaxed max-w-3xl m-0 text-spark-text">
           {store.summary}
         </p>
       ) : null}
+
+      {/* Cross-surface Store Action & Triage Bar synced with Client Home */}
+      {storeTriageBar}
 
       {/* Compact 4-metric Totals KPI bar lifted immediately below the header */}
       {totalsKpiBar}
 
       {inDrawer ? (
         <div className="space-y-4">
-          <div
-            className="pt-3 border-t flex items-center justify-between gap-2 flex-wrap"
-            style={{ borderColor: HAIRLINE_COLOR }}
-          >
+          <div className="pt-3 border-t border-spark-hairline flex items-center justify-between gap-2 flex-wrap">
             <LeafTabs
               ariaLabel="Store profile drawer sections"
               value={drawerTab}
@@ -2178,13 +2269,7 @@ export const StoreProfileContent: React.FC<{
               {allPhotosSection}
               {staffOnlySection}
               {!hasShelfNotesContent ? (
-                <p
-                  className="text-sm pt-4 border-t m-0"
-                  style={{
-                    color: "var(--spark-text-meta)",
-                    borderColor: "var(--spark-hairline, var(--spark-border))",
-                  }}
-                >
+                <p className="text-sm pt-4 border-t border-spark-hairline m-0 text-spark-meta">
                   No shelf audits or door notes recorded for this store yet.
                 </p>
               ) : null}

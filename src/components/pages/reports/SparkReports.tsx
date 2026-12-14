@@ -50,8 +50,11 @@ import {
 import type { DateRange } from "react-day-picker";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { InkSwitch } from "@/motion/InkSwitch";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { ProgramReportHeaderQuery } from "@/api/queries/ProgramReportHeaderQuery";
 import type { ProgramReportHeaderQuery as ProgramReportHeaderQueryType } from "@api/queries/__generated__/ProgramReportHeaderQuery.graphql";
+import { ProgramReportOverviewQuery } from "@/api/queries/ProgramReportOverviewQuery";
+import type { ProgramReportOverviewQuery as ProgramReportOverviewQueryType } from "@api/queries/__generated__/ProgramReportOverviewQuery.graphql";
 import { KpiExplainTrigger } from "@/components/ai/KpiExplanation";
 import { useAuthStore } from "@/store/authStore";
 import {
@@ -505,10 +508,10 @@ const ActivationMixChart: React.FC = () => {
   if (mix.length === 1) {
     return (
       <div className="flex h-full flex-col justify-center gap-1">
-        <p className="tab-num text-3xl font-semibold" style={{ color: "var(--spark-text)", letterSpacing: "-0.035em" }}>
+        <p className="tab-num text-3xl font-semibold text-spark-text tracking-[-0.035em]">
           {total.toLocaleString()}
         </p>
-        <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+        <p className="text-sm text-spark-secondary">
           {total === 1 ? "request" : "requests"}, all {mix[0].label}
         </p>
       </div>
@@ -519,7 +522,7 @@ const ActivationMixChart: React.FC = () => {
       <div className="relative min-h-0 flex-1">
         <RankedBars label="Requests" rows={mix} />
       </div>
-      <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+      <p className="text-xs text-spark-meta">
         {mix[0].label} is {sharePercent(mix[0].value, total)}% of{" "}
         {total.toLocaleString()} requests.
       </p>
@@ -656,34 +659,22 @@ const FieldPhotos: React.FC<{
   return (
     <div className="spark-card p-5 sm:p-6 spark-print-keep" id="report-photos">
       {hasBest ? (
-        <div
-          className="pill-group mb-3 print:hidden"
-          role="group"
-          aria-label="Which photos to show"
-        >
-          {(
-            [
-              ["best", "Best photos"],
-              ["all", "All photos"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setView(key)}
-              aria-pressed={view === key}
-              className={`pill-btn whitespace-nowrap ${view === key ? "on" : ""}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <LeafTabs
+          size="sm"
+          ariaLabel="Which photos to show"
+          className="mb-3 print:hidden"
+          value={view}
+          onChange={setView}
+          options={[
+            { key: "best", label: "Best photos" },
+            { key: "all", label: "All photos" },
+          ]}
+        />
       ) : null}
       <Suspense
         fallback={
           <div
-            className="min-h-[220px] rounded-lg animate-pulse"
-            style={{ background: "var(--spark-surface-2)" }}
+            className="min-h-[220px] rounded-lg animate-pulse bg-spark-surface-2"
             aria-hidden="true"
           />
         }
@@ -740,6 +731,138 @@ const ReportPhotoGridSkeleton: React.FC = () => (
   </div>
 );
 
+const ProgramReportLayoutSkeleton: React.FC = () => (
+  <div
+    data-testid="program-report-skeleton"
+    className="space-y-6 w-full"
+    aria-busy="true"
+    aria-label="Loading program report"
+  >
+    <div className="flex items-center justify-between gap-2.5 flex-wrap py-2">
+      <div className="skeleton-block h-8 w-72 rounded-full" />
+      <div className="flex items-center gap-2">
+        <div className="skeleton-block h-8 w-32 rounded-[8px]" />
+        <div className="skeleton-block h-8 w-28 rounded-[8px]" />
+      </div>
+    </div>
+    <section className="spark-card p-5 sm:p-6 space-y-5">
+      <div className="space-y-1.5">
+        <div className="skeleton-block h-5 w-52 rounded" />
+        <div className="skeleton-block h-3 w-40 rounded" />
+      </div>
+      <div className="rounded-[10px] p-4 sm:p-5 bg-spark-surface-2 border border-spark-hairline">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div className="space-y-2">
+            <div className="skeleton-block h-3 w-28 rounded" />
+            <div className="skeleton-block h-9 w-36 rounded" />
+            <div className="skeleton-block h-3 w-40 rounded" />
+          </div>
+          <div className="space-y-2">
+            <div className="skeleton-block h-3 w-24 rounded" />
+            <div className="skeleton-block h-9 w-32 rounded" />
+            <div className="skeleton-block h-3 w-36 rounded" />
+          </div>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-spark-hairline">
+        {[0, 1, 2, 3].map((idx) => (
+          <div key={idx} className="space-y-2">
+            <div className="skeleton-block h-3 w-24 rounded" />
+            <div className="skeleton-block h-7 w-20 rounded" />
+            <div className="skeleton-block h-3 w-28 rounded" />
+          </div>
+        ))}
+      </div>
+      <div className="pt-5 border-t border-spark-hairline space-y-3">
+        <div className="skeleton-block h-7 w-80 max-w-full rounded-full" />
+        <div className="skeleton-block h-[248px] w-full rounded-[12px]" />
+      </div>
+    </section>
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      {[0, 1].map((idx) => (
+        <div key={idx} className="spark-card p-5 sm:p-6 space-y-3.5">
+          <div className="skeleton-block h-7 w-48 rounded-full" />
+          <div className="space-y-2.5">
+            {[0, 1, 2, 3, 4].map((row) => (
+              <div key={row} className="skeleton-block h-8 w-full rounded-[8px]" />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+const ProgramReportOverviewHydrator: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  priorStartDate: string;
+  priorEndDate: string;
+  hasPrior: boolean;
+  filters: ProgramReportHeaderQueryType["variables"]["filters"];
+  priorFilters: ProgramReportHeaderQueryType["variables"]["priorFilters"];
+  comparePrior: boolean;
+  states?: readonly string[];
+  chains?: readonly string[];
+  children: React.ReactNode;
+}> = ({
+  tenantId,
+  startDate,
+  endDate,
+  priorStartDate,
+  priorEndDate,
+  hasPrior,
+  filters,
+  priorFilters,
+  comparePrior,
+  states,
+  chains,
+  children,
+}) => {
+  const variables = useMemo(
+    () =>
+      ({
+        tenantId,
+        rollupTenantId: tenantId || null,
+        filters,
+        priorFilters,
+        comparePrior,
+        startDate,
+        endDate,
+        priorStartDate,
+        priorEndDate,
+        hasPrior,
+        rollupStartDate: startDate,
+        rollupEndDate: endDate,
+        photoFirst: 80,
+        ...(states && states.length > 0 ? { states } : {}),
+        ...(chains && chains.length > 0 ? { chains } : {}),
+      }) as ProgramReportOverviewQueryType["variables"],
+    [
+      tenantId,
+      filters,
+      priorFilters,
+      comparePrior,
+      startDate,
+      endDate,
+      priorStartDate,
+      priorEndDate,
+      hasPrior,
+      states,
+      chains,
+    ],
+  );
+
+  useLazyLoadQuery<ProgramReportOverviewQueryType>(
+    ProgramReportOverviewQuery,
+    variables,
+    { fetchPolicy: "store-or-network" },
+  );
+
+  return <>{children}</>;
+};
+
 const ChartCard: React.FC<{
   title: string;
   subtitle: string;
@@ -752,8 +875,7 @@ const ChartCard: React.FC<{
   <div className="spark-card p-5 sm:p-6 spark-print-keep">
     <h3 className="spark-title font-semibold mb-1">{title}</h3>
     <p
-      className={headline ? "text-xs mb-2.5" : "text-xs mb-3"}
-      style={{ color: "var(--spark-text-meta)" }}
+      className={headline ? "text-xs mb-2.5 text-spark-meta" : "text-xs mb-3 text-spark-meta"}
     >
       {subtitle}
     </p>
@@ -772,8 +894,7 @@ const ChartCard: React.FC<{
         <Suspense
           fallback={
             <div
-              className="grid place-items-center h-full text-xs"
-              style={{ color: "var(--spark-text-meta)" }}
+              className="grid place-items-center h-full text-xs text-spark-meta"
             >
               Loading…
             </div>
@@ -842,10 +963,9 @@ const SummaryItem: React.FC<{
 }) => (
   <div className={`min-w-0 ${className}`.trim()} style={style}>
     <dt
-      className={`inline align-middle ${
+      className={`inline align-middle text-spark-secondary ${
         tier === "headline" ? "text-[13px] font-medium" : "text-xs font-medium"
       }`}
-      style={{ color: "var(--spark-text-secondary)" }}
     >
       {label}
     </dt>
@@ -863,16 +983,15 @@ const SummaryItem: React.FC<{
     <dd
       className={
         tier === "headline"
-          ? "display tab-num m-0 mt-1 text-3xl sm:text-4xl font-semibold truncate leading-none"
-          : "display tab-num m-0 mt-1 text-2xl font-semibold truncate leading-tight"
+          ? "display tab-num m-0 mt-1 text-3xl sm:text-4xl font-semibold truncate leading-none text-spark-text tracking-[-0.035em]"
+          : "display tab-num m-0 mt-1 text-2xl font-semibold truncate leading-tight text-spark-text tracking-[-0.035em]"
       }
-      style={{ color: "var(--spark-text)", letterSpacing: "-0.035em" }}
     >
       {figure}
     </dd>
     <DeltaPill badge={delta ?? null} />
     {note ? (
-      <dd className="m-0 mt-1 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+      <dd className="m-0 mt-1 text-xs text-spark-meta">
         {note}
       </dd>
     ) : null}
@@ -960,14 +1079,12 @@ export const ReportsKeyTakeaways: React.FC<ReportsKeyTakeawaysProps> = ({
     >
       <div className="flex items-baseline justify-between gap-2 flex-wrap">
         <h2
-          className="display text-base font-semibold m-0"
-          style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+          className="display text-base font-semibold m-0 text-spark-text tracking-[-0.02em]"
         >
           Key takeaways
         </h2>
         <span
-          className="text-xs tab-num"
-          style={{ color: "var(--spark-text-meta)" }}
+          className="text-xs tab-num text-spark-meta"
         >
           {rangeLabel}
         </span>
@@ -976,8 +1093,7 @@ export const ReportsKeyTakeaways: React.FC<ReportsKeyTakeawaysProps> = ({
         {bullets.map((line) => (
           <li
             key={line}
-            className="text-sm leading-relaxed tab-num"
-            style={{ color: "var(--spark-text)" }}
+            className="text-sm leading-relaxed tab-num text-spark-text"
           >
             {line}
           </li>
@@ -1060,8 +1176,7 @@ const ConsumersSummary: React.FC<{
             className="!w-auto inline-flex"
           >
             <span
-              className="text-xs underline underline-offset-2"
-              style={{ color: "var(--spark-text-meta)" }}
+              className="text-xs underline underline-offset-2 text-spark-meta"
             >
               How counted
             </span>
@@ -1082,7 +1197,7 @@ const ConsumersSummary: React.FC<{
           </Suspense>
         </ErrorBoundary>
       ) : null}
-      <dd className="m-0 mt-1.5 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+      <dd className="m-0 mt-1.5 text-xs text-spark-meta">
         on {breakdown.recaps.toLocaleString()} approved{" "}
         {breakdown.recaps === 1 ? "recap" : "recaps"}
         {waiting !== null ? (
@@ -1171,8 +1286,7 @@ const PeriodUnitsSoldHeadline: React.FC<{
           className="!w-auto inline-flex"
         >
           <span
-            className="text-xs underline underline-offset-2"
-            style={{ color: "var(--spark-text-meta)" }}
+            className="text-xs underline underline-offset-2 text-spark-meta"
           >
             How counted
           </span>
@@ -1570,12 +1684,7 @@ const ShareReadinessGuardrail: React.FC<{
     return (
       <div
         data-testid="pre-share-readiness-guardrail"
-        className="rounded-xl px-3.5 py-2.5 text-xs"
-        style={{
-          background: "var(--spark-surface-2)",
-          border: "1px solid var(--spark-border)",
-          color: "var(--spark-text-meta)",
-        }}
+        className="rounded-xl px-3.5 py-2.5 text-xs bg-spark-surface-2 border border-spark-border text-spark-meta"
       >
         Checking readiness for this window…
       </div>
@@ -1619,8 +1728,7 @@ const ShareReadinessGuardrail: React.FC<{
       }}
     >
       <div
-        className="flex items-center gap-1.5 font-semibold"
-        style={{ color: "var(--spark-orange)" }}
+        className="flex items-center gap-1.5 font-semibold text-spark-orange"
       >
         <AlertTriangle size={13.5} strokeWidth={2} className="shrink-0" aria-hidden="true" />
         <span>Pre-share readiness check</span>
@@ -1636,8 +1744,7 @@ const ShareReadinessGuardrail: React.FC<{
               <button
                 type="button"
                 onClick={onWidenTo90d}
-                className="ml-1.5 font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
-                style={{ color: "var(--spark-text)" }}
+                className="ml-1.5 font-semibold underline bg-transparent border-0 p-0 cursor-pointer text-spark-text"
               >
                 Widen to 90d
               </button>
@@ -1658,16 +1765,14 @@ const ShareReadinessGuardrail: React.FC<{
               <Link
                 to="/recaps?tab=triage"
                 onClick={onNavigateAway}
-                className="font-semibold underline"
-                style={{ color: "var(--spark-text)" }}
+                className="font-semibold underline text-spark-text"
               >
                 Recap triage →
               </Link>
               <Link
                 to="/approvals"
                 onClick={onNavigateAway}
-                className="font-semibold underline"
-                style={{ color: "var(--spark-text)" }}
+                className="font-semibold underline text-spark-text"
               >
                 Approvals →
               </Link>
@@ -1679,6 +1784,36 @@ const ShareReadinessGuardrail: React.FC<{
   );
 };
 
+interface ProgramReportBodyInnerProps {
+  embedded: boolean;
+  initialUrlPatch: ReturnType<typeof parseReportsUrlParams>;
+  rangeKey: RangeKey;
+  setRangeKey: (next: RangeKey) => void;
+  customFrom: string;
+  setCustomFrom: (next: string) => void;
+  customTo: string;
+  setCustomTo: (next: string) => void;
+  comparePrior: boolean;
+  setComparePrior: (next: boolean) => void;
+  crossChain: string;
+  setCrossChain: React.Dispatch<React.SetStateAction<string>>;
+  crossState: string;
+  setCrossState: React.Dispatch<React.SetStateAction<string>>;
+  isPending: boolean;
+  startTransition: React.TransitionStartFunction;
+  range: ReportsRange;
+  customIncomplete: boolean;
+  startYmd: string;
+  endYmd: string;
+  territoryScope: ReturnType<typeof useActiveTerritoryScope>;
+  territoryArgs: { states?: string[]; chains?: string[] };
+  priorWin: ReturnType<typeof computePriorDateWindow>;
+  headerFilters: NonNullable<ProgramReportHeaderQueryType["variables"]["filters"]>;
+  priorHeaderFilters: NonNullable<
+    ProgramReportHeaderQueryType["variables"]["priorFilters"]
+  >;
+}
+
 export function ProgramReportBody({
   embedded = false,
   initialRange,
@@ -1687,11 +1822,8 @@ export function ProgramReportBody({
   /** Preserves the parent dashboard's selected reporting period (30d / 90d / ytd) when embedded. */
   initialRange?: SharedReportHorizon;
 } = {}) {
-  const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
-  const { isAdmin: isStaffView, isClient } = useSparkRole();
-  const environment = useRelayEnvironment();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
+  const { tenantId } = useAuthStore();
+  const [searchParams] = useSearchParams();
   const explicitUrlRange = useMemo(
     () => parseReportsUrlParams(searchParams.toString()).range,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- inspect initial URL ?range= override once on mount
@@ -1761,39 +1893,10 @@ export function ProgramReportBody({
     initialUrlPatch.comparePrior ?? false,
     (raw) => (typeof raw === "boolean" ? raw : null),
   );
-  const [photosView, setPhotosView] = useState<ReportPhotosMode>(
-    initialUrlPatch.photos ?? "best",
-  );
-  const [lens, setLens] = useState<ReportLens>(initialUrlPatch.lens ?? "all");
-  const [forceMountBands, setForceMountBands] = useState(false);
   const [crossChain, setCrossChain] = useState<string>(initialUrlPatch.chain ?? "");
   const [crossState, setCrossState] = useState<string>(initialUrlPatch.state ?? "");
-  const [activeSectionId, setActiveSectionId] = useState<string>(REPORT_SECTIONS[0].id);
-  const [chartMetric, setChartMetric] = useState<ReportChartMetric>("sampled");
-  const [velocityKpiTab, setVelocityKpiTab] = useState<VelocityKpiTab>("sampled");
-  const [overlayMetric, setOverlayMetric] = useState<WeeklyOverlayMetric>("sold");
-  const [accountTab, setAccountTab] = useState<AccountBreakdownTab>("stores");
-  const [productTab, setProductTab] = useState<ProductBreakdownTab>("skus");
-  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const [shareSheetOpen, setShareSheetOpen] = useState(false);
-  const [shareSheetMounted, setShareSheetMounted] = useState(false);
-  const openShareSheet = useCallback((open: boolean) => {
-    if (open) setShareSheetMounted(true);
-    setShareSheetOpen(open);
-  }, []);
-  const [buyerPackOpen, setBuyerPackOpen] = useState(false);
-  const [buyerPackScope, setBuyerPackScope] = useState<{
-    retailer?: string;
-    market?: string;
-  } | null>(null);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const [rangePopoverOpen, setRangePopoverOpen] = useState(false);
-  const [sectionMenuOpen, setSectionMenuOpen] = useState(false);
-  const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
-  const [exportBusy, setExportBusy] = useState<"csv" | "brief" | null>(null);
   const urlHydratedRef = useRef(false);
-  const autoExportFiredRef = useRef(false);
 
   useEffect(() => {
     if (embedded || urlHydratedRef.current) return;
@@ -1812,6 +1915,174 @@ export function ProgramReportBody({
     setCustomTo,
     setComparePrior,
   ]);
+
+  const range = useMemo(
+    () => buildReportsRange(rangeKey, customFrom, customTo),
+    [rangeKey, customFrom, customTo],
+  );
+  const customIncomplete =
+    rangeKey === "custom" && range.label.startsWith("Last ");
+  const startYmd = ymdLocal(range.start);
+  const endYmd = ymdLocal(range.end);
+  const territoryScope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => {
+    const base = territoryFilterArgs(territoryScope);
+    const mergedChains = crossChain.trim()
+      ? [crossChain.trim()]
+      : base.chains;
+    const mergedStates = crossState.trim()
+      ? [crossState.trim().toUpperCase()]
+      : base.states;
+    return {
+      ...(mergedStates && mergedStates.length > 0 ? { states: mergedStates } : {}),
+      ...(mergedChains && mergedChains.length > 0 ? { chains: mergedChains } : {}),
+    };
+  }, [territoryScope, crossChain, crossState]);
+  const priorWin = useMemo(
+    () => computePriorDateWindow(startYmd, endYmd),
+    [startYmd, endYmd],
+  );
+  const headerFilters = useMemo(
+    () => ({
+      tenantId: tenantId || "",
+      distributorIds: [] as string[],
+      rmmAsignedId: null,
+      quarter: null,
+      startDate: startYmd,
+      endDate: endYmd,
+      ...territoryArgs,
+    }),
+    [tenantId, startYmd, endYmd, territoryArgs],
+  );
+  const priorHeaderFilters = useMemo(
+    () => ({
+      tenantId: tenantId || "",
+      distributorIds: [] as string[],
+      rmmAsignedId: null,
+      quarter: null,
+      startDate: priorWin?.startDate ?? startYmd,
+      endDate: priorWin?.endDate ?? endYmd,
+      ...territoryArgs,
+    }),
+    [tenantId, priorWin?.startDate, priorWin?.endDate, startYmd, endYmd, territoryArgs],
+  );
+
+  const reportContent = (
+    <ProgramReportBodyInner
+      embedded={embedded}
+      initialUrlPatch={initialUrlPatch}
+      rangeKey={rangeKey}
+      setRangeKey={setRangeKey}
+      customFrom={customFrom}
+      setCustomFrom={setCustomFrom}
+      customTo={customTo}
+      setCustomTo={setCustomTo}
+      comparePrior={comparePrior}
+      setComparePrior={setComparePrior}
+      crossChain={crossChain}
+      setCrossChain={setCrossChain}
+      crossState={crossState}
+      setCrossState={setCrossState}
+      isPending={isPending}
+      startTransition={startTransition}
+      range={range}
+      customIncomplete={customIncomplete}
+      startYmd={startYmd}
+      endYmd={endYmd}
+      territoryScope={territoryScope}
+      territoryArgs={territoryArgs}
+      priorWin={priorWin}
+      headerFilters={headerFilters}
+      priorHeaderFilters={priorHeaderFilters}
+    />
+  );
+
+  if (!tenantId) return reportContent;
+
+  return (
+    <ErrorBoundary key={tenantId} fallback={reportContent}>
+      <Suspense fallback={<ProgramReportLayoutSkeleton />}>
+        <ProgramReportOverviewHydrator
+          tenantId={tenantId}
+          startDate={startYmd}
+          endDate={endYmd}
+          priorStartDate={priorWin?.startDate ?? startYmd}
+          priorEndDate={priorWin?.endDate ?? endYmd}
+          hasPrior={Boolean(comparePrior && priorWin)}
+          filters={headerFilters}
+          priorFilters={priorHeaderFilters}
+          comparePrior={Boolean(comparePrior && tenantId && priorWin)}
+          states={territoryArgs.states}
+          chains={territoryArgs.chains}
+        >
+          {reportContent}
+        </ProgramReportOverviewHydrator>
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+function ProgramReportBodyInner({
+  embedded,
+  initialUrlPatch,
+  rangeKey,
+  setRangeKey,
+  customFrom,
+  setCustomFrom,
+  customTo,
+  setCustomTo,
+  comparePrior,
+  setComparePrior,
+  crossChain,
+  setCrossChain,
+  crossState,
+  setCrossState,
+  isPending,
+  startTransition,
+  range,
+  customIncomplete,
+  startYmd,
+  endYmd,
+  territoryScope,
+  territoryArgs,
+  priorWin,
+  headerFilters,
+  priorHeaderFilters,
+}: ProgramReportBodyInnerProps) {
+  const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
+  const { isAdmin: isStaffView, isClient } = useSparkRole();
+  const environment = useRelayEnvironment();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
+  const [photosView, setPhotosView] = useState<ReportPhotosMode>(
+    initialUrlPatch.photos ?? "best",
+  );
+  const [lens, setLens] = useState<ReportLens>(initialUrlPatch.lens ?? "all");
+  const [forceMountBands, setForceMountBands] = useState(false);
+  const [activeSectionId, setActiveSectionId] = useState<string>(REPORT_SECTIONS[0].id);
+  const [chartMetric, setChartMetric] = useState<ReportChartMetric>("sampled");
+  const [velocityKpiTab, setVelocityKpiTab] = useState<VelocityKpiTab>("sampled");
+  const [overlayMetric, setOverlayMetric] = useState<WeeklyOverlayMetric>("sold");
+  const [accountTab, setAccountTab] = useState<AccountBreakdownTab>("stores");
+  const [productTab, setProductTab] = useState<ProductBreakdownTab>("skus");
+  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const [shareSheetMounted, setShareSheetMounted] = useState(false);
+  const openShareSheet = useCallback((open: boolean) => {
+    if (open) setShareSheetMounted(true);
+    setShareSheetOpen(open);
+  }, []);
+  const [buyerPackOpen, setBuyerPackOpen] = useState(false);
+  const [buyerPackScope, setBuyerPackScope] = useState<{
+    retailer?: string;
+    market?: string;
+  } | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [rangePopoverOpen, setRangePopoverOpen] = useState(false);
+  const [sectionMenuOpen, setSectionMenuOpen] = useState(false);
+  const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState<"csv" | "brief" | null>(null);
+  const autoExportFiredRef = useRef(false);
 
   useEffect(() => {
     if (embedded) return;
@@ -1938,28 +2209,6 @@ export function ProgramReportBody({
     [lens, forceMountBands, startTransition],
   );
 
-  const range = useMemo(
-    () => buildReportsRange(rangeKey, customFrom, customTo),
-    [rangeKey, customFrom, customTo],
-  );
-  const customIncomplete =
-    rangeKey === "custom" && range.label.startsWith("Last ");
-  const startYmd = ymdLocal(range.start);
-  const endYmd = ymdLocal(range.end);
-  const territoryScope = useActiveTerritoryScope();
-  const territoryArgs = useMemo(() => {
-    const base = territoryFilterArgs(territoryScope);
-    const mergedChains = crossChain.trim()
-      ? [crossChain.trim()]
-      : base.chains;
-    const mergedStates = crossState.trim()
-      ? [crossState.trim().toUpperCase()]
-      : base.states;
-    return {
-      ...(mergedStates && mergedStates.length > 0 ? { states: mergedStates } : {}),
-      ...(mergedChains && mergedChains.length > 0 ? { chains: mergedChains } : {}),
-    };
-  }, [territoryScope, crossChain, crossState]);
   const toggleCrossChain = useCallback(
     (chain: string) => {
       const cleaned = chain.trim();
@@ -1970,7 +2219,7 @@ export function ProgramReportBody({
         );
       });
     },
-    [startTransition],
+    [startTransition, setCrossChain],
   );
   const toggleCrossState = useCallback(
     (rawState: string) => {
@@ -1982,39 +2231,11 @@ export function ProgramReportBody({
         );
       });
     },
-    [startTransition],
+    [startTransition, setCrossState],
   );
   const reportScopeOverride = useMemo(
     () => (crossChain.trim() || crossState.trim() ? territoryArgs : null),
     [crossChain, crossState, territoryArgs],
-  );
-  const priorWin = useMemo(
-    () => computePriorDateWindow(startYmd, endYmd),
-    [startYmd, endYmd],
-  );
-  const headerFilters = useMemo(
-    () => ({
-      tenantId: tenantId || "",
-      distributorIds: [],
-      rmmAsignedId: null,
-      quarter: null,
-      startDate: startYmd,
-      endDate: endYmd,
-      ...territoryArgs,
-    }),
-    [tenantId, startYmd, endYmd, territoryArgs],
-  );
-  const priorHeaderFilters = useMemo(
-    () => ({
-      tenantId: tenantId || "",
-      distributorIds: [],
-      rmmAsignedId: null,
-      quarter: null,
-      startDate: priorWin?.startDate ?? startYmd,
-      endDate: priorWin?.endDate ?? endYmd,
-      ...territoryArgs,
-    }),
-    [tenantId, priorWin?.startDate, priorWin?.endDate, startYmd, endYmd, territoryArgs],
   );
   const headerData = useLazyLoadQuery<ProgramReportHeaderQueryType>(
     ProgramReportHeaderQuery,
@@ -2334,10 +2555,8 @@ export function ProgramReportBody({
           role="menu"
           aria-label="Export and share actions"
           aria-hidden={!exportMenuOpen}
-          className={`${exportMenuOpen ? "block" : "hidden"} absolute right-0 mt-1.5 w-60 rounded-[12px] p-1.5 z-40`}
+          className={`${exportMenuOpen ? "block" : "hidden"} absolute right-0 mt-1.5 w-60 rounded-[12px] p-1.5 z-40 bg-spark-surface border border-spark-border`}
           style={{
-            background: "var(--spark-surface)",
-            border: "1px solid var(--spark-border)",
             boxShadow: "var(--spark-elev-2)",
           }}
         >
@@ -2350,10 +2569,9 @@ export function ProgramReportBody({
             }}
             disabled={Boolean(exportBusy) || !tenantId}
             title="Copy a formatted executive summary for the selected date range"
-            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
-            style={{ color: "var(--spark-text)" }}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            <FileText size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+            <FileText size={13.5} strokeWidth={1.85} className="text-spark-meta" aria-hidden />
             <span>{exportBusy === "brief" ? "Copying…" : "Copy brief"}</span>
           </button>
 
@@ -2366,10 +2584,9 @@ export function ProgramReportBody({
             }}
             disabled={Boolean(exportBusy) || !tenantId}
             title="Download CSV of KPIs, weekly velocity, top stores, states, and SKUs for this date range"
-            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
-            style={{ color: "var(--spark-text)" }}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            <FileSpreadsheet size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+            <FileSpreadsheet size={13.5} strokeWidth={1.85} className="text-spark-meta" aria-hidden />
             <span>{exportBusy === "csv" ? "Exporting…" : "Export CSV"}</span>
           </button>
 
@@ -2382,16 +2599,14 @@ export function ProgramReportBody({
               window.setTimeout(() => window.print(), 120);
             }}
             title="Save the current view as a print-ready PDF"
-            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]"
-            style={{ color: "var(--spark-text)" }}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2"
           >
-            <Printer size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+            <Printer size={13.5} strokeWidth={1.85} className="text-spark-meta" aria-hidden />
             <span>Export PDF</span>
           </button>
 
           <div
-            className="my-1 border-t"
-            style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+            className="my-1 border-t border-spark-hairline"
           />
 
           {isStaffView ? (
@@ -2399,10 +2614,9 @@ export function ProgramReportBody({
               role="menuitem"
               to={`/reports/client-recap?start=${ymdLocal(range.start)}&end=${ymdLocal(range.end)}`}
               onClick={() => setExportMenuOpen(false)}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium no-underline transition hover:bg-[var(--spark-surface-2)]"
-              style={{ color: "var(--spark-text)" }}
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium no-underline text-spark-text transition hover:bg-spark-surface-2"
             >
-              <Layers size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+              <Layers size={13.5} strokeWidth={1.85} className="text-spark-meta" aria-hidden />
               <span>Build deck</span>
             </Link>
           ) : null}
@@ -2416,16 +2630,14 @@ export function ProgramReportBody({
             }}
             disabled={!tenantId}
             title="Share a live public link or manage monthly report emails"
-            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
-            style={{ color: "var(--spark-text)" }}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            <Share2 size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+            <Share2 size={13.5} strokeWidth={1.85} className="text-spark-meta" aria-hidden />
             <span>Share &amp; schedule</span>
           </button>
 
           <div
-            className="my-1 border-t"
-            style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+            className="my-1 border-t border-spark-hairline"
           />
 
           <div
@@ -2499,27 +2711,17 @@ export function ProgramReportBody({
 
             <div className="flex items-center justify-between gap-2.5 flex-wrap">
               {/* Left: Segmented Focus Lens control (no second underline bar under SparkHubTabs) */}
-              <div
-                className="pill-group max-w-full overflow-x-auto spark-scroll-fade"
-                role="tablist"
-                aria-label="Report focus lens"
-              >
-                {REPORT_LENSES.map((item) => {
-                  const active = lens === item.value;
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => startTransition(() => setLens(item.value))}
-                      className={`pill-btn whitespace-nowrap !py-1 !px-2.5 !text-xs ${active ? "on" : ""}`}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <LeafTabs
+                size="sm"
+                ariaLabel="Report focus lens"
+                className="max-w-full overflow-x-auto spark-scroll-fade"
+                value={lens}
+                onChange={(next) => startTransition(() => setLens(next))}
+                options={REPORT_LENSES.map((item) => ({
+                  key: item.value,
+                  label: item.label,
+                }))}
+              />
 
               {/* Right: Compact filter popovers (Date range, Saved views, Section jump) */}
               <div className="flex items-center gap-2 flex-wrap">
@@ -2534,25 +2736,19 @@ export function ProgramReportBody({
                     aria-haspopup="dialog"
                     aria-expanded={rangePopoverOpen}
                     aria-label="Date range and compare prior window"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-semibold cursor-pointer transition whitespace-nowrap"
-                    style={{
-                      background: "var(--spark-surface)",
-                      color: "var(--spark-text)",
-                      border: "1px solid var(--spark-border)",
-                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-semibold cursor-pointer transition whitespace-nowrap bg-spark-surface text-spark-text border border-spark-border"
                   >
                     <Calendar
                       size={13}
                       strokeWidth={1.9}
-                      style={{ color: "var(--spark-text-meta)" }}
+                      className="text-spark-meta"
                       aria-hidden
                     />
                     <span className="tab-num">{range.label}</span>
                     {comparePrior ? (
                       <span
-                        className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-semibold"
+                        className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-semibold bg-spark-lime"
                         style={{
-                          background: "var(--spark-lime)",
                           color: "var(--spark-on-accent)",
                         }}
                       >
@@ -2562,8 +2758,7 @@ export function ProgramReportBody({
                     <ChevronDown
                       size={12.5}
                       strokeWidth={2}
-                      style={{ color: "var(--spark-text-meta)" }}
-                      className={`transition-transform duration-150 ${rangePopoverOpen ? "rotate-180" : ""}`}
+                      className={`text-spark-meta transition-transform duration-150 ${rangePopoverOpen ? "rotate-180" : ""}`}
                       aria-hidden
                     />
                   </button>
@@ -2572,14 +2767,12 @@ export function ProgramReportBody({
                     <div
                       role="dialog"
                       aria-label="Date range and comparison settings"
-                      className={`absolute left-0 sm:left-auto sm:right-0 mt-1.5 rounded-[12px] p-3 z-40 ${
+                      className={`absolute left-0 sm:left-auto sm:right-0 mt-1.5 rounded-[12px] p-3 z-40 bg-spark-surface border border-spark-border ${
                         rangeKey === "custom"
                           ? "w-[calc(100vw-2rem)] max-w-[660px]"
                           : "w-[296px] sm:w-[320px]"
                       }`}
                       style={{
-                        background: "var(--spark-surface)",
-                        border: "1px solid var(--spark-border)",
                         boxShadow: "var(--spark-elev-2)",
                       }}
                     >
@@ -2593,8 +2786,7 @@ export function ProgramReportBody({
                         <div className="space-y-3">
                           <div className="space-y-1">
                             <p
-                              className="text-xs font-semibold uppercase tracking-[0.08em] px-2 m-0"
-                              style={{ color: "var(--spark-text-meta)" }}
+                              className="text-xs font-semibold uppercase tracking-[0.08em] px-2 m-0 text-spark-meta"
                             >
                               Period
                             </p>
@@ -2625,22 +2817,18 @@ export function ProgramReportBody({
                                       startTransition(() => setRangeKey(key));
                                       if (key !== "custom") setRangePopoverOpen(false);
                                     }}
-                                    className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition text-left border-0"
-                                    style={{
-                                      background: active
-                                        ? "var(--spark-surface-2)"
-                                        : "transparent",
-                                      color: active
-                                        ? "var(--spark-text)"
-                                        : "var(--spark-text-secondary)",
-                                    }}
+                                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition text-left border-0 ${
+                                      active
+                                        ? "bg-spark-surface-2 text-spark-text"
+                                        : "bg-transparent text-spark-secondary"
+                                    }`}
                                   >
                                     <span>{label}</span>
                                     {active ? (
                                       <Check
                                         size={13}
                                         strokeWidth={2.2}
-                                        style={{ color: "var(--spark-text)" }}
+                                        className="text-spark-text"
                                         aria-hidden
                                       />
                                     ) : null}
@@ -2651,11 +2839,7 @@ export function ProgramReportBody({
                           </div>
 
                           <div
-                            className="pt-2.5 border-t flex items-center justify-between gap-2"
-                            style={{
-                              borderColor:
-                                "var(--spark-hairline, var(--spark-border))",
-                            }}
+                            className="pt-2.5 border-t border-spark-hairline flex items-center justify-between gap-2"
                           >
                             <InkSwitch
                               checked={comparePrior}
@@ -2664,8 +2848,7 @@ export function ProgramReportBody({
                               }
                               label={
                                 <span
-                                  className="text-xs font-medium"
-                                  style={{ color: "var(--spark-text)" }}
+                                  className="text-xs font-medium text-spark-text"
                                 >
                                   Compare prior window
                                 </span>
@@ -2677,11 +2860,7 @@ export function ProgramReportBody({
 
                         {rangeKey === "custom" ? (
                           <div
-                            className="pt-3 md:pt-0 md:pl-3 border-t md:border-t-0 md:border-l space-y-2.5 min-w-0"
-                            style={{
-                              borderColor:
-                                "var(--spark-hairline, var(--spark-border))",
-                            }}
+                            className="pt-3 md:pt-0 md:pl-3 border-t md:border-t-0 md:border-l border-spark-hairline space-y-2.5 min-w-0"
                           >
                             <Suspense
                               fallback={
@@ -2761,25 +2940,20 @@ export function ProgramReportBody({
                                       <ChevronLeft
                                         size={14}
                                         strokeWidth={2}
-                                        style={{ color: "var(--spark-text-secondary)" }}
+                                        className="text-spark-secondary"
                                       />
                                     ) : (
                                       <ChevronRight
                                         size={14}
                                         strokeWidth={2}
-                                        style={{ color: "var(--spark-text-secondary)" }}
+                                        className="text-spark-secondary"
                                       />
                                     ),
                                 }}
                               />
                             </Suspense>
                             <div
-                              className="flex items-center justify-between gap-2 pt-2 border-t text-xs tab-num"
-                              style={{
-                                borderColor:
-                                  "var(--spark-hairline, var(--spark-border))",
-                                color: "var(--spark-text-secondary)",
-                              }}
+                              className="flex items-center justify-between gap-2 pt-2 border-t border-spark-hairline text-xs tab-num text-spark-secondary"
                             >
                               <span>
                                 {customFrom || "Start date"} → {customTo || "End date"}
@@ -2793,8 +2967,7 @@ export function ProgramReportBody({
                                       setCustomTo("");
                                     });
                                   }}
-                                  className="text-xs font-semibold cursor-pointer bg-transparent border-0 p-0 hover:underline"
-                                  style={{ color: "var(--spark-text-meta)" }}
+                                  className="text-xs font-semibold cursor-pointer bg-transparent border-0 p-0 hover:underline text-spark-meta"
                                 >
                                   Clear
                                 </button>
@@ -2802,8 +2975,7 @@ export function ProgramReportBody({
                             </div>
                             {customIncomplete ? (
                               <p
-                                className="text-xs m-0"
-                                style={{ color: "var(--spark-text-meta)" }}
+                                className="text-xs m-0 text-spark-meta"
                               >
                                 Pick both dates — showing 90 days until then.
                               </p>
@@ -2820,20 +2992,11 @@ export function ProgramReportBody({
                     type="button"
                     aria-expanded={savedViewsOpen}
                     onClick={() => setSavedViewsOpen((v) => !v)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap"
-                    style={
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap border ${
                       savedViewsOpen
-                        ? {
-                            background: "var(--spark-surface-2)",
-                            color: "var(--spark-text)",
-                            border: "1px solid var(--spark-text)",
-                          }
-                        : {
-                            background: "var(--spark-surface)",
-                            color: "var(--spark-text-secondary)",
-                            border: "1px solid var(--spark-border)",
-                          }
-                    }
+                        ? "bg-spark-surface-2 text-spark-text border-spark-text"
+                        : "bg-spark-surface text-spark-secondary border-spark-border"
+                    }`}
                   >
                     <Bookmark size={12.5} strokeWidth={1.9} aria-hidden />
                     <span>Saved views</span>
@@ -2851,33 +3014,23 @@ export function ProgramReportBody({
                     aria-haspopup="menu"
                     aria-expanded={sectionMenuOpen}
                     aria-label="Jump to report section"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap"
-                    style={
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap border ${
                       sectionMenuOpen
-                        ? {
-                            background: "var(--spark-surface-2)",
-                            color: "var(--spark-text)",
-                            border: "1px solid var(--spark-text)",
-                          }
-                        : {
-                            background: "var(--spark-surface)",
-                            color: "var(--spark-text-secondary)",
-                            border: "1px solid var(--spark-border)",
-                          }
-                    }
+                        ? "bg-spark-surface-2 text-spark-text border-spark-text"
+                        : "bg-spark-surface text-spark-secondary border-spark-border"
+                    }`}
                   >
                     <List
                       size={12.5}
                       strokeWidth={1.9}
-                      style={{ color: "var(--spark-text-meta)" }}
+                      className="text-spark-meta"
                       aria-hidden
                     />
                     <span className="max-w-[140px] truncate">{activeSection.label}</span>
                     <ChevronDown
                       size={12.5}
                       strokeWidth={2}
-                      style={{ color: "var(--spark-text-meta)" }}
-                      className={`transition-transform duration-150 ${sectionMenuOpen ? "rotate-180" : ""}`}
+                      className={`text-spark-meta transition-transform duration-150 ${sectionMenuOpen ? "rotate-180" : ""}`}
                       aria-hidden
                     />
                   </button>
@@ -2886,10 +3039,8 @@ export function ProgramReportBody({
                     <div
                       role="menu"
                       aria-label="Report sections"
-                      className="absolute right-0 mt-1.5 w-56 rounded-[12px] p-1.5 z-40 space-y-0.5"
+                      className="absolute right-0 mt-1.5 w-56 rounded-[12px] p-1.5 z-40 space-y-0.5 bg-spark-surface border border-spark-border"
                       style={{
-                        background: "var(--spark-surface)",
-                        border: "1px solid var(--spark-border)",
                         boxShadow: "var(--spark-elev-2)",
                       }}
                     >
@@ -2904,31 +3055,23 @@ export function ProgramReportBody({
                             role="menuitem"
                             aria-current={isActiveSection ? "location" : undefined}
                             onClick={() => handleJumpToSection(sec)}
-                            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium text-left cursor-pointer border-0 transition hover:bg-[var(--spark-surface-2)]"
-                            style={{
-                              background: isActiveSection
-                                ? "var(--spark-surface-2)"
-                                : "transparent",
-                              color: isActiveSection
-                                ? "var(--spark-text)"
-                                : "var(--spark-text-secondary)",
-                            }}
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium text-left cursor-pointer border-0 transition hover:bg-spark-surface-2 ${
+                              isActiveSection
+                                ? "bg-spark-surface-2 text-spark-text"
+                                : "bg-transparent text-spark-secondary"
+                            }`}
                           >
                             <span className="truncate">{sec.label}</span>
                             {isActiveSection ? (
                               <Check
                                 size={12.5}
                                 strokeWidth={2.2}
-                                style={{ color: "var(--spark-text)" }}
+                                className="text-spark-text"
                                 aria-hidden
                               />
                             ) : hiddenByLens && sec.band ? (
                               <span
-                                className="text-xs font-medium px-1.5 py-0.5 rounded shrink-0"
-                                style={{
-                                  background: "var(--spark-surface-2)",
-                                  color: "var(--spark-text-meta)",
-                                }}
+                                className="text-xs font-medium px-1.5 py-0.5 rounded shrink-0 bg-spark-surface-2 text-spark-meta"
                               >
                                 {LENS_LABEL_BY_BAND[sec.band]}
                               </span>
@@ -2944,10 +3087,7 @@ export function ProgramReportBody({
                   <>
                     <span
                       aria-hidden="true"
-                      className="hidden sm:inline-block h-4 w-px shrink-0"
-                      style={{
-                        background: "var(--spark-hairline, var(--spark-border))",
-                      }}
+                      className="hidden sm:inline-block h-4 w-px shrink-0 bg-spark-hairline"
                     />
                     <div className="flex items-center gap-2 flex-wrap">
                       {reportHeaderActions}
@@ -2959,8 +3099,7 @@ export function ProgramReportBody({
 
             {crossChain || crossState ? (
               <div
-                className="flex items-center gap-1.5 flex-wrap pt-1.5 border-t"
-                style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+                className="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-spark-hairline"
                 aria-label="Active report cross-filters"
               >
                 {crossChain ? (
@@ -3071,14 +3210,12 @@ export function ProgramReportBody({
             <div className="flex items-baseline justify-between gap-2 flex-wrap mb-4">
               <div>
                 <h2
-                  className="display font-semibold text-base m-0"
-                  style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+                  className="display font-semibold text-base m-0 text-spark-text tracking-[-0.02em]"
                 >
                   Program performance summary
                 </h2>
                 <p
-                  className="text-xs mt-0.5 m-0 tab-num"
-                  style={{ color: "var(--spark-text-meta)" }}
+                  className="text-xs mt-0.5 m-0 tab-num text-spark-meta"
                 >
                   {range.label} ({startYmd} → {endYmd})
                   {comparePrior ? " · compared to prior window" : ""}
@@ -3202,10 +3339,7 @@ export function ProgramReportBody({
                 </div>
 
                 <div
-                  className="pt-4 border-t sm:pt-0 sm:border-t-0 sm:pl-6 sm:border-l min-w-0"
-                  style={{
-                    borderColor: "var(--spark-hairline, var(--spark-border))",
-                  }}
+                  className="pt-4 border-t sm:pt-0 sm:border-t-0 sm:pl-6 sm:border-l border-spark-hairline min-w-0"
                 >
                   {tenantId ? (
                     <ErrorBoundary
@@ -3253,16 +3387,10 @@ export function ProgramReportBody({
 
             {/* Tier 2: Hairline-divided supporting metrics */}
             <dl
-              className="m-0 mt-4 pt-4 grid grid-cols-2 md:grid-cols-4 border-t"
-              style={{
-                borderColor: "var(--spark-hairline, var(--spark-border))",
-              }}
+              className="m-0 mt-4 pt-4 grid grid-cols-2 md:grid-cols-4 border-t border-spark-hairline"
             >
               <div
-                className="pr-4 pb-3.5 md:p-0 md:pr-5 min-w-0"
-                style={{
-                  borderColor: "var(--spark-hairline, var(--spark-border))",
-                }}
+                className="pr-4 pb-3.5 md:p-0 md:pr-5 border-spark-hairline min-w-0"
               >
                 {tenantId ? (
                   <ErrorBoundary
@@ -3306,10 +3434,7 @@ export function ProgramReportBody({
               </div>
 
               <div
-                className="pl-4 pb-3.5 border-l md:p-0 md:px-5 md:border-l min-w-0"
-                style={{
-                  borderColor: "var(--spark-hairline, var(--spark-border))",
-                }}
+                className="pl-4 pb-3.5 border-l md:p-0 md:px-5 md:border-l border-spark-hairline min-w-0"
               >
                 <SummaryItem
                   tier="supporting"
@@ -3328,8 +3453,7 @@ export function ProgramReportBody({
                         className="!w-auto inline-flex"
                       >
                         <span
-                          className="text-xs underline underline-offset-2"
-                          style={{ color: "var(--spark-text-meta)" }}
+                          className="text-xs underline underline-offset-2 text-spark-meta"
                         >
                           How counted
                         </span>
@@ -3339,10 +3463,7 @@ export function ProgramReportBody({
                 />
               </div>
               <div
-                className="pr-4 pt-3.5 border-t md:p-0 md:px-5 md:border-t-0 md:border-l min-w-0"
-                style={{
-                  borderColor: "var(--spark-hairline, var(--spark-border))",
-                }}
+                className="pr-4 pt-3.5 border-t md:p-0 md:px-5 md:border-t-0 md:border-l border-spark-hairline min-w-0"
               >
                 <SummaryItem
                   tier="supporting"
@@ -3358,10 +3479,7 @@ export function ProgramReportBody({
                 />
               </div>
               <div
-                className="pl-4 pt-3.5 border-t border-l md:p-0 md:pl-5 md:border-t-0 md:border-l min-w-0"
-                style={{
-                  borderColor: "var(--spark-hairline, var(--spark-border))",
-                }}
+                className="pl-4 pt-3.5 border-t border-l md:p-0 md:pl-5 md:border-t-0 md:border-l border-spark-hairline min-w-0"
               >
                 <SummaryItem
                   tier="supporting"
@@ -3379,10 +3497,7 @@ export function ProgramReportBody({
             </dl>
             {tenantId ? (
               <div
-                className="mt-4 pt-3"
-                style={{
-                  borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-                }}
+                className="mt-4 pt-3 border-t border-spark-hairline"
               >
                 {showSampledBreakdown || forceMountBands ? (
                   <ErrorBoundary fallback={null}>
@@ -3408,8 +3523,7 @@ export function ProgramReportBody({
                     type="button"
                     data-testid="toggle-sampled-question-note"
                     onClick={() => setShowSampledBreakdown(true)}
-                    className="print:hidden inline-flex items-center gap-1.5 text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline"
-                    style={{ color: "var(--spark-text-meta)" }}
+                    className="print:hidden inline-flex items-center gap-1.5 text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline text-spark-meta"
                   >
                     <span>Show sampled question breakdown</span>
                     <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
@@ -3421,46 +3535,31 @@ export function ProgramReportBody({
             {/* Move 1: Fused weekly trend + dual-metric overlay stage attached directly to #report-kpis */}
             {tenantId ? (
               <div
-                className="mt-5 pt-5 space-y-4"
-                style={{
-                  borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-                }}
+                className="mt-5 pt-5 space-y-4 border-t border-spark-hairline"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-                  <div
-                    className="pill-group max-w-full overflow-x-auto spark-scroll-fade"
-                    role="group"
-                    aria-label="Primary weekly chart metric"
-                  >
-                    {HERO_PRIMARY_SERIES.map((opt) => {
-                      const active = velocityKpiTab === opt.key;
-                      return (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => {
-                            startTransition(() => {
-                              setVelocityKpiTab(opt.key);
-                              if (
-                                opt.key === "sampled" ||
-                                opt.key === "avg" ||
-                                opt.key === "activations"
-                              ) {
-                                setChartMetric(opt.key);
-                                if (overlayMetric === opt.key) {
-                                  setOverlayMetric("none");
-                                }
-                              }
-                            });
-                          }}
-                          className={`pill-btn whitespace-nowrap !py-1 !px-2.5 !text-xs ${active ? "on" : ""}`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <LeafTabs
+                    size="sm"
+                    ariaLabel="Primary weekly chart metric"
+                    className="max-w-full overflow-x-auto spark-scroll-fade"
+                    value={velocityKpiTab}
+                    onChange={(next) => {
+                      startTransition(() => {
+                        setVelocityKpiTab(next);
+                        if (
+                          next === "sampled" ||
+                          next === "avg" ||
+                          next === "activations"
+                        ) {
+                          setChartMetric(next);
+                          if (overlayMetric === next) {
+                            setOverlayMetric("none");
+                          }
+                        }
+                      });
+                    }}
+                    options={HERO_PRIMARY_SERIES}
+                  />
 
                   {velocityKpiTab !== "sold" && velocityKpiTab !== "conversion" ? (
                     <div ref={overlayMenuRef} className="relative shrink-0">
@@ -3474,20 +3573,11 @@ export function ProgramReportBody({
                         aria-haspopup="menu"
                         aria-expanded={overlayMenuOpen}
                         aria-label="Secondary overlay metric"
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap"
-                        style={
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap border border-spark-border ${
                           overlayMetric !== "none"
-                            ? {
-                                background: "var(--spark-surface-2)",
-                                color: "var(--spark-text)",
-                                border: "1px solid var(--spark-border)",
-                              }
-                            : {
-                                background: "var(--spark-surface)",
-                                color: "var(--spark-text-secondary)",
-                                border: "1px solid var(--spark-border)",
-                              }
-                        }
+                            ? "bg-spark-surface-2 text-spark-text"
+                            : "bg-spark-surface text-spark-secondary"
+                        }`}
                       >
                         {overlayMetric !== "none" ? (
                           <span
@@ -3507,8 +3597,7 @@ export function ProgramReportBody({
                         <ChevronDown
                           size={12.5}
                           strokeWidth={2}
-                          style={{ color: "var(--spark-text-meta)" }}
-                          className={`transition-transform duration-150 ${overlayMenuOpen ? "rotate-180" : ""}`}
+                          className={`text-spark-meta transition-transform duration-150 ${overlayMenuOpen ? "rotate-180" : ""}`}
                           aria-hidden
                         />
                       </button>
@@ -3517,10 +3606,8 @@ export function ProgramReportBody({
                         <div
                           role="menu"
                           aria-label="Overlay metric options"
-                          className="absolute right-0 mt-1.5 w-48 rounded-[12px] p-1.5 z-40 space-y-0.5"
+                          className="absolute right-0 mt-1.5 w-48 rounded-[12px] p-1.5 z-40 space-y-0.5 bg-spark-surface border border-spark-border"
                           style={{
-                            background: "var(--spark-surface)",
-                            border: "1px solid var(--spark-border)",
                             boxShadow: "var(--spark-elev-2)",
                           }}
                         >
@@ -3538,22 +3625,18 @@ export function ProgramReportBody({
                                   setOverlayMenuOpen(false);
                                   startTransition(() => setOverlayMetric(opt.key));
                                 }}
-                                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium text-left cursor-pointer border-0 transition hover:bg-[var(--spark-surface-2)]"
-                                style={{
-                                  background: active
-                                    ? "var(--spark-surface-2)"
-                                    : "transparent",
-                                  color: active
-                                    ? "var(--spark-text)"
-                                    : "var(--spark-text-secondary)",
-                                }}
+                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium text-left cursor-pointer border-0 transition hover:bg-spark-surface-2 ${
+                                  active
+                                    ? "bg-spark-surface-2 text-spark-text"
+                                    : "bg-transparent text-spark-secondary"
+                                }`}
                               >
                                 <span>{opt.label}</span>
                                 {active ? (
                                   <Check
                                     size={12.5}
                                     strokeWidth={2.2}
-                                    style={{ color: "var(--spark-text)" }}
+                                    className="text-spark-text"
                                     aria-hidden
                                   />
                                 ) : null}
@@ -3571,8 +3654,7 @@ export function ProgramReportBody({
                     key={`sales-conv|${tenantId}|${startYmd}|${endYmd}|${velocityKpiTab}`}
                     fallback={
                       <p
-                        className="text-sm"
-                        style={{ color: "var(--spark-text-meta)" }}
+                        className="text-sm text-spark-meta"
                       >
                         Chart unavailable.
                       </p>
@@ -3669,7 +3751,7 @@ export function ProgramReportBody({
                   key={`brief|${tenantId}|${startYmd}|${endYmd}`}
                   fallback={
                     isStaffView ? (
-                      <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                      <p className="text-sm text-spark-meta">
                         The brief could not load.
                       </p>
                     ) : null
@@ -3918,8 +4000,7 @@ export function ProgramReportBody({
                       <Suspense
                         fallback={
                           <div
-                            className="min-h-[240px] rounded-lg animate-pulse"
-                            style={{ background: "var(--spark-surface-2)" }}
+                            className="min-h-[240px] rounded-lg animate-pulse bg-spark-surface-2"
                             aria-hidden="true"
                           />
                         }
@@ -4056,16 +4137,12 @@ export function ProgramReportBody({
                   <FeedbackThemes tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
                 </Suspense>
                 <div
-                  className="pt-5"
-                  style={{
-                    borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-                  }}
+                  className="pt-5 border-t border-spark-hairline"
                 >
                   <Suspense
                     fallback={
                       <div
-                        className="min-h-[220px] rounded-lg animate-pulse"
-                        style={{ background: "var(--spark-surface-2)" }}
+                        className="min-h-[220px] rounded-lg animate-pulse bg-spark-surface-2"
                         aria-hidden="true"
                       />
                     }
@@ -4101,10 +4178,7 @@ export function ProgramReportBody({
           {/* Move 4: Borderless 2-up analytical grid on #FAF9F5 canvas */}
           {isBandVisibleInLens("shelf", lens) && tenantId ? (
             <div
-              className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-5 spark-print-keep"
-              style={{
-                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-              }}
+              className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-5 border-t border-spark-hairline spark-print-keep"
               id="report-competitors"
             >
               <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
@@ -4197,16 +4271,12 @@ export function ProgramReportBody({
                 ) : null}
 
                 <div
-                  className="rounded-xl p-4 space-y-2"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    border: "1px solid var(--spark-border)",
-                  }}
+                  className="rounded-xl p-4 space-y-2 bg-spark-surface-2 border border-spark-border"
                 >
-                  <p className="text-xs font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+                  <p className="text-xs font-semibold m-0 text-spark-text">
                     Live Google Sheets sync &amp; Excel Data Pack
                   </p>
-                  <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+                  <p className="text-xs m-0 text-spark-meta">
                     Push all 8 client-safe tables straight to Google Sheets, download a formatted .xlsx workbook, or connect Looker Studio / Power BI via CSV feeds.
                   </p>
                   <Link

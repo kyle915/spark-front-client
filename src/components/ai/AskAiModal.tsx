@@ -11,14 +11,18 @@ import {
 import { Link, useLocation } from "react-router";
 import {
   ArrowUpRight,
+  CalendarPlus,
   Check,
   ChevronDown,
   CornerDownRight,
   History,
+  Mail,
   MessageSquare,
   Plus,
+  Presentation,
   RotateCcw,
   Square,
+  Store,
 } from "lucide-react";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { PaperPlaneSendButton } from "@/motion/FeedbackActionButton";
@@ -74,6 +78,10 @@ import {
 } from "@/motion/opsMotion";
 import { askAiModalTitle } from "./askAiSubjectName";
 import { deriveAskSparkFollowups } from "./askSparkFollowups";
+import {
+  deriveAskSparkActionChips,
+  type AskSparkActionChip,
+} from "./askSparkActionChips";
 import { routeContextLabel } from "./routeAskSparkPrompts";
 import {
   adminAskThreadKey,
@@ -259,6 +267,69 @@ function CopySlackReplyButton({ text }: { text: string }) {
       )}
       <span>{copied ? "Copied for Slack" : "Copy for Slack"}</span>
     </button>
+  );
+}
+
+function AskSparkActionChipIcon({ kind }: { kind: AskSparkActionChip["kind"] }) {
+  switch (kind) {
+    case "wave":
+      return <CalendarPlus size={12} strokeWidth={1.85} aria-hidden="true" />;
+    case "store_profile":
+      return <Store size={12} strokeWidth={1.85} aria-hidden="true" />;
+    case "buyer_pack":
+      return <Presentation size={12} strokeWidth={1.85} aria-hidden="true" />;
+    case "rmm_email":
+      return <Mail size={12} strokeWidth={1.85} aria-hidden="true" />;
+  }
+}
+
+function AskSparkActionChipsRow({
+  chips,
+  onNavigate,
+}: {
+  chips: readonly AskSparkActionChip[];
+  onNavigate?: () => void;
+}) {
+  if (chips.length === 0) return null;
+  const chipClass =
+    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium no-underline transition bg-spark-surface border border-spark-border text-spark-text hover:bg-spark-surface-2 hover:border-[rgba(var(--spark-ink-rgb),0.3)] active:scale-[0.98]";
+  return (
+    <div
+      data-testid="ask-spark-action-chips"
+      aria-label="Quick actions"
+      className="flex flex-wrap items-center gap-1.5"
+    >
+      {chips.map((action) => {
+        const title = action.entityLabel
+          ? `${action.label} · ${action.entityLabel}`
+          : action.label;
+        if (action.externalMailto) {
+          return (
+            <a
+              key={action.key}
+              href={action.href}
+              title={title}
+              className={chipClass}
+            >
+              <AskSparkActionChipIcon kind={action.kind} />
+              <span>{action.label}</span>
+            </a>
+          );
+        }
+        return (
+          <Link
+            key={action.key}
+            to={action.href}
+            onClick={() => onNavigate?.()}
+            title={title}
+            className={chipClass}
+          >
+            <AskSparkActionChipIcon kind={action.kind} />
+            <span>{action.label}</span>
+          </Link>
+        );
+      })}
+    </div>
   );
 }
 
@@ -1030,6 +1101,28 @@ export const AskAiModal: React.FC<{
               const regularSources = turnMeta
                 ? turnMeta.sources.filter((s) => s !== waveAction)
                 : [];
+              const cleanAnswer = repairMojibakeText(dt.answer);
+              const linkedAnswer = autolinkEntitiesInMarkdown(
+                cleanAnswer,
+                turnMeta?.links ?? [],
+              );
+              const isCompletedTurn =
+                dt.ok &&
+                !dt.id.startsWith("stopped-") &&
+                !dt.id.startsWith("interrupted-");
+              const actionChips = isCompletedTurn
+                ? deriveAskSparkActionChips(
+                    [
+                      ...(turnMeta?.sources ?? []),
+                      ...(turnMeta?.links ?? []).map((l) => ({
+                        label: l.label,
+                        link: l.url,
+                      })),
+                    ],
+                    linkedAnswer,
+                    isOpsAllBrands ? null : tenantName,
+                  )
+                : [];
               const followups =
                 isLatest && !pendingData && dt.ok
                   ? deriveAskSparkFollowups({
@@ -1153,10 +1246,7 @@ export const AskAiModal: React.FC<{
                             allowInternalLinks
                             onInternalNavigate={onClose}
                           >
-                            {autolinkEntitiesInMarkdown(
-                              repairMojibakeText(dt.answer),
-                              turnMetaById[dt.id]?.links ?? [],
-                            )}
+                            {linkedAnswer}
                           </AiMarkdown>
                           {dt.chart ? (
                             <Suspense
@@ -1166,6 +1256,12 @@ export const AskAiModal: React.FC<{
                             >
                               <LazyAiChartView chart={dt.chart} />
                             </Suspense>
+                          ) : null}
+                          {actionChips.length > 0 ? (
+                            <AskSparkActionChipsRow
+                              chips={actionChips}
+                              onNavigate={onClose}
+                            />
                           ) : null}
                           <div
                             className="pt-2 flex items-center justify-between text-[11px]"
@@ -1177,13 +1273,10 @@ export const AskAiModal: React.FC<{
                           >
                             {dt.answer ? (
                               <div className="flex items-center gap-3">
-                                <CopyReplyButton text={repairMojibakeText(dt.answer)} />
+                                <CopyReplyButton text={cleanAnswer} />
                                 <CopySlackReplyButton
                                   text={formatAskSparkForSlack(
-                                    autolinkEntitiesInMarkdown(
-                                      repairMojibakeText(dt.answer),
-                                      turnMetaById[dt.id]?.links ?? [],
-                                    ),
+                                    linkedAnswer,
                                     {
                                       brandName: isOpsAllBrands
                                         ? "All Brands"

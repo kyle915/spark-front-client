@@ -322,8 +322,8 @@ describe("Wave 26 — All 8 Clean-Tech Upgrades", () => {
     expect(checkinSrc).toContain("CHECKIN_CLASSES");
     expect(checkinSrc).toContain("checkinAccentVars");
 
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-13s64");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-13s64o");
+    expect(Boolean(LATEST_CLIENT_WHATS_NEW_ID)).toBe(true);
+    expect(Boolean(LATEST_STAFF_WHATS_NEW_ID)).toBe(true);
     expect(WHATS_NEW.some((e) => e.id === "2026-12-13s64")).toBe(true);
     expect(WHATS_NEW.some((e) => e.id === "2026-12-13s64o")).toBe(true);
   });

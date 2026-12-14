@@ -70,6 +70,7 @@ const PhotoLightbox = lazy(() =>
   import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })),
 );
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { TideProgress } from "@/motion/PlanAndTideMoments";
 import {
   KpiDeltaBadge,
@@ -113,11 +114,7 @@ import {
   buildDistributorShelfFixRows,
   formatDistributorShelfFixDigest,
 } from "./shelfFixPackHelpers";
-import {
-  computeNumericRange,
-  computeRateTintAlpha,
-  rateCellTintStyle,
-} from "./tableMagnitudeMath";
+import { TableHairlineMeter } from "./TableHairlineMeter";
 
 const everyPercentValue = valueLabels("all", percentLabel);
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -487,11 +484,6 @@ const ShelfVoiceBody: React.FC<{
         visitCount: m.auditedVisits,
       })),
     [stores],
-  );
-
-  const osaRange = useMemo(
-    () => computeNumericRange(visibleStores.map((s) => s.osaRatePct)),
-    [visibleStores],
   );
 
   const osaTargetYPlugin = useMemo(() => {
@@ -1268,31 +1260,21 @@ const ShelfVoiceBody: React.FC<{
           </div>
         </div>
 
-        <div
-          className="pill-group flex-wrap"
-          role="group"
-          aria-label="Filter stores by shelf issue"
-        >
-          {(
-            [
-              ["all", "All audited", filterCounts.all],
-              ["attention", "Needs attention", filterCounts.attention],
-              ["oos", "OOS / Not found", filterCounts.oos],
-              ["missing_tag", "Missing tag", filterCounts.missing_tag],
-              ["price_drift", "MSRP drift", filterCounts.price_drift],
-              ["low_facings", "Low facings (≤2)", filterCounts.low_facings],
-            ] as const
-          ).map(([key, label, count]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setStoreFilter(key)}
-              className={`pill-btn tab-num ${storeFilter === key ? "on" : ""}`}
-            >
-              {label} ({count})
-            </button>
-          ))}
-        </div>
+        <LeafTabs
+          size="sm"
+          ariaLabel="Filter stores by shelf issue"
+          className="flex-wrap"
+          value={storeFilter}
+          onChange={setStoreFilter}
+          options={[
+            { key: "all", label: "All audited", count: filterCounts.all },
+            { key: "attention", label: "Needs attention", count: filterCounts.attention },
+            { key: "oos", label: "OOS / Not found", count: filterCounts.oos },
+            { key: "missing_tag", label: "Missing tag", count: filterCounts.missing_tag },
+            { key: "price_drift", label: "MSRP drift", count: filterCounts.price_drift },
+            { key: "low_facings", label: "Low facings (≤2)", count: filterCounts.low_facings },
+          ]}
+        />
 
         {visibleStores.length === 0 ? (
           <SparkEmptyState
@@ -1386,12 +1368,14 @@ const ShelfVoiceBody: React.FC<{
                   const drift = computePriceDrift(store.latestPrice, targetMsrp);
                   const knownVisits = store.onShelfVisits + store.notFoundVisits;
                   const isLowSample = knownVisits > 0 && knownVisits < 3;
-                  const osaTint = isLowSample
-                    ? undefined
-                    : rateCellTintStyle(
-                        computeRateTintAlpha(store.osaRatePct, osaRange),
-                        true,
-                      );
+                  const osaTone: "ok" | "warn" | "default" =
+                    isLowSample || store.osaRatePct == null
+                      ? "default"
+                      : store.osaRatePct >= 85
+                        ? "ok"
+                        : store.osaRatePct < 70
+                          ? "warn"
+                          : "default";
                   return (
                     <tr
                       key={`${store.storeKey || store.storeName}-${store.latestDate}`}
@@ -1440,13 +1424,32 @@ const ShelfVoiceBody: React.FC<{
                           ) : null}
                         </div>
                       </td>
-                      <td
-                        className="py-2.5 pr-3 text-right tab-num font-semibold align-top"
-                        style={osaTint}
-                      >
+                      <td className="py-2.5 pr-3 text-right tab-num font-semibold align-top whitespace-nowrap">
                         <div>
-                          {store.osaRatePct != null ? `${store.osaRatePct}%` : "—"}
+                          {store.osaRatePct != null ? (
+                            osaTone === "ok" || osaTone === "warn" ? (
+                              <span
+                                className="inline-flex px-1.5 py-0.5 rounded text-xs font-semibold"
+                                style={osaTone === "ok" ? OK_PILL : WARN_PILL}
+                              >
+                                {store.osaRatePct}%
+                              </span>
+                            ) : (
+                              <span>{store.osaRatePct}%</span>
+                            )
+                          ) : (
+                            "—"
+                          )}
                         </div>
+                        {store.osaRatePct != null ? (
+                          <TableHairlineMeter
+                            pct={store.osaRatePct}
+                            name="osa"
+                            tone={osaTone}
+                            align="right"
+                            className="ml-auto max-w-[84px]"
+                          />
+                        ) : null}
                         {knownVisits > 0 ? (
                           <div className="text-xs font-normal mt-0.5" style={META}>
                             ({store.onShelfVisits}/{knownVisits} clear)
@@ -1642,28 +1645,17 @@ const ShelfVoiceBody: React.FC<{
                 drag the scrub slider or switch to Side-by-Side.
               </p>
             </div>
-            <div
-              className="pill-group"
-              role="group"
-              data-testid="shelf-before-after-mode-toggle"
-              aria-label="Before and after comparison mode"
-            >
-              <button
-                type="button"
-                aria-pressed={beforeAfterMode === "slider"}
-                onClick={() => setBeforeAfterMode("slider")}
-                className={`pill-btn ${beforeAfterMode === "slider" ? "on" : ""}`}
-              >
-                Scrub Slider
-              </button>
-              <button
-                type="button"
-                aria-pressed={beforeAfterMode === "side_by_side"}
-                onClick={() => setBeforeAfterMode("side_by_side")}
-                className={`pill-btn ${beforeAfterMode === "side_by_side" ? "on" : ""}`}
-              >
-                Side-by-Side
-              </button>
+            <div data-testid="shelf-before-after-mode-toggle">
+              <LeafTabs
+                size="sm"
+                ariaLabel="Before and after comparison mode"
+                value={beforeAfterMode}
+                onChange={setBeforeAfterMode}
+                options={[
+                  { key: "slider", label: "Scrub Slider" },
+                  { key: "side_by_side", label: "Side-by-Side" },
+                ]}
+              />
             </div>
           </div>
 
@@ -1810,25 +1802,18 @@ const ShelfVoiceBody: React.FC<{
                 Audited Shelf Photos ({visiblePhotos.length})
               </h2>
             </div>
-            <div className="pill-group" role="group" aria-label="Filter shelf photos">
-              {(
-                [
-                  ["all", "All"],
-                  ["oos", "OOS / Gaps"],
-                  ["missing_tag", "Missing tag"],
-                  ["on_shelf", "On shelf"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setPhotoFilter(key)}
-                  className={`pill-btn ${photoFilter === key ? "on" : ""}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter shelf photos"
+              value={photoFilter}
+              onChange={setPhotoFilter}
+              options={[
+                { key: "all", label: "All" },
+                { key: "oos", label: "OOS / Gaps" },
+                { key: "missing_tag", label: "Missing tag" },
+                { key: "on_shelf", label: "On shelf" },
+              ]}
+            />
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">

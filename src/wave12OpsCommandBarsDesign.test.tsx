@@ -149,11 +149,11 @@ describe("Wave 12 Track 4: Ops Command Bars & Calm Live Board Design", () => {
     expect(src).not.toContain('color: slaOnly ? "var(--spark-on-accent)"');
   });
 
-  it("wraps SparkReceipts .pill-btn toggles inside .pill-group and replaces raw Unicode symbols with Lucide icons", () => {
+  it("upgrades SparkReceipts view & filter toggles onto LeafTabs and replaces raw Unicode symbols with Lucide icons", () => {
     const src = read("src/components/pages/receipts/SparkReceipts.tsx");
 
-    expect(src).toContain('className="pill-group flex-wrap"');
-    expect(src).toContain('data-testid="receipts-view-toggle"\n            className="pill-group"');
+    expect(src).toContain("<LeafTabs");
+    expect(src).toContain('data-testid="receipts-view-toggle"');
     expect(src).toContain("AlertTriangle");
     expect(src).toContain("Pause");
     expect(src).toContain("Play");
