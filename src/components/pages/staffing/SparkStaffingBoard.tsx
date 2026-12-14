@@ -16,6 +16,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 const LazyInviteBAModal = lazy(() => import("@/requests/InviteBAModal"));
 const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
@@ -556,9 +557,8 @@ const Inner: React.FC<{
     <>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <span
-          className="mono text-[11px]"
+          className="label-mini"
           style={{
-            letterSpacing: "0.14em",
             color: unstaffed > 0 ? "var(--spark-orange)" : "var(--spark-ok-ink)",
             background:
               unstaffed > 0 ? "rgba(239,90,42,0.12)" : "rgba(var(--spark-accent-rgb),0.1)",
@@ -572,8 +572,8 @@ const Inner: React.FC<{
             : "All shifts staffed"}
         </span>
         <span
-          className="mono text-[11px]"
-          style={{ color: "var(--spark-text-meta)", letterSpacing: "0.1em" }}
+          className="text-xs font-medium tab-num"
+          style={{ color: "var(--spark-text-meta)" }}
         >
           {shifts.length} shift{shifts.length === 1 ? "" : "s"}{" "}
           {filtersActive ? `shown · ${allShifts.length} this week` : "this week"}
@@ -826,57 +826,317 @@ const Inner: React.FC<{
           }
         />
       ) : view === "person" ? (
-        <StaffingRoster
-          days={days}
-          shifts={shifts}
-          showBrand={!brandFilter}
-          conflictsByBa={boardConflicts.byAmbassadorUuid}
-          venueOf={(s) => venueLabel(s.store, s.eventName)}
-          hoursOf={(s) =>
-            [shiftTime(s.startLocal ?? s.startTime), shiftTime(s.endLocal ?? s.endTime)]
-              .filter(Boolean)
-              .join("–")
-          }
-          onOpen={openAssign}
-        />
+        <div style={{ paddingBottom: bulkBarVisible ? 80 : 0 }}>
+          <StaffingRoster
+            days={days}
+            shifts={shifts}
+            showBrand={!brandFilter}
+            conflictsByBa={boardConflicts.byAmbassadorUuid}
+            venueOf={(s) => venueLabel(s.store, s.eventName)}
+            hoursOf={(s) =>
+              [shiftTime(s.startLocal ?? s.startTime), shiftTime(s.endLocal ?? s.endTime)]
+                .filter(Boolean)
+                .join("–")
+            }
+            onOpen={openAssign}
+          />
+        </div>
       ) : (
-        <div className="overflow-x-auto">
-          <div style={{ minWidth: 900, paddingBottom: bulkBarVisible ? 80 : 0 }}>
-            {/* Header row: venue + 7 days */}
-            <div
-              className="grid"
-              style={{
-                gridTemplateColumns: "200px repeat(7, minmax(112px, 1fr))",
-                borderBottom: "1px solid var(--spark-border)",
-              }}
-            >
-              <div
-                className="mono text-[10px] px-3 py-2"
-                style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
-              >
-                Venue
-              </div>
-              {days.map((d) => (
-                <div
-                  key={ymd(d)}
-                  className="mono text-[10px] px-2 py-2 text-center"
-                  style={{
-                    letterSpacing: "0.1em",
-                    color: "var(--spark-text-meta)",
-                    borderLeft: "1px solid var(--spark-border)",
-                  }}
-                >
-                  {d.toLocaleDateString(undefined, { weekday: "short" })}
-                  <br />
-                  <span style={{ color: "var(--spark-text-meta)" }}>
-                    {d.toLocaleDateString(undefined, {
-                      month: "numeric",
-                      day: "numeric",
-                    })}
-                  </span>
+        <>
+          {/* Mobile stacked venue cards (<md) */}
+          <div
+            data-testid="staffing-mobile-cards"
+            className="md:hidden space-y-3"
+            style={{ paddingBottom: bulkBarVisible ? 96 : 0 }}
+          >
+            {rows.map((row) => {
+              const rowDayEntries = days
+                .map((d) => ({
+                  day: d,
+                  dayKey: ymd(d),
+                  cellShifts: byRowDay.get(`${row.key}|${ymd(d)}`) ?? [],
+                }))
+                .filter((entry) => entry.cellShifts.length > 0);
+              const rowEventIds = rowDayEntries.flatMap((e) =>
+                e.cellShifts.map((s) => s.eventId),
+              );
+              const rowAllSelected =
+                rowEventIds.length > 0 &&
+                rowEventIds.every((id) => selected.has(id));
+              return (
+                <div key={row.key} className="spark-card p-3.5 space-y-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={rowAllSelected}
+                      onChange={() => toggleSelectMany(rowEventIds)}
+                      aria-label={`Select all shifts for ${row.label}`}
+                      className="mt-0.5 w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold m-0 truncate">
+                        {row.label}
+                      </p>
+                      <p className="text-xs m-0 truncate text-spark-meta">
+                        {row.brand}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    {rowDayEntries.map(({ day, dayKey, cellShifts }) => (
+                      <div key={dayKey} className="space-y-1.5">
+                        <p className="label-mini m-0">
+                          {day.toLocaleDateString(undefined, {
+                            weekday: "short",
+                            month: "numeric",
+                            day: "numeric",
+                          })}
+                        </p>
+                        {cellShifts.map((s) => {
+                          const isSel = selected.has(s.eventId);
+                          const hasShiftOverlap =
+                            boardConflicts.overlapEventUuids.has(s.eventUuid);
+                          const hasShiftTightGap =
+                            boardConflicts.tightTurnaroundEventUuids.has(s.eventUuid);
+                          const shiftConflictMessages: string[] = [];
+                          const shiftOvertimeBas: string[] = [];
+                          for (const a of s.assigned) {
+                            const baRes = boardConflicts.byAmbassadorUuid.get(
+                              a.ambassadorUuid,
+                            );
+                            if (!baRes) continue;
+                            const details = baRes.byShiftId.get(s.eventUuid) ?? [];
+                            for (const det of details) {
+                              shiftConflictMessages.push(`${a.name}: ${det.summary}`);
+                            }
+                            if (baRes.isOvertime) {
+                              shiftOvertimeBas.push(
+                                `${a.name} (${baRes.totalCombinedWeeklyHours.toFixed(1)}h)`,
+                              );
+                            }
+                          }
+                          return (
+                            <div
+                              key={s.eventUuid}
+                              className="rounded-lg p-2.5 space-y-2"
+                              style={{
+                                background: isSel
+                                  ? "rgba(var(--spark-accent-rgb),0.18)"
+                                  : s.isStaffed
+                                    ? "rgba(var(--spark-accent-rgb),0.06)"
+                                    : "rgba(239,90,42,0.06)",
+                                border: `1px solid ${
+                                  isSel
+                                    ? "var(--spark-ok-ink)"
+                                    : hasShiftOverlap
+                                      ? "var(--spark-danger-border)"
+                                      : s.isStaffed
+                                        ? "rgba(var(--spark-accent-rgb),0.2)"
+                                        : "rgba(239,90,42,0.25)"
+                                }`,
+                                borderLeft: hasShiftOverlap
+                                  ? "3px solid var(--spark-badge-alert-bg)"
+                                  : hasShiftTightGap
+                                    ? "3px solid var(--spark-warn-ink)"
+                                    : undefined,
+                              }}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs mono tab-num text-spark-meta">
+                                  {s.startTime
+                                    ? `${shiftTime(s.startLocal ?? s.startTime)}${s.endTime ? `–${shiftTime(s.endLocal ?? s.endTime)}` : ""}`
+                                    : "Time TBD"}
+                                </span>
+                                <input
+                                  type="checkbox"
+                                  checked={isSel}
+                                  onChange={() => toggleSelect(s.eventId)}
+                                  aria-label={`Select ${venueLabel(s.store, s.eventName)} shift on ${dayKey}`}
+                                  className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+                                />
+                              </div>
+                              {hasShiftOverlap ||
+                              hasShiftTightGap ||
+                              shiftOvertimeBas.length > 0 ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {hasShiftOverlap ? (
+                                    <span
+                                      title={shiftConflictMessages.join(" · ")}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                                      style={{
+                                        background: "var(--spark-badge-alert-bg)",
+                                        color: "var(--spark-badge-alert-ink)",
+                                      }}
+                                    >
+                                      <AlertTriangle size={11} strokeWidth={2} aria-hidden />
+                                      Conflict
+                                    </span>
+                                  ) : null}
+                                  {hasShiftTightGap ? (
+                                    <span
+                                      title={shiftConflictMessages.join(" · ")}
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                                      style={{
+                                        background: "var(--spark-warn-bg)",
+                                        color: "var(--spark-warn-badge-ink)",
+                                        border: "1px solid var(--spark-warn-border)",
+                                      }}
+                                    >
+                                      &lt;30m gap
+                                    </span>
+                                  ) : null}
+                                  {shiftOvertimeBas.length > 0 ? (
+                                    <span
+                                      title={`40h+ OT this week: ${shiftOvertimeBas.join(", ")}`}
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold tab-num"
+                                      style={{
+                                        background: "var(--spark-warn-bg)",
+                                        color: "var(--spark-warn-badge-ink)",
+                                        border: "1px solid var(--spark-warn-border)",
+                                      }}
+                                    >
+                                      40h+ OT
+                                    </span>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                              {s.assigned.length > 0 ? (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {s.assigned.map((a) => (
+                                    <span
+                                      key={a.ambassadorUuid}
+                                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold max-w-full"
+                                      style={{
+                                        background: a.isApproved
+                                          ? "var(--spark-lime)"
+                                          : "rgba(255,196,0,0.2)",
+                                        color: a.isApproved
+                                          ? "var(--spark-on-accent)"
+                                          : "var(--spark-gold)",
+                                        border: a.isApproved
+                                          ? "none"
+                                          : "1px solid var(--spark-gold)",
+                                      }}
+                                    >
+                                      <span className="truncate">
+                                        {shortBaLabel(a.name)}
+                                      </span>
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="text-xs m-0" style={{ color: "var(--spark-orange)" }}>
+                                  Unstaffed
+                                </p>
+                              )}
+                              <div className="flex items-center gap-2 pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    bulkMode
+                                      ? toggleSelect(s.eventId)
+                                      : openAssign(s)
+                                  }
+                                  className="flex-1 text-xs font-semibold rounded-lg py-1.5 px-2.5 cursor-pointer"
+                                  style={{
+                                    color: bulkMode
+                                      ? isSel
+                                        ? "var(--spark-on-accent)"
+                                        : "var(--spark-ok-ink)"
+                                      : s.isStaffed
+                                        ? "var(--spark-text-secondary)"
+                                        : "var(--spark-ok-ink)",
+                                    background: bulkMode
+                                      ? isSel
+                                        ? "var(--spark-lime)"
+                                        : "rgba(var(--spark-accent-rgb),0.1)"
+                                      : s.isStaffed
+                                        ? "transparent"
+                                        : "rgba(var(--spark-accent-rgb),0.1)",
+                                    border: `1px solid ${
+                                      bulkMode
+                                        ? "rgba(var(--spark-accent-rgb),0.4)"
+                                        : s.isStaffed
+                                          ? "var(--spark-border)"
+                                          : "rgba(var(--spark-accent-rgb),0.3)"
+                                    }`,
+                                  }}
+                                >
+                                  {bulkMode
+                                    ? isSel
+                                      ? "Selected"
+                                      : "Select"
+                                    : s.assigned.length === 0
+                                      ? "Assign"
+                                      : "Add BA"}
+                                </button>
+                                {!bulkMode && s.assigned.length === 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => runRebook(s.eventId)}
+                                    disabled={isRebooking}
+                                    className="text-xs font-medium rounded-lg py-1.5 px-2.5 cursor-pointer"
+                                    style={{
+                                      color: "var(--spark-text-secondary)",
+                                      background: "transparent",
+                                      border: "1px solid var(--spark-border)",
+                                      opacity:
+                                        isRebooking && rebookingId === s.eventId
+                                          ? 0.5
+                                          : undefined,
+                                    }}
+                                  >
+                                    {rebookingId === s.eventId ? "…" : "Last crew"}
+                                  </button>
+                                ) : null}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              ))}
-            </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
+            <div style={{ minWidth: 900, paddingBottom: bulkBarVisible ? 80 : 0 }}>
+              {/* Header row: venue + 7 days */}
+              <div
+                className="grid"
+                style={{
+                  gridTemplateColumns: "200px repeat(7, minmax(112px, 1fr))",
+                  borderBottom: "1px solid var(--spark-border)",
+                }}
+              >
+                <div
+                  className="label-mini px-3 py-2"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Venue
+                </div>
+                {days.map((d) => (
+                  <div
+                    key={ymd(d)}
+                    className="label-mini px-2 py-2 text-center"
+                    style={{
+                      color: "var(--spark-text-meta)",
+                      borderLeft: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    {d.toLocaleDateString(undefined, { weekday: "short" })}
+                    <br />
+                    <span style={{ color: "var(--spark-text-meta)" }}>
+                      {d.toLocaleDateString(undefined, {
+                        month: "numeric",
+                        day: "numeric",
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </div>
 
             {/* Body rows */}
             {rows.map((row) => {
@@ -1065,7 +1325,7 @@ const Inner: React.FC<{
                                   <span
                                     key={a.ambassadorUuid}
                                     title={`${a.name}${a.isApproved ? "" : " (pending)"}${certTitle}`}
-                                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold max-w-full"
+                                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold max-w-full"
                                     style={{
                                       background: a.isApproved
                                         ? "var(--spark-lime)"
@@ -1191,6 +1451,7 @@ const Inner: React.FC<{
             })}
           </div>
         </div>
+        </>
       )}
 
       {/* Floating bulk assignment bar — auto-reveals on first checkbox click */}
@@ -1354,14 +1615,16 @@ export default function SparkStaffingBoard() {
 
       <IgniteStaffingQueuePanel tenantId={tenantId} />
 
-      <Suspense fallback={<PanelSkeleton label="Loading staffing board" />}>
-        <Inner
-          key={tenantId ?? "none"}
-          weekStart={weekStart}
-          refreshKey={refreshKey}
-          onAssigned={bump}
-        />
-      </Suspense>
+      <ErrorBoundary key={`staffing-board-${tenantId ?? "none"}-${weekStart}-${refreshKey}`}>
+        <Suspense fallback={<PanelSkeleton label="Loading staffing board" />}>
+          <Inner
+            key={tenantId ?? "none"}
+            weekStart={weekStart}
+            refreshKey={refreshKey}
+            onAssigned={bump}
+          />
+        </Suspense>
+      </ErrorBoundary>
 
       {findBasOpen ? (
         <Suspense fallback={null}>

@@ -5,10 +5,13 @@ import {
   ArrowUp,
   ArrowUpDown,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   FileDown,
   FileSpreadsheet,
   FileText,
@@ -25,12 +28,14 @@ import {
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   SharedPhotoGallerySheet,
   type SharedPhotoGalleryItem,
 } from "@/public/SharedPhotoGallerySheet";
 import { RecapDocument } from "@/recap/RecapDocument";
+import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
 import { RecapKpiStrip, type RecapKpiItem } from "@/recap/RecapDetailShell";
 import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
@@ -836,6 +841,37 @@ export function PitchSlideFilmstrip({
   );
 }
 
+function pitchPasscodeStorageKey(token: string): string {
+  return `@spark.pitch.passcode.${token}`;
+}
+
+function readStoredPitchPasscode(token: string | undefined): string | null {
+  if (!token || typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(pitchPasscodeStorageKey(token));
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredPitchPasscode(token: string | undefined, code: string): void {
+  if (!token || typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(pitchPasscodeStorageKey(token), code);
+  } catch {
+    /* ignore storage restrictions */
+  }
+}
+
+function clearStoredPitchPasscode(token: string | undefined): void {
+  if (!token || typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(pitchPasscodeStorageKey(token));
+  } catch {
+    /* ignore storage restrictions */
+  }
+}
+
 /**
  * Public, no-login Retail Buyer QBR / Line-Review Deck (`/pitch/:token`).
  * Renders a co-branded 6–8 slide interactive web presentation (plus print/scroll
@@ -853,13 +889,16 @@ const PublicPitch: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [passcode, setPasscode] = useState("");
+  const [showPasscode, setShowPasscode] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [mobileSlideJumpOpen, setMobileSlideJumpOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
   const moreContainerRef = useRef<HTMLDivElement | null>(null);
+  const mobileSlideJumpRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const briefTimerRef = useRef<number | null>(null);
   const [retailerSort, setRetailerSort] = useState<{
@@ -913,6 +952,13 @@ const PublicPitch: React.FC = () => {
     priority: LAYER_PRIORITY.MENU,
   });
 
+  useDismissableLayer(
+    mobileSlideJumpOpen,
+    () => setMobileSlideJumpOpen(false),
+    mobileSlideJumpRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
+
   useEffect(() => {
     return () => {
       if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
@@ -920,26 +966,33 @@ const PublicPitch: React.FC = () => {
     };
   }, []);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    const prev = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", "spark-v2");
-    return () => {
-      if (prev) root.setAttribute("data-theme", prev);
-      else root.removeAttribute("data-theme");
-    };
-  }, []);
-
   const load = useCallback(
-    (code?: string) => {
+    (
+      code?: string,
+      opts?: { fromStorage?: boolean; keepGateMounted?: boolean },
+    ) => {
       if (!token) {
         setLoading(false);
         setError("This link isn't valid. Double-check it or ask for a new one.");
         return;
       }
-      setLoading(true);
+      if (!opts?.keepGateMounted) {
+        setLoading(true);
+      }
       fetchPublicPitchPayload(token, code)
         .then(({ status, payload }) => {
+          if (status === 429 || payload?.error === "rate_limited") {
+            setError(
+              payload?.message ||
+                "Too many passcode attempts. Please wait a minute and try again.",
+            );
+            setData((prev) =>
+              prev
+                ? { ...prev, locked: true, requiresPasscode: true }
+                : { ...(payload ?? {}), locked: true, requiresPasscode: true },
+            );
+            return;
+          }
           if (!payload) {
             setError(
               "This link isn't valid. Double-check it or ask for a new one.",
@@ -948,11 +1001,18 @@ const PublicPitch: React.FC = () => {
             return;
           }
           if (status === 403 && payload.error === "passcode_required") {
-            setError("Incorrect passcode. Try again.");
-            setData((prev) => prev ?? { locked: true, requiresPasscode: true });
+            clearStoredPitchPasscode(token);
+            setError(opts?.fromStorage ? null : "Incorrect passcode. Try again.");
+            setData(
+              (prev) =>
+                prev ?? { ...payload, locked: true, requiresPasscode: true },
+            );
             return;
           }
           if (status < 200 || status >= 300) {
+            if (status === 403) {
+              clearStoredPitchPasscode(token);
+            }
             setError(
               status === 410
                 ? "This Buyer Pitch Deck has expired. Ask for a fresh link."
@@ -963,6 +1023,9 @@ const PublicPitch: React.FC = () => {
             );
             setData(null);
             return;
+          }
+          if (code && !payload.locked) {
+            writeStoredPitchPasscode(token, code);
           }
           setError(null);
           setData(payload);
@@ -975,7 +1038,9 @@ const PublicPitch: React.FC = () => {
           setError(
             "We couldn't reach the server. Check your connection and try again.",
           );
-          setData(null);
+          if (!opts?.keepGateMounted) {
+            setData(null);
+          }
         })
         .finally(() => {
           setLoading(false);
@@ -986,24 +1051,9 @@ const PublicPitch: React.FC = () => {
   );
 
   useEffect(() => {
-    load();
-  }, [load]);
-
-  useEffect(() => {
-    const css = data?.brand?.cssVariables;
-    if (!css || typeof css !== "object") return;
-    const root = document.documentElement;
-    const applied: string[] = [];
-    for (const [key, value] of Object.entries(css)) {
-      if (typeof value === "string" && key.startsWith("--")) {
-        root.style.setProperty(key, value);
-        applied.push(key);
-      }
-    }
-    return () => {
-      for (const key of applied) root.style.removeProperty(key);
-    };
-  }, [data?.brand?.cssVariables]);
+    const stored = readStoredPitchPasscode(token);
+    load(stored || undefined, { fromStorage: Boolean(stored) });
+  }, [load, token]);
 
   const slides = useMemo(
     () => (data && !data.locked ? buildPitchSlidePlan(data) : []),
@@ -1168,70 +1218,74 @@ const PublicPitch: React.FC = () => {
 
   if (loading && !data) {
     return (
-      <div data-public-leavebehind="pitch-deck">
-        <RecapDocument page>
-        <main
-          className="recap-doc-body space-y-6"
-          aria-busy="true"
-          aria-label="Loading Buyer Pitch Deck"
-        >
-          <div className="space-y-2.5 pt-1">
-            <div
-              className="skeleton-block rounded-md"
-              style={{ height: 12, width: "min(36%, 180px)" }}
-            />
-            <div
-              className="skeleton-block rounded-lg"
-              style={{ height: 34, width: "min(62%, 400px)" }}
-            />
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="rounded-2xl p-4 space-y-2 bg-recap-surface border border-recap-border"
-              >
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <div data-public-leavebehind="pitch-deck">
+          <RecapDocument page>
+            <main
+              className="recap-doc-body space-y-6"
+              aria-busy="true"
+              aria-label="Loading Buyer Pitch Deck"
+            >
+              <div className="space-y-2.5 pt-1">
                 <div
-                  className="skeleton-block rounded"
-                  style={{ height: 11, width: 72 }}
+                  className="skeleton-block rounded-md"
+                  style={{ height: 12, width: "min(36%, 180px)" }}
                 />
                 <div
-                  className="skeleton-block rounded"
-                  style={{ height: 28, width: 64 }}
+                  className="skeleton-block rounded-lg"
+                  style={{ height: 34, width: "min(62%, 400px)" }}
                 />
               </div>
-            ))}
-          </div>
-          <div
-            className="rounded-2xl p-5 sm:p-6 space-y-4 bg-recap-surface border border-recap-border"
-          >
-            <div
-              className="skeleton-block rounded-lg w-full"
-              style={{ height: 220 }}
-            />
-            <div className="grid grid-cols-3 gap-3">
-              {[0, 1, 2].map((i) => (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-2xl p-4 space-y-2 bg-recap-surface border border-recap-border"
+                  >
+                    <div
+                      className="skeleton-block rounded"
+                      style={{ height: 11, width: 72 }}
+                    />
+                    <div
+                      className="skeleton-block rounded"
+                      style={{ height: 28, width: 64 }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div
+                className="rounded-2xl p-5 sm:p-6 space-y-4 bg-recap-surface border border-recap-border"
+              >
                 <div
-                  key={i}
-                  className="skeleton-block rounded-xl"
-                  style={{ aspectRatio: "4 / 3" }}
+                  className="skeleton-block rounded-lg w-full"
+                  style={{ height: 220 }}
                 />
-              ))}
-            </div>
-          </div>
-        </main>
-      </RecapDocument>
-      </div>
+                <div className="grid grid-cols-3 gap-3">
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="skeleton-block rounded-xl"
+                      style={{ aspectRatio: "4 / 3" }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </main>
+          </RecapDocument>
+        </div>
+      </PublicPaperAppearanceGuard>
     );
   }
 
   if (error && !data) {
     return (
-      <PublicDeadLink
-        eyebrow="Buyer Pitch Deck"
-        title="This link isn't available"
-        message={error}
-      />
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <PublicDeadLink
+          eyebrow="Buyer Pitch Deck"
+          title="This link isn't available"
+          message={error}
+        />
+      </PublicPaperAppearanceGuard>
     );
   }
 
@@ -1240,102 +1294,128 @@ const PublicPitch: React.FC = () => {
   if (data?.locked || (data?.requiresPasscode && !data.kpis)) {
     const gateAccent = resolveDeckAccentHex(data);
     return (
-      <div data-public-leavebehind="pitch-deck">
-        <RecapDocument page brandName={brandDisplayName} status="Buyer deck">
-        <main className="recap-doc-body max-w-md mx-auto py-4">
-          <div
-            data-testid="pitch-passcode-gate"
-            className="rounded-2xl overflow-hidden"
-            style={{
-              background: "#ffffff",
-              border: `1px solid ${border}`,
-              boxShadow: "0 1px 3px rgba(20, 22, 15, 0.05)",
-            }}
-          >
-            <div className="h-1.5 w-full" style={{ background: gateAccent }} />
-            <div className="p-6 sm:p-8 space-y-4">
-              <SparkIllustration
-                kind="pitch-folio"
-                size="md"
-                className="mx-auto mb-2"
-              />
-              <p
-                className="mono text-xs font-semibold uppercase tracking-[0.18em] text-center text-recap-muted"
-              >
-                {brandDisplayName || "Brand"} · Private Client Dossier
-              </p>
-              <h1
-                className="editorial-serif text-2xl sm:text-3xl font-medium text-center"
-                style={{ color: ink, letterSpacing: "-0.02em", lineHeight: 1.12 }}
-              >
-                {data.title || "Buyer Pitch Deck"}
-              </h1>
-              {data.subtitle ? (
-                <p className="text-sm text-center text-recap-muted">
-                  {data.subtitle}
-                </p>
-              ) : null}
-              <p className="text-sm text-center leading-relaxed text-recap-muted">
-                This deck is passcode-protected. Enter the code from your brand
-                contact to view the slides, POS lift halo, and store photos.
-              </p>
-              {error ? (
-                <p
-                  role="alert"
-                  className="text-sm font-medium text-center"
-                  style={{ color: "#9c2d14" }}
-                >
-                  {error}
-                </p>
-              ) : null}
-              <form
-                className="space-y-3 pt-1"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setUnlocking(true);
-                  load(passcode);
-                }}
-              >
-                <input
-                  type="password"
-                  value={passcode}
-                  onChange={(e) => setPasscode(e.target.value)}
-                  placeholder="Enter passcode"
-                  aria-label="Deck passcode"
-                  className="w-full px-3.5 py-2.5 rounded-lg border text-sm bg-recap-surface text-recap-text border-recap-border"
-                  autoComplete="current-password"
-                />
-                <button
-                  type="submit"
-                  disabled={unlocking || passcode.trim().length < 4}
-                  className="w-full px-4 py-2.5 rounded-lg text-sm font-semibold disabled:opacity-50 transition active:scale-[0.98] cursor-pointer"
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <TenantBrandedRecap
+          cssVariables={data.brand?.cssVariables}
+          primary={data.brand?.primary}
+          className="min-h-dvh"
+        >
+          <div data-public-leavebehind="pitch-deck">
+            <RecapDocument page brandName={brandDisplayName} status="Buyer deck">
+              <main className="recap-doc-body max-w-md mx-auto py-4">
+                <div
+                  data-testid="pitch-passcode-gate"
+                  className="rounded-2xl overflow-hidden"
                   style={{
-                    background: ink,
-                    color: "#ffffff",
-                    border: `1px solid ${ink}`,
+                    background: "#ffffff",
+                    border: `1px solid ${border}`,
+                    boxShadow: "0 1px 3px rgba(20, 22, 15, 0.05)",
                   }}
                 >
-                  {unlocking ? "Unlocking…" : "Unlock deck"}
-                </button>
-              </form>
-            </div>
+                  <div className="h-1.5 w-full" style={{ background: gateAccent }} />
+                  <div className="p-6 sm:p-8 space-y-4">
+                    <SparkIllustration
+                      kind="pitch-folio"
+                      size="md"
+                      className="mx-auto mb-2"
+                    />
+                    <p
+                      className="mono text-xs font-semibold uppercase tracking-[0.18em] text-center text-recap-muted"
+                    >
+                      {brandDisplayName || "Brand"} · Private Client Dossier
+                    </p>
+                    <h1
+                      className="editorial-serif text-2xl sm:text-3xl font-medium text-center"
+                      style={{ color: ink, letterSpacing: "-0.02em", lineHeight: 1.12 }}
+                    >
+                      {data.title || "Buyer Pitch Deck"}
+                    </h1>
+                    {data.subtitle ? (
+                      <p className="text-sm text-center text-recap-muted">
+                        {data.subtitle}
+                      </p>
+                    ) : null}
+                    <p className="text-sm text-center leading-relaxed text-recap-muted">
+                      This deck is passcode-protected. Enter the code from your brand
+                      contact to view the slides, POS lift halo, and store photos.
+                    </p>
+                    {error ? (
+                      <p
+                        role="alert"
+                        className="text-sm font-medium text-center"
+                        style={{ color: "#9c2d14" }}
+                      >
+                        {error}
+                      </p>
+                    ) : null}
+                    <form
+                      className="space-y-3 pt-1"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        setUnlocking(true);
+                        load(passcode, { keepGateMounted: true });
+                      }}
+                    >
+                      <div className="relative flex items-center">
+                        <input
+                          type={showPasscode ? "text" : "password"}
+                          value={passcode}
+                          onChange={(e) => setPasscode(e.target.value)}
+                          placeholder="Enter passcode"
+                          aria-label="Deck passcode"
+                          className="w-full min-h-[44px] pl-3.5 pr-12 py-2.5 rounded-lg border text-sm bg-recap-surface text-recap-text border-recap-border"
+                          autoComplete="current-password"
+                        />
+                        <button
+                          type="button"
+                          data-testid="pitch-passcode-toggle"
+                          aria-label={showPasscode ? "Hide passcode" : "Show passcode"}
+                          aria-pressed={showPasscode}
+                          onClick={() => setShowPasscode((v) => !v)}
+                          className="absolute right-1 inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-md text-recap-muted hover:text-recap-text transition cursor-pointer"
+                        >
+                          {showPasscode ? (
+                            <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" />
+                          ) : (
+                            <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={unlocking || passcode.trim().length < 4}
+                        className="w-full min-h-[44px] px-4 py-2.5 rounded-lg text-sm font-semibold disabled:opacity-50 transition active:scale-[0.98] cursor-pointer"
+                        style={{
+                          background: ink,
+                          color: "#ffffff",
+                          border: `1px solid ${ink}`,
+                        }}
+                      >
+                        {unlocking ? "Unlocking…" : "Unlock deck"}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </main>
+            </RecapDocument>
           </div>
-        </main>
-      </RecapDocument>
-      </div>
+        </TenantBrandedRecap>
+      </PublicPaperAppearanceGuard>
     );
   }
 
   if (!data) {
     return (
-      <PublicDeadLink
-        eyebrow="Buyer Pitch Deck"
-        title="This link isn't available"
-        message={
-          error ||
-          "This link isn't valid. Double-check it or ask for a new one."
-        }
-      />
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <PublicDeadLink
+          eyebrow="Buyer Pitch Deck"
+          title="This link isn't available"
+          message={
+            error ||
+            "This link isn't valid. Double-check it or ask for a new one."
+          }
+        />
+      </PublicPaperAppearanceGuard>
     );
   }
 
@@ -1815,7 +1895,7 @@ const PublicPitch: React.FC = () => {
         aria-label={slide.title}
         className={`rounded-2xl overflow-hidden transition spark-print-keep-together ${
           isHiddenInDeck ? "hidden print:block" : "block"
-        } print:break-after-page`}
+        }${idx < slides.length - 1 ? " print:break-after-page" : ""}`}
         style={{
           background: "#ffffff",
           border: presenting
@@ -2305,78 +2385,140 @@ const PublicPitch: React.FC = () => {
                       Active states & markets
                     </p>
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr
-                            className="border-b border-recap-border text-recap-muted"
+                            className="border-b border-recap-border text-recap-muted uppercase tracking-wider"
                           >
-                            <th className="py-1.5 pr-2 font-semibold">State</th>
-                            <th className="py-1.5 px-2 text-right font-semibold">
-                              Doors
-                            </th>
-                            <th className="py-1.5 px-2 text-right font-semibold">
-                              Visits
-                            </th>
-                            <th className="py-1.5 px-2 text-right font-semibold">
-                              Samples
-                            </th>
-                            <th className="py-1.5 pl-2 text-right font-semibold">
-                              Units
-                            </th>
+                            <PitchSortTh
+                              label="State"
+                              align="left"
+                              active={stateSort.key === "state"}
+                              dir={stateSort.dir}
+                              onClick={() => toggleStateSort("state")}
+                              className="!py-1.5 !pl-0 !pr-2"
+                            />
+                            <PitchSortTh
+                              label="Doors"
+                              active={stateSort.key === "stores"}
+                              dir={stateSort.dir}
+                              onClick={() => toggleStateSort("stores")}
+                              className="!py-1.5 !px-2"
+                            />
+                            <PitchSortTh
+                              label="Visits"
+                              active={stateSort.key === "visits"}
+                              dir={stateSort.dir}
+                              onClick={() => toggleStateSort("visits")}
+                              className="!py-1.5 !px-2"
+                            />
+                            <PitchSortTh
+                              label="Samples"
+                              active={stateSort.key === "samples"}
+                              dir={stateSort.dir}
+                              onClick={() => toggleStateSort("samples")}
+                              className="!py-1.5 !px-2"
+                            />
+                            <PitchSortTh
+                              label="Units"
+                              active={stateSort.key === "units"}
+                              dir={stateSort.dir}
+                              onClick={() => toggleStateSort("units")}
+                              className="!py-1.5 !pl-2 !pr-0"
+                            />
                           </tr>
                         </thead>
                         <tbody>
-                          {(data.footprint.states || [])
-                            .slice(0, 10)
-                            .map((st) => (
-                              <tr
-                                key={st.state}
-                                className="border-b border-recap-border"
+                          {sortedFootprintStates.map((st, rowIdx) => (
+                            <tr
+                              key={st.state}
+                              className={`border-b border-recap-border ${
+                                !showAllStates && rowIdx >= 6
+                                  ? "hidden print:table-row"
+                                  : ""
+                              }`.trim()}
+                            >
+                              <td
+                                className="py-2 pr-2 font-semibold text-recap-text"
                               >
-                                <td
-                                  className="py-2 pr-2 font-semibold text-recap-text"
-                                >
-                                  {st.state}
-                                </td>
-                                <td className="py-2 px-2 text-right tab-num">
-                                  {fmtPitchNum(st.stores)}
-                                </td>
-                                <td className="py-2 px-2 text-right tab-num">
-                                  <div className="inline-flex flex-col items-end min-w-[44px]">
-                                    <span>{fmtPitchNum(st.visits)}</span>
-                                    <PitchMicroBar
-                                      pct={computeMicroBarPct(
-                                        st.visits,
-                                        footprintMaxVisits,
-                                      )}
-                                      color="rgba(20, 22, 15, 0.32)"
-                                      kind="footprint-visits"
-                                    />
-                                  </div>
-                                </td>
-                                <td className="py-2 px-2 text-right tab-num">
-                                  {fmtPitchNum(st.samples)}
-                                </td>
-                                <td className="py-2 pl-2 text-right tab-num font-semibold">
-                                  <div className="inline-flex flex-col items-end min-w-[48px]">
-                                    <span>
-                                      {fmtPitchNum(st.registerUnits ?? st.repUnits)}
-                                    </span>
-                                    <PitchMicroBar
-                                      pct={computeMicroBarPct(
-                                        Number(st.registerUnits ?? st.repUnits ?? 0),
-                                        footprintMaxUnits,
-                                      )}
-                                      color={accentHex}
-                                      kind="footprint-units"
-                                    />
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
+                                {st.state}
+                              </td>
+                              <td className="py-2 px-2 text-right tab-num">
+                                {fmtPitchNum(st.stores)}
+                              </td>
+                              <td className="py-2 px-2 text-right tab-num">
+                                <div className="inline-flex flex-col items-end min-w-[44px]">
+                                  <span>{fmtPitchNum(st.visits)}</span>
+                                  <PitchMicroBar
+                                    pct={computeMicroBarPct(
+                                      st.visits,
+                                      footprintMaxVisits,
+                                    )}
+                                    color="rgba(20, 22, 15, 0.32)"
+                                    kind="footprint-visits"
+                                  />
+                                </div>
+                              </td>
+                              <td className="py-2 px-2 text-right tab-num">
+                                {fmtPitchNum(st.samples)}
+                              </td>
+                              <td className="py-2 pl-2 text-right tab-num font-semibold">
+                                <div className="inline-flex flex-col items-end min-w-[48px]">
+                                  <span>
+                                    {fmtPitchNum(st.registerUnits ?? st.repUnits)}
+                                  </span>
+                                  <PitchMicroBar
+                                    pct={computeMicroBarPct(
+                                      Number(st.registerUnits ?? st.repUnits ?? 0),
+                                      footprintMaxUnits,
+                                    )}
+                                    color={accentHex}
+                                    kind="footprint-units"
+                                  />
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
                         </tbody>
+                        {sortedFootprintStates.length > 0 ? (
+                          <tfoot>
+                            <tr
+                              className="font-semibold tab-num"
+                              style={{ background: "#f8f8f4", color: ink }}
+                            >
+                              <td className="py-2 pr-2">
+                                Total ({sortedFootprintStates.length})
+                              </td>
+                              <td className="py-2 px-2 text-right">
+                                {fmtPitchNum(footprintTotals.stores)}
+                              </td>
+                              <td className="py-2 px-2 text-right">
+                                {fmtPitchNum(footprintTotals.visits)}
+                              </td>
+                              <td className="py-2 px-2 text-right">
+                                {fmtPitchNum(footprintTotals.samples)}
+                              </td>
+                              <td className="py-2 pl-2 text-right">
+                                {fmtPitchNum(footprintTotals.units)}
+                              </td>
+                            </tr>
+                          </tfoot>
+                        ) : null}
                       </table>
                     </div>
+                    {sortedFootprintStates.length > 6 ? (
+                      <div className="no-print print:hidden flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setShowAllStates((v) => !v)}
+                          className="text-xs font-semibold px-2.5 py-1 rounded-md cursor-pointer transition hover:opacity-80 bg-recap-surface text-recap-text border border-recap-border"
+                        >
+                          {showAllStates
+                            ? "Show top 6 states"
+                            : `Show all ${sortedFootprintStates.length} states`}
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -3541,112 +3683,137 @@ const PublicPitch: React.FC = () => {
   };
 
   return (
-    <div data-public-leavebehind="pitch-deck">
-      <RecapDocument
-        page
-        brandName={brandDisplayName}
-        actions={
-          <div
-            data-no-print="true"
-            className="no-print print:hidden spark-leavebehind-toolbar flex items-center gap-2 shrink-0 bg-recap-surface text-recap-text border border-recap-border"
-          >
-          <button
-            type="button"
-            aria-label="Switch presentation layout"
-            onClick={() =>
-              setViewMode((m) => (m === "readout" ? "deck" : "readout"))
-            }
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer whitespace-nowrap"
-          >
-            {viewMode === "readout" ? (
-              <>
-                <Presentation size={13} strokeWidth={1.85} />
-                <span>Deck</span>
-              </>
-            ) : (
-              <>
-                <FileText size={13} strokeWidth={1.85} />
-                <span>Readout</span>
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleCopyBrief()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer whitespace-nowrap"
-            style={{
-              border: `1px solid ${copiedBrief ? okBorder : border}`,
-              background: copiedBrief ? okBg : "#ffffff",
-              color: copiedBrief ? okInk : ink,
-            }}
-          >
-            {copiedBrief ? (
-              <Check size={13} strokeWidth={2} />
-            ) : (
-              <Copy size={13} strokeWidth={1.85} />
-            )}
-            <span className="hidden md:inline">
-              {copiedBrief ? "Brief copied" : "Copy brief"}
-            </span>
-          </button>
-          <button
-            type="button"
-            disabled={exportingPptx}
-            onClick={() => void handleDownloadPptx()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer whitespace-nowrap"
-            style={{
-              background: "#14160f",
-              color: "#ffffff",
-              border: "1px solid #14160f",
-            }}
-          >
-            <Download size={13.5} strokeWidth={1.9} aria-hidden />
-            <span>{exportingPptx ? "Building .pptx…" : "Download .pptx"}</span>
-          </button>
-          <div ref={moreContainerRef} className="relative">
-            <button
-              type="button"
-              aria-label="More options"
-              aria-haspopup="menu"
-              aria-expanded={moreOpen}
-              onClick={() => setMoreOpen((v) => !v)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-              style={{
-                border: `1px solid ${border}`,
-                background: "#ffffff",
-                color: ink,
-              }}
-            >
-              <MoreHorizontal size={14} strokeWidth={1.9} />
-              <span className="hidden sm:inline">More</span>
-            </button>
-            {moreOpen ? (
+    <PublicPaperAppearanceGuard className="min-h-dvh">
+      <TenantBrandedRecap
+        cssVariables={data.brand?.cssVariables}
+        primary={data.brand?.primary}
+        className="min-h-dvh"
+      >
+        <div data-public-leavebehind="pitch-deck">
+          <RecapDocument
+            page
+            brandName={brandDisplayName}
+            actions={
               <div
-                role="menu"
-                aria-label="Deck actions"
-                className="absolute right-0 mt-1.5 w-48 rounded-xl p-1.5 z-30 space-y-0.5"
+                data-no-print="true"
+                className="no-print print:hidden spark-leavebehind-toolbar flex items-center gap-2 shrink-0 bg-recap-surface text-recap-text border border-recap-border"
+              >
+              <button
+                type="button"
+                aria-label="Switch presentation layout"
+                onClick={() =>
+                  setViewMode((m) => (m === "readout" ? "deck" : "readout"))
+                }
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer whitespace-nowrap"
+              >
+                {viewMode === "readout" ? (
+                  <>
+                    <Presentation size={13} strokeWidth={1.75} />
+                    <span>Deck</span>
+                  </>
+                ) : (
+                  <>
+                    <FileText size={13} strokeWidth={1.75} />
+                    <span>Readout</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyBrief()}
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer whitespace-nowrap"
                 style={{
-                  background: "#ffffff",
-                  border: `1px solid ${border}`,
-                  boxShadow: "0 12px 28px rgba(20, 22, 15, 0.1)",
+                  border: `1px solid ${copiedBrief ? okBorder : border}`,
+                  background: copiedBrief ? okBg : "#ffffff",
+                  color: copiedBrief ? okInk : ink,
                 }}
               >
+                {copiedBrief ? (
+                  <Check size={13} strokeWidth={1.75} />
+                ) : (
+                  <Copy size={13} strokeWidth={1.75} />
+                )}
+                <span className="hidden md:inline">
+                  {copiedBrief ? "Brief copied" : "Copy brief"}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={exportingPptx}
+                onClick={() => void handleDownloadPptx()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                style={{
+                  background: "#14160f",
+                  color: "#ffffff",
+                  border: "1px solid #14160f",
+                }}
+              >
+                <Download size={13.5} strokeWidth={1.75} aria-hidden />
+                <span>{exportingPptx ? "Building .pptx…" : "Download .pptx"}</span>
+              </button>
+              <div ref={moreContainerRef} className="relative">
                 <button
                   type="button"
-                  role="menuitem"
-                  onClick={() => void handleCopyLink()}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
-                  style={{ color: ink }}
+                  aria-label="More options"
+                  aria-haspopup="menu"
+                  aria-expanded={moreOpen}
+                  onClick={() => setMoreOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                  style={{
+                    border: `1px solid ${border}`,
+                    background: "#ffffff",
+                    color: ink,
+                  }}
                 >
-                  <span className="inline-flex items-center gap-2">
-                    {copiedLink ? (
-                      <Check size={13} strokeWidth={2} style={{ color: okInk }} />
-                    ) : (
-                      <Copy size={13} strokeWidth={1.85} />
-                    )}
-                    {copiedLink ? "Copied" : "Copy link"}
-                  </span>
+                  <MoreHorizontal size={14} strokeWidth={1.75} />
+                  <span className="hidden sm:inline">More</span>
                 </button>
+                {moreOpen ? (
+                  <div
+                    role="menu"
+                    aria-label="Deck actions"
+                    className="absolute right-0 mt-1.5 w-48 rounded-xl p-1.5 z-30 space-y-0.5"
+                    style={{
+                      background: "#ffffff",
+                      border: `1px solid ${border}`,
+                      boxShadow: "0 12px 28px rgba(20, 22, 15, 0.1)",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleCopyLink()}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                      style={{ color: ink }}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        {copiedLink ? (
+                          <Check size={13} strokeWidth={1.75} style={{ color: okInk }} />
+                        ) : (
+                          <Copy size={13} strokeWidth={1.75} />
+                        )}
+                        {copiedLink ? "Copied" : "Copy link"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        void handleCopyBrief();
+                        setMoreOpen(false);
+                      }}
+                      className="sm:hidden w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                      style={{ color: ink }}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        {copiedBrief ? (
+                          <Check size={13} strokeWidth={1.75} style={{ color: okInk }} />
+                        ) : (
+                          <Copy size={13} strokeWidth={1.75} />
+                        )}
+                        {copiedBrief ? "Brief copied" : "Copy brief"}
+                      </span>
+                    </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -5795,7 +5962,11 @@ const PublicPitch: React.FC = () => {
               (!presenting || projectorFilmstripOpen) ? (
                 <div
                   id={presenting ? "pitch-projector-filmstrip" : undefined}
-                  className={presenting ? "w-full max-w-6xl mx-auto" : undefined}
+                  className={
+                    presenting
+                      ? "w-full max-w-6xl mx-auto"
+                      : "hidden sm:block"
+                  }
                 >
                   <PitchSlideFilmstrip
                     slides={slides}
@@ -5827,7 +5998,10 @@ const PublicPitch: React.FC = () => {
                   <button
                     type="button"
                     disabled={clampedSlide <= 0}
-                    onClick={() => setActiveSlide((i) => Math.max(0, i - 1))}
+                    onClick={() => {
+                      setMobileSlideJumpOpen(false);
+                      setActiveSlide((i) => Math.max(0, i - 1));
+                    }}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold disabled:opacity-35 cursor-pointer"
                     style={{
                       background: "#f6f6f2",
@@ -5835,20 +6009,89 @@ const PublicPitch: React.FC = () => {
                       color: ink,
                     }}
                   >
-                    <ChevronLeft size={14} aria-hidden="true" />
+                    <ChevronLeft size={14} strokeWidth={1.75} aria-hidden="true" />
                     <span>Prev</span>
                   </button>
-                  <span
-                    className="mono text-xs font-semibold tab-num text-recap-text"
-                  >
-                    Slide {clampedSlide + 1} / {slides.length}
-                  </span>
+                  <div ref={mobileSlideJumpRef} className="relative">
+                    <button
+                      type="button"
+                      data-testid="public-pitch-mobile-slide-jump-btn"
+                      aria-haspopup="menu"
+                      aria-expanded={mobileSlideJumpOpen}
+                      aria-label={`Jump to slide (currently slide ${clampedSlide + 1} of ${slides.length})`}
+                      onClick={() => setMobileSlideJumpOpen((v) => !v)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full mono text-xs font-semibold tab-num text-recap-text cursor-pointer transition hover:opacity-80"
+                      style={{ background: "transparent", border: "none" }}
+                    >
+                      <span>
+                        Slide {clampedSlide + 1} / {slides.length}
+                      </span>
+                      <ChevronDown
+                        size={13}
+                        strokeWidth={1.75}
+                        className={`transition-transform duration-150 ${mobileSlideJumpOpen ? "rotate-180" : ""}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {mobileSlideJumpOpen ? (
+                      <div
+                        role="menu"
+                        aria-label="Jump to slide"
+                        data-testid="public-pitch-mobile-slide-jump-menu"
+                        className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 max-h-72 overflow-y-auto rounded-xl p-1.5 z-30 space-y-0.5"
+                        style={{
+                          background: "#ffffff",
+                          border: `1px solid ${border}`,
+                          boxShadow: "0 12px 28px rgba(20, 22, 15, 0.16)",
+                        }}
+                      >
+                        {slides.map((s, slideIdx) => {
+                          const isCurrent = slideIdx === clampedSlide;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              role="menuitem"
+                              aria-current={isCurrent ? "page" : undefined}
+                              onClick={() => {
+                                setActiveSlide(slideIdx);
+                                setMobileSlideJumpOpen(false);
+                              }}
+                              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                              style={{
+                                background: isCurrent ? "#f4f5ef" : "transparent",
+                                color: ink,
+                                fontWeight: isCurrent ? 600 : 500,
+                              }}
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <span className="mono text-xs tab-num text-recap-muted shrink-0">
+                                  {slideIdx + 1}
+                                </span>
+                                <span className="truncate">{s.label}</span>
+                              </span>
+                              {isCurrent ? (
+                                <Check
+                                  size={13}
+                                  strokeWidth={1.75}
+                                  style={{ color: okInk }}
+                                  className="shrink-0"
+                                  aria-hidden="true"
+                                />
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
                   <button
                     type="button"
                     disabled={clampedSlide >= slides.length - 1}
-                    onClick={() =>
-                      setActiveSlide((i) => Math.min(slides.length - 1, i + 1))
-                    }
+                    onClick={() => {
+                      setMobileSlideJumpOpen(false);
+                      setActiveSlide((i) => Math.min(slides.length - 1, i + 1));
+                    }}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold disabled:opacity-35 cursor-pointer"
                     style={{
                       background: "#14160f",
@@ -5857,7 +6100,7 @@ const PublicPitch: React.FC = () => {
                     }}
                   >
                     <span>Next</span>
-                    <ChevronRight size={14} aria-hidden="true" />
+                    <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 </div>
               ) : null}
@@ -5892,8 +6135,10 @@ const PublicPitch: React.FC = () => {
           />
         )}
       </main>
-    </RecapDocument>
-    </div>
+          </RecapDocument>
+        </div>
+      </TenantBrandedRecap>
+    </PublicPaperAppearanceGuard>
   );
 };
 

@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Calendar, MapPin } from "lucide-react";
+import { Calendar, MapPin, X } from "lucide-react";
 import { reportFieldIssue } from "./fieldIssues";
 import {
   looksLikeAddress,
@@ -378,7 +378,21 @@ export default function IdentifyStep({
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const firstNameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
+  const marketRef = useRef<HTMLSelectElement>(null);
+  const typedStoreNameRef = useRef<HTMLInputElement>(null);
+  const typedAddressRef = useRef<HTMLInputElement>(null);
+  const placeAddressRef = useRef<HTMLInputElement>(null);
+  const placeStoreNameRef = useRef<HTMLInputElement>(null);
+
+  const focusField = (el: HTMLElement | null) => {
+    if (!el) return;
+    if (typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    el.focus({ preventScroll: true });
+  };
   /** The API matched this name to a BA with another number ("Is this you?"). */
   const [identityAsk, setIdentityAsk] = useState<{
     hint: string;
@@ -787,10 +801,16 @@ export default function IdentifyStep({
     setErr(null);
     setShiftDayAsk(null);
     setShiftLater(false);
-    if (!firstName.trim()) return setErr("Enter your name.");
-    if (!recapOnly && !phone.trim()) return setErr("Enter a phone number.");
+    if (!firstName.trim()) {
+      focusField(firstNameRef.current);
+      return setErr("Enter your name.");
+    }
+    if (!recapOnly && !phone.trim()) {
+      focusField(phoneRef.current);
+      return setErr("Enter a phone number.");
+    }
     if (!recapOnly && !isUsCellPhone(phone)) {
-      phoneRef.current?.focus();
+      focusField(phoneRef.current);
       return setErr(PHONE_INCOMPLETE_ERROR);
     }
     const today = todayISO();
@@ -836,17 +856,31 @@ export default function IdentifyStep({
       }
       if (!omitPlace && !onGig) {
         if (marketPicker) {
-          if (!mkt) return setErr("Pick your market.");
+          if (!mkt) {
+            focusField(marketRef.current);
+            return setErr("Pick your market.");
+          }
         } else if (typedStore) {
-          if (!storeName.trim()) return setErr("Enter the store name.");
-          if (!addr.trim()) return setErr("Enter the store address.");
+          if (!storeName.trim()) {
+            focusField(typedStoreNameRef.current);
+            return setErr("Enter the store name.");
+          }
+          if (!addr.trim()) {
+            focusField(typedAddressRef.current);
+            return setErr("Enter the store address.");
+          }
         } else if (!addr.trim()) {
+          focusField(placeAddressRef.current);
           return setErr(atVenue ? "Enter the event or venue address." : "Enter the store address.");
         } else if (needStoreName && !overrides && !storeName.trim()) {
+          focusField(placeStoreNameRef.current);
           return setErr(STORE_NAME_REQUIRED_ERROR);
         }
       }
-      if (!date) return setErr("Pick the date you're working.");
+      if (!date) {
+        focusField(dateInputRef.current);
+        return setErr("Pick the date you're working.");
+      }
       const cal = eventCalendarDate(date);
       if (cal && cal !== today) {
         writeChosenShiftDate(code, { date: cal, chosenOn: today });
@@ -1129,9 +1163,9 @@ export default function IdentifyStep({
                 onClick={() => applyPickedDate(pill.value)}
                 style={{
                   borderRadius: 999,
-                  padding: "6px 11px",
-                  minHeight: 34,
-                  fontSize: 12.5,
+                  padding: "8px 14px",
+                  minHeight: 44,
+                  fontSize: 13,
                   fontWeight: 600,
                   cursor: "pointer",
                   border: active
@@ -1235,7 +1269,8 @@ export default function IdentifyStep({
               background: "#fafaf9",
               border: "1px solid rgba(28, 25, 23, 0.22)",
               borderRadius: 999,
-              padding: "7px 13px",
+              minHeight: 44,
+              padding: "8px 14px",
               fontSize: 13,
               fontWeight: 700,
               color: "#1c1917",
@@ -1258,7 +1293,8 @@ export default function IdentifyStep({
               background: "#fafaf9",
               border: "1px solid rgba(28, 25, 23, 0.22)",
               borderRadius: 999,
-              padding: "7px 13px",
+              minHeight: 44,
+              padding: "8px 14px",
               fontSize: 13,
               fontWeight: 700,
               color: "#1c1917",
@@ -1291,7 +1327,7 @@ export default function IdentifyStep({
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 140px", minWidth: 0 }}>
           <label htmlFor="checkin-first-name" style={label}>First name</label>
-          <input id="checkin-first-name" style={{ ...input, marginTop: 0 }} autoComplete="given-name" placeholder="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+          <input id="checkin-first-name" ref={firstNameRef} style={{ ...input, marginTop: 0 }} autoComplete="given-name" placeholder="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
         </div>
         <div style={{ flex: "1 1 140px", minWidth: 0 }}>
           <label htmlFor="checkin-last-name" style={label}>Last name</label>
@@ -1548,6 +1584,7 @@ export default function IdentifyStep({
               <label htmlFor="checkin-market" style={label}>Market</label>
               <select
                 id="checkin-market"
+                ref={marketRef}
                 style={{ ...input, appearance: "none", marginTop: 0 }}
                 value={market}
                 onChange={(e) => setMarket(e.target.value)}
@@ -1568,6 +1605,7 @@ export default function IdentifyStep({
           <label htmlFor="checkin-store-name" style={label}>Store name</label>
           <input
             id="checkin-store-name"
+            ref={typedStoreNameRef}
             style={{ ...input, marginTop: 0 }}
             placeholder="Store name"
             autoComplete="off"
@@ -1577,6 +1615,7 @@ export default function IdentifyStep({
           <label htmlFor="checkin-store-address" style={{ ...label, marginTop: 12 }}>Store address</label>
           <input
             id="checkin-store-address"
+            ref={typedAddressRef}
             style={{ ...input, marginTop: 0 }}
             placeholder="Store address"
             autoComplete="off"
@@ -1627,20 +1666,54 @@ export default function IdentifyStep({
           <label htmlFor="checkin-place" style={label}>
             {atVenue ? "Event / venue name or address" : "Store name or address"}
           </label>
-          <input
-            id="checkin-place"
-            style={{ ...input, marginTop: 0 }}
-            placeholder={atVenue ? "Event / venue name or address" : "Store name or address"}
-            autoComplete="off"
-            value={address}
-            onChange={(e) => pickStore(e.target.value)}
-            onFocus={() => setStoreSuggestField("address")}
-            onBlur={() => {
-              window.setTimeout(() => {
-                setStoreSuggestField((cur) => (cur === "address" ? null : cur));
-              }, 180);
-            }}
-          />
+          <div style={{ position: "relative" }}>
+            <input
+              id="checkin-place"
+              ref={placeAddressRef}
+              style={{ ...input, marginTop: 0, paddingRight: address ? 52 : 12 }}
+              placeholder={atVenue ? "Event / venue name or address" : "Store name or address"}
+              autoComplete="off"
+              value={address}
+              onChange={(e) => pickStore(e.target.value)}
+              onFocus={() => setStoreSuggestField("address")}
+              onBlur={() => {
+                window.setTimeout(() => {
+                  setStoreSuggestField((cur) => (cur === "address" ? null : cur));
+                }, 180);
+              }}
+            />
+            {address ? (
+              <button
+                type="button"
+                data-testid="checkin-place-clear-btn"
+                aria-label="Clear location"
+                onClick={() => {
+                  pickStore("");
+                  setStoreName("");
+                  placeAddressRef.current?.focus();
+                }}
+                style={{
+                  position: "absolute",
+                  top: "50%",
+                  right: 2,
+                  transform: "translateY(-50%)",
+                  minWidth: 44,
+                  minHeight: 44,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 10,
+                  border: "none",
+                  background: "transparent",
+                  color: "#57534e",
+                  cursor: "pointer",
+                  touchAction: "manipulation",
+                }}
+              >
+                <X size={16} strokeWidth={1.75} aria-hidden />
+              </button>
+            ) : null}
+          </div>
           {storeSuggestField === "address" ? (
             <CheckinStoreSuggestions
               hits={addressHits}
@@ -1692,6 +1765,7 @@ export default function IdentifyStep({
           </label>
           <input
             id="checkin-place-name"
+            ref={placeStoreNameRef}
             style={{ ...input, marginTop: 0 }}
             placeholder={
               atVenue

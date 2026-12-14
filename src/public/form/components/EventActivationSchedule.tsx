@@ -62,7 +62,7 @@ export default function EventActivationSchedule({
               <button
                 type="button"
                 onClick={() => onChange(slots.filter((_, i) => i !== index))}
-                className="mono text-[10px] font-semibold"
+                className="mono text-[10px] font-semibold inline-flex items-center min-h-[44px] px-2 -mr-2 cursor-pointer"
                 style={{
                   letterSpacing: "0.14em",
                   color: "var(--spark-flag-ink, #a8340f)",
@@ -115,7 +115,7 @@ export default function EventActivationSchedule({
         onClick={() =>
           onChange([...slots, blankVisitSlot(slots[slots.length - 1])])
         }
-        className="mono text-[10px] font-semibold"
+        className="mono text-[10px] font-semibold inline-flex items-center min-h-[44px] px-2 -ml-2 cursor-pointer"
         style={{ letterSpacing: "0.14em", color: "var(--spark-text, #14160f)" }}
       >
         + Add another date
@@ -133,7 +133,7 @@ export default function EventActivationSchedule({
             type="button"
             aria-label="Fewer brand ambassadors"
             onClick={() => onBaCount(clampBaCount(baCount - 1))}
-            className="w-9 h-9 grid place-items-center"
+            className="min-h-[44px] min-w-[44px] grid place-items-center cursor-pointer"
             style={{ color: "var(--spark-text, #14160f)" }}
           >
             −
@@ -149,7 +149,7 @@ export default function EventActivationSchedule({
             aria-label="More brand ambassadors"
             onClick={() => onBaCount(clampBaCount(baCount + 1))}
             disabled={baCount >= BA_COUNT_MAX}
-            className="w-9 h-9 grid place-items-center disabled:opacity-40"
+            className="min-h-[44px] min-w-[44px] grid place-items-center disabled:opacity-40 cursor-pointer"
             style={{ color: "var(--spark-text, #14160f)" }}
           >
             +

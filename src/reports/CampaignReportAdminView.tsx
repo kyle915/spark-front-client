@@ -181,7 +181,7 @@ const AiAnswerCard: React.FC<{ requestId: string }> = ({ requestId }) => {
             <>
               <AiMarkdown>{result.answer}</AiMarkdown>
               {result.chart ? (
-                <Suspense fallback={<div className="spark-skeleton h-44 rounded-lg mt-3" />}>
+                <Suspense fallback={<div className="skeleton-block h-44 rounded-lg mt-3" />}>
                   <LazyAiChartView chart={result.chart} />
                 </Suspense>
               ) : null}

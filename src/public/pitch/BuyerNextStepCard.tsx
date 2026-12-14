@@ -37,7 +37,7 @@ export function BuyerNextStepCard({
   defaultCompany,
   accentHex = "#14160f",
 }: {
-  kind: "pitch" | "program";
+  kind: "pitch" | "program" | "recap" | "report";
   token: string;
   brandName: string;
   defaultCompany?: string;
@@ -73,10 +73,7 @@ export function BuyerNextStepCard({
     setError(null);
     try {
       const origin = pitchApiOrigin();
-      const endpoint =
-        kind === "pitch"
-          ? `${origin}/api/public/pitch/${encodeURIComponent(token)}/inquiry`
-          : `${origin}/api/public/program/${encodeURIComponent(token)}/inquiry`;
+      const endpoint = `${origin}/api/public/${kind}/${encodeURIComponent(token)}/inquiry`;
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

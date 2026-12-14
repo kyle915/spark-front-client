@@ -100,15 +100,16 @@ export default function ShiftStatusActionCard({
           onClick={() => setOpen(true)}
           style={{
             width: "100%",
+            minHeight: 44,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 8,
             background: "transparent",
             border: "none",
-            padding: 0,
+            padding: "6px 0",
             color: "#9a3412",
-            fontSize: 13,
+            fontSize: 13.5,
             fontWeight: 700,
             cursor: "pointer",
             textAlign: "left",
@@ -127,6 +128,7 @@ export default function ShiftStatusActionCard({
               onClick={() => setMode("running_late")}
               style={{
                 flex: 1,
+                minHeight: 44,
                 padding: "8px 10px",
                 borderRadius: 10,
                 border:
@@ -135,7 +137,7 @@ export default function ShiftStatusActionCard({
                     : "1px solid rgba(28, 25, 23, 0.16)",
                 background: mode === "running_late" ? "#fef3c7" : "#fafaf8",
                 color: "#1c1917",
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: 700,
                 cursor: "pointer",
               }}
@@ -147,6 +149,7 @@ export default function ShiftStatusActionCard({
               onClick={() => setMode("need_backup")}
               style={{
                 flex: 1,
+                minHeight: 44,
                 padding: "8px 10px",
                 borderRadius: 10,
                 border:
@@ -155,7 +158,7 @@ export default function ShiftStatusActionCard({
                     : "1px solid rgba(28, 25, 23, 0.16)",
                 background: mode === "need_backup" ? "#fee2e2" : "#fafaf8",
                 color: mode === "need_backup" ? "#991b1b" : "#1c1917",
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: 700,
                 cursor: "pointer",
               }}
@@ -177,7 +180,8 @@ export default function ShiftStatusActionCard({
                     onClick={() => setEtaMinutes(m)}
                     style={{
                       flex: 1,
-                      padding: "7px 6px",
+                      minHeight: 44,
+                      padding: "8px 6px",
                       borderRadius: 9,
                       border:
                         etaMinutes === m
@@ -185,7 +189,7 @@ export default function ShiftStatusActionCard({
                           : "1px solid rgba(28, 25, 23, 0.14)",
                       background: etaMinutes === m ? "#1c1917" : "#ffffff",
                       color: etaMinutes === m ? "#ffffff" : "#1c1917",
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: 700,
                       cursor: "pointer",
                     }}
@@ -198,10 +202,12 @@ export default function ShiftStatusActionCard({
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 7,
-                  fontSize: 12,
+                  gap: 8,
+                  minHeight: 44,
+                  fontSize: 13,
                   color: "#292524",
                   marginTop: 2,
+                  cursor: "pointer",
                 }}
               >
                 <input
@@ -219,7 +225,7 @@ export default function ShiftStatusActionCard({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={tf(lang, "Optional note for Ignite Ops…")}
-            style={{ ...input, fontSize: 13 }}
+            style={{ ...input, fontSize: 16 }}
           />
 
           {errorMsg ? (
@@ -231,12 +237,13 @@ export default function ShiftStatusActionCard({
               type="button"
               onClick={() => setOpen(false)}
               style={{
-                padding: "9px 12px",
+                minHeight: 44,
+                padding: "10px 14px",
                 borderRadius: 10,
                 border: "1px solid rgba(28, 25, 23, 0.16)",
                 background: "transparent",
                 color: "#57534e",
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: 600,
                 cursor: "pointer",
               }}
@@ -249,12 +256,13 @@ export default function ShiftStatusActionCard({
               onClick={() => void submit()}
               style={{
                 flex: 1,
-                padding: "9px 12px",
+                minHeight: 44,
+                padding: "10px 14px",
                 borderRadius: 10,
                 border: "none",
                 background: mode === "need_backup" ? "#b91c1c" : accentBg,
                 color: mode === "need_backup" ? "#ffffff" : accentInk,
-                fontSize: 13,
+                fontSize: 13.5,
                 fontWeight: 700,
                 cursor: sending ? "not-allowed" : "pointer",
                 opacity: sending ? 0.6 : 1,

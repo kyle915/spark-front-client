@@ -95,12 +95,13 @@ export default function OfflineQueueDrawer({
             type="button"
             onClick={handleClose}
             style={{
-              padding: "6px 10px",
+              minHeight: 44,
+              padding: "8px 14px",
               borderRadius: 10,
               border: "1px solid rgba(28, 25, 23, 0.16)",
               background: "transparent",
               color: "#57534e",
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: 600,
               cursor: "pointer",
             }}
@@ -184,13 +185,13 @@ export default function OfflineQueueDrawer({
                             onClick={() => setConfirmDiscardId(null)}
                             style={{
                               flex: 1,
-                              minHeight: 36,
-                              padding: "6px 10px",
+                              minHeight: 44,
+                              padding: "8px 12px",
                               borderRadius: 8,
                               border: "1px solid rgba(28, 25, 23, 0.18)",
                               background: "#ffffff",
                               color: "#1c1917",
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: 600,
                               cursor: "pointer",
                             }}
@@ -206,13 +207,13 @@ export default function OfflineQueueDrawer({
                             }}
                             style={{
                               flex: 1,
-                              minHeight: 36,
-                              padding: "6px 10px",
+                              minHeight: 44,
+                              padding: "8px 12px",
                               borderRadius: 8,
                               border: "1px solid #b91c1c",
                               background: "#b91c1c",
                               color: "#ffffff",
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: 700,
                               cursor: "pointer",
                             }}
@@ -238,13 +239,13 @@ export default function OfflineQueueDrawer({
                             onRetryItem ? onRetryItem(item) : onRetryAll()
                           }
                           style={{
-                            minHeight: 36,
-                            padding: "6px 11px",
+                            minHeight: 44,
+                            padding: "8px 14px",
                             borderRadius: 8,
                             border: "1px solid rgba(28, 25, 23, 0.22)",
                             background: "#ffffff",
                             color: "#1c1917",
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: 700,
                             cursor: retrying || !isOnline ? "not-allowed" : "pointer",
                             opacity: retrying || !isOnline ? 0.5 : 1,
@@ -261,13 +262,13 @@ export default function OfflineQueueDrawer({
                               onEditRecap(item);
                             }}
                             style={{
-                              minHeight: 36,
-                              padding: "6px 11px",
+                              minHeight: 44,
+                              padding: "8px 14px",
                               borderRadius: 8,
                               border: "1px solid #1c1917",
                               background: "#1c1917",
                               color: "#ffffff",
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: 700,
                               cursor: "pointer",
                             }}
@@ -281,13 +282,13 @@ export default function OfflineQueueDrawer({
                             data-testid="offline-queue-discard-btn"
                             onClick={() => setConfirmDiscardId(item.id)}
                             style={{
-                              minHeight: 36,
-                              padding: "6px 11px",
+                              minHeight: 44,
+                              padding: "8px 14px",
                               borderRadius: 8,
                               border: "1px solid rgba(185, 28, 28, 0.35)",
                               background: "#ffffff",
                               color: "#991b1b",
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: 700,
                               cursor: "pointer",
                             }}
@@ -311,6 +312,7 @@ export default function OfflineQueueDrawer({
             onClick={onRetryAll}
             style={{
               width: "100%",
+              minHeight: 46,
               padding: "11px 14px",
               borderRadius: 12,
               border: "none",

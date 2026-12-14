@@ -335,6 +335,7 @@ export default function RecapForm({
   onSubmitted,
   onQueued,
   onDraftAdopted,
+  syncIndicator = null,
 }: {
   code: string;
   token: string;
@@ -362,6 +363,8 @@ export default function RecapForm({
   /** Called after an earlier session's draft was copied under this one; the
    *  parent remounts the form so it opens with those answers and photos. */
   onDraftAdopted?: () => void;
+  /** Compact sync/offline-queue status pill docked inside recap-sticky-top. */
+  syncIndicator?: ReactNode;
 }) {
   const isPhotosOnly = Boolean(photosOnly);
   // Prefill the brand into an "Event Name" field. Spark already knows the
@@ -2559,6 +2562,18 @@ export default function RecapForm({
             <div style={{ width: 44, flexShrink: 0 }} aria-hidden="true" />
           )}
         </div>
+        {syncIndicator ? (
+          <div
+            data-testid="recap-sticky-sync-slot"
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              paddingBottom: 2,
+            }}
+          >
+            {syncIndicator}
+          </div>
+        ) : null}
         {showSectionJumpBar ? (
           <nav
             aria-label="Recap sections"
@@ -2582,18 +2597,21 @@ export default function RecapForm({
                   type="button"
                   onClick={() => {
                     setActiveSectionTarget(item.target);
-                    scrollToCompletenessTarget(item.target);
+                    scrollToCompletenessTarget(item.target, {
+                      focus: false,
+                      highlight: false,
+                    });
                   }}
                   style={{
-                    padding: "4px 11px",
-                    minHeight: 28,
+                    padding: "6px 12px",
+                    minHeight: 36,
                     borderRadius: 999,
                     border: active
                       ? "1px solid #1c1917"
                       : "1px solid rgba(28, 25, 23, 0.14)",
                     background: active ? "#1c1917" : "#ffffff",
                     color: active ? "#ffffff" : "#44403c",
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: 600,
                     cursor: "pointer",
                     whiteSpace: "nowrap",
@@ -2827,22 +2845,24 @@ export default function RecapForm({
         </div>
       ) : null}
       {!isPhotosOnly && storeIdentity ? (
-        <div style={card} data-completeness-target="store">
+        <div style={{ ...card, scrollMarginTop: 108 }} data-completeness-target="store">
           <h2 style={h2}>Store</h2>
-          <label style={label}>
+          <label htmlFor="recap-store-name" style={label}>
             Store name <span style={{ color: "#EF5A2A" }}>*</span>
           </label>
           <input
+            id="recap-store-name"
             style={input}
             placeholder="e.g. Total Wine & More"
             autoComplete="off"
             value={store.name}
             onChange={(e) => setStore((s) => ({ ...s, name: e.target.value }))}
           />
-          <label style={{ ...label, marginTop: 10 }}>
+          <label htmlFor="recap-store-number" style={{ ...label, marginTop: 10 }}>
             Store # <span style={{ color: "#EF5A2A" }}>*</span>
           </label>
           <input
+            id="recap-store-number"
             style={{ ...input, opacity: store.noNumber ? 0.45 : 1 }}
             placeholder="e.g. 1234"
             autoComplete="off"
@@ -3094,7 +3114,7 @@ export default function RecapForm({
         return (
         <div
           key={section.id}
-          style={card}
+          style={{ ...card, scrollMarginTop: 108 }}
           data-completeness-target={`section-${section.id}`}
         >
           <h2 style={h2}>{labelBrand ? `${brandName} · ${section.name}` : section.name}</h2>
@@ -3105,7 +3125,7 @@ export default function RecapForm({
           ) : null}
           <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 4 }}>
             {fields.map((f) => (
-              <div key={f.id} data-completeness-target={f.id}>
+              <div key={f.id} data-completeness-target={f.id} style={{ scrollMarginTop: 108 }}>
               <FieldInput
                 field={f}
                 value={values[f.id]}
@@ -3186,7 +3206,7 @@ export default function RecapForm({
         : null}
 
       {!isPhotosOnly ? (
-        <div data-completeness-target="cobrand">
+        <div data-completeness-target="cobrand" style={{ scrollMarginTop: 108 }}>
         <Suspense fallback={null}>
           <CoBrandSections
           state={coBrand}
@@ -3231,38 +3251,44 @@ export default function RecapForm({
       template.products.length > 0 &&
       !hasProductsSampledMultiselect &&
       !hasDropOffLocations ? (
-        <div style={card} data-completeness-target="section-samples">
+        <div style={{ ...card, scrollMarginTop: 108 }} data-completeness-target="section-samples">
           <h2 style={h2}>Products sampled</h2>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
             {template.products.map((p) => (
               <div key={p.id}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                {p.imageUrl ? (
-                  <img
-                    src={p.imageUrl}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover" }}
-                    onError={(e) => {
-                      e.currentTarget.style.display = "none";
-                    }}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 160px", minWidth: 0 }}>
+                  {p.imageUrl ? (
+                    <img
+                      src={p.imageUrl}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover", flexShrink: 0 }}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                    />
+                  ) : null}
+                  <span style={{ fontSize: 14, fontWeight: 500, minWidth: 0 }}>{p.name}</span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+                  <QuickCountSteppers
+                    compact
+                    showReadout={false}
+                    value={samples[p.id]}
+                    ariaPrefix={p.name}
+                    onChange={(next) => setSamples((s) => ({ ...s, [p.id]: next }))}
                   />
-                ) : null}
-                <span style={{ flex: "1 1 120px", fontSize: 14 }}>{p.name}</span>
-                <QuickCountSteppers
-                  compact
-                  value={samples[p.id]}
-                  ariaPrefix={p.name}
-                  onChange={(next) => setSamples((s) => ({ ...s, [p.id]: next }))}
-                />
-                <input
-                  style={{ ...input, width: 76, margin: 0 }}
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={samples[p.id] ?? ""}
-                  onChange={(e) => setSamples((s) => ({ ...s, [p.id]: e.target.value }))}
-                />
+                  <input
+                    style={{ ...input, width: 76, margin: 0 }}
+                    inputMode="numeric"
+                    aria-label={`${p.name} samples`}
+                    placeholder="0"
+                    value={samples[p.id] ?? ""}
+                    onChange={(e) => setSamples((s) => ({ ...s, [p.id]: e.target.value }))}
+                  />
+                </div>
               </div>
               {voiceProductMark(p.id)}
               {voiceConflictFor("product", p.id)}
@@ -3315,7 +3341,7 @@ export default function RecapForm({
         }, 0);
         return (
           <div
-            style={card}
+            style={{ ...card, scrollMarginTop: 108 }}
             data-dynamic-sku-sales="true"
             data-completeness-target={
               !(
@@ -3341,43 +3367,48 @@ export default function RecapForm({
                 ? "Enter units sold for each flavor sampled during this event."
                 : "Select sampled flavors above or enter units sold per product below."}
             </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {activeProducts.map((p) => (
                 <div
                   key={p.id}
-                  style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
+                  style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}
                 >
-                  {p.imageUrl ? (
-                    <img
-                      src={p.imageUrl}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      style={{ width: 32, height: 32, borderRadius: 8, objectFit: "cover" }}
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 160px", minWidth: 0 }}>
+                    {p.imageUrl ? (
+                      <img
+                        src={p.imageUrl}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        style={{ width: 32, height: 32, borderRadius: 8, objectFit: "cover", flexShrink: 0 }}
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    ) : null}
+                    <span style={{ fontSize: 14, fontWeight: 500, minWidth: 0 }}>{p.name}</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+                    <QuickCountSteppers
+                      compact
+                      showReadout={false}
+                      value={productSales[p.id]}
+                      ariaPrefix={`${p.name} units sold`}
+                      onChange={(next) =>
+                        setProductSales((prev) => ({ ...prev, [p.id]: next }))
+                      }
                     />
-                  ) : null}
-                  <span style={{ flex: "1 1 120px", fontSize: 14 }}>{p.name}</span>
-                  <QuickCountSteppers
-                    compact
-                    value={productSales[p.id]}
-                    ariaPrefix={`${p.name} units sold`}
-                    onChange={(next) =>
-                      setProductSales((prev) => ({ ...prev, [p.id]: next }))
-                    }
-                  />
-                  <input
-                    style={{ ...input, width: 76, margin: 0 }}
-                    inputMode="numeric"
-                    aria-label={`${p.name} units sold`}
-                    placeholder="0"
-                    value={productSales[p.id] ?? ""}
-                    onChange={(e) =>
-                      setProductSales((prev) => ({ ...prev, [p.id]: e.target.value }))
-                    }
-                  />
+                    <input
+                      style={{ ...input, width: 76, margin: 0 }}
+                      inputMode="numeric"
+                      aria-label={`${p.name} units sold`}
+                      placeholder="0"
+                      value={productSales[p.id] ?? ""}
+                      onChange={(e) =>
+                        setProductSales((prev) => ({ ...prev, [p.id]: e.target.value }))
+                      }
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -3390,15 +3421,16 @@ export default function RecapForm({
         {!isPhotosOnly && !hideEngagementsInput ? (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <label style={{ ...label, margin: 0 }}>Total engagements</label>
+              <label htmlFor="recap-total-engagements" style={{ ...label, margin: 0 }}>Total engagements</label>
               <QuickCountSteppers
                 compact
+                showReadout={false}
                 value={engagements}
                 ariaPrefix="Total engagements"
                 onChange={setEngagements}
               />
             </div>
-            <input style={input} inputMode="numeric" placeholder="e.g. 120" value={engagements} onChange={(e) => setEngagements(e.target.value)} />
+            <input id="recap-total-engagements" style={input} inputMode="numeric" placeholder="e.g. 120" value={engagements} onChange={(e) => setEngagements(e.target.value)} />
           </>
         ) : null}
         {buckets.length === 0 && !hasPhotoField ? (
@@ -3406,7 +3438,7 @@ export default function RecapForm({
             <label style={{ ...label, marginTop: isPhotosOnly || hideEngagementsInput ? 0 : 10 }}>
               Photos <span style={{ color: "#EF5A2A" }}>*</span>
             </label>
-            <div data-completeness-target="photos">
+            <div data-completeness-target="photos" style={{ scrollMarginTop: 108 }}>
               <PhotoGrid
                 photos={loosePhotos}
                 onAdd={() => libraryRef.current?.click()}
@@ -3453,7 +3485,7 @@ export default function RecapForm({
       ) : null}
 
       {buckets.length > 0 ? (
-        <div style={card} data-completeness-target="section-photos">
+        <div style={{ ...card, scrollMarginTop: 108 }} data-completeness-target="section-photos">
           <h2 style={h2}>Photos</h2>
           <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "6px 0 0" }}>
             {isPhotosOnly
@@ -3544,19 +3576,20 @@ export default function RecapForm({
         );
         if (mileageFields.length === 0) return null;
         return (
-          <div style={card} data-completeness-target="section-mileage">
+          <div style={{ ...card, scrollMarginTop: 108 }} data-completeness-target="section-mileage">
             <h2 style={h2}>Mileage</h2>
             <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 4 }}>
               {mileageFields.map((f) =>
                 payableMiles != null && Number.isFinite(payableMiles) ? (
-                  <div key={f.id} data-completeness-target={f.id}>
-                    <label style={label}>
+                  <div key={f.id} data-completeness-target={f.id} style={{ scrollMarginTop: 108 }}>
+                    <label htmlFor={`recap-mileage-${f.id}`} style={label}>
                       {f.name}
                       {f.required ? (
                         <span style={{ color: "#EF5A2A" }}> *</span>
                       ) : null}
                     </label>
                     <input
+                      id={`recap-mileage-${f.id}`}
                       type="number"
                       inputMode="decimal"
                       min={0}
@@ -3580,7 +3613,7 @@ export default function RecapForm({
                     </p>
                   </div>
                 ) : (
-                  <div key={f.id} data-completeness-target={f.id}>
+                  <div key={f.id} data-completeness-target={f.id} style={{ scrollMarginTop: 108 }}>
                   <FieldInput
                     field={f}
                     value={values[f.id]}
@@ -3976,43 +4009,51 @@ function MultiselectFieldInput({
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 10,
+                justifyContent: "space-between",
+                gap: 8,
+                flexWrap: "wrap",
               }}
             >
-              {product.imageUrl ? (
-                <img
-                  src={product.imageUrl}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 8,
-                    objectFit: "cover",
-                  }}
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 160px", minWidth: 0 }}>
+                {product.imageUrl ? (
+                  <img
+                    src={product.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 8,
+                      objectFit: "cover",
+                      flexShrink: 0,
+                    }}
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                  />
+                ) : null}
+                <span style={{ fontSize: 14, fontWeight: 500, minWidth: 0 }} title={option}>
+                  {product.name}
+                </span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+                <QuickCountSteppers
+                  compact
+                  showReadout={false}
+                  value={sampleQtys[product.id]}
+                  ariaPrefix={`${qtyLabel || qtyUnit} — ${product.name}`}
+                  onChange={(next) => onSampleQtyChange?.(product.id, next)}
                 />
-              ) : null}
-              <span style={{ flex: "1 1 120px", fontSize: 14, minWidth: 0 }} title={option}>
-                {product.name}
-              </span>
-              <QuickCountSteppers
-                compact
-                value={sampleQtys[product.id]}
-                ariaPrefix={`${qtyLabel || qtyUnit} — ${product.name}`}
-                onChange={(next) => onSampleQtyChange?.(product.id, next)}
-              />
-              <input
-                style={{ ...input, width: 76, margin: 0 }}
-                inputMode="numeric"
-                placeholder={qtyUnit}
-                aria-label={`${qtyLabel || (qtyUnit === "cases" ? "Cases" : "Cans")} — ${product.name}`}
-                value={sampleQtys[product.id] ?? ""}
-                onChange={(e) => onSampleQtyChange?.(product.id, e.target.value)}
-              />
+                <input
+                  style={{ ...input, width: 76, margin: 0 }}
+                  inputMode="numeric"
+                  placeholder={qtyUnit}
+                  aria-label={`${qtyLabel || (qtyUnit === "cases" ? "Cases" : "Cans")} — ${product.name}`}
+                  value={sampleQtys[product.id] ?? ""}
+                  onChange={(e) => onSampleQtyChange?.(product.id, e.target.value)}
+                />
+              </div>
             </div>
           ))}
           {qtyTotalLabel ? (
@@ -4090,6 +4131,7 @@ function FieldInput({
     return () => registerCameraTrigger(cameraTriggerKey, null);
   }, [registerCameraTrigger, cameraTriggerKey, field.type]);
   const req = field.required ? <span style={{ color: "#EF5A2A" }}> *</span> : null;
+  const controlId = `recap-field-${field.id}`;
 
   if (isDropOffLocationsField(field)) {
     return (
@@ -4109,7 +4151,7 @@ function FieldInput({
 
   if (isSignatureType(field.type)) {
     return (
-      <div data-completeness-target={field.id}>
+      <div data-completeness-target={field.id} style={{ scrollMarginTop: 108 }}>
         <label style={label}>
           {field.name}
           {req}
@@ -4127,12 +4169,13 @@ function FieldInput({
   if (isLetterType(field.type)) {
     const shown = typeof value === "string" ? value : "";
     return (
-      <div data-completeness-target={field.id}>
-        <label style={label}>
+      <div data-completeness-target={field.id} style={{ scrollMarginTop: 108 }}>
+        <label htmlFor={controlId} style={label}>
           {field.name}
           {req}
         </label>
         <input
+          id={controlId}
           style={{ ...input, maxWidth: 88, textTransform: "uppercase" }}
           maxLength={1}
           autoCapitalize="characters"
@@ -4149,7 +4192,7 @@ function FieldInput({
 
   if (isPhotoType(field.type)) {
     return (
-      <div data-completeness-target={field.id}>
+      <div data-completeness-target={field.id} style={{ scrollMarginTop: 108 }}>
         <label style={label}>
           {field.name}
           {req}
@@ -4185,11 +4228,11 @@ function FieldInput({
   if (kind === "select") {
     return (
       <div>
-        <label style={label}>
+        <label htmlFor={controlId} style={label}>
           {field.name}
           {req}
         </label>
-        <select style={input} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)}>
+        <select id={controlId} style={input} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)}>
           <option value="">Choose…</option>
           {field.options.map((o) => (
             <option key={o} value={o}>
@@ -4251,13 +4294,14 @@ function FieldInput({
           flexWrap: "wrap",
         }}
       >
-        <label style={{ ...label, margin: showStepper ? 0 : label.margin }}>
+        <label htmlFor={controlId} style={{ ...label, margin: showStepper ? 0 : label.margin }}>
           {field.name}
           {req}
         </label>
         {showStepper ? (
           <QuickCountSteppers
             compact
+            showReadout={false}
             value={typeof value === "string" ? value : ""}
             ariaPrefix={field.name}
             onChange={(next) => onChange(next)}
@@ -4266,6 +4310,7 @@ function FieldInput({
       </div>
       {isLong ? (
         <textarea
+          id={controlId}
           style={{ ...input, minHeight: example ? 120 : 84, resize: "vertical" }}
           value={(value as string) ?? ""}
           onChange={(e) => onChange(e.target.value)}
@@ -4273,6 +4318,7 @@ function FieldInput({
         />
       ) : (
         <input
+          id={controlId}
           style={input}
           // "numeric" on iPhone is a keypad with NO decimal point, which is
           // how a $12.79 price was being entered as 1279.

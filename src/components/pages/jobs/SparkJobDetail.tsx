@@ -66,6 +66,7 @@ import type { ArchiveGigTemplateMutation as ArchiveGigTemplateMutationType } fro
 import BAProfileModal from "@/components/pages/talent/BAProfileModal";
 import {
   AlertTriangle,
+  ArrowUpRight,
   Clock,
   ShieldCheck,
 } from "lucide-react";
@@ -847,10 +848,7 @@ const InviteTalentPoolCard: React.FC<{
     <div className="spark-card p-4 space-y-3 mb-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <p
-            className="mono text-[10px] text-spark-lime"
-            style={{ letterSpacing: "0.16em" }}
-          >
+          <p className="label-mini text-spark-lime">
             TALENT POOLS
           </p>
           <h4 className="font-bold text-sm mt-0.5">Invite a BA pool</h4>
@@ -949,10 +947,7 @@ const BriefingTemplatePicker: React.FC<{
 
   if (templates.length === 0) {
     return (
-      <span
-        className="mono text-[10px] text-spark-meta"
-        style={{ letterSpacing: "0.14em" }}
-      >
+      <span className="label-mini text-spark-meta">
         NO SAVED TEMPLATES YET
       </span>
     );
@@ -1209,10 +1204,7 @@ const BABriefingCard: React.FC<{
     <div className="spark-card p-6 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <p
-            className="mono text-[10px] text-spark-lime"
-            style={{ letterSpacing: "0.18em" }}
-          >
+          <p className="label-mini text-spark-lime">
             BA BRIEFING
           </p>
           <h3
@@ -1228,12 +1220,11 @@ const BABriefingCard: React.FC<{
         {isAdmin && (
           <button
             onClick={() => setOpen((v) => !v)}
-            className={`mono text-[10px] ${
+            className={`label-mini cursor-pointer ${
               open ? "text-spark-orange" : "text-spark-lime"
             }`}
-            style={{ letterSpacing: "0.14em" }}
           >
-            {open ? "× CLOSE EDITOR" : "✎ EDIT BRIEFING"}
+            {open ? "Close editor" : "Edit briefing"}
           </button>
         )}
       </div>
@@ -1245,10 +1236,7 @@ const BABriefingCard: React.FC<{
             <ErrorBoundary fallback={null}>
               <Suspense
                 fallback={
-                  <span
-                    className="mono text-[10px] text-spark-meta"
-                    style={{ letterSpacing: "0.14em" }}
-                  >
+                  <span className="label-mini text-spark-meta">
                     LOADING TEMPLATES…
                   </span>
                 }
@@ -1318,10 +1306,7 @@ const BABriefingCard: React.FC<{
               {savingTemplate ? "Saving…" : "Save as template"}
             </button>
             {dirty && !inFlight && (
-              <span
-                className="mono text-[10px] text-spark-meta"
-                style={{ letterSpacing: "0.14em" }}
-              >
+              <span className="label-mini text-spark-meta">
                 UNSAVED CHANGES
               </span>
             )}
@@ -1336,10 +1321,7 @@ const BABriefingCard: React.FC<{
                 <ErrorBoundary fallback={null}>
                   <Suspense
                     fallback={
-                      <span
-                        className="mono text-[10px] text-spark-meta"
-                        style={{ letterSpacing: "0.14em" }}
-                      >
+                      <span className="label-mini text-spark-meta">
                         LOADING TEMPLATES…
                       </span>
                     }
@@ -1390,9 +1372,10 @@ const BABriefingCard: React.FC<{
                   href={att.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="chip chip-sm chip-sky no-underline"
+                  className="chip chip-sm chip-sky no-underline inline-flex items-center gap-1"
                 >
-                  {att.name} ↗
+                  <span>{att.name}</span>
+                  <ArrowUpRight size={12} strokeWidth={1.75} aria-hidden="true" />
                 </a>
               ))}
             </div>
@@ -1464,10 +1447,7 @@ const GigTemplatePicker: React.FC<{
 
   if (templates.length === 0) {
     return (
-      <span
-        className="mono text-[10px] text-spark-meta"
-        style={{ letterSpacing: "0.14em" }}
-      >
+      <span className="label-mini text-spark-meta">
         NO SAVED TEMPLATES YET
       </span>
     );
@@ -1856,10 +1836,7 @@ const PostJobModal: React.FC<{
       >
         <div className="max-h-[82vh] overflow-y-auto">
           <div className="pb-4 border-b border-spark-border">
-          <p
-            className="mono text-[10px] mb-1 text-spark-lime"
-            style={{ letterSpacing: "0.18em" }}
-          >
+          <p className="label-mini mb-1 text-spark-lime">
             POST JOB
           </p>
           <h2 className="display text-xl font-bold">Send this job live to BAs.</h2>
@@ -1882,10 +1859,7 @@ const PostJobModal: React.FC<{
                 <ErrorBoundary fallback={null}>
                   <Suspense
                     fallback={
-                      <span
-                        className="mono text-[10px] text-spark-meta"
-                        style={{ letterSpacing: "0.14em" }}
-                      >
+                      <span className="label-mini text-spark-meta">
                         LOADING TEMPLATES…
                       </span>
                     }
@@ -1900,12 +1874,11 @@ const PostJobModal: React.FC<{
                 <button
                   type="button"
                   onClick={() => setManageOpen((v) => !v)}
-                  className={`mono text-[10px] whitespace-nowrap ${
+                  className={`label-mini whitespace-nowrap cursor-pointer ${
                     manageOpen ? "text-spark-orange" : "text-spark-lime"
                   }`}
-                  style={{ letterSpacing: "0.14em" }}
                 >
-                  {manageOpen ? "× CLOSE" : "⚙ MANAGE"}
+                  {manageOpen ? "Close" : "Manage"}
                 </button>
               </div>
             </div>
@@ -1913,10 +1886,7 @@ const PostJobModal: React.FC<{
               <ErrorBoundary fallback={null}>
                 <Suspense
                   fallback={
-                    <span
-                      className="mono text-[10px] text-spark-meta"
-                      style={{ letterSpacing: "0.14em" }}
-                    >
+                    <span className="label-mini text-spark-meta">
                       LOADING…
                     </span>
                   }
@@ -2174,10 +2144,7 @@ const EditJobModal: React.FC<{
     >
       <div className="max-h-[82vh] overflow-y-auto">
         <div className="pb-4 border-b border-spark-border">
-          <p
-            className="mono text-[10px] mb-1 text-spark-meta"
-            style={{ letterSpacing: "0.18em" }}
-          >
+          <p className="label-mini mb-1 text-spark-meta">
             EDIT JOB
           </p>
           <h2 className="display text-xl font-bold">Edit the core details.</h2>
@@ -2521,25 +2488,21 @@ const BrandTrainingLibraryList: React.FC<{
             style={{ background: "rgba(var(--spark-ink-rgb),0.025)" }}
           >
             <span
-              className="mono text-[10px] w-20 shrink-0"
-              style={{ letterSpacing: "0.14em", color }}
+              className="label-mini w-20 shrink-0"
+              style={{ color }}
             >
               {kindLabel(m.kind).split(" ")[0].toUpperCase()}
             </span>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{m.title}</p>
-              <p
-                className="mono text-[10px] truncate text-spark-meta"
-                style={{ letterSpacing: "0.14em" }}
-              >
-                ~{readMinutes(m.body)} MIN READ
+              <p className="text-xs truncate text-spark-meta">
+                ~{readMinutes(m.body)} min read
               </p>
             </div>
             <button
               type="button"
               onClick={() => navigate(`/academy/${m.uuid}`)}
-              className="mono text-[10px] cursor-pointer shrink-0 text-spark-lime"
-              style={{ letterSpacing: "0.14em" }}
+              className="label-mini cursor-pointer shrink-0 text-spark-lime"
             >
               READ →
             </button>
@@ -2707,8 +2670,7 @@ const JobDetailLoader: React.FC<{
     <div className="space-y-6 max-w-7xl">
       <button
         onClick={() => navigate("/jobs")}
-        className="mono text-[11px] transition text-spark-meta"
-        style={{ letterSpacing: "0.14em" }}
+        className="label-mini transition text-spark-meta cursor-pointer"
       >
         ← BACK TO JOBS
       </button>
@@ -2725,10 +2687,7 @@ const JobDetailLoader: React.FC<{
             </span>
             <div>
               <div className="flex items-center gap-2 flex-wrap mb-1">
-                <span
-                  className="mono text-[10px] text-spark-lime"
-                  style={{ letterSpacing: "0.18em" }}
-                >
+                <span className="label-mini text-spark-lime">
                   {code}
                 </span>
                 <span
@@ -2915,8 +2874,7 @@ const JobDetailLoader: React.FC<{
                   <button
                     type="button"
                     onClick={() => navigate("/academy")}
-                    className="mono text-[10px] cursor-pointer text-spark-lime"
-                    style={{ letterSpacing: "0.14em" }}
+                    className="label-mini cursor-pointer text-spark-lime"
                   >
                     MANAGE ACADEMY →
                   </button>

@@ -11,6 +11,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   AlertTriangle,
   ArrowUpDown,
+  ArrowUpRight,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -361,10 +362,11 @@ const ShareLink: React.FC<{ slug: string }> = ({ slug }) => {
         target="_blank"
         rel="noreferrer"
         onClick={(e) => e.stopPropagation()}
-        className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0"
+        className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center gap-1 no-underline"
         style={ghostButton}
       >
-        ↗ Open
+        <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
+        <span>Open</span>
       </a>
     </div>
   );
@@ -599,10 +601,7 @@ const CampaignCard: React.FC<{
           <p className="font-bold text-base truncate" title={campaign.name}>
             {campaign.name}
           </p>
-          <p
-            className="mono text-[10px] uppercase mt-1 text-spark-meta"
-            style={{ letterSpacing: "0.14em" }}
-          >
+          <p className="label-mini mt-1 text-spark-meta">
             {formatMoney(campaign.rewardAmount)} reward
             {campaign.product ? ` · ${campaign.product}` : ""}
           </p>
@@ -889,10 +888,11 @@ const CampaignFormModal: React.FC<{
             type="button"
             disabled={inFlight}
             onClick={onClose}
-            className="mono text-[11px] disabled:opacity-50"
-            style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+            className="label-mini inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            ✕ CLOSE
+            <X size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>Close</span>
           </button>
         </div>
 
@@ -1406,10 +1406,11 @@ const ReceiptCard: React.FC<{
                     href={receipt.payoutLink}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-4 py-2 rounded-xl text-sm font-semibold"
+                    className="px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 no-underline"
                     style={limeButton}
                   >
-                    Pay {reward || "$"} via PayPal ↗
+                    <span>Pay {reward || "$"} via PayPal</span>
+                    <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
                   </a>
                 ) : (
                   <span
@@ -1960,9 +1961,10 @@ const ReceiptQuickInspectCockpit: React.FC<{
                   href={active.payoutLink}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-2 rounded-xl text-xs font-semibold no-underline border border-spark-border bg-transparent text-spark-text"
+                  className="px-3 py-2 rounded-xl text-xs font-semibold no-underline border border-spark-border bg-transparent text-spark-text inline-flex items-center gap-1"
                 >
-                  Open PayPal.Me ↗
+                  <span>Open PayPal.Me</span>
+                  <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
                 </a>
               )}
               <button
@@ -2940,10 +2942,45 @@ const SubmissionsQueue: React.FC<{
 
   const hasPrev = activeIdx > 0;
   const hasNext = activeIdx >= 0 && activeIdx < displayed.length - 1;
+  const loadedEdgesCount = data?.receipts?.edges?.length ?? 0;
+  const totalReceiptsCount = data?.receipts?.totalCount ?? null;
+  const receiptsHitCap =
+    Boolean(data?.receipts?.pageInfo?.hasNextPage) ||
+    loadedEdgesCount >= FETCH_ALL;
 
   return (
     <div className="space-y-4">
       {precheckKpiBand}
+
+      {receiptsHitCap ? (
+        <div
+          data-testid="receipts-cap-banner"
+          role="status"
+          className="spark-card px-4 py-3 flex items-start gap-2.5 text-xs"
+          style={{
+            borderColor: "rgba(239,90,42,0.35)",
+            background: "rgba(239,90,42,0.06)",
+          }}
+        >
+          <AlertTriangle
+            size={15}
+            strokeWidth={1.75}
+            className="shrink-0 mt-0.5"
+            style={{ color: "var(--spark-orange)" }}
+            aria-hidden="true"
+          />
+          <p className="m-0 leading-relaxed" style={{ color: "var(--spark-text-secondary)" }}>
+            <strong className="font-semibold text-spark-text">
+              Showing the first {loadedEdgesCount.toLocaleString()} receipts
+              {totalReceiptsCount && totalReceiptsCount > loadedEdgesCount
+                ? ` of ${totalReceiptsCount.toLocaleString()}`
+                : ""}{" "}
+              in this tab.
+            </strong>{" "}
+            Additional submissions beyond the {FETCH_ALL.toLocaleString()}-row query cap are not loaded into search, bulk actions, or CSV exports — filter by status tab or work down the pending queue to see more.
+          </p>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {tab === "pending" ? (
@@ -4082,10 +4119,10 @@ export default function SparkReceipts() {
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="mono text-[11px] text-spark-meta"
-                style={{ letterSpacing: "0.14em" }}
+                className="label-mini inline-flex items-center gap-1 cursor-pointer text-spark-meta"
               >
-                ✕ CLOSE QUEUE
+                <X size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Close queue</span>
               </button>
             </div>
 

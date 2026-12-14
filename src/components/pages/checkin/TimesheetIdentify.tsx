@@ -99,12 +99,32 @@ export default function TimesheetIdentify({
     );
   };
 
-  // Ask once, as soon as the page opens — the worker is standing where they
-  // work, and typing an address one-handed is the thing this saves.
+  // Only auto-locate on mount when geolocation permission was already granted —
+  // never fire an unsolicited browser permission prompt on initial page open.
   useEffect(() => {
     if (asked.current) return;
     asked.current = true;
-    locate();
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.geolocation ||
+      !navigator.permissions?.query
+    ) {
+      return;
+    }
+    let cancelled = false;
+    void navigator.permissions
+      .query({ name: "geolocation" as PermissionName })
+      .then((perm) => {
+        if (!cancelled && perm.state === "granted") {
+          locate();
+        }
+      })
+      .catch(() => {
+        /* Safari/older browsers without permissions.query — wait for button tap */
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -253,12 +273,13 @@ export default function TimesheetIdentify({
                 onClick={() => setShowLocationGuide(true)}
                 style={{
                   marginTop: 6,
+                  minHeight: 44,
                   background: "#ffffff",
                   border: "1px solid rgba(154, 52, 18, 0.38)",
                   color: "#9a3412",
                   borderRadius: 8,
-                  padding: "6px 12px",
-                  fontSize: 12.5,
+                  padding: "8px 14px",
+                  fontSize: 13,
                   fontWeight: 700,
                   cursor: "pointer",
                 }}

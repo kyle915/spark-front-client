@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { SparkMark } from "@/recap/SparkMark";
@@ -186,7 +186,7 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               type="button"
               onClick={onCancelDecline}
               disabled={submitting}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
               style={{
                 background: "#ffffff",
                 color: "#14160f",
@@ -199,7 +199,7 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               type="button"
               onClick={onSendDecline}
               disabled={submitting || !canSendDecline}
-              className="px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-40"
+              className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-40"
               style={{
                 background: "#a8340f",
                 color: "#ffffff",
@@ -222,7 +222,7 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               type="button"
               onClick={onCancelApprove}
               disabled={submitting}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
               style={{
                 background: "#ffffff",
                 color: "#14160f",
@@ -235,7 +235,7 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               type="button"
               onClick={onConfirmApprove}
               disabled={submitting}
-              className="px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
               style={{
                 background: "#14160f",
                 color: "#ffffff",
@@ -258,7 +258,7 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               type="button"
               onClick={onOpenDecline}
               disabled={submitting}
-              className="px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer disabled:opacity-50"
               style={{
                 background: "#ffffff",
                 color: "#14160f",
@@ -271,7 +271,7 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               type="button"
               onClick={onStartApprove}
               disabled={submitting}
-              className="px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer disabled:opacity-50"
               style={{
                 background: "#14160f",
                 color: "#ffffff",
@@ -296,6 +296,7 @@ const PublicApprove: React.FC = () => {
   const [confirmingApprove, setConfirmingApprove] = useState(false);
   const [reason, setReason] = useState("");
   const [doneState, setDoneState] = useState<"approved" | "declined" | null>(null);
+  const declineReasonRef = useRef<HTMLTextAreaElement | null>(null);
 
   const baseUrl = useMemo(publicApprovalBaseUrl, []);
   const endpoint = token ? `${baseUrl}/${encodeURIComponent(token)}` : "";
@@ -307,6 +308,20 @@ const PublicApprove: React.FC = () => {
       setShowDecline(true);
     }
   }, []);
+
+  // Scroll & focus the decline reason textarea whenever `#decline` opens.
+  useEffect(() => {
+    if (!showDecline || loading || doneState || !data) return;
+    const id = window.requestAnimationFrame(() => {
+      const textarea = declineReasonRef.current;
+      if (!textarea) return;
+      if (typeof textarea.scrollIntoView === "function") {
+        textarea.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      textarea.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [showDecline, loading, doneState, data]);
 
   // Fetch request details on mount.
   useEffect(() => {
@@ -363,6 +378,11 @@ const PublicApprove: React.FC = () => {
           message:
             "Please share a quick reason so the requestor knows what to change.",
         });
+        declineReasonRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        declineReasonRef.current?.focus({ preventScroll: true });
         return;
       }
       setSubmitting(true);
@@ -658,11 +678,12 @@ const PublicApprove: React.FC = () => {
           </label>
           <textarea
             id="public-approve-decline-reason"
+            ref={declineReasonRef}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={3}
             placeholder="e.g. Different store — please use 2401 W Ave instead, same date"
-            className="w-full rounded-lg p-3 text-sm focus:outline-none"
+            className="w-full rounded-lg p-3 text-base focus:outline-none"
             style={{ background: "#ffffff", border: "1px solid #dcddd5", color: "#14160f" }}
           />
           <p className="text-xs mt-2 m-0" style={{ color: "rgba(20, 22, 15, 0.58)" }}>

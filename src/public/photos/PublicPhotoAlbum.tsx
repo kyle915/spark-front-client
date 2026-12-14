@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { Check, Copy, Download, Printer } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import { RecapDocument } from "@/recap/RecapDocument";
+import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
 import {
   buildRecapPhotosZipFilename,
   downloadRecapPhotosZip,
@@ -10,6 +12,7 @@ import {
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { directThumbUrl } from "@/utils/thumb";
+import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
 import {
   normalizePhotoAlbumPayload,
   type NormalizedPhotoAlbum,
@@ -159,6 +162,10 @@ function apiOrigin(): string {
 export const PublicPhotoAlbum: React.FC = () => {
   const { token } = useParams<{ token: string }>();
   const [data, setData] = useState<NormalizedPhotoAlbum | null>(null);
+  const [brandStyle, setBrandStyle] = useState<{
+    primary?: string | null;
+    cssVariables?: CssVariablesMap | null;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -170,16 +177,6 @@ export const PublicPhotoAlbum: React.FC = () => {
     total: number;
   } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const prev = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", "spark-v2");
-    return () => {
-      if (prev) root.setAttribute("data-theme", prev);
-      else root.removeAttribute("data-theme");
-    };
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -211,6 +208,21 @@ export const PublicPhotoAlbum: React.FC = () => {
       .then((json) => {
         if (active) {
           setData(normalizePhotoAlbumPayload(json));
+          const rawBrand = json.brand as
+            | (NonNullable<RawPhotoAlbumPayload["brand"]> & {
+                primary?: string | null;
+                cssVariables?: CssVariablesMap | null;
+              })
+            | null
+            | undefined;
+          setBrandStyle(
+            rawBrand
+              ? {
+                  primary: rawBrand.primary ?? rawBrand.primaryColor ?? null,
+                  cssVariables: rawBrand.cssVariables ?? null,
+                }
+              : null,
+          );
           setError(null);
         }
       })
@@ -302,61 +314,67 @@ export const PublicPhotoAlbum: React.FC = () => {
 
   if (loading) {
     return (
-      <RecapDocument page>
-        <main
-          className="recap-doc-body space-y-6"
-          aria-busy="true"
-          aria-label="Loading curated photo album"
-        >
-          <header className="px-1 pt-1 space-y-2">
-            <div
-              className="skeleton-block rounded"
-              style={{ height: 12, width: 170 }}
-            />
-            <div
-              className="skeleton-block rounded-lg"
-              style={{ height: 36, width: "min(62%, 380px)" }}
-            />
-          </header>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div
-                key={i}
-                className="rounded-xl overflow-hidden"
-                style={{
-                  background: "#ffffff",
-                  border: `1px solid ${BORDER}`,
-                }}
-              >
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <TenantBrandedRecap className="min-h-dvh">
+          <RecapDocument page>
+            <main
+              className="recap-doc-body space-y-6"
+              aria-busy="true"
+              aria-label="Loading curated photo album"
+            >
+              <header className="px-1 pt-1 space-y-2">
                 <div
-                  className="skeleton-block w-full"
-                  style={{ aspectRatio: "4 / 3" }}
+                  className="skeleton-block rounded"
+                  style={{ height: 12, width: 170 }}
                 />
-                <div className="p-3 space-y-1.5">
+                <div
+                  className="skeleton-block rounded-lg"
+                  style={{ height: 36, width: "min(62%, 380px)" }}
+                />
+              </header>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
                   <div
-                    className="skeleton-block rounded"
-                    style={{ height: 13, width: "68%" }}
-                  />
-                  <div
-                    className="skeleton-block rounded"
-                    style={{ height: 11, width: "45%" }}
-                  />
-                </div>
+                    key={i}
+                    className="rounded-xl overflow-hidden"
+                    style={{
+                      background: "#ffffff",
+                      border: `1px solid ${BORDER}`,
+                    }}
+                  >
+                    <div
+                      className="skeleton-block w-full"
+                      style={{ aspectRatio: "4 / 3" }}
+                    />
+                    <div className="p-3 space-y-1.5">
+                      <div
+                        className="skeleton-block rounded"
+                        style={{ height: 13, width: "68%" }}
+                      />
+                      <div
+                        className="skeleton-block rounded"
+                        style={{ height: 11, width: "45%" }}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </main>
-      </RecapDocument>
+            </main>
+          </RecapDocument>
+        </TenantBrandedRecap>
+      </PublicPaperAppearanceGuard>
     );
   }
 
   if (error || !data) {
     return (
-      <PublicDeadLink
-        eyebrow="Curated field album"
-        title="This photo album is unavailable."
-        message={error || "This link may have expired."}
-      />
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <PublicDeadLink
+          eyebrow="Curated field album"
+          title="This photo album is unavailable."
+          message={error || "This link may have expired."}
+        />
+      </PublicPaperAppearanceGuard>
     );
   }
 
@@ -364,10 +382,17 @@ export const PublicPhotoAlbum: React.FC = () => {
   const showMarketPills = markets.length >= 2;
 
   return (
-    <RecapDocument
-      page
-      brandName={data.brandName}
-      status={`${data.photoCount} ${data.photoCount === 1 ? "PHOTO" : "PHOTOS"}`}
+    <PublicPaperAppearanceGuard className="min-h-dvh">
+      <TenantBrandedRecap
+        cssVariables={brandStyle?.cssVariables}
+        primary={brandStyle?.primary}
+        className="min-h-dvh"
+      >
+        <RecapDocument
+          page
+          brandName={data.brandName}
+          brandLogoUrl={data.brandLogoUrl}
+          status={`${data.photoCount} ${data.photoCount === 1 ? "PHOTO" : "PHOTOS"}`}
       actions={
         <div className="no-print print:hidden flex items-center gap-2 flex-wrap shrink-0">
           <button
@@ -426,22 +451,13 @@ export const PublicPhotoAlbum: React.FC = () => {
       <main className="recap-doc-body space-y-6">
         <header className="px-1 pt-1 flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2 min-w-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              {data.brandLogoUrl ? (
-                <img
-                  src={data.brandLogoUrl}
-                  alt={data.brandName}
-                  className="h-7 max-w-[120px] object-contain"
-                />
-              ) : null}
-              <p
-                className="mono text-[11px] font-semibold uppercase tracking-widest m-0 tab-num"
-                style={{ color: MUTED }}
-              >
-                {data.brandName} · Curated Field Album · {data.photoCount}{" "}
-                {data.photoCount === 1 ? "photo" : "photos"}
-              </p>
-            </div>
+            <p
+              className="mono text-xs font-semibold uppercase tracking-widest m-0 tab-num"
+              style={{ color: MUTED }}
+            >
+              {data.brandName} · Curated Field Album · {data.photoCount}{" "}
+              {data.photoCount === 1 ? "photo" : "photos"}
+            </p>
             <h1
               className="editorial-serif font-medium m-0"
               style={{
@@ -637,10 +653,13 @@ export const PublicPhotoAlbum: React.FC = () => {
             index={lightboxIdx}
             onClose={() => setLightboxIdx(null)}
             onStep={setLightboxIdx}
+            loop
           />
         ) : null}
       </main>
-    </RecapDocument>
+        </RecapDocument>
+      </TenantBrandedRecap>
+    </PublicPaperAppearanceGuard>
   );
 };
 

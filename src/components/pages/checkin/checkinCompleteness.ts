@@ -302,11 +302,16 @@ const highlightTimers = new WeakMap<
 
 export const COMPLETENESS_HIGHLIGHT_RING = "0 0 0 3px #ef5a2a";
 
-/** Scroll to the field/bucket a checklist item points at, apply a temporary
- *  #ef5a2a focus highlight ring, and focus its first interactive control. */
+const PRIMARY_FOCUS_SELECTOR =
+  'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])';
+const FALLBACK_FOCUS_SELECTOR = "button:not([disabled])";
+
+/** Scroll to the field/bucket a checklist item points at, optionally apply a
+ *  temporary #ef5a2a focus highlight ring, and optionally focus its first
+ *  editable control (prioritizing form inputs over stepper buttons). */
 export function scrollToCompletenessTarget(
   target: string,
-  opts: { highlight?: boolean } = {},
+  opts: { focus?: boolean; highlight?: boolean } = {},
 ): boolean {
   if (typeof document === "undefined") return false;
   const el = document.querySelector<HTMLElement>(
@@ -341,9 +346,14 @@ export function scrollToCompletenessTarget(
     }, 2200);
     highlightTimers.set(el, { timer, prevShadow, prevRadius, prevTransition });
   }
-  const focusable = el.matches("input, select, textarea, button")
-    ? el
-    : el.querySelector<HTMLElement>("input, select, textarea, button");
-  focusable?.focus({ preventScroll: true });
+  if (opts.focus !== false) {
+    const focusable = el.matches(PRIMARY_FOCUS_SELECTOR)
+      ? el
+      : (el.querySelector<HTMLElement>(PRIMARY_FOCUS_SELECTOR) ??
+          (el.matches(FALLBACK_FOCUS_SELECTOR)
+            ? el
+            : el.querySelector<HTMLElement>(FALLBACK_FOCUS_SELECTOR)));
+    focusable?.focus({ preventScroll: true });
+  }
   return true;
 }

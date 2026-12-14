@@ -143,6 +143,7 @@ async function callApprovalMutation(
 
 const ApprovalRow: React.FC<{
   row: Row;
+  rowRef?: (el: HTMLDivElement | null) => void;
   onView: () => void;
   onApprove: () => void;
   onDecline: () => void;
@@ -154,6 +155,7 @@ const ApprovalRow: React.FC<{
   zebra: boolean;
 }> = ({
   row,
+  rowRef,
   onView,
   onApprove,
   onDecline,
@@ -183,9 +185,8 @@ const ApprovalRow: React.FC<{
           : { bg: "rgba(var(--spark-ink-rgb),0.04)", border: "var(--spark-hairline, rgba(var(--spark-ink-rgb),0.08))", fg: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" };
     return (
       <span
-        className="mono text-[10px] px-2 py-0.5 rounded-md"
+        className="label-mini px-2 py-0.5 rounded-md"
         style={{
-          letterSpacing: "0.14em",
           background: tone.bg,
           border: `1px solid ${tone.border}`,
           color: tone.fg,
@@ -199,15 +200,15 @@ const ApprovalRow: React.FC<{
   const actionPad = "px-2.5 py-1 text-xs";
   return (
     <div
-      onClick={onFocus}
+      ref={rowRef}
       className={
         selected
-          ? "spark-row-selected cursor-pointer transition-colors"
+          ? "spark-row-selected transition-colors"
           : focused
-            ? "cursor-pointer transition-colors"
+            ? "transition-colors"
             : zebra
-              ? "cursor-pointer transition-colors spark-zebra spark-row-hover"
-              : "cursor-pointer transition-colors spark-row-hover"
+              ? "transition-colors spark-zebra spark-row-hover"
+              : "transition-colors spark-row-hover"
       }
       style={{
         borderColor: "var(--spark-border)",
@@ -229,19 +230,23 @@ const ApprovalRow: React.FC<{
           type="checkbox"
           checked={selected}
           onChange={onToggleSelect}
-          onClick={(e) => e.stopPropagation()}
           className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
           aria-label={`Select ${row.reqId}`}
         />
-        <span className="mono text-[10px] tracking-[0.14em] shrink-0 text-spark-meta">
+        <button
+          type="button"
+          onClick={onFocus}
+          aria-pressed={focused}
+          aria-label={`Inspect ${row.reqId} ${row.venue}`}
+          className="label-mini shrink-0 text-spark-meta hover:text-spark-text bg-transparent border-0 p-0 cursor-pointer"
+        >
           {row.reqId}
-        </span>
+        </button>
         <p className="font-semibold truncate min-w-0 text-sm flex-[1_1_140px]">
           {row.venue && row.venue !== "—" ? (
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
+              onClick={() => {
                 useStoreSheetStore.getState().openStoreSheet({
                   requestId: row.id,
                   storeName: row.venue,
@@ -254,25 +259,35 @@ const ApprovalRow: React.FC<{
               {row.venue}
             </button>
           ) : (
-            row.venue
+            <button
+              type="button"
+              onClick={onFocus}
+              className="font-semibold text-sm text-left truncate max-w-full cursor-pointer text-inherit bg-transparent border-0 p-0"
+            >
+              {row.venue}
+            </button>
           )}
         </p>
-        <span className="text-xs truncate hidden md:inline text-spark-meta max-w-[220px]">
-          {row.locationDate}
-        </span>
-        <span className="text-xs shrink-0 hidden lg:inline text-spark-meta">
-          {row.type}
-        </span>
-        {ageChip}
+        <button
+          type="button"
+          onClick={onFocus}
+          aria-label={`Focus request ${row.reqId}`}
+          className={`${ageChip ? "inline-flex" : "hidden md:inline-flex"} items-center gap-3 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer`}
+        >
+          <span className="text-xs truncate hidden md:inline text-spark-meta max-w-[220px]">
+            {row.locationDate}
+          </span>
+          <span className="text-xs shrink-0 hidden lg:inline text-spark-meta">
+            {row.type}
+          </span>
+          {ageChip}
+        </button>
         <div className="flex items-center gap-1.5 shrink-0 ml-auto">
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onApprove();
-            }}
+            onClick={onApprove}
             disabled={busy}
-            className={`${actionPad} rounded-lg font-semibold inline-flex items-center gap-1`}
+            className={`${actionPad} rounded-lg font-semibold inline-flex items-center gap-1 cursor-pointer`}
             style={{
               background: "transparent",
               color: "var(--spark-text)",
@@ -285,12 +300,9 @@ const ApprovalRow: React.FC<{
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDecline();
-            }}
+            onClick={onDecline}
             disabled={busy}
-            className={`${actionPad} rounded-lg transition inline-flex items-center gap-1`}
+            className={`${actionPad} rounded-lg transition inline-flex items-center gap-1 cursor-pointer`}
             style={{
               background: "transparent",
               color: "var(--spark-orange)",
@@ -303,10 +315,7 @@ const ApprovalRow: React.FC<{
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onView();
-            }}
+            onClick={onView}
             className={`${actionPad} rounded-lg transition bg-transparent text-spark-text border border-spark-border cursor-pointer`}
           >
             View
@@ -611,8 +620,12 @@ const ApprovalsInner: React.FC<{
   const [sortBy, setSortBy] = useState<QueueSortKey>("sla");
   const todayIso = useMemo(() => localTodayYmd(), []);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
   // Index of the keyboard-focused row (j/k navigation). -1 = no focus.
   const [focusedIdx, setFocusedIdx] = useState<number>(-1);
+  const queueHitCap = (queueData?.requests?.edges?.length ?? 0) >= 300;
+  const decidedHitCap = (decidedData?.requests?.edges?.length ?? 0) >= 300;
+  const hitQueryCap = queueHitCap || decidedHitCap;
   const [peekOpen, setPeekOpen] = useState(false);
   const [splitInspect, setSplitInspect] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -1219,15 +1232,23 @@ const ApprovalsInner: React.FC<{
       const focused = activeTriageIdx >= 0 ? rows[activeTriageIdx] : null;
       switch (e.key) {
         case "j":
-        case "ArrowDown":
+        case "ArrowDown": {
           e.preventDefault();
-          setFocusedIdx((i) => Math.min(rows.length - 1, (i < 0 ? 0 : i) + 1));
+          const nextIdx = Math.min(rows.length - 1, (focusedIdx < 0 ? 0 : focusedIdx) + 1);
+          setFocusedIdx(nextIdx);
+          const rowEl = rowRefs.current[nextIdx];
+          rowEl?.scrollIntoView({ block: "nearest" });
           break;
+        }
         case "k":
-        case "ArrowUp":
+        case "ArrowUp": {
           e.preventDefault();
-          setFocusedIdx((i) => Math.max(0, (i < 0 ? 0 : i) - 1));
+          const nextIdx = Math.max(0, (focusedIdx < 0 ? 0 : focusedIdx) - 1);
+          setFocusedIdx(nextIdx);
+          const rowEl = rowRefs.current[nextIdx];
+          rowEl?.scrollIntoView({ block: "nearest" });
           break;
+        }
         case "a":
         case "A":
           if (focused) {
@@ -1453,10 +1474,9 @@ const ApprovalsInner: React.FC<{
       <button
         type="button"
         onClick={() => setShowHelp(true)}
-        className="mono text-[10px] px-2 py-1 rounded-md"
+        className="mono text-xs px-2 py-1 rounded-md cursor-pointer"
         title="Keyboard shortcuts"
         style={{
-          letterSpacing: "0.14em",
           background: "rgba(var(--spark-ink-rgb),0.04)",
           border: "1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb),0.08))",
           color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
@@ -1536,9 +1556,8 @@ const ApprovalsInner: React.FC<{
                   {label}
                 </span>
                 <span
-                  className="mono text-[10px]"
+                  className="label-mini"
                   style={{
-                    letterSpacing: "0.14em",
                     color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
                   }}
                 >
@@ -1567,9 +1586,8 @@ const ApprovalsInner: React.FC<{
                   )}
                 </span>
                 <span
-                  className="mono text-[10px]"
+                  className="label-mini"
                   style={{
-                    letterSpacing: "0.14em",
                     color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))",
                   }}
                 >
@@ -1598,6 +1616,52 @@ const ApprovalsInner: React.FC<{
     setHorizonTab("all");
   };
 
+  const CapBanner = !hitQueryCap ? null : (
+    <div
+      data-testid="approvals-cap-banner"
+      role="status"
+      className="spark-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+      style={{
+        borderColor: "rgba(239,90,42,0.35)",
+        background: "rgba(239,90,42,0.06)",
+      }}
+    >
+      <div className="flex items-start gap-2.5 min-w-0">
+        <AlertTriangle
+          size={15}
+          strokeWidth={1.75}
+          className="shrink-0 mt-0.5"
+          style={{ color: "var(--spark-orange)" }}
+          aria-hidden="true"
+        />
+        <p className="m-0 leading-relaxed" style={{ color: "var(--spark-text-secondary)" }}>
+          <strong className="font-semibold text-spark-text">
+            Showing the first 300{" "}
+            {queueHitCap && decidedHitCap
+              ? "pending and recently decided requests"
+              : queueHitCap
+                ? "pending requests"
+                : "recently decided requests"}
+            .
+          </strong>{" "}
+          Additional items beyond the 300-row query cap may not appear in counts or exports — narrow by workspace or open Requests to review everything.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => navigate("/requests/list")}
+        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer transition hover:opacity-85"
+        style={{
+          background: "var(--spark-surface)",
+          color: "var(--spark-text)",
+          border: "1px solid var(--spark-border)",
+        }}
+      >
+        Open all requests
+      </button>
+    </div>
+  );
+
   if (rows.length === 0) {
     const showFilteredEmpty =
       activePendingRows.length > 0 || (pendingRows.length > 0 && hasActiveFilters);
@@ -1613,6 +1677,7 @@ const ApprovalsInner: React.FC<{
     return (
       <div className="space-y-6">
         {StatsGrid}
+        {CapBanner}
         {pendingRows.length > 0 && SearchBar}
         {showFilteredEmpty ? (
           <SparkEmptyState
@@ -1731,6 +1796,7 @@ const ApprovalsInner: React.FC<{
   return (
     <div className="space-y-6">
       {StatsGrid}
+      {CapBanner}
       {/* Always show the filter/search toolbar whenever pending rows exist. */}
       {pendingRows.length > 0 && SearchBar}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
@@ -1767,6 +1833,9 @@ const ApprovalsInner: React.FC<{
               <ApprovalRow
                 key={r.uuid}
                 row={r}
+                rowRef={(el) => {
+                  rowRefs.current[idx] = el;
+                }}
                 zebra={idx % 2 === 1}
                 busy={busyId === r.id}
                 selected={selectedIds.has(r.id)}
@@ -1953,9 +2022,8 @@ const ApprovalsInner: React.FC<{
             label="Keyboard shortcuts"
           >
         <p
-          className="mono text-[10px] mb-1"
+          className="label-mini mb-1"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-sky)",
           }}
         >
@@ -2008,9 +2076,8 @@ const ApprovalsInner: React.FC<{
           <button
             type="button"
             onClick={() => setShowHelp(false)}
-            className="mono text-[11px] px-3"
+            className="label-mini px-3 cursor-pointer"
             style={{
-              letterSpacing: "0.14em",
               color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
             }}
           >
@@ -2039,9 +2106,8 @@ const ApprovalsInner: React.FC<{
             label={`Approve ${selectedCount} requests`}
           >
         <p
-          className="mono text-[10px] mb-1"
+          className="label-mini mb-1"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-ok-ink)",
           }}
         >
@@ -2098,9 +2164,8 @@ const ApprovalsInner: React.FC<{
             .map((r) => (
               <div key={r.id}>
                 <span
-                  className="mono text-[10px]"
+                  className="label-mini"
                   style={{
-                    letterSpacing: "0.14em",
                     color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
                   }}
                 >
@@ -2111,9 +2176,8 @@ const ApprovalsInner: React.FC<{
             ))}
           {selectedCount > 20 && (
             <div
-              className="mono text-[10px] mt-1"
+              className="label-mini mt-1"
               style={{
-                letterSpacing: "0.14em",
                 color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
               }}
             >
@@ -2130,9 +2194,8 @@ const ApprovalsInner: React.FC<{
               setBulkConfirm(false);
               setBulkSilent(false);
             }}
-            className="mono text-[11px] px-3 disabled:opacity-50"
+            className="label-mini px-3 cursor-pointer disabled:opacity-50"
             style={{
-              letterSpacing: "0.14em",
               color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
             }}
           >
@@ -2179,9 +2242,8 @@ const ApprovalsInner: React.FC<{
             label={`Decline ${selectedCount} requests`}
           >
         <p
-          className="mono text-[10px] mb-1"
+          className="label-mini mb-1"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-orange)",
           }}
         >
@@ -2276,9 +2338,8 @@ const ApprovalsInner: React.FC<{
           }}
         />
         <p
-          className="mono text-[10px] mt-1.5"
+          className="label-mini mt-1.5"
           style={{
-            letterSpacing: "0.14em",
             color:
               !(bulkSilent && isAdmin) && bulkDeclineReason.trim().length < 8
                 ? "var(--spark-orange)"
@@ -2301,9 +2362,8 @@ const ApprovalsInner: React.FC<{
               setBulkDeclineReason("");
               setBulkSilent(false);
             }}
-            className="mono text-[11px] px-3 disabled:opacity-50"
+            className="label-mini px-3 cursor-pointer disabled:opacity-50"
             style={{
-              letterSpacing: "0.14em",
               color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
             }}
           >
@@ -2351,9 +2411,8 @@ const ApprovalsInner: React.FC<{
             label={`Decline ${declining.reqId}?`}
           >
           <p
-            className="mono text-[10px] mb-1"
+            className="label-mini mb-1"
             style={{
-              letterSpacing: "0.18em",
               color: "var(--spark-orange)",
             }}
           >
@@ -2418,9 +2477,8 @@ const ApprovalsInner: React.FC<{
             className="w-full mt-3 rounded-xl px-3 py-2 text-sm bg-spark-bg border border-spark-border text-spark-text"
           />
           <p
-            className="mono text-[10px] mt-1.5"
+            className="label-mini mt-1.5"
             style={{
-              letterSpacing: "0.14em",
               color:
                 declineReason.trim().length < 8
                   ? "var(--spark-orange)"
@@ -2440,9 +2498,8 @@ const ApprovalsInner: React.FC<{
                 setDeclining(null);
                 setDeclineReason("");
               }}
-              className="mono text-[11px] px-3 disabled:opacity-50"
+              className="label-mini px-3 cursor-pointer disabled:opacity-50"
               style={{
-                letterSpacing: "0.14em",
                 color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
               }}
             >
@@ -2727,9 +2784,8 @@ const OpsCleanQueueInner: React.FC = () => {
                 Ops Clean Queue (All Brands)
               </h2>
               <span
-                className="mono text-[10px] px-2 py-0.5 rounded-md tab-num"
+                className="label-mini px-2 py-0.5 rounded-md tab-num"
                 style={{
-                  letterSpacing: "0.1em",
                   background: "var(--spark-ok-bg)",
                   color: "var(--spark-ok-ink)",
                   border: "1px solid var(--spark-ok-border)",
@@ -2745,9 +2801,8 @@ const OpsCleanQueueInner: React.FC = () => {
                     void openBrandNeedsReview(firstNeedsEyesBrand);
                   }}
                   title={`Switch to ${firstNeedsEyesBrand.tenantName} and review flagged recaps`}
-                  className="mono text-[10px] px-2 py-0.5 rounded-md tab-num inline-flex items-center gap-1 no-underline transition hover:opacity-85"
+                  className="label-mini px-2 py-0.5 rounded-md tab-num inline-flex items-center gap-1 no-underline transition hover:opacity-85"
                   style={{
-                    letterSpacing: "0.1em",
                     background: "rgba(239,90,42,0.14)",
                     color: "var(--spark-orange)",
                     border: "1px solid rgba(239,90,42,0.35)",
@@ -2807,9 +2862,8 @@ const OpsCleanQueueInner: React.FC = () => {
           <table className="w-full text-xs sm:text-sm border-collapse">
             <thead>
               <tr
-                className="mono text-[10px] uppercase"
+                className="label-mini"
                 style={{
-                  letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
                   background: "var(--spark-surface-2)",
                   borderBottom: "1px solid var(--spark-border)",
@@ -2999,7 +3053,9 @@ const OpsCleanQueueInner: React.FC = () => {
                           <span className="tab-num">
                             {isBusy
                               ? "Approving…"
-                              : `Approve Clean (${brand.cleanCount})`}
+                              : brand.cleanCount > 50
+                                ? "Approve next 50"
+                                : `Approve clean (${brand.cleanCount})`}
                           </span>
                         </button>
                       ) : brand.needsEyesCount > 0 ? (
@@ -3068,18 +3124,29 @@ const OpsCleanQueueInner: React.FC = () => {
         <Suspense fallback={null}>
           <SparkConfirm
             kicker="Confidence-gated recap approval"
-            title={`Approve ${confirmBrand.cleanCount} clean ${confirmBrand.cleanCount === 1 ? "recap" : "recaps"} for ${confirmBrand.tenantName}?`}
+            title={
+              confirmBrand.cleanCount > 50
+                ? `Approve next 50 of ${confirmBrand.cleanCount} clean recaps for ${confirmBrand.tenantName}?`
+                : `Approve ${confirmBrand.cleanCount} clean ${confirmBrand.cleanCount === 1 ? "recap" : "recaps"} for ${confirmBrand.tenantName}?`
+            }
             body={
               <p className="m-0">
                 Only zero-flag clean recaps belonging to{" "}
                 <strong>{confirmBrand.tenantName}</strong> will be approved and
                 released per this brand&apos;s client notification rules.
+                {confirmBrand.cleanCount > 50
+                  ? ` Bulk approve runs in batches of 50; the remaining ${confirmBrand.cleanCount - 50} clean recap${confirmBrand.cleanCount - 50 === 1 ? "" : "s"} can be approved next.`
+                  : ""}
                 {confirmBrand.needsEyesCount > 0
                   ? ` ${confirmBrand.needsEyesCount} recap${confirmBrand.needsEyesCount === 1 ? "" : "s"} needing eyes will stay unapproved for manual QA.`
                   : ""}
               </p>
             }
-            confirmLabel={`Approve Clean (${confirmBrand.cleanCount})`}
+            confirmLabel={
+              confirmBrand.cleanCount > 50
+                ? "Approve next 50"
+                : `Approve clean (${confirmBrand.cleanCount})`
+            }
             busy={approvingTenantId === confirmBrand.tenantId}
             onConfirm={() => executeBrandBulkApprove(confirmBrand)}
             onCancel={() => setConfirmBrand(null)}
@@ -3311,7 +3378,7 @@ class ApprovalsErrorBoundary extends Component<
     if (!this.state.error) return this.props.children;
     return (
       <div className="spark-card p-8 border-spark-orange/30">
-        <p className="mono text-[10px] tracking-[0.18em] text-spark-orange">
+        <p className="label-mini text-spark-orange">
           COULDN'T LOAD APPROVALS
         </p>
         <h2 className="display text-xl font-bold mt-2">
@@ -3329,7 +3396,7 @@ class ApprovalsErrorBoundary extends Component<
           </a>
           .
         </p>
-        <p className="mono text-[10px] tracking-[0.14em] mt-4 text-spark-meta">
+        <p className="text-xs font-mono mt-4 text-spark-meta">
           {this.state.error.message?.slice(0, 200)}
         </p>
       </div>

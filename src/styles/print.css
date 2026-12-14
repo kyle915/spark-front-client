@@ -32,6 +32,8 @@
   [data-no-print="true"],
   .recap-sticky-ops,
   .spark-leavebehind-toolbar,
+  .recap-doc-header .spark-leavebehind-toolbar,
+  .recap-doc-header .spark-leavebehind-toolbar button,
   button:not(.recap-doc-header button),
   .spark-map-print-hide,
   .spark-map-print-hide * {

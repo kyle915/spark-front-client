@@ -3,6 +3,8 @@ import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useS
 import { useSearchParams } from "react-router";
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, Copy, Download, RefreshCw, Search, X } from "lucide-react";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 
 const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
@@ -1565,23 +1567,16 @@ const Body: React.FC<{
           No client available.
         </p>
       ) : (
-        <Suspense
-          fallback={
-            <p
-              className="p-10 text-center text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Computing hours…
-            </p>
-          }
-        >
-          <Inner
-            key={`${appliedStart}:${appliedEnd}:${selectedTenantId}`}
-            startDate={appliedStart}
-            endDate={appliedEnd}
-            tenantId={selectedTenantId}
-          />
-        </Suspense>
+        <ErrorBoundary key={`payroll-sheet-${appliedStart}:${appliedEnd}:${selectedTenantId}`}>
+          <Suspense fallback={<PanelSkeleton label="Loading payroll" />}>
+            <Inner
+              key={`${appliedStart}:${appliedEnd}:${selectedTenantId}`}
+              startDate={appliedStart}
+              endDate={appliedEnd}
+              tenantId={selectedTenantId}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </>
   );
@@ -1602,34 +1597,31 @@ export default function SparkPayroll() {
 
   return (
     <div className="p-5 md:p-8">
-      <Suspense
-        fallback={
-          <>
-            <SparkPageHeader
-              className="mb-5"
-              eyebrow="WORKSPACE"
-              title="Payroll timesheet"
-              support="Close-out hours, base pay, reimbursements, and referral bonuses per BA. Export a Wingspan-ready CSV or auto-reconcile paid disbursements."
-            />
-            <p
-              className="p-10 text-center text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Computing hours…
-            </p>
-          </>
-        }
-      >
-        <Body
-          start={start}
-          end={end}
-          appliedStart={applied.s}
-          appliedEnd={applied.e}
-          onStartChange={setStart}
-          onEndChange={setEnd}
-          onRun={() => setApplied({ s: start, e: end })}
-        />
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense
+          fallback={
+            <>
+              <SparkPageHeader
+                className="mb-5"
+                eyebrow="WORKSPACE"
+                title="Payroll timesheet"
+                support="Close-out hours, base pay, reimbursements, and referral bonuses per BA. Export a Wingspan-ready CSV or auto-reconcile paid disbursements."
+              />
+              <PanelSkeleton label="Loading payroll" />
+            </>
+          }
+        >
+          <Body
+            start={start}
+            end={end}
+            appliedStart={applied.s}
+            appliedEnd={applied.e}
+            onStartChange={setStart}
+            onEndChange={setEnd}
+            onRun={() => setApplied({ s: start, e: end })}
+          />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }

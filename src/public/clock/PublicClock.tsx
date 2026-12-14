@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { useParams } from "react-router";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
+import PublicDeadLink from "@/public/PublicDeadLink";
 import LocationPermissionModal, {
   type GrantedGpsCoords,
 } from "@/shared/LocationPermissionModal";
@@ -482,6 +483,23 @@ export default function PublicClock() {
 
   const accent = safeButtonAccent(link?.brand?.primaryColor || FALLBACK_ACCENT);
 
+  const captureClockInGps = useCallback((): Promise<GpsReading> => {
+    const CLOCK_IN_GPS_CAP_MS = 4500;
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (reading: GpsReading) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(reading);
+      };
+      const timer = window.setTimeout(() => {
+        done({ gps: null, gpsStatus: "timeout" });
+      }, CLOCK_IN_GPS_CAP_MS);
+      void captureGps(undefined, CLOCK_IN_GPS_CAP_MS).then(done);
+    });
+  }, []);
+
   const clockIn = useCallback(
     async (e: FormEvent) => {
       e.preventDefault();
@@ -492,7 +510,7 @@ export default function PublicClock() {
       const idemKey = newIdempotencyKey();
       const tz = deviceTimezone();
       setBusy("Getting your location…");
-      const reading = await captureGps();
+      const reading = await captureClockInGps();
       if (reading.gpsStatus === "denied") {
         setShowLocationGuide(true);
       }
@@ -561,7 +579,7 @@ export default function PublicClock() {
         setBusy(null);
       }
     },
-    [base, link?.timezone, profile, token],
+    [base, captureClockInGps, link?.timezone, profile, token],
   );
 
   const clockOut = useCallback(
@@ -784,6 +802,16 @@ export default function PublicClock() {
     void flushQueues().finally(() => setFlushingNow(false));
   };
 
+  if (view.kind === "missing") {
+    return (
+      <PublicDeadLink
+        eyebrow="Shift time clock"
+        title="Time clock link unavailable."
+        message={view.message}
+      />
+    );
+  }
+
   return (
     <PublicClockShell brand={link?.brand ?? null} label={link?.label}>
       {lostPunch ? (
@@ -803,11 +831,41 @@ export default function PublicClock() {
           onSendNow={handleManualFlush}
         />
       ) : null}
-      {view.kind === "loading" ? <p style={muted}>Loading…</p> : null}
-      {view.kind === "missing" ? (
-        <div style={card}>
-          <h1 style={h1}>Link unavailable</h1>
-          <p style={{ ...muted, marginTop: 8 }}>{view.message}</p>
+      {view.kind === "loading" ? (
+        <div
+          style={card}
+          aria-busy="true"
+          aria-label="Loading time clock"
+          data-testid="public-clock-skeleton"
+        >
+          <div className="skeleton-block rounded" style={{ height: 22, width: "48%" }} />
+          <div
+            className="skeleton-block rounded"
+            style={{ height: 14, width: "78%", marginTop: 10 }}
+          />
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 10,
+              marginTop: 16,
+            }}
+          >
+            <div className="skeleton-block rounded-xl" style={{ height: 46 }} />
+            <div className="skeleton-block rounded-xl" style={{ height: 46 }} />
+          </div>
+          <div
+            className="skeleton-block rounded-xl"
+            style={{ height: 46, marginTop: 12 }}
+          />
+          <div
+            className="skeleton-block rounded-xl"
+            style={{ height: 46, marginTop: 12 }}
+          />
+          <div
+            className="skeleton-block rounded-xl"
+            style={{ height: 50, marginTop: 18 }}
+          />
         </div>
       ) : null}
       {view.kind === "form" ? (
@@ -990,11 +1048,12 @@ export function QueuedPunchBanner({
           disabled={flushing}
           onClick={onSendNow}
           style={{
+            minHeight: 44,
             background: "#fff",
             border: "1px solid #92400e",
             color: "#78350f",
-            borderRadius: 8,
-            padding: "6px 12px",
+            borderRadius: 10,
+            padding: "10px 14px",
             fontSize: 13,
             fontWeight: 600,
             cursor: flushing ? "wait" : "pointer",
@@ -1039,11 +1098,12 @@ export function LostPunchAlert({
           type="button"
           onClick={onDismiss}
           style={{
+            minHeight: 44,
             background: "#fff",
             border: "1px solid #b91c1c",
             color: "#7f1d1d",
-            borderRadius: 8,
-            padding: "6px 12px",
+            borderRadius: 10,
+            padding: "10px 14px",
             fontSize: 13,
             fontWeight: 600,
             cursor: "pointer",
@@ -1734,8 +1794,12 @@ const facts: CSSProperties = {
   borderBottom: "1px solid rgba(28, 25, 23, 0.08)",
 };
 const linkBtn: CSSProperties = {
-  display: "block",
-  margin: "14px auto 0",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  minHeight: 44,
+  padding: "8px 12px",
+  margin: "10px auto 0",
   background: "transparent",
   border: "none",
   color: "#57534e",

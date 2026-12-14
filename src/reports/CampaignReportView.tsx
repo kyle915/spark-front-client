@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import CampaignPhotoHighlights from "./CampaignPhotoHighlights";
 import { getGoogleMapsApiKey } from "@/shared/map/mapsApiKey";
 import { RecapKpiStrip, type RecapKpiItem } from "@/recap/RecapDetailShell";
@@ -124,6 +125,27 @@ const parseCoords = (
 const locationLabel = (e: CampaignReportEventRow): string => {
   const place = [e.city, e.state].filter(Boolean).join(", ");
   return [e.locationName, place].filter(Boolean).join(" · ") || "—";
+};
+
+const SortIcon: React.FC<{ active: boolean; dir: "asc" | "desc" }> = ({
+  active,
+  dir,
+}) => {
+  if (!active) {
+    return (
+      <ArrowUpDown
+        size={12}
+        strokeWidth={1.75}
+        className="opacity-45 shrink-0"
+        aria-hidden="true"
+      />
+    );
+  }
+  return dir === "asc" ? (
+    <ArrowUp size={12} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+  ) : (
+    <ArrowDown size={12} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+  );
 };
 
 const SectionHeading: React.FC<{
@@ -602,8 +624,8 @@ const CampaignReportView: React.FC<{
                       className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
                       style={{ color: "inherit", fontWeight: 500 }}
                     >
-                      Event
-                      {eventSort.key === "name" ? (eventSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                      <span>Event</span>
+                      <SortIcon active={eventSort.key === "name"} dir={eventSort.dir} />
                     </button>
                   </th>
                   <th
@@ -622,8 +644,8 @@ const CampaignReportView: React.FC<{
                       className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
                       style={{ color: "inherit", fontWeight: 500 }}
                     >
-                      Date
-                      {eventSort.key === "date" ? (eventSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                      <span>Date</span>
+                      <SortIcon active={eventSort.key === "date"} dir={eventSort.dir} />
                     </button>
                   </th>
                   <th
@@ -642,8 +664,8 @@ const CampaignReportView: React.FC<{
                       className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
                       style={{ color: "inherit", fontWeight: 500 }}
                     >
-                      Location
-                      {eventSort.key === "location" ? (eventSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                      <span>Location</span>
+                      <SortIcon active={eventSort.key === "location"} dir={eventSort.dir} />
                     </button>
                   </th>
                   <th
@@ -662,8 +684,8 @@ const CampaignReportView: React.FC<{
                       className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
                       style={{ color: "inherit", fontWeight: 500 }}
                     >
-                      Recaps
-                      {eventSort.key === "recapCount" ? (eventSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                      <span>Recaps</span>
+                      <SortIcon active={eventSort.key === "recapCount"} dir={eventSort.dir} />
                     </button>
                   </th>
                 </tr>

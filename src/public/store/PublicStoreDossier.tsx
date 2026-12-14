@@ -1,6 +1,20 @@
-import React, { useEffect, useMemo, useState, type FormEvent } from "react";
+import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useParams } from "react-router";
-import { Archive, Check, CheckCircle2, Copy, Download, Link2, Printer, Send } from "lucide-react";
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  Download,
+  Link2,
+  Printer,
+  Send,
+} from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import {
@@ -80,6 +94,13 @@ interface StoreDossierStoreData {
     demoWeekLiftPct?: number | null;
     postDemoHaloPct?: number | null;
     weeks?: Array<{ label: string; avgUnits: number; liftPct?: number | null }>;
+  } | null;
+  rebates?: {
+    submitted: number;
+    validated: number;
+    paid: number;
+    receiptPurchaseTotal?: number | null;
+    redemptionRatePct?: number | null;
   } | null;
   visits: Array<{
     date?: string | null;
@@ -247,6 +268,24 @@ function buildStoreDossierCsv(
     }
   }
 
+  if (store.rebates && store.rebates.submitted > 0) {
+    rows.push([]);
+    rows.push(["Consumer Rebate Redemptions"]);
+    rows.push(["Metric", "Value"]);
+    rows.push(["Submitted", store.rebates.submitted]);
+    rows.push(["Validated", store.rebates.validated]);
+    rows.push(["Paid", store.rebates.paid]);
+    if (store.rebates.receiptPurchaseTotal != null) {
+      rows.push([
+        "Receipt Purchase Total",
+        `$${store.rebates.receiptPurchaseTotal.toFixed(2)}`,
+      ]);
+    }
+    if (store.rebates.redemptionRatePct != null) {
+      rows.push(["Redemption Rate %", `${store.rebates.redemptionRatePct}%`]);
+    }
+  }
+
   if (store.products && store.products.length > 0) {
     rows.push([]);
     rows.push(["Product Breakdown"]);
@@ -279,6 +318,51 @@ function buildStoreDossierCsv(
     .map((r) => r.map(escapeCsvCell).join(","))
     .join("\r\n");
 }
+
+function buildStoreBriefWithRebates(
+  brandName: string,
+  store: StoreDossierStoreData,
+  location: string,
+): string {
+  const base = formatStoreDossierBrief(brandName, store, location);
+  if (!store.rebates || store.rebates.submitted <= 0) return base;
+  const parts = [
+    `${store.rebates.submitted.toLocaleString("en-US")} submitted`,
+    `${store.rebates.validated.toLocaleString("en-US")} validated`,
+    `${store.rebates.paid.toLocaleString("en-US")} paid`,
+    store.rebates.receiptPurchaseTotal != null
+      ? `$${store.rebates.receiptPurchaseTotal.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })} receipt volume`
+      : null,
+    store.rebates.redemptionRatePct != null
+      ? `${store.rebates.redemptionRatePct.toFixed(1)}% redemption rate`
+      : null,
+  ].filter(Boolean);
+  return `${base}\nConsumer rebates: ${parts.join(" · ")}`;
+}
+
+const DossierSortIcon: React.FC<{ active: boolean; dir: "asc" | "desc" }> = ({
+  active,
+  dir,
+}) => {
+  if (!active) {
+    return (
+      <ArrowUpDown
+        size={12}
+        strokeWidth={1.75}
+        className="opacity-45 shrink-0"
+        aria-hidden="true"
+      />
+    );
+  }
+  return dir === "asc" ? (
+    <ArrowUp size={12} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+  ) : (
+    <ArrowDown size={12} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+  );
+};
 
 type StoreBuyerIntent = "sample_cases" | "expansion_doors" | "buyer_call";
 
@@ -771,8 +855,17 @@ export const PublicStoreDossier: React.FC = () => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
   const [zipBusy, setZipBusy] = useState(false);
+  const [mobileExportOpen, setMobileExportOpen] = useState(false);
+  const mobileExportRef = useRef<HTMLDivElement | null>(null);
   const [showAllVisits, setShowAllVisits] = useState(false);
   const [showAllQuotes, setShowAllQuotes] = useState(false);
+
+  useDismissableLayer(
+    mobileExportOpen,
+    () => setMobileExportOpen(false),
+    mobileExportRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
   const [prodSort, setProdSort] = useState<{
     key: "label" | "samples" | "sold" | "conv";
     dir: "asc" | "desc";
@@ -957,6 +1050,57 @@ export const PublicStoreDossier: React.FC = () => {
     boxShadow: "0 1px 3px rgba(20, 22, 15, 0.04)",
   };
 
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      /* ignore clipboard restrictions */
+    }
+  };
+
+  const handleCopyBrief = async () => {
+    const brief = buildStoreBriefWithRebates(brandName, store, location);
+    try {
+      await navigator.clipboard.writeText(brief);
+      setCopiedBrief(true);
+      window.setTimeout(() => setCopiedBrief(false), 2000);
+    } catch {
+      /* ignore clipboard restrictions */
+    }
+  };
+
+  const handleExportCsv = () => {
+    const csv = buildStoreDossierCsv(brandName, store, location);
+    downloadCsvFile(
+      sanitizeCsvFilename(`${brandName}-${store.name}`, "store-dossier"),
+      csv,
+    );
+  };
+
+  const handleDownloadPhotosZip = async () => {
+    if (zipBusy || allPhotos.length === 0) return;
+    setZipBusy(true);
+    try {
+      const zipName = buildRecapPhotosZipFilename({
+        brand: brandName,
+        store: store.name,
+        date: store.totals.lastVisit ?? undefined,
+        fallback: "store-photos",
+      });
+      await downloadRecapPhotosZip(
+        allPhotos.map((p) => ({
+          url: p.url,
+          prefix: [p.eventDate, p.category].filter(Boolean).join("_"),
+        })),
+        zipName,
+      );
+    } finally {
+      setZipBusy(false);
+    }
+  };
+
   return (
     <PublicPaperAppearanceGuard className="min-h-dvh">
       <div data-public-leavebehind="store-dossier">
@@ -968,116 +1112,178 @@ export const PublicStoreDossier: React.FC = () => {
         actions={
           <div
             data-no-print="true"
-            className="no-print print:hidden spark-leavebehind-toolbar flex flex-wrap items-center justify-end gap-2 shrink-0"
+            className="no-print print:hidden spark-leavebehind-toolbar flex items-center justify-end gap-2 shrink-0"
           >
-            <button
-              type="button"
-              data-testid="dossier-copy-link-btn"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(window.location.href);
-                  setCopiedLink(true);
-                  window.setTimeout(() => setCopiedLink(false), 2000);
-                } catch {
-                  /* ignore clipboard restrictions */
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-              style={{
-                background: "#ffffff",
-                color: ink,
-                border: `1px solid ${border}`,
-              }}
-            >
-              {copiedLink ? (
-                <Check size={13} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
-              ) : (
-                <Link2 size={13} strokeWidth={1.9} aria-hidden="true" />
-              )}
-              <span>{copiedLink ? "Link copied" : "Copy link"}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="dossier-copy-brief-btn"
-              onClick={async () => {
-                const brief = formatStoreDossierBrief(brandName, store, location);
-                try {
-                  await navigator.clipboard.writeText(brief);
-                  setCopiedBrief(true);
-                  window.setTimeout(() => setCopiedBrief(false), 2000);
-                } catch {
-                  /* ignore clipboard restrictions */
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-              style={{
-                background: "#ffffff",
-                color: ink,
-                border: `1px solid ${border}`,
-              }}
-            >
-              {copiedBrief ? (
-                <Check size={13} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
-              ) : (
-                <Copy size={13} strokeWidth={1.9} aria-hidden="true" />
-              )}
-              <span>{copiedBrief ? "Brief copied" : "Copy Store Brief"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const csv = buildStoreDossierCsv(brandName, store, location);
-                downloadCsvFile(
-                  sanitizeCsvFilename(`${brandName}-${store.name}`, "store-dossier"),
-                  csv,
-                );
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-              style={{
-                background: "#ffffff",
-                color: ink,
-                border: `1px solid ${border}`,
-              }}
-            >
-              <Download size={13} strokeWidth={1.9} aria-hidden="true" />
-              <span>Export CSV</span>
-            </button>
-            {allPhotos.length > 0 ? (
+            <div className="hidden sm:inline-flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
-                disabled={zipBusy}
-                onClick={async () => {
-                  if (zipBusy) return;
-                  setZipBusy(true);
-                  try {
-                    const zipName = buildRecapPhotosZipFilename({
-                      brand: brandName,
-                      store: store.name,
-                      date: store.totals.lastVisit ?? undefined,
-                      fallback: "store-photos",
-                    });
-                    await downloadRecapPhotosZip(
-                      allPhotos.map((p) => ({
-                        url: p.url,
-                        prefix: [p.eventDate, p.category].filter(Boolean).join("_"),
-                      })),
-                      zipName,
-                    );
-                  } finally {
-                    setZipBusy(false);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                data-testid="dossier-copy-link-btn"
+                onClick={() => void handleCopyLink()}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 style={{
                   background: "#ffffff",
                   color: ink,
                   border: `1px solid ${border}`,
                 }}
               >
-                <Archive size={13} strokeWidth={1.9} aria-hidden="true" />
-                <span>{zipBusy ? "Zipping…" : "Photos (.zip)"}</span>
+                {copiedLink ? (
+                  <Check size={13} strokeWidth={1.75} style={{ color: okInk }} aria-hidden="true" />
+                ) : (
+                  <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                )}
+                <span>{copiedLink ? "Link copied" : "Copy link"}</span>
               </button>
-            ) : null}
+              <button
+                type="button"
+                data-testid="dossier-copy-brief-btn"
+                onClick={() => void handleCopyBrief()}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                style={{
+                  background: "#ffffff",
+                  color: ink,
+                  border: `1px solid ${border}`,
+                }}
+              >
+                {copiedBrief ? (
+                  <Check size={13} strokeWidth={1.75} style={{ color: okInk }} aria-hidden="true" />
+                ) : (
+                  <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                )}
+                <span>{copiedBrief ? "Brief copied" : "Copy Store Brief"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                style={{
+                  background: "#ffffff",
+                  color: ink,
+                  border: `1px solid ${border}`,
+                }}
+              >
+                <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Export CSV</span>
+              </button>
+              {allPhotos.length > 0 ? (
+                <button
+                  type="button"
+                  disabled={zipBusy}
+                  onClick={() => void handleDownloadPhotosZip()}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  style={{
+                    background: "#ffffff",
+                    color: ink,
+                    border: `1px solid ${border}`,
+                  }}
+                >
+                  <Archive size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{zipBusy ? "Zipping…" : "Photos (.zip)"}</span>
+                </button>
+              ) : null}
+            </div>
+
+            <div ref={mobileExportRef} className="relative sm:hidden">
+              <button
+                type="button"
+                data-testid="dossier-mobile-export-btn"
+                aria-haspopup="menu"
+                aria-expanded={mobileExportOpen}
+                onClick={() => setMobileExportOpen((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                style={{
+                  background: "#ffffff",
+                  color: ink,
+                  border: `1px solid ${border}`,
+                }}
+              >
+                <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Export</span>
+                <ChevronDown
+                  size={12}
+                  strokeWidth={1.75}
+                  className={`transition-transform duration-150 ${mobileExportOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+              {mobileExportOpen ? (
+                <div
+                  role="menu"
+                  aria-label="Export store dossier actions"
+                  data-testid="dossier-mobile-export-menu"
+                  className="absolute right-0 mt-1.5 w-48 rounded-xl p-1.5 z-30 space-y-0.5"
+                  style={{
+                    background: "#ffffff",
+                    border: `1px solid ${border}`,
+                    boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      void handleCopyLink();
+                      setMobileExportOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    style={{ color: ink }}
+                  >
+                    {copiedLink ? (
+                      <Check size={13} strokeWidth={1.75} style={{ color: okInk }} aria-hidden="true" />
+                    ) : (
+                      <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    <span>{copiedLink ? "Link copied" : "Copy link"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      void handleCopyBrief();
+                      setMobileExportOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    style={{ color: ink }}
+                  >
+                    {copiedBrief ? (
+                      <Check size={13} strokeWidth={1.75} style={{ color: okInk }} aria-hidden="true" />
+                    ) : (
+                      <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    <span>{copiedBrief ? "Brief copied" : "Copy Store Brief"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileExportOpen(false);
+                      handleExportCsv();
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    style={{ color: ink }}
+                  >
+                    <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Export CSV</span>
+                  </button>
+                  {allPhotos.length > 0 ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={zipBusy}
+                      onClick={() => {
+                        setMobileExportOpen(false);
+                        void handleDownloadPhotosZip();
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-50"
+                      style={{ color: ink }}
+                    >
+                      <Archive size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>{zipBusy ? "Zipping…" : "Photos (.zip)"}</span>
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
             <button
               type="button"
               onClick={() => window.print()}
@@ -1088,7 +1294,7 @@ export const PublicStoreDossier: React.FC = () => {
                 border: "1px solid #14160f",
               }}
             >
-              <Printer size={13} strokeWidth={1.9} aria-hidden="true" />
+              <Printer size={13} strokeWidth={1.75} aria-hidden="true" />
               <span>Print / Save PDF</span>
             </button>
           </div>
@@ -1319,6 +1525,58 @@ export const PublicStoreDossier: React.FC = () => {
             </section>
           ) : null}
 
+          {store.rebates && store.rebates.submitted > 0 ? (
+            <section
+              aria-label="Consumer rebate redemptions"
+              data-testid="store-dossier-rebates"
+              className="rounded-2xl p-5 space-y-3 spark-print-keep-together"
+              style={paperCardStyle}
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
+                  Consumer Rebate Redemptions
+                </h2>
+                <span className="text-xs tab-num" style={{ color: muted }}>
+                  Verified shopper receipts at this door
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm tab-num">
+                <div>
+                  <p className="text-xs m-0" style={{ color: muted }}>Submitted</p>
+                  <p className="font-bold m-0 mt-0.5" style={{ color: ink }}>
+                    {store.rebates.submitted.toLocaleString("en-US")}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs m-0" style={{ color: muted }}>Validated / Paid</p>
+                  <p className="font-bold m-0 mt-0.5" style={{ color: okInk }}>
+                    {store.rebates.validated.toLocaleString("en-US")} /{" "}
+                    {store.rebates.paid.toLocaleString("en-US")}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs m-0" style={{ color: muted }}>Receipt purchase total</p>
+                  <p className="font-bold m-0 mt-0.5" style={{ color: ink }}>
+                    {store.rebates.receiptPurchaseTotal != null
+                      ? `$${store.rebates.receiptPurchaseTotal.toLocaleString("en-US", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}`
+                      : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs m-0" style={{ color: muted }}>Redemption rate</p>
+                  <p className="font-bold m-0 mt-0.5" style={{ color: ink }}>
+                    {store.rebates.redemptionRatePct != null
+                      ? `${store.rebates.redemptionRatePct.toFixed(1)}%`
+                      : "—"}
+                  </p>
+                </div>
+              </div>
+            </section>
+          ) : null}
+
           {store.products && store.products.length > 0 ? (
             <section
               aria-label="Product breakdown"
@@ -1356,8 +1614,8 @@ export const PublicStoreDossier: React.FC = () => {
                           className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
                           style={{ color: "inherit" }}
                         >
-                          SKU
-                          {prodSort.key === "label" ? (prodSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                          <span>SKU</span>
+                          <DossierSortIcon active={prodSort.key === "label"} dir={prodSort.dir} />
                         </button>
                       </th>
                       <th
@@ -1376,8 +1634,8 @@ export const PublicStoreDossier: React.FC = () => {
                           className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
                           style={{ color: "inherit" }}
                         >
-                          Samples
-                          {prodSort.key === "samples" ? (prodSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                          <span>Samples</span>
+                          <DossierSortIcon active={prodSort.key === "samples"} dir={prodSort.dir} />
                         </button>
                       </th>
                       <th
@@ -1396,8 +1654,8 @@ export const PublicStoreDossier: React.FC = () => {
                           className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
                           style={{ color: "inherit" }}
                         >
-                          Units Sold
-                          {prodSort.key === "sold" ? (prodSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                          <span>Units Sold</span>
+                          <DossierSortIcon active={prodSort.key === "sold"} dir={prodSort.dir} />
                         </button>
                       </th>
                       <th
@@ -1416,8 +1674,8 @@ export const PublicStoreDossier: React.FC = () => {
                           className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
                           style={{ color: "inherit" }}
                         >
-                          Conversion %
-                          {prodSort.key === "conv" ? (prodSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                          <span>Conversion %</span>
+                          <DossierSortIcon active={prodSort.key === "conv"} dir={prodSort.dir} />
                         </button>
                       </th>
                     </tr>
@@ -1614,8 +1872,8 @@ export const PublicStoreDossier: React.FC = () => {
                           className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
                           style={{ color: "inherit" }}
                         >
-                          Date
-                          {visitSort.key === "date" ? (visitSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                          <span>Date</span>
+                          <DossierSortIcon active={visitSort.key === "date"} dir={visitSort.dir} />
                         </button>
                       </th>
                       <th
@@ -1634,8 +1892,8 @@ export const PublicStoreDossier: React.FC = () => {
                           className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
                           style={{ color: "inherit" }}
                         >
-                          Sampled
-                          {visitSort.key === "consumers" ? (visitSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                          <span>Sampled</span>
+                          <DossierSortIcon active={visitSort.key === "consumers"} dir={visitSort.dir} />
                         </button>
                       </th>
                       <th
@@ -1654,8 +1912,8 @@ export const PublicStoreDossier: React.FC = () => {
                           className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
                           style={{ color: "inherit" }}
                         >
-                          Units sold
-                          {visitSort.key === "unitsSold" ? (visitSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                          <span>Units sold</span>
+                          <DossierSortIcon active={visitSort.key === "unitsSold"} dir={visitSort.dir} />
                         </button>
                       </th>
                       <th
@@ -1674,8 +1932,8 @@ export const PublicStoreDossier: React.FC = () => {
                           className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
                           style={{ color: "inherit" }}
                         >
-                          Conv %
-                          {visitSort.key === "conversion" ? (visitSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                          <span>Conv %</span>
+                          <DossierSortIcon active={visitSort.key === "conversion"} dir={visitSort.dir} />
                         </button>
                       </th>
                     </tr>

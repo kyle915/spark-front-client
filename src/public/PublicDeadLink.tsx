@@ -48,7 +48,7 @@ export default function PublicDeadLink({
         >
           <SparkIllustration kind="dead-link" size="md" className="mb-5" />
           <p
-            className="mono text-[10px] font-semibold uppercase mb-2"
+            className="mono text-xs font-semibold uppercase mb-2"
             style={{
               letterSpacing: "0.2em",
               color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))",

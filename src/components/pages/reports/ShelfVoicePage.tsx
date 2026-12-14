@@ -21,7 +21,6 @@ import {
   Copy,
   Download,
   FileText,
-  HelpCircle,
   MessageSquare,
   Printer,
   Search,
@@ -61,6 +60,7 @@ import {
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import { SparkInfoTip } from "@/shared/SparkInfoTip";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import type { PhotoLightboxItem } from "@/shared/PhotoLightbox";
@@ -126,68 +126,14 @@ const ShelfMetricExplainer: React.FC<{
   term: string;
   summary: string;
   formula?: string;
-  align?: "left" | "right";
-}> = ({ id, term, summary, formula, align = "left" }) => {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLSpanElement | null>(null);
-
-  useDismissableLayer(open, () => setOpen(false), wrapRef, {
-    priority: LAYER_PRIORITY.POPOVER,
-  });
-
-  return (
-    <span ref={wrapRef} className="relative inline-flex items-center">
-      <button
-        type="button"
-        data-testid={`shelf-explainer-${id}`}
-        aria-label={`Explain ${term}`}
-        aria-expanded={open}
-        aria-controls={`shelf-explainer-popover-${id}`}
-        title={`${term}: ${summary}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen((v) => !v);
-        }}
-        className="inline-flex items-center justify-center rounded-full p-0.5 cursor-pointer bg-transparent border-0 transition-colors hover:text-[var(--spark-text)]"
-        style={META}
-      >
-        <HelpCircle size={13} strokeWidth={1.85} aria-hidden="true" />
-      </button>
-      {open ? (
-        <div
-          id={`shelf-explainer-popover-${id}`}
-          data-testid={`shelf-explainer-popover-${id}`}
-          role="note"
-          className={`absolute top-full mt-1.5 z-40 w-64 sm:w-72 rounded-xl p-3 text-left text-xs leading-relaxed font-normal normal-case tracking-normal ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
-          style={{
-            background: "var(--spark-surface)",
-            border: "1px solid var(--spark-border)",
-            boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0, 0, 0, 0.16))",
-            color: "var(--spark-text-secondary)",
-          }}
-        >
-          <p className="font-semibold m-0 mb-1" style={TEXT}>
-            {term}
-          </p>
-          <p className="m-0">{summary}</p>
-          {formula ? (
-            <p
-              className="mono text-xs m-0 mt-1.5 pt-1.5"
-              style={{
-                color: "var(--spark-text-meta)",
-                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-              }}
-            >
-              {formula}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-    </span>
-  );
-};
+}> = ({ id, term, summary, formula }) => (
+  <span data-testid={`shelf-explainer-${id}`} className="inline-flex items-center">
+    <SparkInfoTip
+      label={`Explain ${term}`}
+      note={formula ? `${term}: ${summary} (${formula})` : `${term}: ${summary}`}
+    />
+  </span>
+);
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const FIELD_STYLE = {
   border: "1px solid var(--spark-border)",
@@ -695,7 +641,6 @@ const ShelfVoiceBody: React.FC<{
                 id="oos-gap-vs-not-found"
                 term="OOS Gap vs. Not Found"
                 summary="Not found means zero units were located on the shelf during the audit. OOS gap means your product was on shelf, but empty holes or low-stock gaps appeared in the facing block."
-                align="right"
               />
             </span>
             <AlertTriangle

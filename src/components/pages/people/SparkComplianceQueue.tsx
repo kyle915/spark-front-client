@@ -362,7 +362,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
                 >
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className="mono text-[10px] font-semibold"
+                      className="label-mini font-semibold"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       CONFIDENCE: {ai.confidence}
@@ -583,6 +583,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   const [filter, setFilter] = useState<QueueFilter>("pending");
   const [docType, setDocType] = useState("");
   const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState<number>(120);
   const [fetchKey, setFetchKey] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [scanningId, setScanningId] = useState<string | null>(null);
@@ -630,9 +631,9 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
       verificationStatus: filter === "pending" ? "pending" : null,
       docType: docType || null,
       expiringWithinDays: filter === "expiring" ? 30 : filter === "expired" ? 0 : null,
-      limit: 120,
+      limit,
     }),
-    [filter, docType],
+    [filter, docType, limit],
   );
 
   const data = useLazyLoadQuery<QueueQueryType>(ComplianceDocumentsQueueQuery, vars, {
@@ -1067,6 +1068,10 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   };
 
   const bulkBusy = bulkProgress !== null;
+  const loadedCount = (data.complianceDocumentsQueue ?? []).length;
+  const isWindowTruncated =
+    (rows.length >= limit || loadedCount >= limit) &&
+    summary.totalAttentionCount > Math.min(rows.length, loadedCount);
 
   const body = (
     <div className={`space-y-5 ${selectedVisibleIds.length > 0 ? "pb-28 md:pb-20" : ""}`}>
@@ -1263,6 +1268,49 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
         </div>
       </div>
 
+      {/* Query-cap truncation notice */}
+      {isWindowTruncated ? (
+        <div
+          data-testid="compliance-cap-banner"
+          role="status"
+          className="spark-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+          style={{
+            borderColor: "rgba(239,90,42,0.35)",
+            background: "rgba(239,90,42,0.06)",
+          }}
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertTriangle
+              size={15}
+              strokeWidth={1.75}
+              className="shrink-0 mt-0.5"
+              style={{ color: "var(--spark-orange)" }}
+              aria-hidden="true"
+            />
+            <p className="m-0 leading-relaxed" style={{ color: "var(--spark-text-secondary)" }}>
+              <strong className="font-semibold text-spark-text">
+                Showing {loadedCount} of {summary.totalAttentionCount} credentials needing attention.
+              </strong>{" "}
+              The table, bulk actions, and CSV export reflect the currently loaded {limit}-row window — narrow by credential type or expand the loaded window.
+            </p>
+          </div>
+          {limit < 300 ? (
+            <button
+              type="button"
+              onClick={() => startTransition(() => setLimit(300))}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer transition hover:opacity-85"
+              style={{
+                background: "var(--spark-surface)",
+                color: "var(--spark-text)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              Load up to 300
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Queue List */}
       {rows.length === 0 ? (
         <SparkEmptyState
@@ -1409,7 +1457,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                           >
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className="mono text-[10px] font-semibold"
+                                className="label-mini font-semibold"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
                                 AI CHECK ({ai.confidence})

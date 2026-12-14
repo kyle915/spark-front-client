@@ -1961,7 +1961,7 @@ export const AskAiModal: React.FC<{
                           {dt.chart ? (
                             <Suspense
                               fallback={
-                                <div className="spark-skeleton h-44 rounded-lg mt-2" />
+                                <div className="skeleton-block h-44 rounded-lg mt-2" />
                               }
                             >
                               <LazyAiChartView chart={dt.chart} />

@@ -20,6 +20,7 @@ import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SidebarTabCount from "@/shared/SidebarTabCount";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import {
@@ -1101,10 +1102,10 @@ export default function SparkWalkups() {
   };
 
   return (
-    <div className="p-5 md:p-8 w-full max-w-7xl mx-auto">
+    <div className="w-full max-w-7xl mx-auto">
       <SparkPageHeader
         className="mb-4"
-        eyebrow="WORKSPACE"
+        eyebrow="Walk-ups"
         title="Walk-ups"
         support={
           tab === "codes"
@@ -1115,79 +1116,65 @@ export default function SparkWalkups() {
         }
       />
 
-      <div
-        role="tablist"
-        aria-label="Walk-ups sections"
-        className="flex items-center gap-5 mb-5"
-        style={{ borderBottom: "1px solid var(--spark-border)" }}
-      >
-        {(
-          [
-            ["codes", "Standing codes"],
-            ["queue", "Walk-ups"],
-            ["clock", "Clock links"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className="text-sm pb-2"
-            style={{
-              background: "transparent",
-              border: "none",
-              borderBottom:
-                tab === id
-                  ? "2px solid var(--spark-ok-ink)"
-                  : "2px solid transparent",
-              color: tab === id ? "var(--spark-text)" : "var(--spark-text-meta)",
-              fontWeight: tab === id ? 600 : 500,
-              marginBottom: -1,
-              paddingLeft: 0,
-              paddingRight: 0,
-            }}
-          >
-            {label}
-            {id === "queue" ? <SidebarTabCount pick="pendingWalkups" /> : null}
-          </button>
-        ))}
+      {/* LeafTabs renders role="tablist" with Standing codes first (AGENTS.md) */}
+      <div className="mb-5">
+        <LeafTabs<WalkupsTab>
+          ariaLabel="Walk-ups sections"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { key: "codes", label: "Standing codes" },
+            {
+              key: "queue",
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <span>Walk-ups</span>
+                  <SidebarTabCount pick="pendingWalkups" />
+                </span>
+              ),
+            },
+            { key: "clock", label: "Clock links" },
+          ]}
+        />
       </div>
 
       {tab === "codes" ? (
-        <Suspense fallback={null}>
-          <StandingCheckinStudio />
-          <CheckinIssuesCard />
-          <div
-            className="spark-card p-4 mt-4 flex flex-wrap items-center justify-between gap-3"
-            style={{ border: "1px solid var(--spark-border)" }}
-          >
-            <div>
-              <p className="text-sm font-semibold">
-                BA Product Notes, Shopper FAQs &amp; Training Hub
-              </p>
-              <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
-                Brand knowledge sources, BA Q&amp;A gaps, training media, and readiness quizzes now live together in Brand Kit.
-              </p>
-            </div>
-            <Link
-              to="/brand-kit?tab=qa"
-              className="rounded-xl px-3.5 py-2 text-xs font-semibold no-underline"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
+        <ErrorBoundary key="walkups-codes">
+          <Suspense fallback={<PanelSkeleton label="Loading standing codes" />}>
+            <StandingCheckinStudio />
+            <CheckinIssuesCard />
+            <div
+              className="spark-card p-4 mt-4 flex flex-wrap items-center justify-between gap-3"
+              style={{ border: "1px solid var(--spark-border)" }}
             >
-              Open Brand Kit Q&amp;A →
-            </Link>
-          </div>
-        </Suspense>
+              <div>
+                <p className="text-sm font-semibold">
+                  BA Product Notes, Shopper FAQs &amp; Training Hub
+                </p>
+                <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                  Brand knowledge sources, BA Q&amp;A gaps, training media, and readiness quizzes now live together in Brand Kit.
+                </p>
+              </div>
+              <Link
+                to="/brand-kit?tab=qa"
+                className="rounded-xl px-3.5 py-2 text-xs font-semibold no-underline"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                Open Brand Kit Q&amp;A →
+              </Link>
+            </div>
+          </Suspense>
+        </ErrorBoundary>
       ) : tab === "clock" ? (
-        <Suspense fallback={null}>
-          <ClockLinks />
-        </Suspense>
+        <ErrorBoundary key="walkups-clock">
+          <Suspense fallback={<PanelSkeleton label="Loading clock links" />}>
+            <ClockLinks />
+          </Suspense>
+        </ErrorBoundary>
       ) : (
         <>
           <div className="mb-5">
@@ -1203,9 +1190,11 @@ export default function SparkWalkups() {
             />
           </div>
 
-          <Suspense fallback={<PanelSkeleton label="Loading walk-ups" />}>
-            <Inner filter={filter} refreshKey={refreshKey} bump={bump} />
-          </Suspense>
+          <ErrorBoundary key={`walkups-queue-${filter}-${refreshKey}`}>
+            <Suspense fallback={<PanelSkeleton label="Loading walk-ups" />}>
+              <Inner filter={filter} refreshKey={refreshKey} bump={bump} />
+            </Suspense>
+          </ErrorBoundary>
         </>
       )}
     </div>

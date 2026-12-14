@@ -3251,7 +3251,7 @@ body { background: var(--spark-bg); }
 /* Skeleton loading blocks — the route-level Suspense fallback
    (AppRouter.RouteFallback) and any per-page placeholders. Theme-aware:
    rides on the same surface tokens as cards, with a slow shimmer. */
-.skeleton-block {
+.skeleton-block, .spark-skeleton {
   border-radius: 12px;
   background: linear-gradient(
     100deg,
@@ -3267,7 +3267,7 @@ body { background: var(--spark-bg); }
   to { background-position: -80% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-block { animation: none; }
+  .skeleton-block, .spark-skeleton { animation: none; }
 }
 
 /* === Soft X a11y / composition polish (Untitled-inspired, Spark tokens) ===

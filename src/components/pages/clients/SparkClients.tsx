@@ -242,7 +242,7 @@ const Inner: React.FC = () => {
             <span>All Stakeholders ({directory.totalStakeholders})</span>
             {directory.awaitingSignInCount > 0 ? (
               <span
-                className="mono text-[10px] px-1.5 py-0.5 rounded-full"
+                className="label-mini px-1.5 py-0.5 rounded-full"
                 style={{
                   background: "var(--spark-warn-badge-bg)",
                   color: "var(--spark-warn-badge-ink)",
@@ -331,30 +331,22 @@ const Inner: React.FC = () => {
                 const isCurrentWorkspace =
                   String(activeTenantId ?? "") === String(c.tenantId ?? "");
                 return (
-                  <div
+                  <article
                     key={c.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() =>
-                      navigate(`/clients/${c.tenantId}`, {
-                        state: { clientName: c.name, clientEmail: c.email },
-                      })
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        navigate(`/clients/${c.tenantId}`, {
-                          state: { clientName: c.name, clientEmail: c.email },
-                        });
-                      }
-                    }}
                     className="spark-card hov p-5 text-left flex flex-col justify-between gap-3"
                     style={{
                       background: "var(--spark-surface)",
-                      cursor: "pointer",
                     }}
                   >
-                    <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(`/clients/${c.tenantId}`, {
+                          state: { clientName: c.name, clientEmail: c.email },
+                        })
+                      }
+                      className="flex items-center gap-3 w-full text-left bg-transparent border-0 p-0 cursor-pointer group"
+                    >
                       <div
                         className="display font-bold shrink-0"
                         style={{
@@ -371,7 +363,7 @@ const Inner: React.FC = () => {
                         {(c.name ?? "?").slice(0, 2).toUpperCase()}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-bold text-sm truncate">
+                        <p className="font-bold text-sm truncate group-hover:underline underline-offset-2 text-spark-text">
                           {c.name ?? "(unnamed)"}
                         </p>
                         <p
@@ -381,12 +373,12 @@ const Inner: React.FC = () => {
                           {c.email ?? "—"}
                         </p>
                       </div>
-                    </div>
+                    </button>
 
                     <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span
-                          className="mono text-[10px] px-2 py-0.5 rounded-full"
+                          className="text-xs px-2 py-0.5 rounded-full"
                           style={{
                             background: "var(--spark-surface-2)",
                             border: "1px solid var(--spark-border)",
@@ -403,7 +395,7 @@ const Inner: React.FC = () => {
                         </span>
                         {awaitingTotal > 0 ? (
                           <span
-                            className="mono text-[10px] px-2 py-0.5 rounded-full"
+                            className="text-xs px-2 py-0.5 rounded-full"
                             style={{
                               background: "var(--spark-warn-bg)",
                               border: "1px solid var(--spark-warn-border)",
@@ -419,15 +411,14 @@ const Inner: React.FC = () => {
                         {c.tenantId ? (
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
+                            onClick={() => {
                               setTenantId(String(c.tenantId));
                               showAlert(
                                 `Switched active workspace to ${c.name ?? "brand"}.`,
                                 "success",
                               );
                             }}
-                            className="text-[11px] font-semibold px-2 py-0.5 rounded-md cursor-pointer transition hover:opacity-85"
+                            className="text-xs font-semibold px-2 py-0.5 rounded-md cursor-pointer transition hover:opacity-85"
                             style={{
                               background: isCurrentWorkspace
                                 ? "var(--spark-ok-bg)"
@@ -441,18 +432,23 @@ const Inner: React.FC = () => {
                             {isCurrentWorkspace ? "Active" : "Switch workspace"}
                           </button>
                         ) : null}
-                        <span
-                          className="mono text-[10px]"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(`/clients/${c.tenantId}`, {
+                              state: { clientName: c.name, clientEmail: c.email },
+                            })
+                          }
+                          className="label-mini bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-2"
                           style={{
-                            letterSpacing: "0.16em",
                             color: "var(--spark-ok-ink)",
                           }}
                         >
                           VIEW
-                        </span>
+                        </button>
                       </div>
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
@@ -561,7 +557,7 @@ const Inner: React.FC = () => {
                         </span>
                         {isMulti ? (
                           <span
-                            className="mono text-[10px] px-2 py-0.5 rounded-full font-semibold"
+                            className="label-mini px-2 py-0.5 rounded-full font-semibold"
                             style={{
                               background: "rgba(95,184,239,0.14)",
                               border: "1px solid rgba(95,184,239,0.35)",
@@ -599,9 +595,8 @@ const Inner: React.FC = () => {
 
                     <div className="flex items-center gap-2 flex-wrap shrink-0">
                       <span
-                        className="mono text-[10px]"
+                        className="label-mini"
                         style={{
-                          letterSpacing: "0.12em",
                           color: activation.tone,
                           border: `1px solid ${activation.tone}`,
                           padding: "2px 8px",
@@ -615,9 +610,8 @@ const Inner: React.FC = () => {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleResend(person.email)}
-                        className="mono text-[10px] px-2.5 py-1 rounded-lg transition"
+                        className="label-mini px-2.5 py-1 rounded-lg transition"
                         style={{
-                          letterSpacing: "0.12em",
                           border: "1px solid var(--spark-border)",
                           background: "transparent",
                           color: justSent

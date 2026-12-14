@@ -4,9 +4,12 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   ArrowUpRight,
   Calendar,
@@ -643,97 +646,16 @@ const WorkbenchRecommendationRow: React.FC<{
                 </button>
               )}
 
-              <details className="relative" data-testid="action-row-overflow-menu">
-                <summary
-                  className="spark-btn-ghost !py-1.5 !px-2 list-none cursor-pointer inline-flex items-center justify-center [&::-webkit-details-marker]:hidden"
-                  aria-label="More store actions"
-                >
-                  <MoreHorizontal
-                    size={14}
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                </summary>
-                <div className="spark-popover absolute right-0 mt-1.5 z-30 min-w-[184px] rounded-xl p-1 flex flex-col gap-0.5 bg-spark-surface border border-spark-border shadow-[var(--spark-elev-2)]">
-                  {!triaged ? (
-                    <button
-                      type="button"
-                      data-testid="action-row-snooze-btn"
-                      onClick={(e) => {
-                        e.currentTarget
-                          .closest("details")
-                          ?.removeAttribute("open");
-                        onSnooze(item.id);
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
-                    >
-                      <Clock size={12} strokeWidth={1.75} aria-hidden="true" />
-                      <span>Snooze 7d</span>
-                    </button>
-                  ) : null}
-                  <a
-                    href={mailtoHref}
-                    data-testid="action-row-rmm-email-link"
-                    onClick={(e) => {
-                      e.currentTarget
-                        .closest("details")
-                        ?.removeAttribute("open");
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 no-underline transition-colors hover:bg-spark-surface-2 text-spark-text"
-                  >
-                    <Mail size={12} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Draft RMM email</span>
-                  </a>
-                  {!nonStore ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.currentTarget
-                            .closest("details")
-                            ?.removeAttribute("open");
-                          setOpenAction("hold");
-                        }}
-                        className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
-                      >
-                        Hold
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.currentTarget
-                            .closest("details")
-                            ?.removeAttribute("open");
-                          setOpenAction("restock");
-                        }}
-                        className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
-                      >
-                        Restock check
-                      </button>
-                      {retailerBanner ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.currentTarget
-                              .closest("details")
-                              ?.removeAttribute("open");
-                            useBuyerPackStore.getState().openBuyerPack({
-                              retailer: retailerBanner,
-                              startDate: item.periodStart ?? undefined,
-                              endDate: item.periodEnd ?? undefined,
-                              autoGenerate: true,
-                            });
-                          }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
-                          title={`Build a 1-click Buyer Pitch Pack for ${retailerBanner}`}
-                        >
-                          Buyer Pack
-                        </button>
-                      ) : null}
-                    </>
-                  ) : null}
-                </div>
-              </details>
+              <ActionRowOverflowMenu
+                triaged={triaged}
+                nonStore={nonStore}
+                mailtoHref={mailtoHref}
+                retailerBanner={retailerBanner}
+                periodStart={item.periodStart}
+                periodEnd={item.periodEnd}
+                onSnooze={() => onSnooze(item.id)}
+                onOpenAction={(action) => setOpenAction(action)}
+              />
             </>
           )}
         </div>
@@ -751,6 +673,208 @@ const WorkbenchRecommendationRow: React.FC<{
         />
       ) : null}
     </li>
+  );
+};
+
+type OverflowMenuPos = {
+  top: number;
+  left: number;
+  openUp: boolean;
+};
+
+const OVERFLOW_MENU_WIDTH = 184;
+const OVERFLOW_MENU_PAD = 12;
+const OVERFLOW_MENU_EST_HEIGHT = 204;
+
+function computeOverflowMenuPos(trigger: HTMLElement): OverflowMenuPos | null {
+  if (typeof window === "undefined") return null;
+  const rect = trigger.getBoundingClientRect();
+  const vw = window.innerWidth || 1024;
+  const vh = window.innerHeight || 768;
+  const clampedLeft = Math.max(
+    OVERFLOW_MENU_PAD,
+    Math.min(
+      vw - OVERFLOW_MENU_PAD - OVERFLOW_MENU_WIDTH,
+      rect.right - OVERFLOW_MENU_WIDTH,
+    ),
+  );
+  const spaceBelow = vh - rect.bottom;
+  const openUp = spaceBelow < OVERFLOW_MENU_EST_HEIGHT && rect.top > spaceBelow;
+  const top = openUp ? rect.top - 6 : rect.bottom + 6;
+  return { top, left: clampedLeft, openUp };
+}
+
+const ActionRowOverflowMenu: React.FC<{
+  triaged: boolean;
+  nonStore: boolean;
+  mailtoHref: string;
+  retailerBanner: string | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  onSnooze: () => void;
+  onOpenAction: (action: "hold" | "restock") => void;
+}> = ({
+  triaged,
+  nonStore,
+  mailtoHref,
+  retailerBanner,
+  periodStart,
+  periodEnd,
+  onSnooze,
+  onOpenAction,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<OverflowMenuPos | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const syncPos = useCallback(() => {
+    if (!triggerRef.current) return;
+    setPos(computeOverflowMenuPos(triggerRef.current));
+  }, []);
+
+  const closeMenu = useCallback(() => setOpen(false), []);
+
+  useDismissableLayer(open, closeMenu, menuRef, {
+    priority: LAYER_PRIORITY.MENU,
+    ignoreRefs: [triggerRef],
+  });
+
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+    syncPos();
+    const onReflow = () => syncPos();
+    window.addEventListener("scroll", onReflow, true);
+    window.addEventListener("resize", onReflow);
+    return () => {
+      window.removeEventListener("scroll", onReflow, true);
+      window.removeEventListener("resize", onReflow);
+    };
+  }, [open, syncPos]);
+
+  const menuPanel = open ? (
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label="More store actions"
+      className="spark-popover min-w-[184px] rounded-xl p-1 flex flex-col gap-0.5 bg-spark-surface border border-spark-border shadow-[var(--spark-elev-2)]"
+      style={
+        pos
+          ? {
+              position: "fixed",
+              top: pos.top,
+              left: pos.left,
+              transform: pos.openUp ? "translateY(-100%)" : undefined,
+              zIndex: 90,
+            }
+          : {
+              position: "fixed",
+              top: -9999,
+              left: -9999,
+              zIndex: 90,
+            }
+      }
+    >
+      {!triaged ? (
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="action-row-snooze-btn"
+          onClick={() => {
+            closeMenu();
+            onSnooze();
+          }}
+          className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+        >
+          <Clock size={12} strokeWidth={1.75} aria-hidden="true" />
+          <span>Snooze 7d</span>
+        </button>
+      ) : null}
+      <a
+        href={mailtoHref}
+        role="menuitem"
+        data-testid="action-row-rmm-email-link"
+        onClick={closeMenu}
+        className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 no-underline transition-colors hover:bg-spark-surface-2 text-spark-text"
+      >
+        <Mail size={12} strokeWidth={1.75} aria-hidden="true" />
+        <span>Draft RMM email</span>
+      </a>
+      {!nonStore ? (
+        <>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              closeMenu();
+              onOpenAction("hold");
+            }}
+            className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+          >
+            Hold
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              closeMenu();
+              onOpenAction("restock");
+            }}
+            className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+          >
+            Restock check
+          </button>
+          {retailerBanner ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                closeMenu();
+                useBuyerPackStore.getState().openBuyerPack({
+                  retailer: retailerBanner,
+                  startDate: periodStart ?? undefined,
+                  endDate: periodEnd ?? undefined,
+                  autoGenerate: true,
+                });
+              }}
+              className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+              title={`Build a 1-click Buyer Pitch Pack for ${retailerBanner}`}
+            >
+              Buyer Pack
+            </button>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  ) : null;
+
+  return (
+    <div className="relative" data-testid="action-row-overflow-menu">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label="More store actions"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (open) {
+            closeMenu();
+          } else {
+            syncPos();
+            setOpen(true);
+          }
+        }}
+        className="spark-btn-ghost !py-1.5 !px-2 cursor-pointer inline-flex items-center justify-center"
+      >
+        <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+      {menuPanel
+        ? typeof document !== "undefined" && document.body
+          ? createPortal(menuPanel, document.body)
+          : menuPanel
+        : null}
+    </div>
   );
 };
 

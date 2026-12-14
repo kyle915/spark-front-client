@@ -1324,21 +1324,27 @@ const InvoiceRow: React.FC<{
                         className="py-2 pl-2 text-right mono font-medium tabular-nums"
                         style={{ color: "var(--spark-text)" }}
                       >
-                        <div className="relative py-0.5 px-1.5">
-                          {lineBarPct > 0 ? (
-                            <span
-                              aria-hidden="true"
-                              data-magnitude-bar="line-amount"
-                              className="pointer-events-none absolute inset-y-0 left-0 rounded-sm"
-                              style={{
-                                width: `${lineBarPct}%`,
-                                background: "rgba(var(--spark-ink-rgb), 0.06)",
-                              }}
-                            />
-                          ) : null}
-                          <span className="relative z-[1]">
+                        <div className="py-0.5 px-1.5">
+                          <span>
                             {formatMoney(num(li.amount), invoice.currency)}
                           </span>
+                          <div
+                            className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
+                            style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                            aria-hidden="true"
+                          >
+                            {lineBarPct > 0 ? (
+                              <div
+                                data-magnitude-bar="line-amount"
+                                className="h-full w-full rounded-full transition-transform duration-200"
+                                style={{
+                                  transform: `scaleX(${Math.max(0, Math.min(1, lineBarPct / 100))})`,
+                                  transformOrigin: "left center",
+                                  background: "rgba(var(--spark-ink-rgb), 0.42)",
+                                }}
+                              />
+                            ) : null}
+                          </div>
                         </div>
                       </td>
                     </tr>
@@ -2934,19 +2940,25 @@ const UnbilledRevenueRollupCard: React.FC<{
                       }}
                     >
                       {row.estimatedRevenue > 0 ? (
-                        <div className="relative py-0.5 px-1.5">
-                          <span
-                            aria-hidden="true"
-                            data-magnitude-bar="unbilled-revenue"
-                            className="pointer-events-none absolute inset-y-0 left-0 rounded-sm"
-                            style={{
-                              width: `${computeMicroBarPct(row.estimatedRevenue, maxEstimatedRevenue)}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.06)",
-                            }}
-                          />
-                          <span className="relative z-[1]">
+                        <div className="py-0.5 px-1.5">
+                          <span>
                             {formatMoney(row.estimatedRevenue, "USD")}
                           </span>
+                          <div
+                            className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
+                            style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                            aria-hidden="true"
+                          >
+                            <div
+                              data-magnitude-bar="unbilled-revenue"
+                              className="h-full w-full rounded-full transition-transform duration-200"
+                              style={{
+                                transform: `scaleX(${Math.max(0, Math.min(1, computeMicroBarPct(row.estimatedRevenue, maxEstimatedRevenue) / 100))})`,
+                                transformOrigin: "left center",
+                                background: "rgba(var(--spark-ink-rgb), 0.42)",
+                              }}
+                            />
+                          </div>
                         </div>
                       ) : (
                         "Rate card needed"
@@ -3359,59 +3371,61 @@ export default function SparkBilling() {
 
         <SparkHubTabs tabs={BILLING_HUB_TABS} ariaLabel="Billing views" />
 
-        <Suspense fallback={<PanelSkeleton label="Loading invoices" />}>
-          <BillingLedgerBody
-            key={`${tenantId ?? "all"}-${readOnly ? "ro" : "rw"}`}
-            tenantId={tenantId}
-            status={status}
-            onStatusChange={setStatus}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            readOnly={readOnly}
-            refreshKey={refreshKey}
-            unbilledSlot={
-              !readOnly ? (
-                <ErrorBoundary fallback={null}>
-                  <Suspense
-                    fallback={
-                      <div
-                        className="min-h-[88px] spark-card p-4 flex items-center justify-between gap-4"
-                        aria-busy="true"
-                        aria-label="Loading unbilled completed shifts"
-                      >
-                        <div className="space-y-2">
-                          <div className="spark-skeleton h-3.5 w-44 rounded" />
-                          <div className="spark-skeleton h-3 w-64 rounded" />
+        <ErrorBoundary key={`billing-ledger-${tenantId ?? "all"}-${refreshKey}`}>
+          <Suspense fallback={<PanelSkeleton label="Loading invoices" />}>
+            <BillingLedgerBody
+              key={`${tenantId ?? "all"}-${readOnly ? "ro" : "rw"}`}
+              tenantId={tenantId}
+              status={status}
+              onStatusChange={setStatus}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              readOnly={readOnly}
+              refreshKey={refreshKey}
+              unbilledSlot={
+                !readOnly ? (
+                  <ErrorBoundary fallback={null}>
+                    <Suspense
+                      fallback={
+                        <div
+                          className="min-h-[88px] spark-card p-4 flex items-center justify-between gap-4"
+                          aria-busy="true"
+                          aria-label="Loading unbilled completed shifts"
+                        >
+                          <div className="space-y-2">
+                            <div className="skeleton-block h-3.5 w-44 rounded" />
+                            <div className="skeleton-block h-3 w-64 rounded" />
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="skeleton-block h-7 w-28 rounded-lg" />
+                            <div className="skeleton-block h-7 w-36 rounded-lg" />
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <div className="spark-skeleton h-7 w-28 rounded-lg" />
-                          <div className="spark-skeleton h-7 w-36 rounded-lg" />
-                        </div>
-                      </div>
-                    }
-                  >
-                    <UnbilledRevenueRollupCard
-                      windowPreset={rollupWindow}
-                      onChangeWindow={setRollupWindow}
-                      refreshKey={refreshKey}
-                      onGenerateForBrand={(target) => setGenerateTarget(target)}
-                      onBatchGenerated={refresh}
-                      batchSummary={batchSummary}
-                      onBatchSummaryChange={setBatchSummary}
-                      onInspectDraftInvoice={(invoiceNumber) => {
-                        setStatus("draft");
-                        setSearchQuery(invoiceNumber);
-                      }}
-                    />
-                  </Suspense>
-                </ErrorBoundary>
-              ) : null
-            }
-            onEdit={openEdit}
-            onChanged={refresh}
-            onMeta={onMeta}
-          />
-        </Suspense>
+                      }
+                    >
+                      <UnbilledRevenueRollupCard
+                        windowPreset={rollupWindow}
+                        onChangeWindow={setRollupWindow}
+                        refreshKey={refreshKey}
+                        onGenerateForBrand={(target) => setGenerateTarget(target)}
+                        onBatchGenerated={refresh}
+                        batchSummary={batchSummary}
+                        onBatchSummaryChange={setBatchSummary}
+                        onInspectDraftInvoice={(invoiceNumber) => {
+                          setStatus("draft");
+                          setSearchQuery(invoiceNumber);
+                        }}
+                      />
+                    </Suspense>
+                  </ErrorBoundary>
+                ) : null
+              }
+              onEdit={openEdit}
+              onChanged={refresh}
+              onMeta={onMeta}
+            />
+          </Suspense>
+        </ErrorBoundary>
       </div>
 
       {!readOnly && modalOpen && (

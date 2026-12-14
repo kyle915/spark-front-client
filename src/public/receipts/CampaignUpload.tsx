@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { ChevronDown } from "lucide-react";
 import useTenantPublic from "@/public/form/hooks/useTenantPublic";
@@ -467,8 +467,26 @@ const CampaignUpload: React.FC = () => {
 
   const submit = useCallback(async () => {
     if (submitting) return;
+    const focusById = (id: string) => {
+      if (typeof document === "undefined") return;
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      const focusable = el.matches("input, select, textarea, button")
+        ? el
+        : el.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled])");
+      focusable?.focus({ preventScroll: true });
+    };
+    if (preparing) {
+      setSubmitErr("Still preparing your receipt photo — one moment.");
+      focusById("campaign-receipt-photo-section");
+      return;
+    }
     if (!file) {
       setSubmitErr(errorCopy("image_required"));
+      focusById("campaign-receipt-photo-section");
       return;
     }
     if (!payoutHandle.trim()) {
@@ -477,6 +495,7 @@ const CampaignUpload: React.FC = () => {
           ? "Please enter your Venmo @handle so we can pay you."
           : "Please enter your PayPal email so we can pay you.",
       );
+      focusById("campaign-payout-handle");
       return;
     }
     setSubmitting(true);
@@ -541,6 +560,7 @@ const CampaignUpload: React.FC = () => {
     }
   }, [
     submitting,
+    preparing,
     file,
     payoutMethod,
     payoutHandle,
@@ -931,6 +951,7 @@ const CampaignUpload: React.FC = () => {
       </div>
 
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -938,8 +959,8 @@ const CampaignUpload: React.FC = () => {
         className="space-y-4 mt-2"
       >
         {/* Photo picker — library first (no capture), camera second. */}
-        <div>
-          <label className={LABEL_CLS}>Receipt photo</label>
+        <div id="campaign-receipt-photo-section" className="scroll-mt-20">
+          <label htmlFor="campaign-receipt-library-input" className={LABEL_CLS}>Receipt photo</label>
           {preparing ? (
             <div
               role="status"
@@ -978,6 +999,7 @@ const CampaignUpload: React.FC = () => {
                   JPG · PNG · HEIC
                 </span>
                 <input
+                  id="campaign-receipt-library-input"
                   type="file"
                   accept="image/*,.heic,.heif"
                   className="hidden"
@@ -989,7 +1011,7 @@ const CampaignUpload: React.FC = () => {
                 />
               </label>
               <label
-                className="flex items-center justify-center rounded-lg py-2.5 cursor-pointer text-sm font-semibold"
+                className="flex items-center justify-center min-h-[44px] rounded-lg py-2.5 cursor-pointer text-sm font-semibold"
                 style={{ border: "1px solid #dcddd5", background: "#ffffff", color: "#14160f" }}
               >
                 Take photo
@@ -1012,7 +1034,7 @@ const CampaignUpload: React.FC = () => {
               <button
                 type="button"
                 onClick={() => onPickFile(null)}
-                className="text-sm underline cursor-pointer"
+                className="min-h-[44px] inline-flex items-center text-sm underline cursor-pointer"
                 style={{ color: "rgba(20, 22, 15, 0.72)" }}
               >
                 Choose a different photo
@@ -1072,7 +1094,7 @@ const CampaignUpload: React.FC = () => {
                   type="button"
                   onClick={() => setPayoutMethod(opt.id)}
                   aria-pressed={active}
-                  className="py-2 px-3 rounded-lg text-sm font-semibold cursor-pointer transition"
+                  className="min-h-[44px] py-2.5 px-3 rounded-lg text-sm font-semibold cursor-pointer transition"
                   style={
                     active
                       ? {
@@ -1092,8 +1114,12 @@ const CampaignUpload: React.FC = () => {
               );
             })}
           </div>
-          <Field label={payoutMethod === "venmo" ? "Venmo @handle" : "PayPal email"}>
+          <Field
+            htmlFor="campaign-payout-handle"
+            label={payoutMethod === "venmo" ? "Venmo @handle" : "PayPal email"}
+          >
             <input
+              id="campaign-payout-handle"
               type={payoutMethod === "venmo" ? "text" : "email"}
               value={payoutHandle}
               onChange={(e) => setPayoutHandle(e.target.value)}
@@ -1169,9 +1195,10 @@ const CampaignUpload: React.FC = () => {
                 }}
                 placeholder="Where did you buy it?"
               />
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Purchase date">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field htmlFor="campaign-purchase-date" label="Purchase date">
                   <input
+                    id="campaign-purchase-date"
                     type="date"
                     value={purchaseDate}
                     onChange={(e) => {
@@ -1182,6 +1209,7 @@ const CampaignUpload: React.FC = () => {
                   />
                 </Field>
                 <TextField
+                  id="campaign-amount"
                   label="Amount"
                   value={amount}
                   onChange={(v) => {
@@ -1189,6 +1217,7 @@ const CampaignUpload: React.FC = () => {
                     setAmount(v);
                   }}
                   placeholder="$0.00"
+                  inputMode="decimal"
                 />
               </div>
               <TextField
@@ -1211,8 +1240,9 @@ const CampaignUpload: React.FC = () => {
                     placeholder="Your name"
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <Field label="Email">
+                    <Field htmlFor="campaign-consumer-email" label="Email">
                       <input
+                        id="campaign-consumer-email"
                         type="email"
                         value={consumerEmail}
                         onChange={(e) => setConsumerEmail(e.target.value)}
@@ -1220,8 +1250,9 @@ const CampaignUpload: React.FC = () => {
                         className={CONTROL_CLS}
                       />
                     </Field>
-                    <Field label="Phone">
+                    <Field htmlFor="campaign-consumer-phone" label="Phone">
                       <input
+                        id="campaign-consumer-phone"
                         type="tel"
                         value={consumerPhone}
                         onChange={(e) => setConsumerPhone(e.target.value)}
@@ -1238,6 +1269,7 @@ const CampaignUpload: React.FC = () => {
 
         {submitErr && (
           <div
+            role="alert"
             className="rounded-xl p-3 text-sm font-medium"
             style={{
               background: "rgba(210, 72, 27, 0.08)",
@@ -1251,12 +1283,12 @@ const CampaignUpload: React.FC = () => {
 
         <button
           type="submit"
-          disabled={submitting || preparing || !file || !payoutHandle.trim()}
-          className="w-full px-5 py-3 rounded-lg text-sm font-semibold transition cursor-pointer"
+          disabled={submitting}
+          className="w-full min-h-[48px] px-5 py-3 rounded-lg text-sm font-semibold transition cursor-pointer"
           style={{
             background: accentBg,
             color: accentInk,
-            opacity: submitting || preparing || !file || !payoutHandle.trim() ? 0.42 : 1,
+            opacity: submitting ? 0.5 : preparing || !file || !payoutHandle.trim() ? 0.84 : 1,
           }}
         >
           {preparing
@@ -1318,34 +1350,45 @@ function formatReward(raw: string | null | undefined): string {
 const LABEL_CLS =
   "block mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#4a4e42] mb-1.5";
 const CONTROL_CLS =
-  "w-full rounded-lg border border-[#dcddd5] bg-white px-3 py-2.5 text-[15px] text-[#14160f] focus:outline-none focus:border-[#14160f]";
+  "w-full rounded-lg border border-[#dcddd5] bg-white px-3 py-2.5 text-base text-[#14160f] focus:outline-none focus:border-[#14160f]";
 
-const Field: React.FC<{ label: string; children: React.ReactNode }> = ({
-  label,
-  children,
-}) => (
+const Field: React.FC<{
+  label: string;
+  htmlFor?: string;
+  children: React.ReactNode;
+}> = ({ label, htmlFor, children }) => (
   <div>
-    <label className={LABEL_CLS}>{label}</label>
+    <label htmlFor={htmlFor} className={LABEL_CLS}>
+      {label}
+    </label>
     {children}
   </div>
 );
 
 const TextField: React.FC<{
+  id?: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
-}> = ({ label, value, onChange, placeholder }) => (
-  <Field label={label}>
-    <input
-      type="text"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      className={CONTROL_CLS}
-    />
-  </Field>
-);
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+}> = ({ id, label, value, onChange, placeholder, inputMode }) => {
+  const autoId = useId();
+  const fieldId = id ?? autoId;
+  return (
+    <Field htmlFor={fieldId} label={label}>
+      <input
+        id={fieldId}
+        type="text"
+        inputMode={inputMode}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={CONTROL_CLS}
+      />
+    </Field>
+  );
+};
 
 const Shell: React.FC<{
   children: React.ReactNode;

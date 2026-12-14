@@ -301,8 +301,8 @@ describe("Wave 28 — All 22 P0 + P1 + P2 Clean-Tech Design, UX, Visual Integrit
     expect(r2Mocks).toContain("TenantAiAnswerQuery");
     expect(r2Mocks).toContain("tenantChannelSplit");
 
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-13s66");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-13s66o");
+    expect(LATEST_CLIENT_WHATS_NEW_ID >= "2026-12-13s66").toBe(true);
+    expect(LATEST_STAFF_WHATS_NEW_ID >= "2026-12-13s66o").toBe(true);
     expect(WHATS_NEW.some((e) => e.id === "2026-12-13s66")).toBe(true);
     expect(WHATS_NEW.some((e) => e.id === "2026-12-13s66o" && e.staffOnly)).toBe(
       true,

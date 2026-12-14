@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s67o",
+    date: "December 13, 2026",
+    title: "Wave 29 Mobbin-Grounded UI/UX & Resilience Sweep (All 23 Upgrades): Public Buyer Inquiries, Field BA Mobile Polish, Client Drill-Downs & Admin Ops Guardrails",
+    staffOnly: true,
+    items: [
+      "Public Leave-Behinds & `spark-api` Resilience (`BuyerNextStepCard.tsx`, `PublicRecap.tsx`, `PublicCampaignReport.tsx`, `CampaignReportView.tsx`, `PublicPitch.tsx`, `PublicProgram.tsx`, `PublicStoreDossier.tsx`, `PublicPhotoAlbum.tsx`, `PublicInvoice.tsx`, `PublicDeadLink.tsx`, `RecapClientSignoff.tsx`, `print.css`, `recaps/{share_views,share_render,report_views,report_service,report_urls,program_share,public_share_extras}.py`, `brand_insights/{pitch_views,pitch_decks,photo_wall}.py`, `billing/{views,pdf}.py`): shipped dedicated `/api/public/recap/<token>/inquiry`, `/api/public/report/<token>/inquiry`, and bot-filtered `/api/public/recap/<token>/view` endpoints (zero DB migrations); fixed light-theme brand precedence + `logoUrl` on shared recaps & reports; added bot preview filtering on pitch views, 48-photo album preservation, async off-thread pitch/store-dossier handlers, `shelf_readings` cache stamps, `X-Robots-Tag`/`Cache-Control` headers, and 10px+ invoice PDF print floor with Spark mark; wrapped Pitch, Photo Album, and Invoice in `PublicPaperAppearanceGuard` + `TenantBrandedRecap`; fixed `PublicPitch` `429` passcode lockout, Show/Hide toggle, `sessionStorage` unlock, mobile slide jump bar, trailing print breaks, and Deck footprint sorting; wired state-tagged program photo filtering and door-level rebates on `PublicStoreDossier`.",
+      "Field / BA Check-In & Public Field Forms (`SparkCheckin.tsx`, `RecapForm.tsx`, `checkinCompleteness.ts`, `RecapPhotoStep.tsx`, `QuickCountSteppers.tsx`, `OfflineQueueDrawer.tsx`, `IdentifyStep.tsx`, `TimesheetIdentify.tsx`, `ShiftStatusActionCard.tsx`, `SparkPublicExpressForm.tsx`, `EventActivationSchedule.tsx`, `PublicCaseDrop.tsx`, `CampaignUpload.tsx`, `ReceiptUpload.tsx`, `PublicApprove.tsx`, `PublicClock.tsx`, `PublicJobBoard.tsx`, `TrainingHub.tsx`, `PublicRescueClaim.tsx`): docked compact sync/offline pill into `recap-sticky-top`, stopped section jumps from flashing `#ef5a2a` error rings or opening the iOS keyboard, removed duplicate check-in footer, replaced index-guessed photo quick-slots with honest multi-upload library+camera triggers, removed redundant SKU stepper readouts, added `htmlFor` bindings, `IdentifyStep` place Clear + validation focus, `TimesheetIdentify` permission-gated GPS, `PublicClock` 4.5s indoor GPS cap, `SparkPublicExpressForm` interactive submit + mobile ZIP guidance, `PublicCaseDrop` `safeButtonAccent` + Remove photo + 16px inputs, and `>=44px` tap targets & `PublicDeadLink` skeletons across public field pages.",
+      "Client Analytics, Admin Operations & Shared Shell (`SparkReports.tsx`, `SparkClientApprovals.tsx`, `SparkClientDashboard.tsx`, `ClientRecommendedActionsWorkbench.tsx`, `BrandOnboardingProgressCard.tsx`, `ShelfVoicePage.tsx`, `RetailerPosPage.tsx`, `RoiPacingPage.tsx`, `DemoCostsPage.tsx`, `VoiceIntelligencePanel.tsx`, `CampaignReportAdminView.tsx`, `AskAiModal.tsx`, `SparkPhotoGallery.tsx`, `SparkRequestCreate.tsx`, `SparkBilling.tsx`, `SparkApprovals.tsx`, `SparkComplianceQueue.tsx`, `SparkReceipts.tsx`, `SparkWalkups.tsx`, `staffing/SparkPayroll.tsx`, `wingspan/SparkPayroll.tsx`, `SparkStaffingBoard.tsx`, `SparkLiveBoard.tsx`, `SparkPeople.tsx`, `SparkClients.tsx`, `SparkJobDetail.tsx`, `SparkOverlay.tsx`, `index.css`, `components/ui/{calendar,dialog,select,table}.tsx`): fixed `RequestsPerWeekCard` ISO drill-down URLs, client `Recaps (N)` seed parity & right-hand `lg` Home Approvals sheet, `#performance`/`#recommended-actions` Ask Spark anchors, portaled workbench overflow & sub-report `SparkInfoTip`s, `.spark-skeleton` alias & last 3 `2px` hairline meters, query-cap truncation banners (`300`/`120`/`1000` + `Approve next 50`), `/walkups` padding/tabs & scoped admin `<ErrorBoundary>`s, Approvals `j/k` `scrollIntoView`, un-nested interactive cards, mobile cards on `/schedule` & `/people`, `SparkOverlay` `.spark-scale` + Tab trap/focus restore, and clean Lucide icon / Spark token primitives.",
+    ],
+  },
+  {
     id: "2026-12-13s66o",
     date: "December 13, 2026",
     title: "Wave 28 Clean-Tech Polish (All 22 P0/P1/P2 Audit Upgrades): Token/Dark-Mode Cleanup, Offline BA Photo Queue Recovery, Event Detail Parity, Financial/Staffing Guards & Ops Triage Flow",
@@ -758,6 +769,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-13s67o",
+  "2026-12-13s67",
   "2026-12-13s66o",
   "2026-12-13s66",
   "2026-12-13s65o",

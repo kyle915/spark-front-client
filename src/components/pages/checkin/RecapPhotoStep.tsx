@@ -53,7 +53,7 @@ export function CorpoCardYesNo({
     } as const;
   };
   return (
-    <div data-completeness-target="corpo-card">
+    <div data-completeness-target="corpo-card" style={{ scrollMarginTop: 108 }}>
       <label style={label}>
         Corporate Card Used <span style={{ color: "#EF5A2A" }}>*</span>
       </label>
@@ -172,6 +172,7 @@ export function PhotoBucketZone({
       data-completeness-target={`bucket:${bucket.id}`}
       data-testid={`photo-bucket-${bucket.id}`}
       style={{
+        scrollMarginTop: 108,
         padding: "12px 14px",
         borderRadius: 14,
         background: hasBlocked ? "#fef2f2" : slotMet ? "#f0fdf4" : "#faf7f1",
@@ -364,13 +365,13 @@ export function PhotoBucketZone({
                   aria-label={`Take photo for ${bucket.name}`}
                   style={{
                     width: "100%",
-                    minHeight: 40,
-                    padding: "7px 12px",
+                    minHeight: 44,
+                    padding: "8px 12px",
                     borderRadius: 10,
                     background: "rgba(28, 25, 23, 0.05)",
                     border: "1px solid rgba(28, 25, 23, 0.16)",
                     color: "#1c1917",
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: 600,
                     lineHeight: 1.2,
                     textAlign: "center",
@@ -758,10 +759,11 @@ function renderPhotoThumbnails({
                     onClick={() => onToggleMove?.(p.id)}
                     style={{
                       position: "absolute",
-                      top: 6,
-                      left: 6,
-                      minHeight: 26,
-                      padding: "0 8px",
+                      top: 4,
+                      left: 4,
+                      minHeight: 44,
+                      minWidth: 44,
+                      padding: "0 10px",
                       borderRadius: 999,
                       border:
                         movingPhotoId === p.id
@@ -772,7 +774,7 @@ function renderPhotoThumbnails({
                           ? "#14532d"
                           : "rgba(20, 22, 15, 0.82)",
                       color: "#ffffff",
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: 700,
                       lineHeight: 1,
                       display: "inline-flex",
@@ -828,15 +830,15 @@ function renderPhotoThumbnails({
                       onClick={() => onRetry(p.id)}
                       style={{
                         width: "100%",
-                        minHeight: 34,
-                        padding: "5px 8px",
+                        minHeight: 44,
+                        padding: "8px 10px",
                         borderRadius: 8,
                         border: isOfflineQueued
                           ? "1px solid rgba(180, 83, 9, 0.4)"
                           : "1px solid rgba(153, 27, 27, 0.4)",
                         background: isOfflineQueued ? "#fffbeb" : "#fef2f2",
                         color: isOfflineQueued ? "#92400e" : "#991b1b",
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: 700,
                         cursor: "pointer",
                         touchAction: "manipulation",
@@ -898,13 +900,13 @@ function renderPhotoThumbnails({
               type="button"
               onClick={() => onCancelMove?.()}
               style={{
-                minHeight: 36,
-                padding: "6px 10px",
+                minHeight: 44,
+                padding: "8px 14px",
                 borderRadius: 999,
                 border: "1px solid rgba(28, 25, 23, 0.16)",
                 background: "#fafaf9",
                 color: "#44403c",
-                fontSize: 12,
+                fontSize: 12.5,
                 fontWeight: 600,
                 cursor: "pointer",
                 touchAction: "manipulation",
@@ -1246,7 +1248,7 @@ export function PhotoGrid({
   accent,
   allowVideo = false,
   slotLabel,
-  showQuickSlots = true,
+  showQuickSlots = false,
   hideCounter = false,
   blockedPhotoIds,
 }: {
@@ -1381,7 +1383,7 @@ export function PhotoGrid({
               boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
             }}
           >
-            {slotLabel ? `${slotLabel} (Library)` : allowVideo ? "Upload media" : "Upload photos"}
+            {slotLabel ? `${slotLabel} (Library)` : allowVideo ? "Add media from library" : "Add from library"}
           </button>
           <button
             type="button"

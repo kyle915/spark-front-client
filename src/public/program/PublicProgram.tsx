@@ -12,10 +12,12 @@ import {
 } from "@/public/pitch/pitchCsvExport";
 import { formatProgramShareBrief } from "@/reports/campaignReportBriefHelpers";
 import { RecapDocument } from "@/recap/RecapDocument";
+import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { directThumbUrl } from "@/utils/thumb";
+import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
 import { programStats, type ProgramSharePayload } from "./programShare";
 
 function apiOrigin(): string {
@@ -33,14 +35,32 @@ const text = "var(--recap-text, #14160f)";
 const border = "var(--recap-border, #e2e4d8)";
 const PHOTO_PREVIEW_CAP = 8;
 
-type ProgramSharePayloadWithWindow = ProgramSharePayload & {
+type ProgramBrandMeta = {
+  name?: string | null;
+  logoUrl?: string | null;
+  primary?: string | null;
+  cssVariables?: CssVariablesMap | null;
+};
+
+type ProgramSharePhoto = ProgramSharePayload["photos"][number] & {
+  state?: string | null;
+};
+
+type ProgramSharePayloadWithWindow = Omit<ProgramSharePayload, "photos"> & {
+  photos: ProgramSharePhoto[];
+  brandMeta?: ProgramBrandMeta | null;
+  brandLogoUrl?: string | null;
   periodStart?: string | null;
   periodEnd?: string | null;
 };
 
 function formatMetaDate(iso: string | null | undefined): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const trimmed = iso.trim();
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  const d = ymd
+    ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]))
+    : new Date(trimmed);
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleDateString("en-US", {
     month: "short",
@@ -181,7 +201,7 @@ const PublicProgram: React.FC = () => {
         const json = await res.json().catch(() => null);
         if (cancelled) return;
         if (res.ok && json && typeof json.brand === "string") {
-          setData(json as ProgramSharePayload);
+          setData(json as ProgramSharePayloadWithWindow);
           return;
         }
         setError(
@@ -296,9 +316,12 @@ const PublicProgram: React.FC = () => {
       : null;
 
   const marketPhotoMatches = selectedMarket
-    ? data.photos.filter((p) =>
-        (p.caption || "").toLowerCase().includes(selectedMarket.toLowerCase()),
-      )
+    ? data.photos.filter((p) => {
+        const needle = selectedMarket.trim().toLowerCase();
+        const photoState = (p.state || "").trim().toLowerCase();
+        if (photoState && photoState === needle) return true;
+        return (p.caption || "").toLowerCase().includes(needle);
+      })
     : data.photos;
   const activePhotos =
     selectedMarket && marketPhotoMatches.length > 0
@@ -316,16 +339,30 @@ const PublicProgram: React.FC = () => {
   const previewPhotos = activePhotos.slice(0, PHOTO_PREVIEW_CAP);
   const overflowPhotoCount = Math.max(0, activePhotos.length - PHOTO_PREVIEW_CAP);
   const updatedDateLabel = formatMetaDate(data.generatedAt);
+  const periodStartLabel = formatMetaDate(data.periodStart) || data.periodStart || "";
+  const periodEndLabel = formatMetaDate(data.periodEnd) || data.periodEnd || "";
   const periodWindowLabel =
-    data.periodStart && data.periodEnd
-      ? `${data.periodStart} → ${data.periodEnd}`
-      : "All-time approved activations";
+    periodStartLabel && periodEndLabel
+      ? `${periodStartLabel} → ${periodEndLabel}`
+      : periodStartLabel
+        ? `Since ${periodStartLabel}`
+        : periodEndLabel
+          ? `Through ${periodEndLabel}`
+          : "All-time approved activations";
   const dateWindowMeta = [
     periodWindowLabel,
     updatedDateLabel ? `Updated ${updatedDateLabel}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
+
+  const brandMeta = data.brandMeta ?? null;
+  const brandDisplayName = brandMeta?.name?.trim() || data.brand;
+  const brandLogoUrl =
+    brandMeta?.logoUrl?.trim() || data.brandLogoUrl?.trim() || null;
+  const brandCssVariables = brandMeta?.cssVariables ?? null;
+  const brandPrimary =
+    brandMeta?.primary ?? brandCssVariables?.["--color-primary"] ?? null;
 
   const handleCopyLink = async () => {
     const shareUrl = typeof window !== "undefined" ? window.location.href : "";
@@ -366,10 +403,16 @@ const PublicProgram: React.FC = () => {
 
   return (
     <PublicPaperAppearanceGuard className="min-h-dvh">
-      <RecapDocument
-        page
-        brandName={data.brand}
-        status="APPROVED"
+      <TenantBrandedRecap
+        cssVariables={brandCssVariables}
+        primary={brandPrimary}
+        className="min-h-dvh"
+      >
+        <RecapDocument
+          page
+          brandName={brandDisplayName}
+          brandLogoUrl={brandLogoUrl}
+          status="APPROVED"
         actions={
           <div
             data-no-print="true"
@@ -558,7 +601,7 @@ const PublicProgram: React.FC = () => {
                 margin: 0,
               }}
             >
-              {data.brand}
+              {brandDisplayName}
             </h1>
             {dateWindowMeta ? (
               <p
@@ -640,7 +683,7 @@ const PublicProgram: React.FC = () => {
                       onClick={() => setLightboxIdx(idx)}
                       aria-label={
                         isOverflowTile
-                          ? `View all ${data.photos.length} photos (+${overflowPhotoCount} more)`
+                          ? `View all ${activePhotos.length} photos (+${overflowPhotoCount} more)`
                           : p.caption || "Inspect field photo"
                       }
                       className="group relative overflow-hidden editorial-photo-frame text-left p-0 bg-transparent cursor-pointer"
@@ -825,7 +868,8 @@ const PublicProgram: React.FC = () => {
             <BuyerNextStepCard
               kind="program"
               token={token}
-              brandName={data.brand}
+              brandName={brandDisplayName}
+              accentHex={brandPrimary || "#14160f"}
             />
           ) : null}
 
@@ -833,7 +877,8 @@ const PublicProgram: React.FC = () => {
             Compiled from approved activations on Spark by Ignite Productions. Figures update automatically as recaps are approved.
           </p>
         </main>
-      </RecapDocument>
+        </RecapDocument>
+      </TenantBrandedRecap>
 
       {lightboxIdx !== null && lightboxItems.length > 0 ? (
         <PhotoLightbox

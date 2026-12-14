@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { Check, Copy, Download, Link2 } from "lucide-react";
+import { Check, ChevronDown, Copy, Download, Link2, Printer } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import { RecapDocument } from "@/recap/RecapDocument";
 import {
   buildSingleInvoiceLineItemsCsv,
@@ -177,25 +179,20 @@ const PublicInvoice: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedAp, setCopiedAp] = useState(false);
+  const [mobileExportOpen, setMobileExportOpen] = useState(false);
+  const mobileExportRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+
+  useDismissableLayer(
+    mobileExportOpen,
+    () => setMobileExportOpen(false),
+    mobileExportRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const prevTheme = root.getAttribute("data-theme");
-    const prevMode = root.getAttribute("data-spark-mode");
-    root.setAttribute("data-theme", "spark-v2");
-    root.setAttribute("data-spark-mode", "light");
-    return () => {
-      if (prevTheme) root.setAttribute("data-theme", prevTheme);
-      else root.removeAttribute("data-theme");
-      if (prevMode) root.setAttribute("data-spark-mode", prevMode);
-      else root.removeAttribute("data-spark-mode");
     };
   }, []);
 
@@ -247,66 +244,70 @@ const PublicInvoice: React.FC = () => {
 
   if (loading) {
     return (
-      <div data-public-leavebehind="invoice">
-        <RecapDocument page status="Invoice">
-        <main
-          className="recap-doc-body space-y-6"
-          aria-busy="true"
-          aria-label="Loading invoice"
-        >
-          <div
-            className="rounded-xl p-6 sm:p-8 space-y-6"
-            style={{ background: "#ffffff", border: `1px solid ${BORDER}` }}
-          >
-            <div className="flex items-start justify-between gap-4 flex-wrap">
-              <div className="space-y-2">
-                <div className="skeleton-block rounded" style={{ height: 11, width: 72 }} />
-                <div className="skeleton-block rounded-lg" style={{ height: 34, width: 196 }} />
-                <div className="skeleton-block rounded" style={{ height: 14, width: 164 }} />
-              </div>
-              <div className="space-y-2 flex flex-col items-end">
-                <div className="skeleton-block rounded-md" style={{ height: 26, width: 74 }} />
-                <div className="skeleton-block rounded" style={{ height: 12, width: 124 }} />
-                <div className="skeleton-block rounded" style={{ height: 12, width: 116 }} />
-              </div>
-            </div>
-            <div
-              className="rounded-xl p-4 space-y-3"
-              style={{ border: `1px solid ${BORDER}` }}
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <div data-public-leavebehind="invoice">
+          <RecapDocument page status="Invoice">
+            <main
+              className="recap-doc-body space-y-6"
+              aria-busy="true"
+              aria-label="Loading invoice"
             >
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="flex items-center justify-between gap-4">
-                  <div className="skeleton-block rounded" style={{ height: 14, width: "54%" }} />
-                  <div className="skeleton-block rounded" style={{ height: 14, width: 88 }} />
+              <div
+                className="rounded-xl p-6 sm:p-8 space-y-6"
+                style={{ background: "#ffffff", border: `1px solid ${BORDER}` }}
+              >
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div className="space-y-2">
+                    <div className="skeleton-block rounded" style={{ height: 11, width: 72 }} />
+                    <div className="skeleton-block rounded-lg" style={{ height: 34, width: 196 }} />
+                    <div className="skeleton-block rounded" style={{ height: 14, width: 164 }} />
+                  </div>
+                  <div className="space-y-2 flex flex-col items-end">
+                    <div className="skeleton-block rounded-md" style={{ height: 26, width: 74 }} />
+                    <div className="skeleton-block rounded" style={{ height: 12, width: 124 }} />
+                    <div className="skeleton-block rounded" style={{ height: 12, width: 116 }} />
+                  </div>
                 </div>
-              ))}
-            </div>
-            <div className="flex justify-end">
-              <div className="w-full sm:w-72 space-y-2">
-                <div className="skeleton-block rounded ml-auto" style={{ height: 14, width: 180 }} />
-                <div className="skeleton-block rounded ml-auto" style={{ height: 22, width: 220 }} />
+                <div
+                  className="rounded-xl p-4 space-y-3"
+                  style={{ border: `1px solid ${BORDER}` }}
+                >
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="flex items-center justify-between gap-4">
+                      <div className="skeleton-block rounded" style={{ height: 14, width: "54%" }} />
+                      <div className="skeleton-block rounded" style={{ height: 14, width: 88 }} />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-end">
+                  <div className="w-full sm:w-72 space-y-2">
+                    <div className="skeleton-block rounded ml-auto" style={{ height: 14, width: 180 }} />
+                    <div className="skeleton-block rounded ml-auto" style={{ height: 22, width: 220 }} />
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </main>
-      </RecapDocument>
-      </div>
+            </main>
+          </RecapDocument>
+        </div>
+      </PublicPaperAppearanceGuard>
     );
   }
 
   if (loadErr || !invoice) {
     return (
-      <PublicDeadLink
-        eyebrow="Invoice"
-        title={
-          loadErr?.error === "expired" ||
-          loadErr?.error === "revoked" ||
-          loadErr?.error === "void"
-            ? "This invoice link has expired."
-            : "We couldn't open this invoice."
-        }
-        message={loadErr?.message ?? errorCopy(400, "invalid")}
-      />
+      <PublicPaperAppearanceGuard className="min-h-dvh">
+        <PublicDeadLink
+          eyebrow="Invoice"
+          title={
+            loadErr?.error === "expired" ||
+            loadErr?.error === "revoked" ||
+            loadErr?.error === "void"
+              ? "This invoice link has expired."
+              : "We couldn't open this invoice."
+          }
+          message={loadErr?.message ?? errorCopy(400, "invalid")}
+        />
+      </PublicPaperAppearanceGuard>
     );
   }
 
@@ -356,98 +357,203 @@ const PublicInvoice: React.FC = () => {
   };
 
   return (
-    <div data-public-leavebehind="invoice">
-      <RecapDocument
-        page
-        brandName={invoice.clientName}
-        status={badge.label}
-        actions={
-          <div
-            data-no-print="true"
-            className="no-print print:hidden spark-leavebehind-toolbar flex items-center gap-2 flex-wrap"
-          >
-          <button
-            type="button"
-            data-testid="public-invoice-copy-link-btn"
-            onClick={() => void handleCopyLink()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-            style={{
-              background: "#ffffff",
-              color: INK,
-              border: `1px solid ${BORDER}`,
-            }}
-            title="Copy this invoice URL"
-          >
-            {copiedLink ? (
-              <Check size={13} strokeWidth={2.1} aria-hidden />
-            ) : (
-              <Link2 size={13} strokeWidth={1.85} aria-hidden />
-            )}
-            <span>{copiedLink ? "Link copied" : "Copy link"}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="public-invoice-copy-ap-btn"
-            onClick={() => void handleCopyApSummary()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-            style={{
-              background: "#ffffff",
-              color: INK,
-              border: `1px solid ${BORDER}`,
-            }}
-            title="Copy an AP remittance summary with line items, dates, and total"
-          >
-            {copiedAp ? (
-              <Check size={13} strokeWidth={2.1} aria-hidden />
-            ) : (
-              <Copy size={13} strokeWidth={1.85} aria-hidden />
-            )}
-            <span>{copiedAp ? "AP summary copied" : "Copy AP summary"}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="public-invoice-csv-btn"
-            onClick={handleDownloadLineItemsCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-            style={{
-              background: "#ffffff",
-              color: INK,
-              border: `1px solid ${BORDER}`,
-            }}
-            title="Download line items as CSV for QuickBooks, Bill.com, or NetSuite"
-          >
-            <Download size={13} strokeWidth={1.85} aria-hidden />
-            <span>Line items CSV</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-            style={{
-              background: "#ffffff",
-              color: INK,
-              border: `1px solid ${BORDER}`,
-            }}
-          >
-            Print
-          </button>
-          <a
-            href={pdfUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90"
-            style={{
-              background: INK,
-              color: "#ffffff",
-              textDecoration: "none",
-            }}
-            title="Download this invoice as a PDF"
-          >
-            ↓ Download PDF
-          </a>
-        </div>
-      }
-    >
+    <PublicPaperAppearanceGuard className="min-h-dvh">
+      <div data-public-leavebehind="invoice">
+        <RecapDocument
+          page
+          brandName={invoice.clientName}
+          status={badge.label}
+          actions={
+            <div
+              data-no-print="true"
+              className="no-print print:hidden spark-leavebehind-toolbar flex items-center gap-2 flex-wrap"
+            >
+              <div className="hidden sm:inline-flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  data-testid="public-invoice-copy-link-btn"
+                  onClick={() => void handleCopyLink()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                  style={{
+                    background: "#ffffff",
+                    color: INK,
+                    border: `1px solid ${BORDER}`,
+                  }}
+                  title="Copy this invoice URL"
+                >
+                  {copiedLink ? (
+                    <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{copiedLink ? "Link copied" : "Copy link"}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="public-invoice-copy-ap-btn"
+                  onClick={() => void handleCopyApSummary()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                  style={{
+                    background: "#ffffff",
+                    color: INK,
+                    border: `1px solid ${BORDER}`,
+                  }}
+                  title="Copy an AP remittance summary with line items, dates, and total"
+                >
+                  {copiedAp ? (
+                    <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{copiedAp ? "AP summary copied" : "Copy AP summary"}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="public-invoice-csv-btn"
+                  onClick={handleDownloadLineItemsCsv}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                  style={{
+                    background: "#ffffff",
+                    color: INK,
+                    border: `1px solid ${BORDER}`,
+                  }}
+                  title="Download line items as CSV for QuickBooks, Bill.com, or NetSuite"
+                >
+                  <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Line items CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                  style={{
+                    background: "#ffffff",
+                    color: INK,
+                    border: `1px solid ${BORDER}`,
+                  }}
+                >
+                  <Printer size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Print</span>
+                </button>
+              </div>
+
+              <div ref={mobileExportRef} className="relative sm:hidden">
+                <button
+                  type="button"
+                  data-testid="public-invoice-mobile-export-btn"
+                  aria-haspopup="menu"
+                  aria-expanded={mobileExportOpen}
+                  onClick={() => setMobileExportOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                  style={{
+                    background: "#ffffff",
+                    color: INK,
+                    border: `1px solid ${BORDER}`,
+                  }}
+                >
+                  <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Export</span>
+                  <ChevronDown
+                    size={12}
+                    strokeWidth={1.75}
+                    className={`transition-transform duration-150 ${mobileExportOpen ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {mobileExportOpen ? (
+                  <div
+                    role="menu"
+                    aria-label="Export invoice actions"
+                    data-testid="public-invoice-mobile-export-menu"
+                    className="absolute right-0 mt-1.5 w-48 rounded-xl p-1.5 z-30 space-y-0.5"
+                    style={{
+                      background: "#ffffff",
+                      border: `1px solid ${BORDER}`,
+                      boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        void handleCopyLink();
+                        setMobileExportOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                      style={{ color: INK }}
+                    >
+                      {copiedLink ? (
+                        <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      <span>{copiedLink ? "Link copied" : "Copy link"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        void handleCopyApSummary();
+                        setMobileExportOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                      style={{ color: INK }}
+                    >
+                      {copiedAp ? (
+                        <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      <span>{copiedAp ? "AP summary copied" : "Copy AP summary"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMobileExportOpen(false);
+                        handleDownloadLineItemsCsv();
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                      style={{ color: INK }}
+                    >
+                      <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Line items CSV</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMobileExportOpen(false);
+                        window.print();
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                      style={{ color: INK }}
+                    >
+                      <Printer size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Print</span>
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+
+              <a
+                href={pdfUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90"
+                style={{
+                  background: INK,
+                  color: "#ffffff",
+                  textDecoration: "none",
+                }}
+                title="Download this invoice as a PDF"
+              >
+                <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Download PDF</span>
+              </a>
+            </div>
+          }
+        >
       <main className="recap-doc-body space-y-6">
         <div
           className="rounded-xl p-6 sm:p-8"
@@ -460,7 +566,7 @@ const PublicInvoice: React.FC = () => {
           <div className="flex items-start justify-between gap-4 flex-wrap spark-print-keep-together">
             <div>
               <p
-                className="mono text-[10px] font-semibold"
+                className="mono text-xs font-semibold"
                 style={{ letterSpacing: "0.18em", color: MUTED }}
               >
                 INVOICE
@@ -599,7 +705,7 @@ const PublicInvoice: React.FC = () => {
               style={{ borderTop: `1px solid ${BORDER}` }}
             >
               <p
-                className="mono text-[10px] font-semibold mb-1.5"
+                className="mono text-xs font-semibold mb-1.5"
                 style={{ letterSpacing: "0.16em", color: MUTED }}
               >
                 NOTES
@@ -615,14 +721,15 @@ const PublicInvoice: React.FC = () => {
         </div>
 
         <footer
-          className="text-center mono text-[10px] pb-4"
+          className="text-center mono text-xs pb-4"
           style={{ letterSpacing: "0.16em", color: MUTED }}
         >
           SPARK BY IGNITE · INVOICE
         </footer>
       </main>
-    </RecapDocument>
-    </div>
+        </RecapDocument>
+      </div>
+    </PublicPaperAppearanceGuard>
   );
 };
 

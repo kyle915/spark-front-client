@@ -2597,7 +2597,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
     <form
       onSubmit={onSubmit}
       noValidate
-      className="space-y-6 max-w-5xl mx-auto px-1 sm:px-0 pb-24 md:pb-12"
+      className={`space-y-6 max-w-5xl mx-auto px-1 sm:px-0 ${entryMode === "single" ? "pb-36 md:pb-24" : "pb-12"}`}
     >
       {/* Repeat-venue suggestions defer until the venue/address input is
           engaged or prefilled via URL — keeping 5 heavy workspace queries

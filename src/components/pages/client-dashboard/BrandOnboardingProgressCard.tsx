@@ -21,11 +21,36 @@ import {
   type BrandOnboardingSummary,
 } from "@/components/pages/help/brandOnboardingHelpers";
 
+function brandOnboardingCompletedKey(tenantId: string): string {
+  return `spark.brandOnboarding.completed.${tenantId || "default"}`;
+}
+
 function readDismissed(tenantId: string): boolean {
   try {
     return window.localStorage.getItem(brandOnboardingDismissKey(tenantId)) === "1";
   } catch {
     return false;
+  }
+}
+
+function readCompleted(tenantId: string): boolean {
+  try {
+    return window.localStorage.getItem(brandOnboardingCompletedKey(tenantId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeCompleted(tenantId: string, complete: boolean): void {
+  try {
+    const key = brandOnboardingCompletedKey(tenantId);
+    if (complete) {
+      window.localStorage.setItem(key, "1");
+    } else {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    /* ignore storage errors */
   }
 }
 
@@ -353,12 +378,16 @@ export const BrandOnboardingProgressCard: React.FC<{
   const [dismissed, setDismissed] = useState<boolean>(() =>
     id ? readDismissed(id) : true,
   );
+  const [completedPersisted, setCompletedPersisted] = useState<boolean>(() =>
+    id ? readCompleted(id) : false,
+  );
   const [expanded, setExpanded] = useState<boolean>(false);
   const [snapshot, setSnapshot] = useState<BrandOnboardingSnapshot | null>(null);
   const [loadingSnapshot, setLoadingSnapshot] = useState<boolean>(false);
 
   useEffect(() => {
     setDismissed(id ? readDismissed(id) : true);
+    setCompletedPersisted(id ? readCompleted(id) : false);
     setExpanded(false);
     setSnapshot(null);
     setLoadingSnapshot(false);
@@ -369,7 +398,7 @@ export const BrandOnboardingProgressCard: React.FC<{
   }, [hasLiveProgram]);
 
   useEffect(() => {
-    if (!id || dismissed) return;
+    if (!id || dismissed || (hasLiveProgram && completedPersisted)) return;
     // Skip the 3 onboarding GraphQL queries on active workspaces while collapsed;
     // hydrate on demand when the user expands the bar or on zero-signal workspaces.
     if (hasLiveProgram && !expanded) return;
@@ -395,6 +424,7 @@ export const BrandOnboardingProgressCard: React.FC<{
   }, [
     id,
     dismissed,
+    completedPersisted,
     hasLiveProgram,
     expanded,
     brandName,
@@ -408,6 +438,12 @@ export const BrandOnboardingProgressCard: React.FC<{
     [snapshot],
   );
 
+  useEffect(() => {
+    if (!id || !summary) return;
+    writeCompleted(id, summary.isComplete);
+    setCompletedPersisted(summary.isComplete);
+  }, [id, summary]);
+
   const handleDismiss = () => {
     setDismissed(true);
     try {
@@ -417,7 +453,7 @@ export const BrandOnboardingProgressCard: React.FC<{
     }
   };
 
-  if (!id || dismissed) {
+  if (!id || dismissed || (hasLiveProgram && completedPersisted)) {
     return null;
   }
 

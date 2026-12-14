@@ -786,25 +786,44 @@ export default function TrainingHub() {
     }
   };
 
+  const focusTrainingTarget = (id: string) => {
+    if (typeof document === "undefined") return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    const focusable = el.matches("input, select, textarea, button")
+      ? el
+      : (el.querySelector<HTMLElement>(
+          'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
+        ) ?? el);
+    focusable.focus({ preventScroll: true });
+  };
+
   const handleQuizSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!hub?.quiz || quizBusy) return;
     setQuizError(null);
     if (!baName.trim()) {
       setQuizError("Enter your full name first.");
+      focusTrainingTarget("training-ba-name");
       return;
     }
     if (!baEmail.trim() && !baPhone.trim()) {
       setQuizError("Enter your email or 10-digit cell number so we can save your certification.");
+      focusTrainingTarget("training-ba-email");
       return;
     }
     const unanswered = hub.quiz.questions.find((q) => answers[q.id] === undefined);
     if (unanswered) {
       setQuizError("Answer every question before submitting.");
+      focusTrainingTarget(`training-quiz-q-${unanswered.id}`);
       return;
     }
     if (hub.quiz.attestationText && !attested) {
       setQuizError("Check the brand compliance acknowledgment box to finish.");
+      focusTrainingTarget("training-quiz-attestation");
       return;
     }
 
@@ -1834,7 +1853,8 @@ export default function TrainingHub() {
                 style={{
                   fontFamily: MONO,
                   fontSize: 11,
-                  padding: "6px 10px",
+                  minHeight: 44,
+                  padding: "8px 12px",
                   borderRadius: 8,
                   border: `1px solid ${theme.cardBorder}`,
                   background: "transparent",
@@ -1846,30 +1866,57 @@ export default function TrainingHub() {
               </button>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
-              <input
-                type="text"
-                value={baName}
-                onChange={(e) => setBaName(e.target.value)}
-                placeholder="Full name *"
-                autoComplete="name"
-                style={fieldInputStyle}
-              />
-              <input
-                type="email"
-                value={baEmail}
-                onChange={(e) => setBaEmail(e.target.value)}
-                placeholder="Email"
-                autoComplete="email"
-                style={fieldInputStyle}
-              />
-              <input
-                type="tel"
-                value={baPhone}
-                onChange={(e) => setBaPhone(e.target.value)}
-                placeholder="10-digit cell"
-                autoComplete="tel"
-                style={fieldInputStyle}
-              />
+              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                <label
+                  htmlFor="training-ba-name"
+                  style={{ fontSize: 12.5, fontWeight: 600, color: theme.text }}
+                >
+                  Full name *
+                </label>
+                <input
+                  id="training-ba-name"
+                  type="text"
+                  value={baName}
+                  onChange={(e) => setBaName(e.target.value)}
+                  placeholder="Full name *"
+                  autoComplete="name"
+                  style={{ ...fieldInputStyle, scrollMarginTop: 24 }}
+                />
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                <label
+                  htmlFor="training-ba-email"
+                  style={{ fontSize: 12.5, fontWeight: 600, color: theme.text }}
+                >
+                  Email
+                </label>
+                <input
+                  id="training-ba-email"
+                  type="email"
+                  value={baEmail}
+                  onChange={(e) => setBaEmail(e.target.value)}
+                  placeholder="Email"
+                  autoComplete="email"
+                  style={{ ...fieldInputStyle, scrollMarginTop: 24 }}
+                />
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                <label
+                  htmlFor="training-ba-phone"
+                  style={{ fontSize: 12.5, fontWeight: 600, color: theme.text }}
+                >
+                  10-digit cell
+                </label>
+                <input
+                  id="training-ba-phone"
+                  type="tel"
+                  value={baPhone}
+                  onChange={(e) => setBaPhone(e.target.value)}
+                  placeholder="10-digit cell"
+                  autoComplete="tel"
+                  style={{ ...fieldInputStyle, scrollMarginTop: 24 }}
+                />
+              </div>
             </div>
 
             {baStatus ? (
@@ -1920,7 +1967,10 @@ export default function TrainingHub() {
                 return (
                   <fieldset
                     key={q.id}
+                    id={`training-quiz-q-${q.id}`}
+                    tabIndex={-1}
                     style={{
+                      scrollMarginTop: 24,
                       border: `1px solid ${
                         graded
                           ? graded.isCorrect
@@ -1995,6 +2045,7 @@ export default function TrainingHub() {
 
               {quiz.attestationText ? (
                 <label
+                  htmlFor="training-quiz-attestation"
                   style={{
                     display: "flex",
                     alignItems: "flex-start",
@@ -2005,9 +2056,11 @@ export default function TrainingHub() {
                     fontSize: 13.5,
                     lineHeight: 1.5,
                     cursor: "pointer",
+                    scrollMarginTop: 24,
                   }}
                 >
                   <input
+                    id="training-quiz-attestation"
                     type="checkbox"
                     checked={attested}
                     onChange={(e) => setAttested(e.target.checked)}
@@ -2018,7 +2071,7 @@ export default function TrainingHub() {
               ) : null}
 
               {quizError ? (
-                <p style={{ margin: 0, fontSize: 13.5, color: "#ef4444", fontWeight: 600 }}>
+                <p role="alert" style={{ margin: 0, fontSize: 13.5, color: "#ef4444", fontWeight: 600 }}>
                   {quizError}
                 </p>
               ) : null}

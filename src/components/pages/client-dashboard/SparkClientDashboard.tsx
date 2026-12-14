@@ -34,7 +34,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import environment from "@/api/relay/environment";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import Layout from "@/layout/Layout";
@@ -131,8 +131,6 @@ const ClientApprovalsBody = lazy(() =>
 );
 
 type TabKey = ClientDashboardTabKey;
-
-const readTabFromHash = (): TabKey => readClientDashboardTabFromHash();
 
 const CLIENT_HOME_TABS: readonly { key: TabKey; label: string }[] = [
   { key: "overview", label: "Overview" },
@@ -628,6 +626,7 @@ const ClientOverviewHydrator: React.FC<{
 };
 
 const ClientInner: React.FC = () => {
+  const location = useLocation();
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
@@ -640,7 +639,14 @@ const ClientInner: React.FC = () => {
 
   // Active tab — Overview / Program Report. Persists in the URL hash; legacy
   // #approvals / #map deep-links redirect cleanly to their dedicated routes.
-  const [activeTab, setActiveTab] = useState<TabKey>(readTabFromHash);
+  const [activeTab, setActiveTab] = useState<TabKey>(() =>
+    readClientDashboardTabFromHash(location.hash || undefined),
+  );
+  const [forceExpandPerformance, setForceExpandPerformance] = useState<boolean>(
+    () =>
+      (location.hash || (typeof window !== "undefined" ? window.location.hash : "")).toLowerCase() ===
+      "#performance",
+  );
   const [deeperInsightsOpen, setDeeperInsightsOpen] = useState(false);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const [approvalsMounted, setApprovalsMounted] = useState(false);
@@ -649,24 +655,70 @@ const ClientInner: React.FC = () => {
   }, [approvalsOpen]);
 
   useEffect(() => {
-    const legacy = resolveClientDashboardLegacyHash(window.location.hash);
+    const hash = location.hash || (typeof window !== "undefined" ? window.location.hash : "");
+    const legacy = resolveClientDashboardLegacyHash(hash);
     if (legacy) {
       navigate(legacy, { replace: true });
+      return;
     }
-  }, [navigate]);
+    setActiveTab(readClientDashboardTabFromHash(hash));
+    if (hash.toLowerCase() === "#performance") {
+      setForceExpandPerformance(true);
+    }
+  }, [location.hash, location.key, navigate]);
 
   useEffect(() => {
     const onHashChange = () => {
-      const legacy = resolveClientDashboardLegacyHash(window.location.hash);
+      const hash = window.location.hash;
+      const legacy = resolveClientDashboardLegacyHash(hash);
       if (legacy) {
         navigate(legacy, { replace: true });
         return;
       }
-      setActiveTab(readTabFromHash());
+      setActiveTab(readClientDashboardTabFromHash(hash));
+      const normalized = hash.toLowerCase();
+      if (normalized === "#performance") {
+        setForceExpandPerformance(true);
+      }
+      if (normalized === "#performance" || normalized === "#recommended-actions") {
+        window.requestAnimationFrame(() => {
+          document
+            .getElementById(normalized.slice(1))
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [navigate]);
+
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    if (activeTab !== "overview" || brandView === "compare") return;
+    const hash = (location.hash || window.location.hash || "").toLowerCase();
+    if (hash !== "#performance" && hash !== "#recommended-actions") return;
+    const targetId = hash.slice(1);
+    let timerId = 0;
+    const tryScroll = () => {
+      const el = document.getElementById(targetId);
+      if (el && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        return true;
+      }
+      return false;
+    };
+    const rafId = window.requestAnimationFrame(() => {
+      if (!tryScroll()) {
+        timerId = window.setTimeout(() => {
+          tryScroll();
+        }, 180);
+      }
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, [location.hash, location.key, activeTab, brandView, tenantId, forceExpandPerformance]);
   const warmHubTab = useCallback(
     (next: TabKey) => {
       if (next === activeTab) return;
@@ -1044,30 +1096,32 @@ const ClientInner: React.FC = () => {
               >
                 {/* 2. Performance Metrics & Interactive Chart right at the top (zero scroll on laptop/mobile) */}
                 {tenantId ? (
-                  <ProgramPerformanceStage
-                    tenantId={tenantId}
-                    startDate={horizonWindow.startDate}
-                    endDate={horizonWindow.endDate}
-                    range={horizon}
-                    rangeLabel={horizonWindow.heading}
-                    sectionTitle="Program performance"
-                    purchaseIntent={activePurchaseIntent}
-                    collapseWhenEmpty={!hasLiveProgram}
-                    headerControls={
-                      <button
-                        type="button"
-                        onClick={() => switchTab("program-report")}
-                        className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 text-spark-secondary border border-spark-border bg-transparent"
-                      >
-                        <span>Program report</span>
-                        <ArrowRight
-                          size={12.5}
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    }
-                  />
+                  <div id="performance" className="scroll-mt-16">
+                    <ProgramPerformanceStage
+                      tenantId={tenantId}
+                      startDate={horizonWindow.startDate}
+                      endDate={horizonWindow.endDate}
+                      range={horizon}
+                      rangeLabel={horizonWindow.heading}
+                      sectionTitle="Program performance"
+                      purchaseIntent={activePurchaseIntent}
+                      collapseWhenEmpty={!hasLiveProgram && !forceExpandPerformance}
+                      headerControls={
+                        <button
+                          type="button"
+                          onClick={() => switchTab("program-report")}
+                          className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 text-spark-secondary border border-spark-border bg-transparent"
+                        >
+                          <span>Program report</span>
+                          <ArrowRight
+                            size={12.5}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      }
+                    />
+                  </div>
                 ) : null}
 
                 {/* 3. Executive Takeaway beside Recent Field Photography (2-column desktop layout) */}
@@ -1141,9 +1195,10 @@ const ClientInner: React.FC = () => {
                 {/* 4. Recommended Actions: live shifts, OOS/reorder/competitor signals & store insights */}
                 {tenantId ? (
                   <section
+                    id="recommended-actions"
                     data-testid="client-home-recommended-actions"
                     aria-label="Recommended actions and field signals"
-                    className="space-y-3.5"
+                    className="space-y-3.5 scroll-mt-16"
                   >
                     <div className="client-alert-slot-live empty:hidden">
                       <ErrorBoundary fallback={null}>
@@ -1333,8 +1388,10 @@ const ClientInner: React.FC = () => {
             onOpenChange={setApprovalsOpen}
             title="Approvals"
             eyebrow="Needs you"
+            side="right"
+            size="lg"
           >
-            <div className="p-4">
+            <div className="pb-8">
               <ErrorBoundary
                 fallback={
                   <SparkEmptyState

@@ -1076,15 +1076,17 @@ export default function SparkLiveBoard() {
           </Suspense>
         </ErrorBoundary>
       ) : null}
-      <Suspense fallback={<PanelSkeleton label="Loading today's shifts" />}>
-        <Inner
-          refreshKey={refreshKey}
-          tenantId={tenantId || null}
-          bump={triggerRefresh}
-          staffTools={canToggleRole}
-          cascadeAlerts={cascadeAlerts}
-        />
-      </Suspense>
+      <ErrorBoundary key={`live-board-${tenantId ?? "all"}-${refreshKey}`}>
+        <Suspense fallback={<PanelSkeleton label="Loading today's shifts" />}>
+          <Inner
+            refreshKey={refreshKey}
+            tenantId={tenantId || null}
+            bump={triggerRefresh}
+            staffTools={canToggleRole}
+            cascadeAlerts={cascadeAlerts}
+          />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }

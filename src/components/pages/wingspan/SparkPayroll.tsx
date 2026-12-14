@@ -11,6 +11,8 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
 import { ExternalLink } from "lucide-react";
 import Layout from "@/layout/Layout";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import useSparkRole from "@/hooks/useSparkRole";
 import { WingspanPayrollPeriodsQuery } from "@/api/queries/WingspanPayrollPeriodsQuery";
@@ -272,18 +274,11 @@ export default function SparkPayroll() {
   }
   return (
     <Layout>
-      <Suspense
-        fallback={
-          <div
-            className="text-xs py-12"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Loading payroll…
-          </div>
-        }
-      >
-        <Inner />
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={<PanelSkeleton label="Loading payroll" />}>
+          <Inner />
+        </Suspense>
+      </ErrorBoundary>
     </Layout>
   );
 }

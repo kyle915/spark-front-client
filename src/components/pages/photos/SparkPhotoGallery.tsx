@@ -15,7 +15,11 @@ import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkHubTabs from "@/shared/SparkHubTabs";
-import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
+import {
+  LAYER_PRIORITY,
+  useDismissableLayer,
+  useEscapeClose,
+} from "@/hooks/useEscapeClose";
 import { tenantLogoCandidates } from "@/layout/tenantLogo";
 import {
   copyOrDownloadBrandedCard,
@@ -1079,6 +1083,10 @@ const SparkPhotoGallery: React.FC = () => {
   const [includeCover, setIncludeCover] = useState(true);
   const [zipping, setZipping] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  useEscapeClose(compareOpen, () => setCompareOpen(false), {
+    priority: LAYER_PRIORITY.SHEET,
+    disabled: chosen.length !== 2,
+  });
   const [pinningDeck, setPinningDeck] = useState(false);
   const [albumComposerOpen, setAlbumComposerOpen] = useState(false);
   const [albumTitle, setAlbumTitle] = useState("");

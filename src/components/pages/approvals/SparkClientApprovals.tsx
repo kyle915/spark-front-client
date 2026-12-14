@@ -3262,12 +3262,12 @@ const ClientRequestApprovalsInner: React.FC<{
  * for the standalone `/my-approvals` route.
  */
 const SidebarCountsSync: React.FC<{
-  onSeed: (requests: number, recaps: number) => void;
-}> = ({ onSeed }) => {
+  onSeedRequests: (requests: number) => void;
+}> = ({ onSeedRequests }) => {
   const counts = useSidebarCounts();
   useEffect(() => {
-    onSeed(counts.approvals, counts.recapsNeedsReview);
-  }, [counts.approvals, counts.recapsNeedsReview, onSeed]);
+    onSeedRequests(counts.approvals);
+  }, [counts.approvals, onSeedRequests]);
   return null;
 };
 
@@ -3334,8 +3334,9 @@ const ApprovalsQueueSkeleton: React.FC = () => (
  */
 const ClientApprovalsOverviewHydrator: React.FC<{
   scope: ActiveTerritoryScope;
+  onRecapsCountSeed?: (count: number) => void;
   children: ReactNode;
-}> = ({ scope, children }) => {
+}> = ({ scope, onRecapsCountSeed, children }) => {
   const { tenantId } = useAuthStore();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const variables = useMemo(() => {
@@ -3355,11 +3356,36 @@ const ClientApprovalsOverviewHydrator: React.FC<{
     } as ClientApprovalsOverviewQueryType["variables"];
   }, [tenantId, territoryArgs]);
 
-  useLazyLoadQuery<ClientApprovalsOverviewQueryType>(
+  const overview = useLazyLoadQuery<ClientApprovalsOverviewQueryType>(
     ClientApprovalsOverviewQuery,
     variables,
     { fetchPolicy: "store-or-network" },
   );
+
+  const clientSignoffRecapsCount = useMemo(() => {
+    const hasLegacy = Boolean(overview.recapListKinds?.hasLegacy);
+    const hasCustom = Boolean(overview.recapListKinds?.hasCustom);
+    const includeLegacy = hasLegacy || (!hasLegacy && !hasCustom);
+    const includeCustom = hasCustom || (!hasLegacy && !hasCustom);
+    const seen = new Set<string>();
+    if (includeLegacy) {
+      for (const edge of overview.recaps?.edges ?? []) {
+        const id = edge?.node?.id;
+        if (id != null) seen.add(`legacy:${String(id)}`);
+      }
+    }
+    if (includeCustom) {
+      for (const edge of overview.customRecaps?.edges ?? []) {
+        const id = edge?.node?.id;
+        if (id != null) seen.add(`custom:${String(id)}`);
+      }
+    }
+    return seen.size;
+  }, [overview]);
+
+  useEffect(() => {
+    onRecapsCountSeed?.(clientSignoffRecapsCount);
+  }, [clientSignoffRecapsCount, onRecapsCountSeed]);
 
   return <>{children}</>;
 };
@@ -3368,16 +3394,46 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
   embedded = false,
 }) => {
   const { tenantId } = useAuthStore();
+  const scope = useActiveTerritoryScope();
+  const scopeKey = `${tenantId ?? ""}|${scope.mode}|${scope.states.join(",")}|${scope.chains.join(",")}`;
   const [tab, setTab] = useState<"requests" | "recaps">("requests");
   const [userPickedTab, setUserPickedTab] = useState(false);
-  const [requestsCount, setRequestsCount] = useState<number | null>(null);
-  const [recapsCount, setRecapsCount] = useState<number | null>(null);
-  const handleSeedCounts = useCallback(
-    (reqN: number, recN: number) => {
-      setRequestsCount((cur) => (cur === null ? reqN : cur));
-      setRecapsCount((cur) => (cur === null ? recN : cur));
+  const [requestsCountState, setRequestsCountState] = useState<{
+    key: string;
+    count: number;
+  } | null>(null);
+  const [recapsCountState, setRecapsCountState] = useState<{
+    key: string;
+    count: number;
+  } | null>(null);
+  const requestsCount =
+    requestsCountState?.key === scopeKey ? requestsCountState.count : null;
+  const recapsCount =
+    recapsCountState?.key === scopeKey ? recapsCountState.count : null;
+
+  const setRequestsCount = useCallback(
+    (count: number) => setRequestsCountState({ key: scopeKey, count }),
+    [scopeKey],
+  );
+  const setRecapsCount = useCallback(
+    (count: number) => setRecapsCountState({ key: scopeKey, count }),
+    [scopeKey],
+  );
+  const handleSeedRequestsCount = useCallback(
+    (reqN: number) => {
+      setRequestsCountState((cur) =>
+        cur && cur.key === scopeKey ? cur : { key: scopeKey, count: reqN },
+      );
     },
-    [],
+    [scopeKey],
+  );
+  const handleSeedRecapsCount = useCallback(
+    (recN: number) => {
+      setRecapsCountState((cur) =>
+        cur && cur.key === scopeKey ? cur : { key: scopeKey, count: recN },
+      );
+    },
+    [scopeKey],
   );
 
   useEffect(() => {
@@ -3392,7 +3448,6 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
     }
   }, [userPickedTab, tab, requestsCount, recapsCount]);
 
-  const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
   const resetToNational = useCallback(() => setMode("national"), [setMode]);
   const subtitle =
@@ -3454,7 +3509,7 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
   return (
     <div className="space-y-6 w-full">
       <Suspense fallback={null}>
-        <SidebarCountsSync onSeed={handleSeedCounts} />
+        <SidebarCountsSync onSeedRequests={handleSeedRequestsCount} />
       </Suspense>
       {embedded ? (
         <p className="text-xs m-0 text-spark-secondary">
@@ -3487,11 +3542,14 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
       </div>
 
       <ErrorBoundary
-        key={`${tenantId ?? ""}|${scope.mode}|${scope.states.join(",")}|${scope.chains.join(",")}`}
+        key={scopeKey}
         fallback={tabChildren}
       >
         <Suspense fallback={<ApprovalsQueueSkeleton />}>
-          <ClientApprovalsOverviewHydrator scope={scope}>
+          <ClientApprovalsOverviewHydrator
+            scope={scope}
+            onRecapsCountSeed={handleSeedRecapsCount}
+          >
             {tabChildren}
           </ClientApprovalsOverviewHydrator>
         </Suspense>

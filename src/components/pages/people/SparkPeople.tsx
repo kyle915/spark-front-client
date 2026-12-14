@@ -38,7 +38,7 @@ import { SetClientWeeklyDigestEnabledMutation } from "@/api/mutations/SetClientW
 import type { SetClientWeeklyDigestEnabledMutation as SetClientWeeklyDigestEnabledMutationType } from "@api/mutations/__generated__/SetClientWeeklyDigestEnabledMutation.graphql";
 import { SendTestClientReportMutation } from "@/api/mutations/SendTestClientReportMutation";
 import type { SendTestClientReportMutation as SendTestClientReportMutationType } from "@api/mutations/__generated__/SendTestClientReportMutation.graphql";
-import { Award, Copy, Download, Send, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Award, Copy, Download, Send, Trash2 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -738,6 +738,46 @@ const Inner: React.FC<{
     recapRecipientCount === 1 ? "" : "s"
   } · ${activeDigestCount} digest${activeDigestCount === 1 ? "" : "s"} active`;
 
+  const handleResendMagicLink = async (email: string) => {
+    try {
+      const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `JWT ${useAuthStore.getState().token ?? localStorage.getItem("@token") ?? ""}`,
+        },
+        body: JSON.stringify({
+          query: `
+            mutation RequestMagicLink($input: RequestMagicLinkInput!) {
+              requestMagicLink(input: $input) { success message }
+            }
+          `,
+          variables: {
+            input: {
+              email,
+              // Admin-frontend magic-link entry.
+              redirect: "/",
+            },
+          },
+        }),
+      });
+      const json = await res.json();
+      const r = json?.data?.requestMagicLink;
+      if (json.errors?.length || !r?.success) {
+        showAlert(
+          `Couldn't resend: ${
+            r?.message ?? json.errors?.[0]?.message ?? "unknown error"
+          }`,
+          "error",
+        );
+        return;
+      }
+      showAlert(`Sign-in link sent to ${email}.`, "success");
+    } catch (e) {
+      showAlert(`Resend failed: ${(e as Error).message}`, "error");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PeopleTabsSwitcher
@@ -870,7 +910,114 @@ const Inner: React.FC<{
           )}
 
           <div className="spark-card overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Mobile stacked directory cards (<md) */}
+            <div
+              data-testid="people-mobile-cards"
+              className="md:hidden divide-y divide-spark-border"
+            >
+              {visibleFiltered.length === 0 ? (
+                <p
+                  className="px-4 py-10 text-center text-sm m-0"
+                  style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
+                >
+                  No people match.
+                </p>
+              ) : (
+                visibleFiltered.map((p) => {
+                  const isWalkup = isWalkupPlaceholderEmail(p.email);
+                  const walkupPhone = isWalkup ? walkupPhoneFromEmail(p.email) : null;
+                  return (
+                    <div key={p.uuid} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="spark-avatar shrink-0">{p.initials}</span>
+                          <div className="min-w-0">
+                            <p className="font-medium text-sm truncate m-0">{p.name}</p>
+                            <p
+                              className="mono text-xs break-all m-0 mt-0.5"
+                              style={{ color: "var(--spark-text-secondary)" }}
+                            >
+                              {isWalkup
+                                ? `Walk-up · ${walkupPhone || "no phone on file"}`
+                                : p.email}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`${ROLE_CHIP[p.roleSlug] ?? "chip chip-muted"} shrink-0`}
+                        >
+                          {p.role.toUpperCase()}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {isWalkup ? (
+                          walkupPhone ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(walkupPhone);
+                                showAlert(`Copied ${walkupPhone}.`, "info");
+                              }}
+                              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Copy size={12} aria-hidden="true" />
+                              <span>Copy phone</span>
+                            </button>
+                          ) : null
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(p.email);
+                                showAlert(`Copied ${p.email}.`, "info");
+                              }}
+                              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Copy size={12} aria-hidden="true" />
+                              <span>Copy email</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleResendMagicLink(p.email)}
+                              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                              title="Re-send a magic-link sign-in email to this user"
+                            >
+                              <Send size={12} aria-hidden="true" />
+                              <span>Resend link</span>
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setRemoving(p)}
+                          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer ml-auto"
+                          style={{
+                            color: "var(--spark-danger-ink, var(--spark-orange))",
+                          }}
+                        >
+                          <Trash2 size={12} aria-hidden="true" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              {visibleFiltered.length > 0 ? (
+                <div
+                  className="px-4 py-2.5 text-xs font-semibold tab-num"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                  }}
+                >
+                  Showing {visibleFiltered.length} of {totalPeople} workspace{" "}
+                  {totalPeople === 1 ? "member" : "members"}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table
                 className="w-full text-sm"
                 style={{ minWidth: 800 }}
@@ -882,10 +1029,8 @@ const Inner: React.FC<{
                   }}
                 >
                   <tr
-                    className="text-left mono"
+                    className="text-left label-mini"
                     style={{
-                      fontSize: 10,
-                      letterSpacing: "0.14em",
                       color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
                     }}
                   >
@@ -905,8 +1050,14 @@ const Inner: React.FC<{
                         className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
                         style={{ color: "inherit", letterSpacing: "inherit" }}
                       >
-                        PERSON
-                        {peopleSort.key === "name" ? (peopleSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        <span>PERSON</span>
+                        {peopleSort.key === "name" ? (
+                          peopleSort.dir === "asc" ? (
+                            <ArrowUp size={12} strokeWidth={1.75} aria-hidden="true" />
+                          ) : (
+                            <ArrowDown size={12} strokeWidth={1.75} aria-hidden="true" />
+                          )
+                        ) : null}
                       </button>
                     </th>
                     <th
@@ -925,8 +1076,14 @@ const Inner: React.FC<{
                         className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
                         style={{ color: "inherit", letterSpacing: "inherit" }}
                       >
-                        EMAIL
-                        {peopleSort.key === "email" ? (peopleSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        <span>EMAIL</span>
+                        {peopleSort.key === "email" ? (
+                          peopleSort.dir === "asc" ? (
+                            <ArrowUp size={12} strokeWidth={1.75} aria-hidden="true" />
+                          ) : (
+                            <ArrowDown size={12} strokeWidth={1.75} aria-hidden="true" />
+                          )
+                        ) : null}
                       </button>
                     </th>
                     <th
@@ -945,8 +1102,14 @@ const Inner: React.FC<{
                         className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
                         style={{ color: "inherit", letterSpacing: "inherit" }}
                       >
-                        ROLE
-                        {peopleSort.key === "role" ? (peopleSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        <span>ROLE</span>
+                        {peopleSort.key === "role" ? (
+                          peopleSort.dir === "asc" ? (
+                            <ArrowUp size={12} strokeWidth={1.75} aria-hidden="true" />
+                          ) : (
+                            <ArrowDown size={12} strokeWidth={1.75} aria-hidden="true" />
+                          )
+                        ) : null}
                       </button>
                     </th>
                     <th className="px-4 py-2 text-right">ACTIONS</th>
@@ -1029,56 +1192,7 @@ const Inner: React.FC<{
                               </button>
                               <button
                                 type="button"
-                                onClick={async () => {
-                                  try {
-                                    const res = await fetch(
-                                      import.meta.env.VITE_GRAPHQL_ENDPOINT,
-                                      {
-                                        method: "POST",
-                                        headers: {
-                                          "Content-Type": "application/json",
-                                          Authorization: `JWT ${useAuthStore.getState().token ?? localStorage.getItem("@token") ?? ""}`,
-                                        },
-                                        body: JSON.stringify({
-                                          query: `
-                                            mutation RequestMagicLink($input: RequestMagicLinkInput!) {
-                                              requestMagicLink(input: $input) { success message }
-                                            }
-                                          `,
-                                          variables: {
-                                            input: {
-                                              email: p.email,
-                                              // Admin-frontend magic-link entry.
-                                              redirect: "/",
-                                            },
-                                          },
-                                        }),
-                                      },
-                                    );
-                                    const json = await res.json();
-                                    const r = json?.data?.requestMagicLink;
-                                    if (json.errors?.length || !r?.success) {
-                                      showAlert(
-                                        `Couldn't resend: ${
-                                          r?.message ??
-                                          json.errors?.[0]?.message ??
-                                          "unknown error"
-                                        }`,
-                                        "error",
-                                      );
-                                      return;
-                                    }
-                                    showAlert(
-                                      `Sign-in link sent to ${p.email}.`,
-                                      "success",
-                                    );
-                                  } catch (e) {
-                                    showAlert(
-                                      `Resend failed: ${(e as Error).message}`,
-                                      "error",
-                                    );
-                                  }
-                                }}
+                                onClick={() => void handleResendMagicLink(p.email)}
                                 className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1"
                                 title="Re-send a magic-link sign-in email to this user"
                               >
@@ -1454,9 +1568,8 @@ const Inner: React.FC<{
           >
           <div>
             <p
-              className="mono text-[10px] mb-1"
+              className="label-mini mb-1"
               style={{
-                letterSpacing: "0.18em",
                 color: "var(--spark-orange)",
               }}
             >
@@ -1490,9 +1603,8 @@ const Inner: React.FC<{
               }}
             >
               <p
-                className="mono text-[10px] mb-1"
+                className="label-mini mb-1"
                 style={{
-                  letterSpacing: "0.16em",
                   color: "var(--spark-orange)",
                 }}
               >

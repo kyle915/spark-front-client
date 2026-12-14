@@ -14,6 +14,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
+import PublicDeadLink from "@/public/PublicDeadLink";
+import PublicPaperAppearanceGuard from "@/public/PublicPaperAppearanceGuard";
 import { inkOnAccent, safeButtonAccent } from "@/components/pages/checkin/checkinStyles";
 import {
   formatStorePlaybookBenchmark,
@@ -500,9 +502,10 @@ export function PublicGigCard({
             <p style={{ fontSize: 12.5, color: "#57534e", margin: "4px 0 0" }}>
               We&apos;ll reach out first if an ambassador releases this shift.
             </p>
-            <label style={{ ...fieldLabel, marginTop: 10 }}>
+            <label htmlFor={`waitlist-name-${gig.id}`} style={{ ...fieldLabel, marginTop: 10 }}>
               Full name
               <input
+                id={`waitlist-name-${gig.id}`}
                 style={input}
                 value={waitlistName}
                 onChange={(e) => onChangeWaitlistName?.(e.target.value)}
@@ -511,9 +514,10 @@ export function PublicGigCard({
                 required
               />
             </label>
-            <label style={{ ...fieldLabel, marginTop: 10 }}>
+            <label htmlFor={`waitlist-phone-${gig.id}`} style={{ ...fieldLabel, marginTop: 10 }}>
               Cell
               <input
+                id={`waitlist-phone-${gig.id}`}
                 style={input}
                 value={waitlistPhone}
                 onChange={(e) => onChangeWaitlistPhone?.(formatPhone(e.target.value))}
@@ -523,9 +527,10 @@ export function PublicGigCard({
                 required
               />
             </label>
-            <label style={{ ...fieldLabel, marginTop: 10 }}>
+            <label htmlFor={`waitlist-email-${gig.id}`} style={{ ...fieldLabel, marginTop: 10 }}>
               Email
               <input
+                id={`waitlist-email-${gig.id}`}
                 style={input}
                 type="email"
                 value={waitlistEmail}
@@ -535,9 +540,10 @@ export function PublicGigCard({
                 required
               />
             </label>
-            <label style={{ ...fieldLabel, marginTop: 10 }}>
-              Note <span style={{ fontWeight: 400, color: "#a8a29e" }}>(optional)</span>
+            <label htmlFor={`waitlist-note-${gig.id}`} style={{ ...fieldLabel, marginTop: 10 }}>
+              Note <span style={{ fontWeight: 400, color: "#78716c" }}>(optional)</span>
               <input
+                id={`waitlist-note-${gig.id}`}
                 style={input}
                 value={waitlistNote}
                 onChange={(e) => onChangeWaitlistNote?.(e.target.value.slice(0, 300))}
@@ -557,7 +563,7 @@ export function PublicGigCard({
                   ...primaryBtn,
                   width: "auto",
                   flex: 1,
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: "10px 14px",
                   fontSize: 14,
                   background: "#1c1917",
@@ -573,7 +579,7 @@ export function PublicGigCard({
                 onClick={onCancelWaitlist}
                 style={{
                   ...secondaryBtn,
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: "10px 14px",
                   fontSize: 14,
                 }}
@@ -605,8 +611,8 @@ export function PublicGigCard({
                 background: "#1c1917",
                 color: "#ffffff",
                 borderColor: "#1c1917",
-                minHeight: 36,
-                padding: "7px 14px",
+                minHeight: 44,
+                padding: "10px 14px",
               }}
             >
               Join Backup Waitlist
@@ -1259,6 +1265,20 @@ export default function PublicJobBoard() {
   const [results, setResults] = useState<ApplyResult[] | null>(null);
   const [bookedEmail, setBookedEmail] = useState("");
   const formRef = useRef<HTMLFormElement | null>(null);
+  const gigsListRef = useRef<HTMLUListElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+
+  const focusField = (el: HTMLElement | null) => {
+    if (!el) return;
+    if (typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    if (typeof el.focus === "function") {
+      el.focus({ preventScroll: true });
+    }
+  };
 
   const [referralCode, setReferralCode] = useState<string>(() =>
     parseReferralCodeParam(searchParams),
@@ -1492,18 +1512,22 @@ export default function PublicJobBoard() {
     setFormError("");
     if (selected.size === 0) {
       setFormError("Pick at least one gig above.");
+      gigsListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     if (name.trim().split(/\s+/).length < 2) {
       setFormError("Enter your first and last name.");
+      focusField(nameInputRef.current);
       return;
     }
     if (!validPhone(phone)) {
       setFormError("Enter a 10-digit US cell number.");
+      focusField(phoneInputRef.current);
       return;
     }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       setFormError("Enter a valid email. Your booking details are sent there.");
+      focusField(emailInputRef.current);
       return;
     }
     setSubmitting(true);
@@ -1575,14 +1599,17 @@ export default function PublicJobBoard() {
     setWaitlistError("");
     if (name.trim().split(/\s+/).length < 2) {
       setWaitlistError("Enter your first and last name.");
+      focusField(document.getElementById(`waitlist-name-${gig.id}`));
       return;
     }
     if (!validPhone(phone)) {
       setWaitlistError("Enter a 10-digit US cell number.");
+      focusField(document.getElementById(`waitlist-phone-${gig.id}`));
       return;
     }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       setWaitlistError("Enter a valid email so we can reach you if a spot opens.");
+      focusField(document.getElementById(`waitlist-email-${gig.id}`));
       return;
     }
     setWaitlistSubmitting(true);
@@ -1644,6 +1671,9 @@ export default function PublicJobBoard() {
           email: email.trim(),
         });
         if (saved) setHasSavedContact(true);
+      } else {
+        clearSavedBaContact();
+        setHasSavedContact(false);
       }
     } catch {
       setWaitlistError("Couldn't reach Spark. Check your connection and try again.");
@@ -1652,7 +1682,88 @@ export default function PublicJobBoard() {
     }
   };
 
+  const contactMemoryRow = (
+    <div
+      style={{
+        marginTop: 14,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 10,
+        flexWrap: "wrap",
+      }}
+    >
+      <label
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+          minHeight: 44,
+          fontSize: 13,
+          color: "#44403c",
+          cursor: "pointer",
+        }}
+      >
+        <input
+          type="checkbox"
+          checked={rememberContact}
+          onChange={(e) => {
+            const checked = e.target.checked;
+            setRememberContact(checked);
+            if (!checked) {
+              clearSavedBaContact();
+              setHasSavedContact(false);
+            }
+          }}
+          style={{ width: 16, height: 16, accentColor: "#1c1917" }}
+        />
+        <span>Remember my info on this device</span>
+      </label>
+      {hasSavedContact ? (
+        <button
+          type="button"
+          onClick={() => {
+            clearSavedBaContact();
+            setHasSavedContact(false);
+            setName("");
+            setPhone("");
+            setEmail("");
+          }}
+          style={{
+            background: "transparent",
+            border: "none",
+            minHeight: 44,
+            padding: "8px 4px",
+            fontSize: 12.5,
+            fontWeight: 600,
+            color: "#57534e",
+            textDecoration: "underline",
+            cursor: "pointer",
+          }}
+        >
+          Clear saved info
+        </button>
+      ) : null}
+    </div>
+  );
+
+  if (!activeReleaseToken && ((!effectiveBoardToken) || (loadError && !board))) {
+    return (
+      <PublicPaperAppearanceGuard>
+        <PublicDeadLink
+          eyebrow="Shift board"
+          title="Job board link unavailable."
+          message={
+            loadError ||
+            "This job board link isn't active. Ask Ignite for a current one."
+          }
+        />
+      </PublicPaperAppearanceGuard>
+    );
+  }
+
   return (
+    <PublicPaperAppearanceGuard>
     <div style={wrap}>
       <div style={{ width: "100%", maxWidth: 640 }}>
         <header style={headerRow}>
@@ -1673,8 +1784,16 @@ export default function PublicJobBoard() {
 
         {activeReleaseToken ? (
           releaseLoading && !releaseInfo ? (
-            <div style={{ ...panel, marginBottom: 20 }}>
-              <p style={{ margin: 0, color: "#78716c" }}>Loading your shift…</p>
+            <div
+              style={{ ...panel, marginBottom: 20 }}
+              aria-busy="true"
+              aria-label="Loading your shift"
+              data-testid="public-job-board-release-skeleton"
+            >
+              <div className="skeleton-block rounded" style={{ height: 12, width: 120 }} />
+              <div className="skeleton-block rounded-md" style={{ height: 24, width: "70%", marginTop: 10 }} />
+              <div className="skeleton-block rounded" style={{ height: 14, width: "55%", marginTop: 8 }} />
+              <div className="skeleton-block rounded-xl" style={{ height: 48, marginTop: 16 }} />
             </div>
           ) : releaseLoadError ? (
             <div style={{ ...panel, marginBottom: 20 }}>
@@ -1706,8 +1825,25 @@ export default function PublicJobBoard() {
             </p>
           </div>
         ) : loading && !board && effectiveBoardToken ? (
-          <div style={panel}>
-            <p style={{ margin: 0, color: "#78716c" }}>Loading open gigs…</p>
+          <div
+            style={{ display: "grid", gap: 14 }}
+            aria-busy="true"
+            aria-label="Loading open gigs"
+            data-testid="public-job-board-skeleton"
+          >
+            <div style={panel}>
+              <div className="skeleton-block rounded" style={{ height: 12, width: 140 }} />
+              <div className="skeleton-block rounded-md" style={{ height: 28, width: "68%", marginTop: 10 }} />
+              <div className="skeleton-block rounded" style={{ height: 15, width: "86%", marginTop: 10 }} />
+              <div className="skeleton-block rounded-xl" style={{ height: 44, marginTop: 16 }} />
+            </div>
+            {[0, 1].map((idx) => (
+              <div key={idx} style={panel}>
+                <div className="skeleton-block rounded" style={{ height: 18, width: "60%" }} />
+                <div className="skeleton-block rounded" style={{ height: 14, width: "42%", marginTop: 8 }} />
+                <div className="skeleton-block rounded" style={{ height: 14, width: "75%", marginTop: 8 }} />
+              </div>
+            ))}
           </div>
         ) : loadError ? (
           <div style={panel}>
@@ -1945,16 +2081,21 @@ export default function PublicJobBoard() {
                           aria-label="Clear shift search"
                           style={{
                             position: "absolute",
-                            right: 8,
+                            right: 2,
                             top: "50%",
                             transform: "translateY(-50%)",
+                            minWidth: 44,
+                            minHeight: 44,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
                             border: "none",
                             background: "transparent",
                             color: "#57534e",
                             fontSize: 16,
                             fontWeight: 700,
                             cursor: "pointer",
-                            padding: "2px 6px",
+                            padding: 0,
                           }}
                         >
                           ×
@@ -1971,7 +2112,7 @@ export default function PublicJobBoard() {
                         color: openOnly ? "#ffffff" : "#1c1917",
                         borderColor: openOnly ? "#1c1917" : "#d6d3d1",
                         fontSize: 13,
-                        minHeight: 40,
+                        minHeight: 44,
                         whiteSpace: "nowrap",
                       }}
                     >
@@ -2044,7 +2185,7 @@ export default function PublicJobBoard() {
                 )}
               </div>
             ) : (
-              <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 12 }}>
+              <ul ref={gigsListRef} style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 12 }}>
                 {gigs.map((gig) => {
                   const on = selected.has(gig.id);
                   return (
@@ -2100,11 +2241,12 @@ export default function PublicJobBoard() {
                 ) : null}
                 <label style={fieldLabel}>
                   Full name
-                  <input style={input} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="First and last name" required />
+                  <input ref={nameInputRef} style={input} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="First and last name" required />
                 </label>
                 <label style={fieldLabel}>
                   Cell
                   <input
+                    ref={phoneInputRef}
                     style={input}
                     value={phone}
                     onChange={(e) => setPhone(formatPhone(e.target.value))}
@@ -2117,6 +2259,7 @@ export default function PublicJobBoard() {
                 <label style={fieldLabel}>
                   Email
                   <input
+                    ref={emailInputRef}
                     style={input}
                     type="email"
                     value={email}
@@ -2128,7 +2271,7 @@ export default function PublicJobBoard() {
                   <span style={hint}>Your booking email (address, times, clock-in link, BA materials) goes here.</span>
                 </label>
                 <label style={fieldLabel}>
-                  Note <span style={{ fontWeight: 400, color: "#a8a29e" }}>(optional)</span>
+                  Note <span style={{ fontWeight: 400, color: "#78716c" }}>(optional)</span>
                   <textarea
                     style={{ ...input, minHeight: 72, resize: "vertical" }}
                     value={note}
@@ -2136,66 +2279,7 @@ export default function PublicJobBoard() {
                     placeholder="Anything Ignite should know"
                   />
                 </label>
-                <div
-                  style={{
-                    marginTop: 14,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 10,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <label
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 8,
-                      fontSize: 13,
-                      color: "#44403c",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={rememberContact}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setRememberContact(checked);
-                        if (!checked) {
-                          clearSavedBaContact();
-                          setHasSavedContact(false);
-                        }
-                      }}
-                      style={{ width: 16, height: 16, accentColor: "#1c1917" }}
-                    />
-                    <span>Remember my info on this device</span>
-                  </label>
-                  {hasSavedContact ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        clearSavedBaContact();
-                        setHasSavedContact(false);
-                        setName("");
-                        setPhone("");
-                        setEmail("");
-                      }}
-                      style={{
-                        background: "transparent",
-                        border: "none",
-                        padding: 0,
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: "#78716c",
-                        textDecoration: "underline",
-                        cursor: "pointer",
-                      }}
-                    >
-                      Clear saved info
-                    </button>
-                  ) : null}
-                </div>
+                {contactMemoryRow}
                 <div aria-hidden style={{ position: "absolute", left: -10000, width: 1, height: 1, overflow: "hidden" }}>
                   <label>
                     Website
@@ -2230,6 +2314,14 @@ export default function PublicJobBoard() {
                       : "Book"}
                 </button>
               </form>
+            ) : board.gigs.length > 0 ? (
+              <section
+                aria-label="Saved contact preferences"
+                style={{ ...panel, marginTop: 16, padding: "14px 18px" }}
+              >
+                <p style={{ ...eyebrow, marginBottom: 2 }}>WAITLIST CONTACT MEMORY</p>
+                {contactMemoryRow}
+              </section>
             ) : null}
 
             {selectedGigs.length && !results ? (
@@ -2293,17 +2385,18 @@ export default function PublicJobBoard() {
           Questions?{" "}
           <a
             href={`mailto:${board?.contactEmail || releaseInfo?.contactEmail || "staffing@igniteproductions.co"}`}
-            style={{ color: "#78716c" }}
+            style={{ color: "#44403c" }}
           >
             {board?.contactEmail || releaseInfo?.contactEmail || "staffing@igniteproductions.co"}
           </a>
           {" · "}
-          <a href={IGNITE_HOME} style={{ color: "#78716c" }}>
+          <a href={IGNITE_HOME} style={{ color: "#44403c" }}>
             igniteproductions.co
           </a>
         </p>
       </div>
     </div>
+    </PublicPaperAppearanceGuard>
   );
 }
 
@@ -2344,11 +2437,11 @@ const support: CSSProperties = { fontSize: 15, lineHeight: 1.5, color: "#57534e"
 const chip: CSSProperties = {
   border: "1px solid",
   borderRadius: 999,
-  padding: "8px 14px",
+  padding: "10px 14px",
   fontSize: 14,
   fontWeight: 600,
   cursor: "pointer",
-  minHeight: 36,
+  minHeight: 44,
 };
 const gigCard: CSSProperties = {
   width: "100%",
@@ -2449,8 +2542,8 @@ const calBtn: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  padding: "8px 12px",
-  minHeight: 38,
+  padding: "10px 14px",
+  minHeight: 44,
   borderRadius: 10,
   border: "1px solid #d6d3d1",
   background: "#ffffff",
@@ -2508,4 +2601,4 @@ const stickyBar: CSSProperties = {
   justifyContent: "center",
   backdropFilter: "blur(8px)",
 };
-const footer: CSSProperties = { marginTop: 24, textAlign: "center", fontSize: 12, color: "#a8a29e" };
+const footer: CSSProperties = { marginTop: 24, textAlign: "center", fontSize: 12, color: "#57534e" };

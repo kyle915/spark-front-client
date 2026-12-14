@@ -262,13 +262,23 @@ const RankedBars: React.FC<{
   </Suspense>
 );
 
+const ymdLocal = (d: Date) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+
 const isoWeekKey = (d: Date): string => {
   const start = new Date(d);
   start.setHours(0, 0, 0, 0);
   const dow = (start.getDay() + 6) % 7;
   start.setDate(start.getDate() - dow);
-  return start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return ymdLocal(start);
 };
+
+const formatWeekAxisLabel = (d: Date): string =>
+  d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 type RangeKey = "30" | "90" | "180" | "ytd" | "custom";
 type ReportsRange = { start: Date; end: Date; label: string };
@@ -284,13 +294,6 @@ export function mapHorizonToReportRangeKey(
   if (horizon === "ytd") return "ytd";
   return null;
 }
-
-const ymdLocal = (d: Date) => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-};
 
 const parseYmd = (v: string): Date | null => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
@@ -338,17 +341,22 @@ export function buildReportsRange(
 
 const weekBuckets = (range: ReportsRange) => {
   const start = new Date(range.start);
+  start.setHours(0, 0, 0, 0);
   const dow = (start.getDay() + 6) % 7;
   start.setDate(start.getDate() - dow);
   const weeks = Math.min(
     53,
     Math.max(4, Math.ceil((range.end.getTime() - start.getTime()) / (7 * 86_400_000))),
   );
-  const buckets: { key: string; count: number }[] = [];
+  const buckets: { key: string; label: string; count: number }[] = [];
   for (let i = 0; i < weeks; i++) {
     const d = new Date(start);
     d.setDate(start.getDate() + i * 7);
-    buckets.push({ key: isoWeekKey(d), count: 0 });
+    buckets.push({
+      key: ymdLocal(d),
+      label: formatWeekAxisLabel(d),
+      count: 0,
+    });
   }
   return buckets;
 };
@@ -457,7 +465,7 @@ const RequestsPerWeekCard: React.FC = () => {
 
   useEffect(() => () => canvasCleanupRef.current?.(), []);
 
-  const { labels, values } = useMemo(() => {
+  const { keys, labels, values } = useMemo(() => {
     const buckets = weekBuckets(range);
     const idxByKey = new Map(buckets.map((b, i) => [b.key, i]));
 
@@ -469,7 +477,8 @@ const RequestsPerWeekCard: React.FC = () => {
       if (idx !== undefined) buckets[idx].count += dayRow.count;
     }
     return {
-      labels: buckets.map((b) => b.key),
+      keys: buckets.map((b) => b.key),
+      labels: buckets.map((b) => b.label),
       values: buckets.map((b) => b.count),
     };
   }, [rollup.byDay, range]);
@@ -477,7 +486,7 @@ const RequestsPerWeekCard: React.FC = () => {
   useEffect(() => {
     resetHover();
     setSelectedIndex(null);
-  }, [labels.length, values, resetHover]);
+  }, [keys.length, values, resetHover]);
 
   const hasRequests = values.some((v) => v > 0);
   const activeScrubIndex = hoveredIndex ?? selectedIndex;
@@ -494,10 +503,11 @@ const RequestsPerWeekCard: React.FC = () => {
   );
 
   const selectedWeekInfo = useMemo(() => {
-    if (selectedIndex === null || selectedIndex < 0 || selectedIndex >= labels.length) {
+    if (selectedIndex === null || selectedIndex < 0 || selectedIndex >= keys.length) {
       return null;
     }
-    const startKey = labels[selectedIndex];
+    const startKey = keys[selectedIndex];
+    const displayLabel = labels[selectedIndex] ?? startKey;
     const startDateObj = parseYmd(startKey);
     let endKey = startKey;
     if (startDateObj) {
@@ -510,11 +520,11 @@ const RequestsPerWeekCard: React.FC = () => {
       customRange: { startDate: startKey, endDate: endKey },
     });
     return {
-      label: startKey,
+      label: displayLabel,
       count: values[selectedIndex] ?? 0,
       href: `/requests/list?${params.toString()}`,
     };
-  }, [selectedIndex, labels, values]);
+  }, [selectedIndex, keys, labels, values]);
 
   return (
     <ChartCard

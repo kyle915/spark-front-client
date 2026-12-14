@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import type { ChartDataset } from "chart.js";
@@ -8,7 +8,6 @@ import {
   Check,
   Copy,
   Download,
-  HelpCircle,
   Presentation,
   Search,
   X,
@@ -38,6 +37,7 @@ import {
 } from "@/store/territoryStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import { SparkInfoTip } from "@/shared/SparkInfoTip";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import ChartBlock from "@/components/charts/ChartBlock";
 import { barSeries, chartOptions, chartSurface, seriesColor } from "@/lib/sparkChart";
@@ -69,85 +69,14 @@ const RoiMetricExplainer: React.FC<{
   term: string;
   summary: string;
   formula?: string;
-  align?: "left" | "right";
-}> = ({ id, term, summary, formula, align = "left" }) => {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLSpanElement | null>(null);
-
-  useEffect(() => {
-    if (!open || typeof document === "undefined") return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
-
-  return (
-    <span ref={wrapRef} className="relative inline-flex items-center">
-      <button
-        type="button"
-        data-testid={`roi-explainer-${id}`}
-        aria-label={`Explain ${term}`}
-        aria-expanded={open}
-        aria-controls={`roi-explainer-popover-${id}`}
-        title={`${term}: ${summary}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen((v) => !v);
-        }}
-        className="inline-flex items-center justify-center rounded-full p-0.5 cursor-pointer bg-transparent border-0 transition-colors hover:text-[var(--spark-text)]"
-        style={META}
-      >
-        <HelpCircle size={13} strokeWidth={1.85} aria-hidden="true" />
-      </button>
-      {open ? (
-        <div
-          id={`roi-explainer-popover-${id}`}
-          data-testid={`roi-explainer-popover-${id}`}
-          role="note"
-          className={`absolute top-full mt-1.5 z-40 w-64 sm:w-72 rounded-xl p-3 text-left text-xs leading-relaxed font-normal normal-case tracking-normal ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
-          style={{
-            background: "var(--spark-surface)",
-            border: "1px solid var(--spark-border)",
-            boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0, 0, 0, 0.16))",
-            color: "var(--spark-text-secondary)",
-          }}
-        >
-          <p
-            className="font-semibold m-0 mb-1"
-            style={{ color: "var(--spark-text)" }}
-          >
-            {term}
-          </p>
-          <p className="m-0">{summary}</p>
-          {formula ? (
-            <p
-              className="mono text-[11px] m-0 mt-1.5 pt-1.5"
-              style={{
-                color: "var(--spark-text-meta)",
-                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-              }}
-            >
-              {formula}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-    </span>
-  );
-};
+}> = ({ id, term, summary, formula }) => (
+  <span data-testid={`roi-explainer-${id}`} className="inline-flex items-center">
+    <SparkInfoTip
+      label={`Explain ${term}`}
+      note={formula ? `${term}: ${summary} (${formula})` : `${term}: ${summary}`}
+    />
+  </span>
+);
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const FIELD_STYLE = {
   border: "1px solid var(--spark-border)",

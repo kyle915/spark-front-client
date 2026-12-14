@@ -625,21 +625,24 @@ const VoiceIntelligenceInner: React.FC<{
                             {row.label}
                           </td>
                           <td className="py-2 px-2 text-right tab-num" style={META}>
-                            <div className="relative py-0.5 px-1.5">
-                              {recapsBarPct > 0 ? (
-                                <span
-                                  aria-hidden="true"
-                                  data-magnitude-bar="voice-recaps"
-                                  className="pointer-events-none absolute inset-y-0.5 left-0 rounded-sm"
-                                  style={{
-                                    width: `${recapsBarPct}%`,
-                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
-                                  }}
-                                />
-                              ) : null}
-                              <span className="relative z-[1]">
-                                {row.recapsCount}
-                              </span>
+                            <div className="py-0.5 px-1.5">
+                              <span>{row.recapsCount}</span>
+                              <div
+                                aria-hidden="true"
+                                className="h-[2px] w-full rounded-full mt-1 overflow-hidden bg-[rgba(var(--spark-ink-rgb),0.08)]"
+                              >
+                                {recapsBarPct > 0 ? (
+                                  <div
+                                    data-magnitude-bar="voice-recaps"
+                                    className="h-full w-full rounded-full transition-transform duration-200"
+                                    style={{
+                                      transform: `scaleX(${Math.max(0, Math.min(1, recapsBarPct / 100))})`,
+                                      transformOrigin: "left center",
+                                      background: "rgba(var(--spark-ink-rgb), 0.42)",
+                                    }}
+                                  />
+                                ) : null}
+                              </div>
                             </div>
                           </td>
                           <td

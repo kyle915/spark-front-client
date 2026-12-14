@@ -5,18 +5,21 @@ import { stepNumericInput } from "./oneHandedCheckin";
 const STEPS = [1, 5, 10] as const;
 
 const pillStyle: CSSProperties = {
-  minHeight: 36,
-  minWidth: 42,
-  padding: "4px 10px",
+  minHeight: 44,
+  minWidth: 44,
+  padding: "6px 12px",
   borderRadius: 999,
   border: "1px solid #d6d3c8",
   background: "#faf7f1",
   color: "#1c1917",
-  fontSize: 13,
+  fontSize: 13.5,
   fontWeight: 700,
   cursor: "pointer",
   touchAction: "manipulation",
   userSelect: "none",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
 };
 
 export function QuickCountSteppers({
@@ -24,11 +27,14 @@ export function QuickCountSteppers({
   onChange,
   ariaPrefix,
   compact = false,
+  showReadout = true,
 }: {
   value: string | undefined;
   onChange: (next: string) => void;
   ariaPrefix: string;
   compact?: boolean;
+  /** Set false when a numeric <input> already sits directly beside these steppers. */
+  showReadout?: boolean;
 }) {
   const [pulse, setPulse] = useState<{ delta: number; seq: number } | null>(
     null,
@@ -43,7 +49,7 @@ export function QuickCountSteppers({
   };
 
   const sizedStyle: CSSProperties = compact
-    ? { ...pillStyle, minHeight: 34, minWidth: 38, padding: "3px 8px", fontSize: 12 }
+    ? { ...pillStyle, minHeight: 44, minWidth: 44, padding: "6px 10px", fontSize: 13 }
     : pillStyle;
 
   return (
@@ -53,11 +59,11 @@ export function QuickCountSteppers({
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: compact ? 4 : 6,
+        gap: 6,
         flexWrap: "wrap",
       }}
     >
-      <OdometerReadout value={numericVal} compact={compact} />
+      {showReadout ? <OdometerReadout value={numericVal} compact={compact} /> : null}
       {numericVal > 0 ? (
         <button
           key={pulse?.delta === -1 ? `minus-${pulse.seq}` : "minus"}

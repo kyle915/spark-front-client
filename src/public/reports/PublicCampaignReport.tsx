@@ -58,6 +58,7 @@ type ApiError = { error: string; message: string };
 
 type ReportBrand = {
   name?: string | null;
+  logoUrl?: string | null;
   primary?: string | null;
   cssVariables?: CssVariablesMap | null;
 };
@@ -65,6 +66,7 @@ type ReportBrand = {
 // Same payload as CampaignReportData, plus optional tenant branding metadata.
 type ReportPayload = CampaignReportData & {
   brand?: ReportBrand | null;
+  brandLogoUrl?: string | null;
   brandPrimary?: string | null;
   cssVariables?: CssVariablesMap | null;
 };
@@ -113,7 +115,11 @@ const Shell: React.FC<{
   actions,
 }) => (
   <PublicPaperAppearanceGuard className="min-h-dvh">
-    <div data-public-leavebehind="campaign-report" className="min-h-dvh">
+    <div
+      data-public-leavebehind="campaign-report"
+      data-print-doc="campaign-report"
+      className="min-h-dvh"
+    >
       <TenantBrandedRecap
         cssVariables={brandCssVariables}
         primary={brandPrimary}
@@ -507,9 +513,13 @@ const PublicCampaignReport: React.FC = () => {
     responseBrand?.primary ??
     brandCssVariables?.["--color-primary"] ??
     null;
-  const brandLogoUrl = report.brandName
-    ? (tenantLogoCandidates({ name: report.brandName })[0] ?? null)
-    : null;
+  const brandLogoUrl =
+    report.brand?.logoUrl?.trim() ||
+    report.brandLogoUrl?.trim() ||
+    responseBrand?.logoUrl?.trim() ||
+    (report.brandName
+      ? (tenantLogoCandidates({ name: report.brandName })[0] ?? null)
+      : null);
   const brandLogoPlate = report.brandName
     ? tenantLogoPlate({ name: report.brandName }, true)
     : "light";
@@ -777,7 +787,7 @@ const PublicCampaignReport: React.FC = () => {
       {token ? (
         <div className="mt-6">
           <BuyerNextStepCard
-            kind="program"
+            kind="report"
             token={token}
             brandName={report.brandName || "Brand"}
             accentHex={brandPrimary || "#14160f"}

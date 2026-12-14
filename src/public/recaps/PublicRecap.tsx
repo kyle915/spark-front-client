@@ -152,6 +152,7 @@ type PublicPhoto = {
 };
 type PublicBrand = {
   name: string | null;
+  logoUrl?: string | null;
   colorScheme: string | null;
   primary: string | null;
   cssVariables: CssVariablesMap | null;
@@ -346,7 +347,9 @@ const PublicRecap: React.FC = () => {
             setRecap(payload);
             setLoadErr(null);
             // Fire-and-forget view analytics — optional token tracking.
-            fetch(`${endpoint}/view`, { method: "POST" }).catch(() => {});
+            if (!isLikelyAutomatedPreview()) {
+              fetch(`${endpoint}/view`, { method: "POST" }).catch(() => {});
+            }
           } else {
             setLoadErr({ error: "invalid", message: errorCopy(400, "invalid") });
           }
@@ -530,9 +533,10 @@ const PublicRecap: React.FC = () => {
   }, [recap, zipBusy]);
 
   const brandLogoUrl =
-    brandName !== "Spark"
+    brand?.logoUrl?.trim() ||
+    (brandName !== "Spark"
       ? (tenantLogoCandidates({ name: brandName })[0] ?? null)
-      : null;
+      : null);
   const brandLogoPlate =
     brandName !== "Spark"
       ? tenantLogoPlate({ name: brandName }, true)
@@ -1035,7 +1039,7 @@ const PublicRecap: React.FC = () => {
 
           {token ? (
             <BuyerNextStepCard
-              kind="program"
+              kind="recap"
               token={token}
               brandName={brandName}
               defaultCompany={recap.retailer || undefined}
@@ -1223,7 +1227,7 @@ const PublicRecap: React.FC = () => {
                   className="hidden sm:inline text-xs leading-tight"
                   style={{ color: "var(--recap-muted, #5c6154)" }}
                 >
-                  Sign in to prefill venue &amp; SKUs
+                  Prefills venue &amp; SKUs in the booking form
                 </span>
               ) : null}
             </div>

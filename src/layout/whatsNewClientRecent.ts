@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-13s67",
+    date: "December 13, 2026",
+    title: "Seamless Buyer Inquiries on Shared Links, Branded Reports & Photo Albums, Accurate Weekly Drill-Downs & Crisp Mobile Forms",
+    items: [
+      "Shared Recap and Campaign Report links now route buyer follow-up inquiries cleanly with brand logos, light-paper brand accents, and clear booking prefill copy; Pitch Decks, Photo Albums, and Invoices now stay locked to crisp light paper with smoother mobile slide jumping, passcode visibility and cooldown recovery, full 48-photo album support, and cleaner PDF prints.",
+      "Shared Program pages now filter photography accurately when you click a market pill, and Store Dossiers now highlight door-level consumer rebate redemptions alongside compact mobile Export menus.",
+      "Weekly activation charts on Reports now drill down cleanly into the exact selected week on your tracker, Client Approvals counts match your sign-off queue right away inside a wider right-hand Home drawer, Ask Spark evidence links jump directly to your Home Performance and Recommended Actions sections, and sub-report metric tips stay framed cleanly on mobile.",
+      "External activation request forms now keep Submit interactive with instant mobile ZIP-code guidance and scroll-to-field prompts, completed brands no longer see a persistent Workspace Setup bar, and photo comparisons close cleanly with Escape.",
+    ],
+  },
+  {
     id: "2026-12-13s66",
     date: "December 13, 2026",
     title: "Calmer Dark Mode, Crisp Light-Paper Buyer Links, Cleaner Home & Account Map Waves, Smarter Ask Spark Threads & Mobile Ergonomics",

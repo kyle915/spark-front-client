@@ -1117,9 +1117,6 @@ export default function SparkCheckin() {
             </Suspense>
           </div>
         )}
-        <p style={{ fontSize: 11, opacity: 0.4, marginTop: 22, textAlign: "center" }}>
-          Spark by Ignite
-        </p>
       </div>
       {previewOpen && !ctx.photosOnly ? (
         <Suspense fallback={null}>
@@ -2376,29 +2373,87 @@ function CheckedInFlow({
     });
   };
 
+  const queueDrawerNode = queueDrawerOpen ? (
+    <Suspense fallback={null}>
+      <OfflineQueueDrawer
+        open={queueDrawerOpen}
+        isOnline={isOnline}
+        retrying={retryingQueue || sendingQueuedRecap || busy !== ""}
+        items={queueInspectorItems}
+        onClose={() => setQueueDrawerOpen(false)}
+        onRetryAll={handleRetryQueue}
+        onRetryItem={handleRetryQueueItem}
+        onEditRecap={handleEditQueuedRecap}
+        onDiscardRecap={handleDiscardQueuedRecap}
+      />
+    </Suspense>
+  ) : null;
+
   const syncPillNode = (
     <>
       <CheckinSyncPill
         state={syncPill}
         onInspectQueue={() => setQueueDrawerOpen(true)}
       />
-      {queueDrawerOpen ? (
-        <Suspense fallback={null}>
-          <OfflineQueueDrawer
-            open={queueDrawerOpen}
-            isOnline={isOnline}
-            retrying={retryingQueue || sendingQueuedRecap || busy !== ""}
-            items={queueInspectorItems}
-            onClose={() => setQueueDrawerOpen(false)}
-            onRetryAll={handleRetryQueue}
-            onRetryItem={handleRetryQueueItem}
-            onEditRecap={handleEditQueuedRecap}
-            onDiscardRecap={handleDiscardQueuedRecap}
-          />
-        </Suspense>
-      ) : null}
+      {queueDrawerNode}
     </>
   );
+
+  const dockedSyncToneStyle: Record<
+    typeof syncPill.tone,
+    { bg: string; fg: string; border: string; dot: string }
+  > = {
+    synced: { bg: "#ecfdf5", fg: "#065f46", border: "#a7f3d0", dot: "#10b981" },
+    draft: { bg: "#ffffff", fg: "#292524", border: "#d6d3d1", dot: "#78716c" },
+    offline: { bg: "#fffbeb", fg: "#92400e", border: "#fcd34d", dot: "#d97706" },
+    attention: { bg: "#fef2f2", fg: "#991b1b", border: "#fca5a5", dot: "#dc2626" },
+  };
+  const dockedSyncIndicator = syncPill.visible ? (
+    <button
+      type="button"
+      data-testid="recap-docked-sync-pill"
+      onClick={() => setQueueDrawerOpen(true)}
+      aria-label={`${syncPill.label} — inspect offline queue`}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        minHeight: 36,
+        padding: "4px 11px",
+        borderRadius: 999,
+        fontSize: 11.5,
+        fontWeight: 600,
+        letterSpacing: "0.01em",
+        background: dockedSyncToneStyle[syncPill.tone].bg,
+        color: dockedSyncToneStyle[syncPill.tone].fg,
+        border: `1px solid ${dockedSyncToneStyle[syncPill.tone].border}`,
+        cursor: "pointer",
+        touchAction: "manipulation",
+        maxWidth: "100%",
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: 7,
+          height: 7,
+          borderRadius: 999,
+          background: dockedSyncToneStyle[syncPill.tone].dot,
+          flexShrink: 0,
+        }}
+      />
+      <span
+        style={{
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {syncPill.label}
+      </span>
+    </button>
+  ) : null;
 
   if (showMileageStep && activePayable) {
     return (
@@ -2517,7 +2572,7 @@ function CheckedInFlow({
   if (showRecap) {
     return (
       <>
-        {syncPillNode}
+        {queueDrawerNode}
         <Suspense
           fallback={
             <div className={CHECKIN_CLASSES.card}>
@@ -2530,6 +2585,7 @@ function CheckedInFlow({
           <LazyRecapForm
             key={`recap-${recapFormKey}-${programEpoch}`}
             onDraftAdopted={() => setRecapFormKey((k) => k + 1)}
+            syncIndicator={dockedSyncIndicator}
             code={code}
             token={token}
             template={ctx.template ?? null}
@@ -4063,15 +4119,15 @@ function Shell({
             marginTop: 24,
             textAlign: "center",
             fontSize: 12,
-            color: "#a8a29e",
+            color: "#57534e",
           }}
         >
           Questions?{" "}
-          <a href={`mailto:${IGNITE_SUPPORT}`} style={{ color: "#78716c" }}>
+          <a href={`mailto:${IGNITE_SUPPORT}`} style={{ color: "#44403c" }}>
             {IGNITE_SUPPORT}
           </a>
           {" · "}
-          <a href={IGNITE_HOME} style={{ color: "#78716c" }}>
+          <a href={IGNITE_HOME} style={{ color: "#44403c" }}>
             igniteproductions.co
           </a>
         </p>

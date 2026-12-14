@@ -772,11 +772,92 @@ function ExpressFormBody() {
               ? "Request"
               : coBrandMissing || null;
 
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+
+  const focusExpressTarget = (targetId: string) => {
+    if (typeof document === "undefined") return;
+    const el = document.getElementById(targetId);
+    if (!el) return;
+    if (typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    const focusable = el.matches("input, select, textarea, button")
+      ? el
+      : el.querySelector<HTMLElement>(
+          'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
+        );
+    focusable?.focus({ preventScroll: true });
+  };
+
+  const firstBlockerTarget = (): { targetId: string; message: string } | null => {
+    if (!venue.trim()) {
+      return { targetId: "express-field-venue", message: "Enter an Account / Venue Name." };
+    }
+    if (!address.trim()) {
+      return {
+        targetId: "express-field-address",
+        message: "Full address must include a 5-digit ZIP code.",
+      };
+    }
+    if (!addressComplete) {
+      return {
+        targetId: "express-field-address",
+        message: "Full address must include a 5-digit ZIP code.",
+      };
+    }
+    if (!scheduleReady) {
+      return {
+        targetId: "express-section-dates",
+        message: scheduleIssue || "Choose a date, start time, and end time.",
+      };
+    }
+    if (!timezoneId) {
+      return { targetId: "express-section-dates", message: "Select a time zone." };
+    }
+    if (!schedulingStatus) {
+      return { targetId: "express-section-scheduling", message: "Select a scheduling status." };
+    }
+    if (!requestTypeId) {
+      return { targetId: "express-section-request", message: "Select a request type." };
+    }
+    if (isTorch && !torchActivationOk) {
+      return {
+        targetId: "express-section-request",
+        message: "Complete the required event activation fields.",
+      };
+    }
+    if (productIds.length === 0) {
+      return { targetId: "express-section-products", message: "Pick at least one product." };
+    }
+    if (coBrandMissing) {
+      return { targetId: "express-section-cobrand", message: coBrandMissing };
+    }
+    if (showTorchNonActiveFields && !nonActiveProductRequired) {
+      return {
+        targetId: "express-section-nonactive",
+        message: "Select whether non-active product is required.",
+      };
+    }
+    if (!requestorName.trim()) {
+      return { targetId: "express-field-requestor-name", message: "Enter your name." };
+    }
+    if (!requestorEmail.trim()) {
+      return { targetId: "express-field-requestor-email", message: "Enter your email address." };
+    }
+    return null;
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (!canSubmit) {
-      setError("Please fill in all required fields and pick at least one product.");
+      setSubmitAttempted(true);
+      const blocker = firstBlockerTarget();
+      setError(
+        blocker?.message ||
+          "Please fill in all required fields and pick at least one product.",
+      );
+      if (blocker) focusExpressTarget(blocker.targetId);
       return;
     }
 
@@ -1049,6 +1130,7 @@ function ExpressFormBody() {
       <div className="w-full max-w-5xl mx-auto px-1 sm:px-0 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 lg:items-start">
       <form
         onSubmit={onSubmit}
+        noValidate
         className="w-full min-w-0 space-y-3.5"
       >
         {/* Header */}
@@ -1207,6 +1289,7 @@ function ExpressFormBody() {
               </div>
             </Field>
           )}
+          <div id="express-field-venue" className="scroll-mt-24">
           <Field label="Account / Venue Name *">
             <GooglePlacesInput
               value={venue}
@@ -1225,6 +1308,8 @@ function ExpressFormBody() {
               className={inputCls}
             />
           </Field>
+          </div>
+          <div id="express-field-address" className="scroll-mt-24">
           <Field label="Full Address *">
             <GooglePlacesInput
               value={address}
@@ -1251,6 +1336,18 @@ function ExpressFormBody() {
               className={inputCls}
             />
           </Field>
+          {((address.trim().length > 0 && !addressComplete) ||
+            (submitAttempted && !addressComplete)) && (
+            <p
+              role="alert"
+              data-testid="express-address-zip-error"
+              className="text-xs font-medium mt-1.5"
+              style={{ color: "var(--spark-flag-ink, #a8340f)" }}
+            >
+              Full address must include a 5-digit ZIP code
+            </p>
+          )}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Store Contact (optional)">
               <input value={storeContact} onChange={(e) => setStoreContact(e.target.value)} className={inputCls} />
@@ -1265,7 +1362,7 @@ function ExpressFormBody() {
         </Card>
 
         {/* Dates */}
-        <Card title="Dates & times">
+        <Card id="express-section-dates" title="Dates & times">
           {multiDateEvent ? (
             <EventActivationSchedule
               slots={visitSlots}
@@ -1318,7 +1415,7 @@ function ExpressFormBody() {
                       key={p.label}
                       type="button"
                       onClick={() => handlePrimaryDateChange(iso)}
-                      className="mono text-[10px] font-semibold px-2.5 py-1.5 rounded-lg transition"
+                      className="mono text-[11px] font-semibold px-3 py-2 min-h-[44px] rounded-lg transition cursor-pointer"
                       style={{
                         letterSpacing: "0.14em",
                         background: selected
@@ -1369,7 +1466,7 @@ function ExpressFormBody() {
                     type="button"
                     data-testid="express-repeat-clear"
                     onClick={clearRepeatCadence}
-                    className="text-[11px] font-semibold underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                    className="text-xs font-semibold underline underline-offset-2 cursor-pointer bg-transparent border-0 min-h-[44px] px-2 inline-flex items-center"
                     style={{
                       color: "var(--spark-flag-ink, #a8340f)",
                     }}
@@ -1393,7 +1490,7 @@ function ExpressFormBody() {
                       data-testid={`express-repeat-${opt.id}`}
                       aria-pressed={active}
                       onClick={() => applyRepeatCadence(opt.id, repeatCount)}
-                      className="text-xs font-semibold px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                      className="text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg transition cursor-pointer"
                       style={{
                         background: active
                           ? "var(--spark-lime, #14160f)"
@@ -1432,7 +1529,7 @@ function ExpressFormBody() {
                             n,
                           )
                         }
-                        className="mono text-[11px] font-semibold px-2 py-1 rounded-md transition cursor-pointer tab-num"
+                        className="mono text-xs font-semibold px-3 py-2 min-h-[44px] min-w-[44px] rounded-md transition cursor-pointer tab-num"
                         style={{
                           background: active
                             ? "var(--spark-ok-bg, rgba(63, 92, 18, 0.12))"
@@ -1532,7 +1629,7 @@ function ExpressFormBody() {
         {/* Scheduling — required choice. Tells the Ignite team whether
             this visit is already on the account's calendar or still
             needs to be booked. Pure metadata; doesn't change approval. */}
-        <Card title="Scheduling *">
+        <Card id="express-section-scheduling" title="Scheduling *">
           <Field label="Is this already scheduled with the account? *">
             <div className="grid grid-cols-1 gap-2">
               {[
@@ -1590,7 +1687,7 @@ function ExpressFormBody() {
         </Card>
 
         {/* Request Type + BA count */}
-        <Card title="Request">
+        <Card id="express-section-request" title="Request">
           <Field label="Request Type *">
             <select value={requestTypeId} onChange={(e) => setRequestTypeId(e.target.value)} className={inputCls}>
               <option value="">— Select —</option>
@@ -1668,9 +1765,9 @@ function ExpressFormBody() {
           {showBaCount && !multiDateEvent && (
           <Field label="Brand Ambassadors Needed">
             <div className="flex items-center gap-3">
-              <button type="button" onClick={() => setBaCount(Math.max(1, baCount - 1))} className="w-10 h-10 rounded-lg text-lg font-medium" style={{ background: "var(--spark-surface-2, #f1f1ec)", border: "1px solid var(--spark-border, #dcddd5)", color: "var(--spark-text, #14160f)" }}>−</button>
+              <button type="button" onClick={() => setBaCount(Math.max(1, baCount - 1))} className="min-h-[44px] min-w-[44px] rounded-lg text-lg font-medium cursor-pointer" style={{ background: "var(--spark-surface-2, #f1f1ec)", border: "1px solid var(--spark-border, #dcddd5)", color: "var(--spark-text, #14160f)" }}>−</button>
               <span className="display text-2xl font-bold tab-num" style={{ minWidth: 40, textAlign: "center", color: "var(--spark-text, #14160f)" }}>{baCount}</span>
-              <button type="button" onClick={() => setBaCount(Math.min(20, baCount + 1))} className="w-10 h-10 rounded-lg text-lg font-medium" style={{ background: "var(--spark-surface-2, #f1f1ec)", border: "1px solid var(--spark-border, #dcddd5)", color: "var(--spark-text, #14160f)" }}>+</button>
+              <button type="button" onClick={() => setBaCount(Math.min(20, baCount + 1))} className="min-h-[44px] min-w-[44px] rounded-lg text-lg font-medium cursor-pointer" style={{ background: "var(--spark-surface-2, #f1f1ec)", border: "1px solid var(--spark-border, #dcddd5)", color: "var(--spark-text, #14160f)" }}>+</button>
               <span className="mono text-[10px]" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta, rgba(20, 22, 15, 0.6))" }}>BAs</span>
             </div>
           </Field>
@@ -1678,13 +1775,13 @@ function ExpressFormBody() {
         </Card>
 
         {/* Products */}
-        <Card title="Products *">
+        <Card id="express-section-products" title="Products *">
           {productTypes.length > 0 && (
             <div className="flex gap-1.5 flex-wrap mb-2">
               <button
                 type="button"
                 onClick={() => setSelectedProductTypeId(null)}
-                className="mono text-[10px] font-semibold px-2.5 py-1.5 rounded-md transition"
+                className="mono text-[11px] font-semibold px-3 py-2 min-h-[44px] rounded-md transition cursor-pointer"
                 style={{
                   letterSpacing: "0.16em",
                   background: selectedProductTypeId === null ? "var(--spark-lime, #14160f)" : "var(--spark-surface-2, #f1f1ec)",
@@ -1699,7 +1796,7 @@ function ExpressFormBody() {
                   key={pt.id}
                   type="button"
                   onClick={() => setSelectedProductTypeId(pt.id)}
-                  className="mono text-[10px] font-semibold px-2.5 py-1.5 rounded-md transition"
+                  className="mono text-[11px] font-semibold px-3 py-2 min-h-[44px] rounded-md transition cursor-pointer"
                   style={{
                     letterSpacing: "0.16em",
                     background: selectedProductTypeId === pt.id ? "var(--spark-lime, #14160f)" : "var(--spark-surface-2, #f1f1ec)",
@@ -1826,7 +1923,7 @@ function ExpressFormBody() {
         </Card>
 
         {coBrandSiblings.length > 0 && (
-          <Card title="Multi-brand activation *">
+          <Card id="express-section-cobrand" title="Multi-brand activation *">
             <CoBrandPicker
               hostName={brandName}
               siblings={coBrandSiblings}
@@ -1842,7 +1939,7 @@ function ExpressFormBody() {
         )}
 
         {showTorchNonActiveFields && (
-          <Card title="Non-active product *">
+          <Card id="express-section-nonactive" title="Non-active product *">
             <Field label="Is Non-Active Product Required? *">
               <div className="grid grid-cols-1 gap-2">
                 {[
@@ -1909,6 +2006,7 @@ function ExpressFormBody() {
         {/* Requestor */}
         <Card title="Your info">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div id="express-field-requestor-name" className="scroll-mt-24">
             <Field label="Your Name *">
               <input
                 value={requestorName}
@@ -1919,6 +2017,8 @@ function ExpressFormBody() {
                 required
               />
             </Field>
+            </div>
+            <div id="express-field-requestor-email" className="scroll-mt-24">
             <Field label="Your Email *">
               <input
                 type="email"
@@ -1930,6 +2030,7 @@ function ExpressFormBody() {
                 required
               />
             </Field>
+            </div>
           </div>
           <Field label="Your Phone (optional)">
             <input
@@ -2082,26 +2183,48 @@ function ExpressFormBody() {
               </span>
             </p>
             <div
-              className="mono text-[10px] font-medium truncate tab-num"
+              className="mono text-[10px] font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tab-num"
               style={{
                 letterSpacing: "0.14em",
                 color: "var(--spark-text-meta, rgba(20, 22, 15, 0.66))",
               }}
             >
-              {listedVisits > 1 ? `${listedVisits} VISITS · ` : ""}
-              {`${productIds.length} ${productIds.length === 1 ? "SKU" : "SKUs"}`}
-              {showBaCount ? ` · ${baCount} BAs` : ""}
-              {submitBlocker ? ` · Needs ${submitBlocker}` : ""}
+              <span>
+                {listedVisits > 1 ? `${listedVisits} VISITS · ` : ""}
+                {`${productIds.length} ${productIds.length === 1 ? "SKU" : "SKUs"}`}
+                {showBaCount ? ` · ${baCount} BAs` : ""}
+              </span>
+              {submitBlocker ? (
+                <button
+                  type="button"
+                  data-testid="express-mobile-blocker-jump"
+                  onClick={() => {
+                    setSubmitAttempted(true);
+                    const blocker = firstBlockerTarget();
+                    if (blocker) {
+                      setError(blocker.message);
+                      focusExpressTarget(blocker.targetId);
+                    }
+                  }}
+                  className="inline-flex items-center min-h-[44px] -my-3 px-1.5 underline underline-offset-2 font-semibold cursor-pointer bg-transparent border-0"
+                  style={{
+                    letterSpacing: "0.12em",
+                    color: "var(--spark-flag-ink, #a8340f)",
+                  }}
+                >
+                  Needs {submitBlocker}
+                </button>
+              ) : null}
             </div>
           </div>
           <button
             type="submit"
-            disabled={!canSubmit}
-            className="px-4 sm:px-5 py-2.5 rounded-lg text-sm font-semibold transition shrink-0 whitespace-nowrap"
+            disabled={submitting}
+            className="px-4 sm:px-5 py-2.5 min-h-[44px] rounded-lg text-sm font-semibold transition shrink-0 whitespace-nowrap cursor-pointer"
             style={{
               background: "var(--spark-lime, #14160f)",
               color: "var(--spark-on-accent, #ffffff)",
-              opacity: canSubmit ? 1 : 0.42,
+              opacity: submitting ? 0.5 : canSubmit ? 1 : 0.84,
             }}
           >
             {submitting ? "Submitting…" : listedVisits > 1 ? `Submit ${listedVisits} Requests` : "Submit Request"}
@@ -2656,9 +2779,14 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, 
   </label>
 );
 
-const Card: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+const Card: React.FC<{ id?: string; title: string; children: React.ReactNode }> = ({
+  id,
+  title,
+  children,
+}) => (
   <div
-    className="rounded-xl px-4 py-4 space-y-2.5"
+    id={id}
+    className="rounded-xl px-4 py-4 space-y-2.5 scroll-mt-24"
     style={{
       background: "var(--spark-surface, #ffffff)",
       border: "1px solid var(--spark-border, #dcddd5)",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { ChevronDown } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
@@ -174,8 +174,23 @@ const ReceiptUpload: React.FC = () => {
 
   const submit = useCallback(async () => {
     if (submitting) return;
+    const focusPhotoSection = () => {
+      if (typeof document === "undefined") return;
+      const el = document.getElementById("receipt-photo-section");
+      if (!el) return;
+      if (typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      el.querySelector<HTMLElement>("input, button")?.focus({ preventScroll: true });
+    };
+    if (preparing) {
+      setSubmitErr("Still preparing your receipt photo — one moment.");
+      focusPhotoSection();
+      return;
+    }
     if (!file) {
       setSubmitErr(errorCopy("image_required"));
+      focusPhotoSection();
       return;
     }
     setSubmitting(true);
@@ -210,6 +225,7 @@ const ReceiptUpload: React.FC = () => {
     }
   }, [
     submitting,
+    preparing,
     file,
     submitEndpoint,
     consumerName,
@@ -301,6 +317,7 @@ const ReceiptUpload: React.FC = () => {
       )}
 
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -309,8 +326,8 @@ const ReceiptUpload: React.FC = () => {
       >
         {/* Photo picker — library first (no capture), camera second.
             capture on the only input opens camera-only on iOS. */}
-        <div>
-          <label className={LABEL_CLS}>Receipt photo</label>
+        <div id="receipt-photo-section" className="scroll-mt-20">
+          <label htmlFor="receipt-library-input" className={LABEL_CLS}>Receipt photo</label>
           {preparing ? (
             <div
               role="status"
@@ -345,6 +362,7 @@ const ReceiptUpload: React.FC = () => {
                   JPG, PNG, or HEIC
                 </span>
                 <input
+                  id="receipt-library-input"
                   type="file"
                   accept="image/*,.heic,.heif"
                   className="hidden"
@@ -356,7 +374,7 @@ const ReceiptUpload: React.FC = () => {
                 />
               </label>
               <label
-                className="flex items-center justify-center rounded-lg py-2.5 cursor-pointer text-sm font-semibold"
+                className="flex items-center justify-center min-h-[44px] rounded-lg py-2.5 cursor-pointer text-sm font-semibold"
                 style={{ border: "1px solid #dcddd5", background: "#ffffff", color: "#14160f" }}
               >
                 Take photo
@@ -378,7 +396,7 @@ const ReceiptUpload: React.FC = () => {
             <button
               type="button"
               onClick={() => onPickFile(null)}
-              className="mt-2 text-sm underline cursor-pointer"
+              className="mt-2 min-h-[44px] inline-flex items-center text-sm underline cursor-pointer"
               style={{ color: "rgba(20, 22, 15, 0.72)" }}
             >
               Choose a different photo
@@ -435,15 +453,23 @@ const ReceiptUpload: React.FC = () => {
             >
               <TextField label="Store" value={storeName} onChange={setStoreName} placeholder="Where did you buy it?" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label="Purchase date">
+                <Field htmlFor="receipt-purchase-date" label="Purchase date">
                   <input
+                    id="receipt-purchase-date"
                     type="date"
                     value={purchaseDate}
                     onChange={(e) => setPurchaseDate(e.target.value)}
                     className={CONTROL_CLS}
                   />
                 </Field>
-                <TextField label="Amount" value={amount} onChange={setAmount} placeholder="$0.00" />
+                <TextField
+                  id="receipt-amount"
+                  label="Amount"
+                  value={amount}
+                  onChange={setAmount}
+                  placeholder="$0.00"
+                  inputMode="decimal"
+                />
               </div>
               <TextField label="Product" value={product} onChange={setProduct} placeholder="What did you buy?" />
 
@@ -452,8 +478,9 @@ const ReceiptUpload: React.FC = () => {
                 <div className="space-y-3">
                   <TextField label="Name" value={consumerName} onChange={setConsumerName} placeholder="Your name" />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <Field label="Email">
+                    <Field htmlFor="receipt-consumer-email" label="Email">
                       <input
+                        id="receipt-consumer-email"
                         type="email"
                         value={consumerEmail}
                         onChange={(e) => setConsumerEmail(e.target.value)}
@@ -461,8 +488,9 @@ const ReceiptUpload: React.FC = () => {
                         className={CONTROL_CLS}
                       />
                     </Field>
-                    <Field label="Phone">
+                    <Field htmlFor="receipt-consumer-phone" label="Phone">
                       <input
+                        id="receipt-consumer-phone"
                         type="tel"
                         value={consumerPhone}
                         onChange={(e) => setConsumerPhone(e.target.value)}
@@ -479,6 +507,7 @@ const ReceiptUpload: React.FC = () => {
 
         {submitErr && (
           <div
+            role="alert"
             className="rounded-xl p-3 text-sm font-medium"
             style={{
               background: "rgba(210, 72, 27, 0.08)",
@@ -492,12 +521,12 @@ const ReceiptUpload: React.FC = () => {
 
         <button
           type="submit"
-          disabled={submitting || preparing || !file}
-          className="w-full px-5 py-3 rounded-lg text-sm font-semibold transition cursor-pointer"
+          disabled={submitting}
+          className="w-full min-h-[48px] px-5 py-3 rounded-lg text-sm font-semibold transition cursor-pointer"
           style={{
             background: "#14160f",
             color: "#ffffff",
-            opacity: submitting || preparing || !file ? 0.42 : 1,
+            opacity: submitting ? 0.5 : preparing || !file ? 0.84 : 1,
           }}
         >
           {preparing ? "Preparing photo…" : submitting ? "Submitting…" : "Submit receipt →"}
@@ -514,34 +543,45 @@ const ReceiptUpload: React.FC = () => {
 const LABEL_CLS =
   "block text-xs font-medium text-[#4a4e42] mb-1.5";
 const CONTROL_CLS =
-  "w-full rounded-lg border border-[#dcddd5] bg-white px-3 py-2.5 text-[15px] text-[#14160f] focus:outline-none focus:border-[#14160f]";
+  "w-full rounded-lg border border-[#dcddd5] bg-white px-3 py-2.5 text-base text-[#14160f] focus:outline-none focus:border-[#14160f]";
 
-const Field: React.FC<{ label: string; children: React.ReactNode }> = ({
-  label,
-  children,
-}) => (
+const Field: React.FC<{
+  label: string;
+  htmlFor?: string;
+  children: React.ReactNode;
+}> = ({ label, htmlFor, children }) => (
   <div>
-    <label className={LABEL_CLS}>{label}</label>
+    <label htmlFor={htmlFor} className={LABEL_CLS}>
+      {label}
+    </label>
     {children}
   </div>
 );
 
 const TextField: React.FC<{
+  id?: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
-}> = ({ label, value, onChange, placeholder }) => (
-  <Field label={label}>
-    <input
-      type="text"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      className={CONTROL_CLS}
-    />
-  </Field>
-);
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+}> = ({ id, label, value, onChange, placeholder, inputMode }) => {
+  const autoId = useId();
+  const fieldId = id ?? autoId;
+  return (
+    <Field htmlFor={fieldId} label={label}>
+      <input
+        id={fieldId}
+        type="text"
+        inputMode={inputMode}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={CONTROL_CLS}
+      />
+    </Field>
+  );
+};
 
 const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div

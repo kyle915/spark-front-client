@@ -96,7 +96,7 @@ export function RecapClientSignoff({
       >
         <p className="font-semibold m-0">Resolved · {summary}</p>
         {resolvedBy || resolvedAt ? (
-          <p className="mono text-[10px] mt-1 m-0 opacity-80">
+          <p className="mono text-xs mt-1 m-0 opacity-80">
             {[
               resolvedBy ? `by ${resolvedBy}` : null,
               resolvedAt ? new Date(resolvedAt).toLocaleString() : null,
@@ -143,7 +143,7 @@ export function RecapClientSignoff({
         }}
       >
         <p
-          className="mono text-[10px]"
+          className="mono text-xs"
           style={{
             letterSpacing: "0.18em",
             color:
@@ -179,7 +179,7 @@ export function RecapClientSignoff({
         ) : null}
         {existingAt ? (
           <p
-            className="mono text-[10px] mt-2"
+            className="mono text-xs mt-2"
             style={{ color: "var(--recap-faint, #7a7f70)" }}
           >
             {new Date(existingAt).toLocaleString()}
@@ -208,7 +208,7 @@ export function RecapClientSignoff({
                   type="button"
                   disabled={resolving}
                   onClick={() => setResolutionDraft(preset)}
-                  className="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition hover:opacity-85"
+                  className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition hover:opacity-85"
                   style={{
                     background: "var(--spark-surface-2)",
                     border: "1px solid var(--spark-border)",
@@ -300,7 +300,7 @@ export function RecapClientSignoff({
     return (
       <div className="spark-card p-5" data-testid="recap-awaiting-approval">
         <p
-          className="mono text-[10px]"
+          className="mono text-xs"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-orange, #ef5a2a)",
@@ -357,7 +357,7 @@ export function RecapClientSignoff({
     return (
       <div className="spark-card p-5" data-testid="recap-feedback-composer">
         <p
-          className="mono text-[10px]"
+          className="mono text-xs"
           style={{
             letterSpacing: "0.18em",
             color: "var(--recap-brand, var(--spark-lime))",
@@ -444,7 +444,7 @@ export function RecapClientSignoff({
         }}
       >
         <p
-          className="mono text-[10px]"
+          className="mono text-xs"
           style={{
             letterSpacing: "0.18em",
             color: isGreat
@@ -494,7 +494,7 @@ export function RecapClientSignoff({
         ) : null}
         {existingAt ? (
           <p
-            className="mono text-[10px] mt-2"
+            className="mono text-xs mt-2"
             style={{ color: "var(--recap-faint, #7a7f70)" }}
           >
             {new Date(existingAt).toLocaleString()}
@@ -554,7 +554,7 @@ export function RecapClientSignoff({
   return (
     <div className="spark-card p-5">
       <p
-        className="mono text-[10px]"
+        className="mono text-xs"
         style={{
           letterSpacing: "0.18em",
           color: "var(--recap-brand, var(--spark-lime))",

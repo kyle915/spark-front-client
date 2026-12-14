@@ -8,7 +8,13 @@ import {
   MapPin,
   PackageCheck,
   Truck,
+  X,
 } from "lucide-react";
+import {
+  inkAccentOnLight,
+  inkOnAccent,
+  safeButtonAccent,
+} from "@/components/pages/checkin/checkinStyles";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
@@ -75,6 +81,7 @@ export const CaseDropCardView: React.FC<{
   onRecipientChange: (v: string) => void;
   onNoteChange: (v: string) => void;
   onPickPhoto: (file: File | null) => void;
+  onRemovePhoto?: () => void;
   onConfirm: () => void;
 }> = ({
   info,
@@ -87,11 +94,21 @@ export const CaseDropCardView: React.FC<{
   onRecipientChange,
   onNoteChange,
   onPickPhoto,
+  onRemovePhoto,
   onConfirm,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const accent = info.brandPrimaryColor || "#2b4c08";
+  const rawBrandColor = info.brandPrimaryColor || "#2b4c08";
+  const ctaBg = safeButtonAccent(rawBrandColor);
+  const ctaInk = inkOnAccent(ctaBg);
+  const eyebrowInk = inkAccentOnLight(rawBrandColor);
+  const handleRemovePhoto = () => {
+    if (cameraInputRef.current) cameraInputRef.current.value = "";
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (onRemovePhoto) onRemovePhoto();
+    else onPickPhoto(null);
+  };
   const locationLine = [info.address, [info.city, info.stateCode].filter(Boolean).join(", ")]
     .filter(Boolean)
     .join(" · ");
@@ -122,7 +139,7 @@ export const CaseDropCardView: React.FC<{
           <div className="space-y-1 min-w-0">
             <p
               className="text-[11px] font-semibold uppercase tracking-[0.14em] m-0"
-              style={{ color: accent }}
+              style={{ color: eyebrowInk }}
             >
               {info.brandName || "Spark"} · Case Drop Delivery
             </p>
@@ -277,28 +294,28 @@ export const CaseDropCardView: React.FC<{
                 type="button"
                 disabled={busy || preparingPhoto}
                 onClick={() => cameraInputRef.current?.click()}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-55"
+                className="flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-55"
                 style={{
                   background: "#f5f6f0",
                   border: "1px solid #d5d8cb",
                   color: "#14160f",
                 }}
               >
-                <Camera size={14} aria-hidden="true" />
+                <Camera size={14} strokeWidth={1.75} aria-hidden="true" />
                 Take photo
               </button>
               <button
                 type="button"
                 disabled={busy || preparingPhoto}
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-55"
+                className="flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-55"
                 style={{
                   background: "#f5f6f0",
                   border: "1px solid #d5d8cb",
                   color: "#14160f",
                 }}
               >
-                <ImageIcon size={14} aria-hidden="true" />
+                <ImageIcon size={14} strokeWidth={1.75} aria-hidden="true" />
                 Photo library
               </button>
             </div>
@@ -307,13 +324,32 @@ export const CaseDropCardView: React.FC<{
                 Preparing photo…
               </p>
             ) : null}
-            {photoPreviewUrl && !info.alreadyConfirmed ? (
-              <img
-                src={photoPreviewUrl}
-                alt="Selected box photo preview"
-                className="w-full max-h-52 object-cover rounded-xl"
-                style={{ border: "1px solid #e2e4d8" }}
-              />
+            {photoPreviewUrl ? (
+              <div className="space-y-2">
+                {!info.alreadyConfirmed ? (
+                  <img
+                    src={photoPreviewUrl}
+                    alt="Selected box photo preview"
+                    className="w-full max-h-52 object-cover rounded-xl"
+                    style={{ border: "1px solid #e2e4d8" }}
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  data-testid="case-drop-remove-photo-btn"
+                  disabled={busy || preparingPhoto}
+                  onClick={handleRemovePhoto}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-55"
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid rgba(185, 28, 28, 0.32)",
+                    color: "#991b1b",
+                  }}
+                >
+                  <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                  Remove photo
+                </button>
+              </div>
             ) : null}
           </div>
 
@@ -334,7 +370,7 @@ export const CaseDropCardView: React.FC<{
                 onChange={(e) => onRecipientChange(e.target.value)}
                 placeholder={info.onsitePoc || "Store buyer or receiver name"}
                 maxLength={120}
-                className="w-full rounded-xl px-3 py-2 text-sm"
+                className="w-full rounded-xl px-3 py-2.5 text-base"
                 style={{
                   background: "#fafaf7",
                   border: "1px solid #d5d8cb",
@@ -351,13 +387,13 @@ export const CaseDropCardView: React.FC<{
               >
                 Quick note (optional)
               </label>
-              <div className="flex flex-wrap gap-1.5 mb-1.5">
+              <div className="flex flex-wrap gap-1.5 mb-2">
                 {QUICK_NOTES.map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     onClick={() => onNoteChange(chip)}
-                    className="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer"
+                    className="min-h-[44px] px-3 py-2 rounded-full text-xs font-medium cursor-pointer"
                     style={{
                       background: note === chip ? "#ebf3e1" : "#f5f6f0",
                       border: "1px solid #d5d8cb",
@@ -375,7 +411,7 @@ export const CaseDropCardView: React.FC<{
                 onChange={(e) => onNoteChange(e.target.value)}
                 placeholder="Where the cases went or any note for the brand…"
                 maxLength={500}
-                className="w-full rounded-xl px-3 py-2 text-sm"
+                className="w-full rounded-xl px-3 py-2.5 text-base"
                 style={{
                   background: "#fafaf7",
                   border: "1px solid #d5d8cb",
@@ -395,10 +431,10 @@ export const CaseDropCardView: React.FC<{
             type="button"
             disabled={busy || preparingPhoto}
             onClick={onConfirm}
-            className="w-full py-3.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 transition"
+            className="w-full min-h-[48px] py-3.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 transition"
             style={{
-              background: accent,
-              color: "#ffffff",
+              background: ctaBg,
+              color: ctaInk,
             }}
           >
             <PackageCheck size={17} aria-hidden="true" />
@@ -653,6 +689,7 @@ const PublicCaseDrop: React.FC = () => {
       onRecipientChange={setRecipientName}
       onNoteChange={setNote}
       onPickPhoto={(f) => void handlePickPhoto(f)}
+      onRemovePhoto={() => void handlePickPhoto(null)}
       onConfirm={() => void handleConfirm()}
     />
   );
