@@ -970,13 +970,33 @@ export async function installSprintR2Mocks(
       const totalMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.consumers, 0);
       const recapsMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.recaps, 0);
       const isEmpty = state.chartMode === "empty";
+      const isSingle = state.chartMode === "single";
       const comparePrior = Boolean(variables.comparePrior);
       const hasPrior = Boolean(variables.hasPrior);
+      const priorBuckets = [
+        { weeksAgo: 19, consumers: 95, recaps: 2 },
+        { weeksAgo: 18, consumers: 130, recaps: 2 },
+        { weeksAgo: 17, consumers: 260, recaps: 4 },
+        { weeksAgo: 16, consumers: 145, recaps: 2 },
+        { weeksAgo: 15, consumers: 205, recaps: 3 },
+        { weeksAgo: 14, consumers: 125, recaps: 2 },
+      ] as const;
+      const priorByWeek = isEmpty
+        ? []
+        : isSingle
+          ? [{ weekStart: mondayWeeksAgo(14), consumers: 108, recaps: 2 }]
+          : priorBuckets.map((b) => ({
+              weekStart: mondayWeeksAgo(b.weeksAgo),
+              consumers: b.consumers,
+              recaps: b.recaps,
+            }));
+      const priorTotal = priorByWeek.reduce((s, w) => s + w.consumers, 0);
+      const priorRecaps = priorByWeek.reduce((s, w) => s + w.recaps, 0);
       await fulfill({
         eventDashboard: {
           metrics: {
-            totalEvents: isEmpty ? 0 : 18,
-            consumersSampled: isEmpty ? 0 : totalMulti,
+            totalEvents: isEmpty ? 0 : isSingle ? 2 : 18,
+            consumersSampled: isEmpty ? 0 : isSingle ? 145 : totalMulti,
             brandAwareness: isEmpty ? null : 61.5,
             purchaseIntent: isEmpty ? null : 74.2,
             brandAwarenessBase: isEmpty ? 0 : 900,
@@ -987,8 +1007,8 @@ export async function installSprintR2Mocks(
           ? {
               priorDashboard: {
                 metrics: {
-                  totalEvents: isEmpty ? 0 : 14,
-                  consumersSampled: isEmpty ? 0 : 980,
+                  totalEvents: isEmpty ? 0 : isSingle ? 2 : 14,
+                  consumersSampled: isEmpty ? 0 : isSingle ? 108 : 980,
                   brandAwareness: isEmpty ? null : 58.0,
                   purchaseIntent: isEmpty ? null : 69.5,
                   brandAwarenessBase: isEmpty ? 0 : 720,
@@ -998,50 +1018,63 @@ export async function installSprintR2Mocks(
             }
           : {}),
         currentBreakdown: {
-          total: isEmpty ? 0 : totalMulti,
-          recaps: isEmpty ? 0 : recapsMulti,
-          events: isEmpty ? 0 : recapsMulti,
-          storeCount: isEmpty ? 0 : 3,
-          stateCount: isEmpty ? 0 : 3,
+          total: isEmpty ? 0 : isSingle ? 145 : totalMulti,
+          recaps: isEmpty ? 0 : isSingle ? 2 : recapsMulti,
+          events: isEmpty ? 0 : isSingle ? 2 : recapsMulti,
+          storeCount: isEmpty ? 0 : isSingle ? 1 : 3,
+          stateCount: isEmpty ? 0 : isSingle ? 1 : 3,
           byWeek: isEmpty
             ? []
-            : R2_WEEKLY_BUCKETS.map((b) => ({
-                weekStart: mondayWeeksAgo(b.weeksAgo),
-                consumers: b.consumers,
-                recaps: b.recaps,
-              })),
+            : isSingle
+              ? [{ weekStart: mondayWeeksAgo(1), consumers: 145, recaps: 2 }]
+              : R2_WEEKLY_BUCKETS.map((b) => ({
+                  weekStart: mondayWeeksAgo(b.weeksAgo),
+                  consumers: b.consumers,
+                  recaps: b.recaps,
+                })),
           byStore: isEmpty
             ? []
-            : [
-                {
-                  label: "Whole Foods #104 — Austin, TX",
-                  kind: "named",
-                  consumers: 480,
-                  recaps: 7,
-                },
-                {
-                  label: "Sprouts #218 — Denver, CO",
-                  kind: "named",
-                  consumers: 350,
-                  recaps: 6,
-                },
-              ],
+            : isSingle
+              ? [
+                  {
+                    label: "Whole Foods #104 — Austin, TX",
+                    kind: "named",
+                    consumers: 145,
+                    recaps: 2,
+                  },
+                ]
+              : [
+                  {
+                    label: "Whole Foods #104 — Austin, TX",
+                    kind: "named",
+                    consumers: 480,
+                    recaps: 7,
+                  },
+                  {
+                    label: "Sprouts #218 — Denver, CO",
+                    kind: "named",
+                    consumers: 350,
+                    recaps: 6,
+                  },
+                ],
           byState: isEmpty
             ? []
-            : [
-                { label: "TX", kind: "state", consumers: 480, recaps: 7 },
-                { label: "CO", kind: "state", consumers: 350, recaps: 6 },
-              ],
+            : isSingle
+              ? [{ label: "TX", kind: "state", consumers: 145, recaps: 2 }]
+              : [
+                  { label: "TX", kind: "state", consumers: 480, recaps: 7 },
+                  { label: "CO", kind: "state", consumers: 350, recaps: 6 },
+                ],
         },
         ...(hasPrior
           ? {
               priorBreakdown: {
-                total: isEmpty ? 0 : 960,
-                recaps: isEmpty ? 0 : 15,
-                events: isEmpty ? 0 : 15,
-                storeCount: isEmpty ? 0 : 3,
-                stateCount: isEmpty ? 0 : 3,
-                byWeek: [],
+                total: priorTotal,
+                recaps: priorRecaps,
+                events: priorRecaps,
+                storeCount: isEmpty ? 0 : isSingle ? 1 : 3,
+                stateCount: isEmpty ? 0 : isSingle ? 1 : 3,
+                byWeek: priorByWeek,
                 byStore: [],
                 byState: [],
               },

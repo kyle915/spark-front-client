@@ -652,8 +652,8 @@ test.describe("F24: R12 Flavor / SKU Launch Scorecard, comparison deck, CSV & te
 
     // Switch date window -> 6 months
     await page
-      .getByRole("group", { name: "Date window" })
-      .getByRole("button", { name: "6 months" })
+      .getByRole("tablist", { name: "Date window" })
+      .getByRole("tab", { name: "6 months" })
       .click();
 
     // CSV export triggers real .csv download
