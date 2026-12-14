@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import {
   crumbHidesRepeatedParent,
@@ -189,14 +189,30 @@ export const SparkTopbar: React.FC = () => {
       void loadTopbarInfoModal().catch(() => {});
     }
   }, [menuOpen]);
-  const openPanel = (which: "whatsNew" | "shortcuts") => {
-    setMenuOpen(false);
-    setPanel(which);
-    if (which === "whatsNew") {
-      markWhatsNewBadgeSeen(isClient);
-      setUnseenNews(false);
-    }
-  };
+  const openPanel = useCallback(
+    (which: "whatsNew" | "shortcuts") => {
+      setMenuOpen(false);
+      setPanel(which);
+      if (which === "whatsNew") {
+        markWhatsNewBadgeSeen(isClient);
+        setUnseenNews(false);
+      }
+    },
+    [isClient],
+  );
+
+  useEffect(() => {
+    const onOpenInfoPanel = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (detail === "whatsNew" || detail === "shortcuts") {
+        openPanel(detail);
+      }
+    };
+    window.addEventListener("spark:open-info-panel", onOpenInfoPanel);
+    return () => {
+      window.removeEventListener("spark:open-info-panel", onOpenInfoPanel);
+    };
+  }, [openPanel]);
 
   const onLogout = () => {
     logout();

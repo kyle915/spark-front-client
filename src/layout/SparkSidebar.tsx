@@ -36,11 +36,13 @@ import { isTorchTenant } from "@/field/torch";
 import useSparkRole from "@/hooks/useSparkRole";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { setAppearance, useAppearance } from "@/theme/appearance";
+import { hasUnseenWhatsNewBadge } from "./whatsNewBadge";
 const TenantPicker = lazy(() => import("./TenantPicker"));
 import {
   ChevronDown,
   ChevronRight,
   Compass,
+  Keyboard,
   LogOut,
   Mail,
   Moon,
@@ -1746,6 +1748,7 @@ export const SparkSidebar: React.FC = () => {
 
         {accountOpen
           ? (() => {
+              const sidebarUnseenNews = hasUnseenWhatsNewBadge(isClient);
               const menuNode = (
                 <div
                   ref={accountFlyoutRef}
@@ -1788,6 +1791,55 @@ export const SparkSidebar: React.FC = () => {
                     style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
                   />
                   <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        setOpen(false);
+                        window.dispatchEvent(
+                          new CustomEvent("spark:open-info-panel", {
+                            detail: "whatsNew",
+                          }),
+                        );
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Megaphone size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
+                        <span className="truncate">What's new</span>
+                      </span>
+                      {sidebarUnseenNews ? (
+                        <span
+                          className="text-xs font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                          style={{
+                            background: "var(--spark-orange, #d9480f)",
+                            color: "var(--spark-badge-alert-ink, #ffffff)",
+                          }}
+                        >
+                          New
+                        </span>
+                      ) : null}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        setOpen(false);
+                        window.dispatchEvent(
+                          new CustomEvent("spark:open-info-panel", {
+                            detail: "shortcuts",
+                          }),
+                        );
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
+                    >
+                      <Keyboard size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
+                      <span>Keyboard shortcuts</span>
+                    </button>
                     <button
                       type="button"
                       role="menuitem"

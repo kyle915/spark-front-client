@@ -253,6 +253,12 @@ describe("Wave 28 — All 22 P0 + P1 + P2 Clean-Tech Design, UX, Visual Integrit
 
     const topbarSrc = readRepo("src/layout/SparkTopbar.tsx");
     expect(topbarSrc).not.toContain("hover:text-error");
+    expect(topbarSrc).toContain("spark:open-info-panel");
+
+    const sidebarSrc = readRepo("src/layout/SparkSidebar.tsx");
+    expect(sidebarSrc).toContain('data-testid="sidebar-account-menu"');
+    expect(sidebarSrc).toContain("What's new");
+    expect(sidebarSrc).toContain("spark:open-info-panel");
 
     const mapSrc = readRepo("src/components/pages/map/SparkAccountMap.tsx");
     expect(mapSrc).not.toContain("readGoogleMapViewportBounds");
