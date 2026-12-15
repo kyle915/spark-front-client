@@ -536,7 +536,7 @@ const FinanceBody: React.FC<{
                         onClick={() => setActiveUuid(exc.uuid)}
                         className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold shrink-0"
                       >
-                        Inspect
+                        Review / Resolve
                       </button>
                     </div>
                   </article>
@@ -665,7 +665,7 @@ const FinanceBody: React.FC<{
                             onClick={() => setActiveUuid(exc.uuid)}
                             className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold"
                           >
-                            Inspect
+                            Review / Resolve
                           </button>
                         </td>
                       </tr>
@@ -749,7 +749,7 @@ const FinanceBody: React.FC<{
                       }
                       className="spark-btn-ghost !px-3 !py-2 !text-xs font-semibold disabled:opacity-45"
                     >
-                      Request clarification
+                      Request Clarification
                     </button>
                     <button
                       type="button"
@@ -778,7 +778,7 @@ const FinanceBody: React.FC<{
                         border: "1px solid var(--spark-border)",
                       }}
                     >
-                      Grant exception
+                      Grant Exception
                     </button>
                     <button
                       type="button"
