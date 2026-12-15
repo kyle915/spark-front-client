@@ -87,6 +87,25 @@ const ROUTE_CHUNK_LOADERS: Record<string, ChunkLoader> = {
   "/sample-stock": () =>
     import("@/components/pages/inventory/ClientSampleStockPage"),
   "/campaign-cost": () => import("@/components/pages/staffing/SparkCampaignCost"),
+  "/help-knowledge": () =>
+    import("@/components/pages/help/SparkHelpKnowledgePage"),
+  "/legal-acceptances": () =>
+    import("@/components/pages/legal-acceptances/SparkLegalAcceptances"),
+  "/people/pending": () =>
+    import("@/components/pages/people/SparkPendingAmbassadors"),
+  "/catalogs/store-names": () =>
+    import("@/catalogs/storeNames/SparkStoreNames"),
+  "/products/products-list": () => import("@/products/ProductsList"),
+  "/users/list": () => import("@/users/UsersList"),
+  "/goals/list": () => import("@/goals/GoalsList"),
+  "/email-preferences": () =>
+    import("@/components/pages/email-preferences/SparkEmailPreferences"),
+  "/recent": () => import("@/components/pages/recent/SparkRecentSubmissions"),
+  "/reports/client-recap": () =>
+    import("@/components/pages/client-recap/SparkClientRecapDraft"),
+  "/requests/edited": () => import("@/requests/RequestsList"),
+  "/events/list": () => import("@/events/EventsList"),
+  "/events/edited": () => import("@/events/EventsList"),
 };
 
 const prefetchedPaths = new Set<string>();

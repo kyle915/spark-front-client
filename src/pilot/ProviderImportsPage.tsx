@@ -1,7 +1,9 @@
 import React, { Suspense, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { FileSpreadsheet, Upload } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import { InkSwitch } from "@/motion/InkSwitch";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { PilotQueriesImportsPageQuery } from "@/api/queries/PilotQueriesImportsPageQuery";
 import {
@@ -32,16 +34,6 @@ import {
 } from "./importConfirm";
 
 const META = { color: "var(--spark-text-meta)" } as const;
-const FIELD_STYLE = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
-const PRIMARY_BTN_STYLE = {
-  background: "var(--spark-lime)",
-  color: "var(--spark-on-accent)",
-  border: "1px solid var(--spark-lime)",
-} as const;
 const OK_BANNER_STYLE = {
   background: "var(--spark-ok-bg)",
   color: "var(--spark-ok-ink)",
@@ -116,6 +108,11 @@ const ImportsBody: React.FC<{
     return <PanelSkeleton label="Loading provider CSV importer" />;
   }
 
+  const totalImportedRows = imp.recentJobs.reduce(
+    (sum, job) => sum + (job.createdCount ?? 0) + (job.updatedCount ?? 0),
+    0,
+  );
+
   return (
     <div className="space-y-5 w-full">
       <SparkPageHeader
@@ -123,6 +120,58 @@ const ImportsBody: React.FC<{
         title="Provider CSV Imports & Canonical Visit Alignment"
         support="Zero-write preview, saved agency column templates, idempotent re-uploads, and store/SKU alias matching."
       />
+
+      {/* Fused Import Workspace KPI Band */}
+      <div className="spark-kpi-band" data-testid="provider-imports-kpi-band">
+        <div
+          className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-xs font-medium m-0" style={META}>
+              Saved mappings
+            </p>
+            <p className="tab-num text-xl font-bold mt-1 mb-0">
+              {imp.savedMappings.length}
+            </p>
+          </div>
+          <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-xs font-medium m-0" style={META}>
+              Pending review rows
+            </p>
+            <p
+              className="tab-num text-xl font-bold mt-1 mb-0"
+              style={{
+                color:
+                  imp.reviewQueue.length > 0
+                    ? "var(--spark-warn-badge-ink)"
+                    : "var(--spark-text)",
+              }}
+            >
+              {imp.reviewQueue.length}
+            </p>
+          </div>
+          <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-xs font-medium m-0" style={META}>
+              Recent batches
+            </p>
+            <p className="tab-num text-xl font-bold mt-1 mb-0">
+              {imp.recentJobs.length}
+            </p>
+          </div>
+          <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-xs font-medium m-0" style={META}>
+              Total imported rows
+            </p>
+            <p
+              className="tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-ok-ink)" }}
+            >
+              {totalImportedRows.toLocaleString("en-US")}
+            </p>
+          </div>
+        </div>
+      </div>
 
       {statusBanner && (
         <div
@@ -137,17 +186,18 @@ const ImportsBody: React.FC<{
       <section className="spark-card divide-y divide-[var(--spark-hairline,var(--spark-border))] overflow-hidden">
         <div className="p-5 space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="display text-base font-semibold m-0">
-              1. Configure &amp; Preview Upload
+            <h2 className="display text-base font-semibold m-0 inline-flex items-center gap-2">
+              <Upload size={15} strokeWidth={1.75} style={META} aria-hidden="true" />
+              <span>1. Configure &amp; preview upload</span>
             </h2>
-            <span className="mono text-[11px]" style={META}>
+            <span className="mono text-xs" style={META}>
               {imp.savedMappings.length} saved mapping
               {imp.savedMappings.length === 1 ? "" : "s"}
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <label className="text-xs space-y-1">
-              <span style={META}>Field Provider *</span>
+              <span style={META}>Field provider *</span>
               <select
                 value={providerUuid}
                 disabled={Boolean(ws.viewerProviderUuid)}
@@ -155,8 +205,7 @@ const ImportsBody: React.FC<{
                   setProviderUuid(e.target.value);
                   dropPreview();
                 }}
-                className="w-full px-3 py-2 rounded-lg text-xs"
-                style={FIELD_STYLE}
+                className="spark-input w-full px-3 py-2 rounded-lg text-xs"
               >
                 <option value="">Select agency…</option>
                 {ws.providers.map((p) => (
@@ -168,7 +217,7 @@ const ImportsBody: React.FC<{
             </label>
 
             <label className="text-xs space-y-1">
-              <span style={META}>Preset Format</span>
+              <span style={META}>Preset format</span>
               <select
                 value={presetKey}
                 onChange={(e) => {
@@ -176,8 +225,7 @@ const ImportsBody: React.FC<{
                   setSavedMappingUuid("");
                   dropPreview();
                 }}
-                className="w-full px-3 py-2 rounded-lg text-xs"
-                style={FIELD_STYLE}
+                className="spark-input w-full px-3 py-2 rounded-lg text-xs"
               >
                 {imp.presets.map((pr) => (
                   <option key={pr.key} value={pr.key}>
@@ -188,15 +236,14 @@ const ImportsBody: React.FC<{
             </label>
 
             <label className="text-xs space-y-1">
-              <span style={META}>Or Saved Agency Mapping</span>
+              <span style={META}>Or saved agency mapping</span>
               <select
                 value={savedMappingUuid}
                 onChange={(e) => {
                   setSavedMappingUuid(e.target.value);
                   dropPreview();
                 }}
-                className="w-full px-3 py-2 rounded-lg text-xs"
-                style={FIELD_STYLE}
+                className="spark-input w-full px-3 py-2 rounded-lg text-xs"
               >
                 <option value="">Use preset / auto-detect</option>
                 {imp.savedMappings.map((m) => (
@@ -210,30 +257,28 @@ const ImportsBody: React.FC<{
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
             <label className="text-xs space-y-1">
-              <span style={META}>Upload CSV File</span>
+              <span style={META}>Upload CSV file</span>
               <input
                 type="file"
                 accept=".csv,text/csv"
                 onChange={(e) => void handleFilePick(e.target.files?.[0] ?? null)}
-                className="block w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-base-300 file:text-xs file:font-semibold file:bg-base-200"
+                className="block w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[var(--spark-border)] file:text-xs file:font-semibold file:bg-[var(--spark-surface-2)] file:text-[var(--spark-text)] file:cursor-pointer"
                 style={{ color: "var(--spark-text)" }}
               />
             </label>
 
-            <label className="inline-flex items-center gap-2 text-xs pt-4">
-              <input
-                type="checkbox"
+            <div className="pt-2 md:pt-4">
+              <InkSwitch
                 checked={isHistorical}
-                onChange={(e) => setIsHistorical(e.target.checked)}
+                onChange={setIsHistorical}
+                className="text-xs"
+                label="Historical backfill (imports recaps for record-keeping while excluding from live rollups)"
               />
-              <span>
-                Historical backfill (imports recaps for record-keeping while excluding from live rollups)
-              </span>
-            </label>
+            </div>
           </div>
 
           <label className="block text-xs space-y-1">
-            <span style={META}>CSV Content (paste or edit directly)</span>
+            <span style={META}>CSV content (paste or edit directly)</span>
             <textarea
               rows={5}
               value={csvText}
@@ -242,8 +287,7 @@ const ImportsBody: React.FC<{
                 dropPreview();
               }}
               placeholder="Event_Ref,Demo_Date,Retail_Chain,Store_Num,Street,City,State,SKU_Code,Cans_Sampled,Units_Sold"
-              className="w-full p-3 rounded-lg text-xs mono"
-              style={FIELD_STYLE}
+              className="spark-input w-full p-3 rounded-lg text-xs mono"
             />
           </label>
 
@@ -270,10 +314,9 @@ const ImportsBody: React.FC<{
                   },
                 });
               }}
-              className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-45"
-              style={PRIMARY_BTN_STYLE}
+              className="spark-btn-primary !px-4 !py-2 !text-xs"
             >
-              {previewing ? "Analyzing rows…" : "Preview Import (Zero Writes)"}
+              {previewing ? "Analyzing rows…" : "Preview import (zero writes)"}
             </button>
 
             {preview && (
@@ -282,8 +325,7 @@ const ImportsBody: React.FC<{
                   value={saveMappingName}
                   onChange={(e) => setSaveMappingName(e.target.value)}
                   placeholder="Optional: save mapping as…"
-                  className="px-3 py-2 rounded-lg text-xs"
-                  style={FIELD_STYLE}
+                  className="spark-input px-3 py-2 rounded-lg text-xs"
                 />
                 <button
                   type="button"
@@ -322,7 +364,7 @@ const ImportsBody: React.FC<{
                   className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-45"
                   style={OK_BANNER_STYLE}
                 >
-                  {committing ? "Committing…" : "Commit Valid Rows"}
+                  {committing ? "Committing…" : "Commit valid rows"}
                 </button>
               </>
             )}
@@ -376,13 +418,41 @@ const ImportsBody: React.FC<{
                     onCompleted: (r) => setPreview(r.previewProviderCsvImport),
                   });
                 }}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-45"
-                style={FIELD_STYLE}
+                className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold disabled:opacity-45"
               >
                 {previewing ? "Updating preview…" : "Update preview with these columns"}
               </button>
             ) : null}
-            <div className="overflow-x-auto max-h-72">
+
+            {/* Mobile stacked preview rows */}
+            <div className="md:hidden space-y-2 max-h-72 overflow-y-auto">
+              {preview.rows.map((r) => (
+                <div
+                  key={r.rowNumber}
+                  className="rounded-lg p-3 space-y-1 text-xs"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="mono font-semibold">Row #{r.rowNumber}</span>
+                    <span className="mono font-semibold">{r.status}</span>
+                  </div>
+                  <div className="mono" style={META}>
+                    {r.errorCode || "ok"}
+                  </div>
+                  <div>
+                    {r.message || "Ready to import"}
+                    <StoreMatchNote
+                      match={storeMatchFromNormalized(r.normalizedRowJson)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto max-h-72">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr style={META}>
@@ -426,7 +496,7 @@ const ImportsBody: React.FC<{
               className="display text-base font-semibold m-0"
               style={{ color: "var(--spark-warn-badge-ink)" }}
             >
-              Uncertain Store &amp; SKU Match Queue ({imp.reviewQueue.length})
+              Uncertain store &amp; SKU match queue ({imp.reviewQueue.length})
             </h2>
             <p className="text-xs m-0" style={META}>
               Resolve once and save alias so future provider CSV uploads match automatically without re-uploading the whole file.
@@ -437,7 +507,7 @@ const ImportsBody: React.FC<{
             return (
               <div
                 key={rowKey}
-                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+                className="px-4 sm:px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
               >
                 <div className="min-w-0">
                   <div className="font-semibold">
@@ -455,7 +525,7 @@ const ImportsBody: React.FC<{
                   />
                 </div>
                 {row.rowUuid && ws.canEditBrandOps && (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
                     <select
                       value={selectedRetailerByRow[rowKey] ?? ""}
                       onChange={(e) =>
@@ -464,8 +534,8 @@ const ImportsBody: React.FC<{
                           [rowKey]: e.target.value,
                         }))
                       }
-                      className="px-2.5 py-1.5 rounded-lg"
-                      style={FIELD_STYLE}
+                      aria-label={`Map store for row ${row.rowNumber}`}
+                      className="spark-input px-2.5 py-1.5 rounded-lg text-xs"
                     >
                       <option value="">Map store (optional)…</option>
                       {ws.stores.map((s) => (
@@ -482,8 +552,8 @@ const ImportsBody: React.FC<{
                           [rowKey]: e.target.value,
                         }))
                       }
-                      className="px-2.5 py-1.5 rounded-lg"
-                      style={FIELD_STYLE}
+                      aria-label={`Map SKU for row ${row.rowNumber}`}
+                      className="spark-input px-2.5 py-1.5 rounded-lg text-xs"
                     >
                       <option value="">Map SKU (optional)…</option>
                       {ws.products.map((p) => (
@@ -519,10 +589,9 @@ const ImportsBody: React.FC<{
                           },
                         });
                       }}
-                      className="px-3 py-1.5 rounded-lg font-bold cursor-pointer"
-                      style={PRIMARY_BTN_STYLE}
+                      className="spark-btn-primary !px-3 !py-1.5 !text-xs"
                     >
-                      Save Alias &amp; Retry Row
+                      Save alias &amp; retry row
                     </button>
                   </div>
                 )}
@@ -535,8 +604,11 @@ const ImportsBody: React.FC<{
       {/* Import History */}
       <section className="spark-card divide-y divide-[var(--spark-hairline,var(--spark-border))] overflow-hidden">
         <div className="px-5 py-4 flex items-center justify-between gap-2">
-          <h2 className="display text-base font-semibold m-0">Recent Import Runs</h2>
-          <span className="mono text-[11px] tab-num" style={META}>
+          <h2 className="display text-base font-semibold m-0 inline-flex items-center gap-2">
+            <FileSpreadsheet size={15} strokeWidth={1.75} style={META} aria-hidden="true" />
+            <span>Recent import runs</span>
+          </h2>
+          <span className="mono text-xs tab-num" style={META}>
             {imp.recentJobs.length} run{imp.recentJobs.length === 1 ? "" : "s"}
           </span>
         </div>
@@ -545,50 +617,128 @@ const ImportsBody: React.FC<{
             No CSV import runs committed yet.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr
-                  style={{
-                    ...META,
-                    background: "var(--spark-surface-subtle, var(--spark-surface))",
-                    borderBottom: "1px solid var(--spark-border)",
-                  }}
-                >
-                  <th className="py-2.5 px-5 font-semibold">Provider</th>
-                  <th className="py-2.5 pr-3 font-semibold">File</th>
-                  <th className="py-2.5 pr-3 font-semibold">Status</th>
-                  <th className="py-2.5 pr-3 font-semibold">Created / Updated / Unchanged</th>
-                  <th className="py-2.5 pr-3 font-semibold">Review / Errors</th>
-                  <th className="py-2.5 pr-5 text-right font-semibold">Imported</th>
-                </tr>
-              </thead>
-              <tbody>
-                {imp.recentJobs.map((j) => (
+          <>
+            {/* Mobile stacked import batch cards */}
+            <div
+              data-testid="provider-imports-mobile-cards"
+              className="md:hidden divide-y divide-[var(--spark-hairline,var(--spark-border))]"
+            >
+              {imp.recentJobs.map((j) => (
+                <article key={j.uuid} className="p-4 space-y-2.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate m-0">
+                        {j.providerName}
+                        {j.isHistorical ? " (historical)" : ""}
+                      </p>
+                      <p className="mono text-xs truncate m-0 mt-0.5" style={META}>
+                        {j.filename}
+                      </p>
+                    </div>
+                    <span
+                      className="shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold mono whitespace-nowrap"
+                      style={
+                        j.errorCount > 0
+                          ? {
+                              background: "rgba(239,90,42,0.14)",
+                              color: "var(--spark-flag-ink, #ef5a2a)",
+                            }
+                          : j.reviewCount > 0
+                            ? {
+                                background: "var(--spark-warn-badge-bg)",
+                                color: "var(--spark-warn-badge-ink)",
+                              }
+                            : {
+                                background: "var(--spark-ok-bg)",
+                                color: "var(--spark-ok-ink)",
+                              }
+                      }
+                    >
+                      {j.status}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div
+                      className="rounded-lg px-2.5 py-1.5"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <span className="block text-xs" style={META}>
+                        New / Updated / Same
+                      </span>
+                      <span className="block mono tab-num font-semibold mt-0.5">
+                        +{j.createdCount} / ~{j.updatedCount} / ={j.unchangedCount}
+                      </span>
+                    </div>
+                    <div
+                      className="rounded-lg px-2.5 py-1.5"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <span className="block text-xs" style={META}>
+                        Review / Errors
+                      </span>
+                      <span className="block mono tab-num font-semibold mt-0.5">
+                        {j.reviewCount} / {j.errorCount}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mono text-xs tab-num m-0" style={META}>
+                    Imported {j.createdAt.slice(0, 16).replace("T", " ")}
+                  </p>
+                </article>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
                   <tr
-                    key={j.uuid}
-                    style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+                    style={{
+                      ...META,
+                      background: "var(--spark-surface-subtle, var(--spark-surface))",
+                      borderBottom: "1px solid var(--spark-border)",
+                    }}
                   >
-                    <td className="py-2.5 px-5 font-medium">
-                      {j.providerName}
-                      {j.isHistorical ? " (historical)" : ""}
-                    </td>
-                    <td className="py-2.5 pr-3 mono">{j.filename}</td>
-                    <td className="py-2.5 pr-3 mono">{j.status}</td>
-                    <td className="py-2.5 pr-3 mono tab-num">
-                      +{j.createdCount} / ~{j.updatedCount} / ={j.unchangedCount}
-                    </td>
-                    <td className="py-2.5 pr-3 mono tab-num">
-                      {j.reviewCount} / {j.errorCount}
-                    </td>
-                    <td className="py-2.5 pr-5 text-right mono tab-num" style={META}>
-                      {j.createdAt.slice(0, 16).replace("T", " ")}
-                    </td>
+                    <th className="py-2.5 px-5 font-semibold">Provider</th>
+                    <th className="py-2.5 pr-3 font-semibold">File</th>
+                    <th className="py-2.5 pr-3 font-semibold">Status</th>
+                    <th className="py-2.5 pr-3 font-semibold">Created / Updated / Unchanged</th>
+                    <th className="py-2.5 pr-3 font-semibold">Review / Errors</th>
+                    <th className="py-2.5 pr-5 text-right font-semibold">Imported</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {imp.recentJobs.map((j) => (
+                    <tr
+                      key={j.uuid}
+                      style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+                    >
+                      <td className="py-2.5 px-5 font-medium">
+                        {j.providerName}
+                        {j.isHistorical ? " (historical)" : ""}
+                      </td>
+                      <td className="py-2.5 pr-3 mono">{j.filename}</td>
+                      <td className="py-2.5 pr-3 mono">{j.status}</td>
+                      <td className="py-2.5 pr-3 mono tab-num">
+                        +{j.createdCount} / ~{j.updatedCount} / ={j.unchangedCount}
+                      </td>
+                      <td className="py-2.5 pr-3 mono tab-num">
+                        {j.reviewCount} / {j.errorCount}
+                      </td>
+                      <td className="py-2.5 pr-5 text-right mono tab-num" style={META}>
+                        {j.createdAt.slice(0, 16).replace("T", " ")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </div>

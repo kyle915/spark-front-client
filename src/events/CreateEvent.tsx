@@ -3,7 +3,10 @@ import { useParams, useNavigate } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 
 import Layout from "@/layout/Layout";
-import Loading from "@shared/Loading";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import { SparkGhostLink } from "@/shared/SparkGhostButton";
+import { AlertTriangle, ArrowLeft } from "lucide-react";
 import CatalogsProvider from "@shared/CatalogsProvider";
 import EventForm from "./components/EventForm";
 
@@ -42,8 +45,45 @@ const CreateEventPage = () => {
   if (!uuid) {
     return (
       <Layout>
-        <div className="alert alert-error">
-          <span>The request identifier is not defined.</span>
+        <div className="spark-page spark-fade-in spark-scale w-full max-w-5xl space-y-5">
+          <SparkPageHeader
+            title="Create event"
+            support="Schedule an event from an existing activation request."
+          />
+          <div
+            role="alert"
+            className="spark-card max-w-2xl p-6 space-y-3"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <AlertTriangle
+                size={16}
+                strokeWidth={1.75}
+                style={{ color: "var(--spark-orange)" }}
+                aria-hidden="true"
+              />
+              <span>Missing request identifier</span>
+            </div>
+            <p
+              className="text-sm m-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              The request identifier is not defined.
+            </p>
+            <div>
+              <SparkGhostLink
+                to="/requests/list"
+                className="!py-1.5 !px-3 !text-xs"
+              >
+                <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>Back to requests</span>
+              </SparkGhostLink>
+            </div>
+          </div>
         </div>
       </Layout>
     );
@@ -51,7 +91,7 @@ const CreateEventPage = () => {
 
   return (
     <Layout>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<PanelSkeleton label="Loading event form" />}>
         <CreateEventContent
           uuid={uuid}
           tenantSlug={tenantSlug}
@@ -81,8 +121,45 @@ const CreateEventContent = ({
 
   if (!data.request) {
     return (
-      <div className="alert alert-warning">
-        <span>The specified request was not found.</span>
+      <div className="spark-page spark-fade-in spark-scale w-full max-w-5xl space-y-5">
+        <SparkPageHeader
+          title="Create event"
+          support="Schedule an event from an existing activation request."
+        />
+        <div
+          role="status"
+          className="spark-card max-w-2xl p-6 space-y-3"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <AlertTriangle
+              size={16}
+              strokeWidth={1.75}
+              style={{ color: "var(--spark-orange)" }}
+              aria-hidden="true"
+            />
+            <span>Request not found</span>
+          </div>
+          <p
+            className="text-sm m-0"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            The specified request was not found.
+          </p>
+          <div>
+            <SparkGhostLink
+              to="/requests/list"
+              className="!py-1.5 !px-3 !text-xs"
+            >
+              <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Back to requests</span>
+            </SparkGhostLink>
+          </div>
+        </div>
       </div>
     );
   }
@@ -329,9 +406,38 @@ const CreateEventForm = ({
         errors,
         // refetch,
       }) => {
-        if (Object.values(loading).some(Boolean)) return <Loading />;
-        if (Object.values(errors).some(Boolean))
-          return <div className="alert alert-error">Catalog error</div>;
+        if (Object.values(loading).some(Boolean)) {
+          return <PanelSkeleton label="Loading event catalogs" />;
+        }
+        if (Object.values(errors).some(Boolean)) {
+          return (
+            <div className="spark-page spark-fade-in spark-scale w-full max-w-5xl space-y-5">
+              <SparkPageHeader
+                title="Create event"
+                support="Schedule an event from an existing activation request."
+              />
+              <div
+                role="alert"
+                className="spark-card max-w-2xl p-5 flex items-center gap-3"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <AlertTriangle
+                  size={16}
+                  strokeWidth={1.75}
+                  style={{ color: "var(--spark-orange)" }}
+                  aria-hidden="true"
+                />
+                <span className="text-sm">
+                  Unable to load event catalogs. Please refresh and try again.
+                </span>
+              </div>
+            </div>
+          );
+        }
 
         const californiaState =
           states.find(

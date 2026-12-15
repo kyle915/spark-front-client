@@ -1,6 +1,8 @@
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
 import FormInputText from "@/shared/FormInputText";
 import FormInputTime from "@/shared/FormInputTime";
 import FormAutocomplete from "@/shared/FormAutocomplete";
@@ -9,7 +11,7 @@ import FormDatePicker from "@/shared/FormDatePicker";
 import EditableLocationMap from "@/shared/EditableLocationMap";
 import FormCheckbox from "@/shared/FormCheckbox";
 import FormTextarea from "@/shared/FormTextarea";
-import { ArrowLeft, Pencil, SaveIcon, XCircle } from "lucide-react";
+import { ArrowLeft, Loader2, SaveIcon, XCircle } from "lucide-react";
 import type { Path, PathValue } from "react-hook-form";
 import {
   resolveTimezoneIdByCityAndDate,
@@ -1178,767 +1180,954 @@ export default function RequestForm({
   }, [hideDistributorFields, setValue]);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="w-full">
-      <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
-        <div className="p-8 md:p-10 space-y-8">
-          {/* HEADER (match View Request) */}
-          <div className="flex flex-col gap-5 border-b border-base-100/20">
-            {/* top row */}
-            <div className="flex items-center justify-between gap-4">
-              <Link
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="spark-page spark-fade-in spark-scale w-full max-w-5xl space-y-5"
+    >
+      {/* ================= HEADER ================= */}
+      <div
+        className="space-y-2.5 pb-4"
+        style={{ borderBottom: "1px solid var(--spark-border)" }}
+      >
+        <div>
+          <SparkGhostLink
+            to="/requests/list"
+            className="!py-1 !px-2 !text-xs"
+          >
+            <ArrowLeft
+              className="w-3.5 h-3.5"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>Back to list</span>
+          </SparkGhostLink>
+        </div>
+
+        <SparkPageHeader
+          title={
+            mode === "edit"
+              ? (defaultValues?.name ?? "Edit Request")
+              : "Create Request"
+          }
+          support={
+            mode === "edit"
+              ? "Update the request information. Changes will apply immediately after saving."
+              : "Fill out the form below to create a new request."
+          }
+          action={
+            <div className="flex items-center gap-2">
+              <SparkGhostLink
                 to="/requests/list"
-                className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
+                className="!py-2 !px-3 !text-xs"
               >
-                <ArrowLeft className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-                Back to list
-              </Link>
-
-              <div className="flex items-center gap-2">
-                <Link
-                  type="button"
-                  className="btn btn-sm btn-outline"
-                  to="/requests/list"
-                >
-                  <XCircle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-                  Cancel
-                </Link>
-                <button
-                  type="submit"
-                  className="btn btn-sm btn-primary"
-                  disabled={!isDirty}
-                >
-                  <SaveIcon className="w-4 h-4" />
-                  Save changes
-                </button>
-              </div>
-            </div>
-
-            {/* title row */}
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-                  <Pencil className="w-6 h-6" strokeWidth={1.85} aria-hidden="true" />
-                  <h1>
-                    {mode === "edit"
-                      ? (defaultValues?.name ?? "Edit Request")
-                      : "Create Request"}
-                  </h1>
+                <XCircle
+                  className="w-3.5 h-3.5"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Cancel</span>
+              </SparkGhostLink>
+              <SparkPrimaryButton
+                type="submit"
+                disabled={!isDirty}
+                className="!py-2 !px-3.5 !text-xs disabled:opacity-50"
+              >
+                <SaveIcon
+                  className="w-3.5 h-3.5"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>
+                  {mode === "edit" ? "Save changes" : "Create request"}
                 </span>
-              </div>
-              <p className="text-base-content/70 text-sm mt-2">
-                {mode === "edit"
-                  ? "Update the request information. Changes will apply immediately after saving."
-                  : "Fill out the form below to create a new request."}
-              </p>
+              </SparkPrimaryButton>
             </div>
+          }
+        />
+      </div>
+
+      {/* BASIC INFORMATION */}
+      <section
+        className="spark-card p-5 md:p-6 space-y-5"
+        style={{
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-border)",
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            className="font-semibold text-sm m-0"
+            style={{ color: "var(--spark-text)" }}
+          >
+            Basic Information
+          </h2>
+          <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            Required fields
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormInputText<RequestFormValues>
+            name="name"
+            control={control}
+            placeholder="Enter name"
+            label="Name"
+            rules={{ required: "Name is required" }}
+          />
+
+          <FormAutocomplete<RequestFormValues>
+            name="requestTypeId"
+            control={control}
+            label="Request Type"
+            placeholder="Search request type..."
+            options={requestTypes.map((rt) => ({
+              value: rt.id,
+              label: rt.name,
+            }))}
+            rules={{ required: "Request Type is required" }}
+          />
+
+          {!(hideEventTypeField || eventTypes.length <= 1) && (
+            <FormAutocomplete<RequestFormValues>
+              name="eventTypeId"
+              control={control}
+              label="Event Type"
+              placeholder="Search event type..."
+              options={eventTypes.map((et) => ({
+                value: et.id,
+                label: et.name,
+              }))}
+              rules={{ required: "Event Type is required" }}
+            />
+          )}
+
+          <FormDatePicker<RequestFormValues>
+            name="date"
+            control={control}
+            label="Date"
+            placeholder="MM/DD/YYYY"
+            // Create enforces a 2-day lead time. Edit (admin-only) must NOT:
+            // admins need to fix the date/state/market on past or
+            // <24h-away requests (e.g. external-form rows that came in
+            // without a state), which the lead-time guard otherwise blocks
+            // with "Date cannot be earlier than allowed".
+            minDaysFromToday={mode === "edit" ? undefined : 2}
+            rules={{ required: "Date is required" }}
+          />
+
+          <FormAutocomplete<RequestFormValues>
+            name="timezoneId"
+            control={control}
+            label="Timezone"
+            disabled
+            placeholder="Select location in map"
+            options={timezones.map((tz) => {
+              const sign = tz.offset >= 0 ? "+" : "-";
+              const abs = Math.abs(tz.offset);
+              const hours = String(Math.floor(abs / 60)).padStart(2, "0");
+              const minutes = String(abs % 60).padStart(2, "0");
+              return {
+                value: tz.id,
+                label: `${tz.name}-${tz.code} (UTC${sign}${hours}:${minutes})`,
+              };
+            })}
+            rules={{ required: "Timezone is required" }}
+          />
+
+          <FormInputTime<RequestFormValues>
+            name="startTime"
+            control={control}
+            label="Start Time"
+            rules={{ required: "Start Time is required" }}
+          />
+
+          <FormInputTime<RequestFormValues>
+            name="endTime"
+            control={control}
+            label="End Time"
+            rules={{ required: "End Time is required" }}
+          />
+
+          <FormAutocomplete<RequestFormValues>
+            name="rmmAsignedId"
+            control={control}
+            label="RMM Assigned"
+            placeholder="Search RMM..."
+            options={rmmOptions}
+            onSearch={rmmSearchHook.setSearchTerm}
+            loading={rmmSearchHook.isLoading}
+          />
+
+          <div className={showBillingEntityField ? "" : "md:col-span-2"}>
+            <FormAddressSearch<RequestFormValues>
+              name="address"
+              placeholder="Enter address"
+              control={control}
+              label="Address"
+              rules={{ required: "Address is required" }}
+              onSelect={(result) => {
+                noteSet("coordinates", [result.lat, result.lng]);
+              }}
+            />
           </div>
 
-          {/* BASIC INFORMATION */}
-          <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-            <div className="flex items-center justify-between">
-              <p className="font-semibold text-lg">Basic Information</p>
-              <span className="text-xs text-base-content/60">
-                Required fields
-              </span>
+          {showBillingEntityField && (
+            <FormAutocomplete<RequestFormValues>
+              name="billingEntityId"
+              control={control}
+              label="Billing Entity"
+              placeholder="Search Billing Entity..."
+              options={billingEntityOptions}
+              onSearch={billingEntitiesSearchHook.setSearchTerm}
+              loading={billingEntitiesSearchHook.isLoading}
+              disabled={!tenantId}
+            />
+          )}
+        </div>
+      </section>
+
+      {/* ================= ENTITIES ================= */}
+      {(mode === "create" || showContactSection) && (
+        <section
+          className="spark-card p-5 md:p-6 space-y-5"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2
+                className="font-semibold text-sm m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Event entities
+              </h2>
+              <p
+                className="text-xs m-0 mt-0.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Select existing records or create new ones if needed.
+              </p>
             </div>
+            <span
+              className="text-xs"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Retailer &amp; Distributor
+            </span>
+          </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <FormInputText<RequestFormValues>
-                name="name"
-                control={control}
-                placeholder="Enter name"
-                label="Name"
-                rules={{ required: "Name is required" }}
-              />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full items-end">
+            <FormAutocomplete<RequestFormValues>
+              name="stateId"
+              control={control}
+              label="State"
+              placeholder="Select state..."
+              options={stateOptions}
+              disabled={!tenantId || disableStateSelect}
+              rules={{ required: "State is required" }}
+            />
 
-              <FormAutocomplete<RequestFormValues>
-                name="requestTypeId"
-                control={control}
-                label="Request Type"
-                placeholder="Search request type..."
-                options={requestTypes.map((rt) => ({
-                  value: rt.id,
-                  label: rt.name,
-                }))}
-                rules={{ required: "Request Type is required" }}
-              />
-
-              {!(hideEventTypeField || eventTypes.length <= 1) && (
-                <FormAutocomplete<RequestFormValues>
-                  name="eventTypeId"
-                  control={control}
-                  label="Event Type"
-                  placeholder="Search event type..."
-                  options={eventTypes.map((et) => ({
-                    value: et.id,
-                    label: et.name,
-                  }))}
-                  rules={{ required: "Event Type is required" }}
-                />
-              )}
-
-              <FormDatePicker<RequestFormValues>
-                name="date"
-                control={control}
-                label="Date"
-                placeholder="MM/DD/YYYY"
-                // Create enforces a 2-day lead time. Edit (admin-only) must NOT:
-                // admins need to fix the date/state/market on past or
-                // <24h-away requests (e.g. external-form rows that came in
-                // without a state), which the lead-time guard otherwise blocks
-                // with "Date cannot be earlier than allowed".
-                minDaysFromToday={mode === "edit" ? undefined : 2}
-                rules={{ required: "Date is required" }}
-              />
-
-              <FormAutocomplete<RequestFormValues>
-                name="timezoneId"
-                control={control}
-                label="Timezone"
-                disabled
-                placeholder="Select location in map"
-                options={timezones.map((tz) => {
-                  const sign = tz.offset >= 0 ? "+" : "-";
-                  const abs = Math.abs(tz.offset);
-                  const hours = String(Math.floor(abs / 60)).padStart(2, "0");
-                  const minutes = String(abs % 60).padStart(2, "0");
-                  return {
-                    value: tz.id,
-                    label: `${tz.name}-${tz.code} (UTC${sign}${hours}:${minutes})`,
-                  };
-                })}
-                rules={{ required: "Timezone is required" }}
-              />
-
-              <FormInputTime<RequestFormValues>
-                name="startTime"
-                control={control}
-                label="Start Time"
-                rules={{ required: "Start Time is required" }}
-              />
-
-              <FormInputTime<RequestFormValues>
-                name="endTime"
-                control={control}
-                label="End Time"
-                rules={{ required: "End Time is required" }}
-              />
-
-              <FormAutocomplete<RequestFormValues>
-                name="rmmAsignedId"
-                control={control}
-                label="RMM Assigned"
-                placeholder="Search RMM..."
-                options={rmmOptions}
-                onSearch={rmmSearchHook.setSearchTerm}
-                loading={rmmSearchHook.isLoading}
-              />
-
-              <div className={showBillingEntityField ? "" : "md:col-span-2"}>
-                <FormAddressSearch<RequestFormValues>
-                  name="address"
-                  placeholder="Enter address"
-                  control={control}
-                  label="Address"
-                  rules={{ required: "Address is required" }}
-                  onSelect={(result) => {
-                    noteSet("coordinates", [result.lat, result.lng]);
-                  }}
-                />
-              </div>
-
-              {showBillingEntityField && (
-                <FormAutocomplete<RequestFormValues>
-                  name="billingEntityId"
-                  control={control}
-                  label="Billing Entity"
-                  placeholder="Search Billing Entity..."
-                  options={billingEntityOptions}
-                  onSearch={billingEntitiesSearchHook.setSearchTerm}
-                  loading={billingEntitiesSearchHook.isLoading}
-                  disabled={!tenantId}
-                />
-              )}
-            </div>
-          </section>
-
-          {/* ================= ENTITIES ================= */}
-          {(mode === "create" || showContactSection) && (
-            <section className="space-y-6 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-lg">Event entities</p>
-                  <p className="text-sm text-base-content/60">
-                    Select existing records or create new ones if needed.
-                  </p>
-                </div>
-                <span className="text-xs text-base-content/60">
-                  Retailer & Distributor
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 w-full items-end">
-                <FormAutocomplete<RequestFormValues>
-                  name="stateId"
-                  control={control}
-                  label="State"
-                  placeholder="Select state..."
-                  options={stateOptions}
-                  disabled={!tenantId || disableStateSelect}
-                  rules={{ required: "State is required" }}
-                />
-
-                <Controller
-                  name="isNationalRetailer"
-                  control={control}
-                  render={({ field }) => (
-                    <div className="form-control w-full">
-                      {/* Espacio invisible para equiparar la altura con el label superior de los autocomplete */}
-                      <label className="label">
-                        <span className="label-text opacity-0">.</span>
-                      </label>
-                      <label className="cursor-pointer flex items-center justify-center gap-3 border border-base-300 rounded-full min-h-11 bg-base-100/50 hover:bg-base-200/50 transition-colors w-full px-4">
-                        <span className="label-text font-medium text-sm text-base-content/80">
-                          National retailer
-                        </span>
-                        <input
-                          type="checkbox"
-                          className="toggle toggle-primary toggle-sm"
-                          checked={!!field.value}
-                          onChange={(e) => field.onChange(e.target.checked)}
-                          disabled={!tenantId}
-                        />
-                      </label>
-                    </div>
-                  )}
-                />
-
-                <FormAutocomplete<RequestFormValues>
-                  name="entitiesLocationId"
-                  control={control}
-                  label="City"
-                  placeholder="Select city..."
-                  options={locationsHook.items.map((l) => ({
-                    value: l.id,
-                    label: l.name,
-                  }))}
-                  loading={locationsHook.isLoading}
-                  onSearch={locationsHook.setSearchTerm}
-                  disabled={!tenantId || !selectedStateId}
-                  rules={{ required: "City is required" }}
-                />
-              </div>
-
-              {!isStateSelected && (
-                <p className="text-sm text-warning">
-                  {hideDistributorFields
-                    ? "Select a state first to enable retailer."
-                    : "Select a state first to enable distributor."}
-                </p>
-              )}
-
-              {isStateSelected &&
-                !isNationalRetailer &&
-                !isEntitiesLocationSelected && (
-                  <p className="text-sm text-warning">
-                    Select a city first to enable retailer.
-                  </p>
-                )}
-
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {!isEventActivation && !hideDistributorFields && (
-                  <div className="space-y-4 rounded-xl bg-base-200/60 p-4">
-                    <p className="font-medium">Distributor</p>
-
-                    <FormAutocomplete
-                      name="distributorId"
-                      control={control}
-                      label="Select distributor"
-                      placeholder="Search distributor..."
-                      options={distributorsHook.items.map((d) => ({
-                        value: d.id,
-                        label: d.name,
-                      }))}
-                      onSearch={distributorsHook.setSearchTerm}
-                      disabled={!isStateSelected}
+            <Controller
+              name="isNationalRetailer"
+              control={control}
+              render={({ field }) => (
+                <div className="w-full space-y-1.5">
+                  <span
+                    className="block text-xs font-medium"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Retailer scope
+                  </span>
+                  <label
+                    className="spark-input cursor-pointer flex items-center justify-between gap-3 rounded-xl min-h-11 px-3.5 w-full"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <span
+                      className="font-medium text-xs"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      National retailer
+                    </span>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded cursor-pointer"
+                      style={{ accentColor: "var(--spark-lime)" }}
+                      checked={!!field.value}
+                      onChange={(e) => field.onChange(e.target.checked)}
+                      disabled={!tenantId}
                     />
+                  </label>
+                </div>
+              )}
+            />
 
-                    {!distributorId && (
-                      <div className="space-y-3">
-                        <p className="text-base-content/60">or</p>
-                        {!showDistributorLocation ? (
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-xs"
-                            onClick={() => {
-                              setShowDistributorLocation(true);
+            <FormAutocomplete<RequestFormValues>
+              name="entitiesLocationId"
+              control={control}
+              label="City"
+              placeholder="Select city..."
+              options={locationsHook.items.map((l) => ({
+                value: l.id,
+                label: l.name,
+              }))}
+              loading={locationsHook.isLoading}
+              onSearch={locationsHook.setSearchTerm}
+              disabled={!tenantId || !selectedStateId}
+              rules={{ required: "City is required" }}
+            />
+          </div>
 
-                              if (selectedEntitiesLocationId) {
-                                setValue(
-                                  "distributorLocationId",
-                                  selectedEntitiesLocationId,
-                                  {
-                                    shouldDirty: true,
-                                    shouldTouch: true,
-                                  },
-                                );
-                              }
-                            }}
-                            disabled={!isStateSelected}
+          {!isStateSelected && (
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-orange)" }}
+            >
+              {hideDistributorFields
+                ? "Select a state first to enable retailer."
+                : "Select a state first to enable distributor."}
+            </p>
+          )}
+
+          {isStateSelected &&
+            !isNationalRetailer &&
+            !isEntitiesLocationSelected && (
+              <p
+                className="text-xs font-medium m-0"
+                style={{ color: "var(--spark-orange)" }}
+              >
+                Select a city first to enable retailer.
+              </p>
+            )}
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {!isEventActivation && !hideDistributorFields && (
+              <div
+                className="space-y-4 rounded-xl p-4"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <p
+                  className="font-semibold text-sm m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Distributor
+                </p>
+
+                <FormAutocomplete
+                  name="distributorId"
+                  control={control}
+                  label="Select distributor"
+                  placeholder="Search distributor..."
+                  options={distributorsHook.items.map((d) => ({
+                    value: d.id,
+                    label: d.name,
+                  }))}
+                  onSearch={distributorsHook.setSearchTerm}
+                  disabled={!isStateSelected}
+                />
+
+                {!distributorId && (
+                  <div className="space-y-3">
+                    <p
+                      className="text-xs m-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      or
+                    </p>
+                    {!showDistributorLocation ? (
+                      <SparkGhostButton
+                        className="!py-1.5 !px-3 !text-xs"
+                        onClick={() => {
+                          setShowDistributorLocation(true);
+
+                          if (selectedEntitiesLocationId) {
+                            setValue(
+                              "distributorLocationId",
+                              selectedEntitiesLocationId,
+                              {
+                                shouldDirty: true,
+                                shouldTouch: true,
+                              },
+                            );
+                          }
+                        }}
+                        disabled={!isStateSelected}
+                      >
+                        Create new distributor
+                      </SparkGhostButton>
+                    ) : (
+                      <div
+                        className="space-y-3 pt-4"
+                        style={{ borderTop: "1px solid var(--spark-border)" }}
+                      >
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <FormInputText
+                            name="distributorName"
+                            control={control}
+                            label="Distributor name"
+                            placeholder="Enter distributor name"
+                          />
+                          <FormInputText
+                            name="distributorEmail"
+                            control={control}
+                            label="Distributor email"
+                            placeholder="Enter distributor email"
+                          />
+                        </div>
+
+                        <FormAutocomplete
+                          name="distributorLocationId"
+                          control={control}
+                          label="Distributor location"
+                          placeholder="Select location"
+                          options={locationsHook.items.map((l) => ({
+                            value: l.id,
+                            label: l.name,
+                          }))}
+                          loading={locationsHook.isLoading}
+                          onSearch={locationsHook.setSearchTerm}
+                        />
+
+                        <div className="flex gap-2">
+                          <SparkPrimaryButton
+                            className="!py-1.5 !px-3 !text-xs"
+                            onClick={handleCreateDistributor}
+                            disabled={
+                              isCreatingDistributor || !isStateSelected
+                            }
                           >
-                            Create new distributor
-                          </button>
-                        ) : (
-                          <div className="space-y-3 border-t-2 border-base-300 p-4 pt-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              <FormInputText
-                                name="distributorName"
-                                control={control}
-                                label="Distributor name"
-                                placeholder="Enter distributor name"
-                              />
-                              <FormInputText
-                                name="distributorEmail"
-                                control={control}
-                                label="Distributor email"
-                                placeholder="Enter distributor email"
-                              />
-                            </div>
-
-                            <FormAutocomplete
-                              name="distributorLocationId"
-                              control={control}
-                              label="Distributor location"
-                              placeholder="Select location"
-                              options={locationsHook.items.map((l) => ({
-                                value: l.id,
-                                label: l.name,
-                              }))}
-                              loading={locationsHook.isLoading}
-                              onSearch={locationsHook.setSearchTerm}
-                            />
-
-                            <div className="flex gap-2">
-                              <button
-                                type="button"
-                                className="btn btn-primary btn-xs"
-                                onClick={handleCreateDistributor}
-                                disabled={
-                                  isCreatingDistributor || !isStateSelected
-                                }
-                              >
-                                Confirm distributor
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-xs"
-                                onClick={() => {
-                                  setShowDistributorLocation(false);
-                                  setValue("distributorLocationId", null);
-                                }}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </div>
-                        )}
+                            Confirm distributor
+                          </SparkPrimaryButton>
+                          <SparkGhostButton
+                            className="!py-1.5 !px-3 !text-xs"
+                            onClick={() => {
+                              setShowDistributorLocation(false);
+                              setValue("distributorLocationId", null);
+                            }}
+                          >
+                            Cancel
+                          </SparkGhostButton>
+                        </div>
                       </div>
                     )}
                   </div>
                 )}
-
-                <div className="space-y-4 rounded-xl bg-base-200/60 p-4">
-                  <p className="font-medium">Retailer</p>
-
-                  <FormAutocomplete
-                    name="retailerId"
-                    control={control}
-                    label="Select retailer"
-                    placeholder="Search retailer..."
-                    options={retailersHook.items.map((r) => ({
-                      value: r.id,
-                      label: retailerOptionLabel(r),
-                    }))}
-                    onSearch={retailersHook.setSearchTerm}
-                    disabled={
-                      !isNationalRetailer &&
-                      (!isStateSelected || !isEntitiesLocationSelected)
-                    }
-                  />
-
-                  {!retailerId && (
-                    <div className="space-y-3">
-                      <p className="text-base-content/60">or</p>
-                      {!showRetailerLocation ? (
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-xs"
-                          onClick={() => {
-                            setShowRetailerLocation(true);
-
-                            if (selectedEntitiesLocationId) {
-                              setValue(
-                                "retailerLocationId",
-                                selectedEntitiesLocationId,
-                                {
-                                  shouldDirty: true,
-                                  shouldTouch: true,
-                                },
-                              );
-                            }
-                          }}
-                          disabled={!isEntitiesLocationSelected}
-                        >
-                          Create new retailer
-                        </button>
-                      ) : (
-                        <div className="space-y-3 border-t-2 border-base-300 p-4 pt-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormInputText
-                              name="retailerName"
-                              control={control}
-                              label="Retailer name"
-                              placeholder="Enter retailer name"
-                            />
-                            <FormInputText
-                              name="retailerAddress"
-                              control={control}
-                              label="Retailer address"
-                              placeholder="Enter retailer address"
-                            />
-                            <FormInputText
-                              name="retailerStoreContact"
-                              control={control}
-                              label="Store contact"
-                              placeholder="Enter store contact"
-                            />
-                          </div>
-
-                          <FormAutocomplete
-                            name="retailerLocationId"
-                            control={control}
-                            label="Retailer location"
-                            placeholder="Select location"
-                            options={locationsHook.items.map((l) => ({
-                              value: l.id,
-                              label: l.name,
-                            }))}
-                            loading={locationsHook.isLoading}
-                            onSearch={locationsHook.setSearchTerm}
-                          />
-
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-xs"
-                              onClick={handleCreateRetailer}
-                              disabled={
-                                isCreatingRetailer ||
-                                !isEntitiesLocationSelected
-                              }
-                            >
-                              Confirm retailer
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-xs"
-                              onClick={() => {
-                                setShowRetailerLocation(false);
-                                setValue("retailerLocationId", null);
-                              }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div
-                  className={`space-y-4 rounded-xl bg-base-200/60 p-4 ${
-                    isEventActivation ? "" : "md:col-span-2"
-                  }`}
-                >
-                  <p className="font-medium">Store manager</p>
-
-                  <FormAutocomplete
-                    name="storeManagerId"
-                    control={control}
-                    label="Select store manager"
-                    placeholder="Search store manager..."
-                    options={storeManagerOptions}
-                  />
-
-                  {!storeManagerId && (
-                    <div className="space-y-3">
-                      <p className="text-base-content/60">or</p>
-                      {!showStoreManagerCreate ? (
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-xs"
-                          onClick={() => setShowStoreManagerCreate(true)}
-                        >
-                          Create new store manager
-                        </button>
-                      ) : (
-                        <div className="space-y-3 border-t-2 border-base-300 p-4 pt-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormInputText
-                              name="storeManagerName"
-                              control={control}
-                              label="Store manager name"
-                              placeholder="Enter name"
-                              rules={{
-                                required: "Store manager name is required",
-                              }}
-                            />
-                            <FormInputText
-                              name="storeManagerPhone"
-                              control={control}
-                              label="Store manager phone"
-                              placeholder="Enter phone"
-                              rules={{
-                                required: "Store manager phone is required",
-                              }}
-                            />
-                          </div>
-
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-xs"
-                              onClick={handleCreateStoreManager}
-                              disabled={isCreatingStoreManager}
-                            >
-                              Confirm store manager
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-xs"
-                              onClick={() => {
-                                setShowStoreManagerCreate(false);
-                                setValue("storeManagerName", "");
-                                setValue("storeManagerPhone", "");
-                              }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
               </div>
-            </section>
-          )}
+            )}
 
-          {/* DETAILS  */}
-          {!hideTableNeededFields && (
-            <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-              <p className="font-semibold text-lg">Details</p>
-              <div className="grid grid-cols-1 gap-4">
-                <FormCheckbox<RequestFormValues>
-                  name="isTableNeeded"
-                  control={control}
-                  label="Table Needed?"
-                />
-                {isTableNeeded && (
-                  <FormInputText<RequestFormValues>
-                    name="tableSize"
-                    control={control}
-                    label="Table Size"
-                    placeholder="Enter table size"
-                    type="number"
-                    rules={{ required: "Table Size is required" }}
-                  />
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* NOTES */}
-          <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-            <div className="flex items-center justify-between">
-              <p className="font-semibold text-lg">Notes</p>
-              <span
-                className={`text-xs ${
-                  notesValue.length > 480
-                    ? "text-error"
-                    : "text-base-content/60"
-                }`}
-              >
-                {notesValue.length}/500
-              </span>
-            </div>
-
-            <FormTextarea<RequestFormValues>
-              name="notes"
-              control={control}
-              label="Additional Notes"
-              placeholder="Enter any additional details or instructions..."
-              rules={{
-                maxLength: {
-                  value: 500,
-                  message: "Notes cannot exceed 500 characters",
-                },
+            <div
+              className="space-y-4 rounded-xl p-4"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
               }}
-            />
-          </section>
-
-          {/* PRODUCTS */}
-          {products.length > 0 && (
-            <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-              <div className="flex items-center justify-between gap-4">
-                <p className="font-semibold text-lg">Products</p>
-
-                <div className="w-56">
-                  <select
-                    className="select select-bordered select-sm w-full"
-                    value={resolvedSelectedProductType}
-                    onChange={(e) => {
-                      const nextValue = e.target.value;
-                      if (onProductTypeChange) {
-                        onProductTypeChange(nextValue);
-                        return;
-                      }
-                      setLocalSelectedProductType(nextValue);
-                    }}
-                  >
-                    <option value="">All Types</option>
-                    {productTypes.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {resolvedSelectedProductType && visibleProducts.length > 0 && (
-                <p className="text-xs text-base-content/60">
-                  Showing products of selected type
-                </p>
-              )}
-
-              {productsLoading && (
-                <div className="flex justify-center py-4">
-                  <span className="loading loading-spinner loading-md" />
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                {!productsLoading && visibleProducts.length === 0 && (
-                  <p className="text-base-content/60 col-span-full">
-                    No products found.
-                  </p>
-                )}
-
-                {visibleProducts.map((product) => (
-                  <div
-                    key={product.id}
-                    className={`card bg-base-100 shadow-sm border cursor-pointer transition-all ${
-                      selectedProducts.includes(product.id)
-                        ? "border-primary ring-2 ring-primary ring-offset-2"
-                        : "border-base-300 hover:border-primary/50"
-                    }`}
-                    onClick={() => toggleProduct(product.id)}
-                  >
-                    <div className="card-body p-4 items-center text-center">
-                      <div className="w-16 h-16 mb-2 rounded-lg bg-base-200 flex items-center justify-center overflow-hidden">
-                        {product.image ? (
-                          <img
-                            src={product.image}
-                            alt={product.name}
-                            className="w-full h-full object-contain"
-                          />
-                        ) : (
-                          <span className="text-xs text-base-content/50">
-                            No img
-                          </span>
-                        )}
-                      </div>
-                      <h4
-                        className="text-sm font-medium truncate w-full"
-                        title={product.name}
-                      >
-                        {product.name}
-                      </h4>
-
-                      {product.productType?.name && (
-                        <span className="text-xs text-base-content/60 mt-1">
-                          {product.productType.name}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-base-content/60 text-center">
-                Showing {visibleProducts.length} of {filteredProducts.length}{" "}
-                products
+            >
+              <p
+                className="font-semibold text-sm m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Retailer
               </p>
 
-              {visibleCount < filteredProducts.length && (
-                <div className="flex justify-center pt-4">
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() =>
-                      setVisibleCount((prev) =>
-                        Math.min(prev + PAGE_SIZE, filteredProducts.length),
-                      )
-                    }
+              <FormAutocomplete
+                name="retailerId"
+                control={control}
+                label="Select retailer"
+                placeholder="Search retailer..."
+                options={retailersHook.items.map((r) => ({
+                  value: r.id,
+                  label: retailerOptionLabel(r),
+                }))}
+                onSearch={retailersHook.setSearchTerm}
+                disabled={
+                  !isNationalRetailer &&
+                  (!isStateSelected || !isEntitiesLocationSelected)
+                }
+              />
+
+              {!retailerId && (
+                <div className="space-y-3">
+                  <p
+                    className="text-xs m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
                   >
-                    Load more products
-                  </button>
+                    or
+                  </p>
+                  {!showRetailerLocation ? (
+                    <SparkGhostButton
+                      className="!py-1.5 !px-3 !text-xs"
+                      onClick={() => {
+                        setShowRetailerLocation(true);
+
+                        if (selectedEntitiesLocationId) {
+                          setValue(
+                            "retailerLocationId",
+                            selectedEntitiesLocationId,
+                            {
+                              shouldDirty: true,
+                              shouldTouch: true,
+                            },
+                          );
+                        }
+                      }}
+                      disabled={!isEntitiesLocationSelected}
+                    >
+                      Create new retailer
+                    </SparkGhostButton>
+                  ) : (
+                    <div
+                      className="space-y-3 pt-4"
+                      style={{ borderTop: "1px solid var(--spark-border)" }}
+                    >
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormInputText
+                          name="retailerName"
+                          control={control}
+                          label="Retailer name"
+                          placeholder="Enter retailer name"
+                        />
+                        <FormInputText
+                          name="retailerAddress"
+                          control={control}
+                          label="Retailer address"
+                          placeholder="Enter retailer address"
+                        />
+                        <FormInputText
+                          name="retailerStoreContact"
+                          control={control}
+                          label="Store contact"
+                          placeholder="Enter store contact"
+                        />
+                      </div>
+
+                      <FormAutocomplete
+                        name="retailerLocationId"
+                        control={control}
+                        label="Retailer location"
+                        placeholder="Select location"
+                        options={locationsHook.items.map((l) => ({
+                          value: l.id,
+                          label: l.name,
+                        }))}
+                        loading={locationsHook.isLoading}
+                        onSearch={locationsHook.setSearchTerm}
+                      />
+
+                      <div className="flex gap-2">
+                        <SparkPrimaryButton
+                          className="!py-1.5 !px-3 !text-xs"
+                          onClick={handleCreateRetailer}
+                          disabled={
+                            isCreatingRetailer || !isEntitiesLocationSelected
+                          }
+                        >
+                          Confirm retailer
+                        </SparkPrimaryButton>
+                        <SparkGhostButton
+                          className="!py-1.5 !px-3 !text-xs"
+                          onClick={() => {
+                            setShowRetailerLocation(false);
+                            setValue("retailerLocationId", null);
+                          }}
+                        >
+                          Cancel
+                        </SparkGhostButton>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
-            </section>
-          )}
-
-          {/* LOCATION MAP */}
-          <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-            <div className="flex items-center justify-between">
-              <p className="font-semibold text-lg">Location</p>
             </div>
 
-            <Controller
-              name="coordinates"
-              control={control}
-              render={({ field }) => (
-                <EditableLocationMap
-                  coordinates={field.value}
-                  onChange={field.onChange}
-                />
-              )}
-            />
-          </section>
+            <div
+              className={`space-y-4 rounded-xl p-4 ${
+                isEventActivation ? "" : "md:col-span-2"
+              }`}
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <p
+                className="font-semibold text-sm m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Store manager
+              </p>
 
-          {/* FOOTER ACTIONS (optional but matches nice UX) */}
-          <div className="pt-2 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-end">
-            <div className="flex items-center justify-end gap-2">
-              <Link
-                type="button"
-                className="btn btn-sm btn-outline"
-                to="/requests/list"
-              >
-                <XCircle className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-                Cancel
-              </Link>
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm"
-                disabled={!isDirty}
-              >
-                {mode === "edit" ? "Save changes" : "Create request"}
-                <SaveIcon className="w-4 h-4" />
-              </button>
+              <FormAutocomplete
+                name="storeManagerId"
+                control={control}
+                label="Select store manager"
+                placeholder="Search store manager..."
+                options={storeManagerOptions}
+              />
+
+              {!storeManagerId && (
+                <div className="space-y-3">
+                  <p
+                    className="text-xs m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    or
+                  </p>
+                  {!showStoreManagerCreate ? (
+                    <SparkGhostButton
+                      className="!py-1.5 !px-3 !text-xs"
+                      onClick={() => setShowStoreManagerCreate(true)}
+                    >
+                      Create new store manager
+                    </SparkGhostButton>
+                  ) : (
+                    <div
+                      className="space-y-3 pt-4"
+                      style={{ borderTop: "1px solid var(--spark-border)" }}
+                    >
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormInputText
+                          name="storeManagerName"
+                          control={control}
+                          label="Store manager name"
+                          placeholder="Enter name"
+                          rules={{
+                            required: "Store manager name is required",
+                          }}
+                        />
+                        <FormInputText
+                          name="storeManagerPhone"
+                          control={control}
+                          label="Store manager phone"
+                          placeholder="Enter phone"
+                          rules={{
+                            required: "Store manager phone is required",
+                          }}
+                        />
+                      </div>
+
+                      <div className="flex gap-2">
+                        <SparkPrimaryButton
+                          className="!py-1.5 !px-3 !text-xs"
+                          onClick={handleCreateStoreManager}
+                          disabled={isCreatingStoreManager}
+                        >
+                          Confirm store manager
+                        </SparkPrimaryButton>
+                        <SparkGhostButton
+                          className="!py-1.5 !px-3 !text-xs"
+                          onClick={() => {
+                            setShowStoreManagerCreate(false);
+                            setValue("storeManagerName", "");
+                            setValue("storeManagerPhone", "");
+                          }}
+                        >
+                          Cancel
+                        </SparkGhostButton>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
+        </section>
+      )}
+
+      {/* DETAILS */}
+      {!hideTableNeededFields && (
+        <section
+          className="spark-card p-5 md:p-6 space-y-4"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <h2
+            className="font-semibold text-sm m-0"
+            style={{ color: "var(--spark-text)" }}
+          >
+            Details
+          </h2>
+          <div className="grid grid-cols-1 gap-4">
+            <FormCheckbox<RequestFormValues>
+              name="isTableNeeded"
+              control={control}
+              label="Table Needed?"
+            />
+            {isTableNeeded && (
+              <FormInputText<RequestFormValues>
+                name="tableSize"
+                control={control}
+                label="Table Size"
+                placeholder="Enter table size"
+                type="number"
+                rules={{ required: "Table Size is required" }}
+              />
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* NOTES */}
+      <section
+        className="spark-card p-5 md:p-6 space-y-4"
+        style={{
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-border)",
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            className="font-semibold text-sm m-0"
+            style={{ color: "var(--spark-text)" }}
+          >
+            Notes
+          </h2>
+          <span
+            className="text-xs tab-num"
+            style={{
+              color:
+                notesValue.length > 480
+                  ? "var(--spark-orange)"
+                  : "var(--spark-text-meta)",
+            }}
+          >
+            {notesValue.length}/500
+          </span>
         </div>
+
+        <FormTextarea<RequestFormValues>
+          name="notes"
+          control={control}
+          label="Additional Notes"
+          placeholder="Enter any additional details or instructions..."
+          rules={{
+            maxLength: {
+              value: 500,
+              message: "Notes cannot exceed 500 characters",
+            },
+          }}
+        />
+      </section>
+
+      {/* PRODUCTS */}
+      {products.length > 0 && (
+        <section
+          className="spark-card p-5 md:p-6 space-y-4"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2
+              className="font-semibold text-sm m-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              Products
+            </h2>
+
+            <div className="w-56">
+              <select
+                className="spark-input w-full rounded-lg px-3 py-1.5 text-sm outline-none"
+                aria-label="Filter products by type"
+                value={resolvedSelectedProductType}
+                onChange={(e) => {
+                  const nextValue = e.target.value;
+                  if (onProductTypeChange) {
+                    onProductTypeChange(nextValue);
+                    return;
+                  }
+                  setLocalSelectedProductType(nextValue);
+                }}
+              >
+                <option value="">All Types</option>
+                {productTypes.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {resolvedSelectedProductType && visibleProducts.length > 0 && (
+            <p
+              className="text-xs m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Showing products of selected type
+            </p>
+          )}
+
+          {productsLoading && (
+            <div className="flex justify-center py-4">
+              <Loader2
+                className="w-5 h-5 animate-spin"
+                strokeWidth={1.75}
+                style={{ color: "var(--spark-text-meta)" }}
+                aria-hidden="true"
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            {!productsLoading && visibleProducts.length === 0 && (
+              <p
+                className="text-sm col-span-full m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                No products found.
+              </p>
+            )}
+
+            {visibleProducts.map((product) => {
+              const isSelected = selectedProducts.includes(product.id);
+              return (
+                <button
+                  key={product.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  className="spark-card hov p-4 flex flex-col items-center text-center cursor-pointer transition-all"
+                  style={{
+                    background: isSelected
+                      ? "var(--spark-surface-2)"
+                      : "var(--spark-surface)",
+                    border: isSelected
+                      ? "1px solid var(--spark-lime)"
+                      : "1px solid var(--spark-border)",
+                    boxShadow: isSelected
+                      ? "0 0 0 1px var(--spark-lime)"
+                      : undefined,
+                  }}
+                  onClick={() => toggleProduct(product.id)}
+                >
+                  <div
+                    className="w-16 h-16 mb-2 rounded-lg flex items-center justify-center overflow-hidden"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    {product.image ? (
+                      <img
+                        src={product.image}
+                        alt={product.name}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <span
+                        className="text-xs"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        No img
+                      </span>
+                    )}
+                  </div>
+                  <h4
+                    className="text-sm font-medium truncate w-full m-0"
+                    style={{ color: "var(--spark-text)" }}
+                    title={product.name}
+                  >
+                    {product.name}
+                  </h4>
+
+                  {product.productType?.name && (
+                    <span
+                      className="text-xs mt-1"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {product.productType.name}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <p
+            className="text-xs text-center tab-num m-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Showing {visibleProducts.length} of {filteredProducts.length}{" "}
+            products
+          </p>
+
+          {visibleCount < filteredProducts.length && (
+            <div className="flex justify-center pt-2">
+              <SparkGhostButton
+                className="!py-1.5 !px-3.5 !text-xs"
+                onClick={() =>
+                  setVisibleCount((prev) =>
+                    Math.min(prev + PAGE_SIZE, filteredProducts.length),
+                  )
+                }
+              >
+                Load more products
+              </SparkGhostButton>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* LOCATION MAP */}
+      <section
+        className="spark-card p-5 md:p-6 space-y-4"
+        style={{
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-border)",
+        }}
+      >
+        <h2
+          className="font-semibold text-sm m-0"
+          style={{ color: "var(--spark-text)" }}
+        >
+          Location
+        </h2>
+
+        <Controller
+          name="coordinates"
+          control={control}
+          render={({ field }) => (
+            <EditableLocationMap
+              coordinates={field.value}
+              onChange={field.onChange}
+            />
+          )}
+        />
+      </section>
+
+      {/* FOOTER ACTIONS */}
+      <div className="pt-2 flex items-center justify-end gap-2">
+        <SparkGhostLink
+          to="/requests/list"
+          className="!py-2 !px-3.5 !text-xs"
+        >
+          <XCircle
+            className="w-3.5 h-3.5"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <span>Cancel</span>
+        </SparkGhostLink>
+        <SparkPrimaryButton
+          type="submit"
+          disabled={!isDirty}
+          className="!py-2 !px-4 !text-xs disabled:opacity-50"
+        >
+          <SaveIcon
+            className="w-3.5 h-3.5"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <span>{mode === "edit" ? "Save changes" : "Create request"}</span>
+        </SparkPrimaryButton>
       </div>
     </form>
   );

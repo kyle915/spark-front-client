@@ -7,9 +7,15 @@ import {
   useRelayEnvironment,
 } from "react-relay/hooks";
 import { Navigate, useNavigate } from "react-router";
+import { Check, Copy, Download, Search } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import { showsMissingRecaps } from "@/field/missingRecaps";
+import { escapeCsvCell } from "@/lib/sparkChart";
+import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { MissingRecapEventsQuery } from "@/api/queries/MissingRecapEventsQuery";
@@ -28,10 +34,8 @@ import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import useSparkRole from "@/hooks/useSparkRole";
 import DismissRecapMenu from "./DismissRecapMenu";
 import {
-  countMissingRecapTiers,
   filterMissingRecapRows,
   formatMissingRecapChaseNote,
-  type MissingRecapTierFilter,
 } from "./missingRecapsQueueHelpers";
 
 const LazyImportConnecteamButton = lazy(() => import("./ImportConnecteamButton"));
@@ -73,6 +77,19 @@ import {
  */
 
 type LookbackKey = "7" | "30" | "90";
+type MissingViewTab = "missing" | "dismissed";
+type SlaTierFilter = "all" | "critical_72h" | "overdue_24_72h" | "under_24h";
+
+const LOOKBACK_TABS: readonly LeafTabOption<LookbackKey>[] = [
+  { key: "7", label: "7d", title: "Last 7 days" },
+  { key: "30", label: "30d", title: "Last 30 days" },
+  { key: "90", label: "90d", title: "Last 90 days" },
+];
+
+const VIEW_TABS: readonly LeafTabOption<MissingViewTab>[] = [
+  { key: "missing", label: "Missing" },
+  { key: "dismissed", label: "Dismissed" },
+];
 
 const fmtDate = (raw: string | null | undefined): string => {
   if (!raw) return "—";
@@ -145,19 +162,55 @@ const Inner: React.FC<{
   );
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [tierFilter, setTierFilter] = useState<MissingRecapTierFilter>("all");
+  const [slaTier, setSlaTier] = useState<SlaTierFilter>("all");
+  const [walkupOnly, setWalkupOnly] = useState(false);
   const [copiedChaseId, setCopiedChaseId] = useState<string | null>(null);
+  const [copiedAllChase, setCopiedAllChase] = useState(false);
 
-  const tierCounts = useMemo(() => countMissingRecapTiers(rows), [rows]);
-  const visibleRows = useMemo(
-    () =>
-      filterMissingRecapRows(rows, {
-        query: searchQuery,
-        tier: tierFilter,
-      }),
-    [rows, searchQuery, tierFilter],
+  const slaCounts = useMemo(() => {
+    let critical_72h = 0;
+    let overdue_24_72h = 0;
+    let under_24h = 0;
+    for (const row of rows) {
+      const hrs = row.hoursOverdue ?? 0;
+      if (hrs >= 72) critical_72h += 1;
+      else if (hrs >= 24) overdue_24_72h += 1;
+      else under_24h += 1;
+    }
+    return {
+      all: rows.length,
+      critical_72h,
+      overdue_24_72h,
+      under_24h,
+    };
+  }, [rows]);
+
+  const slaTabs = useMemo<readonly LeafTabOption<SlaTierFilter>[]>(
+    () => [
+      { key: "all", label: "All", count: slaCounts.all },
+      { key: "critical_72h", label: "72h+", count: slaCounts.critical_72h },
+      { key: "overdue_24_72h", label: "24–72h", count: slaCounts.overdue_24_72h },
+      { key: "under_24h", label: "<24h", count: slaCounts.under_24h },
+    ],
+    [slaCounts],
   );
-  const hasFilter = Boolean(searchQuery.trim()) || tierFilter !== "all";
+
+  const visibleRows = useMemo(() => {
+    const searched = filterMissingRecapRows(rows, {
+      query: searchQuery,
+      tier: "all",
+    });
+    return searched.filter((row) => {
+      if (walkupOnly && row.suggestedWalkupAttach == null) return false;
+      const hrs = row.hoursOverdue ?? 0;
+      if (slaTier === "critical_72h") return hrs >= 72;
+      if (slaTier === "overdue_24_72h") return hrs >= 24 && hrs < 72;
+      if (slaTier === "under_24h") return hrs < 24;
+      return true;
+    });
+  }, [rows, searchQuery, slaTier, walkupOnly]);
+  const hasFilter =
+    Boolean(searchQuery.trim()) || slaTier !== "all" || walkupOnly;
 
   const [commitNudge, isNudging] =
     useMutation<NudgeAmbassadorForRecapMutationType>(
@@ -527,145 +580,292 @@ const Inner: React.FC<{
     }
   };
 
-  // CSV export of the visible rows. Same format as the Master
-  // Tracker / Recaps page exports — one row per (event, assigned
-  // BA) pair so the spreadsheet can be sorted by BA without losing
-  // the event context. Events with no assignments still get one row
-  // (empty BA columns) so the count matches the on-screen list.
-  const exportCsv = () => {
+  const copyAllChaseList = async () => {
     if (visibleRows.length === 0) {
-      useAlertStore.getState().showAlert("Nothing to export.", "info");
+      showAlert("No visible shifts to copy.", "info");
       return;
     }
-    const esc = (raw: string | number | null | undefined) => {
-      const s = (raw ?? "").toString();
-      if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-      return s;
-    };
-    const header = [
-      "Event UUID",
-      "Event Name",
-      "Venue",
-      "Address",
-      "State",
-      "Date",
-      "Hours Overdue",
-      "BA Name",
-      "BA Email",
-      "BA Invite Status",
-      "Ambassador Event UUID",
-      "Request UUID",
-    ];
-    const lines = [header.join(",")];
+    const header = `Missing Recaps Chase List (${visibleRows.length} shift${visibleRows.length === 1 ? "" : "s"} · last ${lookbackDays}d)`;
+    const lines: string[] = [header, ""];
     for (const row of visibleRows) {
-      const bas = row.assignedAmbassadors.length > 0
-        ? row.assignedAmbassadors
-        : [
-            {
-              name: "",
-              email: "",
-              isApproved: false,
-              ambassadorEventUuid: "",
-            },
-          ];
-      for (const ba of bas) {
-        lines.push(
-          [
-            row.eventUuid,
-            row.eventName,
-            row.venue ?? "",
-            row.address ?? "",
-            row.stateCode ?? "",
-            row.date ?? row.endTime ?? "",
-            row.hoursOverdue ?? "",
-            ba.name,
-            ba.email ?? "",
-            ba.name ? (ba.isApproved ? "accepted" : "pending") : "",
-            ba.ambassadorEventUuid,
-            row.requestUuid ?? "",
-          ]
-            .map(esc)
-            .join(","),
-        );
+      const venueLabel = row.venue || row.eventName;
+      const shiftDateLabel = fmtDate(row.date ?? row.endTime ?? null);
+      if (row.assignedAmbassadors.length === 0) {
+        const place = row.stateCode
+          ? `${venueLabel} (${row.stateCode})`
+          : venueLabel;
+        const overdue =
+          row.hoursOverdue != null
+            ? ` · ${row.hoursOverdue >= 24 ? `${Math.floor(row.hoursOverdue / 24)}d` : `${row.hoursOverdue}h`} overdue`
+            : "";
+        lines.push(`- [Unassigned BA] ${place} · ${shiftDateLabel}${overdue}`);
+      } else {
+        for (const ba of row.assignedAmbassadors) {
+          const note = formatMissingRecapChaseNote({
+            baName: ba.name,
+            venueLabel,
+            shiftDateLabel,
+            hoursOverdue: row.hoursOverdue ?? null,
+            stateCode: row.stateCode ?? null,
+          });
+          lines.push(`- ${ba.name}: ${note}`);
+        }
       }
     }
-    const blob = new Blob([lines.join("\n")], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopiedAllChase(true);
+      showAlert(
+        `Copied chase list for ${visibleRows.length} shift${visibleRows.length === 1 ? "" : "s"}.`,
+        "success",
+      );
+      window.setTimeout(() => setCopiedAllChase(false), 2000);
+    } catch {
+      showAlert("Couldn't reach the clipboard — copy manually.", "warning");
+    }
+  };
+
+  // Formula-safe CSV export of the visible missing recap rows.
+  const exportCsv = () => {
+    if (visibleRows.length === 0) {
+      showAlert("Nothing to export.", "info");
+      return;
+    }
+    const header = [
+      "Event",
+      "Venue",
+      "State",
+      "Event Date",
+      "Hours Overdue",
+      "Assigned BAs",
+      "Last Nudged",
+    ];
+    const lines = [header.map(escapeCsvCell).join(",")];
+    for (const row of visibleRows) {
+      const assignedBas = row.assignedAmbassadors
+        .map((ba) => {
+          if (ba.email && !isWalkupPlaceholderEmail(ba.email)) {
+            return `${ba.name} (${ba.email})`;
+          }
+          return ba.name;
+        })
+        .join("; ");
+      const latestNudged = row.assignedAmbassadors
+        .map((ba) => ba.lastNudgedAt)
+        .filter((d): d is string => Boolean(d))
+        .sort()
+        .slice(-1)[0] ?? "";
+      lines.push(
+        [
+          row.eventName,
+          row.venue ?? "",
+          row.stateCode ?? "",
+          row.date ?? row.endTime ?? "",
+          row.hoursOverdue ?? "",
+          assignedBas,
+          latestNudged,
+        ]
+          .map(escapeCsvCell)
+          .join(","),
+      );
+    }
     const today = new Date().toISOString().slice(0, 10);
-    a.download = `spark-recaps-missing-${today}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadCsvFile(`spark-recaps-missing-${today}.csv`, lines.join("\r\n"));
+    showAlert(
+      `Exported ${visibleRows.length} missing recap${visibleRows.length === 1 ? "" : "s"} to CSV.`,
+      "success",
+    );
   };
 
   return (
-    <div className="space-y-3">
-      {/* Search + severity tier filter pills */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+    <div className="space-y-4">
+      {/* 4-cell fused SLA KPI band */}
+      <div className="spark-kpi-band">
         <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label="Filter missing recaps by severity"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
         >
-          {(
-            [
-              { id: "all", label: "All", count: tierCounts.all },
-              { id: "critical_72h", label: "72h+ Critical", count: tierCounts.critical_72h },
-              { id: "overdue_24h", label: "24h+ Overdue", count: tierCounts.overdue_24h },
-              { id: "unassigned", label: "Unassigned BA", count: tierCounts.unassigned },
-              { id: "walkup_match", label: "Walk-up Match", count: tierCounts.walkup_match },
-            ] as ReadonlyArray<{
-              id: MissingRecapTierFilter;
-              label: string;
-              count: number;
-            }>
-          ).map((pill) => (
-            <button
-              key={pill.id}
-              type="button"
-              aria-pressed={tierFilter === pill.id}
-              onClick={() => setTierFilter(pill.id)}
-              className={`pill-btn tab-num ${tierFilter === pill.id ? "on" : ""}`}
+          <button
+            type="button"
+            onClick={() => {
+              setSlaTier("all");
+              setWalkupOnly(false);
+            }}
+            className="text-left px-4 py-3.5 transition-colors cursor-pointer"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
             >
-              {pill.label} ({pill.count})
-            </button>
-          ))}
+              Shifts missing
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {rows.length.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Last {lookbackDays} days
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSlaTier("critical_72h");
+              setWalkupOnly(false);
+            }}
+            className="text-left px-4 py-3.5 transition-colors cursor-pointer"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Critical 72h+
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{
+                color:
+                  slaCounts.critical_72h > 0
+                    ? "var(--spark-orange)"
+                    : "var(--spark-text)",
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {slaCounts.critical_72h.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Escalate or file on behalf
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSlaTier("overdue_24_72h");
+              setWalkupOnly(false);
+            }}
+            className="text-left px-4 py-3.5 transition-colors cursor-pointer"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              24–72h overdue
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{
+                color:
+                  slaCounts.overdue_24_72h > 0
+                    ? "var(--spark-warn-ink, #f5c042)"
+                    : "var(--spark-text)",
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {slaCounts.overdue_24_72h.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Ready for push nudge
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (safeAttachRows.length > 0) {
+                setWalkupOnly((prev) => !prev);
+              }
+            }}
+            className="text-left px-4 py-3.5 transition-colors cursor-pointer"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Auto-linkable walk-ups
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{
+                color:
+                  safeAttachRows.length > 0
+                    ? "var(--spark-ok-ink)"
+                    : "var(--spark-text)",
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {safeAttachRows.length.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {walkupOnly ? "Filtered to matches" : "1-click DUE clear"}
+            </p>
+          </button>
         </div>
-        <div className="flex items-center gap-2">
-          <input
-            type="search"
-            data-testid="missing-recaps-search-input"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search venue, state, BA, or phone…"
-            aria-label="Search missing recaps"
-            className="rounded-xl text-xs"
-            style={{
-              padding: "0.45rem 0.75rem",
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              minWidth: 215,
-              outline: "none",
+      </div>
+
+      {/* SLA tier tabs + search */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <LeafTabs
+            size="sm"
+            ariaLabel="Filter missing recaps by SLA tier"
+            options={slaTabs}
+            value={slaTier}
+            onChange={(next) => {
+              setSlaTier(next);
+              setWalkupOnly(false);
             }}
           />
+          {walkupOnly ? (
+            <span className="chip chip-sm chip-lime">Walk-up matches only</span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="relative flex items-center">
+            <Search
+              size={13}
+              strokeWidth={1.75}
+              className="absolute left-2.5 pointer-events-none"
+              style={{ color: "var(--spark-text-meta)" }}
+            />
+            <input
+              type="search"
+              data-testid="missing-recaps-search-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search venue, state, BA, or phone…"
+              aria-label="Search missing recaps"
+              className="spark-input rounded-lg pl-8 pr-3 py-1.5 text-xs min-w-[230px]"
+            />
+          </label>
           {hasFilter ? (
             <button
               type="button"
               onClick={() => {
                 setSearchQuery("");
-                setTierFilter("all");
+                setSlaTier("all");
+                setWalkupOnly(false);
               }}
-              className="mono text-[10px] cursor-pointer"
-              style={{
-                letterSpacing: "0.14em",
-                color: "var(--spark-text-meta)",
-              }}
+              className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs"
             >
               Reset
             </button>
@@ -674,17 +874,14 @@ const Inner: React.FC<{
       </div>
 
       <div
-        className="flex items-center justify-between gap-3 flex-wrap text-[10px]"
+        className="flex items-center justify-between gap-3 flex-wrap text-xs"
         style={{ paddingBottom: 2 }}
       >
         <span
-          className="mono flex items-center gap-3"
-          style={{
-            letterSpacing: "0.16em",
-            color: "var(--spark-text-meta)",
-          }}
+          className="flex items-center gap-3 tab-num"
+          style={{ color: "var(--spark-text-meta)" }}
         >
-          <label className="flex items-center gap-1.5 cursor-pointer">
+          <label className="flex items-center gap-1.5 cursor-pointer font-medium">
             <input
               type="checkbox"
               checked={allSelected}
@@ -697,18 +894,40 @@ const Inner: React.FC<{
             ? `Showing ${visibleRows.length} of ${rows.length} event${rows.length === 1 ? "" : "s"} owing a recap`
             : `${rows.length} event${rows.length === 1 ? "" : "s"} owing a recap`}
         </span>
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            data-testid="missing-recaps-copy-all-chase-btn"
+            onClick={() => void copyAllChaseList()}
+            disabled={visibleRows.length === 0}
+            className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold disabled:opacity-50"
+            title="Copy a multi-row overdue follow-up list for all visible shifts"
+          >
+            {copiedAllChase ? (
+              <Check size={13} strokeWidth={1.75} />
+            ) : (
+              <Copy size={13} strokeWidth={1.75} />
+            )}
+            <span>{copiedAllChase ? "Copied chase list" : "Copy chase list"}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="missing-recaps-export-csv-btn"
+            onClick={exportCsv}
+            disabled={visibleRows.length === 0}
+            className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold disabled:opacity-50"
+            title="Download visible missing recap rows as CSV"
+          >
+            <Download size={13} strokeWidth={1.75} />
+            <span>Export CSV</span>
+          </button>
           <button
             type="button"
             onClick={() => void nudgeAllOverdue()}
             disabled={
               isBulkNudging || isNudging || overdueTargets.length === 0
             }
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
+            className="spark-btn-primary !px-3 !py-1.5 !text-xs"
             title={
               overdueTargets.length === 0
                 ? "No shifts overdue 24h+ (or everyone was nudged in the last 12 hours)"
@@ -718,18 +937,6 @@ const Inner: React.FC<{
             {isBulkNudging
               ? "Nudging…"
               : `Nudge all overdue${overdueTargets.length > 0 ? ` (${overdueTargets.length})` : ""}`}
-          </button>
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="mono"
-            style={{
-              letterSpacing: "0.14em",
-              color: "var(--spark-lime)",
-            }}
-            title="Download the visible list as CSV — one row per (event, BA) pair"
-          >
-            Export CSV
           </button>
         </div>
       </div>
@@ -753,11 +960,7 @@ const Inner: React.FC<{
             type="button"
             onClick={attachAllSafe}
             disabled={isAttachingAll || isAttachingOne || !tenantId}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
+            className="spark-btn-primary !px-3 !py-1.5 !text-xs"
             title="Link every unique same-day walk-up onto its DUE Tracker request"
           >
             {isAttachingAll ? "Attaching…" : "Attach all safe matches"}
@@ -783,8 +986,7 @@ const Inner: React.FC<{
             type="button"
             onClick={() => void nudgeSelected()}
             disabled={isBulkNudging || isNudging || selectedBaCount === 0}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
-            style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
+            className="spark-btn-primary !px-3 !py-1.5 !text-xs"
             title={
               selectedBaCount === 0
                 ? "Selected events have no assigned BA to nudge"
@@ -808,8 +1010,7 @@ const Inner: React.FC<{
             type="button"
             onClick={() => setSelectedEvents(new Set())}
             disabled={isBulkNudging}
-            className="mono text-[10px] disabled:opacity-50"
-            style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+            className="spark-btn-ghost !px-2.5 !py-1 !text-xs disabled:opacity-50"
           >
             Clear
           </button>
@@ -827,14 +1028,10 @@ const Inner: React.FC<{
             type="button"
             onClick={() => {
               setSearchQuery("");
-              setTierFilter("all");
+              setSlaTier("all");
+              setWalkupOnly(false);
             }}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-            style={{
-              background: "transparent",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
+            className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold"
           >
             Reset filters
           </button>
@@ -900,11 +1097,7 @@ const Inner: React.FC<{
                   <button
                     type="button"
                     onClick={() => navigate(`/request/view/${row.requestUuid}`)}
-                    className="mono text-[10px]"
-                    style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-text-meta)",
-                    }}
+                    className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
                   >
                     Open request
                   </button>
@@ -966,11 +1159,7 @@ const Inner: React.FC<{
                     attachingOrphanUuid ===
                       row.suggestedWalkupAttach.orphanEventUuid
                   }
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 shrink-0"
-                  style={{
-                    background: "var(--spark-lime)",
-                    color: "var(--spark-on-accent)",
-                  }}
+                  className="spark-btn-primary !px-3 !py-1.5 !text-xs shrink-0"
                   title="Attach this filed walk-up to the Tracker request and clear RECAP DUE"
                 >
                   {attachingOrphanUuid ===
@@ -1102,12 +1291,7 @@ const Inner: React.FC<{
                             nudge(ba.ambassadorEventUuid, venueLabel, ba.name)
                           }
                           disabled={busy || isNudging || isBulkNudging}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
-                          style={{
-                            background: "transparent",
-                            color: "var(--spark-text)",
-                            border: "1px solid var(--spark-border)",
-                          }}
+                          className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold disabled:opacity-50"
                           title="Push 'Don't forget your recap' to this BA"
                         >
                           {busy ? "Sending…" : "Nudge"}
@@ -1125,12 +1309,7 @@ const Inner: React.FC<{
                               row.stateCode ?? null,
                             )
                           }
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                          style={{
-                            background: "transparent",
-                            color: "var(--spark-text-secondary)",
-                            border: "1px solid var(--spark-border)",
-                          }}
+                          className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
                           title="Copy a pre-addressed SMS or Slack reminder for this BA"
                         >
                           {copiedChaseId === ba.ambassadorEventUuid
@@ -1161,11 +1340,7 @@ const Inner: React.FC<{
                               `/recap/create?event=${row.eventUuid}&ambassador=${ba.ambassadorUuid}&q=${encodeURIComponent(row.eventName)}`,
                             )
                           }
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-                          style={{
-                            background: "var(--spark-lime)",
-                            color: "var(--spark-on-accent)",
-                          }}
+                          className="spark-btn-primary !px-3 !py-1.5 !text-xs"
                           title="Open the recap form pre-scoped to this BA + event"
                         >
                           File for them
@@ -1190,7 +1365,7 @@ export default function SparkRecapsMissing() {
   // Dismissing is for Ignite staff. Brand users never reach this page in
   // admin mode, and the server refuses them regardless.
   const { isAdmin } = useSparkRole();
-  const [view, setView] = useState<"missing" | "dismissed">("missing");
+  const [view, setView] = useState<MissingViewTab>("missing");
   const environment = useRelayEnvironment();
 
   if (!showsMissingRecaps(tenantSlug, tenantMeta?.requestUrlName)) {
@@ -1199,96 +1374,39 @@ export default function SparkRecapsMissing() {
 
   return (
     <Layout>
-      <div className="max-w-4xl mx-auto px-4 py-6 space-y-5 spark-scale">
-        <div className="flex items-end justify-between gap-3 flex-wrap">
-          <div>
-            <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              Recaps · Missing
-            </p>
-            <h1 className="display text-2xl font-bold">Shifts still owing a recap</h1>
-            <p
-              className="text-sm mt-1"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Events that already wrapped but don't have a recap on file. Nudge the
-              BA via push, or file the recap on their behalf.
-              {isAdmin
-                ? " Dismiss a row when no recap is owed; it can be restored."
-                : ""}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Suspense fallback={null}>
-              <LazyImportConnecteamButton variant="ghost" />
-            </Suspense>
-            <span
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.16em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              Lookback
-            </span>
-            <select
-              value={lookback}
-              onChange={(e) => setLookback(e.target.value as LookbackKey)}
-              className="rounded-xl text-xs"
-              style={{
-                padding: "0.45rem 0.9rem",
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                outline: "none",
-              }}
-            >
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-              <option value="90">90 days</option>
-            </select>
-          </div>
-        </div>
+      <div className="w-full max-w-[1400px] mx-auto px-4 py-6 space-y-5 spark-scale">
+        <SparkPageHeader
+          eyebrow="Recaps · Missing"
+          title="Shifts still owing a recap"
+          support={`Events that already wrapped but don't have a recap on file. Nudge the BA via push, or file the recap on their behalf.${isAdmin ? " Dismiss a row when no recap is owed; it can be restored." : ""}`}
+          action={
+            <div className="flex items-center gap-2 flex-wrap">
+              <Suspense fallback={null}>
+                <LazyImportConnecteamButton variant="ghost" />
+              </Suspense>
+              <LeafTabs
+                size="sm"
+                ariaLabel="Lookback window"
+                options={LOOKBACK_TABS}
+                value={lookback}
+                onChange={setLookback}
+              />
+            </div>
+          }
+        />
 
         {isAdmin && (
-          <div className="pill-group" role="tablist" aria-label="Missing recaps">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "missing"}
-              className={`pill-btn ${view === "missing" ? "on" : ""}`}
-              onClick={() => setView("missing")}
-            >
-              Missing
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "dismissed"}
-              className={`pill-btn ${view === "dismissed" ? "on" : ""}`}
-              onClick={() => setView("dismissed")}
-            >
-              Dismissed
-            </button>
-          </div>
+          <LeafTabs
+            size="sm"
+            ariaLabel="Missing recaps view"
+            options={VIEW_TABS}
+            value={view}
+            onChange={setView}
+          />
         )}
 
         {isAdmin && view === "dismissed" ? (
-          <Suspense
-            fallback={
-              <div
-                className="spark-card p-8 text-center"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                Loading dismissed recaps…
-              </div>
-            }
-          >
+          <Suspense fallback={<PanelSkeleton label="Loading dismissed recaps" />}>
             <LazyDismissedRecapsList
               tenantId={tenantId ?? null}
               lookbackDays={lookbackDays}
@@ -1308,16 +1426,7 @@ export default function SparkRecapsMissing() {
             />
           </Suspense>
         ) : (
-          <Suspense
-            fallback={
-              <div
-                className="spark-card p-8 text-center"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                Loading missing recaps…
-              </div>
-            }
-          >
+          <Suspense fallback={<PanelSkeleton label="Loading missing recaps" />}>
             <Inner
               tenantId={tenantId ?? null}
               lookbackDays={lookbackDays}

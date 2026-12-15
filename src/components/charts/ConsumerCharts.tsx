@@ -4,13 +4,13 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import ChartBlock from "@/components/charts/ChartBlock";
 
 const LazyLineCanvas = lazy(() => import("@/components/charts/LazyLineCanvas"));
+const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
 import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
 import {
   ChartHoverCard,
   type ChartHoverCardOverlay,
 } from "@/components/charts/ChartHoverCard";
 import { RankedBarList, RankedBarModeToggle } from "@/components/charts/RankedBarList";
-import SparkSheet from "@/shared/SparkSheet";
 import type { RankedBarCardRow } from "@/shared/copyBrandedCard";
 import type { RankedDisplayMode } from "@/components/charts/rankedBarListMath";
 import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
@@ -1032,20 +1032,22 @@ export const WeeklyPlot: React.FC<{
           </div>
         </div>
       </ChartBlock>
-      <SparkSheet
-        open={selectedWeekDetails !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedWeekIndex(null);
-        }}
-        eyebrow="Week drill-down"
-        title={
-          selectedWeekDetails
-            ? `${selectedWeekDetails.comparison.title} · ${selectedWeekDetails.friendlyRange}`
-            : "Week drill-down"
-        }
-        side="right"
-        size="md"
-      >
+      {selectedWeekDetails !== null && (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={selectedWeekDetails !== null}
+            onOpenChange={(open) => {
+              if (!open) setSelectedWeekIndex(null);
+            }}
+            eyebrow="Week drill-down"
+            title={
+              selectedWeekDetails
+                ? `${selectedWeekDetails.comparison.title} · ${selectedWeekDetails.friendlyRange}`
+                : "Week drill-down"
+            }
+            side="right"
+            size="md"
+          >
         {selectedWeekDetails ? (
           <div
             data-testid="weekly-plot-drilldown-sheet"
@@ -1223,7 +1225,9 @@ export const WeeklyPlot: React.FC<{
             </div>
           </div>
         ) : null}
-      </SparkSheet>
+          </SparkSheet>
+        </Suspense>
+      )}
       {focusTypical && spikeMeta ? (
         <p className="text-xs" style={META}>
           Y-axis zoomed to {count(spikeMeta.axisMax)} for typical weeks; peak week (

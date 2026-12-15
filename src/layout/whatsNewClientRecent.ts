@@ -14,6 +14,18 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14s70",
+    date: "December 14, 2026",
+    title:
+      "Faster Ask Spark Answers, Mobile Budget & Cost Cards, Smarter Help Tickets & Snappier Page Loads",
+    items: [
+      "Faster Ask Spark answers — Multi-metric comparisons and store planning questions now gather your underlying program figures in parallel so detailed answers arrive noticeably sooner.",
+      "Budget pacing & demo costs on mobile — Budget Pacing, Demo Costs, and Finance views now switch cleanly to stacked mobile cards on phones and tablets with smooth sliding filter tabs.",
+      "Context-aware Help & Support — Opening a support request now lets you pick a category tab, search recent tickets, and optionally include your current workspace and page details so our team can help faster.",
+      "Snappier charts & sample stock — Performance charts, Sample Stock, and financial views now load lighter on first open and warm up faster as you hover between navigation tabs.",
+    ],
+  },
+  {
     id: "2026-12-14s69",
     date: "December 14, 2026",
     title:

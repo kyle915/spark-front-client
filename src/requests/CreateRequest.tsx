@@ -1,6 +1,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Layout from "@/layout/Layout";
-import Loading from "@/shared/Loading";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import { Building2 } from "lucide-react";
 import RequestForm, { type RequestFormValues } from "./components/RequestForm";
 
 import { fetchQuery } from "react-relay";
@@ -380,7 +382,7 @@ const CreateRequestForm = ({
   };
 
   if (isCreating) {
-    return <Loading />;
+    return <PanelSkeleton label="Creating request" />;
   }
 
   const filters = { tenantId: tenantId };
@@ -445,15 +447,38 @@ const CreateRequestContent = () => {
 
   if (!tenantId) {
     return (
-      <div className="flex items-center justify-center py-20 text-base-content/60">
-        No tenant selected. Please select a company first.
+      <div className="spark-page spark-fade-in spark-scale w-full max-w-5xl space-y-5">
+        <SparkPageHeader
+          title="Create Request"
+          support="Fill out the details below to submit a new activation request."
+        />
+        <div
+          className="spark-card p-8 flex flex-col items-center justify-center gap-3 text-center"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <Building2
+            size={24}
+            strokeWidth={1.75}
+            style={{ color: "var(--spark-text-meta)" }}
+            aria-hidden="true"
+          />
+          <p
+            className="text-sm m-0"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            No tenant selected. Please select a company first.
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
     <>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<PanelSkeleton label="Loading request form" />}>
         <CreateRequestForm
           tenantId={tenantId}
           tenantSlug={tenantSlug}
@@ -472,7 +497,7 @@ const CreateRequestContent = () => {
 const CreateRequest = () => {
   return (
     <Layout>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<PanelSkeleton label="Loading request form" />}>
         <CreateRequestContent />
       </Suspense>
     </Layout>

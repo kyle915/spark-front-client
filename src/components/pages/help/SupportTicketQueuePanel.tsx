@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { CheckCircle2, Clock, Inbox, Send } from "lucide-react";
+import { CheckCircle2, Clock, Inbox, Search, Send } from "lucide-react";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { useAlertStore } from "@/store/alertStore";
 import {
@@ -11,6 +12,15 @@ import type { SupportTicketsQueriesTenantQuery as TenantTicketsType } from "@api
 import type { SupportTicketsQueriesQueueQuery as QueueType } from "@api/queries/__generated__/SupportTicketsQueriesQueueQuery.graphql";
 import { UpdateSupportTicketStatusMutation } from "@/api/mutations/SupportTicketsMutations";
 import type { SupportTicketsMutationsUpdateStatusMutation as UpdateStatusType } from "@api/mutations/__generated__/SupportTicketsMutationsUpdateStatusMutation.graphql";
+
+type QueueStatusTab = "all" | "open" | "in_progress" | "resolved";
+
+const QUEUE_STATUS_TABS: readonly LeafTabOption<QueueStatusTab>[] = [
+  { key: "all", label: "All" },
+  { key: "open", label: "Open" },
+  { key: "in_progress", label: "In progress" },
+  { key: "resolved", label: "Resolved" },
+];
 
 function ticketStatusBadge(status: string): { label: string; className: string } {
   switch (status) {
@@ -29,6 +39,7 @@ export const RecentTenantTicketsPanel: React.FC<{
   tenantId: string;
   refreshKey: number;
 }> = ({ tenantId, refreshKey }) => {
+  const [searchQuery, setSearchQuery] = useState("");
   const data = useLazyLoadQuery<TenantTicketsType>(
     TenantSupportTicketsQuery,
     { tenantId },
@@ -38,51 +49,103 @@ export const RecentTenantTicketsPanel: React.FC<{
     },
   );
   const tickets = data.tenantSupportTickets;
+  const filteredTickets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return tickets;
+    return tickets.filter((t) =>
+      [t.subject, t.body, t.category, t.status]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [searchQuery, tickets]);
+
   if (tickets.length === 0) return null;
 
   return (
     <div className="spark-card p-5 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <p
-          className="mono text-[10px] inline-flex items-center gap-1.5"
-          style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <h3
+          className="text-xs font-semibold inline-flex items-center gap-1.5 m-0"
+          style={{ color: "var(--spark-text-secondary)" }}
         >
-          <Clock size={11} /> YOUR RECENT TICKETS · {tickets.length}
-        </p>
+          <Clock size={13} strokeWidth={1.75} style={{ color: "var(--spark-text-meta)" }} />
+          <span>Your recent tickets</span>
+          <span className="tab-num" style={{ color: "var(--spark-text-meta)" }}>
+            ({tickets.length})
+          </span>
+        </h3>
+
+        {tickets.length > 3 ? (
+          <label className="relative flex items-center">
+            <Search
+              size={13}
+              strokeWidth={1.75}
+              className="absolute left-2.5 pointer-events-none"
+              style={{ color: "var(--spark-text-meta)" }}
+            />
+            <input
+              type="search"
+              data-testid="recent-tickets-search-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search your tickets…"
+              aria-label="Search your recent tickets"
+              className="spark-input rounded-lg pl-8 pr-3 py-1 text-xs w-52"
+            />
+          </label>
+        ) : null}
       </div>
-      <div className="divide-y" style={{ borderColor: "var(--spark-border)" }}>
-        {tickets.slice(0, 10).map((t) => {
-          const badge = ticketStatusBadge(t.status);
-          return (
-            <div key={t.id} className="py-3 first:pt-0 last:pb-0 space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-sm">{t.subject}</span>
-                <div className="flex items-center gap-2">
-                  <span className="chip chip-sm chip-muted">{t.category}</span>
-                  <span className={badge.className}>{badge.label}</span>
+
+      {filteredTickets.length === 0 ? (
+        <div className="py-4 text-center space-y-2">
+          <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+            No tickets match &ldquo;{searchQuery.trim()}&rdquo;.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSearchQuery("")}
+            className="spark-btn-ghost !px-3 !py-1 !text-xs"
+          >
+            Clear search
+          </button>
+        </div>
+      ) : (
+        <div className="divide-y" style={{ borderColor: "var(--spark-border)" }}>
+          {filteredTickets.slice(0, 10).map((t) => {
+            const badge = ticketStatusBadge(t.status);
+            return (
+              <div key={t.id} className="py-3 first:pt-0 last:pb-0 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-sm">{t.subject}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="chip chip-sm chip-muted">{t.category}</span>
+                    <span className={badge.className}>{badge.label}</span>
+                  </div>
                 </div>
+                <p
+                  className="text-xs m-0 line-clamp-2"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  {t.body}
+                </p>
+                <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+                  Submitted {new Date(String(t.createdAt)).toLocaleDateString()}
+                </p>
               </div>
-              <p
-                className="text-xs m-0 line-clamp-2"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                {t.body}
-              </p>
-              <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
-                Submitted {new Date(String(t.createdAt)).toLocaleDateString()}
-              </p>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
 
 export const AdminSupportQueuePanel: React.FC = () => {
   const showAlert = useAlertStore((s) => s.showAlert);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<QueueStatusTab>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [fetchKey, setFetchKey] = useState(0);
   const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
@@ -106,11 +169,35 @@ export const AdminSupportQueuePanel: React.FC = () => {
   );
 
   const tickets = data.supportTicketsQueue;
+
+  const filteredTickets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return tickets;
+    return tickets.filter((t) => {
+      const submitter = [
+        t.createdBy?.firstName ?? "",
+        t.createdBy?.lastName ?? "",
+        t.createdBy?.email ?? "",
+      ].join(" ");
+      return [
+        t.subject,
+        t.body,
+        t.tenant?.name ?? "",
+        submitter,
+        t.category,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [searchQuery, tickets]);
+
   const openCount = useMemo(
     () =>
-      tickets.filter((t) => t.status === "open" || t.status === "in_progress")
-        .length,
-    [tickets],
+      filteredTickets.filter(
+        (t) => t.status === "open" || t.status === "in_progress",
+      ).length,
+    [filteredTickets],
   );
 
   const submitUpdate = (ticketId: string, status: string, replyMessage?: string) => {
@@ -140,59 +227,79 @@ export const AdminSupportQueuePanel: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: "all", label: "All tickets" },
-            { id: "open", label: "Open" },
-            { id: "in_progress", label: "In progress" },
-            { id: "resolved", label: "Resolved" },
-            { id: "closed", label: "Closed" },
-          ].map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setStatusFilter(f.id)}
-              className={`chip chip-sm cursor-pointer ${
-                statusFilter === f.id ? "chip-lime" : "chip-muted"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <LeafTabs
+          size="sm"
+          ariaLabel="Filter support queue by status"
+          options={QUEUE_STATUS_TABS}
+          value={statusFilter}
+          onChange={setStatusFilter}
+        />
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <label className="relative flex items-center">
+            <Search
+              size={13}
+              strokeWidth={1.75}
+              className="absolute left-2.5 pointer-events-none"
+              style={{ color: "var(--spark-text-meta)" }}
+            />
+            <input
+              type="search"
+              data-testid="support-queue-search-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search subject, brand, submitter…"
+              aria-label="Search support queue"
+              className="spark-input rounded-lg pl-8 pr-3 py-1.5 text-xs w-56"
+            />
+          </label>
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Filter support tickets by category"
-            className="rounded-lg px-2.5 py-1.5 text-xs"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
+            className="spark-input rounded-lg px-2.5 py-1.5 text-xs"
           >
             <option value="all">All categories</option>
-            <option value="question">General question</option>
+            <option value="question">Question</option>
             <option value="bug">Bug</option>
-            <option value="billing">Billing / payroll</option>
+            <option value="billing">Billing</option>
             <option value="other">Other</option>
           </select>
           <span className="chip chip-sm chip-muted tab-num">
-            <Inbox size={11} /> {openCount} active
+            <Inbox size={11} strokeWidth={1.75} /> {openCount} active
           </span>
         </div>
       </div>
 
-      {tickets.length === 0 ? (
-        <SparkEmptyState
-          title="Support queue is clear"
-          body="No support tickets match the selected status and category."
-        />
+      {filteredTickets.length === 0 ? (
+        <div className="space-y-2">
+          <SparkEmptyState
+            title={
+              searchQuery.trim()
+                ? "No matching support tickets"
+                : "Support queue is clear"
+            }
+            body={
+              searchQuery.trim()
+                ? `No support tickets matched "${searchQuery.trim()}".`
+                : "No support tickets match the selected status and category."
+            }
+          />
+          {searchQuery.trim() ? (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="spark-btn-ghost !px-3 !py-1.5 !text-xs"
+              >
+                Clear search
+              </button>
+            </div>
+          ) : null}
+        </div>
       ) : (
         <div className="space-y-3">
-          {tickets.map((t) => {
+          {filteredTickets.map((t) => {
             const badge = ticketStatusBadge(t.status);
             const isReplying = replyOpenId === t.id;
             const submitterName =
@@ -228,12 +335,7 @@ export const AdminSupportQueuePanel: React.FC = () => {
                       disabled={updating}
                       onChange={(e) => submitUpdate(t.id, e.target.value)}
                       aria-label={`Change status for ${t.subject}`}
-                      className="rounded-lg px-2 py-1 text-xs"
-                      style={{
-                        background: "var(--spark-bg)",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                      }}
+                      className="spark-input rounded-lg px-2 py-1 text-xs"
                     >
                       <option value="open">Open</option>
                       <option value="in_progress">In progress</option>
@@ -249,14 +351,9 @@ export const AdminSupportQueuePanel: React.FC = () => {
                           t.status === "open" ? "in_progress" : "resolved",
                         );
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                      style={{
-                        background: "var(--spark-surface-2)",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                      }}
+                      className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold"
                     >
-                      <Send size={11} /> Reply &amp; Email
+                      <Send size={12} strokeWidth={1.75} /> Reply &amp; Email
                     </button>
                   </div>
                 </div>
@@ -281,12 +378,7 @@ export const AdminSupportQueuePanel: React.FC = () => {
                       value={replyDraft}
                       onChange={(e) => setReplyDraft(e.target.value)}
                       placeholder="Write a reply to email directly to the ticket submitter…"
-                      className="w-full rounded-lg px-3 py-2 text-xs resize-y"
-                      style={{
-                        background: "var(--spark-bg)",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                      }}
+                      className="spark-input w-full rounded-lg px-3 py-2 text-xs resize-y"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <label className="inline-flex items-center gap-2">
@@ -296,12 +388,7 @@ export const AdminSupportQueuePanel: React.FC = () => {
                         <select
                           value={nextStatusDraft}
                           onChange={(e) => setNextStatusDraft(e.target.value)}
-                          className="rounded-lg px-2 py-1 text-xs"
-                          style={{
-                            background: "var(--spark-bg)",
-                            border: "1px solid var(--spark-border)",
-                            color: "var(--spark-text)",
-                          }}
+                          className="spark-input rounded-lg px-2 py-1 text-xs"
                         >
                           <option value="in_progress">In progress</option>
                           <option value="resolved">Resolved</option>
@@ -312,12 +399,7 @@ export const AdminSupportQueuePanel: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setReplyOpenId(null)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                          style={{
-                            border: "1px solid var(--spark-border)",
-                            color: "var(--spark-text-secondary)",
-                            background: "transparent",
-                          }}
+                          className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
                         >
                           Cancel
                         </button>
@@ -327,13 +409,9 @@ export const AdminSupportQueuePanel: React.FC = () => {
                           onClick={() =>
                             submitUpdate(t.id, nextStatusDraft, replyDraft)
                           }
-                          className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
-                          style={{
-                            background: "var(--spark-lime)",
-                            color: "var(--spark-on-accent)",
-                          }}
+                          className="spark-btn-primary !px-3.5 !py-1.5 !text-xs"
                         >
-                          <CheckCircle2 size={12} />
+                          <CheckCircle2 size={12} strokeWidth={1.75} />
                           {updating ? "Sending…" : "Send reply & update"}
                         </button>
                       </div>

@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
 import {
   ArrowLeft,
   Building2,
@@ -14,6 +13,8 @@ import {
 } from "lucide-react";
 import type { RequestUuidQuery$data } from "@api/queries/__generated__/RequestUuidQuery.graphql";
 import LocationMap from "@shared/LocationMap";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
 import { useAuthStore } from "@/store/authStore";
 import { formatDate, formatTime } from "@utils/index";
 
@@ -26,9 +27,22 @@ type InfoItemProps = {
 function InfoItem({ label, value, Icon }: InfoItemProps) {
   return (
     <div className="space-y-1">
-      <p className="text-xs uppercase opacity-60">{label}</p>
-      <p className="font-medium flex items-start gap-2">
-        <Icon className="w-4 h-4 opacity-60 shrink-0 mt-0.5" strokeWidth={1.85} aria-hidden="true" />
+      <p
+        className="text-xs font-medium m-0"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        {label}
+      </p>
+      <p
+        className="font-medium text-sm flex items-start gap-2 m-0"
+        style={{ color: "var(--spark-text)" }}
+      >
+        <Icon
+          className="w-4 h-4 shrink-0 mt-0.5"
+          style={{ color: "var(--spark-text-meta)" }}
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
         <span className="break-words whitespace-normal">{value}</span>
       </p>
     </div>
@@ -153,119 +167,164 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
     }
   ).billingEntity?.name;
 
+  const statusName = request.status?.name ?? "Unknown";
+  const statusChipClass =
+    statusName === "Approved"
+      ? "chip chip-lime"
+      : statusName === "Pending" || statusName === "Declined"
+        ? "chip chip-orange"
+        : "chip chip-muted";
+
   return (
     <div
-      className="w-full spark-card rounded-2xl text-base-content"
+      className="w-full spark-card spark-fade-in spark-scale"
       style={{
         background: "var(--spark-surface)",
         border: "1px solid var(--spark-border)",
+        color: "var(--spark-text)",
       }}
     >
-      <div className="p-6 md:p-8 space-y-6">
+      <div className="p-5 md:p-8 space-y-6">
         {/* ================= BACK BUTTON ================= */}
         <div>
-          <Link
+          <SparkGhostLink
             to={backTo ?? "/requests/list"}
-            className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
+            className="!py-1.5 !px-2.5 !text-xs"
           >
-            <ArrowLeft className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-            Back to list
-          </Link>
+            <ArrowLeft
+              className="w-3.5 h-3.5"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>Back to list</span>
+          </SparkGhostLink>
         </div>
 
         {/* ================= HEADER ================= */}
         <div
-          className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4"
+          className="pb-5 space-y-3"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
-          <div>
-            <p className="label-mini m-0" style={{ color: "var(--spark-text-meta)" }}>
-              Request
-            </p>
-            <h1 className="text-3xl font-semibold mt-1">
-              {request.name ?? "Untitled Request"}
-            </h1>
-            <p className="text-base-content/70 text-sm mt-2">
-              Review the request information for{" "}
-              <span className="font-semibold">
-                {request.retailer?.name ?? "this account"}
-              </span>
-              .
-            </p>
-          </div>
-
-          <div className="flex flex-col items-end gap-3">
-            <Link
-              to={`/request/edit/${request.uuid}`}
-              className="btn btn-sm btn-ghost gap-2 border border-base-content/20"
-            >
-              <SquarePen className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-              Edit
-            </Link>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* STATUS */}
-              <span
-                className={`
-                badge badge-soft badge-lg gap-2 font-semibold
-                ${
-                  request.status?.name === "Pending"
-                    ? "badge-warning"
-                    : request.status?.name === "Approved"
-                      ? "badge-success"
-                      : request.status?.name === "Declined"
-                        ? "badge-error"
-                        : "badge-neutral"
-                }
-                `}
-              >
-                <CheckCircle2 className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-                {request.status?.name ?? "Unknown"}
-              </span>
-
-              {/* REQUEST TYPE */}
-              {request.requestType?.name && (
-                <span className="badge badge-soft badge-outline badge-info badge-lg font-medium">
-                  {request.requestType.name}
+          <SparkPageHeader
+            title={request.name ?? "Untitled Request"}
+            support={
+              <>
+                Review the request information for{" "}
+                <span
+                  className="font-semibold"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {request.retailer?.name ?? "this account"}
                 </span>
-              )}
-            </div>
+                .
+              </>
+            }
+            action={
+              <SparkGhostLink
+                to={`/request/edit/${request.uuid}`}
+                className="!py-1.5 !px-3 !text-xs"
+              >
+                <SquarePen
+                  className="w-3.5 h-3.5"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Edit</span>
+              </SparkGhostLink>
+            }
+          />
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* STATUS */}
+            <span
+              className={statusChipClass}
+              style={
+                statusName === "Declined"
+                  ? {
+                      color: "var(--spark-danger-ink)",
+                      background: "var(--spark-danger-bg)",
+                      borderColor: "var(--spark-danger-border)",
+                    }
+                  : undefined
+              }
+            >
+              <CheckCircle2
+                className="w-3.5 h-3.5"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              {statusName}
+            </span>
+
+            {/* REQUEST TYPE */}
+            {request.requestType?.name && (
+              <span className="chip chip-sky">{request.requestType.name}</span>
+            )}
           </div>
         </div>
 
         {/* ================= QUICK INFO ================= */}
-        <div className="rounded-2xl bg-base-300/50 border border-base-100/20 px-6 py-4 text-sm space-y-3">
+        <div
+          className="rounded-xl px-5 py-4 text-sm space-y-3"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
-              <span className="font-medium">
+              <Calendar
+                className="w-4 h-4 shrink-0"
+                style={{ color: "var(--spark-text-meta)" }}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span className="font-medium tab-num">
                 {formatDate(request.date ?? null)}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
-              <span className="font-medium">
+              <Clock
+                className="w-4 h-4 shrink-0"
+                style={{ color: "var(--spark-text-meta)" }}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span className="font-medium tab-num">
                 {formatTime(request.startTime ?? null)} –{" "}
                 {formatTime(request.endTime ?? null)}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
+              <Building2
+                className="w-4 h-4 shrink-0"
+                style={{ color: "var(--spark-text-meta)" }}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
               <span className="font-medium">
                 {request.retailer?.name ?? "Unknown"}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
+              <MapPin
+                className="w-4 h-4 shrink-0"
+                style={{ color: "var(--spark-text-meta)" }}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
               <span className="font-medium">{request.address ?? "—"}</span>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-base-100/20 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div className="flex items-center gap-3">
+          <div
+            className="pt-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"
+            style={{ borderTop: "1px solid var(--spark-hairline)" }}
+          >
+            <div className="flex items-center gap-2.5">
               {request.createdBy?.image ? (
                 <img
                   src={request.createdBy?.image.url}
@@ -273,19 +332,36 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                   className="w-7 h-7 rounded-full object-cover"
                 />
               ) : (
-                <div className="w-7 h-7 rounded-full bg-base-100 flex items-center justify-center">
-                  <Users className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
+                <div
+                  className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <Users
+                    className="w-3.5 h-3.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                 </div>
               )}
-              <span className="text-base-content/60 whitespace-nowrap">
+              <span
+                className="whitespace-nowrap text-xs"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
                 Created by{" "}
-                <span className="font-medium text-base-content">
+                <span
+                  className="font-medium"
+                  style={{ color: "var(--spark-text)" }}
+                >
                   {createdByLabel}
                 </span>
               </span>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               {request.approvedBy?.image ? (
                 <img
                   src={request.approvedBy?.image.url}
@@ -293,46 +369,86 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                   className="w-7 h-7 rounded-full object-cover"
                 />
               ) : (
-                <div className="w-7 h-7 rounded-full bg-base-100 flex items-center justify-center">
-                  <Users className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
+                <div
+                  className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <Users
+                    className="w-3.5 h-3.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                 </div>
               )}
-              <span className="text-base-content/60 whitespace-nowrap">
+              <span
+                className="whitespace-nowrap text-xs"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
                 Approved by{" "}
-                <span className="font-medium text-base-content">
+                <span
+                  className="font-medium"
+                  style={{ color: "var(--spark-text)" }}
+                >
                   {approvedByLabel}
                 </span>
               </span>
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="text-base-content/60 whitespace-nowrap">
-                {request.rmmAsigned ? (
-                  <>
-                    <Users className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
-                    Assigned RMM:{" "}
-                    <span className="font-medium text-base-content">
-                      {rmmAssignedLabel}
-                    </span>
-                  </>
-                ) : (
-                  <span className="font-medium text-base-content">
-                    No RMM assigned
+            <div className="flex items-center gap-2">
+              {request.rmmAsigned ? (
+                <span
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  <Users
+                    className="w-3.5 h-3.5 shrink-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  Assigned RMM:{" "}
+                  <span
+                    className="font-medium"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {rmmAssignedLabel}
                   </span>
-                )}
-              </span>
+                </span>
+              ) : (
+                <span
+                  className="font-medium text-xs"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  No RMM assigned
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* ================= MAIN GRID ================= */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 items-start">
           {/* BASIC INFORMATION */}
-          <div className="xl:col-span-6 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-6">
-              <p className="font-semibold text-lg">Basic Information</p>
+          <div className="xl:col-span-6">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <h2
+                className="font-semibold text-base m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Basic Information
+              </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <InfoItem
                   label="Distributor"
                   value={request.distributor?.name ?? "Unknown"}
@@ -373,18 +489,25 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
           </div>
 
           {/* LOCATION INFORMATION */}
-          <div className="xl:col-span-6 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-6">
-              <p className="font-semibold text-lg">Location Information</p>
+          <div className="xl:col-span-6">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <h2
+                className="font-semibold text-base m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Location Information
+              </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 {isNationalRetailer ? (
                   <>
-                    <InfoItem
-                      label="Is National"
-                      value="Yes"
-                      Icon={MapPin}
-                    />
+                    <InfoItem label="Is National" value="Yes" Icon={MapPin} />
                     <InfoItem
                       label="Retailer"
                       value={retailerDisplayName}
@@ -435,16 +558,30 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
           </div>
 
           {/* TIMEZONE INFORMATION */}
-          <div className="col-span-1 md:col-span-2 xl:col-span-12 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <p className="font-semibold text-lg">Your current timezone</p>
-                <span className="badge badge-outline max-w-full truncate">
+          <div className="col-span-1 md:col-span-2 xl:col-span-12">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-4"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  className="font-semibold text-base m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Your current timezone
+                </h2>
+                <span
+                  className="chip chip-muted max-w-full truncate"
+                  style={{ textTransform: "none", fontSize: "0.75rem" }}
+                >
                   {formatBrowserTimezoneLabel()}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <InfoItem
                   label="Request Date"
                   value={formatLocalDate(request.date ?? null)}
@@ -463,11 +600,22 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
           </div>
 
           {/* REQUEST DETAILS */}
-          <div className="col-span-1 md:col-span-2 xl:col-span-12 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-6">
-              <p className="font-semibold text-lg">Request Details</p>
+          <div className="col-span-1 md:col-span-2 xl:col-span-12">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <h2
+                className="font-semibold text-base m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Request Details
+              </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <InfoItem
                   label="Request Type"
                   value={request.requestType?.name ?? "Unknown"}
@@ -483,20 +631,48 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
           </div>
 
           {/* ================= EVENT NOTES ================= */}
-          <div className="col-span-1 md:col-span-2 xl:col-span-12 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-4">
-              <p className="font-semibold text-lg">Event Notes</p>
+          <div className="col-span-1 md:col-span-2 xl:col-span-12">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-4"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <h2
+                className="font-semibold text-base m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Event Notes
+              </h2>
 
-              <div className="rounded-xl bg-base-200/70 border border-base-100/20 p-4">
-                <p className="text-sm leading-relaxed whitespace-pre-wrap">
+              <div
+                className="rounded-lg p-4"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <p
+                  className="text-sm leading-relaxed whitespace-pre-wrap m-0"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
                   {request.notes ?? "No notes provided."}
                 </p>
               </div>
 
               {request.declineReason?.trim() && (
-                <div>
-                  <p className="text-xs uppercase opacity-60">Decline Reason</p>
-                  <p className="font-medium whitespace-pre-wrap">
+                <div className="space-y-1">
+                  <p
+                    className="text-xs font-medium m-0"
+                    style={{ color: "var(--spark-orange)" }}
+                  >
+                    Decline Reason
+                  </p>
+                  <p
+                    className="font-medium text-sm whitespace-pre-wrap m-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
                     {request.declineReason}
                   </p>
                 </div>
@@ -505,15 +681,27 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
           </div>
 
           {/* PRODUCTS */}
-          <div className="col-span-1 md:col-span-2 xl:col-span-12 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-6">
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <p className="font-semibold text-lg">Request Products</p>
+          <div className="col-span-1 md:col-span-2 xl:col-span-12">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <h2
+                  className="font-semibold text-base m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Request Products
+                </h2>
 
                 <div className="flex items-center gap-3">
                   {/* FILTER */}
                   <select
-                    className="select select-sm select-bordered"
+                    className="spark-input rounded-lg px-3 py-1.5 text-xs outline-none"
+                    aria-label="Filter request products by type"
                     value={productTypeFilter}
                     onChange={(e) => setProductTypeFilter(e.target.value)}
                   >
@@ -526,71 +714,113 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                   </select>
 
                   {/* COUNT */}
-                  <span className="badge badge-outline px-3 py-2 text-sm whitespace-nowrap">
+                  <span
+                    className="chip chip-muted tab-num whitespace-nowrap"
+                    style={{ textTransform: "none", fontSize: "0.75rem" }}
+                  >
                     {request.products?.length ?? 0} products
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {paginatedProducts.map((p) => (
                   <div
                     key={p.id}
-                    className="rounded-xl bg-base-200 p-4 flex gap-4"
+                    className="rounded-xl p-4 flex gap-4 items-center"
+                    style={{
+                      background: "var(--spark-surface)",
+                      border: "1px solid var(--spark-border)",
+                    }}
                   >
-                    <div className="w-16 h-16 rounded-lg bg-base-100 flex items-center justify-center text-xs opacity-60">
+                    <div
+                      className="w-16 h-16 rounded-lg flex items-center justify-center text-xs shrink-0 overflow-hidden"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text-meta)",
+                      }}
+                    >
                       {p.image ? (
                         <img
                           src={p.image}
-                          className="object-cover rounded-lg"
+                          alt={p.name}
+                          className="w-full h-full object-cover rounded-lg"
                         />
                       ) : (
                         "No img"
                       )}
                     </div>
 
-                    <div>
-                      <p className="font-medium">{p.name}</p>
-                      <p className="text-sm text-base-content/60">
-                        {p.productType?.name}
+                    <div className="min-w-0">
+                      <p
+                        className="font-medium text-sm m-0 truncate"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {p.name}
                       </p>
+                      {p.productType?.name && (
+                        <p
+                          className="text-xs m-0 mt-1"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {p.productType.name}
+                        </p>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
 
               {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 pt-4">
-                  <button
-                    className="btn btn-sm btn-ghost"
+                <div className="flex items-center justify-center gap-3 pt-2">
+                  <SparkGhostButton
+                    className="!py-1.5 !px-3 !text-xs disabled:opacity-40"
                     disabled={currentPage === 1}
                     onClick={() => setCurrentPage((p) => p - 1)}
                   >
                     Prev
-                  </button>
+                  </SparkGhostButton>
 
-                  <span className="text-sm opacity-60">
+                  <span
+                    className="text-xs tab-num"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
                     Page {currentPage} of {totalPages}
                   </span>
 
-                  <button
-                    className="btn btn-sm btn-ghost"
+                  <SparkGhostButton
+                    className="!py-1.5 !px-3 !text-xs disabled:opacity-40"
                     disabled={currentPage === totalPages}
                     onClick={() => setCurrentPage((p) => p + 1)}
                   >
                     Next
-                  </button>
+                  </SparkGhostButton>
                 </div>
               )}
             </div>
           </div>
 
           {/* MAP SECTION */}
-          <div className="col-span-1 md:col-span-2 xl:col-span-12 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-4 sticky top-6">
-              <div className="flex items-center justify-between">
-                <p className="font-semibold text-lg">Location</p>
-                <span className="text-xs opacity-60">
+          <div className="col-span-1 md:col-span-2 xl:col-span-12">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-4 sticky top-6"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  className="font-semibold text-base m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Location
+                </h2>
+                <span
+                  className="text-xs tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
                   {request.coordinates.length
                     ? `${request.coordinates[0]}, ${request.coordinates[1]}`
                     : "No coordinates provided"}
@@ -603,11 +833,17 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                 address={request.address ?? null}
               />
 
-              <p className="text-xs text-center opacity-60">
+              <p
+                className="text-xs text-center m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
                 Tip: Use the Edit button to update schedule, account or
                 location.
               </p>
-              <p>
+              <p
+                className="text-xs m-0 tab-num"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
                 Last updated:{" "}
                 {new Date(request.updatedAt).toLocaleString(undefined, {
                   dateStyle: "medium",

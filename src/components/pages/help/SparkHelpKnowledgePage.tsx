@@ -23,6 +23,9 @@ import {
 } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { InkSwitch } from "@/motion/InkSwitch";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkOverlay from "@/shared/SparkOverlay";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -56,10 +59,25 @@ import {
 } from "./helpKnowledgeHelpers";
 
 type ActiveTab = "gaps" | "articles" | "simulator";
+type GapStatusTab = "open" | "resolved" | "dismissed";
+type AudienceFilterTab = "any" | HelpAudience;
+
+const GAP_STATUS_TABS: readonly LeafTabOption<GapStatusTab>[] = [
+  { key: "open", label: "Open" },
+  { key: "resolved", label: "Resolved" },
+  { key: "dismissed", label: "Dismissed" },
+];
+
+const AUDIENCE_FILTER_TABS: readonly LeafTabOption<AudienceFilterTab>[] = [
+  { key: "any", label: "All audiences" },
+  { key: "all", label: "Clients & Admins" },
+  { key: "client", label: "Brand Clients" },
+  { key: "admin", label: "Admin Only" },
+];
 
 const META = { color: "var(--spark-text-meta)" } as const;
-const FIELD = {
-  background: "var(--spark-bg)",
+const BADGE_SURFACE = {
+  background: "var(--spark-surface)",
   color: "var(--spark-text)",
   border: "1px solid var(--spark-border)",
 } as const;
@@ -93,8 +111,8 @@ const KnowledgeConsoleBody: React.FC<{
 }> = ({ fetchKey, onRefresh }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [tab, setTab] = useState<ActiveTab>("gaps");
-  const [gapStatus, setGapStatus] = useState<"open" | "resolved" | "dismissed">("open");
-  const [audienceFilter, setAudienceFilter] = useState<"" | HelpAudience>("");
+  const [gapStatus, setGapStatus] = useState<GapStatusTab>("open");
+  const [audienceFilter, setAudienceFilter] = useState<AudienceFilterTab>("any");
   const [search, setSearch] = useState("");
   const [editor, setEditor] = useState<DraftArticle | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
@@ -113,7 +131,7 @@ const KnowledgeConsoleBody: React.FC<{
   const data = useLazyLoadQuery<helpKnowledgeApiQuery>(
     SparkHelpKnowledgeQuery,
     {
-      audience: audienceFilter || null,
+      audience: audienceFilter === "any" ? null : audienceFilter,
       search: null,
       gapStatus,
     },
@@ -146,6 +164,15 @@ const KnowledgeConsoleBody: React.FC<{
         .includes(q),
     );
   }, [kb.articles, search]);
+
+  const mainTabs = useMemo<readonly LeafTabOption<ActiveTab>[]>(
+    () => [
+      { key: "gaps", label: "Knowledge Gaps", count: kb.openGapCount },
+      { key: "articles", label: "Knowledge Base", count: kb.articles.length },
+      { key: "simulator", label: "Test Client vs. Admin" },
+    ],
+    [kb.articles.length, kb.openGapCount],
+  );
 
   if (!kb.ok || !kb.isAdmin) {
     return (
@@ -316,22 +343,17 @@ const KnowledgeConsoleBody: React.FC<{
               type="button"
               onClick={handleSyncEmbeddings}
               disabled={syncingEmbeddings}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              style={FIELD}
+              className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold disabled:opacity-50"
             >
-              <RefreshCw size={13} className={syncingEmbeddings ? "animate-spin" : ""} />
+              <RefreshCw size={13} strokeWidth={1.75} className={syncingEmbeddings ? "animate-spin" : ""} />
               {syncingEmbeddings ? "Syncing…" : "Sync OpenAI Embeddings"}
             </button>
             <button
               type="button"
               onClick={() => setEditor({ ...EMPTY_DRAFT })}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-              }}
+              className="spark-btn-primary !px-3.5 !py-2 !text-xs"
             >
-              <Plus size={14} />
+              <Plus size={14} strokeWidth={1.75} />
               Add Knowledge Article
             </button>
           </div>
@@ -364,40 +386,17 @@ const KnowledgeConsoleBody: React.FC<{
 
       {/* Main Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="pill-group" role="tablist" aria-label="Help knowledge sections">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "gaps"}
-            onClick={() => setTab("gaps")}
-            className={`pill-btn ${tab === "gaps" ? "on" : ""}`}
-          >
-            Knowledge Gaps ({kb.openGapCount})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "articles"}
-            onClick={() => setTab("articles")}
-            className={`pill-btn ${tab === "articles" ? "on" : ""}`}
-          >
-            Knowledge Base ({kb.articles.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "simulator"}
-            onClick={() => setTab("simulator")}
-            className={`pill-btn ${tab === "simulator" ? "on" : ""}`}
-          >
-            Test Client vs. Admin
-          </button>
-        </div>
+        <LeafTabs
+          size="sm"
+          ariaLabel="Help knowledge sections"
+          options={mainTabs}
+          value={tab}
+          onChange={setTab}
+        />
 
         <Link
           to="/chat"
-          className="text-xs font-semibold no-underline"
-          style={{ color: "var(--spark-text-secondary)" }}
+          className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
         >
           Go to Spark Chat (/chat) →
         </Link>
@@ -415,18 +414,13 @@ const KnowledgeConsoleBody: React.FC<{
                 Logged automatically when Ask Spark has low confidence, a client clicks &ldquo;Not helpful&rdquo;, or a `/chat` AI draft spots missing product info.
               </p>
             </div>
-            <div className="pill-group" role="group" aria-label="Filter gap status">
-              {(["open", "resolved", "dismissed"] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setGapStatus(st)}
-                  className={`pill-btn ${gapStatus === st ? "on" : ""}`}
-                >
-                  {st[0].toUpperCase() + st.slice(1)}
-                </button>
-              ))}
-            </div>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter gap status"
+              options={GAP_STATUS_TABS}
+              value={gapStatus}
+              onChange={setGapStatus}
+            />
           </div>
 
           {kb.gaps.length === 0 ? (
@@ -466,11 +460,11 @@ const KnowledgeConsoleBody: React.FC<{
                       >
                         {g.callerRole === "admin" ? "Admin asked" : "Brand client asked"}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md text-xs mono tab-num" style={FIELD}>
+                      <span className="px-2 py-0.5 rounded-md text-xs mono tab-num" style={BADGE_SURFACE}>
                         Asked {g.askedCount}×
                       </span>
                       {g.routePath ? (
-                        <span className="px-2 py-0.5 rounded-md text-xs mono" style={FIELD}>
+                        <span className="px-2 py-0.5 rounded-md text-xs mono" style={BADGE_SURFACE}>
                           {g.routePath}
                         </span>
                       ) : null}
@@ -504,21 +498,16 @@ const KnowledgeConsoleBody: React.FC<{
                             tagsRaw: "",
                           })
                         }
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                        style={{
-                          background: "var(--spark-lime)",
-                          color: "var(--spark-on-accent)",
-                        }}
+                        className="spark-btn-primary !px-3 !py-1.5 !text-xs"
                       >
-                        <BookOpen size={12} strokeWidth={1.65} />
+                        <BookOpen size={12} strokeWidth={1.75} />
                         Answer &amp; Teach Spark
                       </button>
                       <button
                         type="button"
                         disabled={dismissingGap}
                         onClick={() => handleDismissGap(g.uuid)}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-50"
-                        style={FIELD}
+                        className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-medium disabled:opacity-50"
                       >
                         Dismiss
                       </button>
@@ -535,35 +524,22 @@ const KnowledgeConsoleBody: React.FC<{
       {tab === "articles" && (
         <section className="spark-card p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="pill-group" role="group" aria-label="Filter articles by audience">
-              {(
-                [
-                  ["", "All audiences"],
-                  ["all", "Clients & Admins"],
-                  ["client", "Brand Clients"],
-                  ["admin", "Admin Only"],
-                ] as const
-              ).map(([val, label]) => (
-                <button
-                  key={val || "any"}
-                  type="button"
-                  onClick={() => setAudienceFilter(val)}
-                  className={`pill-btn ${audienceFilter === val ? "on" : ""}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter articles by audience"
+              options={AUDIENCE_FILTER_TABS}
+              value={audienceFilter}
+              onChange={setAudienceFilter}
+            />
 
             <label className="relative flex items-center">
-              <Search size={13} className="absolute left-2.5 pointer-events-none" style={META} />
+              <Search size={13} strokeWidth={1.75} className="absolute left-2.5 pointer-events-none" style={META} />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search title, body, route…"
-                className="pl-8 pr-3 py-1.5 rounded-lg text-xs"
-                style={FIELD}
+                className="spark-input pl-8 pr-3 py-1.5 rounded-lg text-xs"
               />
             </label>
           </div>
@@ -604,13 +580,13 @@ const KnowledgeConsoleBody: React.FC<{
                           </span>
                           <span
                             className="px-2 py-0.5 rounded-md text-xs mono inline-flex items-center gap-1"
-                            style={FIELD}
+                            style={BADGE_SURFACE}
                           >
-                            <Cpu size={11} />
+                            <Cpu size={11} strokeWidth={1.75} />
                             {art.hasEmbedding ? "Embedded" : "BM25 only"}
                           </span>
                           {art.routePath ? (
-                            <span className="px-2 py-0.5 rounded-md text-xs mono" style={FIELD}>
+                            <span className="px-2 py-0.5 rounded-md text-xs mono" style={BADGE_SURFACE}>
                               {art.routePath}
                             </span>
                           ) : null}
@@ -639,10 +615,9 @@ const KnowledgeConsoleBody: React.FC<{
                               tagsRaw: (art.tags || []).join(", "),
                             })
                           }
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-                          style={FIELD}
+                          className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-medium"
                         >
-                          <Edit3 size={12} />
+                          <Edit3 size={12} strokeWidth={1.75} />
                           Edit
                         </button>
                         <button
@@ -650,13 +625,10 @@ const KnowledgeConsoleBody: React.FC<{
                           disabled={deletingArticle}
                           onClick={() => handleDelete(art.uuid, art.title)}
                           aria-label={`Delete ${art.title}`}
-                          className="p-1.5 rounded-lg cursor-pointer disabled:opacity-50"
-                          style={{
-                            ...FIELD,
-                            color: "var(--spark-flag-ink, #a8340f)",
-                          }}
+                          className="spark-btn-ghost !p-1.5 disabled:opacity-50"
+                          style={{ color: "var(--spark-flag-ink, #a8340f)" }}
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={13} strokeWidth={1.75} />
                         </button>
                       </div>
                     </div>
@@ -686,29 +658,31 @@ const KnowledgeConsoleBody: React.FC<{
 
           <form onSubmit={runSimulator} className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="pill-group" role="group" aria-label="Simulator audience">
-                <button
-                  type="button"
-                  onClick={() => setSimAsClient(true)}
-                  className={`pill-btn ${simAsClient ? "on" : ""}`}
+              <div
+                className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <InkSwitch
+                  checked={simAsClient}
+                  onChange={setSimAsClient}
+                  label="Preview as Brand Client"
+                  className="text-xs font-semibold"
+                />
+                <span
+                  className={`chip chip-sm ${simAsClient ? "chip-sky" : "chip-orange"}`}
                 >
-                  Preview as Brand Client
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSimAsClient(false)}
-                  className={`pill-btn ${!simAsClient ? "on" : ""}`}
-                >
-                  Preview as Ignite Admin
-                </button>
+                  {simAsClient ? "Brand Client" : "Ignite Admin"}
+                </span>
               </div>
 
               <select
                 aria-label="Simulated current Spark route"
                 value={simRoute}
                 onChange={(e) => setSimRoute(e.target.value)}
-                className="px-3 py-1.5 rounded-lg text-xs"
-                style={FIELD}
+                className="spark-input px-3 py-1.5 rounded-lg text-xs"
               >
                 {SPARK_ROUTE_PRESETS.filter((p) => p.path).map((p) => (
                   <option key={p.path} value={p.path}>
@@ -724,17 +698,12 @@ const KnowledgeConsoleBody: React.FC<{
                 value={simQuestion}
                 onChange={(e) => setSimQuestion(e.target.value)}
                 placeholder="Try: 'How do I preview the admin sandbox?' or 'How does this page work?'"
-                className="flex-1 rounded-lg px-3.5 py-2 text-sm"
-                style={FIELD}
+                className="spark-input flex-1 rounded-lg px-3.5 py-2 text-sm"
               />
               <button
                 type="submit"
                 disabled={runningSim || !simQuestion.trim()}
-                className="px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer disabled:opacity-50"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                }}
+                className="spark-btn-primary !px-4 !py-2 !text-sm"
               >
                 {runningSim ? "Testing…" : "Test"}
               </button>
@@ -750,7 +719,7 @@ const KnowledgeConsoleBody: React.FC<{
               }}
             >
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="px-2 py-0.5 rounded-md text-xs font-semibold" style={FIELD}>
+                <span className="px-2 py-0.5 rounded-md text-xs font-semibold" style={BADGE_SURFACE}>
                   Scope: {simResult.isAdminScope ? "Ignite Admin" : "Brand Client (Safe)"}
                 </span>
                 {(() => {
@@ -768,7 +737,7 @@ const KnowledgeConsoleBody: React.FC<{
                     </span>
                   );
                 })()}
-                <span className="px-2 py-0.5 rounded-md text-xs mono" style={FIELD}>
+                <span className="px-2 py-0.5 rounded-md text-xs mono" style={BADGE_SURFACE}>
                   {simResult.matchedVia === "hybrid" ? "Semantic + BM25" : "BM25"}
                 </span>
               </div>
@@ -781,7 +750,7 @@ const KnowledgeConsoleBody: React.FC<{
                       <span
                         key={`${s.title}-${s.routePath}`}
                         className="px-2.5 py-1 rounded-lg text-xs inline-flex items-center gap-1.5"
-                        style={FIELD}
+                        style={BADGE_SURFACE}
                       >
                         <span className="font-medium">{s.title}</span>
                         <span
@@ -836,10 +805,9 @@ const KnowledgeConsoleBody: React.FC<{
                 disabled={busySave}
                 onClick={() => setEditor(null)}
                 aria-label="Close"
-                className="p-1.5 rounded-lg disabled:opacity-40"
-                style={FIELD}
+                className="spark-btn-ghost !p-1.5 disabled:opacity-40"
               >
-                <X size={15} />
+                <X size={15} strokeWidth={1.75} />
               </button>
             </div>
 
@@ -868,8 +836,7 @@ const KnowledgeConsoleBody: React.FC<{
                   value={editor.title}
                   onChange={(e) => setEditor({ ...editor, title: e.target.value })}
                   placeholder="e.g. How to map unmatched Retailer POS store names"
-                  className="w-full rounded-lg px-3 py-2 text-sm"
-                  style={FIELD}
+                  className="spark-input w-full rounded-lg px-3 py-2 text-sm"
                 />
               </div>
 
@@ -881,8 +848,7 @@ const KnowledgeConsoleBody: React.FC<{
                     onChange={(e) =>
                       setEditor({ ...editor, audience: e.target.value as HelpAudience })
                     }
-                    className="w-full rounded-lg px-3 py-2 text-xs font-medium"
-                    style={FIELD}
+                    className="spark-input w-full rounded-lg px-3 py-2 text-xs font-medium"
                   >
                     {HELP_AUDIENCE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -896,8 +862,7 @@ const KnowledgeConsoleBody: React.FC<{
                   <select
                     value={editor.category}
                     onChange={(e) => setEditor({ ...editor, category: e.target.value })}
-                    className="w-full rounded-lg px-3 py-2 text-xs font-medium"
-                    style={FIELD}
+                    className="spark-input w-full rounded-lg px-3 py-2 text-xs font-medium"
                   >
                     {HELP_CATEGORY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -920,8 +885,7 @@ const KnowledgeConsoleBody: React.FC<{
                   value={editor.body}
                   onChange={(e) => setEditor({ ...editor, body: e.target.value })}
                   placeholder="Write clear, step-by-step instructions. Spark automatically generates an OpenAI embedding on save."
-                  className="w-full rounded-lg px-3 py-2 text-sm leading-relaxed"
-                  style={FIELD}
+                  className="spark-input w-full rounded-lg px-3 py-2 text-sm leading-relaxed"
                 />
               </div>
 
@@ -939,8 +903,7 @@ const KnowledgeConsoleBody: React.FC<{
                         routeLabel: preset?.path ? preset.label : "",
                       });
                     }}
-                    className="w-full rounded-lg px-3 py-2 text-xs"
-                    style={FIELD}
+                    className="spark-input w-full rounded-lg px-3 py-2 text-xs"
                   >
                     {SPARK_ROUTE_PRESETS.map((p) => (
                       <option key={p.path || "none"} value={p.path}>
@@ -956,8 +919,7 @@ const KnowledgeConsoleBody: React.FC<{
                     value={editor.tagsRaw}
                     onChange={(e) => setEditor({ ...editor, tagsRaw: e.target.value })}
                     placeholder="pos, matching, csv"
-                    className="w-full rounded-lg px-3 py-2 text-xs"
-                    style={FIELD}
+                    className="spark-input w-full rounded-lg px-3 py-2 text-xs"
                   />
                 </div>
               </div>
@@ -967,19 +929,14 @@ const KnowledgeConsoleBody: React.FC<{
                   type="button"
                   disabled={busySave}
                   onClick={() => setEditor(null)}
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold disabled:opacity-40"
-                  style={FIELD}
+                  className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold disabled:opacity-40"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busySave || !editor.title.trim() || !editor.body.trim()}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
-                  style={{
-                    background: "var(--spark-lime)",
-                    color: "var(--spark-on-accent)",
-                  }}
+                  className="spark-btn-primary !px-4 !py-2 !text-xs"
                 >
                   {busySave
                     ? "Saving & embedding…"
@@ -1019,11 +976,7 @@ export const SparkHelpKnowledgePage: React.FC = () => {
     <Layout>
       <div className="max-w-6xl spark-scale">
         <Suspense
-          fallback={
-            <div className="spark-card p-8 text-sm" style={META}>
-              Loading Spark Help Knowledge Base…
-            </div>
-          }
+          fallback={<PanelSkeleton label="Loading Spark Help Knowledge Base" />}
         >
           <KnowledgeConsoleBody
             fetchKey={fetchKey}

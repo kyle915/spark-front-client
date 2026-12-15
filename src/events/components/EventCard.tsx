@@ -1,5 +1,4 @@
 import React, { useMemo } from "react";
-import { Link } from "react-router";
 import {
   ArrowLeft,
   Building2,
@@ -16,6 +15,8 @@ import {
 } from "lucide-react";
 import type { EventUuidQuery$data } from "@/api/queries/__generated__/EventUuidQuery.graphql";
 import LocationMap from "@/shared/LocationMap";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import { SparkGhostLink } from "@/shared/SparkGhostButton";
 import { formatDate, formatLocalDateTime, formatTime } from "@/utils";
 
 type InfoItemProps = {
@@ -27,9 +28,22 @@ type InfoItemProps = {
 function InfoItem({ label, value, Icon }: InfoItemProps) {
   return (
     <div className="space-y-1">
-      <p className="text-xs uppercase opacity-60">{label}</p>
-      <p className="font-medium flex items-center gap-2">
-        <Icon className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
+      <p
+        className="text-xs font-medium m-0"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        {label}
+      </p>
+      <p
+        className="font-medium text-sm flex items-center gap-2 m-0"
+        style={{ color: "var(--spark-text)" }}
+      >
+        <Icon
+          className="w-4 h-4 shrink-0"
+          style={{ color: "var(--spark-text-meta)" }}
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
         <span className="truncate">{value}</span>
       </p>
     </div>
@@ -84,165 +98,239 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
   const retailerDisplayName =
     request?.retailer?.name ?? event.retailer?.name ?? "—";
 
+  const statusName = status?.name ?? "Unknown";
+  const statusChipClass =
+    statusName === "Approved"
+      ? "chip chip-lime"
+      : statusName === "Pending" || statusName === "Cancelled"
+        ? "chip chip-orange"
+        : "chip chip-muted";
+
   return (
     <div
-      className="w-full spark-card rounded-2xl text-base-content"
+      className="w-full spark-card spark-fade-in spark-scale"
       style={{
         background: "var(--spark-surface)",
         border: "1px solid var(--spark-border)",
+        color: "var(--spark-text)",
       }}
     >
-      <div className="p-6 md:p-8 space-y-6">
+      <div className="p-5 md:p-8 space-y-6">
         {/* ================= BACK BUTTON ================= */}
         <div>
-          <Link
+          <SparkGhostLink
             to={backTo ?? "/events/list"}
-            className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
+            className="!py-1.5 !px-2.5 !text-xs"
           >
-            <ArrowLeft className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-            Back to list
-          </Link>
+            <ArrowLeft
+              className="w-3.5 h-3.5"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>Back to list</span>
+          </SparkGhostLink>
         </div>
 
         {/* ================= HEADER ================= */}
         <div
-          className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5"
+          className="pb-5 space-y-3"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
-          <div>
-            <p className="label-mini m-0" style={{ color: "var(--spark-text-meta)" }}>
-              Event
-            </p>
-            <h1 className="text-3xl font-semibold mt-1">
-              {name ?? "Untitled Event"}
-            </h1>
-            <p className="text-base-content/70 text-sm mt-2">
-              Scheduled for{" "}
-              <span className="font-semibold">
-                {request?.retailer?.name ?? "this account"}
-              </span>
-              .
-            </p>
-          </div>
-
-          <div className="flex flex-col items-end gap-3">
-            <Link
-              to={`/event/edit/${uuid}`}
-              className="btn btn-sm btn-ghost gap-2 border border-base-content/20"
-            >
-              <SquarePen className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-              Edit
-            </Link>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* STATUS */}
-              <span
-                className={`
-                  badge badge-soft badge-lg gap-2 font-semibold
-                  ${
-                    status?.name === "Pending"
-                      ? "badge-warning"
-                      : status?.name === "Approved"
-                        ? "badge-success"
-                        : status?.name === "Cancelled"
-                          ? "badge-error"
-                          : "badge-neutral"
-                  }
-                `}
-              >
-                <CheckCircle2 className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-                {status?.name ?? "Unknown"}
-              </span>
-
-              {/* EVENT TYPE */}
-              {eventType?.name && (
-                <span className="badge badge-soft badge-outline badge-info badge-lg font-medium">
-                  {eventType.name}
+          <SparkPageHeader
+            title={name ?? "Untitled Event"}
+            support={
+              <>
+                Scheduled for{" "}
+                <span
+                  className="font-semibold"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {request?.retailer?.name ?? "this account"}
                 </span>
-              )}
+                .
+              </>
+            }
+            action={
+              <SparkGhostLink
+                to={`/event/edit/${uuid}`}
+                className="!py-1.5 !px-3 !text-xs"
+              >
+                <SquarePen
+                  className="w-3.5 h-3.5"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Edit</span>
+              </SparkGhostLink>
+            }
+          />
 
-              {/* SCOPE */}
-              <span className="badge badge-soft badge-outline badge-info badge-lg font-medium">
-                <MapPinHouseIcon className="w-4 h-4" />
-                {isNational ? "National" : "Local"}
-              </span>
-            </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* STATUS */}
+            <span
+              className={statusChipClass}
+              style={
+                statusName === "Cancelled"
+                  ? {
+                      color: "var(--spark-danger-ink)",
+                      background: "var(--spark-danger-bg)",
+                      borderColor: "var(--spark-danger-border)",
+                    }
+                  : undefined
+              }
+            >
+              <CheckCircle2
+                className="w-3.5 h-3.5"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              {statusName}
+            </span>
+
+            {/* EVENT TYPE */}
+            {eventType?.name && (
+              <span className="chip chip-sky">{eventType.name}</span>
+            )}
+
+            {/* SCOPE */}
+            <span className="chip chip-muted">
+              <MapPinHouseIcon
+                className="w-3.5 h-3.5"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              {isNational ? "National" : "Local"}
+            </span>
           </div>
         </div>
 
         {/* ================= QUICK INFO ================= */}
-        <div className="flex flex-wrap items-center gap-6 rounded-2xl bg-base-300/50 border border-base-100/20 px-6 py-4 text-sm">
+        <div
+          className="flex flex-wrap items-center gap-6 rounded-xl px-5 py-4 text-sm"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
-            <span className="font-medium">{formatDate(startTime ?? null)}</span>
+            <Calendar
+              className="w-4 h-4 shrink-0"
+              style={{ color: "var(--spark-text-meta)" }}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span className="font-medium tab-num">
+              {formatDate(startTime ?? null)}
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
-            <span className="font-medium">
+            <Clock
+              className="w-4 h-4 shrink-0"
+              style={{ color: "var(--spark-text-meta)" }}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span className="font-medium tab-num">
               {formatTime(startTime ?? null)} – {formatTime(endTime ?? null)}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <Building2 className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
+            <Building2
+              className="w-4 h-4 shrink-0"
+              style={{ color: "var(--spark-text-meta)" }}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span className="font-medium">
               {request?.retailer?.name ?? "Unknown"}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
+            <MapPin
+              className="w-4 h-4 shrink-0"
+              style={{ color: "var(--spark-text-meta)" }}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span className="font-medium">{address ?? "—"}</span>
           </div>
         </div>
 
         {/* ================= MAIN GRID ================= */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 items-start">
           {/* BASIC INFORMATION */}
-          <div className="col-span-12 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-6">
-              <p className="font-semibold text-lg">Basic Information</p>
+          <div className="col-span-1 md:col-span-2 xl:col-span-12">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <h2
+                className="font-semibold text-base m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Basic Information
+              </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <p className="text-xs uppercase opacity-60">Account Name</p>
-                  <p className="font-medium flex items-center gap-2">
-                    <Building2 className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
-                    {request?.retailer?.name ?? "Unknown"}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <InfoItem
+                  label="Account Name"
+                  value={request?.retailer?.name ?? "Unknown"}
+                  Icon={Building2}
+                />
+
+                <InfoItem
+                  label="Distributor"
+                  value={request?.distributor?.name ?? "Unknown"}
+                  Icon={Users}
+                />
+
+                <InfoItem
+                  label="Address"
+                  value={address ?? "—"}
+                  Icon={MapPin}
+                />
+
+                <div className="space-y-1">
+                  <p
+                    className="text-xs font-medium m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Notes
                   </p>
-                </div>
-
-                <div>
-                  <p className="text-xs uppercase opacity-60">Distributor</p>
-                  <p className="font-medium flex items-center gap-2">
-                    <Users className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
-                    {request?.distributor?.name ?? "Unknown"}
+                  <p
+                    className="font-medium text-sm m-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {notes ?? "—"}
                   </p>
-                </div>
-
-                <div>
-                  <p className="text-xs uppercase opacity-60">Address</p>
-                  <p className="font-medium flex items-center gap-2">
-                    <MapPin className="w-4 h-4 opacity-60" strokeWidth={1.85} aria-hidden="true" />
-                    {address ?? "—"}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs uppercase opacity-60">Notes</p>
-                  <p className="font-medium">{notes ?? "—"}</p>
                 </div>
               </div>
             </div>
           </div>
 
           {/* EVENT + REQUEST DETAILS */}
-          <div className="col-span-12 xl:col-span-6 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-6">
-              <p className="font-semibold text-lg">Event Details</p>
+          <div className="col-span-1 md:col-span-2 xl:col-span-6">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <h2
+                className="font-semibold text-base m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Event Details
+              </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <InfoItem
                   label="Event Type"
                   value={eventType?.name ?? "Unknown"}
@@ -277,12 +365,32 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
           </div>
 
           {/* ================= EVENT NOTES ================= */}
-          <div className="col-span-12 xl:col-span-6 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-4">
-              <p className="font-semibold text-lg">Event Notes</p>
+          <div className="col-span-1 md:col-span-2 xl:col-span-6">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-4"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <h2
+                className="font-semibold text-base m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Event Notes
+              </h2>
 
-              <div className="rounded-xl bg-base-200/70 border border-base-100/20 p-4">
-                <p className="text-sm leading-relaxed whitespace-pre-wrap">
+              <div
+                className="rounded-lg p-4"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <p
+                  className="text-sm leading-relaxed whitespace-pre-wrap m-0"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
                   {notes ?? "No notes provided."}
                 </p>
               </div>
@@ -290,16 +398,30 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
           </div>
 
           {/* TIMEZONE INFORMATION */}
-          <div className="col-span-12 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <p className="font-semibold text-lg">Your current timezone</p>
-                <span className="badge badge-outline max-w-full truncate">
+          <div className="col-span-1 md:col-span-2 xl:col-span-12">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-4"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  className="font-semibold text-base m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Your current timezone
+                </h2>
+                <span
+                  className="chip chip-muted max-w-full truncate"
+                  style={{ textTransform: "none", fontSize: "0.75rem" }}
+                >
                   {formatBrowserTimezoneLabel()}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <InfoItem
                   label="Event Start Time"
                   value={formatEventLocalTime(event.startTime ?? null)}
@@ -316,19 +438,40 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
           </div>
 
           {/* ================= PRODUCTS ================= */}
-          <div className="col-span-12 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-6">
-              <p className="font-semibold text-lg">Products</p>
+          <div className="col-span-1 md:col-span-2 xl:col-span-12">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <h2
+                className="font-semibold text-base m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Products
+              </h2>
 
               {request?.products && request.products.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {request.products.map((product) => (
                     <div
                       key={product.id}
-                      className="flex items-center gap-4 rounded-xl bg-base-200/70 border border-base-100/20 p-4 hover:shadow-md transition"
+                      className="flex items-center gap-4 rounded-xl p-4"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                      }}
                     >
                       {/* IMAGE / PLACEHOLDER */}
-                      <div className="w-14 h-14 rounded-lg bg-base-100/70 flex items-center justify-center">
+                      <div
+                        className="w-14 h-14 rounded-lg flex items-center justify-center shrink-0 overflow-hidden"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
                         {product.image ? (
                           <img
                             src={product.image}
@@ -336,18 +479,26 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                             className="w-full h-full object-cover rounded-lg"
                           />
                         ) : (
-                          <Tag className="w-6 h-6 opacity-40" strokeWidth={1.85} aria-hidden="true" />
+                          <Tag
+                            className="w-5 h-5"
+                            style={{ color: "var(--spark-text-meta)" }}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
                         )}
                       </div>
 
                       {/* INFO */}
-                      <div className="flex flex-col gap-1">
-                        <p className="font-medium leading-tight">
+                      <div className="flex flex-col gap-1.5 min-w-0">
+                        <p
+                          className="font-medium text-sm leading-tight m-0 truncate"
+                          style={{ color: "var(--spark-text)" }}
+                        >
                           {product.name}
                         </p>
 
                         {product.productType?.name && (
-                          <span className="badge badge-soft badge-outline badge-info w-fit text-xs">
+                          <span className="chip chip-sky w-fit">
                             {product.productType.name}
                           </span>
                         )}
@@ -356,7 +507,10 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm opacity-60">
+                <p
+                  className="text-sm m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
                   No products associated with this request.
                 </p>
               )}
@@ -364,18 +518,25 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
           </div>
 
           {/* LOCATION INFORMATION */}
-          <div className="col-span-12 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-6 space-y-6">
-              <p className="font-semibold text-lg">Location Details</p>
+          <div className="col-span-1 md:col-span-2 xl:col-span-12">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <h2
+                className="font-semibold text-base m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Location Details
+              </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 {isNationalRetailer ? (
                   <>
-                    <InfoItem
-                      label="Is National"
-                      value="Yes"
-                      Icon={MapPin}
-                    />
+                    <InfoItem label="Is National" value="Yes" Icon={MapPin} />
                     <InfoItem
                       label="Retailer"
                       value={retailerDisplayName}
@@ -427,11 +588,25 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
             </div>
           </div>
 
-          <div className="col-span-12 space-y-8">
-            <div className="rounded-2xl bg-base-300/60 border border-base-100/20 gap-2 p-6 h-full flex flex-col justify-center">
-              <div className="flex items-center justify-between">
-                <p className="font-semibold text-lg">Location Map</p>
-                <span className="text-xs opacity-60">
+          <div className="col-span-1 md:col-span-2 xl:col-span-12">
+            <div
+              className="rounded-xl p-5 md:p-6 space-y-4 flex flex-col justify-center"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  className="font-semibold text-base m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Location Map
+                </h2>
+                <span
+                  className="text-xs tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
                   {request?.coordinates.length
                     ? `${request.coordinates[0] || ""}, ${request.coordinates[1] || ""}`
                     : "No coordinates provided"}
@@ -444,7 +619,10 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
                 address={address ?? null}
               />
 
-              <p className="text-xs text-center opacity-60 mt-4">
+              <p
+                className="text-xs text-center m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
                 Tip: Use the Edit button to update event information or
                 location.
               </p>

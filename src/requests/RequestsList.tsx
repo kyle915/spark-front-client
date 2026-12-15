@@ -13,7 +13,10 @@ import DataTableRelay from "@/shared/DataTableRelay";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import type { RequestsQuery as RequestsQueryType } from "@api/queries/__generated__/RequestsQuery.graphql";
 import { requestColumns } from "@/utils/columns";
-import Loading from "@shared/Loading";
+import { RecapsListSkeleton } from "@/layout/PageSkeletons";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkGhostButton from "@/shared/SparkGhostButton";
 import type { RequestRow } from "@/types/columnsTypes";
 import {
   useRelayPagination,
@@ -39,10 +42,12 @@ import type { LocationsQuery as LocationsQueryType } from "@api/queries/__genera
 
 //Icons
 import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
-  ClipboardList,
   Eye,
   Funnel,
   FunnelXIcon,
@@ -104,7 +109,21 @@ const RequestsTableContent = ({
 
   if (!connection) {
     return (
-      <div className="alert alert-warning">
+      <div
+        role="status"
+        className="spark-card p-5 flex items-center gap-3 text-sm"
+        style={{
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-border)",
+          color: "var(--spark-text-secondary)",
+        }}
+      >
+        <AlertTriangle
+          size={16}
+          strokeWidth={1.75}
+          style={{ color: "var(--spark-orange)" }}
+          aria-hidden="true"
+        />
         <span>Request data is not available.</span>
       </div>
     );
@@ -309,38 +328,42 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
       const canCreateEvent =
         (!hasEvent && !isApproved && !isDeclined) || isApprovedEventless;
 
+      const createEventLabel = hasEvent
+        ? "Event already created"
+        : isApprovedEventless
+          ? "Create the missing event"
+          : isDeclined
+            ? "Cannot create event from declined request"
+            : "Create Event from Request";
+
       return (
-        <div className="flex gap-2">
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            className="btn btn-xs btn-ghost"
+            className="spark-btn-ghost !p-1.5"
+            title="View request"
+            aria-label={`View ${request.name || "request"}`}
             onClick={() => handleViewRequest(request)}
           >
-            <Eye className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
+            <Eye size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className="btn btn-xs btn-ghost"
+            className="spark-btn-ghost !p-1.5"
+            title="Edit request"
+            aria-label={`Edit ${request.name || "request"}`}
             onClick={() => handleEditRequest(request)}
           >
-            <Pencil className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
+            <Pencil size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className={`btn btn-xs btn-outline btn-info tooltip enabled:hover:text-[var(--color-info-content)] ${
-              !canCreateEvent ? "disabled:text-info/50" : ""
-            }`}
-            data-tip={
-              hasEvent
-                ? "Event already created"
-                : isApprovedEventless
-                  ? "Create the missing event"
-                  : isDeclined
-                    ? "Cannot create event from declined request"
-                    : "Create Event from Request"
-            }
+            className="spark-btn-ghost !p-1.5 disabled:opacity-35"
+            title={createEventLabel}
+            aria-label={createEventLabel}
+            style={{ color: "var(--spark-sky)" }}
             onClick={() =>
               isApprovedEventless
                 ? handleCreateMissingEvent(request)
@@ -348,27 +371,31 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
             }
             disabled={!canCreateEvent || isApproveInFlight}
           >
-            <CalendarDays className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
+            <CalendarDays size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className="btn btn-xs btn-outline btn-success tooltip disabled:text-success/50 enabled:hover:text-[var(--color-success-content)]"
-            data-tip={isApproved ? "Already approved" : "Approve Request"}
+            className="spark-btn-ghost !p-1.5 disabled:opacity-35"
+            title={isApproved ? "Already approved" : "Approve Request"}
+            aria-label={isApproved ? "Already approved" : "Approve Request"}
+            style={{ color: "var(--spark-ok-ink)" }}
             onClick={() => handleApproveRequest(request)}
             disabled={isApproved}
           >
-            <CheckCircle2 className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
+            <CheckCircle2 size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className="btn btn-xs btn-outline btn-error tooltip disabled:text-error/50 enabled:hover:text-[var(--color-error-content)]"
-            data-tip={isDeclined ? "Already declined" : "Decline Request"}
+            className="spark-btn-ghost !p-1.5 disabled:opacity-35"
+            title={isDeclined ? "Already declined" : "Decline Request"}
+            aria-label={isDeclined ? "Already declined" : "Decline Request"}
+            style={{ color: "var(--spark-orange)" }}
             onClick={() => handleDeclineClick(request)}
             disabled={isDeclined || isDeclineInFlight}
           >
-            <XCircle className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
+            <XCircle size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
       );
@@ -398,25 +425,28 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
         }"?`}
         confirmText="Decline"
         cancelText="Cancel"
-        confirmButtonClass="btn-error"
+        confirmButtonClass="danger"
       >
-        <div className="pb-4">
-          <label className="form-control w-full">
-            <span className="label">
-              <span className="label-text">Decline reason</span>
-            </span>
-            <textarea
-              className="textarea textarea-bordered w-full"
-              rows={4}
-              value={declineReason}
-              onChange={(event) => setDeclineReason(event.target.value)}
-              placeholder="Write the reason for declining this request..."
-            />
+        <div className="pb-4 space-y-1.5">
+          <label
+            htmlFor="request-decline-reason"
+            className="block text-xs font-medium"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Decline reason
           </label>
+          <textarea
+            id="request-decline-reason"
+            className="spark-input w-full rounded-lg px-3 py-2 text-sm outline-none"
+            rows={4}
+            value={declineReason}
+            onChange={(event) => setDeclineReason(event.target.value)}
+            placeholder="Write the reason for declining this request..."
+          />
         </div>
       </ConfirmationModal>
 
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<RecapsListSkeleton />}>
         {queryRef ? (
           <RequestsTableContent
             queryReference={queryRef}
@@ -435,7 +465,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
             renderRowActions={renderRequestActions}
           />
         ) : (
-          <Loading />
+          <RecapsListSkeleton />
         )}
       </Suspense>
     </>
@@ -770,350 +800,395 @@ const RequestsList = ({ fixedFilters }: RequestsListProps) => {
 
   return (
     <Layout>
-      <div className="mb-6 flex flex-col gap-4">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              {fixedFilters?.edited ? (
-                <Pencil className="w-8 h-8" strokeWidth={1.85} aria-hidden="true" />
-              ) : (
-                <ClipboardList className="w-8 h-8" strokeWidth={1.85} aria-hidden="true" />
-              )}
-            </div>
-            <h1>{fixedFilters?.edited ? "Edited Requests" : "All Requests"}</h1>
-          </div>
-
-          {/* BOTÓN CREAR EVENTO */}
-          <button
-            type="button"
-            onClick={() => navigate("/event/create")}
-            className="btn btn-primary btn-sm gap-2"
-          >
-            <CalendarDays className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
-            Create Event
-          </button>
-        </div>
-
-        <p className="text-base-content/70">
-          {fixedFilters?.edited
-            ? "Manage and review all edited requests submitted within the system."
-            : "Manage and review all requests submitted within the system."}
-        </p>
-      </div>
-
-      <CatalogsProvider
-        // tenants={true}
-        clients={true}
-        retailers={true}
-        distributors={true}
-        requestTypes={true}
-        requestStatuses={true}
-        clientsFilters={catalogFilters}
-        requestTypesFilters={catalogFilters}
-        retailersFilters={retailerCatalogFilters}
-        retailersQuery={retailerSearchTerm.trim() || null}
-        distributorsFilters={distributorCatalogFilters}
-        distributorsQuery={distributorSearchTerm.trim() || null}
-        requestStatusesFilters={catalogFilters}
-        states={true}
-      >
-        {(catalogs) => {
-          const isLoading = (key: keyof CatalogsState["loading"]) =>
-            catalogs.loading[key];
-
-          return (
-            <div className="flex flex-col gap-4">
-              {/* <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-base-200 rounded-lg">
-              <FormSelect
-                control={control}
-                name="tenant"
-                label="Filter by Tenant"
-                options={catalogs.tenants.map((t) => ({
-                  label: t.name,
-                  value: t.id,
-                }))}
-                placeholder="Select a tenant"
+      <div className="spark-page spark-page-wide spark-fade-in spark-scale w-full space-y-5">
+        <SparkPageHeader
+          title={fixedFilters?.edited ? "Edited Requests" : "All Requests"}
+          support={
+            fixedFilters?.edited
+              ? "Manage and review all edited requests submitted within the system."
+              : "Manage and review all requests submitted within the system."
+          }
+          action={
+            <SparkPrimaryButton
+              onClick={() => navigate("/event/create")}
+              className="!py-2 !px-3.5 !text-xs"
+            >
+              <CalendarDays
+                className="w-4 h-4"
+                strokeWidth={1.75}
+                aria-hidden="true"
               />
-            </div> */}
-              <div className="spark-card">
+              <span>Create Event</span>
+            </SparkPrimaryButton>
+          }
+        />
+
+        <CatalogsProvider
+          clients={true}
+          retailers={true}
+          distributors={true}
+          requestTypes={true}
+          requestStatuses={true}
+          clientsFilters={catalogFilters}
+          requestTypesFilters={catalogFilters}
+          retailersFilters={retailerCatalogFilters}
+          retailersQuery={retailerSearchTerm.trim() || null}
+          distributorsFilters={distributorCatalogFilters}
+          distributorsQuery={distributorSearchTerm.trim() || null}
+          requestStatusesFilters={catalogFilters}
+          states={true}
+        >
+          {(catalogs) => {
+            const isLoading = (key: keyof CatalogsState["loading"]) =>
+              catalogs.loading[key];
+
+            return (
+              <div className="flex flex-col gap-4">
                 <div
-                  className="flex items-center justify-between cursor-pointer px-6 py-4 select-none"
-                  onClick={handleToggleFilters}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center gap-3">
-                      <div className="bg-primary/10 p-2 rounded-lg">
-                        <Funnel size={18} className="text-primary" />
-                      </div>
-                      <h3 className="text-lg font-semibold text-base-content">
-                        Filters
-                      </h3>
-                    </div>
-
-                    {/* Right Side */}
-                    <div className="flex items-center justify-between gap-3">
-                      {activeFiltersCount > 0 && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs"
-                          onClick={handleResetFilters}
-                        >
-                          <FunnelXIcon className="w-4 h-4" />
-                          Clear
-                        </button>
-                      )}
-
-                      <span className="text-xs text-base-content/60">
-                        {isFiltersOpen ? "Hide" : "Show"}
-                      </span>
-
-                      <ChevronDown
-                        size={20}
-                        className={cn(
-                          "transition-transform duration-300",
-                          isFiltersOpen ? "rotate-180" : "rotate-0",
-                        )}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div
+                  className="spark-card"
                   style={{
-                    maxHeight: isFiltersOpen ? "900px" : "0px",
-                    overflow: filtersOverflow,
-                    transition: "max-height 0.3s ease",
-                  }}
-                >
-                  <div className="px-6 pb-6 pt-2 flex flex-col gap-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                      <FormAutocomplete
-                        control={control}
-                        name="state"
-                        label="State"
-                        options={catalogs.states.map((state) => ({
-                          label: state.code
-                            ? `${state.name} (${state.code})`
-                            : state.name,
-                          value: state.id,
-                          searchText: state.code
-                            ? `${state.name} ${state.code}`
-                            : state.name,
-                        }))}
-                        loading={isLoading("states")}
-                        placeholder="Search state..."
-                      />
-
-                      <FormAutocomplete
-                        control={control}
-                        name="status"
-                        label="Status"
-                        options={catalogs.requestStatuses.map((s) => ({
-                          label: s.name,
-                          value: s.id,
-                        }))}
-                        loading={isLoading("requestStatuses")}
-                        placeholder="Search status..."
-                      />
-
-                      <FormDatePicker
-                        control={control}
-                        name="date"
-                        label="Filter by Date"
-                        placeholder="Select date"
-                      />
-
-                      <FormAutocomplete
-                        control={control}
-                        name="requestType"
-                        label="Request Type"
-                        options={catalogs.requestTypes.map((s) => ({
-                          label: s.name,
-                          value: s.id,
-                        }))}
-                        loading={isLoading("requestTypes")}
-                        placeholder="Search request type..."
-                      />
-
-                      <FormAutocomplete
-                        control={control}
-                        name="rmmAsigned"
-                        label="RMM Client"
-                        options={rmmClientsData.rmmClients.map((c) => ({
-                          label: `${c.firstName} ${c.lastName}`,
-                          value: c.id,
-                        }))}
-                        loading={isLoading("clients")}
-                        placeholder="Search client..."
-                      />
-                      {/** Retailer control filter */}
-                      <FormAutocomplete
-                        control={control}
-                        name="retailerState"
-                        label="Retailer State"
-                        options={catalogs.states.map((state) => ({
-                          label: state.code
-                            ? `${state.name} (${state.code})`
-                            : state.name,
-                          value: state.id,
-                        }))}
-                        placeholder="Search state..."
-                        loading={isLoading("states")}
-                        disabled={Boolean(selectedState)}
-                      />
-                      <FormAutocomplete
-                        control={control}
-                        name="retailerLocation"
-                        label="Retailer Location"
-                        options={retailerLocations.map((location) => ({
-                          label: location.name,
-                          value: location.id,
-                        }))}
-                        placeholder={
-                          selectedRetailerState
-                            ? "Search location..."
-                            : "Select a state first"
-                        }
-                        loading={isRetailerLocationsLoading}
-                        disabled={!selectedRetailerState}
-                        onSearch={setRetailerLocationSearchTerm}
-                      />
-                      <FormAutocomplete
-                        control={control}
-                        name="retailer"
-                        label="Filter by Retailer"
-                        options={catalogs.retailers.map((r) => ({
-                          label: r.name,
-                          value: r.id,
-                        }))}
-                        placeholder={
-                          selectedRetailerLocation
-                            ? "Search retailer..."
-                            : "Select a location first"
-                        }
-                        loading={isLoading("retailers")}
-                        onSearch={setRetailerSearchTerm}
-                        disabled={!selectedRetailerLocation}
-                      />
-
-                      {/** Distributor control filter */}
-                      <FormAutocomplete
-                        control={control}
-                        name="distributorState"
-                        label="Distributor State"
-                        options={catalogs.states.map((state) => ({
-                          label: state.code
-                            ? `${state.name} (${state.code})`
-                            : state.name,
-                          value: state.id,
-                          searchText: state.code
-                            ? `${state.name} ${state.code}`
-                            : state.name,
-                        }))}
-                        placeholder="Search state..."
-                        loading={isLoading("states")}
-                        disabled={Boolean(selectedState)}
-                      />
-
-                      <FormAutocomplete
-                        control={control}
-                        name="distributorLocation"
-                        label="Distributor Location"
-                        options={distributorLocations.map((location) => ({
-                          label: location.name,
-                          value: location.id,
-                        }))}
-                        placeholder={
-                          selectedDistributorState
-                            ? "Search location..."
-                            : "Select a state first"
-                        }
-                        loading={isDistributorLocationsLoading}
-                        disabled={!selectedDistributorState}
-                        onSearch={setDistributorLocationSearchTerm}
-                      />
-
-                      <FormAutocomplete
-                        control={control}
-                        name="distributor"
-                        label="Distributor"
-                        options={catalogs.distributors.map((d) => ({
-                          label: d.name,
-                          value: d.id,
-                        }))}
-                        loading={isLoading("distributors")}
-                        placeholder={
-                          selectedDistributorLocation
-                            ? "Search distributor..."
-                            : "Select a location first"
-                        }
-                        onSearch={setDistributorSearchTerm}
-                        disabled={!selectedDistributorLocation}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Quick date-filter chips + Date sort toggle. Lets ops jump
-                  to Past (wrapped events owing recaps) / This week /
-                  Upcoming without digging through the Filters panel, and
-                  flip the date order so soonest-first is one click away. */}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {([
-                  ["all", "All"],
-                  ["this_week", "This week"],
-                  ["upcoming", "Upcoming"],
-                  ["past", "Past"],
-                ] as const).map(([key, label]) => {
-                  const active = dateChip === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setDateChip(key)}
-                      className="px-3 py-1.5 rounded-full text-xs font-semibold transition"
-                      style={{
-                        background: active
-                          ? "var(--spark-lime)"
-                          : "transparent",
-                        color: active ? "var(--spark-on-accent)" : "var(--spark-text)",
-                        border: `1px solid ${
-                          active ? "var(--spark-lime)" : "var(--spark-border)"
-                        }`,
-                      }}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDateSort((s) => (s === "desc" ? "asc" : "desc"))
-                  }
-                  className="ml-auto px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition"
-                  style={{
-                    background: "transparent",
-                    color: "var(--spark-text)",
+                    background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
                   }}
-                  title="Toggle event-date sort"
                 >
-                  Date {dateSort === "desc" ? "↓ Latest first" : "↑ Soonest first"}
-                </button>
-              </div>
+                  <div
+                    className="flex items-center justify-between cursor-pointer px-5 py-3.5 select-none"
+                    onClick={handleToggleFilters}
+                  >
+                    <div className="flex items-center justify-between w-full gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className="p-2 rounded-lg"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            border: "1px solid var(--spark-border)",
+                            color: "var(--spark-text)",
+                          }}
+                        >
+                          <Funnel
+                            size={16}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <h3
+                          className="text-base font-semibold m-0"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          Filters
+                        </h3>
+                        {activeFiltersCount > 0 && (
+                          <span className="chip chip-muted tab-num">
+                            {activeFiltersCount}
+                          </span>
+                        )}
+                      </div>
 
-              <div className="mt-2">
-                <RequestsListInner
-                  key={`${selectedRetailer}-${selectedDistributor}-${selectedStatus}-${selectedState}-${selectedDate}-${selectedRequestType}-${selectedRmmClient}-${dateChip}-${dateSort}-${JSON.stringify(fixedFilters)}`} // Reset inner component when filters change to reset pagination
-                  filters={filters}
-                />
+                      {/* Right Side */}
+                      <div className="flex items-center justify-between gap-3">
+                        {activeFiltersCount > 0 && (
+                          <SparkGhostButton
+                            className="!py-1 !px-2.5 !text-xs"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleResetFilters();
+                            }}
+                          >
+                            <FunnelXIcon
+                              className="w-3.5 h-3.5"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>Clear</span>
+                          </SparkGhostButton>
+                        )}
+
+                        <span
+                          className="text-xs font-medium"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {isFiltersOpen ? "Hide" : "Show"}
+                        </span>
+
+                        <ChevronDown
+                          size={18}
+                          strokeWidth={1.75}
+                          style={{ color: "var(--spark-text-meta)" }}
+                          className={cn(
+                            "transition-transform duration-300",
+                            isFiltersOpen ? "rotate-180" : "rotate-0",
+                          )}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      maxHeight: isFiltersOpen ? "900px" : "0px",
+                      overflow: filtersOverflow,
+                      transition: "max-height 0.3s ease",
+                    }}
+                  >
+                    <div
+                      className="px-5 pb-5 pt-4 flex flex-col gap-4"
+                      style={{
+                        borderTop: "1px solid var(--spark-hairline)",
+                      }}
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                        <FormAutocomplete
+                          control={control}
+                          name="state"
+                          label="State"
+                          options={catalogs.states.map((state) => ({
+                            label: state.code
+                              ? `${state.name} (${state.code})`
+                              : state.name,
+                            value: state.id,
+                            searchText: state.code
+                              ? `${state.name} ${state.code}`
+                              : state.name,
+                          }))}
+                          loading={isLoading("states")}
+                          placeholder="Search state..."
+                        />
+
+                        <FormAutocomplete
+                          control={control}
+                          name="status"
+                          label="Status"
+                          options={catalogs.requestStatuses.map((s) => ({
+                            label: s.name,
+                            value: s.id,
+                          }))}
+                          loading={isLoading("requestStatuses")}
+                          placeholder="Search status..."
+                        />
+
+                        <FormDatePicker
+                          control={control}
+                          name="date"
+                          label="Filter by Date"
+                          placeholder="Select date"
+                        />
+
+                        <FormAutocomplete
+                          control={control}
+                          name="requestType"
+                          label="Request Type"
+                          options={catalogs.requestTypes.map((s) => ({
+                            label: s.name,
+                            value: s.id,
+                          }))}
+                          loading={isLoading("requestTypes")}
+                          placeholder="Search request type..."
+                        />
+
+                        <FormAutocomplete
+                          control={control}
+                          name="rmmAsigned"
+                          label="RMM Client"
+                          options={rmmClientsData.rmmClients.map((c) => ({
+                            label: `${c.firstName} ${c.lastName}`,
+                            value: c.id,
+                          }))}
+                          loading={isLoading("clients")}
+                          placeholder="Search client..."
+                        />
+                        {/** Retailer control filter */}
+                        <FormAutocomplete
+                          control={control}
+                          name="retailerState"
+                          label="Retailer State"
+                          options={catalogs.states.map((state) => ({
+                            label: state.code
+                              ? `${state.name} (${state.code})`
+                              : state.name,
+                            value: state.id,
+                          }))}
+                          placeholder="Search state..."
+                          loading={isLoading("states")}
+                          disabled={Boolean(selectedState)}
+                        />
+                        <FormAutocomplete
+                          control={control}
+                          name="retailerLocation"
+                          label="Retailer Location"
+                          options={retailerLocations.map((location) => ({
+                            label: location.name,
+                            value: location.id,
+                          }))}
+                          placeholder={
+                            selectedRetailerState
+                              ? "Search location..."
+                              : "Select a state first"
+                          }
+                          loading={isRetailerLocationsLoading}
+                          disabled={!selectedRetailerState}
+                          onSearch={setRetailerLocationSearchTerm}
+                        />
+                        <FormAutocomplete
+                          control={control}
+                          name="retailer"
+                          label="Filter by Retailer"
+                          options={catalogs.retailers.map((r) => ({
+                            label: r.name,
+                            value: r.id,
+                          }))}
+                          placeholder={
+                            selectedRetailerLocation
+                              ? "Search retailer..."
+                              : "Select a location first"
+                          }
+                          loading={isLoading("retailers")}
+                          onSearch={setRetailerSearchTerm}
+                          disabled={!selectedRetailerLocation}
+                        />
+
+                        {/** Distributor control filter */}
+                        <FormAutocomplete
+                          control={control}
+                          name="distributorState"
+                          label="Distributor State"
+                          options={catalogs.states.map((state) => ({
+                            label: state.code
+                              ? `${state.name} (${state.code})`
+                              : state.name,
+                            value: state.id,
+                            searchText: state.code
+                              ? `${state.name} ${state.code}`
+                              : state.name,
+                          }))}
+                          placeholder="Search state..."
+                          loading={isLoading("states")}
+                          disabled={Boolean(selectedState)}
+                        />
+
+                        <FormAutocomplete
+                          control={control}
+                          name="distributorLocation"
+                          label="Distributor Location"
+                          options={distributorLocations.map((location) => ({
+                            label: location.name,
+                            value: location.id,
+                          }))}
+                          placeholder={
+                            selectedDistributorState
+                              ? "Search location..."
+                              : "Select a state first"
+                          }
+                          loading={isDistributorLocationsLoading}
+                          disabled={!selectedDistributorState}
+                          onSearch={setDistributorLocationSearchTerm}
+                        />
+
+                        <FormAutocomplete
+                          control={control}
+                          name="distributor"
+                          label="Distributor"
+                          options={catalogs.distributors.map((d) => ({
+                            label: d.name,
+                            value: d.id,
+                          }))}
+                          loading={isLoading("distributors")}
+                          placeholder={
+                            selectedDistributorLocation
+                              ? "Search distributor..."
+                              : "Select a location first"
+                          }
+                          onSearch={setDistributorSearchTerm}
+                          disabled={!selectedDistributorLocation}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick date-filter chips + Date sort toggle. Lets ops jump
+                    to Past (wrapped events owing recaps) / This week /
+                    Upcoming without digging through the Filters panel, and
+                    flip the date order so soonest-first is one click away. */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      ["all", "All"],
+                      ["this_week", "This week"],
+                      ["upcoming", "Upcoming"],
+                      ["past", "Past"],
+                    ] as const
+                  ).map(([key, label]) => {
+                    const active = dateChip === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setDateChip(key)}
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer"
+                        style={{
+                          background: active
+                            ? "var(--spark-lime)"
+                            : "transparent",
+                          color: active
+                            ? "var(--spark-on-accent)"
+                            : "var(--spark-text)",
+                          border: `1px solid ${
+                            active ? "var(--spark-lime)" : "var(--spark-border)"
+                          }`,
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDateSort((s) => (s === "desc" ? "asc" : "desc"))
+                    }
+                    className="ml-auto px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                    style={{
+                      background: "transparent",
+                      color: "var(--spark-text)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                    title="Toggle event-date sort"
+                  >
+                    <span>Date</span>
+                    {dateSort === "desc" ? (
+                      <>
+                        <ArrowDown
+                          size={13}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>Latest first</span>
+                      </>
+                    ) : (
+                      <>
+                        <ArrowUp
+                          size={13}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>Soonest first</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div>
+                  <RequestsListInner
+                    key={`${selectedRetailer}-${selectedDistributor}-${selectedStatus}-${selectedState}-${selectedDate}-${selectedRequestType}-${selectedRmmClient}-${dateChip}-${dateSort}-${JSON.stringify(fixedFilters)}`}
+                    filters={filters}
+                  />
+                </div>
               </div>
-            </div>
-          );
-        }}
-      </CatalogsProvider>
+            );
+          }}
+        </CatalogsProvider>
+      </div>
     </Layout>
   );
 };

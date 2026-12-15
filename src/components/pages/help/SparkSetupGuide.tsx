@@ -29,6 +29,7 @@ import {
   Terminal,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import BrandOnboardingWizard from "./BrandOnboardingWizard";
 import { useAuthStore } from "@/store/authStore";
@@ -48,14 +49,15 @@ import {
   type SetupGuideTrack,
 } from "./setupGuideData";
 
+const CATEGORY_TABS: readonly LeafTabOption<SetupGuideCategory>[] = [
+  { key: "all", label: "All guides" },
+  { key: "brand", label: "Brand & Reporting" },
+  { key: "integrations", label: "Webhooks & AI" },
+];
+
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
-const FIELD = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
 const OK_PILL = {
   background: "var(--spark-ok-bg)",
   color: "var(--spark-ok-ink)",
@@ -119,10 +121,9 @@ const CopyCodeBlock: React.FC<{
               window.setTimeout(() => setCopied(false), 1600);
             });
           }}
-          className="px-2 py-0.5 rounded-md text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-          style={FIELD}
+          className="spark-btn-ghost !px-2 !py-0.5 !text-xs font-semibold"
         >
-          <Copy size={11} />
+          <Copy size={11} strokeWidth={1.75} />
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
@@ -254,21 +255,16 @@ const TrackCard: React.FC<{
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-            style={FIELD}
+            className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
           >
             {open ? "Hide steps" : "View steps"}
           </button>
           <Link
             to={track.primaryTo}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 no-underline"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
+            className="spark-btn-primary !px-3.5 !py-1.5 !text-xs"
           >
             {track.primaryLabel}
-            <ArrowUpRight size={13} />
+            <ArrowUpRight size={13} strokeWidth={1.75} />
           </Link>
         </div>
       </div>
@@ -306,11 +302,10 @@ const TrackCard: React.FC<{
                 {step.to && step.ctaLabel ? (
                   <Link
                     to={step.to}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 shrink-0 no-underline"
-                    style={FIELD}
+                    className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold shrink-0"
                   >
                     {step.ctaLabel}
-                    <ArrowUpRight size={12} />
+                    <ArrowUpRight size={12} strokeWidth={1.75} />
                   </Link>
                 ) : null}
               </li>
@@ -362,10 +357,14 @@ const TrackCard: React.FC<{
             <button
               type="button"
               onClick={onToggleDone}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              style={isDone ? OK_PILL : FIELD}
+              className={
+                isDone
+                  ? "px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  : "spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold"
+              }
+              style={isDone ? OK_PILL : undefined}
             >
-              <Check size={13} />
+              <Check size={13} strokeWidth={1.75} />
               {isDone ? "Marked complete" : "Mark this guide complete"}
             </button>
           </div>
@@ -466,19 +465,17 @@ export const SparkSetupGuide: React.FC = () => {
               {isAdmin ? (
                 <Link
                   to="/sandbox"
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 no-underline"
-                  style={FIELD}
+                  className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold"
                 >
-                  <Compass size={13} strokeWidth={1.65} />
+                  <Compass size={13} strokeWidth={1.75} />
                   Open Sandbox
                 </Link>
               ) : null}
               <Link
                 to="/help"
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 no-underline"
-                style={FIELD}
+                className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold"
               >
-                <BookOpen size={13} />
+                <BookOpen size={13} strokeWidth={1.75} />
                 Help &amp; Support
               </Link>
             </div>
@@ -502,27 +499,17 @@ export const SparkSetupGuide: React.FC = () => {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="pill-group" role="group" aria-label="Filter setup tracks">
-                {(
-                  [
-                    ["all", "All guides"],
-                    ["brand", "Brand & Reporting"],
-                    ["integrations", "Webhooks & AI"],
-                  ] as const
-                ).map(([k, label]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setCategory(k)}
-                    className={`pill-btn ${category === k ? "on" : ""}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <LeafTabs
+                size="sm"
+                ariaLabel="Filter setup tracks"
+                options={CATEGORY_TABS}
+                value={category}
+                onChange={setCategory}
+              />
               <label className="relative flex items-center">
                 <Search
                   size={13}
+                  strokeWidth={1.75}
                   className="absolute left-2.5 pointer-events-none"
                   style={META}
                 />
@@ -531,8 +518,7 @@ export const SparkSetupGuide: React.FC = () => {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search Zapier, MSRP, Friday…"
-                  className="pl-8 pr-3 py-1.5 rounded-lg text-xs"
-                  style={FIELD}
+                  className="spark-input pl-8 pr-3 py-1.5 rounded-lg text-xs"
                 />
               </label>
             </div>

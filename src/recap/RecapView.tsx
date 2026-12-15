@@ -4,15 +4,18 @@ import type { RecapQuery as RecapQueryType } from "@/api/queries/__generated__/R
 import { GenerateRecapPdfMutation } from "@api/mutations/GenerateRecapPdfMutation";
 import type { GenerateRecapPdfMutation as GenerateRecapPdfMutationType } from "@api/mutations/__generated__/GenerateRecapPdfMutation.graphql";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { useParams, Link, useLocation, useSearchParams } from "react-router";
+import { useParams, useLocation, useSearchParams } from "react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatDate, formatLocalDateTime } from "@/utils";
 import {
-  ArrowLeftIcon,
+  AlertTriangle,
+  ArrowLeft,
   Calendar,
   ClipboardList,
   Clock,
+  FileDown,
   Goal,
+  Loader2,
   MapPin,
   MapPinHouse,
   MessageSquare,
@@ -24,6 +27,8 @@ import {
   Users,
 } from "lucide-react";
 import { useAlertStore } from "@store/alertStore";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
 import { ImagePreviewModal } from "./components/ImagePreviewModal";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { recapsListHrefFromReturn } from "./recapListFilters";
@@ -33,21 +38,30 @@ const KpiCardContainer = ({
   title,
   icon,
   children,
-  className,
+  className = "",
 }: {
   title: string;
   icon?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) => (
-  <div className={`card bg-base-300/50 ${className}`}>
-    <div className="card-body space-y-4">
-      <div className="flex items-center gap-2">
-        {icon}
-        <h3 className="text-base font-semibold">{title}</h3>
-      </div>
-      {children}
+  <div
+    className={`spark-card p-5 space-y-4 ${className}`.trim()}
+    style={{
+      background: "var(--spark-surface)",
+      border: "1px solid var(--spark-border)",
+    }}
+  >
+    <div className="flex items-center gap-2">
+      {icon}
+      <h3
+        className="text-base font-semibold m-0"
+        style={{ color: "var(--spark-text)" }}
+      >
+        {title}
+      </h3>
     </div>
+    {children}
   </div>
 );
 
@@ -64,21 +78,38 @@ const Gallery3DCard = ({
   isLoading?: boolean;
   onClick?: () => void;
 }) => (
-  <div className="hover-3d cursor-pointer" onClick={onClick}>
-    {/* content */}
-    <figure className="w-full aspect-4/3 overflow-hidden rounded-2xl bg-base-200">
+  <button
+    type="button"
+    onClick={onClick}
+    className="spark-card hov group block w-full overflow-hidden text-left cursor-pointer p-0"
+    style={{
+      background: "var(--spark-surface)",
+      border: "1px solid var(--spark-border)",
+    }}
+  >
+    <figure
+      className="w-full aspect-4/3 overflow-hidden m-0"
+      style={{ background: "var(--spark-bg)" }}
+    >
       {isLoading ? (
-        <div className="flex h-full w-full items-center justify-center bg-base-300/40">
-          <div className="flex flex-col items-center gap-3 text-base-content/60">
-            <span className="loading loading-spinner loading-md" />
-            <span className="text-sm">Loading image...</span>
+        <div
+          className="flex h-full w-full items-center justify-center"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          <div className="flex flex-col items-center gap-2.5">
+            <Loader2
+              className="w-5 h-5 animate-spin"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span className="text-xs font-medium">Loading image...</span>
           </div>
         </div>
       ) : (
         <img
           src={src}
           alt={alt}
-          className="w-full h-full object-contain"
+          className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
           onError={(event) => {
             console.error("Gallery image failed to render", {
               debugName,
@@ -91,17 +122,7 @@ const Gallery3DCard = ({
         />
       )}
     </figure>
-
-    {/* 8 empty divs required for DaisyUI 3D */}
-    <div></div>
-    <div></div>
-    <div></div>
-    <div></div>
-    <div></div>
-    <div></div>
-    <div></div>
-    <div></div>
-  </div>
+  </button>
 );
 
 type RecapReturnLocationState = {
@@ -458,7 +479,46 @@ const RecapView = () => {
   if (!uuid) {
     return (
       <Layout>
-        <div className="alert alert-error">Recap id is missing.</div>
+        <div className="spark-page spark-fade-in spark-scale w-full max-w-5xl space-y-5">
+          <SparkPageHeader
+            title="Event Recap"
+            support="View approved event performance metrics, feedback, and photos."
+          />
+          <div
+            role="alert"
+            className="spark-card max-w-2xl p-6 space-y-3"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <AlertTriangle
+                size={16}
+                strokeWidth={1.75}
+                style={{ color: "var(--spark-orange)" }}
+                aria-hidden="true"
+              />
+              <span>Missing recap identifier</span>
+            </div>
+            <p
+              className="text-sm m-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Recap id is missing.
+            </p>
+            <div>
+              <SparkGhostLink
+                to={backToListUrl}
+                className="!py-1.5 !px-3 !text-xs"
+              >
+                <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>{backLabel}</span>
+              </SparkGhostLink>
+            </div>
+          </div>
+        </div>
       </Layout>
     );
   }
@@ -466,7 +526,46 @@ const RecapView = () => {
   if (!recap || !recap.approved) {
     return (
       <Layout>
-        <div className="alert alert-error">Recap not found.</div>
+        <div className="spark-page spark-fade-in spark-scale w-full max-w-5xl space-y-5">
+          <SparkPageHeader
+            title="Event Recap"
+            support="View approved event performance metrics, feedback, and photos."
+          />
+          <div
+            role="alert"
+            className="spark-card max-w-2xl p-6 space-y-3"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <AlertTriangle
+                size={16}
+                strokeWidth={1.75}
+                style={{ color: "var(--spark-orange)" }}
+                aria-hidden="true"
+              />
+              <span>Recap unavailable</span>
+            </div>
+            <p
+              className="text-sm m-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Recap not found.
+            </p>
+            <div>
+              <SparkGhostLink
+                to={backToListUrl}
+                className="!py-1.5 !px-3 !text-xs"
+              >
+                <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>{backLabel}</span>
+              </SparkGhostLink>
+            </div>
+          </div>
+        </div>
       </Layout>
     );
   }
@@ -515,139 +614,195 @@ const RecapView = () => {
 
   return (
     <Layout>
-      <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
-        <div className="p-4 md:p-10 space-y-8">
-          <div>
-            <Link
-              to={backToListUrl}
-              className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
-            >
-              <ArrowLeftIcon className="w-4 h-4" />
-              {backLabel}
-            </Link>
-          </div>
-          <RecapDocument status={statusLabel}>
+      <div className="spark-page spark-page-wide spark-fade-in spark-scale w-full space-y-5">
+        <div>
+          <SparkGhostLink
+            to={backToListUrl}
+            className="!py-1.5 !px-2.5 !text-xs"
+          >
+            <ArrowLeft
+              className="w-3.5 h-3.5"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>{backLabel}</span>
+          </SparkGhostLink>
+        </div>
+
+        <RecapDocument status={statusLabel}>
           {/* ======================================================
           HEADER
       ====================================================== */}
-          <div className="card bg-base-300/50 border border-base-300 mb-8">
-            <div className="card-body">
-              <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
-                {/* LEFT */}
-                <div className="space-y-2">
-                  <h1 className="text-3xl font-bold">{recap.name}</h1>
-
-                  <p className="text-sm text-base-content/60">
-                    Event Recap Summary
-                  </p>
-
-                  {/* META INFO */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-base-content/70">
-                    <div className="flex items-center gap-1">
-                      <Calendar className="w-4 h-4" />
-                      {formatDate(
-                        recap.event?.date ?? recap.event?.request?.date ?? null,
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <Clock className="w-4 h-4" />
-                      {formatLocalDateTime(recap.event?.startTime ?? null, {
-                        hour12: true,
-                      })}{" "}
-                      –{" "}
-                      {formatLocalDateTime(recap.event?.endTime ?? null, {
-                        hour12: true,
-                      })}
-                    </div>
-
-                    {recap.event?.address && (
-                      <div className="flex items-center gap-1">
-                        <MapPin className="w-4 h-4" />
-                        {recap.event.address}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* BADGES */}
-                  <div className="flex items-center gap-2 pt-2">
-                    {recap.event?.eventType?.name && (
-                      <span className="badge badge-outline">
-                        {recap.event.eventType.name}
-                      </span>
-                    )}
-
-                    {recap.event?.isNational ? (
-                      <span className="badge badge-soft badge-info">
-                        <MapPinHouse className="w-4 h-4 mr-1" />
-                        National Event
-                      </span>
-                    ) : (
-                      <span className="badge badge-soft badge-info">
-                        <MapPin className="w-4 h-4 mr-1" />
-                        No National Event
-                      </span>
-                    )}
-
-                    {/* Status */}
-                    <div className="badge badge-soft badge-success">
-                      {statusLabel}
-                    </div>
-                  </div>
-                </div>
-
-                {/* RIGHT – CTA */}
-                <div className="flex items-center gap-3">
-                  <button
-                    className="btn btn-outline btn-sm rounded-full px-6"
-                    onClick={handleExportPdf}
-                    disabled={isExporting}
-                  >
-                    {isExporting ? (
-                      <>
-                        <span className="loading loading-spinner loading-xs mr-2" />
-                        Exporting...
-                      </>
-                    ) : (
-                      "Export PDF"
-                    )}
-                  </button>
-
-                  {/* <button
-                    className="btn btn-primary btn-sm rounded-full px-6"
-                  onClick={() => navigate(`/recap/edit/${recap.uuid}`)}
+          <div
+            className="spark-card p-5 md:p-6 mb-6 space-y-4"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <SparkPageHeader
+              title={recap.name}
+              support="Event Recap Summary"
+              action={
+                <SparkGhostButton
+                  className="!py-2 !px-4 !text-xs"
+                  onClick={handleExportPdf}
                   disabled={isExporting}
-                  >
-                    Activation
-                  </button> */}
-                </div>
+                >
+                  {isExporting ? (
+                    <>
+                      <Loader2
+                        className="w-3.5 h-3.5 animate-spin"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>Exporting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <FileDown
+                        className="w-3.5 h-3.5"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>Export PDF</span>
+                    </>
+                  )}
+                </SparkGhostButton>
+              }
+            />
+
+            {/* META INFO */}
+            <div
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <div className="flex items-center gap-1.5 tab-num">
+                <Calendar
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>
+                  {formatDate(
+                    recap.event?.date ?? recap.event?.request?.date ?? null,
+                  )}
+                </span>
               </div>
+
+              <div className="flex items-center gap-1.5 tab-num">
+                <Clock
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>
+                  {formatLocalDateTime(recap.event?.startTime ?? null, {
+                    hour12: true,
+                  })}{" "}
+                  –{" "}
+                  {formatLocalDateTime(recap.event?.endTime ?? null, {
+                    hour12: true,
+                  })}
+                </span>
+              </div>
+
+              {recap.event?.address && (
+                <div className="flex items-center gap-1.5">
+                  <MapPin
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>{recap.event.address}</span>
+                </div>
+              )}
+            </div>
+
+            {/* CHIPS */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {recap.event?.eventType?.name && (
+                <span className="chip chip-muted">
+                  {recap.event.eventType.name}
+                </span>
+              )}
+
+              {recap.event?.isNational ? (
+                <span className="chip chip-sky">
+                  <MapPinHouse
+                    className="w-3.5 h-3.5"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  National Event
+                </span>
+              ) : (
+                <span className="chip chip-sky">
+                  <MapPin
+                    className="w-3.5 h-3.5"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  No National Event
+                </span>
+              )}
+
+              {/* Status */}
+              <span className="chip chip-lime">{statusLabel}</span>
             </div>
           </div>
 
           {/* ======================================================
             KPI GRID
         ====================================================== */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
             {!isBaEventRecapTenant && (
               <KpiCardContainer
                 title="Store Managers"
-                icon={<Store className="text-primary" />}
+                icon={
+                  <Store
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: "var(--spark-lime)" }}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                }
               >
-                <div>
+                <div className="space-y-3">
                   {storeManagers.length === 0 ? (
-                    <p className="text-sm text-base-content/60">
+                    <p
+                      className="text-sm m-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
                       No store managers linked to this recap.
                     </p>
                   ) : (
                     storeManagers.map((m) => (
                       <div key={m.id} className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-base-200 flex items-center justify-center font-medium">
+                        <div
+                          className="w-10 h-10 rounded-full flex items-center justify-center font-medium text-sm shrink-0"
+                          style={{
+                            background: "var(--spark-bg)",
+                            border: "1px solid var(--spark-border)",
+                            color: "var(--spark-text)",
+                          }}
+                        >
                           {m.name?.[0]}
                         </div>
                         <div>
-                          <p className="font-medium">{m.name}</p>
-                          <p className="text-sm text-base-content/60">
+                          <p
+                            className="font-medium text-sm m-0"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {m.name}
+                          </p>
+                          <p
+                            className="text-xs m-0 mt-0.5 tab-num"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
                             {m.phone}
                           </p>
                         </div>
@@ -660,11 +815,21 @@ const RecapView = () => {
 
             <KpiCardContainer
               title="Ambassadors"
-              icon={<Users className="text-primary" />}
+              icon={
+                <Users
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: "var(--spark-lime)" }}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              }
             >
-              <div>
+              <div className="space-y-3">
                 {ambassadors.length === 0 ? (
-                  <p className="text-sm text-base-content/60">
+                  <p
+                    className="text-sm m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
                     No ambassadors linked to this recap.
                   </p>
                 ) : (
@@ -678,14 +843,22 @@ const RecapView = () => {
                     return (
                       <div
                         key={a.id}
-                        className="flex items-start justify-between gap-3 mb-3"
+                        className="flex items-start justify-between gap-3"
                       >
                         {/* LEFT */}
                         <div className="space-y-1">
-                          <p className="text-sm font-medium">{fullName}</p>
+                          <p
+                            className="text-sm font-medium m-0"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {fullName}
+                          </p>
 
                           {a.address && (
-                            <p className="text-sm text-base-content/60 whitespace-pre-line">
+                            <p
+                              className="text-xs whitespace-pre-line m-0"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
                               {a.address}
                             </p>
                           )}
@@ -693,11 +866,17 @@ const RecapView = () => {
 
                         {/* RIGHT – RATING */}
                         {rating > 0 && (
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 shrink-0">
                             {Array.from({ length: rating }).map((_, i) => (
                               <Star
                                 key={i}
-                                className="w-4 h-4 fill-warning text-warning"
+                                className="w-4 h-4"
+                                style={{
+                                  color: "var(--spark-orange)",
+                                  fill: "var(--spark-orange)",
+                                }}
+                                strokeWidth={1.75}
+                                aria-hidden="true"
                               />
                             ))}
                           </div>
@@ -711,53 +890,120 @@ const RecapView = () => {
 
             {!isBaEventRecapTenant && (
               <KpiCardContainer
-                title="KPIs "
-                icon={<Goal className="text-primary" />}
+                title="KPIs"
+                icon={
+                  <Goal
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: "var(--spark-lime)" }}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                }
               >
                 {!hasSalesData ? (
-                  <p className="text-sm text-base-content/60">
+                  <p
+                    className="text-sm m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
                     No sales data recorded for this event.
                   </p>
                 ) : (
                   <>
-                    <div className="flex justify-between items-center bg-base-200 rounded-lg p-3">
-                      <span className="text-sm">Total Engagements</span>
-                      <span className="text-xl font-bold">
+                    <div
+                      className="flex justify-between items-center rounded-lg p-3"
+                      style={{
+                        background: "var(--spark-bg)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <span
+                        className="text-sm font-medium"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        Total Engagements
+                      </span>
+                      <span
+                        className="text-xl font-bold tab-num"
+                        style={{ color: "var(--spark-text)" }}
+                      >
                         {totalEngagements}
                       </span>
                     </div>
 
-                    <div className="space-y-3">
-                      <div className="flex justify-between text-sm border rounded-lg p-3">
-                        <span>Products Sold</span>
-                        <span className="font-medium">{productsSold}</span>
-                      </div>
-                      <div className="flex justify-between text-sm border rounded-lg p-3">
-                        <span>Total Cans Sold</span>
-                        <span className="font-medium">{totalCansSold}</span>
-                      </div>
-                      <div className="flex justify-between text-sm border rounded-lg p-3">
-                        <span>Total Packs Sold</span>
-                        <span className="font-medium">{totalPacksSold}</span>
-                      </div>
-                      {/* <div className="flex justify-between text-sm border rounded-lg p-3">
-                        <span>Total Earnings</span>
-                        <span className="font-medium">
-                          ${totalEarnings.toFixed(2)}
+                    <div className="space-y-2.5">
+                      <div
+                        className="flex justify-between text-sm rounded-lg p-3"
+                        style={{ border: "1px solid var(--spark-border)" }}
+                      >
+                        <span style={{ color: "var(--spark-text-secondary)" }}>
+                          Products Sold
                         </span>
-                      </div> */}
+                        <span
+                          className="font-medium tab-num"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {productsSold}
+                        </span>
+                      </div>
+                      <div
+                        className="flex justify-between text-sm rounded-lg p-3"
+                        style={{ border: "1px solid var(--spark-border)" }}
+                      >
+                        <span style={{ color: "var(--spark-text-secondary)" }}>
+                          Total Cans Sold
+                        </span>
+                        <span
+                          className="font-medium tab-num"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {totalCansSold}
+                        </span>
+                      </div>
+                      <div
+                        className="flex justify-between text-sm rounded-lg p-3"
+                        style={{ border: "1px solid var(--spark-border)" }}
+                      >
+                        <span style={{ color: "var(--spark-text-secondary)" }}>
+                          Total Packs Sold
+                        </span>
+                        <span
+                          className="font-medium tab-num"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {totalPacksSold}
+                        </span>
+                      </div>
                       {accountSpend !== null ? (
-                        <div className="flex justify-between text-sm border rounded-lg p-3">
-                          <span>Account Spend</span>
-                          <span className="font-medium">
+                        <div
+                          className="flex justify-between text-sm rounded-lg p-3"
+                          style={{ border: "1px solid var(--spark-border)" }}
+                        >
+                          <span
+                            style={{ color: "var(--spark-text-secondary)" }}
+                          >
+                            Account Spend
+                          </span>
+                          <span
+                            className="font-medium tab-num"
+                            style={{ color: "var(--spark-text)" }}
+                          >
                             ${accountSpend?.toFixed(2)}
                           </span>
                         </div>
                       ) : (
-                        <div className="flex justify-between text-sm border rounded-lg p-3">
-                          <span>Account Spend</span>
+                        <div
+                          className="flex justify-between text-sm rounded-lg p-3"
+                          style={{ border: "1px solid var(--spark-border)" }}
+                        >
+                          <span
+                            style={{ color: "var(--spark-text-secondary)" }}
+                          >
+                            Account Spend
+                          </span>
                           <span className="font-medium">
-                            <em className="text-base-content/60">N/A</em>
+                            <em style={{ color: "var(--spark-text-meta)" }}>
+                              N/A
+                            </em>
                           </span>
                         </div>
                       )}
@@ -769,40 +1015,100 @@ const RecapView = () => {
 
             <KpiCardContainer
               title="Consumer Engagement"
-              icon={<UserCheck className="text-primary" />}
+              icon={
+                <UserCheck
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: "var(--spark-lime)" }}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              }
             >
               {totalConsumers === 0 ? (
-                <p className="text-sm text-base-content/60">
+                <p
+                  className="text-sm m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
                   No consumer engagements recorded.
                 </p>
               ) : (
                 <>
-                  <div className="flex justify-between items-center bg-base-200 rounded-lg p-3">
-                    <span className="text-sm">Total Consumers</span>
-                    <span className="text-xl font-bold">{totalConsumers}</span>
+                  <div
+                    className="flex justify-between items-center rounded-lg p-3"
+                    style={{
+                      background: "var(--spark-bg)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <span
+                      className="text-sm font-medium"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      Total Consumers
+                    </span>
+                    <span
+                      className="text-xl font-bold tab-num"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {totalConsumers}
+                    </span>
                   </div>
 
                   {!isBaEventRecapTenant && (
-                    <div className="space-y-3">
-                      <div className="flex justify-between text-sm border rounded-lg p-3">
-                        <span>First-time Consumers</span>
-                        <span className="font-medium">
+                    <div className="space-y-2.5">
+                      <div
+                        className="flex justify-between text-sm rounded-lg p-3"
+                        style={{ border: "1px solid var(--spark-border)" }}
+                      >
+                        <span style={{ color: "var(--spark-text-secondary)" }}>
+                          First-time Consumers
+                        </span>
+                        <span
+                          className="font-medium tab-num"
+                          style={{ color: "var(--spark-text)" }}
+                        >
                           {firstTimeConsumers}
                         </span>
                       </div>
-                      <div className="flex justify-between text-sm border rounded-lg p-3">
-                        <span>Brand Aware Consumers</span>
-                        <span className="font-medium">
+                      <div
+                        className="flex justify-between text-sm rounded-lg p-3"
+                        style={{ border: "1px solid var(--spark-border)" }}
+                      >
+                        <span style={{ color: "var(--spark-text-secondary)" }}>
+                          Brand Aware Consumers
+                        </span>
+                        <span
+                          className="font-medium tab-num"
+                          style={{ color: "var(--spark-text)" }}
+                        >
                           {brandAwareConsumers}
                         </span>
                       </div>
-                      <div className="flex justify-between text-sm border rounded-lg p-3">
-                        <span>Willing to Purchase</span>
-                        <span className="font-medium">{willingToPurchase}</span>
+                      <div
+                        className="flex justify-between text-sm rounded-lg p-3"
+                        style={{ border: "1px solid var(--spark-border)" }}
+                      >
+                        <span style={{ color: "var(--spark-text-secondary)" }}>
+                          Willing to Purchase
+                        </span>
+                        <span
+                          className="font-medium tab-num"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {willingToPurchase}
+                        </span>
                       </div>
-                      <div className="flex justify-between text-sm border rounded-lg p-3">
-                        <span>Not Willing to Purchase</span>
-                        <span className="font-medium">
+                      <div
+                        className="flex justify-between text-sm rounded-lg p-3"
+                        style={{ border: "1px solid var(--spark-border)" }}
+                      >
+                        <span style={{ color: "var(--spark-text-secondary)" }}>
+                          Not Willing to Purchase
+                        </span>
+                        <span
+                          className="font-medium tab-num"
+                          style={{ color: "var(--spark-text)" }}
+                        >
                           {notWillingToPurchase}
                         </span>
                       </div>
@@ -815,11 +1121,21 @@ const RecapView = () => {
             {!isBaEventRecapTenant && (
               <KpiCardContainer
                 title="Sales Performance"
-                className="col-span-2"
-                icon={<ShoppingCart className="text-primary" />}
+                className="md:col-span-2"
+                icon={
+                  <ShoppingCart
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: "var(--spark-lime)" }}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                }
               >
                 {(recap.salesPerformance?.length ?? 0) === 0 ? (
-                  <p className="text-sm text-base-content/60">
+                  <p
+                    className="text-sm m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
                     No sales performance recorded for this event.
                   </p>
                 ) : (
@@ -827,11 +1143,21 @@ const RecapView = () => {
                     {recap.salesPerformance.map((item) => (
                       <div
                         key={item.id}
-                        className="border border-base-100/30 rounded-xl p-4 space-y-2 bg-base-200/20 shadow-sm"
+                        className="rounded-xl p-4 space-y-2"
+                        style={{
+                          background: "var(--spark-bg)",
+                          border: "1px solid var(--spark-border)",
+                        }}
                       >
                         <div className="flex items-center gap-3">
                           {item.product?.image && (
-                            <div className="w-12 h-12 bg-white rounded-lg p-1">
+                            <div
+                              className="w-12 h-12 rounded-lg p-1 shrink-0"
+                              style={{
+                                background: "var(--spark-surface)",
+                                border: "1px solid var(--spark-border)",
+                              }}
+                            >
                               <img
                                 src={item.product.image}
                                 alt={item.product.name}
@@ -839,15 +1165,21 @@ const RecapView = () => {
                               />
                             </div>
                           )}
-                          <p className="font-semibold">
+                          <p
+                            className="font-semibold text-sm m-0"
+                            style={{ color: "var(--spark-text)" }}
+                          >
                             {item.product?.name ?? "—"}
                           </p>
                         </div>
                         <div className="flex justify-between text-sm">
-                          <span className="text-base-content/60">
+                          <span style={{ color: "var(--spark-text-meta)" }}>
                             Type: {item.typeOfGood?.name ?? "—"}
                           </span>
-                          <span className="font-bold text-primary">
+                          <span
+                            className="font-bold tab-num"
+                            style={{ color: "var(--spark-lime)" }}
+                          >
                             ${item.price?.toFixed(2)}
                           </span>
                         </div>
@@ -861,11 +1193,21 @@ const RecapView = () => {
             {!isBaEventRecapTenant && (
               <KpiCardContainer
                 title="Product Samples"
-                className="col-span-2"
-                icon={<Package className="text-primary" />}
+                className="md:col-span-2"
+                icon={
+                  <Package
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: "var(--spark-lime)" }}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                }
               >
                 {(recap.productSamples?.length ?? 0) === 0 ? (
-                  <p className="text-sm text-base-content/60">
+                  <p
+                    className="text-sm m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
                     No product samples recorded for this event.
                   </p>
                 ) : (
@@ -873,11 +1215,21 @@ const RecapView = () => {
                     {recap.productSamples.map((item) => (
                       <div
                         key={item.id}
-                        className="border border-base-100/30 rounded-xl p-4 space-y-2 bg-base-200/20 shadow-sm transition hover:border-primary/20"
+                        className="rounded-xl p-4 space-y-2"
+                        style={{
+                          background: "var(--spark-bg)",
+                          border: "1px solid var(--spark-border)",
+                        }}
                       >
                         <div className="flex items-center gap-3">
                           {item.product?.image && (
-                            <div className="w-12 h-12 bg-white rounded-lg p-1">
+                            <div
+                              className="w-12 h-12 rounded-lg p-1 shrink-0"
+                              style={{
+                                background: "var(--spark-surface)",
+                                border: "1px solid var(--spark-border)",
+                              }}
+                            >
                               <img
                                 src={item.product.image}
                                 alt={item.product.name}
@@ -885,15 +1237,18 @@ const RecapView = () => {
                               />
                             </div>
                           )}
-                          <p className="font-semibold">
+                          <p
+                            className="font-semibold text-sm m-0"
+                            style={{ color: "var(--spark-text)" }}
+                          >
                             {item.product?.name ?? "—"}
                           </p>
                         </div>
-                        <div className="flex justify-between items-center text-sm pt-2">
-                          <span className="text-base-content/60">
+                        <div className="flex justify-between items-center text-sm pt-1">
+                          <span style={{ color: "var(--spark-text-meta)" }}>
                             Quantity Distributed
                           </span>
-                          <span className="badge badge-primary badge-sm font-bold">
+                          <span className="chip chip-lime tab-num">
                             {item.quantity}
                           </span>
                         </div>
@@ -908,13 +1263,23 @@ const RecapView = () => {
           {/* ======================================================
           FEEDBACK
       ====================================================== */}
-          <div className="grid lg:grid-cols-2 gap-6">
+          <div className="grid lg:grid-cols-2 gap-5 mb-6">
             <KpiCardContainer
               title="Account Feedback"
-              icon={<ClipboardList className="text-primary" />}
+              icon={
+                <ClipboardList
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: "var(--spark-lime)" }}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              }
             >
               {(recap.accountFeedback?.length ?? 0) === 0 ? (
-                <p className="text-sm text-base-content/60">
+                <p
+                  className="text-sm m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
                   No account feedback recorded for this event.
                 </p>
               ) : (
@@ -931,14 +1296,24 @@ const RecapView = () => {
                     return (
                       <div
                         key={item.id}
-                        className="border border-base-200 rounded-xl p-4 space-y-3"
+                        className="rounded-xl p-4 space-y-3"
+                        style={{
+                          background: "var(--spark-bg)",
+                          border: "1px solid var(--spark-border)",
+                        }}
                       >
                         {hasDoDifferently && (
                           <div className="space-y-1">
-                            <p className="text-xs uppercase text-base-content/60">
+                            <p
+                              className="text-xs font-medium m-0"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
                               What would have been done differently?
                             </p>
-                            <p className="text-sm text-base-content/80">
+                            <p
+                              className="text-sm m-0"
+                              style={{ color: "var(--spark-text-secondary)" }}
+                            >
                               {item.doDifferentlyFeedback}
                             </p>
                           </div>
@@ -946,10 +1321,16 @@ const RecapView = () => {
 
                         {hasCorpoCard && (
                           <div className="space-y-1">
-                            <p className="text-xs uppercase text-base-content/60">
+                            <p
+                              className="text-xs font-medium m-0"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
                               Was Corporate Card Used?
                             </p>
-                            <p className="text-sm text-base-content/80">
+                            <p
+                              className="text-sm m-0"
+                              style={{ color: "var(--spark-text-secondary)" }}
+                            >
                               {item.wasCorpoCardUsed ? "Yes" : "No"}
                             </p>
                           </div>
@@ -963,10 +1344,20 @@ const RecapView = () => {
 
             <KpiCardContainer
               title="Consumer Feedback"
-              icon={<MessageSquare className="text-primary" />}
+              icon={
+                <MessageSquare
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: "var(--spark-lime)" }}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              }
             >
               {(recap.consumerFeedback?.length ?? 0) === 0 ? (
-                <p className="text-sm text-base-content/60">
+                <p
+                  className="text-sm m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
                   No consumer feedback recorded for this event.
                 </p>
               ) : (
@@ -982,15 +1373,25 @@ const RecapView = () => {
                     return (
                       <div
                         key={item.id}
-                        className="border border-base-200 rounded-xl p-4 space-y-2"
+                        className="rounded-xl p-4 space-y-3"
+                        style={{
+                          background: "var(--spark-bg)",
+                          border: "1px solid var(--spark-border)",
+                        }}
                       >
                         {/* FEEDBACK */}
                         {hasFeedback && (
                           <div className="space-y-1">
-                            <p className="text-xs uppercase text-base-content/60">
+                            <p
+                              className="text-xs font-medium m-0"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
                               Feedback
                             </p>
-                            <p className="text-sm text-base-content/80">
+                            <p
+                              className="text-sm m-0"
+                              style={{ color: "var(--spark-text-secondary)" }}
+                            >
                               {item.feedback}
                             </p>
                           </div>
@@ -999,10 +1400,19 @@ const RecapView = () => {
                         {/* QUOTES */}
                         {hasQuotes && (
                           <div className="space-y-1">
-                            <p className="text-xs uppercase text-base-content/60">
+                            <p
+                              className="text-xs font-medium m-0"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
                               Quotes
                             </p>
-                            <div className="border-l-2 border-primary pl-4 text-sm text-base-content/80 italic">
+                            <div
+                              className="border-l-2 pl-4 text-sm italic"
+                              style={{
+                                borderColor: "var(--spark-lime)",
+                                color: "var(--spark-text-secondary)",
+                              }}
+                            >
                               {item.quotes}
                             </div>
                           </div>
@@ -1017,20 +1427,36 @@ const RecapView = () => {
             {canViewMarketContext && (
               <KpiCardContainer
                 title="Market Context"
-                icon={<MapPinHouse className="text-primary" />}
+                icon={
+                  <MapPinHouse
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: "var(--spark-lime)" }}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                }
               >
                 {!hasMarketContext ? (
-                  <p className="text-sm text-base-content/60">
+                  <p
+                    className="text-sm m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
                     No market context recorded for this event.
                   </p>
                 ) : (
                   <div className="space-y-4">
                     {recap.trafficDescription && (
                       <div className="space-y-1">
-                        <p className="text-xs uppercase text-base-content/60">
+                        <p
+                          className="text-xs font-medium m-0"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
                           Traffic Description
                         </p>
-                        <p className="text-sm text-base-content/80">
+                        <p
+                          className="text-sm m-0"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
                           {recap.trafficDescription}
                         </p>
                       </div>
@@ -1038,10 +1464,16 @@ const RecapView = () => {
 
                     {recap.competitivePresence && (
                       <div className="space-y-1">
-                        <p className="text-xs uppercase text-base-content/60">
+                        <p
+                          className="text-xs font-medium m-0"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
                           Competitive Presence
                         </p>
-                        <p className="text-sm text-base-content/80">
+                        <p
+                          className="text-sm m-0"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
                           {recap.competitivePresence}
                         </p>
                       </div>
@@ -1055,121 +1487,169 @@ const RecapView = () => {
           {/* ======================================================
           GALLERY
       ====================================================== */}
-
-          <div className="card bg-base-300/50 mb-8">
-            <div className="card-body space-y-8">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-semibold">Event Gallery</h2>
-                <span className="text-sm text-base-content/60">
-                  {flatImages.length} photos
-                </span>
-              </div>
-
-              {categoriesWithImages.length === 0 ? (
-                <div className="alert alert-info">
-                  No images uploaded for this recap.
-                </div>
-              ) : (
-                categoriesWithImages.map((category) => (
-                  <div key={category.name} className="space-y-4">
-                    {/* CATEGORY HEADER */}
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-lg font-semibold">{category.name}</h3>
-                      <span className="badge badge-outline">
-                        {category.imageFiles.length}
-                      </span>
-                    </div>
-
-                    {category.imageFiles.length === 0 ? (
-                      <p className="text-sm text-base-content/60">
-                        No images in this category.
-                      </p>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {category.imageFiles.map((file) => {
-                          const globalIndex = flatImages.findIndex(
-                            (f) => f.id === file.id,
-                          );
-
-                          return (
-                            <Gallery3DCard
-                              key={file.id}
-                              src={imageSources[file.id] ?? file.file ?? ""}
-                              alt={file.name}
-                              debugName={file.name}
-                              isLoading={
-                                isHeicFile(file) &&
-                                !imageSources[file.id] &&
-                                convertingImageIds.includes(file.id)
-                              }
-                              onClick={() => setPreviewIndex(globalIndex)}
-                            />
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {category.pdfFiles.length > 0 && (
-                      <div className="space-y-4">
-                        <h4 className="text-base font-semibold">PDFs</h4>
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                          {category.pdfFiles.map((file) => (
-                            <div
-                              key={file.id}
-                              className="border border-base-200 rounded-xl p-4 space-y-3"
-                            >
-                              <div className="flex items-center justify-between gap-3">
-                                <p className="font-medium">
-                                  {file.name || "PDF"}
-                                </p>
-                                <a
-                                  className="btn btn-outline btn-xs rounded-full"
-                                  href={file.file ?? ""}
-                                  download
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  Download
-                                </a>
-                              </div>
-                              <div className="w-full aspect-4/3 rounded-lg overflow-hidden border border-base-300 bg-base-100">
-                                <iframe
-                                  src={file.file ?? ""}
-                                  title={file.name || "PDF preview"}
-                                  className="w-full h-full"
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))
-              )}
+          <div
+            className="spark-card p-5 md:p-6 space-y-6"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                className="text-lg font-semibold m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Event Gallery
+              </h2>
+              <span
+                className="text-xs font-medium tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {flatImages.length} photos
+              </span>
             </div>
-          </div>
 
-          </RecapDocument>
-          {/* ======================================================
+            {categoriesWithImages.length === 0 ? (
+              <div
+                className="rounded-xl p-4 text-sm"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                }}
+              >
+                No images uploaded for this recap.
+              </div>
+            ) : (
+              categoriesWithImages.map((category) => (
+                <div key={category.name} className="space-y-4">
+                  {/* CATEGORY HEADER */}
+                  <div className="flex items-center gap-2.5">
+                    <h3
+                      className="text-base font-semibold m-0"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {category.name}
+                    </h3>
+                    <span className="chip chip-muted tab-num">
+                      {category.imageFiles.length}
+                    </span>
+                  </div>
+
+                  {category.imageFiles.length === 0 ? (
+                    <p
+                      className="text-sm m-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      No images in this category.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                      {category.imageFiles.map((file) => {
+                        const globalIndex = flatImages.findIndex(
+                          (f) => f.id === file.id,
+                        );
+
+                        return (
+                          <Gallery3DCard
+                            key={file.id}
+                            src={imageSources[file.id] ?? file.file ?? ""}
+                            alt={file.name}
+                            debugName={file.name}
+                            isLoading={
+                              isHeicFile(file) &&
+                              !imageSources[file.id] &&
+                              convertingImageIds.includes(file.id)
+                            }
+                            onClick={() => setPreviewIndex(globalIndex)}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {category.pdfFiles.length > 0 && (
+                    <div className="space-y-4">
+                      <h4
+                        className="text-sm font-semibold m-0"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        PDFs
+                      </h4>
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        {category.pdfFiles.map((file) => (
+                          <div
+                            key={file.id}
+                            className="rounded-xl p-4 space-y-3"
+                            style={{
+                              background: "var(--spark-bg)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            <div className="flex items-center justify-between gap-3">
+                              <p
+                                className="font-medium text-sm m-0 truncate"
+                                style={{ color: "var(--spark-text)" }}
+                              >
+                                {file.name || "PDF"}
+                              </p>
+                              <a
+                                className="spark-btn-ghost !py-1 !px-3 !text-xs shrink-0"
+                                href={file.file ?? ""}
+                                download
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <FileDown
+                                  className="w-3.5 h-3.5"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                                <span>Download</span>
+                              </a>
+                            </div>
+                            <div
+                              className="w-full aspect-4/3 rounded-lg overflow-hidden"
+                              style={{
+                                background: "var(--spark-surface)",
+                                border: "1px solid var(--spark-border)",
+                              }}
+                            >
+                              <iframe
+                                src={file.file ?? ""}
+                                title={file.name || "PDF preview"}
+                                className="w-full h-full"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </RecapDocument>
+
+        {/* ======================================================
           IMAGE PREVIEW MODAL
       ====================================================== */}
-          {currentPreview && (
-            <ImagePreviewModal
-              image={{
-                name: currentPreview.name,
-                file: currentPreviewSrc,
-              }}
-              images={flatImages.map((file) => ({
-                name: file.name,
-                file: imageSources[file.id] ?? file.file ?? "",
-              }))}
-              index={previewIndex ?? 0}
-              onClose={closePreview}
-              onIndex={setPreviewIndex}
-            />
-          )}
-        </div>
+        {currentPreview && (
+          <ImagePreviewModal
+            image={{
+              name: currentPreview.name,
+              file: currentPreviewSrc,
+            }}
+            images={flatImages.map((file) => ({
+              name: file.name,
+              file: imageSources[file.id] ?? file.file ?? "",
+            }))}
+            index={previewIndex ?? 0}
+            onClose={closePreview}
+            onIndex={setPreviewIndex}
+          />
+        )}
       </div>
     </Layout>
   );

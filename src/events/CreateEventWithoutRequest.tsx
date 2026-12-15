@@ -1,6 +1,8 @@
 import { Suspense, useMemo } from "react";
 import Layout from "@/layout/Layout";
-import Loading from "@/shared/Loading";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import { AlertTriangle } from "lucide-react";
 import CatalogsProvider from "@/shared/CatalogsProvider";
 import EventForm from "./components/EventForm";
 import { TimezonesQuery } from "@/api/queries/TimezonesQuery";
@@ -253,7 +255,7 @@ const CreateEventWithoutRequestContent = () => {
             catalogLoading.retailers ||
             catalogLoading.requestStoreManagers
           ) {
-            return <Loading />;
+            return <PanelSkeleton label="Loading event catalogs" />;
           }
 
           if (
@@ -263,10 +265,30 @@ const CreateEventWithoutRequestContent = () => {
             catalogErrors.requestStoreManagers
           ) {
             return (
-              <div className="alert alert-error">
-                <span>
-                  Unable to load catalogs for this tenant. Please try again.
-                </span>
+              <div className="spark-page spark-fade-in spark-scale w-full max-w-5xl space-y-5">
+                <SparkPageHeader
+                  title="Create event"
+                  support="Schedule a standalone event without a prior request."
+                />
+                <div
+                  role="alert"
+                  className="spark-card max-w-2xl p-5 flex items-center gap-3"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  <AlertTriangle
+                    size={16}
+                    strokeWidth={1.75}
+                    style={{ color: "var(--spark-orange)" }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-sm">
+                    Unable to load catalogs for this tenant. Please try again.
+                  </span>
+                </div>
               </div>
             );
           }
@@ -303,7 +325,7 @@ const CreateEventWithoutRequestContent = () => {
 
 const CreateEventWithoutRequest = () => (
   <Layout>
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PanelSkeleton label="Loading event form" />}>
       <CreateEventWithoutRequestContent />
     </Suspense>
   </Layout>

@@ -39,6 +39,7 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { SparkInfoTip } from "@/shared/SparkInfoTip";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import { LeafTabs } from "@/motion/LeafTabs";
 import ChartBlock from "@/components/charts/ChartBlock";
 import { barSeries, chartOptions, chartSurface, seriesColor } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
@@ -78,16 +79,6 @@ const RoiMetricExplainer: React.FC<{
   </span>
 );
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
-const FIELD_STYLE = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
-const PRIMARY_BTN_STYLE = {
-  background: "var(--spark-lime)",
-  color: "var(--spark-on-accent)",
-  border: "1px solid var(--spark-lime)",
-} as const;
 
 const GROUP_OPTIONS = [
   { key: "retailer", label: "Retailer" },
@@ -359,6 +350,9 @@ const PacingBody: React.FC<{
   const projected = Number(pacing.projectedAmount || 0);
   const elapsedPct = Number(pacing.elapsedPct || 0);
   const spendPct = target > 0 ? Math.min(projected / target, 1.25) : 0;
+  const scopedTargets = (pacing.targets ?? []).filter(
+    (t) => t.scopeType !== "workspace",
+  );
 
   const saveTarget = () => {
     setBanner(null);
@@ -484,7 +478,7 @@ const PacingBody: React.FC<{
           >
             <div className="min-w-0">
               <p
-                className="text-[11px] font-semibold uppercase tracking-wider m-0"
+                className="text-xs font-semibold m-0"
                 style={{
                   color:
                     varianceReadout.direction === "over"
@@ -494,7 +488,7 @@ const PacingBody: React.FC<{
                         : "var(--spark-ok-ink, #14532d)",
                 }}
               >
-                Projected Month-End Variance
+                Projected month-end variance
               </p>
               <p
                 className="text-sm font-bold tab-num m-0 mt-0.5"
@@ -522,8 +516,8 @@ const PacingBody: React.FC<{
             }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={META}>
-                <span>New-to-Brand Customer Acquisition Economics</span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={META}>
+                <span>New-to-Brand customer acquisition economics</span>
                 <RoiMetricExplainer
                   id="ntb"
                   term="New-to-Brand (NTB) Triers & Cost / NTB"
@@ -531,14 +525,14 @@ const PacingBody: React.FC<{
                   formula="Cost / NTB Trier = Demo spend ÷ New-to-Brand triers"
                 />
               </span>
-              <span className="text-[11px]" style={META}>
+              <span className="text-xs" style={META}>
                 First-time triers recruited vs. existing brand buyers
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <p className="text-xs m-0" style={META}>
-                  % New-to-Brand Shoppers
+                  % New-to-Brand shoppers
                 </p>
                 <p
                   className="display text-xl font-bold tab-num m-0 mt-0.5"
@@ -549,14 +543,14 @@ const PacingBody: React.FC<{
                     : "—"}
                 </p>
                 {pacing.ntbConsumers > 0 ? (
-                  <p className="text-[11px] tab-num m-0 mt-0.5" style={META}>
+                  <p className="text-xs tab-num m-0 mt-0.5" style={META}>
                     {pacing.ntbConsumers.toLocaleString("en-US")} brand-new triers
                   </p>
                 ) : null}
               </div>
               <div>
                 <p className="text-xs m-0" style={META}>
-                  Cost / New-to-Brand Trier
+                  Cost / New-to-Brand trier
                 </p>
                 <p
                   className="display text-xl font-bold tab-num m-0 mt-0.5"
@@ -564,13 +558,13 @@ const PacingBody: React.FC<{
                 >
                   {money(pacing.costPerNtbTrier)}
                 </p>
-                <p className="text-[11px] m-0 mt-0.5" style={META}>
+                <p className="text-xs m-0 mt-0.5" style={META}>
                   Demo spend per new customer acquired
                 </p>
               </div>
               <div>
                 <p className="text-xs m-0" style={META}>
-                  Top New-Customer Recruiter
+                  Top new-customer recruiter
                 </p>
                 {(() => {
                   const topRecruiter = [...pacing.leaderboard]
@@ -589,7 +583,7 @@ const PacingBody: React.FC<{
                         {topRecruiter.groupLabel} ·{" "}
                         {topRecruiter.ntbSharePct!.toFixed(1)}% NTB
                       </p>
-                      <p className="text-[11px] tab-num m-0 mt-0.5" style={META}>
+                      <p className="text-xs tab-num m-0 mt-0.5" style={META}>
                         {topRecruiter.costPerNtbTrier
                           ? `${money(topRecruiter.costPerNtbTrier)} / new trier`
                           : `${topRecruiter.ntbConsumers ?? 0} first-time shoppers`}
@@ -611,8 +605,7 @@ const PacingBody: React.FC<{
             <label className="text-xs font-medium">
               <span style={META}>Workspace monthly target</span>
               <input
-                className="block mt-1 rounded-lg px-3 py-2 w-40 tab-num text-sm"
-                style={FIELD_STYLE}
+                className="spark-input block mt-1 rounded-lg px-3 py-2 w-40 tab-num text-sm"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="5000.00"
@@ -620,8 +613,7 @@ const PacingBody: React.FC<{
             </label>
             <button
               type="button"
-              className="rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
-              style={PRIMARY_BTN_STYLE}
+              className="spark-btn-primary !px-4 !py-2 !text-xs"
               disabled={saving}
               onClick={saveTarget}
             >
@@ -711,9 +703,6 @@ const PacingBody: React.FC<{
       ) : null}
 
       {(() => {
-        const scopedTargets = (pacing.targets ?? []).filter(
-          (t) => t.scopeType !== "workspace",
-        );
         const saveScopedCap = () => {
           const label = capScopeLabel.trim();
           if (!label || !capAmount.trim()) return;
@@ -775,8 +764,7 @@ const PacingBody: React.FC<{
                     onChange={(e) =>
                       setCapScopeType(e.target.value as "retailer" | "market")
                     }
-                    className="block rounded-lg px-3 py-2"
-                    style={FIELD_STYLE}
+                    className="spark-input block rounded-lg px-3 py-2 text-xs"
                   >
                     <option value="retailer">Retailer</option>
                     <option value="market">Market</option>
@@ -794,8 +782,7 @@ const PacingBody: React.FC<{
                         ? "Whole Foods Market"
                         : "Austin, TX"
                     }
-                    className="block rounded-lg px-3 py-2 w-48"
-                    style={FIELD_STYLE}
+                    className="spark-input block rounded-lg px-3 py-2 w-48 text-xs"
                   />
                 </label>
                 <label className="space-y-1">
@@ -804,8 +791,7 @@ const PacingBody: React.FC<{
                     value={capAmount}
                     onChange={(e) => setCapAmount(e.target.value)}
                     placeholder="2500.00"
-                    className="block rounded-lg px-3 py-2 w-32 tab-num"
-                    style={FIELD_STYLE}
+                    className="spark-input block rounded-lg px-3 py-2 w-32 text-xs tab-num"
                   />
                 </label>
                 <label className="space-y-1 flex-1 min-w-[160px]">
@@ -814,16 +800,14 @@ const PacingBody: React.FC<{
                     value={capNotes}
                     onChange={(e) => setCapNotes(e.target.value)}
                     placeholder="Q4 promo push"
-                    className="block w-full rounded-lg px-3 py-2"
-                    style={FIELD_STYLE}
+                    className="spark-input block w-full rounded-lg px-3 py-2 text-xs"
                   />
                 </label>
                 <button
                   type="button"
                   disabled={saving || !capScopeLabel.trim() || !capAmount.trim()}
                   onClick={saveScopedCap}
-                  className="rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
-                  style={PRIMARY_BTN_STYLE}
+                  className="spark-btn-primary !px-4 !py-2 !text-xs"
                 >
                   Add cap
                 </button>
@@ -853,7 +837,14 @@ const PacingBody: React.FC<{
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="chip chip-sm chip-muted uppercase">
+                          <span
+                            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium capitalize"
+                            style={{
+                              background: "var(--spark-surface)",
+                              color: "var(--spark-text-meta)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
                             {t.scopeType}
                           </span>
                           <p className="font-bold text-sm mt-1">{t.scopeLabel}</p>
@@ -871,8 +862,7 @@ const PacingBody: React.FC<{
                                 },
                               });
                             }}
-                            className="px-2 py-0.5 rounded font-semibold cursor-pointer"
-                            style={FIELD_STYLE}
+                            className="spark-btn-ghost !px-2 !py-0.5 !text-xs font-semibold"
                           >
                             Remove
                           </button>
@@ -948,7 +938,7 @@ const PacingBody: React.FC<{
               <div className="relative flex items-center">
                 <Search
                   size={13}
-                  strokeWidth={1.85}
+                  strokeWidth={1.75}
                   className="pointer-events-none absolute left-2.5"
                   style={META}
                 />
@@ -958,8 +948,7 @@ const PacingBody: React.FC<{
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={`Filter ${groupBy === "market" ? "markets" : groupBy === "sku" ? "SKUs" : "retailers"}…`}
                   aria-label="Filter ROI leaderboard"
-                  className="rounded-lg pl-8 pr-7 py-1 text-xs w-44 sm:w-52 outline-none"
-                  style={FIELD_STYLE}
+                  className="spark-input rounded-lg pl-8 pr-7 py-1.5 text-xs w-44 sm:w-52 outline-none"
                 />
                 {searchQuery ? (
                   <button
@@ -969,7 +958,7 @@ const PacingBody: React.FC<{
                     className="absolute right-2 inline-flex items-center justify-center cursor-pointer bg-transparent border-0 p-0"
                     style={META}
                   >
-                    <X size={12.5} strokeWidth={2} />
+                    <X size={13} strokeWidth={1.75} />
                   </button>
                 ) : null}
               </div>
@@ -978,17 +967,17 @@ const PacingBody: React.FC<{
                 type="button"
                 data-testid="roi-copy-reallocation-brief-btn"
                 onClick={() => void handleCopyRoiBrief()}
-                className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 {briefCopied ? (
                   <>
-                    <Check size={12.5} aria-hidden="true" />
+                    <Check size={13} strokeWidth={1.75} aria-hidden="true" />
                     <span>Copied brief</span>
                   </>
                 ) : (
                   <>
-                    <Copy size={12.5} aria-hidden="true" />
-                    <span>Copy ROI &amp; Reallocation Brief</span>
+                    <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Copy ROI &amp; reallocation brief</span>
                   </>
                 )}
               </button>
@@ -1032,9 +1021,9 @@ const PacingBody: React.FC<{
                     }),
                   )
                 }
-                className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <Download size={12.5} aria-hidden="true" />
+                <Download size={13} strokeWidth={1.75} aria-hidden="true" />
                 <span>Export CSV</span>
               </button>
             </div>
@@ -1045,7 +1034,258 @@ const PacingBody: React.FC<{
             No visits in this month yet.
           </p>
         ) : (
-          <div className="max-h-[68vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
+          <>
+          {/* Mobile stacked ROI efficiency cards */}
+          <div
+            data-testid="roi-pacing-mobile-cards"
+            className="md:hidden space-y-3"
+          >
+            {visibleLeaderboard.length === 0 ? (
+              <div className="py-6 text-center text-xs" style={META}>
+                No rows match “{searchQuery.trim()}”.{" "}
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Clear filter
+                </button>
+              </div>
+            ) : (
+              visibleLeaderboard.map((row) => {
+                const displayGroup = formatRoiGroupDisplayLabel(row.groupLabel);
+                const eff = computeRowEfficiencyIndex(row, efficiencyBaseline);
+                const isLowSample = row.visitCount > 0 && row.visitCount < 3;
+                const isNamedGroup =
+                  displayGroup !== "Unassigned / Direct" &&
+                  displayGroup.trim().length > 0;
+                const isTopEfficiency =
+                  !isLowSample && eff.ratio != null && eff.ratio >= 1.0;
+                const rowCapTarget = scopedTargets.find(
+                  (t) =>
+                    t.scopeLabel.toLowerCase() ===
+                      row.groupLabel.toLowerCase() ||
+                    t.scopeKey.toLowerCase() === row.groupKey.toLowerCase(),
+                );
+                const capSpent = Number(row.demoDollars || 0);
+                const capLimit = Number(rowCapTarget?.targetAmount || 0);
+                const capPct =
+                  capLimit > 0 ? Math.round((capSpent / capLimit) * 100) : 0;
+                const targetStatusText = rowCapTarget
+                  ? capPct > 100
+                    ? `Over cap · ${capPct}%`
+                    : `On cap · ${capPct}%`
+                  : statusLabel(pacing.paceStatus);
+                const targetStatusTone = rowCapTarget
+                  ? capPct > 100
+                    ? "over_booked"
+                    : "on_track"
+                  : pacing.paceStatus;
+                return (
+                  <article
+                    key={row.groupKey}
+                    className="rounded-xl p-3.5 space-y-2.5"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border:
+                        "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold truncate m-0">
+                          {displayGroup}
+                        </p>
+                        <p className="text-xs tab-num m-0 mt-0.5" style={META}>
+                          {row.visitCount} visit{row.visitCount === 1 ? "" : "s"}
+                          {row.units != null
+                            ? ` · ${row.units.toLocaleString("en-US")} units`
+                            : ""}
+                          {row.salesDollars
+                            ? ` · ${money(row.salesDollars)} sales`
+                            : ""}
+                        </p>
+                      </div>
+                      <span
+                        className="shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap tab-num"
+                        style={statusStyle(targetStatusTone)}
+                      >
+                        {targetStatusText}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {eff.badgeLabel ? (
+                        <span
+                          data-efficiency-badge="true"
+                          className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num whitespace-nowrap"
+                          style={
+                            !isLowSample && eff.tone === "positive"
+                              ? {
+                                  background: "var(--spark-ok-bg)",
+                                  color: "var(--spark-ok-ink)",
+                                  border: "1px solid var(--spark-ok-border)",
+                                }
+                              : eff.tone === "below"
+                                ? {
+                                    background: "var(--spark-warn-bg)",
+                                    color: "var(--spark-warn-ink)",
+                                    border: "1px solid var(--spark-warn-border)",
+                                  }
+                                : {
+                                    background: "var(--spark-surface)",
+                                    color: "var(--spark-text-secondary)",
+                                    border: "1px solid var(--spark-border)",
+                                  }
+                          }
+                        >
+                          {eff.badgeLabel}
+                        </span>
+                      ) : null}
+                      {isLowSample ? (
+                        <span
+                          className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium tab-num whitespace-nowrap"
+                          style={{
+                            background: "var(--spark-surface)",
+                            color: "var(--spark-text-meta)",
+                            border: "1px solid var(--spark-border)",
+                          }}
+                          title="Low sample size (fewer than 3 visits)"
+                        >
+                          Low sample · n={row.visitCount}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      <div
+                        className="rounded-lg px-2.5 py-1.5"
+                        style={{
+                          background: "var(--spark-surface)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <span className="block text-xs" style={META}>
+                          Spend
+                        </span>
+                        <span className="block font-semibold tab-num mt-0.5">
+                          {money(row.demoDollars)}
+                        </span>
+                      </div>
+                      <div
+                        className="rounded-lg px-2.5 py-1.5"
+                        style={{
+                          background: "var(--spark-surface)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <span className="block text-xs" style={META}>
+                          Units / $
+                        </span>
+                        <span className="block font-semibold tab-num mt-0.5">
+                          {rate(row.unitsPerDollar)}
+                        </span>
+                      </div>
+                      <div
+                        className="rounded-lg px-2.5 py-1.5"
+                        style={{
+                          background: "var(--spark-surface)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <span className="block text-xs" style={META}>
+                          Rev / $
+                        </span>
+                        <span className="block font-semibold tab-num mt-0.5">
+                          {rate(row.revenuePerDollar)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {eff.barPct > 0 ? (
+                      <div
+                        className="h-1.5 rounded-sm overflow-hidden"
+                        style={{
+                          background: "rgba(var(--spark-ink-rgb),0.07)",
+                        }}
+                        title={`Efficiency index: ${eff.badgeLabel ?? ""}`}
+                      >
+                        <div
+                          className="h-full rounded-sm"
+                          style={{
+                            width: `${eff.barPct}%`,
+                            background:
+                              eff.tone === "below"
+                                ? "var(--spark-orange, #d97706)"
+                                : isLowSample
+                                  ? "var(--spark-text-meta)"
+                                  : "var(--spark-lime)",
+                          }}
+                        />
+                      </div>
+                    ) : null}
+
+                    {(row.ntbSharePct != null ||
+                      row.note ||
+                      (isNamedGroup &&
+                        (groupBy === "retailer" ||
+                          groupBy === "sku" ||
+                          groupBy === "market") &&
+                        (isTopEfficiency || eff.ratio == null))) ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
+                        <span className="tab-num" style={META}>
+                          {row.ntbSharePct != null
+                            ? `NTB ${row.ntbSharePct.toFixed(1)}% · ${money(row.costPerNtbTrier)} / NTB`
+                            : row.note || ""}
+                        </span>
+                        {isNamedGroup &&
+                        (groupBy === "retailer" ||
+                          groupBy === "sku" ||
+                          groupBy === "market") &&
+                        (isTopEfficiency || eff.ratio == null) ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (groupBy === "retailer") {
+                                const bannerName =
+                                  extractRetailerBannerName(row.groupLabel) ||
+                                  row.groupLabel;
+                                useBuyerPackStore.getState().openBuyerPack({
+                                  retailer: bannerName,
+                                  startDate: pacing.month,
+                                  endDate: pacing.monthEnd,
+                                  autoGenerate: true,
+                                });
+                              } else if (groupBy === "sku") {
+                                useBuyerPackStore.getState().openBuyerPack({
+                                  skuFocus: [row.groupLabel],
+                                  startDate: pacing.month,
+                                  endDate: pacing.monthEnd,
+                                });
+                              } else {
+                                useBuyerPackStore.getState().openBuyerPack({
+                                  market: row.groupLabel,
+                                  startDate: pacing.month,
+                                  endDate: pacing.monthEnd,
+                                });
+                              }
+                            }}
+                            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                          >
+                            <Presentation size={12} strokeWidth={1.75} aria-hidden="true" />
+                            <span>Build Buyer Deck</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          <div className="hidden md:block max-h-[68vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
             <table className="w-full text-sm">
               <thead
                 className="sticky top-0 z-[2] bg-[var(--spark-surface)]"
@@ -1113,7 +1353,7 @@ const PacingBody: React.FC<{
                           }}
                         >
                           <span>{col.label}</span>
-                          <ArrowDownUp size={11} strokeWidth={1.85} aria-hidden />
+                          <ArrowDownUp size={12} strokeWidth={1.75} aria-hidden />
                         </button>
                       </th>
                     );
@@ -1184,7 +1424,7 @@ const PacingBody: React.FC<{
                             {eff.badgeLabel ? (
                               <span
                                 data-efficiency-badge="true"
-                                className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold tab-num whitespace-nowrap"
+                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num whitespace-nowrap"
                                 style={
                                   !isLowSample && eff.tone === "positive"
                                     ? {
@@ -1211,7 +1451,7 @@ const PacingBody: React.FC<{
                             {isLowSample ? (
                               <span
                                 data-testid="roi-low-sample-badge"
-                                className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium tab-num whitespace-nowrap"
+                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium tab-num whitespace-nowrap"
                                 style={{
                                   background: "var(--spark-surface-2)",
                                   color: "var(--spark-text-meta)",
@@ -1255,10 +1495,10 @@ const PacingBody: React.FC<{
                                     });
                                   }
                                 }}
-                                className="spark-btn-ghost !py-0.5 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                className="spark-btn-ghost !py-0.5 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                                 title={`Build Buyer Deck for ${displayGroup}`}
                               >
-                                <Presentation size={11} aria-hidden="true" />
+                                <Presentation size={12} strokeWidth={1.75} aria-hidden="true" />
                                 <span>Build Buyer Deck</span>
                               </button>
                             ) : null}
@@ -1339,6 +1579,7 @@ const PacingBody: React.FC<{
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </div>
@@ -1446,18 +1687,18 @@ export const RoiPacingPage: React.FC = () => {
             data-testid="toggle-saved-views-btn"
             aria-expanded={savedViewsOpen}
             onClick={() => setSavedViewsOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold whitespace-nowrap"
             style={
               savedViewsOpen
                 ? {
                     background: "var(--spark-selected-bg)",
                     color: "var(--spark-selected-ink)",
-                    border: "1px solid transparent",
+                    borderColor: "transparent",
                   }
-                : FIELD_STYLE
+                : undefined
             }
           >
-            <Bookmark size={13} strokeWidth={1.85} aria-hidden="true" />
+            <Bookmark size={13} strokeWidth={1.75} aria-hidden="true" />
             <span>Saved views</span>
           </button>
         }
@@ -1515,8 +1756,7 @@ export const RoiPacingPage: React.FC = () => {
           <span style={META}>Month</span>
           <input
             type="month"
-            className="rounded-lg px-3 py-1.5 text-xs tab-num"
-            style={FIELD_STYLE}
+            className="spark-input rounded-lg px-3 py-1.5 text-xs tab-num"
             value={monthInputValue(month)}
             onChange={(e) => {
               const v = e.target.value;
@@ -1526,31 +1766,30 @@ export const RoiPacingPage: React.FC = () => {
         </label>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="pill-group" role="group" aria-label="Group leaderboard by">
-            {GROUP_OPTIONS.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => startTransition(() => setGroupBy(opt.key))}
-                className={`pill-btn ${groupBy === opt.key ? "on" : ""}`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <LeafTabs
+            size="sm"
+            ariaLabel="Group leaderboard by"
+            value={
+              (VALID_ROI_GROUPS.has(groupBy) ? groupBy : "retailer") as
+                | "retailer"
+                | "market"
+                | "sku"
+            }
+            onChange={(next) => startTransition(() => setGroupBy(next))}
+            options={GROUP_OPTIONS}
+          />
 
-          <div className="pill-group" role="group" aria-label="Sort leaderboard by">
-            {SORT_OPTIONS.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => startTransition(() => setSortBy(opt.key))}
-                className={`pill-btn ${sortBy === opt.key ? "on" : ""}`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <LeafTabs
+            size="sm"
+            ariaLabel="Sort leaderboard by"
+            value={
+              sortBy === "revenue_per_dollar"
+                ? "revenue_per_dollar"
+                : "units_per_dollar"
+            }
+            onChange={(next) => startTransition(() => setSortBy(next))}
+            options={SORT_OPTIONS}
+          />
         </div>
       </div>
       {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}

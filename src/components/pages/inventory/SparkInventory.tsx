@@ -26,7 +26,6 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import SparkSheet from "@/shared/SparkSheet";
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
@@ -72,6 +71,7 @@ import {
   type DemoKitQuickFilter,
 } from "./inventoryOpsHelpers";
 
+const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
 const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 const LazyRequestRestockSheet = lazy(() => import("./RequestRestockSheet"));
 
@@ -2229,16 +2229,18 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       ) : null}
 
       {/* Edit Stock Item Drawer */}
-      <SparkSheet
-        open={editingStock !== null}
-        onOpenChange={(open) => {
-          if (!open && !savingStock) setEditingStock(null);
-        }}
-        side="right"
-        title={editingStock ? `Edit ${editingStock.skuLabel}` : "Edit Stock Item"}
-        eyebrow="Sample Stock"
-        dismissDisabled={savingStock}
-        footer={
+      {editingStock !== null && (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={editingStock !== null}
+            onOpenChange={(open) => {
+              if (!open && !savingStock) setEditingStock(null);
+            }}
+            side="right"
+            title={editingStock ? `Edit ${editingStock.skuLabel}` : "Edit Stock Item"}
+            eyebrow="Sample Stock"
+            dismissDisabled={savingStock}
+            footer={
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -2352,19 +2354,23 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             />
           </label>
         </form>
-      </SparkSheet>
+          </SparkSheet>
+        </Suspense>
+      )}
 
       {/* Edit Demo Kit Drawer */}
-      <SparkSheet
-        open={editingKit !== null}
-        onOpenChange={(open) => {
-          if (!open && !savingKit) setEditingKit(null);
-        }}
-        side="right"
-        title={editingKit ? `Edit ${editingKit.kitCode}` : "Edit Demo Kit"}
-        eyebrow="Demo Kit Custody"
-        dismissDisabled={savingKit}
-        footer={
+      {editingKit !== null && (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={editingKit !== null}
+            onOpenChange={(open) => {
+              if (!open && !savingKit) setEditingKit(null);
+            }}
+            side="right"
+            title={editingKit ? `Edit ${editingKit.kitCode}` : "Edit Demo Kit"}
+            eyebrow="Demo Kit Custody"
+            dismissDisabled={savingKit}
+            footer={
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -2492,7 +2498,9 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             />
           </label>
         </form>
-      </SparkSheet>
+          </SparkSheet>
+        </Suspense>
+      )}
 
       {restockItem ? (
         <Suspense fallback={null}>

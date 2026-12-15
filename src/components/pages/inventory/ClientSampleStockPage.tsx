@@ -1,11 +1,10 @@
-import React, { Suspense, useMemo, useState } from "react";
+import React, { lazy, Suspense, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { AlertTriangle, ArrowUpRight, Copy, Download, Package, Search, Send, Truck, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import SparkSheet from "@/shared/SparkSheet";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { InventoryWorkspaceQuery } from "@/api/queries/InventoryQueries";
 import type { InventoryQueriesWorkspaceQuery as WorkspaceQueryType } from "@api/queries/__generated__/InventoryQueriesWorkspaceQuery.graphql";
@@ -14,10 +13,7 @@ import type { InventoryMutationsLogClientReplenishmentShipmentMutation as LogShi
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import {
-  RequestRestockSheet,
-  type RestockTargetStockItem,
-} from "./RequestRestockSheet";
+import type { RestockTargetStockItem } from "./RequestRestockSheet";
 import {
   computeRunwayBarMeta,
   format3plRestockBrief,
@@ -27,6 +23,9 @@ import {
   type SampleStockSortKey,
 } from "./sampleStockRunwayHelpers";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
+
+const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
+const LazyRequestRestockSheet = lazy(() => import("./RequestRestockSheet"));
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const FIELD_STYLE = {
@@ -739,24 +738,26 @@ const SampleStockBody: React.FC<{
       </section>
 
       {/* Inbound Replenishment Shipment Drawer */}
-      <SparkSheet
-        open={shipmentSheetOpen}
-        onOpenChange={(open) => {
-          if (!open && !loggingShipment) setShipmentSheetOpen(false);
-        }}
-        side="right"
-        title={
-          selectedItem
-            ? `Log shipment · ${selectedItem.market}`
-            : "Log Inbound Replenishment Shipment"
-        }
-        eyebrow={
-          selectedItem
-            ? selectedItem.skuLabel || selectedItem.productName || "Sample stock"
-            : "Sample Stock"
-        }
-        dismissDisabled={loggingShipment}
-        footer={
+      {shipmentSheetOpen && (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={shipmentSheetOpen}
+            onOpenChange={(open) => {
+              if (!open && !loggingShipment) setShipmentSheetOpen(false);
+            }}
+            side="right"
+            title={
+              selectedItem
+                ? `Log shipment · ${selectedItem.market}`
+                : "Log Inbound Replenishment Shipment"
+            }
+            eyebrow={
+              selectedItem
+                ? selectedItem.skuLabel || selectedItem.productName || "Sample stock"
+                : "Sample Stock"
+            }
+            dismissDisabled={loggingShipment}
+            footer={
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
@@ -840,14 +841,20 @@ const SampleStockBody: React.FC<{
             </label>
           </form>
         </div>
-      </SparkSheet>
+          </SparkSheet>
+        </Suspense>
+      )}
 
-      <RequestRestockSheet
-        item={restockItem}
-        tenantId={tenantId}
-        onClose={() => setRestockItem(null)}
-        onSuccess={() => bump()}
-      />
+      {restockItem !== null && (
+        <Suspense fallback={null}>
+          <LazyRequestRestockSheet
+            item={restockItem}
+            tenantId={tenantId}
+            onClose={() => setRestockItem(null)}
+            onSuccess={() => bump()}
+          />
+        </Suspense>
+      )}
 
       {/* Recent Stock Movements */}
       {movements.length > 0 ? (

@@ -1,4 +1,4 @@
-import { Component, Suspense, useState, type ReactNode } from "react";
+import { Component, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { fetchQuery, graphql } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
@@ -11,6 +11,8 @@ import environment from "@/api/relay/environment";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { InkSwitch } from "@/motion/InkSwitch";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { inputColorScheme } from "@/theme/inputColorScheme";
@@ -121,17 +123,32 @@ type Filters = {
 
 const meta = { color: "var(--spark-text-meta)" } as const;
 
-const inputStyle = (): React.CSSProperties => ({
-  padding: "7px 10px",
-  borderRadius: 8,
-  background: "rgba(var(--spark-ink-rgb),0.04)",
-  border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
-  color: "var(--spark-text)",
-  colorScheme: inputColorScheme(),
-  fontSize: 14,
-});
+type RangePresetKey = "7" | "30" | "90" | "custom";
 
 const RANGE_PRESETS: readonly (7 | 30 | 90)[] = [7, 30, 90];
+
+const RANGE_PRESET_TABS: readonly LeafTabOption<RangePresetKey>[] = [
+  { key: "7", label: "7d" },
+  { key: "30", label: "30d" },
+  { key: "90", label: "90d" },
+];
+
+const SHORT_FLAG_LABELS: Record<string, string> = {
+  "": "All kinds",
+  duplicate_receipt: "Duplicate receipt",
+  store_mismatch: "Wrong store",
+  short_clock: "Short clock-in",
+  late_staff_filing: "Late filing",
+  duplicate_photo: "Duplicate photo",
+  receipt_math: "Math mismatch",
+  multiple_receipts: "Multi-receipt",
+};
+
+const FLAG_KIND_TABS: readonly LeafTabOption<string>[] = FLAG_KIND_OPTIONS.map((o) => ({
+  key: o.value || "all",
+  label: SHORT_FLAG_LABELS[o.value] ?? o.label,
+  title: o.label,
+}));
 
 function buildPresetRange(days: 7 | 30 | 90): { from: string; to: string } {
   const today = new Date();
@@ -356,6 +373,20 @@ export default function SparkReceiptChecks() {
     }
   };
 
+  const activeRangePreset = useMemo<RangePresetKey>(() => {
+    for (const days of RANGE_PRESETS) {
+      const p = buildPresetRange(days);
+      if (dateFrom === p.from && dateTo === p.to) {
+        return String(days) as "7" | "30" | "90";
+      }
+    }
+    return "custom";
+  }, [dateFrom, dateTo]);
+
+  const colorSchemeStyle: React.CSSProperties = {
+    colorScheme: inputColorScheme(),
+  };
+
   return (
     <div className="space-y-5 w-full spark-scale">
       <SparkPageHeader
@@ -366,75 +397,84 @@ export default function SparkReceiptChecks() {
             type="button"
             onClick={exportCsv}
             disabled={exporting}
-            className="px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer disabled:opacity-50"
-            style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
+            className="spark-btn-primary"
           >
             {exporting ? "Exporting…" : "Export CSV"}
           </button>
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3 text-[14px]">
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium" style={meta}>Range</span>
-          <div role="group" aria-label="Quick date range presets" className="pill-group">
-            {RANGE_PRESETS.map((days) => {
-              const p = buildPresetRange(days);
-              const active = dateFrom === p.from && dateTo === p.to;
-              return (
-                <button
-                  key={days}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    setDateFrom(p.from);
-                    setDateTo(p.to);
-                  }}
-                  className={`pill-btn tab-num ${active ? "on" : ""}`}
-                >
-                  {days}d
-                </button>
-              );
-            })}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-end gap-3 text-[14px]">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium" style={meta}>Range</span>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Quick date range presets"
+              options={RANGE_PRESET_TABS}
+              value={activeRangePreset}
+              onChange={(next) => {
+                if (next === "custom") return;
+                const p = buildPresetRange(Number(next) as 7 | 30 | 90);
+                setDateFrom(p.from);
+                setDateTo(p.to);
+              }}
+            />
+          </div>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium" style={meta}>Brand</span>
+            <select
+              value={allBrands ? "all" : "current"}
+              onChange={(e) => setAllBrands(e.target.value === "all")}
+              className="spark-input rounded-lg px-2.5 py-1.5 text-sm"
+              style={colorSchemeStyle}
+            >
+              {tenantId ? <option value="current">{brandName || "Selected brand"}</option> : null}
+              <option value="all">All brands</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium" style={meta}>Event from</span>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="spark-input rounded-lg px-2.5 py-1.5 text-sm"
+              style={colorSchemeStyle}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium" style={meta}>Event to</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="spark-input rounded-lg px-2.5 py-1.5 text-sm"
+              style={colorSchemeStyle}
+            />
+          </label>
+          <div className="pb-1.5">
+            <InkSwitch
+              checked={unresolvedOnly}
+              onChange={setUnresolvedOnly}
+              label="Unresolved only"
+              className="text-sm font-medium"
+            />
           </div>
         </div>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium" style={meta}>Brand</span>
-          <select
-            value={allBrands ? "all" : "current"}
-            onChange={(e) => setAllBrands(e.target.value === "all")}
-            style={inputStyle()}
-          >
-            {tenantId ? <option value="current">{brandName || "Selected brand"}</option> : null}
-            <option value="all">All brands</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium" style={meta}>Event from</span>
-          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={inputStyle()} />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium" style={meta}>Event to</span>
-          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={inputStyle()} />
-        </label>
-        <label className="flex flex-col gap-1">
+
+        <div className="flex flex-col gap-1">
           <span className="text-xs font-medium" style={meta}>Flag kind</span>
-          <select value={kind} onChange={(e) => setKind(e.target.value)} style={inputStyle()}>
-            {FLAG_KIND_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 pb-2">
-          <input
-            type="checkbox"
-            checked={unresolvedOnly}
-            onChange={(e) => setUnresolvedOnly(e.target.checked)}
-          />
-          <span>Unresolved only</span>
-        </label>
+          <div className="overflow-x-auto max-w-full pb-0.5">
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter by flag kind"
+              options={FLAG_KIND_TABS}
+              value={kind || "all"}
+              onChange={(next) => setKind(next === "all" ? "" : next)}
+            />
+          </div>
+        </div>
       </div>
 
       <Boundary key={JSON.stringify(filters)}>

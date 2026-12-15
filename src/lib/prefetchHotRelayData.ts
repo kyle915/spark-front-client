@@ -19,6 +19,9 @@ import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMen
 import { EventsQuery } from "@/api/queries/EventsQuery";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import { ActivationPlansQuery } from "@/api/queries/ActivationPlansQuery";
+import { MissingRecapEventsQuery } from "@/api/queries/MissingRecapEventsQuery";
+import { CustomRecapTemplateBuilderQuery } from "@/api/queries/CustomRecapTemplateBuilderQuery";
+import { RoiPacingPageQuery } from "@/api/queries/RoiPacingQueries";
 import { addDaysIso, opsTodayIso } from "@/utils/venueDay";
 import { INBOX_PAGE_SIZE } from "@/components/pages/inbox/inboxListFilters";
 import { accountMapPageSize } from "@/components/pages/map/accountMapPages";
@@ -427,6 +430,39 @@ export function prefetchRouteDataOnIntent(
     void fetchQuery(environment, ActivationPlansQuery, {
       tenantId,
       first: 200,
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/recaps/missing" && !isClient) {
+    void fetchQuery(environment, MissingRecapEventsQuery, {
+      tenantId,
+      lookbackDays: 30,
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/recaps/templates" && !isClient) {
+    void fetchQuery(environment, CustomRecapTemplateBuilderQuery, {
+      tenantId: String(tenantId),
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/roi-pacing") {
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    void fetchQuery(environment, RoiPacingPageQuery, {
+      month,
+      groupBy: "retailer",
+      sortBy: "units_per_dollar",
+      ...readCurrentTerritoryFilterArgs(isClient),
     })
       .toPromise()
       .catch(() => {});

@@ -13,12 +13,12 @@ import {
 } from "lucide-react";
 import environment from "@/api/relay/environment";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import SparkSheet from "@/shared/SparkSheet";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { escapeCsvCell } from "@/lib/sparkChart";
 import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 import { providerSubmitUrl } from "@/utils/publicHosts";
 
+const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
 const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 import {
@@ -583,32 +583,33 @@ const PlansAndBillingBody: React.FC<{
                 color: "var(--pilot-cta-fg)",
               }}
             >
-              <Plus size={13} />
+              <Plus size={13} strokeWidth={1.75} />
               Schedule visit
             </button>
             <button
               type="button"
               onClick={() => void handleCopyPlanBrief()}
-              className="px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              style={BORDER}
+              className="spark-btn-ghost !px-3 !py-2 !text-xs font-semibold"
             >
-              {planBriefCopied ? <Check size={12.5} /> : <Copy size={12.5} />}
-              {planBriefCopied ? "Brief copied" : "Copy Plan & Usage Brief"}
+              {planBriefCopied ? (
+                <Check size={13} strokeWidth={1.75} />
+              ) : (
+                <Copy size={13} strokeWidth={1.75} />
+              )}
+              {planBriefCopied ? "Brief copied" : "Copy plan & usage brief"}
             </button>
             <Link
               to="/onboarding"
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold"
-              style={BORDER}
+              className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold"
             >
-              Setup Checklist
+              Setup checklist
             </Link>
             {ov.canManageBilling ? (
               <button
                 type="button"
                 disabled={openingPortal}
                 onClick={handleOpenPortal}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
-                style={BORDER}
+                className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold"
               >
                 {openingPortal ? "Opening…" : "Stripe Billing Portal ↗"}
               </button>
@@ -720,22 +721,16 @@ const PlansAndBillingBody: React.FC<{
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-semibold">Webhook deliveries</span>
-                <div className="pill-group" role="group" aria-label="Filter webhook deliveries">
-                  <button
-                    type="button"
-                    onClick={() => setWebhookFilter("all")}
-                    className={`pill-btn ${webhookFilter === "all" ? "on" : ""}`}
-                  >
-                    All ({readiness.recentWebhooks.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWebhookFilter("failed")}
-                    className={`pill-btn ${webhookFilter === "failed" ? "on" : ""}`}
-                  >
-                    Failed ({readiness.failedWebhookCount})
-                  </button>
-                </div>
+                <LeafTabs
+                  size="sm"
+                  ariaLabel="Filter webhook deliveries"
+                  value={webhookFilter}
+                  onChange={setWebhookFilter}
+                  options={[
+                    { key: "all", label: "All", count: readiness.recentWebhooks.length },
+                    { key: "failed", label: "Failed", count: readiness.failedWebhookCount },
+                  ]}
+                />
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -921,10 +916,9 @@ const PlansAndBillingBody: React.FC<{
               <button
                 type="button"
                 onClick={() => setBillingControlsOpen(true)}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                style={BORDER}
+                className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
               >
-                <SlidersHorizontal size={12.5} aria-hidden />
+                <SlidersHorizontal size={13} strokeWidth={1.75} aria-hidden />
                 Billing controls
               </button>
             ) : null}
@@ -959,32 +953,32 @@ const PlansAndBillingBody: React.FC<{
           style={{ background: "var(--spark-hairline, var(--spark-border))" }}
         >
           <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
-            <p className="text-[11px] font-medium m-0" style={META}>
-              Canonical Completed
+            <p className="text-xs font-medium m-0" style={META}>
+              Canonical completed
             </p>
             <p className="display text-xl font-bold tab-num mt-1 mb-0">
               {usage.completedVisitsUsed}
             </p>
           </div>
           <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
-            <p className="text-[11px] font-medium m-0" style={META}>
-              In-Progress / Pending Review
+            <p className="text-xs font-medium m-0" style={META}>
+              In-progress / pending review
             </p>
             <p className="display text-xl font-bold tab-num mt-1 mb-0">
               {usage.inProgressOrPendingCount}
             </p>
           </div>
           <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
-            <p className="text-[11px] font-medium m-0" style={META}>
-              Historical Backfill (Excluded)
+            <p className="text-xs font-medium m-0" style={META}>
+              Historical backfill (excluded)
             </p>
             <p className="display text-xl font-bold tab-num mt-1 mb-0">
               {usage.historicalExcludedCount}
             </p>
           </div>
           <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
-            <p className="text-[11px] font-medium m-0" style={META}>
-              Co-Branded Visits
+            <p className="text-xs font-medium m-0" style={META}>
+              Co-branded visits
             </p>
             <p className="display text-xl font-bold tab-num mt-1 mb-0">
               {usage.coBrandedVisitCount}
@@ -1004,14 +998,15 @@ const PlansAndBillingBody: React.FC<{
               <h3 className="display text-sm font-semibold m-0">
                 Counted Visit Ledger · {usage.monthKey}
               </h3>
-              <p className="text-[11px] m-0 mt-0.5" style={META}>
+              <p className="text-xs m-0 mt-0.5" style={META}>
                 Deduplicated canonical visits counted toward your monthly allowance
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
                 <Search
-                  size={12}
+                  size={13}
+                  strokeWidth={1.75}
                   aria-hidden="true"
                   className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                   style={META}
@@ -1022,18 +1017,16 @@ const PlansAndBillingBody: React.FC<{
                   onChange={(e) => setVisitSearch(e.target.value)}
                   placeholder="Search store or provider…"
                   aria-label="Filter billable visit ledger"
-                  className="rounded-lg pl-8 pr-3 py-1.5 text-xs bg-transparent min-w-[200px]"
-                  style={BORDER}
+                  className="spark-input rounded-lg pl-8 pr-3 py-1.5 text-xs min-w-[200px]"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleExportUsageCsv}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                style={BORDER}
+                className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
               >
-                <Download size={12} />
-                Export Usage Ledger CSV
+                <Download size={13} strokeWidth={1.75} />
+                Export usage ledger CSV
               </button>
             </div>
           </div>
@@ -1074,7 +1067,7 @@ const PlansAndBillingBody: React.FC<{
                         className="inline-flex items-center gap-1 cursor-pointer font-semibold"
                       >
                         {lbl}
-                        <ArrowUpDown size={10} />
+                        <ArrowUpDown size={11} strokeWidth={1.75} />
                       </button>
                     </th>
                   ))}
@@ -1317,243 +1310,240 @@ const PlansAndBillingBody: React.FC<{
           <button
             type="button"
             onClick={() => setBillingControlsOpen(true)}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            style={BORDER}
+            className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold"
           >
-            <SlidersHorizontal size={13} aria-hidden />
+            <SlidersHorizontal size={13} strokeWidth={1.75} aria-hidden />
             Manage billing settings
           </button>
         </section>
       ) : null}
 
-      {/* Schedule Standalone Visit Drawer */}
-      <SparkSheet
-        open={scheduleSheetOpen}
-        onOpenChange={setScheduleSheetOpen}
-        side="right"
-        eyebrow={`Monthly Visit Meter · ${usage.monthKey}`}
-        title="Schedule standalone visit"
-        dismissDisabled={schedulingVisit}
-      >
-        <form onSubmit={handleScheduleVisit} className="space-y-4 text-xs">
-          <p className="m-0" style={META}>
-            Book a standalone retail visit directly into your canonical usage ledger and mint a mobile field recap link.
-          </p>
+      {/* Schedule Standalone Visit Drawer (lazy-mounted on demand) */}
+      {scheduleSheetOpen ? (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={scheduleSheetOpen}
+            onOpenChange={setScheduleSheetOpen}
+            side="right"
+            eyebrow={`Monthly Visit Meter · ${usage.monthKey}`}
+            title="Schedule standalone visit"
+            dismissDisabled={schedulingVisit}
+          >
+            <form onSubmit={handleScheduleVisit} className="space-y-4 text-xs">
+              <p className="m-0" style={META}>
+                Book a standalone retail visit directly into your canonical usage ledger and mint a mobile field recap link.
+              </p>
 
-          <label className="block space-y-1">
-            <span className="font-medium">Store / Venue *</span>
-            <input
-              type="text"
-              required
-              value={schedStore}
-              onChange={(e) => setSchedStore(e.target.value)}
-              placeholder="e.g., FreshMart #108"
-              className="w-full rounded-lg px-3 py-2 text-xs bg-transparent"
-              style={BORDER}
-            />
-          </label>
-
-          <div className="grid grid-cols-3 gap-2">
-            <label className="col-span-2 block space-y-1">
-              <span className="font-medium">City</span>
-              <input
-                type="text"
-                value={schedCity}
-                onChange={(e) => setSchedCity(e.target.value)}
-                placeholder="Austin"
-                className="w-full rounded-lg px-3 py-2 text-xs bg-transparent"
-                style={BORDER}
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="font-medium">State</span>
-              <input
-                type="text"
-                value={schedState}
-                onChange={(e) => setSchedState(e.target.value)}
-                maxLength={2}
-                placeholder="TX"
-                className="w-full rounded-lg px-3 py-2 text-xs bg-transparent uppercase"
-                style={BORDER}
-              />
-            </label>
-          </div>
-
-          <label className="block space-y-1">
-            <span className="font-medium">Visit Date</span>
-            <input
-              type="date"
-              value={schedDate}
-              onClick={(e) => {
-                try {
-                  e.currentTarget.showPicker?.();
-                } catch {
-                  /* ignore browser picker restrictions */
-                }
-              }}
-              onChange={(e) => setSchedDate(e.target.value)}
-              className="w-full rounded-lg px-3 py-2 text-xs bg-transparent"
-              style={BORDER}
-            />
-          </label>
-
-          {mintedVisitLink ? (
-            <div
-              className="rounded-lg p-3 mono text-xs break-all"
-              style={{
-                background: "var(--pilot-ok-bg)",
-                color: "var(--pilot-ok-fg)",
-                border: "1px solid var(--pilot-ok-border)",
-              }}
-            >
-              Mobile recap link minted: {mintedVisitLink}
-            </div>
-          ) : null}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setScheduleSheetOpen(false)}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
-              style={BORDER}
-            >
-              Close
-            </button>
-            <button
-              type="submit"
-              disabled={schedulingVisit}
-              className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
-              style={{
-                background: "var(--pilot-cta-bg)",
-                color: "var(--pilot-cta-fg)",
-              }}
-            >
-              {schedulingVisit ? "Booking…" : "Schedule Visit →"}
-            </button>
-          </div>
-        </form>
-      </SparkSheet>
-
-      {/* Billing & Volume Controls Drawer */}
-      {ov.canManageBilling ? (
-        <SparkSheet
-          open={billingControlsOpen}
-          onOpenChange={setBillingControlsOpen}
-          side="right"
-          eyebrow={`${ov.planDisplayName} · ${statusBadge.label}`}
-          title="Volume band & billing controls"
-          dismissDisabled={savingVolume || cancellingSub || provisioningPilot}
-        >
-          <div className="space-y-6 text-xs">
-            <form onSubmit={handleSaveVolumeBand} className="space-y-3">
-              <div>
-                <p className="text-xs uppercase tracking-wider mono m-0" style={META}>
-                  Explicit Volume Band &amp; Overage Consent
-                </p>
-                <h3 className="display text-base font-bold mt-1 mb-0">
-                  Never charged overages without explicit approval
-                </h3>
-              </div>
               <label className="block space-y-1">
-                <span style={META}>Agreed Monthly Visit Band</span>
+                <span className="font-medium">Store / Venue *</span>
                 <input
-                  type="number"
-                  min={5}
-                  value={bandVisits}
-                  onChange={(e) => setBandVisits(e.target.value)}
-                  className="block w-40 rounded-lg px-3 py-2 text-xs bg-transparent mono"
-                  style={BORDER}
+                  type="text"
+                  required
+                  value={schedStore}
+                  onChange={(e) => setSchedStore(e.target.value)}
+                  placeholder="e.g., FreshMart #108"
+                  className="spark-input w-full rounded-lg px-3 py-2 text-xs"
                 />
               </label>
-              <InkSwitch
-                checked={overageApproved}
-                onChange={setOverageApproved}
-                className="text-xs"
-                label="Approve $12/visit metered overage above band"
-              />
-              <div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <label className="col-span-2 block space-y-1">
+                  <span className="font-medium">City</span>
+                  <input
+                    type="text"
+                    value={schedCity}
+                    onChange={(e) => setSchedCity(e.target.value)}
+                    placeholder="Austin"
+                    className="spark-input w-full rounded-lg px-3 py-2 text-xs"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-medium">State</span>
+                  <input
+                    type="text"
+                    value={schedState}
+                    onChange={(e) => setSchedState(e.target.value)}
+                    maxLength={2}
+                    placeholder="TX"
+                    className="spark-input w-full rounded-lg px-3 py-2 text-xs uppercase"
+                  />
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="font-medium">Visit date</span>
+                <input
+                  type="date"
+                  value={schedDate}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.();
+                    } catch {
+                      /* ignore browser picker restrictions */
+                    }
+                  }}
+                  onChange={(e) => setSchedDate(e.target.value)}
+                  className="spark-input w-full rounded-lg px-3 py-2 text-xs"
+                />
+              </label>
+
+              {mintedVisitLink ? (
+                <div
+                  className="rounded-lg p-3 mono text-xs break-all"
+                  style={{
+                    background: "var(--pilot-ok-bg)",
+                    color: "var(--pilot-ok-fg)",
+                    border: "1px solid var(--pilot-ok-border)",
+                  }}
+                >
+                  Mobile recap link minted: {mintedVisitLink}
+                </div>
+              ) : null}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setScheduleSheetOpen(false)}
+                  className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold"
+                >
+                  Close
+                </button>
                 <button
                   type="submit"
-                  disabled={savingVolume}
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
-                  style={BORDER}
+                  disabled={schedulingVisit}
+                  className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
+                  style={{
+                    background: "var(--pilot-cta-bg)",
+                    color: "var(--pilot-cta-fg)",
+                  }}
                 >
-                  {savingVolume ? "Saving…" : "Save Volume Preferences"}
+                  {schedulingVisit ? "Booking…" : "Schedule visit →"}
                 </button>
               </div>
             </form>
+          </SparkSheet>
+        </Suspense>
+      ) : null}
 
-            <div
-              className="pt-5 space-y-3"
-              style={{ borderTop: "1px solid var(--spark-border)" }}
-            >
-              <p className="text-xs uppercase tracking-wider mono m-0" style={META}>
-                Cancellation &amp; Pilot Controls
-              </p>
-              {ov.effectivePlanCode !== "free" &&
-              !ov.isManagedSow &&
-              !ov.cancelAtPeriodEnd ? (
-                <div className="space-y-2.5">
-                  <p className="m-0" style={META}>
-                    Cancelling stops future renewals while preserving paid features through the end of your current billing period.
+      {/* Billing & Volume Controls Drawer (lazy-mounted on demand) */}
+      {ov.canManageBilling && billingControlsOpen ? (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={billingControlsOpen}
+            onOpenChange={setBillingControlsOpen}
+            side="right"
+            eyebrow={`${ov.planDisplayName} · ${statusBadge.label}`}
+            title="Volume band & billing controls"
+            dismissDisabled={savingVolume || cancellingSub || provisioningPilot}
+          >
+            <div className="space-y-6 text-xs">
+              <form onSubmit={handleSaveVolumeBand} className="space-y-3">
+                <div>
+                  <p className="text-xs font-semibold m-0" style={META}>
+                    Explicit volume band &amp; overage consent
                   </p>
+                  <h3 className="display text-base font-bold mt-1 mb-0">
+                    Never charged overages without explicit approval
+                  </h3>
+                </div>
+                <label className="block space-y-1">
+                  <span style={META}>Agreed monthly visit band</span>
                   <input
-                    type="text"
-                    value={cancelReason}
-                    onChange={(e) => setCancelReason(e.target.value)}
-                    placeholder="Reason for cancelling (optional)"
-                    className="w-full rounded-lg px-3 py-2 text-xs bg-transparent"
-                    style={BORDER}
+                    type="number"
+                    min={5}
+                    value={bandVisits}
+                    onChange={(e) => setBandVisits(e.target.value)}
+                    className="spark-input block w-40 rounded-lg px-3 py-2 text-xs mono"
                   />
+                </label>
+                <InkSwitch
+                  checked={overageApproved}
+                  onChange={setOverageApproved}
+                  className="text-xs"
+                  label="Approve $12/visit metered overage above band"
+                />
+                <div>
                   <button
-                    type="button"
-                    disabled={cancellingSub}
-                    onClick={() => setConfirmCancelOpen(true)}
-                    className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
-                    style={{
-                      background: "var(--pilot-danger-bg)",
-                      color: "var(--pilot-danger-fg)",
-                      border: "1px solid var(--pilot-danger-border)",
-                    }}
+                    type="submit"
+                    disabled={savingVolume}
+                    className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold disabled:opacity-50"
                   >
-                    Cancel at Period End
+                    {savingVolume ? "Saving…" : "Save volume preferences"}
                   </button>
                 </div>
-              ) : (
-                <p className="m-0" style={META}>
-                  {ov.isManagedSow
-                    ? "Managed SOW workspaces preserve contracted Ignite SOW entitlements."
-                    : ov.cancelAtPeriodEnd
-                      ? `Cancellation scheduled — paid access continues through ${ov.paidThroughAt?.slice(0, 10) || "period end"}.`
-                      : "You are on the $0 Free plan — no recurring charges active."}
-                </p>
-              )}
+              </form>
 
-              {ov.isIgniteAdmin ? (
-                <div
-                  className="pt-4 space-y-2"
-                  style={{ borderTop: "1px solid var(--spark-border)" }}
-                >
-                  <p className="text-xs mono m-0" style={META}>
-                    Ignite Staff · Provision $1,500 / 60-Day Pro Pilot
+              <div
+                className="pt-5 space-y-3"
+                style={{ borderTop: "1px solid var(--spark-border)" }}
+              >
+                <p className="text-xs font-semibold m-0" style={META}>
+                  Cancellation &amp; pilot controls
+                </p>
+                {ov.effectivePlanCode !== "free" &&
+                !ov.isManagedSow &&
+                !ov.cancelAtPeriodEnd ? (
+                  <div className="space-y-2.5">
+                    <p className="m-0" style={META}>
+                      Cancelling stops future renewals while preserving paid features through the end of your current billing period.
+                    </p>
+                    <input
+                      type="text"
+                      value={cancelReason}
+                      onChange={(e) => setCancelReason(e.target.value)}
+                      placeholder="Reason for cancelling (optional)"
+                      className="spark-input w-full rounded-lg px-3 py-2 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={cancellingSub}
+                      onClick={() => setConfirmCancelOpen(true)}
+                      className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                      style={{
+                        background: "var(--pilot-danger-bg)",
+                        color: "var(--pilot-danger-fg)",
+                        border: "1px solid var(--pilot-danger-border)",
+                      }}
+                    >
+                      Cancel at period end
+                    </button>
+                  </div>
+                ) : (
+                  <p className="m-0" style={META}>
+                    {ov.isManagedSow
+                      ? "Managed SOW workspaces preserve contracted Ignite SOW entitlements."
+                      : ov.cancelAtPeriodEnd
+                        ? `Cancellation scheduled — paid access continues through ${ov.paidThroughAt?.slice(0, 10) || "period end"}.`
+                        : "You are on the $0 Free plan — no recurring charges active."}
                   </p>
-                  <button
-                    type="button"
-                    disabled={provisioningPilot}
-                    onClick={handleProvisionPilot}
-                    className="px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer"
-                    style={{
-                      background: "var(--pilot-cta-bg)",
-                      color: "var(--pilot-cta-fg)",
-                    }}
+                )}
+
+                {ov.isIgniteAdmin ? (
+                  <div
+                    className="pt-4 space-y-2"
+                    style={{ borderTop: "1px solid var(--spark-border)" }}
                   >
-                    Provision 60-Day Pro Pilot
-                  </button>
-                </div>
-              ) : null}
+                    <p className="text-xs mono m-0" style={META}>
+                      Ignite Staff · Provision $1,500 / 60-Day Pro Pilot
+                    </p>
+                    <button
+                      type="button"
+                      disabled={provisioningPilot}
+                      onClick={handleProvisionPilot}
+                      className="px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer"
+                      style={{
+                        background: "var(--pilot-cta-bg)",
+                        color: "var(--pilot-cta-fg)",
+                      }}
+                    >
+                      Provision 60-day Pro Pilot
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             </div>
-          </div>
-        </SparkSheet>
+          </SparkSheet>
+        </Suspense>
       ) : null}
 
       {/* Destructive confirmation dialogs */}

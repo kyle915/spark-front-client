@@ -35,6 +35,7 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { SparkInfoTip } from "@/shared/SparkInfoTip";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import { LeafTabs } from "@/motion/LeafTabs";
 import {
   BUDGET_PNL_SUBTABS,
   REPORTS_HUB_TABS,
@@ -78,16 +79,6 @@ import type { PilotMutationsAllocateSharedCostMutation as AllocateSharedCostType
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
-const FIELD_STYLE = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
-const PRIMARY_BTN_STYLE = {
-  background: "var(--spark-lime)",
-  color: "var(--spark-on-accent)",
-  border: "1px solid var(--spark-lime)",
-} as const;
 const OK_BANNER_STYLE = {
   background: "var(--spark-ok-bg)",
   color: "var(--spark-ok-ink)",
@@ -107,6 +98,13 @@ const GROUP_BY_LABELS: Record<string, string> = {
   provider: "Provider",
   month: "Month",
 };
+
+const GROUP_BY_TAB_OPTIONS = [
+  { key: "store", label: "Store" },
+  { key: "program", label: "Program" },
+  { key: "provider", label: "Provider" },
+  { key: "month", label: "Month" },
+] as const;
 
 export const DemoCostsSkeleton: React.FC = () => (
   <div
@@ -358,6 +356,21 @@ const DemoCostsBody: React.FC<{
     [visits, visitQuery, visitSortKey, visitSortDir],
   );
 
+  const financeToolOptions = useMemo(() => {
+    const opts: Array<{
+      key: "rate_cards" | "cost_line" | "split_cost";
+      label: string;
+    }> = [];
+    if (ws?.canEditFinance) {
+      opts.push(
+        { key: "rate_cards", label: "Rate cards" },
+        { key: "cost_line", label: "Record cost line" },
+      );
+    }
+    opts.push({ key: "split_cost", label: "Split shared cost" });
+    return opts;
+  }, [ws?.canEditFinance]);
+
   const toggleRollupSort = (key: DemoCostRollupSortKey) => {
     if (rollupSortKey === key) {
       setRollupSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
@@ -421,23 +434,25 @@ const DemoCostsBody: React.FC<{
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="pill-group" role="group" aria-label="Group demo costs by">
-              {(["store", "program", "provider", "month"] as const).map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => setGroupBy(g)}
-                  className={`pill-btn capitalize ${groupBy === g ? "on" : ""}`}
-                >
-                  By {g}
-                </button>
-              ))}
-            </div>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Group demo costs by"
+              value={
+                (groupBy in GROUP_BY_LABELS ? groupBy : "store") as
+                  | "store"
+                  | "program"
+                  | "provider"
+                  | "month"
+              }
+              onChange={(g) => setGroupBy(g)}
+              options={GROUP_BY_TAB_OPTIONS}
+            />
             {dash.rollups.length > 0 ? (
               <>
                 <div className="relative">
                   <Search
-                    size={12}
+                    size={13}
+                    strokeWidth={1.75}
                     aria-hidden="true"
                     className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                     style={META}
@@ -449,8 +464,7 @@ const DemoCostsBody: React.FC<{
                     onChange={(e) => setRollupQuery(e.target.value)}
                     placeholder={`Filter ${GROUP_BY_LABELS[groupBy]?.toLowerCase() ?? groupBy}s…`}
                     aria-label="Filter cost rollups"
-                    className="rounded-lg pl-7 pr-2.5 py-1.5 text-xs"
-                    style={{ ...FIELD_STYLE, width: 170 }}
+                    className="spark-input rounded-lg pl-8 pr-2.5 py-1.5 text-xs w-[170px]"
                   />
                 </div>
                 <button
@@ -481,11 +495,11 @@ const DemoCostsBody: React.FC<{
                   className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {briefCopied ? (
-                    <Check size={12.5} aria-hidden="true" />
+                    <Check size={13} strokeWidth={1.75} aria-hidden="true" />
                   ) : (
-                    <Copy size={12.5} aria-hidden="true" />
+                    <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
                   )}
-                  <span>{briefCopied ? "Brief copied" : "Copy Spend Brief"}</span>
+                  <span>{briefCopied ? "Brief copied" : "Copy spend brief"}</span>
                 </button>
                 <button
                   type="button"
@@ -522,7 +536,7 @@ const DemoCostsBody: React.FC<{
                   }
                   className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Download size={12.5} aria-hidden="true" />
+                  <Download size={13} strokeWidth={1.75} aria-hidden="true" />
                   <span>Export CSV</span>
                 </button>
               </>
@@ -539,7 +553,217 @@ const DemoCostsBody: React.FC<{
             No cost rollups match "{rollupQuery}".
           </p>
         ) : (
-          <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
+          <>
+          {/* Mobile stacked cost rollup cards */}
+          <div
+            data-testid="demo-costs-mobile-cards"
+            className="md:hidden space-y-3"
+          >
+            {visibleRollups.map((r) => {
+              const totalCostVal = Number(r.totalCost ?? r.knownTotalCost ?? 0);
+              const supportedCostVal = Number(r.supportedCost ?? 0);
+              const paidVal = Number(r.paidCost ?? 0);
+              const invoicedVal = Number(r.invoicedCost ?? 0);
+              const totalBarPct = computeMicroBarPct(
+                totalCostVal,
+                maxTotalBrandCost,
+              );
+              const supportedBarPct = computeMicroBarPct(
+                supportedCostVal,
+                maxSupportedCost,
+              );
+              const isLowSample = r.visitCount > 0 && r.visitCount < 3;
+              const settlementKind: CostSettlementKind =
+                totalCostVal > 0 && paidVal >= totalCostVal
+                  ? "paid"
+                  : invoicedVal > 0
+                    ? "invoiced"
+                    : "estimated";
+              const rollupSetMeta = settlementBadgeMeta(settlementKind);
+              const evidenceKind: CostEvidenceKind =
+                r.incompleteVisitCount > 0
+                  ? "missing"
+                  : supportedCostVal > 0 && supportedCostVal >= totalCostVal
+                    ? "supported"
+                    : supportedCostVal > 0
+                      ? "estimated"
+                      : "missing";
+              const rollupEvMeta = evidenceBadgeMeta(evidenceKind);
+              const costPerVisitLabel =
+                r.totalCost != null && r.visitCount > 0
+                  ? formatHonestMoney((Number(r.totalCost) / r.visitCount).toFixed(2), {
+                      isConfirmedZero: true,
+                    })
+                  : r.incompleteVisitCount > 0
+                    ? "Incomplete"
+                    : "—";
+              return (
+                <article
+                  key={r.key}
+                  className="rounded-xl p-3.5 space-y-2.5"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      {groupBy === "store" ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openStoreSheet({
+                              storeKey: r.key,
+                              storeName: r.label,
+                              fallbackTitle: r.label,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-sm font-semibold text-left hover:underline cursor-pointer bg-transparent border-0 p-0"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          <span className="truncate">{r.label}</span>
+                          <ArrowUpRight
+                            size={13}
+                            strokeWidth={1.75}
+                            className="shrink-0"
+                            style={META}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      ) : (
+                        <p className="text-sm font-semibold truncate m-0">
+                          {r.label}
+                        </p>
+                      )}
+                      <p className="text-xs tab-num m-0 mt-0.5" style={META}>
+                        {r.visitCount} visit{r.visitCount === 1 ? "" : "s"} ({r.completeVisitCount} ok /{" "}
+                        {r.incompleteVisitCount} inc)
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                      <span
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap"
+                        style={{
+                          background: rollupSetMeta.bg,
+                          color: rollupSetMeta.fg,
+                        }}
+                      >
+                        {rollupSetMeta.label}
+                      </span>
+                      <span
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap"
+                        style={{
+                          background: rollupEvMeta.bg,
+                          color: rollupEvMeta.fg,
+                        }}
+                      >
+                        {rollupEvMeta.label}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div
+                      className="rounded-lg px-2.5 py-2"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <span className="block text-xs" style={META}>
+                        Total spend
+                      </span>
+                      <span className="block font-semibold tab-num mt-0.5">
+                        {r.totalCost != null
+                          ? formatHonestMoney(r.totalCost, {
+                              isConfirmedZero: true,
+                            })
+                          : `${formatHonestMoney(r.knownTotalCost, { isConfirmedZero: true })} + Unknown`}
+                      </span>
+                      <TableHairlineMeter
+                        pct={totalBarPct}
+                        name="total-cost"
+                        align="left"
+                      />
+                    </div>
+                    <div
+                      className="rounded-lg px-2.5 py-2"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <span className="block text-xs" style={META}>
+                        Cost / visit
+                      </span>
+                      <span className="block font-semibold tab-num mt-0.5">
+                        {costPerVisitLabel}
+                      </span>
+                      <span className="block text-xs tab-num mt-0.5" style={{ color: "var(--spark-ok-ink)" }}>
+                        {formatHonestMoney(r.supportedCost, {
+                          isConfirmedZero: true,
+                        })}{" "}
+                        supported
+                      </span>
+                      <TableHairlineMeter
+                        pct={supportedBarPct}
+                        name="supported-cost"
+                        tone="ok"
+                        align="left"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs tab-num" style={META}>
+                    <span>
+                      Sample:{" "}
+                      <strong style={{ color: "var(--spark-text)" }}>
+                        {r.costPerSample ? `$${r.costPerSample}` : "Withheld"}
+                      </strong>{" "}
+                      · Unit:{" "}
+                      <strong style={{ color: "var(--spark-text)" }}>
+                        {r.costPerObservedUnit
+                          ? `$${r.costPerObservedUnit}`
+                          : "Withheld"}
+                      </strong>
+                    </span>
+                    {isLowSample ? (
+                      <span
+                        className="px-2 py-0.5 rounded-full text-xs font-medium"
+                        style={{
+                          background: "var(--spark-surface)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        Low sample · n={r.visitCount}
+                      </span>
+                    ) : null}
+                  </div>
+                </article>
+              );
+            })}
+
+            <div
+              className="rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold tab-num"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <span>
+                Filtered totals ({rollupSummary.rowCount}) · {rollupSummary.visitCount} visits
+              </span>
+              <span>
+                {rollupSummary.hasAnyIncomplete
+                  ? `${formatHonestMoney(rollupSummary.knownTotalCost.toFixed(2), { isConfirmedZero: true })} + Unknown`
+                  : formatHonestMoney(rollupSummary.knownTotalCost.toFixed(2), {
+                      isConfirmedZero: true,
+                    })}
+              </span>
+            </div>
+          </div>
+
+          <div className="hidden md:block overflow-x-auto max-h-[60vh] overflow-y-auto">
             <table className="w-full text-left text-xs">
               <thead
                 className="sticky top-0 z-[2]"
@@ -719,7 +943,7 @@ const DemoCostsBody: React.FC<{
                         {isLowSample ? (
                           <div
                             data-testid="demo-costs-low-sample-caption"
-                            className="text-[11px] font-normal mt-0.5"
+                            className="text-xs font-normal mt-0.5"
                             style={META}
                             title="Low sample size (fewer than 3 visits)"
                           >
@@ -735,7 +959,7 @@ const DemoCostsBody: React.FC<{
                         </div>
                         {isLowSample ? (
                           <div
-                            className="text-[11px] font-normal mt-0.5"
+                            className="text-xs font-normal mt-0.5"
                             style={META}
                             title="Low sample size (fewer than 3 visits)"
                           >
@@ -795,6 +1019,7 @@ const DemoCostsBody: React.FC<{
               </tfoot>
             </table>
           </div>
+          </>
         )}
       </section>
 
@@ -811,14 +1036,14 @@ const DemoCostsBody: React.FC<{
               style={{ color: "var(--spark-text)" }}
             >
               {financeToolsOpen ? (
-                <ChevronDown size={14} aria-hidden="true" style={META} />
+                <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" style={META} />
               ) : (
-                <ChevronRight size={14} aria-hidden="true" style={META} />
+                <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" style={META} />
               )}
-              <SlidersHorizontal size={13.5} aria-hidden="true" style={META} />
+              <SlidersHorizontal size={13.5} strokeWidth={1.75} aria-hidden="true" style={META} />
               <span>Finance &amp; rate-card tools</span>
               <span className="font-normal" style={META}>
-                · Rate Cards, Cost Lines &amp; Shared Splits
+                · Rate cards, cost lines &amp; shared splits
               </span>
             </button>
             <button
@@ -832,43 +1057,13 @@ const DemoCostsBody: React.FC<{
 
           {financeToolsOpen ? (
             <div className="space-y-4 pt-3" style={{ borderTop: "1px solid var(--spark-border)" }}>
-              <div
-                className="pill-group"
-                role="tablist"
-                aria-label="Finance editing tools"
-              >
-                {ws.canEditFinance ? (
-                  <>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeFinanceTab === "rate_cards"}
-                      onClick={() => setFinanceTab("rate_cards")}
-                      className={`pill-btn ${activeFinanceTab === "rate_cards" ? "on" : ""}`}
-                    >
-                      Rate Cards
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeFinanceTab === "cost_line"}
-                      onClick={() => setFinanceTab("cost_line")}
-                      className={`pill-btn ${activeFinanceTab === "cost_line" ? "on" : ""}`}
-                    >
-                      Record Cost Line
-                    </button>
-                  </>
-                ) : null}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeFinanceTab === "split_cost"}
-                  onClick={() => setFinanceTab("split_cost")}
-                  className={`pill-btn ${activeFinanceTab === "split_cost" ? "on" : ""}`}
-                >
-                  Split Shared Cost
-                </button>
-              </div>
+              <LeafTabs
+                size="sm"
+                ariaLabel="Finance editing tools"
+                value={activeFinanceTab}
+                onChange={setFinanceTab}
+                options={financeToolOptions}
+              />
 
               {ws.canEditFinance && activeFinanceTab === "rate_cards" ? (
                 <form
@@ -900,15 +1095,14 @@ const DemoCostsBody: React.FC<{
                   }}
                 >
                   <h2 className="display text-base font-bold">
-                    Provider Rate Card &amp; Fee Base Rules
+                    Provider rate card &amp; fee base rules
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     <select
                       required
                       value={agProviderUuid}
                       onChange={(e) => setAgProviderUuid(e.target.value)}
-                      className="px-3 py-2 rounded-lg"
-                      style={FIELD_STYLE}
+                      className="spark-input px-3 py-2 rounded-lg text-xs"
                     >
                       <option value="">Select agency…</option>
                       {ws.providers.map((p) => (
@@ -921,30 +1115,27 @@ const DemoCostsBody: React.FC<{
                       value={agName}
                       onChange={(e) => setAgName(e.target.value)}
                       placeholder="Agreement name"
-                      className="px-3 py-2 rounded-lg"
-                      style={FIELD_STYLE}
+                      className="spark-input px-3 py-2 rounded-lg text-xs"
                     />
                     <label className="space-y-1">
-                      <span style={META}>Contracted Demo Fee ($)</span>
+                      <span style={META}>Contracted demo fee ($)</span>
                       <input
                         value={agDemoFee}
                         onChange={(e) => setAgDemoFee(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg tab-num"
-                        style={FIELD_STYLE}
+                        className="spark-input w-full px-3 py-2 rounded-lg text-xs tab-num"
                       />
                     </label>
                     <label className="space-y-1">
-                      <span style={META}>Admin / Service Fee (%)</span>
+                      <span style={META}>Admin / service fee (%)</span>
                       <input
                         value={agAdminPct}
                         onChange={(e) => setAgAdminPct(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg tab-num"
-                        style={FIELD_STYLE}
+                        className="spark-input w-full px-3 py-2 rounded-lg text-xs tab-num"
                       />
                     </label>
                   </div>
                   <div className="text-xs space-y-1">
-                    <span style={META}>Apply Admin Fee ONLY to Selected Bases:</span>
+                    <span style={META}>Apply admin fee only to selected bases:</span>
                     <div className="flex flex-wrap gap-3 pt-1">
                       {FEE_BASE_OPTIONS.map((opt) => (
                         <label key={opt.key} className="inline-flex items-center gap-1.5">
@@ -961,10 +1152,9 @@ const DemoCostsBody: React.FC<{
                   <button
                     type="submit"
                     disabled={savingAgreement}
-                    className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
-                    style={PRIMARY_BTN_STYLE}
+                    className="spark-btn-primary !px-4 !py-2 !text-xs"
                   >
-                    Save Agreement Rules
+                    Save agreement rules
                   </button>
                 </form>
               ) : null}
@@ -1002,15 +1192,14 @@ const DemoCostsBody: React.FC<{
                   }}
                 >
                   <h2 className="display text-base font-bold">
-                    Record Brand Cost Line on Visit
+                    Record brand cost line on visit
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     <select
                       required
                       value={lineVisitUuid}
                       onChange={(e) => setLineVisitUuid(e.target.value)}
-                      className="sm:col-span-2 px-3 py-2 rounded-lg"
-                      style={FIELD_STYLE}
+                      className="spark-input sm:col-span-2 px-3 py-2 rounded-lg text-xs"
                     >
                       <option value="">Select visit…</option>
                       {visits.map((v) => (
@@ -1022,8 +1211,7 @@ const DemoCostsBody: React.FC<{
                     <select
                       value={lineCat}
                       onChange={(e) => setLineCat(e.target.value)}
-                      className="px-3 py-2 rounded-lg"
-                      style={FIELD_STYLE}
+                      className="spark-input px-3 py-2 rounded-lg text-xs"
                     >
                       <option value="demo_fee">Demo fee</option>
                       <option value="extra_hours">Extra hours</option>
@@ -1039,14 +1227,12 @@ const DemoCostsBody: React.FC<{
                       value={lineAmount}
                       onChange={(e) => setLineAmount(e.target.value)}
                       placeholder="Amount $ (leave blank if unknown)"
-                      className="px-3 py-2 rounded-lg tab-num"
-                      style={FIELD_STYLE}
+                      className="spark-input px-3 py-2 rounded-lg text-xs tab-num"
                     />
                     <select
                       value={lineSettlement}
                       onChange={(e) => setLineSettlement(e.target.value)}
-                      className="px-3 py-2 rounded-lg"
-                      style={FIELD_STYLE}
+                      className="spark-input px-3 py-2 rounded-lg text-xs"
                     >
                       <option value="estimated">Estimated</option>
                       <option value="invoiced">Invoiced</option>
@@ -1056,17 +1242,15 @@ const DemoCostsBody: React.FC<{
                       value={lineDesc}
                       onChange={(e) => setLineDesc(e.target.value)}
                       placeholder="Invoice # or note"
-                      className="px-3 py-2 rounded-lg"
-                      style={FIELD_STYLE}
+                      className="spark-input px-3 py-2 rounded-lg text-xs"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={savingLine}
-                    className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
-                    style={PRIMARY_BTN_STYLE}
+                    className="spark-btn-primary !px-4 !py-2 !text-xs"
                   >
-                    + Add Cost Line
+                    + Add cost line
                   </button>
                 </form>
               ) : null}
@@ -1076,8 +1260,8 @@ const DemoCostsBody: React.FC<{
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div>
                       <h2 className="display text-base font-bold flex items-center gap-2">
-                        <Split size={15} aria-hidden="true" />
-                        <span>Allocate Shared Co-Activation Cost</span>
+                        <Split size={15} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Allocate shared co-activation cost</span>
                       </h2>
                       <p className="text-xs mt-0.5" style={META}>
                         Split a shared demo fee, travel expense, or supply invoice across multiple visits by percentage or exact dollar share. Each brand only ever sees its own allocated cost line.
@@ -1110,8 +1294,7 @@ const DemoCostsBody: React.FC<{
                           );
                         }
                       }}
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-                      style={FIELD_STYLE}
+                      className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold"
                     >
                       Split evenly
                     </button>
@@ -1206,15 +1389,13 @@ const DemoCostsBody: React.FC<{
                         value={splitTotal}
                         onChange={(e) => setSplitTotal(e.target.value)}
                         placeholder="Total shared $ (e.g. 450.00)"
-                        className="px-3 py-2 rounded-lg tab-num"
-                        style={FIELD_STYLE}
+                        className="spark-input px-3 py-2 rounded-lg text-xs tab-num"
                       />
                       <select
                         aria-label="Shared cost category"
                         value={splitCategory}
                         onChange={(e) => setSplitCategory(e.target.value)}
-                        className="px-3 py-2 rounded-lg"
-                        style={FIELD_STYLE}
+                        className="spark-input px-3 py-2 rounded-lg text-xs"
                       >
                         <option value="demo_fee">Demo fee</option>
                         <option value="product">Product purchases</option>
@@ -1231,8 +1412,7 @@ const DemoCostsBody: React.FC<{
                             e.target.value === "amount" ? "amount" : "percentage",
                           )
                         }
-                        className="px-3 py-2 rounded-lg"
-                        style={FIELD_STYLE}
+                        className="spark-input px-3 py-2 rounded-lg text-xs"
                       >
                         <option value="percentage">Split by percentage (%)</option>
                         <option value="amount">Split by dollar amount ($)</option>
@@ -1241,8 +1421,7 @@ const DemoCostsBody: React.FC<{
                         aria-label="Provider for shared cost"
                         value={splitProviderUuid}
                         onChange={(e) => setSplitProviderUuid(e.target.value)}
-                        className="px-3 py-2 rounded-lg"
-                        style={FIELD_STYLE}
+                        className="spark-input px-3 py-2 rounded-lg text-xs"
                       >
                         <option value="">Provider (optional)</option>
                         {ws.providers.map((p) => (
@@ -1258,8 +1437,7 @@ const DemoCostsBody: React.FC<{
                       value={splitDescription}
                       onChange={(e) => setSplitDescription(e.target.value)}
                       placeholder="Shared invoice / co-activation note (e.g. Co-demo split at Whole Foods Austin)"
-                      className="w-full px-3 py-2 rounded-lg"
-                      style={FIELD_STYLE}
+                      className="spark-input w-full px-3 py-2 rounded-lg text-xs"
                     />
 
                     <div className="space-y-2">
@@ -1293,8 +1471,7 @@ const DemoCostsBody: React.FC<{
                                     ),
                                   );
                                 }}
-                                className="flex-1 min-w-0 px-3 py-2 rounded-lg"
-                                style={FIELD_STYLE}
+                                className="spark-input flex-1 min-w-0 px-3 py-2 rounded-lg text-xs"
                               >
                                 <option value="">Select visit…</option>
                                 {visits.map((v) => (
@@ -1323,8 +1500,7 @@ const DemoCostsBody: React.FC<{
                                   );
                                 }}
                                 placeholder="Canonical visit UUID"
-                                className="flex-1 min-w-0 px-3 py-2 rounded-lg mono"
-                                style={FIELD_STYLE}
+                                className="spark-input flex-1 min-w-0 px-3 py-2 rounded-lg text-xs mono"
                               />
                             ) : null}
                           </div>
@@ -1344,8 +1520,7 @@ const DemoCostsBody: React.FC<{
                               );
                             }}
                             placeholder={splitMode === "percentage" ? "%" : "$"}
-                            className="px-3 py-2 rounded-lg tab-num"
-                            style={FIELD_STYLE}
+                            className="spark-input px-3 py-2 rounded-lg text-xs tab-num"
                           />
 
                           <button
@@ -1359,10 +1534,9 @@ const DemoCostsBody: React.FC<{
                               )
                             }
                             aria-label={`Remove split row ${idx + 1}`}
-                            className="p-2 rounded-lg cursor-pointer disabled:opacity-35"
-                            style={FIELD_STYLE}
+                            className="spark-btn-ghost !p-2 disabled:opacity-35"
                           >
-                            <Trash2 size={13} aria-hidden="true" />
+                            <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
                           </button>
                         </div>
                       ))}
@@ -1391,20 +1565,18 @@ const DemoCostsBody: React.FC<{
                             },
                           ])
                         }
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                        style={FIELD_STYLE}
+                        className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
                       >
-                        <Plus size={13} aria-hidden="true" />
+                        <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
                         <span>Add visit split</span>
                       </button>
 
                       <button
                         type="submit"
                         disabled={allocatingShared}
-                        className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
-                        style={PRIMARY_BTN_STYLE}
+                        className="spark-btn-primary !px-4 !py-2 !text-xs"
                       >
-                        {allocatingShared ? "Allocating…" : "Allocate Shared Cost"}
+                        {allocatingShared ? "Allocating…" : "Allocate shared cost"}
                       </button>
                     </div>
                   </form>
@@ -1419,13 +1591,14 @@ const DemoCostsBody: React.FC<{
       <section className="spark-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="display text-lg font-bold tab-num">
-            Visit-Level Cost Breakdown ({visibleVisits.length}
+            Visit-level cost breakdown ({visibleVisits.length}
             {visitQuery.trim() ? ` of ${visits.length}` : ""})
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <div className="relative">
               <Search
-                size={12}
+                size={13}
+                strokeWidth={1.75}
                 aria-hidden="true"
                 className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 style={META}
@@ -1436,8 +1609,7 @@ const DemoCostsBody: React.FC<{
                 onChange={(e) => setVisitQuery(e.target.value)}
                 placeholder="Search store, market, provider…"
                 aria-label="Search visit cost breakdown"
-                className="rounded-lg pl-7 pr-2.5 py-1.5 text-xs"
-                style={{ ...FIELD_STYLE, width: 210 }}
+                className="spark-input rounded-lg pl-8 pr-2.5 py-1.5 text-xs w-[210px]"
               />
             </div>
             <select
@@ -1446,8 +1618,7 @@ const DemoCostsBody: React.FC<{
                 setVisitSortKey(e.target.value as DemoCostVisitSortKey)
               }
               aria-label="Sort visit breakdown by"
-              className="rounded-lg px-2.5 py-1.5 text-xs"
-              style={FIELD_STYLE}
+              className="spark-input rounded-lg px-2.5 py-1.5 text-xs"
             >
               <option value="date">Sort: Date</option>
               <option value="total_cost">Sort: Total Cost</option>
@@ -1540,7 +1711,7 @@ const DemoCostsBody: React.FC<{
                               <div className="font-medium capitalize">
                                 {cl.category.replace(/_/g, " ")}
                               </div>
-                              <div className="text-[11px]" style={META}>
+                              <div className="text-xs" style={META}>
                                 {cl.sourceType}
                                 {cl.hasUnitemizedProof ? " · unitemized slip" : ""}
                               </div>
@@ -1560,7 +1731,7 @@ const DemoCostsBody: React.FC<{
                                   href={ev.proofUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium no-underline hover:underline"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium no-underline hover:underline"
                                   style={OK_BANNER_STYLE}
                                   title={`Open ${ev.label}`}
                                 >
@@ -1570,7 +1741,7 @@ const DemoCostsBody: React.FC<{
                                       (${ev.verifiedAmount})
                                     </span>
                                   ) : null}
-                                  <ArrowUpRight size={11} />
+                                  <ArrowUpRight size={12} strokeWidth={1.75} />
                                 </a>
                               ))}
                               {ws.canEditFinance && !isLinkingHere ? (
@@ -1581,8 +1752,7 @@ const DemoCostsBody: React.FC<{
                                     setEvidenceUrl("");
                                     setEvidenceLabel("Receipt proof");
                                   }}
-                                  className="px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer"
-                                  style={FIELD_STYLE}
+                                  className="spark-btn-ghost !px-2 !py-0.5 !text-xs font-medium"
                                 >
                                   + Link receipt
                                 </button>
@@ -1597,8 +1767,7 @@ const DemoCostsBody: React.FC<{
                                 value={evidenceUrl}
                                 onChange={(e) => setEvidenceUrl(e.target.value)}
                                 placeholder="https://… receipt or invoice link"
-                                className="w-full px-2 py-1 rounded text-[11px]"
-                                style={FIELD_STYLE}
+                                className="spark-input w-full px-2.5 py-1.5 rounded-lg text-xs"
                               />
                               <div className="flex items-center gap-1.5">
                                 <input
@@ -1606,8 +1775,7 @@ const DemoCostsBody: React.FC<{
                                   value={evidenceLabel}
                                   onChange={(e) => setEvidenceLabel(e.target.value)}
                                   placeholder="Label"
-                                  className="flex-1 min-w-0 px-2 py-1 rounded text-[11px]"
-                                  style={FIELD_STYLE}
+                                  className="spark-input flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs"
                                 />
                                 <button
                                   type="button"
@@ -1638,16 +1806,14 @@ const DemoCostsBody: React.FC<{
                                       },
                                     });
                                   }}
-                                  className="px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer disabled:opacity-45"
-                                  style={PRIMARY_BTN_STYLE}
+                                  className="spark-btn-primary !px-2.5 !py-1 !text-xs"
                                 >
                                   Save
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setLinkingLineUuid(null)}
-                                  className="px-2 py-1 rounded text-[11px] cursor-pointer"
-                                  style={META}
+                                  className="spark-btn-ghost !px-2 !py-1 !text-xs"
                                 >
                                   Cancel
                                 </button>
@@ -1660,7 +1826,7 @@ const DemoCostsBody: React.FC<{
                   </div>
                 )}
 
-                <div className="text-[11px] flex flex-wrap gap-4 pt-1 tab-num" style={META}>
+                <div className="text-xs flex flex-wrap gap-4 pt-1 tab-num" style={META}>
                   <span>
                     Supported: <strong>${v.supportedCost}</strong>
                   </span>

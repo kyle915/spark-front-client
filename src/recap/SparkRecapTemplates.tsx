@@ -1,7 +1,21 @@
 import { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { useNavigate } from "react-router";
+import {
+  Camera,
+  Eye,
+  Minus,
+  Pencil,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Smartphone,
+  X,
+} from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { InkSwitch } from "@/motion/InkSwitch";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import { GetCustomRecapsQuery } from "@/api/queries/CustomRecapsQuery";
@@ -24,21 +38,57 @@ import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 /**
  * Spark v2 — Recap Templates.
- * Wireframe: spark-demo/index.html recapBuilder (~line 2744) and adjacent.
  *
- * We surface templates by reducing the customRecaps result set down to
- * unique customRecapTemplate entries, with usage counts. A dedicated
- * templates-list endpoint would be cleaner; until then, this works against
- * the existing schema.
+ * Surfaces real CustomRecapTemplate rows layered with filed customRecaps usage
+ * stats, search/status/sort controls, a 4-cell KPI band, inline field/section
+ * management, and a 1-click mobile BA field form preview.
  */
 
 type Template = {
   id: string;
   uuid: string;
   name: string;
+  eventTypeName: string | null;
   usage: number;
   lastUsed: string | null;
+  fieldCount: number;
+  fieldNames: string[];
 };
+
+type UsageFilter = "all" | "active" | "unused";
+type TemplateSort = "most_used" | "recently_used" | "name";
+type ModalMode = "manage" | "preview";
+
+type ModalField = {
+  id: string;
+  name: string;
+  required: boolean;
+  order: number;
+  typeName: string | null;
+  sectionId: string;
+  sectionName: string;
+  options: readonly string[];
+  placeholder: string;
+};
+
+type ModalSection = {
+  id: string;
+  name: string;
+  order: number;
+};
+
+type PreviewControlKind =
+  | "photo"
+  | "number"
+  | "select"
+  | "multiselect"
+  | "textarea"
+  | "text";
+
+const MODAL_MODE_TABS: readonly LeafTabOption<ModalMode>[] = [
+  { key: "manage", label: "Manage fields" },
+  { key: "preview", label: "Field preview" },
+];
 
 const fmtDate = (raw: string | null | undefined) => {
   if (!raw) return null;
@@ -53,34 +103,54 @@ const fmtDate = (raw: string | null | undefined) => {
   }
 };
 
-// Shared input/select styling for the "Add a field" form — mirrors the
-// inputStyle used by the create-template builder so the two surfaces feel
-// like the same product.
-const fieldInputStyle: React.CSSProperties = {
-  background: "var(--spark-card-bg, rgba(var(--spark-ink-rgb),0.02))",
-  border: "1px solid var(--spark-border)",
-  borderRadius: 10,
-  padding: "0.5rem 0.65rem",
-  color: "var(--spark-text)",
-  fontSize: "0.8rem",
-  outline: "none",
-  width: "100%",
-};
+function classifyPreviewControl(
+  typeName: string | null,
+  fieldName: string,
+): PreviewControlKind {
+  const t = (typeName ?? "").trim().toLowerCase();
+  if (/photo|image|pic|media|file|upload|video|receipt/.test(t)) {
+    return "photo";
+  }
+  if (/multi[\s_-]?select|checkbox/.test(t)) {
+    return "multiselect";
+  }
+  if (/select|dropdown|choice|radio|bool|yes[\s/_-]?no/.test(t)) {
+    return "select";
+  }
+  if (
+    /num|int|dec|curr|money|price|spend|count|percent|rating|qty|quantity/.test(
+      t,
+    )
+  ) {
+    return "number";
+  }
+  if (
+    /textarea|long[\s_-]?text|multiline|paragraph|note|comment/.test(t) ||
+    ((!t || /text|string/.test(t)) &&
+      /\b(notes?|feedback|comments?|summary|highlights?|takeaways?|observations?)\b/i.test(
+        fieldName,
+      ))
+  ) {
+    return "textarea";
+  }
+  return "text";
+}
 
 const Inner: React.FC = () => {
   const navigate = useNavigate();
   const { tenantId } = useAuthStore();
-  // Template manager modal state. Keyed off template id; null = closed.
-  // Lives on the page (not per-card) so we can refetch + re-render
-  // when a field is removed.
-  const [managingTemplateId, setManagingTemplateId] = useState<string | null>(
-    null,
-  );
-  // Bumped after a field is added/removed in the modal to force the
-  // builder query to re-fetch so the field list (and the card's FIELDS
-  // count) update in place — same pattern as the ratings card on the
-  // BA detail page (fetchKey bump on save).
+  // Template manager / preview modal state. Keyed off template id + initial mode.
+  const [modalState, setModalState] = useState<{
+    templateId: string;
+    mode: ModalMode;
+  } | null>(null);
+  // Bumped after a field is added/removed/updated in the modal to force the
+  // builder query to re-fetch so the field list and counts update in place.
   const [fieldsFetchKey, setFieldsFetchKey] = useState(0);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [usageFilter, setUsageFilter] = useState<UsageFilter>("all");
+  const [sortBy, setSortBy] = useState<TemplateSort>("most_used");
 
   const data = useLazyLoadQuery<CustomRecapsQueryType>(
     GetCustomRecapsQuery,
@@ -97,9 +167,6 @@ const Inner: React.FC = () => {
     { fetchPolicy: "store-and-network", fetchKey: fieldsFetchKey },
   );
 
-  // Field types (text / number / photo / …) come bundled in the same
-  // builder query the create-template page uses, so the modal can reuse
-  // them for the "Add a field" type dropdown without a second request.
   const fieldTypes = useMemo(
     () =>
       (templateData?.customRecapFieldTypes?.edges ?? [])
@@ -108,16 +175,26 @@ const Inner: React.FC = () => {
         .map((n) => ({ id: String(n.id), name: n.name })),
     [templateData],
   );
-  // All tenant sections — used as a fallback when a template has no
-  // fields yet (so we can't derive its sections from existing rows).
-  const allSections = useMemo(
+
+  const allSections = useMemo<ModalSection[]>(
     () =>
       (templateData?.recapSections?.edges ?? [])
         .map((e) => e?.node)
         .filter((n): n is NonNullable<typeof n> => Boolean(n))
-        .map((n) => ({ id: String(n.id), name: n.name })),
+        .map((n, idx) => ({
+          id: String(n.id),
+          name: n.name,
+          order: typeof n.order === "number" ? n.order : idx,
+        }))
+        .sort((a, b) => a.order - b.order),
     [templateData],
   );
+
+  const sectionOrderById = useMemo(
+    () => new Map(allSections.map((s) => [s.id, s.order])),
+    [allSections],
+  );
+
   const templatesWithFields = useMemo(
     () =>
       (templateData?.customRecapTemplates?.edges ?? [])
@@ -125,25 +202,18 @@ const Inner: React.FC = () => {
         .filter((n): n is NonNullable<typeof n> => Boolean(n)),
     [templateData],
   );
+
   const managingTemplate = useMemo(
     () =>
-      managingTemplateId
+      modalState
         ? templatesWithFields.find(
-            (t) => String(t.id) === managingTemplateId,
+            (t) => String(t.id) === modalState.templateId,
           ) ?? null
         : null,
-    [managingTemplateId, templatesWithFields],
+    [modalState, templatesWithFields],
   );
 
   const templates: Template[] = useMemo(() => {
-    // Usage stats come from filed custom recaps, keyed by template id.
-    // This is a SECONDARY overlay — it must NOT decide which templates
-    // appear. Previously the list was built entirely from this map, so
-    // a template with zero recaps filed was invisible (the page showed
-    // "0 ACTIVE / no templates" even though the template existed — which
-    // is exactly what the create-form's duplicate-check correctly
-    // flagged). Now the list is driven by the actual customRecapTemplates
-    // rows below and usage is layered on, defaulting to 0.
     const usageById = new Map<string, { usage: number; lastUsed: string | null }>();
     const recaps =
       data?.customRecaps?.edges
@@ -169,30 +239,88 @@ const Inner: React.FC = () => {
       }
     }
 
-    // Source of truth = the real CustomRecapTemplate rows (same data the
-    // create-form duplicate-check reads). A template shows the moment it
-    // exists, with 0 usage until recaps start coming in.
-    return templatesWithFields
-      .map((t) => {
-        const id = String(t.id);
-        const stats = usageById.get(id);
-        return {
-          id,
-          uuid: String(t.uuid),
-          name: t.name ?? "Untitled template",
-          usage: stats?.usage ?? 0,
-          lastUsed: stats?.lastUsed ?? null,
-        };
-      })
-      // Most-used first, then alphabetical so unused templates sort
-      // predictably instead of by insertion order.
-      .sort((a, b) => b.usage - a.usage || a.name.localeCompare(b.name));
+    return templatesWithFields.map((t) => {
+      const id = String(t.id);
+      const stats = usageById.get(id);
+      const cf = (t.customField ?? []).filter((f): f is NonNullable<typeof f> =>
+        Boolean(f),
+      );
+      return {
+        id,
+        uuid: String(t.uuid),
+        name: t.name ?? "Untitled template",
+        eventTypeName: t.eventType?.name ?? null,
+        usage: stats?.usage ?? 0,
+        lastUsed: stats?.lastUsed ?? null,
+        fieldCount: cf.length,
+        fieldNames: cf.map((f) => f.name ?? "").filter(Boolean),
+      };
+    });
   }, [data, templatesWithFields]);
 
+  const kpis = useMemo(() => {
+    let active = 0;
+    let unused = 0;
+    let totalFields = 0;
+    for (const t of templates) {
+      if (t.usage > 0) active += 1;
+      else unused += 1;
+      totalFields += t.fieldCount;
+    }
+    return {
+      total: templates.length,
+      active,
+      unused,
+      totalFields,
+    };
+  }, [templates]);
+
+  const filterTabs = useMemo<readonly LeafTabOption<UsageFilter>[]>(
+    () => [
+      { key: "all", label: "All", count: kpis.total },
+      { key: "active", label: "Active", count: kpis.active },
+      { key: "unused", label: "Unused", count: kpis.unused },
+    ],
+    [kpis.active, kpis.total, kpis.unused],
+  );
+
+  const visibleTemplates = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = templates.filter((t) => {
+      if (usageFilter === "active" && t.usage === 0) return false;
+      if (usageFilter === "unused" && t.usage > 0) return false;
+      if (!q) return true;
+      const hay = [
+        t.name,
+        `TPL-${t.id.slice(-4)}`,
+        t.eventTypeName ?? "",
+        ...t.fieldNames,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "name") {
+        return a.name.localeCompare(b.name);
+      }
+      if (sortBy === "recently_used") {
+        const ta = a.lastUsed ? new Date(a.lastUsed).getTime() : 0;
+        const tb = b.lastUsed ? new Date(b.lastUsed).getTime() : 0;
+        if (tb !== ta) return tb - ta;
+        return b.usage - a.usage || a.name.localeCompare(b.name);
+      }
+      return b.usage - a.usage || a.name.localeCompare(b.name);
+    });
+  }, [searchQuery, sortBy, templates, usageFilter]);
+
+  const hasActiveFilter = Boolean(searchQuery.trim()) || usageFilter !== "all";
+
   return (
-    <div className="space-y-6 w-full max-w-[1600px]">
+    <div className="space-y-5 w-full max-w-[1600px]">
       <SparkPageHeader
-        eyebrow={`Recap templates · ${templates.length.toLocaleString("en-US")} active`}
+        eyebrow={`Recap templates · ${kpis.total.toLocaleString("en-US")} configured`}
         title="Recap templates"
         support="Custom recap field layouts per brand — what Brand Ambassadors complete when filing from the field."
         action={
@@ -201,6 +329,179 @@ const Inner: React.FC = () => {
           </SparkPrimaryButton>
         }
       />
+
+      {/* 4-cell fused usage KPI band */}
+      <div className="spark-kpi-band">
+        <div
+          className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          <button
+            type="button"
+            onClick={() => setUsageFilter("all")}
+            className="text-left px-4 py-3.5 transition-colors cursor-pointer"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Total templates
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {kpis.total.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Configured for workspace
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setUsageFilter("active")}
+            className="text-left px-4 py-3.5 transition-colors cursor-pointer"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Active
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-ok-ink)", letterSpacing: "-0.02em" }}
+            >
+              {kpis.active.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Used on filed recaps
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setUsageFilter("unused")}
+            className="text-left px-4 py-3.5 transition-colors cursor-pointer"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Unused
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{
+                color:
+                  kpis.unused > 0
+                    ? "var(--spark-text-secondary)"
+                    : "var(--spark-text)",
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {kpis.unused.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Zero recaps filed yet
+            </p>
+          </button>
+
+          <div
+            className="px-4 py-3.5"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Total fields
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {kpis.totalFields.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Across all layouts
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter, search & sort bar */}
+      {templates.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <LeafTabs
+            size="sm"
+            ariaLabel="Filter recap templates by usage"
+            options={filterTabs}
+            value={usageFilter}
+            onChange={setUsageFilter}
+          />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative flex items-center">
+              <Search
+                size={13}
+                strokeWidth={1.75}
+                className="absolute left-2.5 pointer-events-none"
+                style={{ color: "var(--spark-text-meta)" }}
+              />
+              <input
+                type="search"
+                data-testid="recap-templates-search-input"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search templates or fields…"
+                aria-label="Search recap templates"
+                className="spark-input rounded-lg pl-8 pr-3 py-1.5 text-xs w-56"
+              />
+            </label>
+
+            <select
+              aria-label="Sort recap templates"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as TemplateSort)}
+              className="spark-input rounded-lg px-2.5 py-1.5 text-xs"
+            >
+              <option value="most_used">Most used</option>
+              <option value="recently_used">Recently used</option>
+              <option value="name">Name</option>
+            </select>
+
+            {hasActiveFilter ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setUsageFilter("all");
+                }}
+                className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs"
+              >
+                Reset
+              </button>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       {/* Templates grid */}
       {templates.length === 0 ? (
@@ -211,25 +512,41 @@ const Inner: React.FC = () => {
           No templates yet. Build one to start collecting custom recap
           fields per brand.
         </div>
+      ) : visibleTemplates.length === 0 ? (
+        <div className="spark-card p-10 text-center space-y-3">
+          <p className="text-sm font-medium">
+            No templates match the current search or filter.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery("");
+              setUsageFilter("all");
+            }}
+            className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold"
+          >
+            Reset filters
+          </button>
+        </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {templates.map((t) => {
-            const fieldsList =
-              templatesWithFields.find((tw) => String(tw.id) === t.id)
-                ?.customField ?? [];
+          {visibleTemplates.map((t) => {
+            const isActive = t.usage > 0;
             return (
-              <div key={t.id} className="spark-card hov p-5">
-                <div className="flex items-center justify-between mb-3">
+              <div key={t.id} className="spark-card hov p-5 flex flex-col">
+                <div className="flex items-center justify-between gap-2 mb-3">
                   <span
-                    className="mono text-[10px]"
+                    className="mono text-xs"
                     style={{
-                      letterSpacing: "0.16em",
-                      color: "var(--spark-lime)",
+                      letterSpacing: "0.06em",
+                      color: "var(--spark-text-meta)",
                     }}
                   >
                     TPL-{t.id.slice(-4).toUpperCase()}
                   </span>
-                  <span className="chip chip-lime">ACTIVE</span>
+                  <span className={`chip chip-sm ${isActive ? "chip-lime" : "chip-muted"}`}>
+                    {isActive ? "Active" : "Unused"}
+                  </span>
                 </div>
                 <h3
                   className="display text-lg font-bold mb-1"
@@ -237,17 +554,16 @@ const Inner: React.FC = () => {
                 >
                   {t.name}
                 </h3>
-                {t.lastUsed && (
-                  <p
-                    className="mono text-[10px] uppercase mt-1"
-                    style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
-                    Last used · {fmtDate(t.lastUsed)}
-                  </p>
-                )}
+                <p
+                  className="text-xs mt-0.5"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {t.lastUsed
+                    ? `Last used ${fmtDate(t.lastUsed)}`
+                    : t.eventTypeName
+                      ? `${t.eventTypeName} · No recaps filed yet`
+                      : "No recaps filed yet"}
+                </p>
                 <div
                   className="mt-4 pt-3 grid grid-cols-2 gap-2 text-center"
                   style={{ borderTop: "1px solid var(--spark-border)" }}
@@ -255,75 +571,71 @@ const Inner: React.FC = () => {
                   <div>
                     <p
                       className="tab-num text-lg font-bold"
-                      style={{ color: "var(--spark-lime)" }}
+                      style={{
+                        color: isActive
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text-secondary)",
+                      }}
                     >
                       {t.usage}
                     </p>
-                    <p className="label-mini">RECAPS</p>
+                    <p className="label-mini">Recaps</p>
                   </div>
                   <div>
                     <p
                       className="tab-num text-lg font-bold"
                       style={{
                         color:
-                          fieldsList.length > 0
+                          t.fieldCount > 0
                             ? "var(--spark-text)"
-                            : "rgba(var(--spark-ink-rgb),0.4)",
+                            : "var(--spark-text-meta)",
                       }}
                     >
-                      {fieldsList.length || "—"}
+                      {t.fieldCount}
                     </p>
-                    <p className="label-mini">FIELDS</p>
+                    <p className="label-mini">Fields</p>
                   </div>
                 </div>
-                <div className="mt-4 flex gap-2">
+                <div className="mt-4 pt-1 grid grid-cols-2 gap-2 mt-auto">
                   <button
+                    type="button"
+                    data-testid="recap-template-preview-btn"
+                    onClick={() =>
+                      setModalState({ templateId: t.id, mode: "preview" })
+                    }
+                    className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold"
+                    title="Preview how this template renders for Brand Ambassadors"
+                  >
+                    <Eye size={12} strokeWidth={1.75} />
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setModalState({ templateId: t.id, mode: "manage" })
+                    }
+                    className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold"
+                    title="Add, move, or remove fields and toggle product sample tracking"
+                  >
+                    <SlidersHorizontal size={12} strokeWidth={1.75} />
+                    Manage fields
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => navigate("/recap/custom-list")}
-                    className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold"
-                    style={{
-                      background: "transparent",
-                      color: "var(--spark-text)",
-                      border: "1px solid var(--spark-border)",
-                    }}
+                    className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold"
                   >
                     View recaps
                   </button>
                   <button
-                    onClick={() => setManagingTemplateId(t.id)}
-                    disabled={fieldsList.length === 0}
-                    className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold"
-                    style={{
-                      background: "transparent",
-                      color:
-                        fieldsList.length === 0
-                          ? "rgba(var(--spark-ink-rgb),0.35)"
-                          : "var(--spark-text)",
-                      border: "1px solid var(--spark-border)",
-                      cursor:
-                        fieldsList.length === 0
-                          ? "not-allowed"
-                          : "pointer",
-                    }}
-                    title={
-                      fieldsList.length === 0
-                        ? "No fields loaded yet"
-                        : "Manage fields on this template"
-                    }
-                  >
-                    Manage fields
-                  </button>
-                  <button
+                    type="button"
                     onClick={() =>
                       navigate(`/recap-templates/${t.uuid}/edit`)
                     }
-                    className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold"
-                    style={{
-                      background: "transparent",
-                      color: "var(--spark-text)",
-                      border: "1px solid rgba(var(--spark-accent-rgb),0.45)",
-                    }}
+                    className="spark-btn-primary !px-2.5 !py-1.5 !text-xs"
                     title="Add, rename, reorder, or delete fields + sections"
                   >
+                    <Pencil size={12} strokeWidth={1.75} />
                     Edit template
                   </button>
                 </div>
@@ -333,18 +645,12 @@ const Inner: React.FC = () => {
         </div>
       )}
 
-      {managingTemplate && (
+      {managingTemplate && modalState && (
         <ManageFieldsModal
-          // Remount per template so the "Add a field" form state (incl.
-          // the auto-defaulted single section) resets when switching.
-          key={String(managingTemplate.id)}
+          key={`${String(managingTemplate.id)}-${modalState.mode}`}
+          initialMode={modalState.mode}
           templateId={String(managingTemplate.id)}
           templateName={managingTemplate.name ?? "Template"}
-          // Current values for the partial update payload. The toggle
-          // only changes productSamples; name + eventTypeId are sent
-          // unchanged (both are non-null inputs) so nothing else moves,
-          // and customFields is deliberately omitted so the backend
-          // preserves the template's existing field rows.
           eventTypeId={String(managingTemplate.eventType?.id ?? "")}
           productSamples={Boolean(managingTemplate.productSamples)}
           layout={
@@ -356,55 +662,440 @@ const Inner: React.FC = () => {
           }
           fields={(managingTemplate.customField ?? [])
             .filter((f): f is NonNullable<typeof f> => Boolean(f))
-            .map((f) => ({
+            .map((f, idx) => ({
               id: String(f.id),
               name: f.name ?? "(unnamed)",
               required: Boolean(f.required),
+              order: typeof f.order === "number" ? f.order : idx,
               typeName: f.customFieldType?.name ?? null,
-              // The section this field currently lives in — drives the
-              // per-row "Move to section" select's default value and the
-              // per-section field-count guard for delete.
               sectionId: String(f.recapSectionId ?? f.recapSection?.id ?? ""),
+              sectionName: f.recapSection?.name ?? "General",
+              options: Array.isArray(f.options)
+                ? f.options.filter((o): o is string => typeof o === "string" && o.trim() !== "")
+                : [],
+              placeholder: f.placeholder ?? "",
             }))}
-          // Sections this template already uses, derived from its fields.
-          // De-duped by id, preserving first-seen order. Falls back to all
-          // tenant sections when the template has no fields to derive from.
           sections={(() => {
-            const seen = new Map<string, { id: string; name: string }>();
+            const seen = new Map<string, ModalSection>();
+            let fallbackOrder = 0;
             for (const f of managingTemplate.customField ?? []) {
               const s = f?.recapSection;
-              if (s && !seen.has(String(s.id)))
-                seen.set(String(s.id), { id: String(s.id), name: s.name });
+              if (s && !seen.has(String(s.id))) {
+                const sid = String(s.id);
+                seen.set(sid, {
+                  id: sid,
+                  name: s.name,
+                  order: sectionOrderById.get(sid) ?? fallbackOrder++,
+                });
+              }
             }
-            return seen.size > 0 ? Array.from(seen.values()) : allSections;
+            return seen.size > 0
+              ? Array.from(seen.values()).sort((a, b) => a.order - b.order)
+              : allSections;
           })()}
           fieldTypes={fieldTypes}
           onChanged={() => setFieldsFetchKey((k) => k + 1)}
-          onClose={() => setManagingTemplateId(null)}
+          onClose={() => setModalState(null)}
         />
       )}
     </div>
   );
 };
 
+const MobileFieldPreview: React.FC<{
+  templateName: string;
+  fields: ModalField[];
+  sections: ModalSection[];
+  productSamples: boolean;
+  perSkuSales: boolean;
+  onSwitchToManage: () => void;
+}> = ({
+  templateName,
+  fields,
+  sections,
+  productSamples,
+  perSkuSales,
+  onSwitchToManage,
+}) => {
+  const sectionGroups = useMemo(() => {
+    const orderMap = new Map(sections.map((s, idx) => [s.id, s.order ?? idx]));
+    const nameMap = new Map(sections.map((s) => [s.id, s.name]));
+    const grouped = new Map<
+      string,
+      { id: string; name: string; order: number; fields: ModalField[] }
+    >();
+
+    for (const f of fields) {
+      const sid = f.sectionId || "__general__";
+      const existing = grouped.get(sid);
+      if (existing) {
+        existing.fields.push(f);
+      } else {
+        grouped.set(sid, {
+          id: sid,
+          name: nameMap.get(sid) || f.sectionName || "General",
+          order: orderMap.get(sid) ?? Number.MAX_SAFE_INTEGER,
+          fields: [f],
+        });
+      }
+    }
+
+    return Array.from(grouped.values())
+      .sort((a, b) => a.order - b.order)
+      .map((g) => ({
+        ...g,
+        fields: [...g.fields].sort((a, b) => a.order - b.order),
+      }));
+  }, [fields, sections]);
+
+  const requiredCount = useMemo(
+    () => fields.filter((f) => f.required).length,
+    [fields],
+  );
+
+  return (
+    <div
+      data-testid="recap-template-field-preview"
+      className="space-y-3 overflow-y-auto pr-1"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span
+          className="inline-flex items-center gap-1.5 font-medium"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          <Smartphone size={13} strokeWidth={1.75} />
+          <span>Read-only mobile BA recap preview</span>
+        </span>
+        <span className="tab-num" style={{ color: "var(--spark-text-meta)" }}>
+          {sectionGroups.length} section{sectionGroups.length === 1 ? "" : "s"} ·{" "}
+          {fields.length} field{fields.length === 1 ? "" : "s"} ·{" "}
+          {requiredCount} required
+        </span>
+      </div>
+
+      {/* Mobile device frame */}
+      <div
+        className="max-w-[390px] mx-auto rounded-[28px] overflow-hidden"
+        style={{
+          background: "var(--spark-bg)",
+          border: "1px solid var(--spark-border)",
+          boxShadow: "var(--spark-elev-2)",
+        }}
+      >
+        {/* Phone header bar */}
+        <div
+          className="px-4 pt-3 pb-3 space-y-2"
+          style={{
+            background: "var(--spark-surface)",
+            borderBottom: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="flex justify-center" aria-hidden="true">
+            <span
+              className="w-16 h-1 rounded-full"
+              style={{ background: "var(--spark-border)" }}
+            />
+          </div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p
+                className="text-xs font-medium m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Shift recap form
+              </p>
+              <h3 className="display text-sm font-bold truncate m-0">
+                {templateName}
+              </h3>
+            </div>
+            <span className="chip chip-sm chip-sky shrink-0">Preview</span>
+          </div>
+        </div>
+
+        {/* Form body */}
+        <div className="p-3.5 space-y-3.5 max-h-[54vh] overflow-y-auto">
+          {sectionGroups.length === 0 && !productSamples ? (
+            <div className="spark-card p-6 text-center space-y-2.5">
+              <p
+                className="text-xs m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                No fields configured on this template yet.
+              </p>
+              <button
+                type="button"
+                onClick={onSwitchToManage}
+                className="spark-btn-primary !px-3 !py-1.5 !text-xs"
+              >
+                + Add your first field
+              </button>
+            </div>
+          ) : (
+            <>
+              {sectionGroups.map((group, groupIdx) => (
+                <section
+                  key={group.id}
+                  className="spark-card p-3.5 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold m-0">
+                      {groupIdx + 1}. {group.name}
+                    </h4>
+                    <span
+                      className="text-xs tab-num"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {group.fields.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {group.fields.map((field) => {
+                      const kind = classifyPreviewControl(
+                        field.typeName,
+                        field.name,
+                      );
+                      const sampleChoices =
+                        field.options.length > 0
+                          ? field.options
+                          : /bool|yes/i.test(field.typeName ?? "")
+                            ? ["Yes", "No"]
+                            : ["Option A", "Option B", "Option C"];
+
+                      return (
+                        <div key={field.id} className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium leading-snug">
+                              {field.name}
+                            </span>
+                            {field.required ? (
+                              <span className="chip chip-sm chip-orange shrink-0">
+                                Required
+                              </span>
+                            ) : null}
+                          </div>
+
+                          {kind === "number" ? (
+                            <div
+                              className="inline-flex items-center justify-between w-full rounded-lg px-2 py-1.5"
+                              style={{
+                                background: "var(--spark-surface-2)",
+                                border: "1px solid var(--spark-border)",
+                              }}
+                              aria-label={`${field.name} numeric stepper preview`}
+                            >
+                              <span
+                                className="w-7 h-7 rounded-md inline-flex items-center justify-center"
+                                style={{
+                                  background: "var(--spark-surface)",
+                                  border: "1px solid var(--spark-border)",
+                                  color: "var(--spark-text-secondary)",
+                                }}
+                                aria-hidden="true"
+                              >
+                                <Minus size={12} strokeWidth={2} />
+                              </span>
+                              <span className="mono tab-num text-sm font-semibold">
+                                0
+                              </span>
+                              <span
+                                className="w-7 h-7 rounded-md inline-flex items-center justify-center"
+                                style={{
+                                  background: "var(--spark-surface)",
+                                  border: "1px solid var(--spark-border)",
+                                  color: "var(--spark-text-secondary)",
+                                }}
+                                aria-hidden="true"
+                              >
+                                <Plus size={12} strokeWidth={2} />
+                              </span>
+                            </div>
+                          ) : kind === "select" || kind === "multiselect" ? (
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap gap-1.5">
+                                {sampleChoices.slice(0, 6).map((opt, idx) => (
+                                  <span
+                                    key={`${field.id}-${opt}-${idx}`}
+                                    className="px-2.5 py-1 rounded-full text-xs font-medium"
+                                    style={{
+                                      background:
+                                        idx === 0
+                                          ? "var(--spark-selected-bg)"
+                                          : "var(--spark-surface-2)",
+                                      color:
+                                        idx === 0
+                                          ? "var(--spark-selected-ink)"
+                                          : "var(--spark-text-secondary)",
+                                      border: "1px solid var(--spark-border)",
+                                    }}
+                                  >
+                                    {opt}
+                                  </span>
+                                ))}
+                                {sampleChoices.length > 6 ? (
+                                  <span
+                                    className="px-2 py-1 text-xs"
+                                    style={{ color: "var(--spark-text-meta)" }}
+                                  >
+                                    +{sampleChoices.length - 6} more
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p
+                                className="text-xs m-0"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                {kind === "multiselect"
+                                  ? "Select all that apply"
+                                  : "Choose one"}
+                              </p>
+                            </div>
+                          ) : kind === "photo" ? (
+                            <div
+                              className="rounded-xl p-3 text-center space-y-1"
+                              style={{
+                                background: "var(--spark-surface-2)",
+                                border: "1px dashed var(--spark-border)",
+                              }}
+                            >
+                              <Camera
+                                size={16}
+                                strokeWidth={1.75}
+                                className="mx-auto"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              />
+                              <p className="text-xs font-medium m-0">
+                                Tap to upload photos from library or camera
+                              </p>
+                              <p
+                                className="text-xs m-0"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                Multiple photos supported
+                              </p>
+                            </div>
+                          ) : kind === "textarea" ? (
+                            <div
+                              className="spark-input rounded-lg px-2.5 py-2 text-xs min-h-[64px]"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              {field.placeholder ||
+                                "Share shopper reactions, shelf notes, or highlights…"}
+                            </div>
+                          ) : (
+                            <div
+                              className="spark-input rounded-lg px-2.5 py-2 text-xs"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              {field.placeholder || "Type response…"}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+
+              {productSamples ? (
+                <section className="spark-card p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold m-0">Product samples</h4>
+                    <span className="chip chip-sm chip-lime">Enabled</span>
+                  </div>
+                  <p
+                    className="text-xs m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    BAs log sample counts per brand SKU from the workspace catalog
+                    {perSkuSales ? " plus per-SKU units sold" : ""}.
+                  </p>
+                  <div className="space-y-2">
+                    {["Catalog SKU 1", "Catalog SKU 2"].map((sku) => (
+                      <div
+                        key={sku}
+                        className="rounded-lg px-2.5 py-2 flex items-center justify-between gap-2"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium m-0 truncate">{sku}</p>
+                          {perSkuSales ? (
+                            <p
+                              className="text-xs m-0"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              Units sold: 0
+                            </p>
+                          ) : null}
+                        </div>
+                        <div className="inline-flex items-center gap-2 shrink-0">
+                          <span
+                            className="w-6 h-6 rounded inline-flex items-center justify-center"
+                            style={{
+                              background: "var(--spark-surface)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            <Minus size={11} />
+                          </span>
+                          <span className="mono tab-num text-xs font-semibold">0</span>
+                          <span
+                            className="w-6 h-6 rounded inline-flex items-center justify-center"
+                            style={{
+                              background: "var(--spark-surface)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            <Plus size={11} />
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        {/* Mock submit bar */}
+        <div
+          className="px-3.5 py-3"
+          style={{
+            background: "var(--spark-surface)",
+            borderTop: "1px solid var(--spark-border)",
+          }}
+        >
+          <button
+            type="button"
+            disabled
+            className="spark-btn-primary w-full !text-xs"
+          >
+            Submit recap (preview only)
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const ManageFieldsModal: React.FC<{
+  initialMode: ModalMode;
   templateId: string;
   templateName: string;
   eventTypeId: string;
   productSamples: boolean;
   layout: Record<string, unknown>;
-  fields: {
-    id: string;
-    name: string;
-    required: boolean;
-    typeName: string | null;
-    sectionId: string;
-  }[];
-  sections: { id: string; name: string }[];
+  fields: ModalField[];
+  sections: ModalSection[];
   fieldTypes: { id: string; name: string }[];
   onChanged: () => void;
   onClose: () => void;
 }> = ({
+  initialMode,
   templateId,
   templateName,
   eventTypeId,
@@ -417,6 +1108,7 @@ const ManageFieldsModal: React.FC<{
   onClose,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const [mode, setMode] = useState<ModalMode>(initialMode);
   const [commitRemove, isRemoving] =
     useMutation<RemoveCustomFieldMutationType>(RemoveCustomFieldMutation);
   const [commitCreate, isCreating] =
@@ -432,9 +1124,6 @@ const ManageFieldsModal: React.FC<{
   const [commitDeleteSection, isDeletingSection] =
     useMutation<DeleteRecapSectionMutationType>(DeleteRecapSectionMutation);
 
-  // Local mirror of the template's productSamples flag so the checkbox
-  // reflects intent immediately; reverted in onError if the mutation
-  // fails. Seeded from the prop (the template's current value).
   const [sampledOn, setSampledOn] = useState(productSamples);
   const [perSkuSalesOn, setPerSkuSalesOn] = useState(
     Boolean(layout?.productSales),
@@ -481,16 +1170,11 @@ const ManageFieldsModal: React.FC<{
   };
 
   const toggleProductSamples = (next: boolean) => {
-    // Optimistic flip so the checkbox tracks the click; revert on error.
     setSampledOn(next);
     commitUpdateTemplate({
       variables: {
         input: {
           id: templateId,
-          // Send the template's CURRENT name + eventTypeId unchanged
-          // (both required, non-null) and ONLY change productSamples.
-          // customFields is intentionally omitted — the backend
-          // preserves existing fields when it's null/absent.
           name: templateName,
           eventTypeId,
           productSamples: next,
@@ -505,10 +1189,8 @@ const ManageFieldsModal: React.FC<{
               : `Sampled-products tracking OFF for "${templateName}".`,
             "success",
           );
-          // Refresh so the persisted value is reflected from the store.
           onChanged();
         } else {
-          // Server rejected the change — revert the checkbox.
           setSampledOn(!next);
           showAlert(
             payload?.message ?? "Couldn't update template.",
@@ -522,11 +1204,8 @@ const ManageFieldsModal: React.FC<{
       },
     });
   };
-  // Tracks the field id mid-confirm so we can show inline "are you
-  // sure" UX without a system dialog (system dialogs eat focus on
-  // mobile and feel disconnected from the page state).
+
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  // Same inline-confirm pattern, but for deleting a whole section.
   const [confirmingSectionId, setConfirmingSectionId] = useState<
     string | null
   >(null);
@@ -554,10 +1233,6 @@ const ManageFieldsModal: React.FC<{
     },
   );
 
-  // How many of THIS template's fields currently live in each section.
-  // Drives the delete-section guard: a section that still holds fields
-  // here can't be deleted (the backend refuses it too), so we disable
-  // the button and explain why.
   const fieldCountBySection = useMemo(() => {
     const counts = new Map<string, number>();
     for (const f of fields) {
@@ -567,10 +1242,6 @@ const ManageFieldsModal: React.FC<{
     return counts;
   }, [fields]);
 
-  // Move a field to a different section. The destination must be one of
-  // this template's own sections (the backend only allows moving into a
-  // section that already holds a field from the same template); if it
-  // refuses, we surface its message rather than crashing.
   const moveField = (fieldId: string, sectionId: string) => {
     commitMove({
       variables: { input: { fieldId, sectionId } },
@@ -587,10 +1258,6 @@ const ManageFieldsModal: React.FC<{
     });
   };
 
-  // Delete a section. Sections are tenant-global, so this removes the
-  // section from EVERY template this client has — the confirm copy says
-  // so. The backend independently refuses a non-empty section; if it
-  // does, we show its message.
   const deleteSection = (sectionId: string, sectionName: string) => {
     commitDeleteSection({
       variables: { input: { sectionId } },
@@ -612,22 +1279,13 @@ const ManageFieldsModal: React.FC<{
     });
   };
 
-  // ---- "Add a field" form state ---------------------------------------
-  // If the template only uses a single section we default to it and hide
-  // the dropdown — there's nothing to choose.
   const soleSectionId = sections.length === 1 ? sections[0].id : "";
   const [newName, setNewName] = useState("");
   const [newSectionId, setNewSectionId] = useState(soleSectionId);
   const [newTypeId, setNewTypeId] = useState("");
-  // For "select" / "multiselect" types: the admin's allowed options, one per
-  // line.
   const [newOptions, setNewOptions] = useState("");
-  // New fields default to Required ON, matching how existing template
-  // fields are typically created.
   const [newRequired, setNewRequired] = useState(true);
 
-  // Whether the chosen type is a choice field (dropdown / multi-select),
-  // which needs an option list. Matched by the backend type name.
   const newTypeName = (
     fieldTypes.find((ft) => ft.id === newTypeId)?.name ?? ""
   ).toLowerCase();
@@ -663,14 +1321,10 @@ const ManageFieldsModal: React.FC<{
         const payload = res.createCustomField;
         if (payload?.success) {
           showAlert(`Added "${label}" to "${templateName}".`, "success");
-          // Reset the form, but keep the section selection sticky so an
-          // admin adding several fields to the same section doesn't have
-          // to re-pick it each time.
           setNewName("");
           setNewTypeId("");
           setNewOptions("");
           setNewRequired(true);
-          // Pull the fresh field list so the new row shows immediately.
           onChanged();
         } else {
           showAlert(payload?.message ?? "Couldn't add field.", "error");
@@ -685,9 +1339,6 @@ const ManageFieldsModal: React.FC<{
       variables: {
         input: {
           id: fieldId,
-          // Force-cascade existing CustomFieldValue rows so a field
-          // with submitted data can actually be removed. The backend
-          // wraps both deletes in a single transaction.
           deleteValues: true,
         },
       },
@@ -699,7 +1350,6 @@ const ManageFieldsModal: React.FC<{
             "success",
           );
           setConfirmingId(null);
-          // Refresh the list so the removed row disappears in place.
           onChanged();
         } else {
           showAlert(payload?.message ?? "Remove failed.", "error");
@@ -719,22 +1369,19 @@ const ManageFieldsModal: React.FC<{
       }}
     >
       <div
-        className="spark-card max-w-lg w-full p-6 space-y-4"
+        className="spark-card max-w-xl w-full max-h-[90vh] flex flex-col p-6 space-y-4 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div>
+        <div className="flex items-start justify-between gap-3 shrink-0">
+          <div className="min-w-0">
             <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-text-meta)",
-              }}
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
             >
-              MANAGE FIELDS
+              Recap template layout
             </p>
             <h2
-              className="display text-xl font-bold mt-1"
+              className="display text-xl font-bold mt-0.5 truncate"
               style={{ letterSpacing: "-0.02em" }}
             >
               {templateName}
@@ -744,141 +1391,302 @@ const ManageFieldsModal: React.FC<{
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="text-sm opacity-60 hover:opacity-100 disabled:opacity-30"
+            aria-label="Close template modal"
+            className="spark-btn-ghost !p-1.5 disabled:opacity-30 shrink-0"
           >
-            ✕
+            <X size={15} strokeWidth={1.75} />
           </button>
         </div>
 
-        {/* Per-template "Track sampled products" toggle. Flipping it sends
-            a partial update (no customFields) so the template's fields are
-            preserved — this is what turns on the per-SKU products-sampled
-            section the recap forms render when productSamples === true. */}
-        <div
-          className="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3"
-          style={{
-            background: "var(--spark-bg)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          <label
-            className="flex items-center gap-2 text-sm cursor-pointer"
-            title="When on, BAs see the per-SKU products-sampled section on this template's recap form."
-          >
-            <input
-              type="checkbox"
-              checked={sampledOn}
-              disabled={isUpdatingTemplate}
-              onChange={(e) => toggleProductSamples(e.target.checked)}
-              className="accent-[var(--spark-lime)]"
-            />
-            Track sampled products
-          </label>
-          <span
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.14em",
-              color: isUpdatingTemplate
-                ? "rgba(var(--spark-ink-rgb),0.45)"
-                : sampledOn
-                  ? "var(--spark-lime)"
-                  : "rgba(var(--spark-ink-rgb),0.4)",
-            }}
-          >
-            {isUpdatingTemplate ? "SAVING…" : sampledOn ? "● ON" : "○ OFF"}
-          </span>
+        <div className="shrink-0">
+          <LeafTabs
+            size="sm"
+            ariaLabel="Template modal view"
+            options={MODAL_MODE_TABS}
+            value={mode}
+            onChange={setMode}
+          />
         </div>
 
-        <div
-          className="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3"
-          style={{
-            background: "var(--spark-bg)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          <label
-            className="flex items-center gap-2 text-sm cursor-pointer"
-            title="When on, Check-In automatically shows a compact units-sold input for each sampled product so sales attribute 100% per SKU."
-          >
-            <input
-              type="checkbox"
-              checked={perSkuSalesOn}
-              disabled={isUpdatingTemplate}
-              onChange={(e) => togglePerSkuSales(e.target.checked)}
-              className="accent-[var(--spark-lime)]"
-            />
-            Log units sold per sampled product
-          </label>
-          <span
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.14em",
-              color: isUpdatingTemplate
-                ? "rgba(var(--spark-ink-rgb),0.45)"
-                : perSkuSalesOn
-                  ? "var(--spark-lime)"
-                  : "rgba(var(--spark-ink-rgb),0.4)",
-            }}
-          >
-            {isUpdatingTemplate ? "SAVING…" : perSkuSalesOn ? "● ON" : "○ OFF"}
-          </span>
-        </div>
-
-        <p className="text-xs" style={{ color: "var(--spark-text-secondary)" }}>
-          Removing a field also deletes any submitted values for it
-          across every recap that used this template. Use this when a
-          field was a mistake — don't use it as a value-correction tool.
-        </p>
-
-        <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
-          {fields.length === 0 ? (
-            <p
-              className="text-sm py-6 text-center"
-              style={{ color: "var(--spark-text-meta)" }}
+        {mode === "preview" ? (
+          <MobileFieldPreview
+            templateName={templateName}
+            fields={fields}
+            sections={sections}
+            productSamples={sampledOn}
+            perSkuSales={perSkuSalesOn}
+            onSwitchToManage={() => setMode("manage")}
+          />
+        ) : (
+          <div className="space-y-4 overflow-y-auto pr-1">
+            {/* Per-template product samples & sales toggles */}
+            <div
+              className="rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
             >
-              No fields on this template.
+              <InkSwitch
+                checked={sampledOn}
+                disabled={isUpdatingTemplate}
+                onChange={toggleProductSamples}
+                label="Track sampled products"
+                title="When on, BAs see the per-SKU products-sampled section on this template's recap form."
+                className="text-sm font-medium"
+              />
+              <span
+                className={`chip chip-sm ${sampledOn ? "chip-lime" : "chip-muted"}`}
+              >
+                {isUpdatingTemplate ? "Saving…" : sampledOn ? "On" : "Off"}
+              </span>
+            </div>
+
+            <div
+              className="rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <InkSwitch
+                checked={perSkuSalesOn}
+                disabled={isUpdatingTemplate}
+                onChange={togglePerSkuSales}
+                label="Log units sold per sampled product"
+                title="When on, Check-In automatically shows a compact units-sold input for each sampled product so sales attribute 100% per SKU."
+                className="text-sm font-medium"
+              />
+              <span
+                className={`chip chip-sm ${perSkuSalesOn ? "chip-lime" : "chip-muted"}`}
+              >
+                {isUpdatingTemplate ? "Saving…" : perSkuSalesOn ? "On" : "Off"}
+              </span>
+            </div>
+
+            <p className="text-xs m-0" style={{ color: "var(--spark-text-secondary)" }}>
+              Removing a field also deletes any submitted values for it
+              across every recap that used this template. Use this when a
+              field was a mistake — don&apos;t use it as a value-correction tool.
             </p>
-          ) : (
-            fields.map((f) => (
+
+            <div className="space-y-2">
+              {fields.length === 0 ? (
+                <p
+                  className="text-sm py-6 text-center"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  No fields on this template yet. Add one below to build the BA form.
+                </p>
+              ) : (
+                fields.map((f) => (
+                  <div
+                    key={f.id}
+                    className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate m-0">{f.name}</p>
+                      <p
+                        className="text-xs m-0 mt-0.5"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {f.required ? "Required · " : ""}
+                        {f.typeName ? `${f.typeName} · ` : ""}id {f.id.slice(-6)}
+                      </p>
+                    </div>
+                    {sections.length > 1 && (
+                      <select
+                        aria-label={`Move "${f.name}" to a different section`}
+                        title="Move this field to another section"
+                        value={f.sectionId}
+                        disabled={isMoving}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          if (next && next !== f.sectionId) moveField(f.id, next);
+                        }}
+                        className="spark-input rounded-lg px-2.5 py-1.5 text-xs shrink-0 max-w-[150px] disabled:opacity-50"
+                      >
+                        {sections.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {confirmingId === f.id ? (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingId(null)}
+                          disabled={isRemoving}
+                          className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => remove(f.id, f.name)}
+                          disabled={isRemoving}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          style={{
+                            background: "var(--spark-badge-alert-bg, #c2410c)",
+                            color: "#ffffff",
+                          }}
+                        >
+                          {isRemoving ? "Removing…" : "Confirm remove"}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingId(f.id)}
+                        className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold shrink-0"
+                        style={{
+                          color: "var(--spark-flag-ink, #a8340f)",
+                          borderColor: "rgba(239,90,42,0.4)",
+                        }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {sections.length > 0 && (
               <div
-                key={f.id}
-                className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl"
+                className="rounded-xl p-3.5 space-y-2"
                 style={{
-                  background: "var(--spark-bg)",
+                  background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium truncate">{f.name}</p>
+                <p className="text-xs font-semibold m-0">Sections</p>
+                <p
+                  className="text-xs m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Sections are shared across this client&apos;s templates —
+                  deleting one removes it everywhere.
+                </p>
+                {sections.map((s) => {
+                  const count = fieldCountBySection.get(s.id) ?? 0;
+                  const hasFields = count > 0;
+                  return (
+                    <div
+                      key={s.id}
+                      className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium truncate m-0">{s.name}</p>
+                        <p
+                          className="text-xs m-0 mt-0.5"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {hasFields
+                            ? `${count} field${count === 1 ? "" : "s"} here`
+                            : "Empty in this template"}
+                        </p>
+                      </div>
+                      {confirmingSectionId === s.id ? (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingSectionId(null)}
+                            disabled={isDeletingSection}
+                            className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteSection(s.id, s.name)}
+                            disabled={isDeletingSection}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            style={{
+                              background: "var(--spark-badge-alert-bg, #c2410c)",
+                              color: "#ffffff",
+                            }}
+                          >
+                            {isDeletingSection ? "Deleting…" : "Confirm delete"}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingSectionId(s.id)}
+                          disabled={hasFields}
+                          className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                          style={
+                            hasFields
+                              ? undefined
+                              : {
+                                  color: "var(--spark-flag-ink, #a8340f)",
+                                  borderColor: "rgba(239,90,42,0.4)",
+                                }
+                          }
+                          title={
+                            hasFields
+                              ? "Move or remove this section's fields first."
+                              : `Delete section "${s.name}"`
+                          }
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                {confirmingSectionId && (
                   <p
-                    className="mono text-[10px] uppercase"
-                    style={{
-                      letterSpacing: "0.12em",
-                      color: "var(--spark-text-meta)",
-                    }}
+                    className="text-xs m-0"
+                    style={{ color: "var(--spark-flag-ink, #a8340f)" }}
                   >
-                    {f.required ? "Required · " : ""}
-                    {f.typeName ? `${f.typeName} · ` : ""}id{" "}
-                    {f.id.slice(-6)}
+                    Delete section &ldquo;
+                    {sections.find((s) => s.id === confirmingSectionId)?.name ??
+                      "section"}
+                    &rdquo;? It&apos;ll be removed from this client&apos;s
+                    templates.
                   </p>
-                </div>
-                {/* Move this field to another section. Hidden when the
-                    template has a single section — there's nowhere to
-                    move it. Defaults to the field's current section; on
-                    change we fire the move (no-op if it didn't change). */}
+                )}
+              </div>
+            )}
+
+            {/* Add a field */}
+            <div
+              className="rounded-xl p-3.5 space-y-2.5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <p className="text-xs font-semibold m-0">Add a field</p>
+              <input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addField();
+                }}
+                placeholder="Field label (e.g. Products Sampled)"
+                className="spark-input w-full rounded-lg px-3 py-2 text-xs"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {sections.length > 1 && (
                   <select
-                    aria-label={`Move "${f.name}" to a different section`}
-                    title="Move this field to another section"
-                    value={f.sectionId}
-                    disabled={isMoving}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      if (next && next !== f.sectionId) moveField(f.id, next);
-                    }}
-                    className="shrink-0 disabled:opacity-50"
-                    style={{ ...fieldInputStyle, width: "auto", maxWidth: 150 }}
+                    value={newSectionId}
+                    onChange={(e) => setNewSectionId(e.target.value)}
+                    className="spark-input w-full rounded-lg px-3 py-2 text-xs"
                   >
+                    <option value="">Section…</option>
                     {sections.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -886,303 +1694,77 @@ const ManageFieldsModal: React.FC<{
                     ))}
                   </select>
                 )}
-                {confirmingId === f.id ? (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => setConfirmingId(null)}
-                      disabled={isRemoving}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-                      style={{
-                        background: "transparent",
-                        color: "var(--spark-text)",
-                        border: "1px solid var(--spark-border)",
-                      }}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => remove(f.id, f.name)}
-                      disabled={isRemoving}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-                      style={{
-                        background: "var(--spark-orange, #ef5a2a)",
-                        color: "var(--spark-on-accent)",
-                      }}
-                    >
-                      {isRemoving ? "Removing…" : "Confirm remove"}
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setConfirmingId(f.id)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0"
-                    style={{
-                      background: "transparent",
-                      color: "rgba(239,90,42,0.9)",
-                      border: "1px solid rgba(239,90,42,0.4)",
-                    }}
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Sections — delete a section. Sections are tenant-global
-            (shared across all of this client's templates), so deleting
-            one removes it everywhere for the client, not just here. A
-            section that still holds fields in THIS template can't be
-            deleted (button disabled + tooltip); the backend refuses
-            non-empty sections too and we surface its message if so. */}
-        {sections.length > 0 && (
-          <div
-            className="rounded-xl p-3 space-y-2"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-lime)",
-              }}
-            >
-              SECTIONS
-            </p>
-            <p
-              className="text-[11px]"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Sections are shared across this client's templates —
-              deleting one removes it everywhere.
-            </p>
-            {sections.map((s) => {
-              const count = fieldCountBySection.get(s.id) ?? 0;
-              const hasFields = count > 0;
-              return (
-                <div
-                  key={s.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg"
-                  style={{
-                    background: "var(--spark-card-bg, rgba(var(--spark-ink-rgb),0.02))",
-                    border: "1px solid var(--spark-border)",
-                  }}
+                <select
+                  value={newTypeId}
+                  onChange={(e) => setNewTypeId(e.target.value)}
+                  className="spark-input w-full rounded-lg px-3 py-2 text-xs"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{s.name}</p>
-                    <p
-                      className="mono text-[10px] uppercase"
-                      style={{
-                        letterSpacing: "0.12em",
-                        color: "var(--spark-text-meta)",
-                      }}
-                    >
-                      {hasFields
-                        ? `${count} field${count === 1 ? "" : "s"} here`
-                        : "Empty in this template"}
-                    </p>
-                  </div>
-                  {confirmingSectionId === s.id ? (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        onClick={() => setConfirmingSectionId(null)}
-                        disabled={isDeletingSection}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-                        style={{
-                          background: "transparent",
-                          color: "var(--spark-text)",
-                          border: "1px solid var(--spark-border)",
-                        }}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={() => deleteSection(s.id, s.name)}
-                        disabled={isDeletingSection}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-                        style={{
-                          background: "var(--spark-orange, #ef5a2a)",
-                          color: "var(--spark-on-accent)",
-                        }}
-                      >
-                        {isDeletingSection ? "Deleting…" : "Confirm delete"}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setConfirmingSectionId(s.id)}
-                      disabled={hasFields}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0"
-                      style={{
-                        background: "transparent",
-                        color: hasFields
-                          ? "rgba(var(--spark-ink-rgb),0.35)"
-                          : "rgba(239,90,42,0.9)",
-                        border: hasFields
-                          ? "1px solid var(--spark-border)"
-                          : "1px solid rgba(239,90,42,0.4)",
-                        cursor: hasFields ? "not-allowed" : "pointer",
-                      }}
-                      title={
-                        hasFields
-                          ? "Move or remove this section's fields first."
-                          : `Delete section "${s.name}"`
-                      }
-                    >
-                      Delete
-                    </button>
-                  )}
+                  <option value="">Field type…</option>
+                  {fieldTypes.map((ft) => {
+                    const n = (ft.name || "").toLowerCase();
+                    const label =
+                      n === "select"
+                        ? "Dropdown (choose one)"
+                        : n === "multiselect"
+                          ? "Multi-select (choose any)"
+                          : ft.name;
+                    return (
+                      <option key={ft.id} value={ft.id}>
+                        {label}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+              {isChoiceType && (
+                <div>
+                  <textarea
+                    value={newOptions}
+                    onChange={(e) => setNewOptions(e.target.value)}
+                    placeholder={"Options — one per line\nDetroit\nGrand Rapids\nLansing"}
+                    rows={4}
+                    className="spark-input w-full rounded-lg px-3 py-2 text-xs"
+                  />
+                  <p
+                    className="text-xs mt-1 m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    One option per line · BAs will{" "}
+                    {newTypeName === "multiselect"
+                      ? "tick any that apply"
+                      : "pick one"}
+                    .
+                  </p>
                 </div>
-              );
-            })}
-            {/* When confirming, spell out that the delete hits the whole
-                client — sections aren't template-scoped. */}
-            {confirmingSectionId && (
-              <p
-                className="text-[11px]"
-                style={{ color: "rgba(239,90,42,0.9)" }}
-              >
-                Delete section &ldquo;
-                {sections.find((s) => s.id === confirmingSectionId)?.name ??
-                  "section"}
-                &rdquo;? It&apos;ll be removed from this client&apos;s
-                templates.
-              </p>
-            )}
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <InkSwitch
+                  checked={newRequired}
+                  onChange={setNewRequired}
+                  label="Required"
+                  title="Required: BAs can't submit a recap if this is blank."
+                  className="text-xs font-medium"
+                />
+                <button
+                  type="button"
+                  onClick={addField}
+                  disabled={addDisabled}
+                  className="spark-btn-primary !px-4 !py-1.5 !text-xs"
+                >
+                  {isCreating ? "Adding…" : "+ Add field"}
+                </button>
+              </div>
+              {sections.length === 1 && (
+                <p
+                  className="text-xs m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Section: {sections[0].name}
+                </p>
+              )}
+            </div>
           </div>
         )}
-
-        {/* Add a field */}
-        <div
-          className="rounded-xl p-3 space-y-2.5"
-          style={{
-            background: "var(--spark-bg)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
-            }}
-          >
-            ADD A FIELD
-          </p>
-          <input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") addField();
-            }}
-            placeholder="Field label (e.g. Products Sampled)"
-            style={fieldInputStyle}
-          />
-          <div className="grid grid-cols-2 gap-2">
-            {/* Hide the section picker when the template has exactly one
-                section — it's auto-selected, nothing to choose. */}
-            {sections.length > 1 && (
-              <select
-                value={newSectionId}
-                onChange={(e) => setNewSectionId(e.target.value)}
-                style={fieldInputStyle}
-              >
-                <option value="">Section…</option>
-                {sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <select
-              value={newTypeId}
-              onChange={(e) => setNewTypeId(e.target.value)}
-              style={fieldInputStyle}
-            >
-              <option value="">Field type…</option>
-              {fieldTypes.map((ft) => {
-                const n = (ft.name || "").toLowerCase();
-                const label =
-                  n === "select"
-                    ? "Dropdown (choose one)"
-                    : n === "multiselect"
-                      ? "Multi-select (choose any)"
-                      : ft.name;
-                return (
-                  <option key={ft.id} value={ft.id}>
-                    {label}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-          {isChoiceType && (
-            <div>
-              <textarea
-                value={newOptions}
-                onChange={(e) => setNewOptions(e.target.value)}
-                placeholder={"Options — one per line\nDetroit\nGrand Rapids\nLansing"}
-                rows={4}
-                style={fieldInputStyle}
-              />
-              <p
-                className="text-[10px] mt-1"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                One option per line · BAs will{" "}
-                {newTypeName === "multiselect"
-                  ? "tick any that apply"
-                  : "pick one"}
-                .
-              </p>
-            </div>
-          )}
-          <div className="flex items-center justify-between gap-3">
-            <label
-              className="flex items-center gap-1.5 text-[11px] cursor-pointer"
-              style={{ color: "var(--spark-text-secondary)" }}
-              title="Required: BAs can't submit a recap if this is blank."
-            >
-              <input
-                type="checkbox"
-                checked={newRequired}
-                onChange={(e) => setNewRequired(e.target.checked)}
-                className="accent-[var(--spark-lime)]"
-              />
-              Required
-            </label>
-            <button
-              onClick={addField}
-              disabled={addDisabled}
-              className="px-4 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-                boxShadow: addDisabled
-                  ? "none"
-                  : "0 0 16px rgba(var(--spark-accent-rgb),0.30)",
-              }}
-            >
-              {isCreating ? "Adding…" : "+ Add field"}
-            </button>
-          </div>
-          {sections.length === 1 && (
-            <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.12em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              SECTION · {sections[0].name.toUpperCase()}
-            </p>
-          )}
-        </div>
       </div>
     </div>
   );
@@ -1191,16 +1773,7 @@ const ManageFieldsModal: React.FC<{
 export default function SparkRecapTemplates() {
   return (
     <Layout>
-      <Suspense
-        fallback={
-          <div
-            className="spark-card p-8 text-center text-sm max-w-7xl"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Loading templates…
-          </div>
-        }
-      >
+      <Suspense fallback={<PanelSkeleton label="Loading recap templates" />}>
         <Inner />
       </Suspense>
     </Layout>

@@ -12,6 +12,19 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14s70o",
+    date: "December 14, 2026",
+    title:
+      "Recap Template Field Preview, Missing Recaps Chase Export, Refreshed Forms & Faster Ask Spark",
+    staffOnly: true,
+    items: [
+      "Recap templates preview — Added usage summary stats, instant search, status filters, and a one-click mobile field-form preview so staff can inspect section layout and required fields before assigning a template.",
+      "Missing recaps queue — Added a four-metric overdue summary bar, sliding lookback and urgency tabs, one-click CSV export, and a Copy Chase List button for rapid follow-up.",
+      "Refreshed forms & audit views — Updated detailed Request and Event forms, edited-record audit lists, legacy recap views, Receipt Checks, and AI Knowledge Base onto consistent Spark controls and loading skeletons.",
+      "Parallel Ask Spark & mobile finance — Ask Spark now runs multi-tool data lookups in parallel, Finance Queue and Provider Imports add mobile cards, and heavy side drawers stay lazy-loaded until opened.",
+    ],
+  },
+  {
     id: "2026-12-14s69o",
     date: "December 14, 2026",
     title:
@@ -800,6 +813,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-14s70o",
+  "2026-12-14s70",
   "2026-12-14s69o",
   "2026-12-14s69",
   "2026-12-14s68o",

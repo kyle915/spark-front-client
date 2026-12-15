@@ -33,6 +33,19 @@ describe("routeChunkPrefetch", () => {
       "/approvals",
       "/requests/list",
       "/recaps/list",
+      "/help-knowledge",
+      "/legal-acceptances",
+      "/people/pending",
+      "/catalogs/store-names",
+      "/products/products-list",
+      "/users/list",
+      "/goals/list",
+      "/email-preferences",
+      "/recent",
+      "/reports/client-recap",
+      "/requests/edited",
+      "/events/list",
+      "/events/edited",
     ]) {
       expect(hasRouteChunkPrefetch(path), path).toBe(true);
     }

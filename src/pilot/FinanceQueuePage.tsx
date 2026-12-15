@@ -1,11 +1,13 @@
-import React, { Suspense, useMemo, useState } from "react";
+import React, { lazy, Suspense, useMemo, useState } from "react";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Search } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import SparkSheet from "@/shared/SparkSheet";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
+
+const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
 import { FinanceExceptionDisputePackQuery } from "@/api/queries/FinanceDisputePackQuery";
 import type { FinanceDisputePackQuery as FinanceDisputePackQueryType } from "@/api/queries/__generated__/FinanceDisputePackQuery.graphql";
 import {
@@ -34,22 +36,30 @@ import type { PilotMutationsClarifyExceptionMutation as ClarifyExcType } from "@
 import type { PilotMutationsResolveExceptionMutation as ResolveExcType } from "@/api/mutations/__generated__/PilotMutationsResolveExceptionMutation.graphql";
 
 const META = { color: "var(--spark-text-meta)" } as const;
-const BORDER = { border: "1px solid var(--spark-border)" } as const;
-const FIELD_STYLE = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
-const PRIMARY_BTN_STYLE = {
-  background: "var(--spark-lime)",
-  color: "var(--spark-on-accent)",
-  border: "1px solid var(--spark-lime)",
-} as const;
 const OK_BANNER_STYLE = {
   background: "var(--spark-ok-bg)",
   color: "var(--spark-ok-ink)",
   border: "1px solid var(--spark-ok-border)",
 } as const;
+
+const FINANCE_STATUS_TABS = [
+  { key: "", label: "All" },
+  { key: "open", label: "Open" },
+  { key: "needs_clarification", label: "Clarifying" },
+  { key: "resolved", label: "Resolved" },
+] as const;
+
+function formatExceptionTypeLabel(raw: string): string {
+  const clean = raw.replace(/_/g, " ").trim();
+  return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : "Exception";
+}
+
+function formatSeverityLabel(raw: string): string {
+  const clean = raw.trim();
+  return clean
+    ? clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase()
+    : "";
+}
 
 const FinanceBody: React.FC<{
   statusFilter: string;
@@ -244,11 +254,11 @@ const FinanceBody: React.FC<{
               className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               {briefCopied ? (
-                <Check size={12.5} aria-hidden="true" />
+                <Check size={13} strokeWidth={1.75} aria-hidden="true" />
               ) : (
-                <Copy size={12.5} aria-hidden="true" />
+                <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
               )}
-              <span>{briefCopied ? "Brief copied" : "Copy Reconciliation Brief"}</span>
+              <span>{briefCopied ? "Brief copied" : "Copy reconciliation brief"}</span>
             </button>
             <button
               type="button"
@@ -256,7 +266,7 @@ const FinanceBody: React.FC<{
               onClick={downloadExceptionsCsv}
               className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
             >
-              <Download size={12.5} aria-hidden="true" />
+              <Download size={13} strokeWidth={1.75} aria-hidden="true" />
               <span>Export CSV</span>
             </button>
           </div>
@@ -287,7 +297,7 @@ const FinanceBody: React.FC<{
           style={{ background: "var(--spark-hairline, var(--spark-border))" }}
         >
           <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
-            <p className="text-[11px] font-medium m-0" style={META}>
+            <p className="text-xs font-medium m-0" style={META}>
               Open / Needs clarification
             </p>
             <p className="tab-num text-xl font-bold mt-1 mb-0">
@@ -295,7 +305,7 @@ const FinanceBody: React.FC<{
             </p>
           </div>
           <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
-            <p className="text-[11px] font-medium m-0" style={META}>
+            <p className="text-xs font-medium m-0" style={META}>
               Known amount at risk
             </p>
             <p className="tab-num text-xl font-bold mt-1 mb-0">
@@ -304,13 +314,13 @@ const FinanceBody: React.FC<{
               })}
             </p>
             {excSummary.unknownAmountCount > 0 ? (
-              <p className="text-[11px] m-0 mt-0.5" style={META}>
+              <p className="text-xs m-0 mt-0.5" style={META}>
                 +{excSummary.unknownAmountCount} unknown amount
               </p>
             ) : null}
           </div>
           <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
-            <p className="text-[11px] font-medium m-0" style={META}>
+            <p className="text-xs font-medium m-0" style={META}>
               High severity
             </p>
             <p
@@ -326,7 +336,7 @@ const FinanceBody: React.FC<{
             </p>
           </div>
           <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
-            <p className="text-[11px] font-medium m-0" style={META}>
+            <p className="text-xs font-medium m-0" style={META}>
               Unassigned active
             </p>
             <p className="tab-num text-xl font-bold mt-1 mb-0">
@@ -338,9 +348,22 @@ const FinanceBody: React.FC<{
 
       {/* Filters + Queue List inside unified card surfaces */}
       <div className="spark-card p-3.5 flex flex-wrap items-center gap-2.5 text-xs">
+        <LeafTabs
+          size="sm"
+          ariaLabel="Filter exceptions by status"
+          value={
+            (FINANCE_STATUS_TABS.some((t) => t.key === statusFilter)
+              ? statusFilter
+              : "") as "" | "open" | "needs_clarification" | "resolved"
+          }
+          onChange={setStatusFilter}
+          options={FINANCE_STATUS_TABS}
+        />
+
         <div className="relative">
           <Search
-            size={12}
+            size={13}
+            strokeWidth={1.75}
             aria-hidden="true"
             className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             style={META}
@@ -352,30 +375,15 @@ const FinanceBody: React.FC<{
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search store, provider, owner…"
             aria-label="Search finance exceptions"
-            className="pl-8 pr-3 py-1.5 rounded-lg"
-            style={{ ...FIELD_STYLE, minWidth: 200 }}
+            className="spark-input pl-8 pr-3 py-1.5 rounded-lg text-xs min-w-[200px]"
           />
         </div>
 
         <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-1.5 rounded-lg"
-          style={FIELD_STYLE}
-        >
-          <option value="">All statuses</option>
-          <option value="open">Open</option>
-          <option value="needs_clarification">Needs clarification</option>
-          <option value="resolved">Resolved</option>
-          <option value="exception_granted">Exception granted</option>
-          <option value="auto_cleared">Auto-cleared</option>
-        </select>
-
-        <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="px-3 py-1.5 rounded-lg"
-          style={FIELD_STYLE}
+          aria-label="Filter by exception type"
+          className="spark-input px-3 py-1.5 rounded-lg text-xs"
         >
           <option value="">All exception types</option>
           <option value="missing_rate_or_amount">Missing rate / amount</option>
@@ -392,12 +400,11 @@ const FinanceBody: React.FC<{
             setSortKey(e.target.value as FinanceExceptionSortKey)
           }
           aria-label="Sort exceptions by"
-          className="px-3 py-1.5 rounded-lg"
-          style={FIELD_STYLE}
+          className="spark-input px-3 py-1.5 rounded-lg text-xs"
         >
           <option value="affected_amount">Sort: Affected $</option>
           <option value="severity">Sort: Severity</option>
-          <option value="visit_date">Sort: Visit Date</option>
+          <option value="visit_date">Sort: Visit date</option>
           <option value="created_at">Sort: Created</option>
           <option value="store">Sort: Store</option>
           <option value="status">Sort: Status</option>
@@ -412,599 +419,730 @@ const FinanceBody: React.FC<{
           {sortDir === "desc" ? "↓" : "↑"}
         </button>
 
-        <span className="ml-auto mono text-[11px] tab-num" style={META}>
+        <span className="ml-auto mono text-xs tab-num" style={META}>
           {visibleExceptions.length} exception
           {visibleExceptions.length === 1 ? "" : "s"}
         </span>
       </div>
 
-      {/* Exceptions List — single hairline-divided card */}
-      <section className="spark-card divide-y divide-[var(--spark-hairline,var(--spark-border))] overflow-hidden">
+      {/* Exceptions List — responsive mobile cards + desktop table */}
+      <section className="spark-card overflow-hidden">
         {visibleExceptions.length === 0 ? (
           <div className="p-6 text-xs" style={META}>
             No financial exceptions match the selected filters.
           </div>
         ) : (
-          visibleExceptions.map((exc) => {
-            const isSelected = activeUuid === exc.uuid;
-            const statusLabel = exceptionStatusLabel(
-              (exc.status as FinanceExceptionStatusKind) || "open",
-            );
-            return (
-              <div
-                key={exc.uuid}
-                onClick={(e) => {
-                  if ((e.target as HTMLElement | null)?.closest("button")) {
-                    return;
-                  }
-                  setActiveUuid(exc.uuid);
-                }}
-                className="px-5 py-4 spark-row-hover cursor-pointer transition-colors flex flex-wrap items-start justify-between gap-3"
-                style={
-                  isSelected
-                    ? {
-                        background:
-                          "var(--spark-selected-row, rgba(var(--spark-ink-rgb), 0.05))",
-                      }
-                    : undefined
-                }
-              >
-                <div className="space-y-1 min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span
-                      className="px-2 py-0.5 rounded-md font-semibold mono text-[11px]"
-                      style={{
-                        background:
-                          exc.status === "open" ||
-                          exc.status === "needs_clarification"
+          <>
+            {/* Mobile stacked finance exception cards */}
+            <div
+              data-testid="finance-queue-mobile-cards"
+              className="md:hidden divide-y divide-[var(--spark-hairline,var(--spark-border))]"
+            >
+              {visibleExceptions.map((exc) => {
+                const isSelected = activeUuid === exc.uuid;
+                const statusLabel = exceptionStatusLabel(
+                  (exc.status as FinanceExceptionStatusKind) || "open",
+                );
+                const isActionable =
+                  exc.status === "open" || exc.status === "needs_clarification";
+                const isHighSeverity =
+                  exc.severity?.toLowerCase() === "high" ||
+                  exc.severity?.toLowerCase() === "critical";
+                return (
+                  <article
+                    key={exc.uuid}
+                    className="p-4 space-y-2.5"
+                    style={
+                      isSelected
+                        ? {
+                            background:
+                              "var(--spark-selected-row, rgba(var(--spark-ink-rgb), 0.05))",
+                          }
+                        : undefined
+                    }
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold truncate m-0">
+                          {exc.storeLabel || "Unmatched transaction"}
+                        </p>
+                        <p className="text-xs tab-num m-0 mt-0.5" style={META}>
+                          {exc.providerName || "Direct"}
+                          {exc.visitDate ? ` · ${exc.visitDate}` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className="shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap"
+                        style={{
+                          background: isActionable
                             ? "rgba(239,90,42,0.14)"
                             : "var(--spark-ok-bg)",
-                        color:
-                          exc.status === "open" ||
-                          exc.status === "needs_clarification"
+                          color: isActionable
                             ? "var(--spark-flag-ink, #ef5a2a)"
                             : "var(--spark-ok-ink)",
-                      }}
-                    >
-                      {statusLabel}
-                    </span>
-                    <span className="mono uppercase text-[11px]" style={META}>
-                      {exc.exceptionType.replace(/_/g, " ")}
-                    </span>
-                    {exc.severity ? (
+                        }}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       <span
-                        className="mono uppercase text-[10px] font-semibold px-2 py-0.5 rounded-md"
+                        className="px-2 py-0.5 rounded-md font-medium"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text-secondary)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        {formatExceptionTypeLabel(exc.exceptionType)}
+                      </span>
+                      {exc.severity ? (
+                        <span
+                          className="px-2 py-0.5 rounded-md text-xs font-semibold"
+                          style={
+                            isHighSeverity
+                              ? {
+                                  background: "rgba(239,90,42,0.12)",
+                                  color: "var(--spark-flag-ink, #ef5a2a)",
+                                  border: "1px solid rgba(239,90,42,0.34)",
+                                }
+                              : {
+                                  background: "var(--spark-surface-2)",
+                                  color: "var(--spark-text-meta)",
+                                  border: "1px solid var(--spark-border)",
+                                }
+                          }
+                        >
+                          {formatSeverityLabel(exc.severity)}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <p className="text-xs m-0 leading-relaxed">{exc.explanation}</p>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="text-xs">
+                        <span style={META}>Impact: </span>
+                        <strong
+                          className="mono tab-num"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {formatHonestMoney(exc.affectedAmount)}
+                        </strong>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveUuid(exc.uuid)}
+                        className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold shrink-0"
+                      >
+                        Inspect
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    borderBottom: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <tr style={META}>
+                    <th className="py-2.5 pl-5 pr-3 font-semibold">Store &amp; provider</th>
+                    <th className="py-2.5 pr-3 font-semibold">Exception</th>
+                    <th className="py-2.5 pr-3 font-semibold text-right">Impact</th>
+                    <th className="py-2.5 pr-3 font-semibold">Status &amp; owner</th>
+                    <th className="py-2.5 pr-5 font-semibold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--spark-hairline,var(--spark-border))]">
+                  {visibleExceptions.map((exc) => {
+                    const isSelected = activeUuid === exc.uuid;
+                    const statusLabel = exceptionStatusLabel(
+                      (exc.status as FinanceExceptionStatusKind) || "open",
+                    );
+                    const isActionable =
+                      exc.status === "open" ||
+                      exc.status === "needs_clarification";
+                    const isHighSeverity =
+                      exc.severity?.toLowerCase() === "high" ||
+                      exc.severity?.toLowerCase() === "critical";
+                    return (
+                      <tr
+                        key={exc.uuid}
+                        onClick={(e) => {
+                          if ((e.target as HTMLElement | null)?.closest("button")) {
+                            return;
+                          }
+                          setActiveUuid(exc.uuid);
+                        }}
+                        className="spark-row-hover cursor-pointer transition-colors"
                         style={
-                          exc.severity.toLowerCase() === "high" ||
-                          exc.severity.toLowerCase() === "critical"
+                          isSelected
                             ? {
-                                background: "rgba(239,90,42,0.12)",
-                                color: "var(--spark-flag-ink, #ef5a2a)",
-                                border: "1px solid rgba(239,90,42,0.34)",
+                                background:
+                                  "var(--spark-selected-row, rgba(var(--spark-ink-rgb), 0.05))",
                               }
-                            : {
-                                background: "var(--spark-surface-2)",
-                                color: "var(--spark-text-meta)",
-                                border: "1px solid var(--spark-border)",
-                              }
+                            : undefined
                         }
                       >
-                        {exc.severity}
-                      </span>
-                    ) : null}
-                    {exc.storeLabel && (
-                      <span className="font-semibold">
-                        · {exc.storeLabel} ({exc.visitDate ?? "—"})
-                      </span>
-                    )}
-                    {exc.providerName && (
-                      <span style={META}>· {exc.providerName}</span>
-                    )}
-                  </div>
-                  <p className="text-sm font-medium m-0">{exc.explanation}</p>
-                  <p className="text-xs m-0" style={META}>
-                    Affected:{" "}
-                    <strong className="mono tab-num" style={{ color: "var(--spark-text)" }}>
-                      {formatHonestMoney(exc.affectedAmount)}
-                    </strong>{" "}
-                    · Source: {exc.sourceLabel || "—"} · Owner:{" "}
-                    <strong className="mono">
-                      {exc.ownerEmail ?? "Unassigned"}
-                    </strong>
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveUuid(exc.uuid)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer hover:opacity-85 transition"
-                  style={BORDER}
-                >
-                  Review / Resolve
-                </button>
-              </div>
-            );
-          })
+                        <td className="py-3 pl-5 pr-3 align-top">
+                          <div className="font-semibold text-sm">
+                            {exc.storeLabel || "Unmatched transaction"}
+                          </div>
+                          <div className="text-xs tab-num mt-0.5" style={META}>
+                            {exc.providerName || "Direct"}
+                            {exc.visitDate ? ` · ${exc.visitDate}` : ""}
+                          </div>
+                        </td>
+                        <td className="py-3 pr-3 align-top max-w-md">
+                          <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span className="font-semibold">
+                              {formatExceptionTypeLabel(exc.exceptionType)}
+                            </span>
+                            {exc.severity ? (
+                              <span
+                                className="text-xs font-semibold px-2 py-0.5 rounded-md"
+                                style={
+                                  isHighSeverity
+                                    ? {
+                                        background: "rgba(239,90,42,0.12)",
+                                        color: "var(--spark-flag-ink, #ef5a2a)",
+                                        border: "1px solid rgba(239,90,42,0.34)",
+                                      }
+                                    : {
+                                        background: "var(--spark-surface-2)",
+                                        color: "var(--spark-text-meta)",
+                                        border: "1px solid var(--spark-border)",
+                                      }
+                                }
+                              >
+                                {formatSeverityLabel(exc.severity)}
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="text-xs m-0" style={META}>
+                            {exc.explanation}
+                          </p>
+                          {exc.sourceLabel ? (
+                            <p className="text-xs m-0 mt-0.5" style={META}>
+                              Source: {exc.sourceLabel}
+                            </p>
+                          ) : null}
+                        </td>
+                        <td className="py-3 pr-3 align-top text-right whitespace-nowrap">
+                          <strong className="mono tab-num text-sm">
+                            {formatHonestMoney(exc.affectedAmount)}
+                          </strong>
+                        </td>
+                        <td className="py-3 pr-3 align-top">
+                          <span
+                            className="inline-block px-2 py-0.5 rounded-md font-semibold text-xs whitespace-nowrap"
+                            style={{
+                              background: isActionable
+                                ? "rgba(239,90,42,0.14)"
+                                : "var(--spark-ok-bg)",
+                              color: isActionable
+                                ? "var(--spark-flag-ink, #ef5a2a)"
+                                : "var(--spark-ok-ink)",
+                            }}
+                          >
+                            {statusLabel}
+                          </span>
+                          <div className="text-xs mono mt-1" style={META}>
+                            {exc.ownerEmail ?? "Unassigned"}
+                          </div>
+                        </td>
+                        <td className="py-3 pr-5 align-top text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setActiveUuid(exc.uuid)}
+                            className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold"
+                          >
+                            Inspect
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
-      {/* Exception Inspector & Resolution Sheet */}
-      <SparkSheet
-        open={Boolean(activeException)}
-        onOpenChange={(next) => {
-          if (!next) setActiveUuid(null);
-        }}
-        side="right"
-        size="lg"
-        eyebrow={
-          activeException
-            ? `${exceptionStatusLabel((activeException.status as FinanceExceptionStatusKind) || "open")} · ${activeException.exceptionType.replace(/_/g, " ")}`
-            : undefined
-        }
-        title={
-          activeException
-            ? activeException.storeLabel || "Finance exception review"
-            : "Finance exception review"
-        }
-        headerActions={
-          visibleExceptions.length > 1 && activeIndex >= 0 ? (
-            <div className="inline-flex items-center gap-1">
-              <span className="mono text-[11px] tab-num mr-1" style={META}>
-                {activeIndex + 1}/{visibleExceptions.length}
-              </span>
-              <button
-                type="button"
-                disabled={activeIndex <= 0}
-                onClick={() => stepActiveException(-1)}
-                aria-label="Previous exception"
-                className="w-7 h-7 rounded-lg grid place-items-center cursor-pointer disabled:opacity-35"
-                style={BORDER}
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button
-                type="button"
-                disabled={activeIndex >= visibleExceptions.length - 1}
-                onClick={() => stepActiveException(1)}
-                aria-label="Next exception"
-                className="w-7 h-7 rounded-lg grid place-items-center cursor-pointer disabled:opacity-35"
-                style={BORDER}
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          ) : undefined
-        }
-        footer={
-          activeException && ws.canEditFinance ? (
-            <div className="space-y-2.5 text-xs">
-              <input
-                value={activeNoteVal}
-                onChange={(e) =>
-                  setReasonByUuid((p) => ({
-                    ...p,
-                    [activeException.uuid]: e.target.value,
-                  }))
-                }
-                placeholder="Required audit reason or clarification question…"
-                className="w-full px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
-              />
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={!activeNoteVal.trim()}
-                  onClick={() =>
-                    commitClarify({
-                      variables: {
-                        exceptionUuid: activeException.uuid,
-                        note: activeNoteVal.trim(),
-                      },
-                      onCompleted: () => {
-                        setBanner("Requested clarification.");
-                        bump();
-                      },
-                    })
-                  }
-                  className="px-3 py-2 rounded-lg font-semibold cursor-pointer disabled:opacity-45"
-                  style={FIELD_STYLE}
-                >
-                  Request Clarification
-                </button>
-                <button
-                  type="button"
-                  disabled={!activeNoteVal.trim()}
-                  onClick={() =>
-                    commitResolve({
-                      variables: {
-                        exceptionUuid: activeException.uuid,
-                        resolutionStatus: "exception_granted",
-                        reason: activeNoteVal.trim(),
-                        updatedAmount: null,
-                      },
-                      onCompleted: () => {
-                        setBanner(
-                          "Granted documented exception & recomputed rollups.",
-                        );
-                        setActiveUuid(null);
-                        bump();
-                      },
-                    })
-                  }
-                  className="px-3 py-2 rounded-lg font-semibold cursor-pointer disabled:opacity-45"
-                  style={{
-                    background: "var(--spark-warn-badge-bg)",
-                    color: "var(--spark-warn-badge-ink)",
-                    border: "1px solid var(--spark-border)",
-                  }}
-                >
-                  Grant Exception
-                </button>
-                <button
-                  type="button"
-                  disabled={!activeNoteVal.trim()}
-                  onClick={() =>
-                    commitResolve({
-                      variables: {
-                        exceptionUuid: activeException.uuid,
-                        resolutionStatus: "resolved",
-                        reason: activeNoteVal.trim(),
-                        updatedAmount: null,
-                      },
-                      onCompleted: () => {
-                        setBanner("Resolved financial exception.");
-                        setActiveUuid(null);
-                        bump();
-                      },
-                    })
-                  }
-                  className="px-3.5 py-2 rounded-lg font-bold cursor-pointer disabled:opacity-45"
-                  style={PRIMARY_BTN_STYLE}
-                >
-                  Resolve
-                </button>
-              </div>
-            </div>
-          ) : undefined
-        }
-      >
-        {activeException ? (
-          <div className="space-y-4 text-xs">
-            {/* Summary metadata */}
-            <div
-              className="rounded-xl p-3.5 space-y-2"
-              style={{
-                background: "var(--spark-surface-2, var(--spark-surface))",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              <p className="text-sm font-semibold m-0">
-                {activeException.explanation}
-              </p>
-              <div className="grid grid-cols-2 gap-2 pt-1" style={META}>
-                <div>
-                  Affected amount:{" "}
-                  <strong className="mono tab-num" style={{ color: "var(--spark-text)" }}>
-                    {formatHonestMoney(activeException.affectedAmount)}
-                  </strong>
+      {/* Exception Inspector & Resolution Sheet (lazy-mounted on demand) */}
+      {activeException ? (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={Boolean(activeException)}
+            onOpenChange={(next) => {
+              if (!next) setActiveUuid(null);
+            }}
+            side="right"
+            size="lg"
+            eyebrow={`${exceptionStatusLabel((activeException.status as FinanceExceptionStatusKind) || "open")} · ${formatExceptionTypeLabel(activeException.exceptionType)}`}
+            title={activeException.storeLabel || "Finance exception review"}
+            headerActions={
+              visibleExceptions.length > 1 && activeIndex >= 0 ? (
+                <div className="inline-flex items-center gap-1">
+                  <span className="mono text-xs tab-num mr-1" style={META}>
+                    {activeIndex + 1}/{visibleExceptions.length}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={activeIndex <= 0}
+                    onClick={() => stepActiveException(-1)}
+                    aria-label="Previous exception"
+                    className="spark-btn-ghost !w-7 !h-7 !p-0 disabled:opacity-35"
+                  >
+                    <ChevronLeft size={14} strokeWidth={1.75} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={activeIndex >= visibleExceptions.length - 1}
+                    onClick={() => stepActiveException(1)}
+                    aria-label="Next exception"
+                    className="spark-btn-ghost !w-7 !h-7 !p-0 disabled:opacity-35"
+                  >
+                    <ChevronRight size={14} strokeWidth={1.75} />
+                  </button>
                 </div>
-                <div>
-                  Visit date:{" "}
-                  <strong className="mono" style={{ color: "var(--spark-text)" }}>
-                    {activeException.visitDate ?? "—"}
-                  </strong>
+              ) : undefined
+            }
+            footer={
+              ws.canEditFinance ? (
+                <div className="space-y-2.5 text-xs">
+                  <input
+                    value={activeNoteVal}
+                    onChange={(e) =>
+                      setReasonByUuid((p) => ({
+                        ...p,
+                        [activeException.uuid]: e.target.value,
+                      }))
+                    }
+                    placeholder="Required audit reason or clarification question…"
+                    className="spark-input w-full px-3 py-2 rounded-lg text-xs"
+                  />
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={!activeNoteVal.trim()}
+                      onClick={() =>
+                        commitClarify({
+                          variables: {
+                            exceptionUuid: activeException.uuid,
+                            note: activeNoteVal.trim(),
+                          },
+                          onCompleted: () => {
+                            setBanner("Requested clarification.");
+                            bump();
+                          },
+                        })
+                      }
+                      className="spark-btn-ghost !px-3 !py-2 !text-xs font-semibold disabled:opacity-45"
+                    >
+                      Request clarification
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!activeNoteVal.trim()}
+                      onClick={() =>
+                        commitResolve({
+                          variables: {
+                            exceptionUuid: activeException.uuid,
+                            resolutionStatus: "exception_granted",
+                            reason: activeNoteVal.trim(),
+                            updatedAmount: null,
+                          },
+                          onCompleted: () => {
+                            setBanner(
+                              "Granted documented exception & recomputed rollups.",
+                            );
+                            setActiveUuid(null);
+                            bump();
+                          },
+                        })
+                      }
+                      className="px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-45"
+                      style={{
+                        background: "var(--spark-warn-badge-bg)",
+                        color: "var(--spark-warn-badge-ink)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      Grant exception
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!activeNoteVal.trim()}
+                      onClick={() =>
+                        commitResolve({
+                          variables: {
+                            exceptionUuid: activeException.uuid,
+                            resolutionStatus: "resolved",
+                            reason: activeNoteVal.trim(),
+                            updatedAmount: null,
+                          },
+                          onCompleted: () => {
+                            setBanner("Resolved financial exception.");
+                            setActiveUuid(null);
+                            bump();
+                          },
+                        })
+                      }
+                      className="spark-btn-primary !px-3.5 !py-2 !text-xs"
+                    >
+                      Resolve
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  Provider:{" "}
-                  <strong style={{ color: "var(--spark-text)" }}>
-                    {activeException.providerName || "—"}
-                  </strong>
-                </div>
-                <div>
-                  Source:{" "}
-                  <strong style={{ color: "var(--spark-text)" }}>
-                    {activeException.sourceLabel || "—"}
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            {/* Dispute Pack */}
-            {activePack ? (
+              ) : undefined
+            }
+          >
+            <div className="space-y-4 text-xs">
+              {/* Summary metadata */}
               <div
-                className="rounded-xl p-3.5 space-y-2.5"
+                className="rounded-xl p-3.5 space-y-2"
                 style={{
-                  background: "var(--spark-surface)",
+                  background: "var(--spark-surface-2, var(--spark-surface))",
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <p className="font-semibold m-0">Dispute pack</p>
-                    <span className="chip chip-sm chip-muted">
-                      {activePack.source === "ai" ||
-                      activePack.source === "model"
-                        ? "AI-polished"
-                        : "Rules brief"}
-                    </span>
+                <p className="text-sm font-semibold m-0">
+                  {activeException.explanation}
+                </p>
+                <div className="grid grid-cols-2 gap-2 pt-1" style={META}>
+                  <div>
+                    Affected amount:{" "}
+                    <strong className="mono tab-num" style={{ color: "var(--spark-text)" }}>
+                      {formatHonestMoney(activeException.affectedAmount)}
+                    </strong>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {ws.canEditFinance ? (
+                  <div>
+                    Visit date:{" "}
+                    <strong className="mono" style={{ color: "var(--spark-text)" }}>
+                      {activeException.visitDate ?? "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    Provider:{" "}
+                    <strong style={{ color: "var(--spark-text)" }}>
+                      {activeException.providerName || "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    Source:{" "}
+                    <strong style={{ color: "var(--spark-text)" }}>
+                      {activeException.sourceLabel || "—"}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Dispute Pack */}
+              {activePack ? (
+                <div
+                  className="rounded-xl p-3.5 space-y-2.5"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold m-0">Dispute pack</p>
+                      <span
+                        className="px-2 py-0.5 rounded-md text-xs font-medium"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text-meta)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        {activePack.source === "ai" ||
+                        activePack.source === "model"
+                          ? "AI-polished"
+                          : "Rules brief"}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {ws.canEditFinance ? (
+                        <button
+                          type="button"
+                          disabled={polishingUuid === activeException.uuid}
+                          className="spark-btn-primary !px-2.5 !py-1 !text-xs"
+                          onClick={async () => {
+                            setPolishingUuid(activeException.uuid);
+                            setBanner(null);
+                            try {
+                              const res =
+                                await fetchQuery<FinanceDisputePackQueryType>(
+                                  relayEnv,
+                                  FinanceExceptionDisputePackQuery,
+                                  { exceptionUuid: activeException.uuid, polish: true },
+                                ).toPromise();
+                              if (res?.financeExceptionDisputePack) {
+                                setPolishedByUuid((prev) => ({
+                                  ...prev,
+                                  [activeException.uuid]:
+                                    res.financeExceptionDisputePack!,
+                                }));
+                                setBanner("Dispute pack polished with evidence.");
+                              }
+                            } catch {
+                              setBanner(
+                                "Could not polish dispute pack right now.",
+                              );
+                            } finally {
+                              setPolishingUuid(null);
+                            }
+                          }}
+                        >
+                          {polishingUuid === activeException.uuid
+                            ? "Polishing…"
+                            : "Polish with AI"}
+                        </button>
+                      ) : null}
                       <button
                         type="button"
-                        disabled={polishingUuid === activeException.uuid}
-                        className="px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
-                        style={PRIMARY_BTN_STYLE}
+                        className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold"
                         onClick={async () => {
-                          setPolishingUuid(activeException.uuid);
-                          setBanner(null);
+                          const packText = [
+                            `Finance Dispute Pack — ${ws.tenantName}`,
+                            `Exception: ${activeException.exceptionType.replace(/_/g, " ")} — ${activeException.explanation}`,
+                            "",
+                            activePack.summary,
+                            "",
+                            ...(activePack.facts || []).map((f) => `- ${f}`),
+                            "",
+                            `Suggested next step: ${activePack.suggestedNextStep}`,
+                          ].join("\n");
                           try {
-                            const res =
-                              await fetchQuery<FinanceDisputePackQueryType>(
-                                relayEnv,
-                                FinanceExceptionDisputePackQuery,
-                                { exceptionUuid: activeException.uuid, polish: true },
-                              ).toPromise();
-                            if (res?.financeExceptionDisputePack) {
-                              setPolishedByUuid((prev) => ({
-                                ...prev,
-                                [activeException.uuid]:
-                                  res.financeExceptionDisputePack!,
-                              }));
-                              setBanner("Dispute pack polished with evidence.");
-                            }
+                            await navigator.clipboard.writeText(packText);
+                            setBanner("Dispute note copied.");
                           } catch {
                             setBanner(
-                              "Could not polish dispute pack right now.",
+                              "Could not copy — select the note manually.",
                             );
-                          } finally {
-                            setPolishingUuid(null);
                           }
                         }}
                       >
-                        {polishingUuid === activeException.uuid
-                          ? "Polishing…"
-                          : "Polish with AI"}
+                        Copy note
                       </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
-                      style={FIELD_STYLE}
-                      onClick={async () => {
-                        const packText = [
-                          `Finance Dispute Pack — ${ws.tenantName}`,
-                          `Exception: ${activeException.exceptionType.replace(/_/g, " ")} — ${activeException.explanation}`,
-                          "",
-                          activePack.summary,
-                          "",
-                          ...(activePack.facts || []).map((f) => `- ${f}`),
-                          "",
-                          `Suggested next step: ${activePack.suggestedNextStep}`,
-                        ].join("\n");
-                        try {
-                          await navigator.clipboard.writeText(packText);
-                          setBanner("Dispute note copied.");
-                        } catch {
-                          setBanner(
-                            "Could not copy — select the note manually.",
-                          );
-                        }
-                      }}
-                    >
-                      Copy note
-                    </button>
-                    <button
-                      type="button"
-                      className="px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
-                      style={FIELD_STYLE}
-                      onClick={() => {
-                        const packText = [
-                          `Finance Dispute Pack — ${ws.tenantName}`,
-                          `Exception: ${activeException.exceptionType.replace(/_/g, " ")} — ${activeException.explanation}`,
-                          "",
-                          activePack.summary,
-                          "",
-                          ...(activePack.facts || []).map((f) => `- ${f}`),
-                          "",
-                          `Suggested next step: ${activePack.suggestedNextStep}`,
-                        ].join("\n");
-                        const blob = new Blob([packText], {
-                          type: "text/plain;charset=utf-8",
-                        });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement("a");
-                        a.href = url;
-                        a.download = `dispute-pack-${activeException.uuid.slice(0, 8)}.txt`;
-                        a.click();
-                        URL.revokeObjectURL(url);
-                      }}
-                    >
-                      Download .txt
-                    </button>
+                      <button
+                        type="button"
+                        className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold"
+                        onClick={() => {
+                          const packText = [
+                            `Finance Dispute Pack — ${ws.tenantName}`,
+                            `Exception: ${activeException.exceptionType.replace(/_/g, " ")} — ${activeException.explanation}`,
+                            "",
+                            activePack.summary,
+                            "",
+                            ...(activePack.facts || []).map((f) => `- ${f}`),
+                            "",
+                            `Suggested next step: ${activePack.suggestedNextStep}`,
+                          ].join("\n");
+                          const blob = new Blob([packText], {
+                            type: "text/plain;charset=utf-8",
+                          });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `dispute-pack-${activeException.uuid.slice(0, 8)}.txt`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                      >
+                        Download .txt
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <p className="m-0" style={{ color: "var(--spark-text)" }}>
-                  {activePack.summary}
-                </p>
-                {activePack.facts?.length ? (
-                  <ul className="space-y-0.5 mono m-0 pl-4 list-disc" style={META}>
-                    {activePack.facts.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                <p className="m-0" style={META}>
-                  Next: {activePack.suggestedNextStep}
-                </p>
-              </div>
-            ) : null}
-
-            {/* Owner, Proof & Visit Linking controls */}
-            {ws.canEditFinance ? (
-              <div className="space-y-3">
-                <label className="block space-y-1">
-                  <span className="font-medium" style={META}>
-                    Exception Owner
-                  </span>
-                  <select
-                    value={activeException.ownerUserId ?? ""}
-                    onChange={(e) => {
-                      const uid = e.target.value
-                        ? Number(e.target.value)
-                        : null;
-                      commitAssign({
-                        variables: {
-                          exceptionUuid: activeException.uuid,
-                          ownerUserId: uid,
-                        },
-                        onCompleted: () => bump(),
-                      });
-                    }}
-                    className="w-full px-3 py-2 rounded-lg"
-                    style={FIELD_STYLE}
-                  >
-                    <option value="">Assign owner…</option>
-                    {ws.members
-                      .filter((m) => m.status === "active")
-                      .map((m) => (
-                        <option key={m.uuid} value={m.userId}>
-                          {m.fullName || m.email}
-                        </option>
+                  <p className="m-0" style={{ color: "var(--spark-text)" }}>
+                    {activePack.summary}
+                  </p>
+                  {activePack.facts?.length ? (
+                    <ul className="space-y-0.5 mono m-0 pl-4 list-disc" style={META}>
+                      {activePack.facts.map((line) => (
+                        <li key={line}>{line}</li>
                       ))}
-                  </select>
-                </label>
+                    </ul>
+                  ) : null}
+                  <p className="m-0" style={META}>
+                    Next: {activePack.suggestedNextStep}
+                  </p>
+                </div>
+              ) : null}
 
-                <div className="space-y-1">
-                  <span className="font-medium block" style={META}>
-                    Attach Itemized Receipt Proof
-                  </span>
-                  <div className="flex gap-2">
-                    <input
-                      value={proofUrlByUuid[activeException.uuid] ?? ""}
-                      onChange={(e) =>
-                        setProofUrlByUuid((p) => ({
-                          ...p,
-                          [activeException.uuid]: e.target.value,
-                        }))
-                      }
-                      placeholder="https://… itemized receipt URL"
-                      className="flex-1 px-3 py-2 rounded-lg"
-                      style={FIELD_STYLE}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const url = (
-                          proofUrlByUuid[activeException.uuid] ?? ""
-                        ).trim();
-                        if (!url) return;
-                        commitProof({
+              {/* Owner, Proof & Visit Linking controls */}
+              {ws.canEditFinance ? (
+                <div className="space-y-3">
+                  <label className="block space-y-1">
+                    <span className="font-medium" style={META}>
+                      Exception owner
+                    </span>
+                    <select
+                      value={activeException.ownerUserId ?? ""}
+                      onChange={(e) => {
+                        const uid = e.target.value
+                          ? Number(e.target.value)
+                          : null;
+                        commitAssign({
                           variables: {
                             exceptionUuid: activeException.uuid,
-                            proofUrl: url,
-                            label: "Finance attached itemized proof",
-                            isItemized: true,
-                            verifiedAmount:
-                              activeException.affectedAmount ?? null,
+                            ownerUserId: uid,
                           },
-                          onCompleted: (r) => {
-                            if (r.attachFinanceExceptionProof.ok) {
-                              setBanner(
-                                "Attached proof & recomputed visit cost.",
-                              );
-                              bump();
-                            }
-                          },
+                          onCompleted: () => bump(),
                         });
                       }}
-                      className="px-3 py-2 rounded-lg font-semibold cursor-pointer shrink-0"
-                      style={FIELD_STYLE}
+                      className="spark-input w-full px-3 py-2 rounded-lg text-xs"
                     >
-                      Attach Proof
-                    </button>
-                  </div>
-                </div>
+                      <option value="">Assign owner…</option>
+                      {ws.members
+                        .filter((m) => m.status === "active")
+                        .map((m) => (
+                          <option key={m.uuid} value={m.userId}>
+                            {m.fullName || m.email}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
 
-                {(activeException.exceptionType === "unmatched_transaction" ||
-                  activeException.exceptionType === "unmatched_cost") && (
                   <div className="space-y-1">
                     <span className="font-medium block" style={META}>
-                      Match Unmatched Transaction to Visit
+                      Attach itemized receipt proof
                     </span>
                     <div className="flex gap-2">
-                      <select
-                        value={visitMatchByUuid[activeException.uuid] ?? ""}
+                      <input
+                        value={proofUrlByUuid[activeException.uuid] ?? ""}
                         onChange={(e) =>
-                          setVisitMatchByUuid((p) => ({
+                          setProofUrlByUuid((p) => ({
                             ...p,
                             [activeException.uuid]: e.target.value,
                           }))
                         }
-                        className="flex-1 px-3 py-2 rounded-lg"
-                        style={FIELD_STYLE}
-                      >
-                        <option value="">Match to visit…</option>
-                        {visits.map((v) => (
-                          <option key={v.uuid} value={v.uuid}>
-                            {v.storeLabel} ({v.visitDate})
-                          </option>
-                        ))}
-                      </select>
+                        placeholder="https://… itemized receipt URL"
+                        className="spark-input flex-1 px-3 py-2 rounded-lg text-xs"
+                      />
                       <button
                         type="button"
                         onClick={() => {
-                          const vUuid = visitMatchByUuid[activeException.uuid];
-                          if (!vUuid) return;
-                          commitMatch({
+                          const url = (
+                            proofUrlByUuid[activeException.uuid] ?? ""
+                          ).trim();
+                          if (!url) return;
+                          commitProof({
                             variables: {
                               exceptionUuid: activeException.uuid,
-                              visitUuid: vUuid,
-                              category: "product",
+                              proofUrl: url,
+                              label: "Finance attached itemized proof",
+                              isItemized: true,
+                              verifiedAmount:
+                                activeException.affectedAmount ?? null,
                             },
-                            onCompleted: () => {
-                              setBanner(
-                                "Linked unmatched transaction to visit.",
-                              );
-                              bump();
+                            onCompleted: (r) => {
+                              if (r.attachFinanceExceptionProof.ok) {
+                                setBanner(
+                                  "Attached proof & recomputed visit cost.",
+                                );
+                                bump();
+                              }
                             },
                           });
                         }}
-                        className="px-3 py-2 rounded-lg font-semibold cursor-pointer shrink-0"
-                        style={FIELD_STYLE}
+                        className="spark-btn-ghost !px-3 !py-2 !text-xs font-semibold shrink-0"
                       >
-                        Link Visit
+                        Attach proof
                       </button>
                     </div>
                   </div>
-                )}
-              </div>
-            ) : null}
 
-            {/* Audit History */}
-            {activeException.audits.length > 0 ? (
-              <div className="space-y-1.5 pt-2" style={{ borderTop: "1px solid var(--spark-border)" }}>
-                <p className="font-semibold m-0">Audit trail</p>
-                <ul className="space-y-1 m-0 p-0 list-none" style={META}>
-                  {activeException.audits.map((a) => (
-                    <li key={a.uuid} className="mono text-[11px]">
-                      [{a.createdAt.slice(0, 16).replace("T", " ")}]{" "}
-                      {a.actorEmail ?? "system"} · {a.action}: {a.note}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </SparkSheet>
+                  {(activeException.exceptionType === "unmatched_transaction" ||
+                    activeException.exceptionType === "unmatched_cost") && (
+                    <div className="space-y-1">
+                      <span className="font-medium block" style={META}>
+                        Match unmatched transaction to visit
+                      </span>
+                      <div className="flex gap-2">
+                        <select
+                          value={visitMatchByUuid[activeException.uuid] ?? ""}
+                          onChange={(e) =>
+                            setVisitMatchByUuid((p) => ({
+                              ...p,
+                              [activeException.uuid]: e.target.value,
+                            }))
+                          }
+                          className="spark-input flex-1 px-3 py-2 rounded-lg text-xs"
+                        >
+                          <option value="">Match to visit…</option>
+                          {visits.map((v) => (
+                            <option key={v.uuid} value={v.uuid}>
+                              {v.storeLabel} ({v.visitDate})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const vUuid = visitMatchByUuid[activeException.uuid];
+                            if (!vUuid) return;
+                            commitMatch({
+                              variables: {
+                                exceptionUuid: activeException.uuid,
+                                visitUuid: vUuid,
+                                category: "product",
+                              },
+                              onCompleted: () => {
+                                setBanner(
+                                  "Linked unmatched transaction to visit.",
+                                );
+                                bump();
+                              },
+                            });
+                          }}
+                          className="spark-btn-ghost !px-3 !py-2 !text-xs font-semibold shrink-0"
+                        >
+                          Link visit
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              {/* Audit History */}
+              {activeException.audits.length > 0 ? (
+                <div className="space-y-1.5 pt-2" style={{ borderTop: "1px solid var(--spark-border)" }}>
+                  <p className="font-semibold m-0">Audit trail</p>
+                  <ul className="space-y-1 m-0 p-0 list-none" style={META}>
+                    {activeException.audits.map((a) => (
+                      <li key={a.uuid} className="mono text-xs">
+                        [{a.createdAt.slice(0, 16).replace("T", " ")}]{" "}
+                        {a.actorEmail ?? "system"} · {a.action}: {a.note}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          </SparkSheet>
+        </Suspense>
+      ) : null}
 
       {/* Separate Non-Blocking Operational Field Notices */}
       {q.operationalNotices.length > 0 && (
         <section className="spark-card divide-y divide-[var(--spark-hairline,var(--spark-border))] overflow-hidden">
           <div className="px-5 py-4 space-y-1">
             <h2 className="display text-base font-bold m-0">
-              Advisory Operational Field Notices (Separate from Financial Close)
+              Advisory operational field notices (separate from financial close)
             </h2>
             <p className="text-xs m-0" style={META}>
               Short clock-ins and duplicate activation photos stay visible for ops coaching without blocking financial reconciliation.
@@ -1019,7 +1157,7 @@ const FinanceBody: React.FC<{
                 <strong className="mono mr-2">{n.kind}</strong>
                 {n.detail}
               </span>
-              <span className="mono text-[11px] shrink-0" style={META}>
+              <span className="mono text-xs shrink-0" style={META}>
                 {n.status}
               </span>
             </div>
