@@ -402,3 +402,30 @@ export function clearCachedContext(
     /* disposable */
   }
 }
+
+/**
+ * Purge cached check-in shell context (and session bearer token when no unsent
+ * shift work is queued on the phone) as soon as the API confirms a link is
+ * inactive (HTTP 404 / `not_found`). Prevents a taken-down code from reviving
+ * from `localStorage` if reloaded offline later.
+ */
+export function purgeInactiveCheckinCache(
+  args: {
+    code: string;
+    storeKey: string;
+    hasUnsentWork: boolean;
+  },
+  storage: StorageLike = livePunchStorage(),
+): { clearedContext: boolean; clearedToken: boolean } {
+  clearCachedContext(args.code, storage);
+  let clearedToken = false;
+  if (!args.hasUnsentWork) {
+    try {
+      storage.removeItem(args.storeKey);
+      clearedToken = true;
+    } catch {
+      /* private mode */
+    }
+  }
+  return { clearedContext: true, clearedToken };
+}

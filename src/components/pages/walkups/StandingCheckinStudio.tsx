@@ -1,5 +1,6 @@
 import {
   Fragment,
+  lazy,
   Suspense,
   useEffect,
   useMemo,
@@ -11,6 +12,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { TenantCheckinCodeQuery } from "@/api/queries/TenantCheckinCodeQuery";
 import type { TenantCheckinCodeQuery as TenantCheckinCodeQueryType } from "@api/queries/__generated__/TenantCheckinCodeQuery.graphql";
 import type { StandingCheckinStudioSaveMutation as SaveType } from "./__generated__/StandingCheckinStudioSaveMutation.graphql";
+import type { StandingCheckinStudioTakedownMutation as TakedownType } from "./__generated__/StandingCheckinStudioTakedownMutation.graphql";
 import type { StandingCheckinStudioEventTypesQuery as EventTypesQueryType } from "./__generated__/StandingCheckinStudioEventTypesQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -30,6 +32,8 @@ import {
   type StudioBucket,
   type StudioResource,
 } from "./standingCheckinHelpers";
+
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 
 const SaveMutation = graphql`
   mutation StandingCheckinStudioSaveMutation($input: UpdateStandingCheckinConfigInput!) {
@@ -54,6 +58,27 @@ const SaveMutation = graphql`
     }
   }
 `;
+
+const TakedownMutation = graphql`
+  mutation StandingCheckinStudioTakedownMutation($input: TakedownStandingCheckinLinkInput!) {
+    takedownStandingCheckinLink(input: $input) {
+      success
+      message
+      revokedCodes
+      clearedEventCodes
+      checkinCode
+      checkinTeamCode
+    }
+  }
+`;
+
+type TakedownPrompt = {
+  tenantId: string;
+  tenantName: string;
+  code: string;
+  url: string;
+  scope: "all" | "clock" | "team";
+};
 
 const EventTypesQuery = graphql`
   query StandingCheckinStudioEventTypesQuery($tenantId: ID!) {
@@ -159,9 +184,11 @@ function BucketEditor({
 function StudioEditor({
   tenant,
   onSaved,
+  onRequestTakedown,
 }: {
   tenant: NonNullable<TenantNode>;
   onSaved: () => void;
+  onRequestTakedown: (prompt: TakedownPrompt) => void;
 }) {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [commit, busy] = useMutation<SaveType>(SaveMutation);
@@ -273,13 +300,36 @@ function StudioEditor({
           </p>
         </div>
         {code ? (
-          <div className="text-right">
-            <p className="mono text-xs" style={{ color: "var(--spark-text-secondary)" }}>
-              {code}
-            </p>
-            <p className="text-[11px] mt-1" style={{ color: "var(--spark-text-meta)" }}>
-              Immutable · do not remint
-            </p>
+          <div className="flex items-start gap-3">
+            <div className="text-right">
+              <p className="mono text-xs" style={{ color: "var(--spark-text-secondary)" }}>
+                {code}
+              </p>
+              <p className="text-[11px] mt-1" style={{ color: "var(--spark-text-meta)" }}>
+                Immutable · do not remint
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="standing-checkin-takedown-active"
+              onClick={() =>
+                onRequestTakedown({
+                  tenantId: tenant.id,
+                  tenantName: tenant.name,
+                  code,
+                  url,
+                  scope: "all",
+                })
+              }
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
+              style={{
+                background: "transparent",
+                color: "var(--spark-flag-ink, var(--spark-orange))",
+                border: "1px solid rgba(239,90,42,0.35)",
+              }}
+            >
+              Take down
+            </button>
           </div>
         ) : (
           <IssueCheckinLinkButton tenantId={tenant.id} onIssued={onSaved} />
@@ -573,6 +623,39 @@ const StandingCheckinStudio: React.FC = () => {
   const { tenantId, user } = useAuthStore();
   const showAlert = useAlertStore((s) => s.showAlert);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [takedownPrompt, setTakedownPrompt] = useState<TakedownPrompt | null>(null);
+  const [commitTakedown, takingDown] = useMutation<TakedownType>(TakedownMutation);
+
+  const confirmTakedown = () => {
+    if (!takedownPrompt || takingDown) return;
+    commitTakedown({
+      variables: {
+        input: {
+          tenantId: takedownPrompt.tenantId,
+          scope: takedownPrompt.scope,
+        },
+      },
+      onCompleted: (res, errors) => {
+        setTakedownPrompt(null);
+        if (errors?.length) {
+          showAlert(errors[0].message, "error");
+          return;
+        }
+        const r = res.takedownStandingCheckinLink;
+        showAlert(
+          r?.message || (r?.success ? "Check-in link taken down." : "Couldn't take down link."),
+          r?.success ? "success" : "error",
+        );
+        if (r?.success) {
+          setRefreshKey((k) => k + 1);
+        }
+      },
+      onError: (err) => {
+        setTakedownPrompt(null);
+        showAlert(err.message || "Couldn't take down link.", "error");
+      },
+    });
+  };
 
   const data = useLazyLoadQuery<TenantCheckinCodeQueryType>(
     TenantCheckinCodeQuery,
@@ -650,6 +733,7 @@ const StandingCheckinStudio: React.FC = () => {
             key={`${active.id}-${refreshKey}`}
             tenant={active}
             onSaved={() => setRefreshKey((k) => k + 1)}
+            onRequestTakedown={setTakedownPrompt}
           />
         </Suspense>
       ) : null}
@@ -742,20 +826,42 @@ const StandingCheckinStudio: React.FC = () => {
                             </p>
                           </details>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void copy(url);
-                          }}
-                          className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0"
-                          style={{
-                            background: "transparent",
-                            color: "var(--spark-text)",
-                            border: "1px solid var(--spark-border)",
-                          }}
-                        >
-                          Copy
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void copy(url);
+                            }}
+                            className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
+                            style={{
+                              background: "transparent",
+                              color: "var(--spark-text)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            Copy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTakedownPrompt({
+                                tenantId: tenant.id,
+                                tenantName: tenant.name,
+                                code,
+                                url,
+                                scope: "clock",
+                              })
+                            }
+                            className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
+                            style={{
+                              background: "transparent",
+                              color: "var(--spark-flag-ink, var(--spark-orange))",
+                              border: "1px solid rgba(239,90,42,0.35)",
+                            }}
+                          >
+                            Take down
+                          </button>
+                        </div>
                       </div>
                     </li>
                     {teamCode ? (
@@ -790,20 +896,44 @@ const StandingCheckinStudio: React.FC = () => {
                               </p>
                             </details>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void copy(teamUrl);
-                            }}
-                            className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0"
-                            style={{
-                              background: "transparent",
-                              color: "var(--spark-text)",
-                              border: "1px solid var(--spark-border)",
-                            }}
-                          >
-                            Copy
-                          </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void copy(teamUrl);
+                              }}
+                              className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
+                              style={{
+                                background: "transparent",
+                                color: "var(--spark-text)",
+                                border: "1px solid var(--spark-border)",
+                              }}
+                            >
+                              Copy
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTakedownPrompt({
+                                  tenantId: tenant.id,
+                                  tenantName:
+                                    tenant.checkinTeamTitle?.trim() ||
+                                    `${tenant.name} client team`,
+                                  code: teamCode,
+                                  url: teamUrl,
+                                  scope: "team",
+                                })
+                              }
+                              className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
+                              style={{
+                                background: "transparent",
+                                color: "var(--spark-flag-ink, var(--spark-orange))",
+                                border: "1px solid rgba(239,90,42,0.35)",
+                              }}
+                            >
+                              Take down
+                            </button>
+                          </div>
                         </div>
                       </li>
                     ) : null}
@@ -823,6 +953,22 @@ const StandingCheckinStudio: React.FC = () => {
           </>
         )}
       </div>
+      {takedownPrompt ? (
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            tone="danger"
+            kicker="Take down link"
+            title={`Take down ${takedownPrompt.tenantName}'s walk-up link?`}
+            body={`Ambassadors opening ${takedownPrompt.url} will immediately see that this check-in link is no longer active. Existing events, hours, photos, and recaps stay intact.`}
+            confirmLabel="Take down link"
+            busy={takingDown}
+            onConfirm={confirmTakedown}
+            onCancel={() => {
+              if (!takingDown) setTakedownPrompt(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };

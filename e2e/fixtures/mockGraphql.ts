@@ -3725,6 +3725,22 @@ function buildGraphqlData(
     };
   }
 
+  if (
+    op === "StandingCheckinStudioTakedownMutation" ||
+    queryText.includes("takedownStandingCheckinLink(")
+  ) {
+    return {
+      takedownStandingCheckinLink: {
+        success: true,
+        message: "Check-in link taken down. Anyone opening it now sees an inactive link.",
+        revokedCodes: [],
+        clearedEventCodes: 0,
+        checkinCode: null,
+        checkinTeamCode: null,
+      },
+    };
+  }
+
   if (queryText.includes("attention") || queryText.includes("Attention")) {
     return {
       homeAttention: null,

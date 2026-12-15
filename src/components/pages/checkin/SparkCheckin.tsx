@@ -82,6 +82,7 @@ import {
 import {
   CLOCK_FETCH_TIMEOUT_MS,
   clearCachedContext,
+  purgeInactiveCheckinCache,
   clearPendingClock,
   clearPendingClockOut,
   enqueueClockIn,
@@ -313,6 +314,14 @@ export default function SparkCheckin() {
       });
       const json = (await res.json()) as Context;
       if (!res.ok || json.error) {
+        if (res.status === 404 || json.error === "not_found") {
+          const { clearedToken } = purgeInactiveCheckinCache({
+            code,
+            storeKey,
+            hasUnsentWork: hasUnsentWork(readUnsentWork(code)),
+          });
+          if (clearedToken) setToken(null);
+        }
         setLoadErr(json.message || "This check-in link isn't active.");
         setCtx(null);
       } else {

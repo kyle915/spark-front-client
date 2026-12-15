@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-15s73o",
+    date: "December 15, 2026",
+    title: "Standing Walk-Up Link Takedown Controls & Inactive Link Cleanup",
+    staffOnly: true,
+    items: [
+      "Take down standing links from Walk-ups — Ignite staff can now deactivate a brand's standing or client-team walk-up link directly from the Standing codes tab with a confirmation step, immediately closing the link while preserving all past events, hours, photos, and recaps.",
+      "Safer inactive link handling — Declining a recap on a brand without an active standing link no longer auto-creates a new code, and ambassador phones clear cached shift shells as soon as they hit a deactivated link.",
+    ],
+  },
+  {
     id: "2026-12-14s72o",
     date: "December 14, 2026",
     title:
@@ -839,6 +849,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-15s73o",
   "2026-12-14s72o",
   "2026-12-14s72",
   "2026-12-14s71o",

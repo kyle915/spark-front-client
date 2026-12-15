@@ -3748,6 +3748,23 @@ export async function installSprintR2Mocks(
     }
 
     if (
+      operationName === "StandingCheckinStudioTakedownMutation" ||
+      queryText.includes("takedownStandingCheckinLink(")
+    ) {
+      await fulfill({
+        takedownStandingCheckinLink: {
+          success: true,
+          message: "Check-in link taken down. Anyone opening it now sees an inactive link.",
+          revokedCodes: [],
+          clearedEventCodes: 0,
+          checkinCode: null,
+          checkinTeamCode: null,
+        },
+      });
+      return;
+    }
+
+    if (
       operationName === "OpsCleanRecapQueueQuery" ||
       queryText.includes("opsCleanRecapQueue")
     ) {
