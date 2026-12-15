@@ -119,6 +119,21 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
     [allRows, search, brandFilter, dateWindow],
   );
 
+  const needsReviewCount = useMemo(
+    () => baseRows.filter((r) => !r.isApproved).length,
+    [baseRows],
+  );
+  const farCount = useMemo(
+    () =>
+      baseRows.filter(
+        (r) => r.distanceFromVenueMi != null && r.distanceFromVenueMi > 0.5,
+      ).length,
+    [baseRows],
+  );
+  const storeChangedCount = useMemo(
+    () => baseRows.filter((r) => Boolean(storeChangeNote(r))).length,
+    [baseRows],
+  );
   const missingHoursCount = useMemo(
     () => baseRows.filter((r) => isWalkupMissingHours(r)).length,
     [baseRows],
@@ -272,7 +287,6 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
   }, []);
 
   useEffect(() => {
-    if (rows.length === 0) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (rejectPrompt) return;
@@ -290,7 +304,10 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
       if (e.key === "/" && searchInputRef.current) {
         e.preventDefault();
         searchInputRef.current.focus();
-      } else if (key === "j") {
+        return;
+      }
+      if (rows.length === 0) return;
+      if (key === "j") {
         e.preventDefault();
         if (!splitInspect) {
           setSplitInspect(true);
@@ -383,6 +400,115 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
 
   return (
     <div className="flex flex-col gap-3">
+      <div
+        data-testid="walkups-anomaly-kpi-band"
+        className="spark-kpi-band"
+        role="group"
+        aria-label="Walk-up anomaly summary"
+      >
+        <div
+          className="grid grid-cols-2 md:grid-cols-4 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          {[
+            {
+              key: "needs_review",
+              label: "Needs review",
+              value: needsReviewCount,
+              sublabel: `${baseRows.length} total in view`,
+              accent:
+                needsReviewCount > 0
+                  ? "var(--spark-orange)"
+                  : "var(--spark-text)",
+              active: anomalyFilter === "",
+              onClick: () => setAnomalyFilter(""),
+            },
+            {
+              key: "far",
+              label: "Far GPS (>0.5 mi)",
+              value: farCount,
+              sublabel: farCount > 0 ? "click to isolate" : "all on site",
+              accent:
+                farCount > 0 ? "var(--spark-orange)" : "var(--spark-text)",
+              active: anomalyFilter === "far",
+              onClick: () =>
+                setAnomalyFilter((prev) => (prev === "far" ? "" : "far")),
+            },
+            {
+              key: "store_changed",
+              label: "Store changed",
+              value: storeChangedCount,
+              sublabel:
+                storeChangedCount > 0 ? "BA switched venue" : "no venue swaps",
+              accent:
+                storeChangedCount > 0
+                  ? "var(--spark-warn-ink)"
+                  : "var(--spark-text)",
+              active: anomalyFilter === "store_changed",
+              onClick: () =>
+                setAnomalyFilter((prev) =>
+                  prev === "store_changed" ? "" : "store_changed",
+                ),
+            },
+            {
+              key: "missing_hours",
+              label: "Missing hours",
+              value: missingHoursCount,
+              sublabel:
+                missingHoursCount > 0
+                  ? "no punch or open clock"
+                  : "all punches complete",
+              accent:
+                missingHoursCount > 0
+                  ? "var(--spark-warn-ink)"
+                  : "var(--spark-text)",
+              active: anomalyFilter === "missing_hours",
+              onClick: () =>
+                setAnomalyFilter((prev) =>
+                  prev === "missing_hours" ? "" : "missing_hours",
+                ),
+            },
+          ].map((kpi) => (
+            <button
+              key={kpi.key}
+              type="button"
+              aria-pressed={kpi.active}
+              onClick={kpi.onClick}
+              className="px-4 py-3 text-left cursor-pointer transition relative"
+              style={{
+                background: kpi.active
+                  ? "color-mix(in srgb, var(--spark-lime) 8%, var(--spark-surface))"
+                  : "var(--spark-surface)",
+                boxShadow: kpi.active ? "inset 0 -2px 0 var(--spark-lime)" : "none",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="label-mini m-0">{kpi.label}</p>
+                {kpi.active ? (
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ background: "var(--spark-lime)" }}
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </div>
+              <p
+                className="text-2xl font-bold tab-num mt-1 m-0"
+                style={{ color: kpi.accent }}
+              >
+                {kpi.value}
+              </p>
+              <p
+                className="text-[11px] m-0 mt-0.5 truncate"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {kpi.sublabel}
+              </p>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div
         data-testid="walkups-command-bar"
         className="spark-card p-3 flex flex-wrap items-center justify-between gap-2.5"
@@ -584,14 +710,14 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   role="menuitem"
                   onClick={async () => {
                     setToolsOpen(false);
-                    const farCount = rows.filter(
+                    const visibleFarCount = rows.filter(
                       (r) => r.distanceFromVenueMi != null && r.distanceFromVenueMi > 0.5,
                     ).length;
                     const noRecapCount = rows.filter((r) => !r.hasRecap).length;
                     const lines = [
                       `Walk-ups Brief (${rows.length} shifts shown)`,
                       `Auto-approved: ${rows.filter((r) => r.isApproved).length} · Needs review: ${rows.filter((r) => !r.isApproved).length}`,
-                      `Anomalies: ${farCount} > 0.5 mi · ${noRecapCount} without recap`,
+                      `Anomalies: ${visibleFarCount} > 0.5 mi · ${noRecapCount} without recap`,
                       ...rows.slice(0, 10).map(
                         (r) =>
                           `- ${r.ambassadorName || "BA"} · ${r.brandName} · ${r.eventName} · IN ${fmt(r.clockInAt)}${r.distanceFromVenueMi != null ? ` (${r.distanceFromVenueMi.toFixed(2)} mi)` : ""}`,
@@ -1102,7 +1228,7 @@ export default function SparkWalkups() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto">
+    <div className="w-full max-w-[1600px] mx-auto">
       <SparkPageHeader
         className="mb-4"
         eyebrow="Walk-ups"

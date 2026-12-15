@@ -10,7 +10,9 @@ import { fetchQuery } from "relay-runtime";
 import {
   CalendarDays,
   CalendarRange,
+  Check,
   ChevronDown,
+  Copy,
   Download,
   LayoutGrid,
   List,
@@ -21,6 +23,7 @@ import {
 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import { isTorchTenant } from "@/field/torch";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -253,6 +256,121 @@ function downloadPlansCsv(rows: readonly PlanRow[]) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
+export function formatActivationPlansPortfolioBrief(
+  rows: readonly PlanRow[],
+): string {
+  if (rows.length === 0) {
+    return "Activation Plans Portfolio Brief\n0 plans in current view.";
+  }
+
+  let activeCount = 0;
+  let upcomingCount = 0;
+  let pastCount = 0;
+  let undatedCount = 0;
+  let planned = 0;
+  let staffed = 0;
+  let verified = 0;
+  let consumersSampled = 0;
+  let unitsSold = 0;
+  let casesDropped = 0;
+  let pendingApproval = 0;
+
+  const attentionPlans: Array<{
+    plan: PlanRow;
+    healthKind: "needs_staffing" | "needs_recaps";
+    healthLabel: string;
+    gap: number;
+  }> = [];
+
+  for (const plan of rows) {
+    const windowKind = planWindowKind(plan.startDate, plan.endDate);
+    if (windowKind === "active") activeCount += 1;
+    else if (windowKind === "upcoming") upcomingCount += 1;
+    else if (windowKind === "past") pastCount += 1;
+    else undatedCount += 1;
+
+    planned += plan.pipeline.planned;
+    staffed += plan.pipeline.staffed;
+    verified += plan.pipeline.verified;
+    consumersSampled += plan.outcomes?.consumersSampled ?? 0;
+    unitsSold += plan.outcomes?.unitsSold ?? 0;
+    casesDropped += plan.outcomes?.casesCommitted ?? 0;
+    pendingApproval += plan.outcomes?.pendingApprovalCount ?? 0;
+
+    const channels = planChannelKeys(plan);
+    const health = planHealthForChannels(plan.pipeline, channels, plan.stage);
+    if (health.kind === "needs_staffing" || health.kind === "needs_recaps") {
+      const gap =
+        health.kind === "needs_staffing"
+          ? Math.max(0, plan.pipeline.planned - plan.pipeline.staffed)
+          : Math.max(0, plan.pipeline.staffed - plan.pipeline.verified);
+      attentionPlans.push({
+        plan,
+        healthKind: health.kind,
+        healthLabel: health.label,
+        gap,
+      });
+    }
+  }
+
+  attentionPlans.sort((a, b) => {
+    const rankA = a.healthKind === "needs_staffing" ? 0 : 1;
+    const rankB = b.healthKind === "needs_staffing" ? 0 : 1;
+    if (rankA !== rankB) return rankA - rankB;
+    if (b.gap !== a.gap) return b.gap - a.gap;
+    return a.plan.name.localeCompare(b.plan.name);
+  });
+
+  const staffedPct =
+    planned > 0 ? Math.min(100, Math.round((staffed / planned) * 100)) : 0;
+  const verifiedPct =
+    planned > 0 ? Math.min(100, Math.round((verified / planned) * 100)) : 0;
+  const convSuffix =
+    consumersSampled > 0 && unitsSold > 0
+      ? ` (${((unitsSold / consumersSampled) * 100).toFixed(1)}% conv.)`
+      : "";
+
+  const windowBits = [
+    `${rows.length} ${rows.length === 1 ? "plan" : "plans"} total`,
+    `${activeCount} active`,
+    `${upcomingCount} upcoming`,
+  ];
+  if (pastCount > 0) windowBits.push(`${pastCount} past`);
+  if (undatedCount > 0) windowBits.push(`${undatedCount} undated`);
+
+  const outcomeBits = [
+    `${consumersSampled.toLocaleString("en-US")} consumers sampled`,
+    `${unitsSold.toLocaleString("en-US")} units sold${convSuffix}`,
+    `${casesDropped.toLocaleString("en-US")} cases dropped`,
+  ];
+  if (pendingApproval > 0) {
+    outcomeBits.push(
+      `${pendingApproval.toLocaleString("en-US")} pending approval`,
+    );
+  }
+
+  const lines: string[] = [
+    "Activation Plans Portfolio Brief",
+    `Plans: ${windowBits.join(" · ")}`,
+    `Activations: ${planned.toLocaleString("en-US")} planned · ${staffed.toLocaleString("en-US")} staffed (${staffedPct}%) · ${verified.toLocaleString("en-US")} verified (${verifiedPct}%)`,
+    `Outcomes: ${outcomeBits.join(" · ")}`,
+  ];
+
+  if (attentionPlans.length > 0) {
+    lines.push("", "Needs staffing or recaps:");
+    for (const item of attentionPlans.slice(0, 5)) {
+      const { plan, healthLabel } = item;
+      const windowText = formatPlanWindow(plan.startDate, plan.endDate);
+      lines.push(
+        `• [${healthLabel}] ${plan.name} (${windowText}) — ${plan.pipeline.staffed}/${plan.pipeline.planned} staffed · ${plan.pipeline.verified}/${plan.pipeline.planned} verified`,
+      );
+    }
+  }
+
+  return lines.join("\n");
+}
+
 const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
   const channels = planChannelKeys(plan);
   const health = planHealthForChannels(plan.pipeline, channels, plan.stage);
@@ -319,7 +437,7 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
                     color: "var(--spark-ok-ink, #00795c)",
                   }}
                 >
-                  <Users size={11} strokeWidth={2.1} aria-hidden="true" />
+                  <Users size={11} strokeWidth={1.75} aria-hidden="true" />
                   {staffing.basPerActivation} BA
                   {staffing.basPerActivation === 1 ? "" : "s"} / stop
                 </span>
@@ -473,9 +591,20 @@ const PortfolioInner: React.FC<{
   onStartPreset?: (values: PlanFormInitialValues) => void;
 }> = ({ refreshKey, canCreatePlan, onStartPreset }) => {
   const { tenantId } = useAuthStore();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const [searchParams, setSearchParams] = useSearchParams();
   const territoryScope = useActiveTerritoryScope();
   const setTerritoryMode = useTerritoryStore((s) => s.setMode);
+  const [briefCopied, setBriefCopied] = useState(false);
+  const briefCopyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (briefCopyTimerRef.current != null) {
+        window.clearTimeout(briefCopyTimerRef.current);
+      }
+    };
+  }, []);
   const data = useLazyLoadQuery<ActivationPlansQueryType>(
     ActivationPlansQuery,
     { tenantId: tenantId ?? null, first: 200 },
@@ -705,6 +834,24 @@ const PortfolioInner: React.FC<{
     return rows;
   }, [plans, search, windowFilter, channelFilter, sortKey]);
 
+  const handleCopyPlanBrief = async () => {
+    if (filtered.length === 0) return;
+    const brief = formatActivationPlansPortfolioBrief(filtered);
+    try {
+      await navigator.clipboard.writeText(brief);
+      setBriefCopied(true);
+      showAlert("Plan portfolio brief copied to clipboard.", "success");
+      if (briefCopyTimerRef.current != null) {
+        window.clearTimeout(briefCopyTimerRef.current);
+      }
+      briefCopyTimerRef.current = window.setTimeout(() => {
+        setBriefCopied(false);
+      }, 2000);
+    } catch {
+      showAlert("Could not copy plan brief to clipboard.", "error");
+    }
+  };
+
   if (allPlans.length === 0) {
     return (
       <SparkEmptyState
@@ -833,13 +980,26 @@ const PortfolioInner: React.FC<{
           />
         }
         trailing={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <SparkGhostButton
+              data-testid="plans-copy-brief-btn"
+              onClick={() => void handleCopyPlanBrief()}
+              disabled={filtered.length === 0}
+              title="Copy a plain-text summary of visible activation plans"
+            >
+              {briefCopied ? (
+                <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+              )}
+              {briefCopied ? "Copied brief" : "Copy Plan Brief"}
+            </SparkGhostButton>
             <SparkGhostButton
               onClick={() => downloadPlansCsv(filtered)}
               disabled={filtered.length === 0}
               title="Export visible plans as CSV"
             >
-              <Download size={13} strokeWidth={1.85} aria-hidden="true" />
+              <Download size={13} strokeWidth={1.75} aria-hidden="true" />
               Export CSV
             </SparkGhostButton>
             <LeafTabs
@@ -851,7 +1011,7 @@ const PortfolioInner: React.FC<{
                   key: "cards",
                   label: (
                     <span className="inline-flex items-center gap-1.5">
-                      <LayoutGrid size={13} />
+                      <LayoutGrid size={13} strokeWidth={1.75} aria-hidden="true" />
                       Cards
                     </span>
                   ),
@@ -860,7 +1020,7 @@ const PortfolioInner: React.FC<{
                   key: "list",
                   label: (
                     <span className="inline-flex items-center gap-1.5">
-                      <List size={13} />
+                      <List size={13} strokeWidth={1.75} aria-hidden="true" />
                       List
                     </span>
                   ),
@@ -947,7 +1107,7 @@ const PortfolioInner: React.FC<{
         </div>
       ) : (
         <div className="spark-card overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left">
               <thead className="spark-sticky-thead">
                 <tr
@@ -1103,6 +1263,188 @@ const PortfolioInner: React.FC<{
                 })}
               </tbody>
             </table>
+          </div>
+          <div
+            className="md:hidden divide-y divide-spark-border"
+            data-testid="plans-list-mobile-cards"
+          >
+            {filtered.map((plan) => {
+              const channels = planChannelKeys(plan);
+              const health = planHealthForChannels(
+                plan.pipeline,
+                channels,
+                plan.stage,
+              );
+              const stageKey = normalizeStageKey(plan.stage);
+              const stageMeta = PLAN_STAGES[stageKey];
+              const outcomes = plan.outcomes;
+              const rowStaffedPct = Math.min(
+                100,
+                Math.round(planStaffedRate(plan.pipeline) * 100),
+              );
+              const rowVerifiedPct = Math.min(
+                100,
+                Math.round(planVerifiedRate(plan.pipeline) * 100),
+              );
+              const rowHasWalkups =
+                plan.pipeline.planned > 0 &&
+                plan.pipeline.verified > plan.pipeline.planned;
+              const outcomeBits: string[] = [];
+              if ((outcomes?.consumersSampled ?? 0) > 0) {
+                outcomeBits.push(
+                  `${outcomes.consumersSampled.toLocaleString("en-US")} sampled`,
+                );
+              }
+              if ((outcomes?.unitsSold ?? 0) > 0) {
+                outcomeBits.push(
+                  `${outcomes.unitsSold.toLocaleString("en-US")} sold`,
+                );
+              }
+              if ((outcomes?.casesCommitted ?? 0) > 0) {
+                outcomeBits.push(
+                  `${outcomes.casesCommitted.toLocaleString("en-US")} cases`,
+                );
+              }
+              const outcomesSummary =
+                outcomeBits.length > 0 ? outcomeBits.join(" · ") : "—";
+
+              return (
+                <div key={plan.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link
+                        to={`/plans/${plan.uuid}`}
+                        className="font-semibold text-sm leading-snug hover:underline block"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {plan.name}
+                      </Link>
+                      <p
+                        className="mt-0.5 text-xs m-0"
+                        style={{ color: "var(--plan-muted)" }}
+                      >
+                        {formatPlanWindow(plan.startDate, plan.endDate)}
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <span
+                        className="plans-health text-xs"
+                        style={{ color: health.color }}
+                      >
+                        {health.label}
+                      </span>
+                      {stageKey !== "active" ? (
+                        <span
+                          className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                          style={{
+                            background: stageMeta.bg,
+                            color: stageMeta.color,
+                          }}
+                        >
+                          {stageMeta.label}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {channels.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {channels.map((ch) => (
+                        <span
+                          key={ch}
+                          className="text-xs font-medium px-2 py-0.5 rounded-full"
+                          style={{
+                            background: PLAN_CHANNELS[ch].badgeBg,
+                            color: PLAN_CHANNELS[ch].badgeText,
+                          }}
+                        >
+                          {PLAN_CHANNELS[ch].shortLabel}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <div className="grid grid-cols-3 gap-2 rounded-lg p-2.5 bg-spark-surface-2 border border-spark-hairline tab-num">
+                    <div>
+                      <span
+                        className="block text-[11px]"
+                        style={{ color: "var(--plan-faint)" }}
+                      >
+                        Planned
+                      </span>
+                      <span
+                        className="text-sm font-semibold"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {plan.pipeline.planned}
+                        {plan.targetCount ? (
+                          <span
+                            className="text-xs font-normal ml-0.5"
+                            style={{ color: "var(--plan-faint)" }}
+                          >
+                            / {plan.targetCount}
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
+                    <div>
+                      <span
+                        className="block text-[11px]"
+                        style={{ color: "var(--plan-faint)" }}
+                      >
+                        Ready
+                      </span>
+                      <span
+                        className="text-sm font-semibold"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {plan.pipeline.staffed}
+                        <span
+                          className="block text-[11px] font-normal"
+                          style={{ color: "var(--plan-faint)" }}
+                        >
+                          {rowStaffedPct}%
+                        </span>
+                      </span>
+                    </div>
+                    <div>
+                      <span
+                        className="block text-[11px]"
+                        style={{ color: "var(--plan-faint)" }}
+                      >
+                        Verified
+                      </span>
+                      <span
+                        className="text-sm font-semibold"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {plan.pipeline.verified}
+                        <span
+                          className="block text-[11px] font-normal"
+                          style={{ color: "var(--plan-faint)" }}
+                        >
+                          {rowVerifiedPct}%
+                          {rowHasWalkups ? " · incl. walk-ups" : ""}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs tab-num">
+                    <span style={{ color: "var(--plan-muted)" }}>
+                      {outcomesSummary}
+                    </span>
+                    <Link
+                      to={`/plans/${plan.uuid}`}
+                      className="text-sm font-medium hover:underline shrink-0"
+                      style={{ color: "var(--spark-ok-ink, #00795c)" }}
+                    >
+                      Open →
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -1298,9 +1640,9 @@ export default function PlansList() {
                     aria-haspopup="menu"
                   >
                     <span className="inline-flex items-center gap-1.5">
-                      <CalendarRange size={14} strokeWidth={1.65} aria-hidden="true" />
+                      <CalendarRange size={14} strokeWidth={1.75} aria-hidden="true" />
                       Templates
-                      <ChevronDown size={13} aria-hidden="true" />
+                      <ChevronDown size={13} strokeWidth={1.75} aria-hidden="true" />
                     </span>
                   </SparkGhostButton>
                   {templateMenuOpen ? (
@@ -1345,7 +1687,7 @@ export default function PlansList() {
                 </div>
 
                 <SparkPrimaryButton onClick={openBlankCreate}>
-                  <Plus size={15} aria-hidden="true" />
+                  <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
                   New plan
                 </SparkPrimaryButton>
               </div>

@@ -1,9 +1,20 @@
-import React, { lazy, Suspense, useMemo, useState } from "react";
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router";
 import {
   ArrowRight,
+  Check,
   ChevronDown,
   Compass,
+  Copy,
+  Download,
   FileText,
   MessageSquare,
   Store,
@@ -16,7 +27,9 @@ import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import type { KpiMetric } from "@/lib/kpiExplain";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { CountReel } from "@/motion/CountReel";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import { splitDeltaLabel } from "@/motion/sparklineMath";
+import { useAlertStore } from "@/store/alertStore";
 import { FusedKpiHeaderBand } from "./FusedKpiHeaderBand";
 import type { FusedKpiDelta, FusedKpiTabItem } from "./fusedKpiTabs";
 import ChartBlock from "./ChartBlock";
@@ -53,8 +66,10 @@ import {
   aggregateSkuSalesBreakdown,
   buildChannelBreakdownRows,
   buildChannelLensOptions,
+  buildStageBreakdownCsv,
   DEFAULT_VISIBLE_BREAKDOWN_ROWS,
   formatFriendlyDateRange,
+  formatStageExecutiveBrief,
   normalizeDeltaSublabel,
   sliceBreakdownRowsWithToggle,
   stageHeaderCopy,
@@ -355,7 +370,7 @@ const StageKpiSourceTrigger: React.FC<{
       className="inline-flex items-center justify-center"
       style={{ color: "var(--spark-text-meta)" }}
     >
-      <FileText size={12.5} strokeWidth={1.85} aria-hidden="true" />
+      <FileText size={12.5} strokeWidth={1.75} aria-hidden="true" />
     </span>
   </KpiExplainTrigger>
 );
@@ -382,6 +397,22 @@ export interface ProgramPerformanceStageProps {
   collapseWhenEmpty?: boolean;
 }
 
+interface SalesExportSnapshot {
+  mode: "sold" | "conversion";
+  view: SalesStageView;
+  breakdownHeader: string;
+  rows: ReadonlyArray<{
+    label: string;
+    value: number;
+    secondary?: string | number | null;
+  }>;
+  sampledProducts: ReadonlyArray<{
+    label: string;
+    value: number;
+    secondary?: string | number | null;
+  }>;
+}
+
 const SalesAndConversionStageBody: React.FC<{
   tenantId: string;
   startDate: string;
@@ -390,6 +421,7 @@ const SalesAndConversionStageBody: React.FC<{
   view: SalesStageView;
   reportedSold?: number;
   onSwitchToSampledProducts?: () => void;
+  onExportSnapshot?: (snapshot: SalesExportSnapshot) => void;
 }> = ({
   tenantId,
   startDate,
@@ -398,6 +430,7 @@ const SalesAndConversionStageBody: React.FC<{
   view,
   reportedSold,
   onSwitchToSampledProducts,
+  onExportSnapshot,
 }) => {
   const navigate = useNavigate();
   const scope = useActiveTerritoryScope();
@@ -445,6 +478,24 @@ const SalesAndConversionStageBody: React.FC<{
       : view === "retailers"
         ? aggregated.byRetailerConversion
         : aggregated.byProductConversion;
+
+  useEffect(() => {
+    onExportSnapshot?.({
+      mode,
+      view,
+      breakdownHeader: view === "retailers" ? "Retailer" : "Product",
+      rows: rows.map((r) => ({
+        label: r.label,
+        value: r.value,
+        secondary: r.secondary ?? null,
+      })),
+      sampledProducts: aggregated.byProductSampled.map((r) => ({
+        label: r.label,
+        value: r.value,
+        secondary: r.secondary ?? null,
+      })),
+    });
+  }, [mode, view, rows, aggregated.byProductSampled, onExportSnapshot]);
 
   if (rows.length === 0) {
     return (
@@ -674,7 +725,7 @@ const SalesAndConversionStageBody: React.FC<{
                 style={{ color: "var(--spark-text)" }}
               >
                 <span>View Samples by Product</span>
-                <ArrowRight size={12} strokeWidth={2} aria-hidden="true" />
+                <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -778,7 +829,7 @@ const SalesAndConversionStageBody: React.FC<{
           style={{ color: "var(--spark-text-secondary)" }}
         >
           <span>Open full SKU scorecard</span>
-          <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
+          <ArrowRight size={12.5} strokeWidth={1.75} aria-hidden="true" />
         </Link>
       </div>
     </div>
@@ -983,7 +1034,7 @@ export const ChannelComparisonStrip: React.FC<{
             style={{ color: "var(--spark-text-secondary)" }}
           >
             <span>Focus</span>
-            <ArrowRight size={11.5} strokeWidth={2} aria-hidden="true" />
+            <ArrowRight size={11.5} strokeWidth={1.75} aria-hidden="true" />
           </span>
         ) : null}
       </>
@@ -1033,7 +1084,7 @@ export const ChannelComparisonStrip: React.FC<{
           icon: (
             <Store
               size={13}
-              strokeWidth={1.9}
+              strokeWidth={1.75}
               className="shrink-0"
               style={{ color: "var(--spark-text-secondary)" }}
               aria-hidden="true"
@@ -1050,7 +1101,7 @@ export const ChannelComparisonStrip: React.FC<{
           icon: (
             <Compass
               size={13}
-              strokeWidth={1.9}
+              strokeWidth={1.75}
               className="shrink-0"
               style={{ color: "var(--spark-text-secondary)" }}
               aria-hidden="true"
@@ -1184,11 +1235,30 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
 }) => {
   const activeChannel = useChannelLensStore((s) => s.lens);
   const setLens = useChannelLensStore((s) => s.setLens);
+  const showAlert = useAlertStore((s) => s.showAlert);
   const [activeKpi, setActiveKpi] = useState<StageKpiTabKey>("sampled");
   const [activityView, setActivityView] =
     useState<ActivityStageView>("velocity");
   const [salesView, setSalesView] = useState<SalesStageView>("products");
   const [showBenchmark, setShowBenchmark] = useState(false);
+  const [briefCopied, setBriefCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+  const salesExportRef = useRef<SalesExportSnapshot | null>(null);
+  const handleSalesExportSnapshot = useCallback(
+    (snapshot: SalesExportSnapshot) => {
+      salesExportRef.current = snapshot;
+    },
+    [],
+  );
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current != null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    },
+    [],
+  );
   const defaultComparePrior = range !== "7d";
   const [comparePriorOverride, setComparePriorOverride] = useState<{
     range: ProgramPerformanceStageProps["range"];
@@ -1360,6 +1430,59 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     hasBothRetailAndOnprem,
     storeRecapsCount,
   ]);
+
+  const primaryLensOptions = useMemo<readonly LeafTabOption<ChannelLens>[]>(
+    () =>
+      primaryLensButtons.map((opt) => ({
+        key: opt.key,
+        label: opt.label,
+        count: opt.count,
+        testId: `channel-lens-pill-${opt.key}`,
+      })),
+    [primaryLensButtons],
+  );
+
+  const hasStorePrimaryOption = primaryLensButtons.some(
+    (opt) => opt.key === "store",
+  );
+  const selectedPrimaryLens: ChannelLens =
+    hasStorePrimaryOption &&
+    (activeChannel === "store" ||
+      activeChannel === "retail" ||
+      activeChannel === "onprem")
+      ? "store"
+      : !hasStoreAndField && activeChannel === "store"
+        ? "all"
+        : activeChannel;
+
+  const storeSubPillOptions = useMemo<
+    readonly LeafTabOption<"store" | "retail" | "onprem">[]
+  >(
+    () =>
+      channelSplit
+        ? [
+            {
+              key: "store",
+              label: "All store",
+              count: storeRecapsCount,
+              testId: "channel-subpill-store",
+            },
+            {
+              key: "retail",
+              label: "In-Store",
+              count: channelSplit.retailRecaps,
+              testId: "channel-subpill-retail",
+            },
+            {
+              key: "onprem",
+              label: "On-Premise",
+              count: channelSplit.onpremRecaps,
+              testId: "channel-subpill-onprem",
+            },
+          ]
+        : [],
+    [channelSplit, storeRecapsCount],
+  );
 
   const kpiTabs = useMemo<FusedKpiTabItem[]>(() => {
     if (isFieldLens) {
@@ -1630,17 +1753,201 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
       ? "velocity"
       : activityView;
 
-  const visibleActivityViews = useMemo(
+  const visibleActivityViews = useMemo<
+    readonly LeafTabOption<ActivityStageView>[]
+  >(
     () =>
       ACTIVITY_VIEWS.filter(
         (v) => !v.sampledOnly || effectiveKpi === "sampled",
-      ).map((v) =>
-        v.key === "stores" && isFieldLens
-          ? { ...v, label: "Top Venues & Metros" }
-          : v,
-      ),
+      ).map((v) => ({
+        key: v.key,
+        label:
+          v.key === "stores" && isFieldLens ? "Top Venues & Metros" : v.label,
+      })),
     [effectiveKpi, isFieldLens],
   );
+
+  const activeKpiLabel =
+    kpiTabs.find((t) => t.key === effectiveKpi)?.label ?? "Consumers sampled";
+
+  const getActiveBreakdownSnapshot = (): {
+    breakdownHeader: string;
+    rows: ReadonlyArray<{
+      label: string;
+      value: number;
+      secondary?: string | number | null;
+    }>;
+  } => {
+    const weeklyFallback = (): {
+      breakdownHeader: string;
+      rows: ReadonlyArray<{
+        label: string;
+        value: number;
+        secondary?: string | number | null;
+      }>;
+    } => ({
+      breakdownHeader: "Week",
+      rows: (breakdown?.byWeek ?? []).map((w) => ({
+        label: w.weekStart,
+        value:
+          reportMetric === "activations"
+            ? w.recaps
+            : reportMetric === "avg"
+              ? w.recaps > 0
+                ? Math.round(w.consumers / w.recaps)
+                : 0
+              : w.consumers,
+        secondary: reportMetric === "activations" ? w.consumers : w.recaps,
+      })),
+    });
+
+    if (!isActivityKpi) {
+      const expectedMode = effectiveKpi === "conversion" ? "conversion" : "sold";
+      const snap = salesExportRef.current;
+      if (snap && snap.mode === expectedMode && snap.view === salesView) {
+        return {
+          breakdownHeader: snap.breakdownHeader,
+          rows: snap.rows,
+        };
+      }
+      return {
+        breakdownHeader: salesView === "retailers" ? "Retailer" : "Product",
+        rows: [],
+      };
+    }
+
+    if (effectiveActivityView === "stores") {
+      const built = buildChannelBreakdownRows(
+        breakdown?.byStore,
+        reportMetric,
+        isFieldLens ? "Unassigned venue" : "Unassigned store",
+      );
+      return {
+        breakdownHeader: isFieldLens ? "Venue / Metro" : "Store",
+        rows: built.rows.map((r) => ({
+          label: r.label,
+          value: r.value,
+          secondary: r.secondary ?? null,
+        })),
+      };
+    }
+
+    if (effectiveActivityView === "states") {
+      const built = buildChannelBreakdownRows(
+        breakdown?.byState,
+        reportMetric,
+        "Unassigned state",
+      );
+      return {
+        breakdownHeader: "State",
+        rows: built.rows.map((r) => ({
+          label: r.label,
+          value: r.value,
+          secondary: r.secondary ?? null,
+        })),
+      };
+    }
+
+    if (effectiveActivityView === "products") {
+      const byProduct = (
+        breakdown as {
+          readonly byProduct?: ReadonlyArray<{
+            readonly label: string;
+            readonly consumers?: number;
+            readonly samples?: number;
+            readonly recaps?: number;
+          }>;
+        } | null
+      )?.byProduct;
+      if (byProduct && byProduct.length > 0) {
+        return {
+          breakdownHeader: "Product",
+          rows: byProduct.map((p) => ({
+            label: p.label,
+            value: p.consumers ?? p.samples ?? 0,
+            secondary: p.recaps ?? null,
+          })),
+        };
+      }
+      if (salesExportRef.current?.sampledProducts?.length) {
+        return {
+          breakdownHeader: "Product",
+          rows: salesExportRef.current.sampledProducts,
+        };
+      }
+      const byStoreFallback = buildChannelBreakdownRows(
+        breakdown?.byStore,
+        reportMetric,
+        "Unassigned store",
+      );
+      if (byStoreFallback.rows.length > 0) {
+        return {
+          breakdownHeader: "Store",
+          rows: byStoreFallback.rows.map((r) => ({
+            label: r.label,
+            value: r.value,
+            secondary: r.secondary ?? null,
+          })),
+        };
+      }
+    }
+
+    return weeklyFallback();
+  };
+
+  const handleCopyBrief = async () => {
+    const activeBreakdown = getActiveBreakdownSnapshot();
+    const brief = formatStageExecutiveBrief({
+      sectionTitle,
+      friendlyDates,
+      channelLabel: channelLensLabel(activeChannel),
+      activeKpiLabel,
+      totalSampled,
+      sold,
+      convPct,
+      totalEvents,
+      avgPerEvent,
+      topBreakdownRows: activeBreakdown.rows.slice(0, 5),
+    });
+    try {
+      await navigator.clipboard.writeText(brief);
+      setBriefCopied(true);
+      if (copyTimerRef.current != null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setBriefCopied(false);
+        copyTimerRef.current = null;
+      }, 2000);
+      showAlert("Executive brief copied.", "success");
+    } catch {
+      showAlert("Could not copy brief.", "warning");
+    }
+  };
+
+  const handleExportCsv = () => {
+    if (typeof document === "undefined") return;
+    const activeBreakdown = getActiveBreakdownSnapshot();
+    const csv = buildStageBreakdownCsv({
+      friendlyDates,
+      channelLabel: channelLensLabel(activeChannel),
+      activeKpiLabel,
+      totalSampled,
+      sold,
+      convPct,
+      totalEvents,
+      avgPerEvent,
+      breakdownHeader: activeBreakdown.breakdownHeader,
+      rows: activeBreakdown.rows,
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `program-performance-${startDate}-to-${endDate}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const stageCopy = useMemo(
     () =>
@@ -1765,6 +2072,45 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
             ) : null}
             <button
               type="button"
+              data-testid="stage-copy-brief-btn"
+              onClick={() => void handleCopyBrief()}
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
+              style={{
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-hairline, var(--spark-border))",
+                background: "transparent",
+              }}
+              title="Copy a plain-text executive brief for this date window"
+            >
+              {briefCopied ? (
+                <>
+                  <Check size={12.5} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={12.5} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Copy brief</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              data-testid="stage-export-csv-btn"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
+              style={{
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-hairline, var(--spark-border))",
+                background: "transparent",
+              }}
+              title="Download active breakdown as CSV"
+            >
+              <Download size={12.5} strokeWidth={1.75} aria-hidden="true" />
+              <span>CSV</span>
+            </button>
+            <button
+              type="button"
               data-testid="stage-ask-spark-btn"
               onClick={handleAskSpark}
               className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
@@ -1775,7 +2121,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               }}
               title="Ask Spark about the active KPI and date window"
             >
-              <MessageSquare size={12.5} strokeWidth={1.9} aria-hidden="true" />
+              <MessageSquare size={12.5} strokeWidth={1.75} aria-hidden="true" />
               <span>Ask Spark</span>
             </button>
             {headerControls}
@@ -1791,101 +2137,31 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
             }}
           >
             <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-              <div
-                className="pill-group max-w-full overflow-x-auto spark-scroll-fade"
-                role="tablist"
-                aria-label="Program channel lens"
-              >
-                {primaryLensButtons.map((opt) => {
-                  const isSelected =
-                    opt.key === "store"
-                      ? activeChannel === "store" ||
-                        activeChannel === "retail" ||
-                        activeChannel === "onprem"
-                      : opt.key === "all" &&
-                          !hasStoreAndField &&
-                          activeChannel === "store"
-                        ? true
-                        : activeChannel === opt.key;
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      role="tab"
-                      data-testid={`channel-lens-pill-${opt.key}`}
-                      aria-selected={isSelected}
-                      onClick={() => setLens(opt.key)}
-                      className={`pill-btn whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${isSelected ? "on" : ""}`}
-                    >
-                      <span>{opt.label}</span>
-                      {opt.count != null ? (
-                        <span className="tab-num opacity-70">
-                          ({opt.count.toLocaleString("en-US")})
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
+              <LeafTabs
+                size="sm"
+                ariaLabel="Program channel lens"
+                value={selectedPrimaryLens}
+                onChange={setLens}
+                options={primaryLensOptions}
+                className="max-w-full overflow-x-auto spark-scroll-fade"
+              />
 
               {showStoreSubPills && channelSplit ? (
                 <div
                   data-testid="program-channel-store-subpills"
-                  className="inline-flex items-center gap-1 max-w-full overflow-x-auto spark-scroll-fade"
-                  role="tablist"
-                  aria-label="In-Store and On-Premise split"
+                  className="max-w-full overflow-x-auto spark-scroll-fade"
                 >
-                  {[
-                    {
-                      key: "store" as const,
-                      label: "All store",
-                      count: storeRecapsCount,
-                    },
-                    {
-                      key: "retail" as const,
-                      label: "In-Store",
-                      count: channelSplit.retailRecaps,
-                    },
-                    {
-                      key: "onprem" as const,
-                      label: "On-Premise",
-                      count: channelSplit.onpremRecaps,
-                    },
-                  ].map((sub) => {
-                    const active = activeChannel === sub.key;
-                    return (
-                      <button
-                        key={sub.key}
-                        type="button"
-                        role="tab"
-                        data-testid={`channel-subpill-${sub.key}`}
-                        aria-selected={active}
-                        onClick={() => setLens(sub.key)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                          active ? "font-semibold" : "font-medium"
-                        }`}
-                        style={
-                          active
-                            ? {
-                                background: "var(--spark-surface-2)",
-                                color: "var(--spark-text)",
-                                border: "1px solid var(--spark-border)",
-                              }
-                            : {
-                                background: "transparent",
-                                color: "var(--spark-text-meta)",
-                                border:
-                                  "1px solid var(--spark-hairline, var(--spark-border))",
-                              }
-                        }
-                      >
-                        <span>{sub.label}</span>
-                        <span className="tab-num opacity-75">
-                          ({sub.count.toLocaleString("en-US")})
-                        </span>
-                      </button>
-                    );
-                  })}
+                  <LeafTabs
+                    size="sm"
+                    ariaLabel="In-Store and On-Premise split"
+                    value={
+                      activeChannel === "retail" || activeChannel === "onprem"
+                        ? activeChannel
+                        : "store"
+                    }
+                    onChange={setLens}
+                    options={storeSubPillOptions}
+                  />
                 </div>
               ) : null}
             </div>
@@ -2004,55 +2280,29 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                         : "Show period weekly average benchmark"
                     }
                   >
-                    <Target size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                    <Target size={12.5} strokeWidth={1.75} aria-hidden="true" />
                     Benchmark
                   </button>
                 </>
               ) : null}
-              <div
-                className="pill-group max-w-full overflow-x-auto"
-                role="tablist"
-                aria-label="Chart breakdown view"
-              >
-                {visibleActivityViews.map((tab) => {
-                  const active = effectiveActivityView === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setActivityView(tab.key)}
-                      className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <LeafTabs
+                size="sm"
+                ariaLabel="Chart breakdown view"
+                value={effectiveActivityView}
+                onChange={setActivityView}
+                options={visibleActivityViews}
+                className="max-w-full overflow-x-auto"
+              />
             </div>
           ) : (
-            <div
-              className="pill-group max-w-full overflow-x-auto"
-              role="tablist"
-              aria-label="Sales breakdown view"
-            >
-              {SALES_VIEWS.map((tab) => {
-                const active = salesView === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setSalesView(tab.key)}
-                    className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Sales breakdown view"
+              value={salesView}
+              onChange={setSalesView}
+              options={SALES_VIEWS}
+              className="max-w-full overflow-x-auto"
+            />
           )}
         </div>
 
@@ -2279,6 +2529,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                     setActiveKpi("sampled");
                     setActivityView("products");
                   }}
+                  onExportSnapshot={handleSalesExportSnapshot}
                 />
               </Suspense>
             </ErrorBoundary>
@@ -2335,7 +2586,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
             <span>Preview empty metrics</span>
             <ChevronDown
               size={13}
-              strokeWidth={1.9}
+              strokeWidth={1.75}
               className="transition-transform duration-150 group-open:rotate-180"
               aria-hidden="true"
             />

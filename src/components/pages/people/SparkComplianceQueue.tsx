@@ -176,6 +176,46 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
     saving: busy || scanning,
   });
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (busy || scanning) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName ?? "";
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      const key = e.key;
+      if (key === "v" || key === "V") {
+        e.preventDefault();
+        onVerifyAndNext();
+      } else if (key === "a" || key === "A") {
+        e.preventDefault();
+        onAiScan();
+      } else if (key === "r" || key === "R") {
+        e.preventDefault();
+        setRejectOpen((prev) => !prev);
+      } else if (key === "ArrowLeft" || key === "k" || key === "K") {
+        if (canPrev) {
+          e.preventDefault();
+          onPrev();
+        }
+      } else if (key === "ArrowRight" || key === "j" || key === "J") {
+        if (canNext) {
+          e.preventDefault();
+          onNext();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [busy, scanning, canPrev, canNext, onPrev, onNext, onAiScan, onVerifyAndNext]);
+
   const safeUrl = isSafeHttpUrl(doc.fileUrl) ? (doc.fileUrl ?? "").trim() : "";
   const isPdf = Boolean(safeUrl && /\.pdf($|\?)/i.test(safeUrl));
   const title = doc.title || doc.originalFilename || doc.docTypeLabel;
@@ -571,6 +611,86 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Desktop keyboard shortcut legend */}
+        <div
+          data-testid="compliance-preview-shortcuts"
+          className="hidden md:flex flex-wrap items-center justify-between gap-2 pt-3 mt-4 text-[11px]"
+          style={{
+            borderTop: "1px solid var(--spark-border)",
+            color: "var(--spark-text-meta)",
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1">
+              <kbd
+                className="mono px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                }}
+              >
+                V
+              </kbd>
+              <span>verify &amp; next</span>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1">
+              <kbd
+                className="mono px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                }}
+              >
+                A
+              </kbd>
+              <span>AI scan</span>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1">
+              <kbd
+                className="mono px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                }}
+              >
+                R
+              </kbd>
+              <span>reject</span>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1">
+              <kbd
+                className="mono px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                }}
+              >
+                J/K
+              </kbd>
+              <span>or</span>
+              <kbd
+                className="mono px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                }}
+              >
+                ←/→
+              </kbd>
+              <span>step</span>
+            </span>
+          </div>
+          <span>Esc to close</span>
+        </div>
       </div>
     </div>
   );
@@ -677,6 +797,26 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   }, [data.complianceDocumentsQueue, rowOverrides, filter, search]);
 
   const visibleIds = useMemo(() => rows.map((d) => d.id), [rows]);
+  const unscannedVisibleIds = useMemo(
+    () => rows.filter((d) => !d.aiVerification?.checked).map((d) => d.id),
+    [rows],
+  );
+  const aiMatchedVisibleIds = useMemo(
+    () =>
+      rows
+        .filter(
+          (d) =>
+            d.verificationStatus !== "verified" &&
+            Boolean(
+              d.aiVerification?.checked &&
+                d.aiVerification.holderNameMatches === true &&
+                !d.aiVerification.isExpired &&
+                !d.aiVerification.isBlurryOrUnreadable,
+            ),
+        )
+        .map((d) => d.id),
+    [rows],
+  );
   const selectedVisibleIds = useMemo(
     () => visibleIds.filter((id) => selectedIds.has(id)),
     [visibleIds, selectedIds],
@@ -1323,7 +1463,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
         />
       ) : (
         <div className="spark-card overflow-hidden">
-          <div className="spark-queue-header px-4 py-2.5">
+          <div className="spark-queue-header flex-wrap px-4 py-2.5">
             <input
               ref={selectAllRef}
               type="checkbox"
@@ -1351,6 +1491,30 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
             >
               {allVisibleSelected ? "Deselect all visible" : "Select all visible"}
             </button>
+            {unscannedVisibleIds.length > 0 ? (
+              <button
+                type="button"
+                data-testid="compliance-select-unscanned-btn"
+                disabled={bulkBusy}
+                onClick={() => setSelectedIds(new Set(unscannedVisibleIds))}
+                className="spark-btn-ghost !py-1 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 tab-num"
+              >
+                <ScanSearch size={11.5} strokeWidth={1.75} aria-hidden="true" />
+                <span>Select unscanned ({unscannedVisibleIds.length})</span>
+              </button>
+            ) : null}
+            {aiMatchedVisibleIds.length > 0 ? (
+              <button
+                type="button"
+                data-testid="compliance-select-ai-matched-btn"
+                disabled={bulkBusy}
+                onClick={() => setSelectedIds(new Set(aiMatchedVisibleIds))}
+                className="spark-btn-ghost !py-1 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 tab-num"
+              >
+                <CheckCircle2 size={11.5} strokeWidth={1.75} aria-hidden="true" />
+                <span>Select AI-matched ({aiMatchedVisibleIds.length})</span>
+              </button>
+            ) : null}
             <span
               className="tab-num ml-auto text-xs"
               style={{ color: "var(--spark-text-meta)" }}

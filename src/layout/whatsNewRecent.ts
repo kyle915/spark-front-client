@@ -12,6 +12,19 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14s72o",
+    date: "December 14, 2026",
+    title:
+      "Compliance Keyboard Triage, Walk-Ups Anomaly Band, Mobile By-BA Schedule & Field Booking Readiness",
+    staffOnly: true,
+    items: [
+      "Compliance preview shortcuts & quick-select — Press V to verify and advance, A to run an AI check, R to reject, or J and K to step inside credential previews, plus one-click Select Unscanned and Select AI-Matched controls.",
+      "Walk-ups & By-BA schedule speedups — Added a clickable four-metric anomaly bar and J/K split-pane stepping on Walk-ups, plus BA search, conflict and live tabs, and a mobile day-by-day agenda on the By-BA calendar.",
+      "Clients, People & Field Marketing readiness — Added sliding tabs, Copy Pending Emails, and stakeholder CSV export on Clients, sliding role tabs on People, and booking-readiness flags plus mobile cards on Field Marketing.",
+      "Lighter modals & hover data preloading — Deferred the calendar picker and receipt campaign editor until opened, and preloaded Walk-ups, Receipts, Compliance, People, and Clients queries on sidebar hover.",
+    ],
+  },
+  {
     id: "2026-12-14s71o",
     date: "December 14, 2026",
     title:
@@ -826,6 +839,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-14s72o",
+  "2026-12-14s72",
   "2026-12-14s71o",
   "2026-12-14s71",
   "2026-12-14s70o",

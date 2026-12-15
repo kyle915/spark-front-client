@@ -6,7 +6,7 @@ import type {
   Path,
   RegisterOptions,
 } from "react-hook-form";
-import { useState, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 
 interface FormInputTimeProps<T extends FieldValues> {
@@ -20,6 +20,12 @@ interface FormInputTimeProps<T extends FieldValues> {
 
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
 const PERIODS: readonly ("AM" | "PM")[] = ["AM", "PM"];
+const COMMON_SHIFT_PRESETS: ReadonlyArray<{ label: string; value: string }> = [
+  { label: "11:00 AM", value: "11:00" },
+  { label: "12:00 PM", value: "12:00" },
+  { label: "3:00 PM", value: "15:00" },
+  { label: "4:00 PM", value: "16:00" },
+];
 
 const FormInputTime = <T extends FieldValues>({
   name,
@@ -29,6 +35,7 @@ const FormInputTime = <T extends FieldValues>({
   rules,
   disabled = false,
 }: FormInputTimeProps<T>) => {
+  const inputId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -175,24 +182,30 @@ const FormInputTime = <T extends FieldValues>({
         const handleClear = () => field.onChange("");
 
         return (
-          <div className="form-control w-full">
-            <label className="label">
-              <span className="label-text">{label}</span>
+          <div className="space-y-1.5 w-full">
+            <label
+              htmlFor={inputId}
+              className="block text-xs font-medium"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              {label}
             </label>
 
             <div className="relative" ref={popoverRef}>
               <input
+                id={inputId}
                 type="text"
                 value={formatDisplay(hour, minute, period, field.value)}
                 readOnly
+                aria-invalid={error ? true : undefined}
                 onClick={() => !disabled && setIsOpen((prev) => !prev)}
                 disabled={disabled}
                 className={`spark-input w-full rounded-lg px-3.5 py-2.5 pr-9 text-sm min-h-[40px] focus:outline-none tab-num ${
-                  disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+                  disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer"
                 }`}
                 style={
                   error
-                    ? { borderColor: "var(--color-error, #ff5470)" }
+                    ? { borderColor: "var(--spark-flag-ink)" }
                     : undefined
                 }
               />
@@ -203,7 +216,7 @@ const FormInputTime = <T extends FieldValues>({
                 }`}
                 style={{ color: "var(--spark-text-secondary)" }}
               >
-                <Clock size={15} strokeWidth={1.85} />
+                <Clock size={15} strokeWidth={1.75} />
               </span>
 
               {isOpen && !disabled && (
@@ -211,10 +224,52 @@ const FormInputTime = <T extends FieldValues>({
                   className="absolute left-0 mt-2 rounded-xl p-3 w-full min-w-[240px] max-w-xs z-50 spark-popover"
                   style={{
                     background: "var(--spark-surface)",
-                    border: "1px solid var(--spark-border-strong)",
+                    border: "1px solid var(--spark-border-strong, var(--spark-border))",
                     color: "var(--spark-text)",
                   }}
                 >
+                  {/* 1-click common demo shift presets */}
+                  <div
+                    className="grid grid-cols-2 gap-1 pb-2.5 mb-2.5"
+                    style={{
+                      borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    {COMMON_SHIFT_PRESETS.map((preset) => {
+                      const isActive = field.value === preset.value;
+                      return (
+                        <button
+                          key={preset.value}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            field.onChange(preset.value);
+                            setIsOpen(false);
+                          }}
+                          className={`rounded-md px-2 py-1 text-xs tab-num cursor-pointer transition-colors ${
+                            isActive ? "font-semibold" : "font-medium spark-row-hover"
+                          }`}
+                          style={
+                            isActive
+                              ? {
+                                  background: "var(--spark-lime)",
+                                  color: "var(--spark-on-accent)",
+                                  border: "1px solid transparent",
+                                }
+                              : {
+                                  background: "transparent",
+                                  color: "var(--spark-text-secondary)",
+                                  border:
+                                    "1px solid var(--spark-hairline, var(--spark-border))",
+                                }
+                          }
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   <div className="grid grid-cols-3 gap-2 mb-3">
                     {/* Hours */}
                     <ScrollPicker
@@ -290,29 +345,30 @@ const FormInputTime = <T extends FieldValues>({
                 AM/PM mix-up (the REQ-1072 "3:00 AM" report). Soft, inline,
                 non-blocking — nudges the user to re-check AM vs PM. */}
             {field.value && period === "AM" && (hour === 12 || hour <= 5) && (
-              <label className="label py-1">
-                <span className="label-text-alt text-warning inline-flex items-start gap-1.5">
-                  <AlertTriangle
-                    size={14}
-                    strokeWidth={1.85}
-                    aria-hidden="true"
-                    className="shrink-0 mt-0.5"
-                  />
-                  <span>
-                    {formatDisplay(hour, minute, period, field.value)} is an
-                    overnight time — most activations run during the day.
-                    Double-check AM vs PM.
-                  </span>
+              <p
+                className="text-xs m-0 inline-flex items-start gap-1.5"
+                style={{ color: "var(--spark-warn-ink)" }}
+              >
+                <AlertTriangle
+                  size={14}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                  className="shrink-0 mt-0.5"
+                />
+                <span>
+                  {formatDisplay(hour, minute, period, field.value)} is an overnight time — most activations run during the day. Double-check AM vs PM.
                 </span>
-              </label>
+              </p>
             )}
 
             {error && (
-              <label className="label">
-                <span className="label-text-alt text-error">
-                  {error.message}
-                </span>
-              </label>
+              <p
+                role="alert"
+                className="text-xs m-0"
+                style={{ color: "var(--spark-flag-ink)" }}
+              >
+                {error.message}
+              </p>
             )}
           </div>
         );

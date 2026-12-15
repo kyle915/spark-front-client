@@ -11,7 +11,10 @@
 import { ACTIVE_STATUS_SLUGS } from "@/requests/masterTrackerFilters";
 import { buildScorecardRange } from "@/components/pages/reports/skuScorecardHelpers";
 import { computePriorDateWindow } from "@/components/pages/reports/programReportHelpers";
-import { resolvePilotPeriod } from "@/pilot/pilotPeriodFilter";
+import {
+  resolvePilotPeriod,
+  type PilotRangeKey,
+} from "@/pilot/pilotPeriodFilter";
 import {
   defaultRecapStatus,
   recapListServerFilters,
@@ -209,5 +212,62 @@ export function programPerformanceStageVariables(
     priorEndDate: prior?.endDate ?? endDate,
     hasPrior: Boolean(prior),
     ...(territoryArgs ?? {}),
+  };
+}
+
+const VALID_REBATE_RANGES = new Set<PilotRangeKey>([
+  "all",
+  "30d",
+  "90d",
+  "ytd",
+  "custom",
+]);
+
+/**
+ * Exact variables for ClientRebatesPage (`ReceiptCampaignAnalyticsQuery`),
+ * matching its range resolution (`30` -> `30d`, `90`/`180d` -> `90d`,
+ * defaulting to `90d` when no valid override is supplied).
+ */
+export function rebatesAnalyticsDefaultVariables(
+  tenantId: string,
+  rangeOverride?: string | null,
+  from = "",
+  to = "",
+  campaignId?: string | null,
+  now: Date = new Date(),
+) {
+  const raw = (rangeOverride ?? "").trim().toLowerCase();
+  let range: PilotRangeKey = "90d";
+  if (VALID_REBATE_RANGES.has(raw as PilotRangeKey)) {
+    range = raw as PilotRangeKey;
+  } else if (raw === "30") {
+    range = "30d";
+  } else if (raw === "90" || raw === "180d") {
+    range = "90d";
+  }
+  const { periodStart, periodEnd } = resolvePilotPeriod(range, from, to, now);
+  return {
+    tenantId: String(tenantId),
+    campaignId: campaignId || null,
+    startDate: periodStart,
+    endDate: periodEnd,
+  };
+}
+
+/** Exact initial EventTypeQuery variables for SparkFieldSamplingReport. */
+export function fieldSamplingEventTypesVariables(tenantId: string) {
+  return {
+    filters: { tenantId: String(tenantId) },
+    first: 50,
+  };
+}
+
+/** Exact initial ComplianceDocumentsQueueQuery variables for SparkComplianceQueue. */
+export function complianceQueueDefaultVariables() {
+  return {
+    verificationStatus: "pending",
+    docType: null as string | null,
+    expiringWithinDays: null as number | null,
+    limit: 120,
   };
 }

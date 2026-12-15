@@ -8,12 +8,22 @@ import {
   useTransition,
 } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { AlertTriangle, Download, FileText, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Download,
+  FileText,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import {
@@ -159,15 +169,120 @@ export function resolveActiveFieldSamplingPreset(
   return null;
 }
 
-// A function so the colour scheme is read at render, not at import.
-const inputStyle = (): React.CSSProperties => ({
-  padding: "6px 8px",
-  borderRadius: 8,
-  background: "rgba(var(--spark-ink-rgb),0.04)",
-  border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
-  color: "var(--spark-text)",
-  colorScheme: inputColorScheme(),
-});
+export interface FieldSamplingExecutiveBriefInput {
+  startDate: string;
+  endDate: string;
+  market?: string | null;
+  territoryLabel?: string | null;
+  perHourLabel?: string;
+  samplesLabel?: string;
+  perHour?: number | null;
+  windowSamples: number;
+  hours: number;
+  ytdSamples: number;
+  stopsCount?: number;
+  windowSkus: readonly { readonly product: string; readonly total: number }[];
+  locations: readonly {
+    readonly market?: string | null;
+    readonly corridor?: string | null;
+    readonly address?: string | null;
+    readonly date?: string | null;
+  }[];
+  aiSummary?: string | null;
+  summaryIsStale?: boolean;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function formatFieldSamplingExecutiveBrief(
+  input: FieldSamplingExecutiveBriefInput,
+): string {
+  const {
+    startDate,
+    endDate,
+    market,
+    territoryLabel,
+    perHourLabel = "Samples / hr",
+    samplesLabel = "Window samples",
+    perHour,
+    windowSamples,
+    hours,
+    ytdSamples,
+    stopsCount,
+    windowSkus,
+    locations,
+    aiSummary,
+    summaryIsStale = false,
+  } = input;
+
+  const scopeParts = [market, territoryLabel].filter(Boolean);
+  const scopeSuffix =
+    scopeParts.length > 0 ? ` · ${scopeParts.join(" · ")}` : "";
+  const windowLabel =
+    startDate && endDate ? `${startDate} to ${endDate}` : "Selected window";
+  const resolvedStops = stopsCount ?? locations.length;
+
+  const lines: string[] = [
+    `Field Sampling Executive Brief (${windowLabel}${scopeSuffix})`,
+    `• ${perHourLabel}: ${perHour != null && Number.isFinite(perHour) ? perHour.toFixed(2) : "—"} · ${samplesLabel}: ${fmtNum(windowSamples)} · Hours: ${hours.toFixed(1)} (${resolvedStops} ${resolvedStops === 1 ? "stop" : "stops"}) · Samples YTD: ${fmtNum(ytdSamples)}`,
+  ];
+
+  const sortedSkus = [...windowSkus]
+    .filter((s) => s.product && Number.isFinite(s.total))
+    .sort((a, b) => b.total - a.total);
+  const skuTotal = sortedSkus.reduce((sum, s) => sum + s.total, 0);
+  if (sortedSkus.length > 0) {
+    lines.push("", "Top Window SKUs:");
+    for (const sku of sortedSkus.slice(0, 5)) {
+      const sharePct = skuTotal > 0 ? Math.round((sku.total / skuTotal) * 100) : 0;
+      lines.push(`- ${sku.product}: ${fmtNum(sku.total)} (${sharePct}%)`);
+    }
+  }
+
+  const marketCounts = new Map<string, number>();
+  const corridorCounts = new Map<string, number>();
+  for (const loc of locations) {
+    const mkt = (loc.market ?? "").trim();
+    if (mkt) marketCounts.set(mkt, (marketCounts.get(mkt) ?? 0) + 1);
+    const cor = (loc.corridor ?? "").trim();
+    if (cor) {
+      const label = mkt ? `${cor} (${mkt})` : cor;
+      corridorCounts.set(label, (corridorCounts.get(label) ?? 0) + 1);
+    }
+  }
+  const topMarkets = [...marketCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 5);
+  const topCorridors = [...corridorCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 5);
+
+  if (topMarkets.length > 0 || topCorridors.length > 0) {
+    lines.push("", "Top Markets & Corridors:");
+    if (topMarkets.length > 0) {
+      lines.push(
+        `- Markets: ${topMarkets.map(([m, n]) => `${m} (${n})`).join(", ")}`,
+      );
+    }
+    if (topCorridors.length > 0) {
+      lines.push(
+        `- Corridors: ${topCorridors.map(([c, n]) => `${c} (${n})`).join(", ")}`,
+      );
+    }
+  }
+
+  const trimmedAi = (aiSummary ?? "").trim();
+  if (trimmedAi) {
+    lines.push(
+      "",
+      summaryIsStale
+        ? "Field Call-Out AI Summary (previous window):"
+        : "Field Call-Out AI Summary:",
+      trimmedAi,
+    );
+  }
+
+  return lines.join("\n");
+}
 
 const dim: React.CSSProperties = { color: "var(--spark-text-meta)" };
 const dimmer: React.CSSProperties = { color: "var(--spark-text-meta)" };
@@ -444,6 +559,8 @@ const ReportBody: React.FC<{
     string | null | undefined
   >(undefined);
   const [market, setMarket] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [briefCopied, setBriefCopied] = useState(false);
 
   const queryPolicy =
     refreshNonce > 0 ? "network-only" : "store-and-network";
@@ -511,7 +628,8 @@ const ReportBody: React.FC<{
 
   const ytdTotal = report.ytdSkuBreakdown.items.reduce((s, i) => s + i.total, 0);
   const basisLabels = samplesBasisLabels(report.samplesPerHour.basis);
-  const visibleLocations = useMemo(
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const scopedLocations = useMemo(
     () =>
       scope.active
         ? report.locationsHit.filter((loc) =>
@@ -522,6 +640,17 @@ const ReportBody: React.FC<{
           )
         : report.locationsHit,
     [report.locationsHit, scope],
+  );
+  const visibleLocations = useMemo(
+    () =>
+      normalizedSearch
+        ? scopedLocations.filter((loc) =>
+            `${loc.market ?? ""} ${loc.corridor ?? ""} ${loc.address ?? ""} ${loc.date ?? ""}`
+              .toLowerCase()
+              .includes(normalizedSearch),
+          )
+        : scopedLocations,
+    [scopedLocations, normalizedSearch],
   );
   const visibleUpcoming = useMemo(
     () =>
@@ -535,7 +664,7 @@ const ReportBody: React.FC<{
         : report.upcoming.items,
     [report.upcoming.items, scope],
   );
-  const visibleCallouts = useMemo(
+  const scopedCallouts = useMemo(
     () =>
       scope.active
         ? report.callouts.filter((c) =>
@@ -546,6 +675,17 @@ const ReportBody: React.FC<{
           )
         : report.callouts,
     [report.callouts, scope],
+  );
+  const visibleCallouts = useMemo(
+    () =>
+      normalizedSearch
+        ? scopedCallouts.filter((c) =>
+            `${c.market ?? ""} ${c.corridor ?? ""} ${c.date ?? ""} ${c.text}`
+              .toLowerCase()
+              .includes(normalizedSearch),
+          )
+        : scopedCallouts,
+    [scopedCallouts, normalizedSearch],
   );
 
   // Market stop density for inline micro-bars in Locations Hit
@@ -665,166 +805,231 @@ const ReportBody: React.FC<{
     [startDate, endDate],
   );
 
+  const handleCopyFieldBrief = async () => {
+    const brief = formatFieldSamplingExecutiveBrief({
+      startDate,
+      endDate,
+      market,
+      territoryLabel: scope.active ? scope.summaryLabel : null,
+      perHourLabel: basisLabels.perHour,
+      samplesLabel: basisLabels.total,
+      perHour: report.samplesPerHour.perHour,
+      windowSamples: report.samplesPerHour.samples,
+      hours: report.samplesPerHour.hours,
+      ytdSamples: ytdTotal,
+      stopsCount: visibleLocations.length,
+      windowSkus: report.weekSkuBreakdown.items,
+      locations: visibleLocations,
+      aiSummary,
+      summaryIsStale,
+    });
+    try {
+      await navigator.clipboard.writeText(brief);
+      setBriefCopied(true);
+      window.setTimeout(() => setBriefCopied(false), 2000);
+      showAlert("Field sampling brief copied.", "success");
+    } catch {
+      showAlert("Could not copy field sampling brief.", "warning");
+    }
+  };
+
   return (
     <div className={isPending ? "space-y-5 spark-pending-dim" : "space-y-5"}>
       {/* Controls */}
-      <div className="spark-card p-4 flex flex-wrap items-center gap-2">
-        <div
-          className="inline-flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label="Quick date range presets"
-        >
-          {PRESETS.map((p) => {
-            const isActive = activePreset === p.key;
-            return (
-              <button
-                key={p.key}
-                type="button"
-                aria-pressed={isActive}
-                data-testid={`field-sampling-preset-${p.key}`}
-                onClick={() => applyPreset(p.weeks)}
-                className={`text-xs px-2.5 py-1 rounded-full transition cursor-pointer ${
-                  isActive ? "font-semibold" : "font-medium spark-row-hover"
-                }`}
-                style={
-                  isActive
-                    ? {
-                        background: "var(--spark-lime)",
-                        border: "1px solid var(--spark-lime)",
-                        color: "var(--spark-on-accent)",
-                      }
-                    : {
-                        background: "transparent",
-                        border: "1px solid rgba(var(--spark-ink-rgb),0.14)",
-                        color: "var(--spark-text-secondary)",
-                      }
-                }
-              >
-                {p.label}
-              </button>
-            );
-          })}
-        </div>
-        <span className="mono text-[11px] mx-1" style={dimmer}>
-          OR
-        </span>
-        <input
-          type="date"
-          aria-label="Start date"
-          value={startDate}
-          max={endDate}
-          onChange={(e) => {
-            const nextStart = e.target.value;
-            if (nextStart) commitDateRange(nextStart, endDate);
-          }}
-          className="text-xs tab-num"
-          style={inputStyle()}
-        />
-        <span style={dimmer}>–</span>
-        <input
-          type="date"
-          aria-label="End date"
-          value={endDate}
-          min={startDate}
-          onChange={(e) => {
-            const nextEnd = e.target.value;
-            if (nextEnd) commitDateRange(startDate, nextEnd);
-          }}
-          className="text-xs tab-num"
-          style={inputStyle()}
-        />
-        <select
-          aria-label="Filter by market"
-          value={market ?? ""}
-          onChange={(e) =>
-            startTransition(() => setMarket(e.target.value || null))
-          }
-          className="text-xs ml-auto"
-          style={inputStyle()}
-        >
-          <option value="">All markets</option>
-          {markets.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
-        {eventTypes.length > 1 && (
+      <div className="spark-card p-4 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <LeafTabs
+            size="sm"
+            ariaLabel="Quick date range presets"
+            value={activePreset ?? ("" as "1w" | "4w" | "8w")}
+            onChange={(key) => {
+              const found = PRESETS.find((p) => p.key === key);
+              if (found) applyPreset(found.weeks);
+            }}
+            options={PRESETS.map((p) => ({
+              key: p.key,
+              label: p.label,
+              testId: `field-sampling-preset-${p.key}`,
+            }))}
+          />
+          <span className="mono text-[11px] mx-1" style={dimmer}>
+            OR
+          </span>
+          <input
+            type="date"
+            aria-label="Start date"
+            value={startDate}
+            max={endDate}
+            onChange={(e) => {
+              const nextStart = e.target.value;
+              if (nextStart) commitDateRange(nextStart, endDate);
+            }}
+            className="spark-input rounded-lg px-2 py-1.5 text-xs tab-num"
+            style={{ colorScheme: inputColorScheme() }}
+          />
+          <span style={dimmer}>–</span>
+          <input
+            type="date"
+            aria-label="End date"
+            value={endDate}
+            min={startDate}
+            onChange={(e) => {
+              const nextEnd = e.target.value;
+              if (nextEnd) commitDateRange(startDate, nextEnd);
+            }}
+            className="spark-input rounded-lg px-2 py-1.5 text-xs tab-num"
+            style={{ colorScheme: inputColorScheme() }}
+          />
           <select
-            aria-label="Filter by event type"
-            value={effectiveEventTypeId ?? ""}
+            aria-label="Filter by market"
+            value={market ?? ""}
             onChange={(e) =>
-              startTransition(() =>
-                setEventTypeOverride(e.target.value || null),
-              )
+              startTransition(() => setMarket(e.target.value || null))
             }
-            className="text-xs"
-            style={inputStyle()}
+            className="spark-input rounded-lg px-2.5 py-1.5 text-xs ml-auto"
+            style={{ colorScheme: inputColorScheme() }}
           >
-            <option value="">All event types</option>
-            {eventTypes.map((t) => (
-              <option key={String(t.id)} value={String(t.id)}>
-                {t.name}
+            <option value="">All markets</option>
+            {markets.map((m) => (
+              <option key={m} value={m}>
+                {m}
               </option>
             ))}
           </select>
-        )}
-        <button
-          type="button"
-          onClick={() => startTransition(() => setRefreshNonce((n) => n + 1))}
-          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
-          title="Refresh report from server"
-          data-testid="field-sampling-refresh-btn"
-        >
-          <RefreshCw
-            size={12.5}
-            className={isPending ? "animate-spin" : ""}
-            aria-hidden="true"
-          />
-          <span>Refresh</span>
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            downloadFieldSamplingCsv(
-              `field-sampling-${startDate}-to-${endDate}.csv`,
-              [
-                "Section",
-                "Date / SKU",
-                "Market",
-                "Corridor / Value",
-                "Address / Notes",
-              ],
-              [
-                ...report.weekSkuBreakdown.items.map((item) => [
-                  "Window SKU",
-                  item.product,
-                  market ?? "All",
-                  item.total,
-                  report.weekSkuBreakdown.mode,
-                ]),
-                ...visibleLocations.map((loc) => [
-                  "Location Hit",
-                  loc.date ?? "",
-                  loc.market ?? "",
-                  loc.corridor ?? "",
-                  loc.address ?? "",
-                ]),
-                ...visibleCallouts.map((c) => [
-                  "Call-Out",
-                  c.date ?? "",
-                  c.market ?? "",
-                  c.corridor ?? "",
-                  c.text,
-                ]),
-              ],
-            )
-          }
-          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <Download size={12.5} aria-hidden="true" />
-          <span>Export CSV</span>
-        </button>
+          {eventTypes.length > 1 && (
+            <select
+              aria-label="Filter by event type"
+              value={effectiveEventTypeId ?? ""}
+              onChange={(e) =>
+                startTransition(() =>
+                  setEventTypeOverride(e.target.value || null),
+                )
+              }
+              className="spark-input rounded-lg px-2.5 py-1.5 text-xs"
+              style={{ colorScheme: inputColorScheme() }}
+            >
+              <option value="">All event types</option>
+              {eventTypes.map((t) => (
+                <option key={String(t.id)} value={String(t.id)}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={() => startTransition(() => setRefreshNonce((n) => n + 1))}
+            className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            title="Refresh report from server"
+            data-testid="field-sampling-refresh-btn"
+          >
+            <RefreshCw
+              size={12.5}
+              strokeWidth={1.75}
+              className={isPending ? "animate-spin" : ""}
+              aria-hidden="true"
+            />
+            <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            data-testid="field-sampling-copy-brief-btn"
+            onClick={() => void handleCopyFieldBrief()}
+            className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {briefCopied ? (
+              <>
+                <Check size={12.5} strokeWidth={1.75} aria-hidden="true" />
+                <span>Copied brief</span>
+              </>
+            ) : (
+              <>
+                <Copy size={12.5} strokeWidth={1.75} aria-hidden="true" />
+                <span>Copy Field Brief</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              downloadFieldSamplingCsv(
+                `field-sampling-${startDate}-to-${endDate}.csv`,
+                [
+                  "Section",
+                  "Date / SKU",
+                  "Market",
+                  "Corridor / Value",
+                  "Address / Notes",
+                ],
+                [
+                  ...report.weekSkuBreakdown.items.map((item) => [
+                    "Window SKU",
+                    item.product,
+                    market ?? "All",
+                    item.total,
+                    report.weekSkuBreakdown.mode,
+                  ]),
+                  ...visibleLocations.map((loc) => [
+                    "Location Hit",
+                    loc.date ?? "",
+                    loc.market ?? "",
+                    loc.corridor ?? "",
+                    loc.address ?? "",
+                  ]),
+                  ...visibleCallouts.map((c) => [
+                    "Call-Out",
+                    c.date ?? "",
+                    c.market ?? "",
+                    c.corridor ?? "",
+                    c.text,
+                  ]),
+                ],
+              )
+            }
+            className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download size={12.5} strokeWidth={1.75} aria-hidden="true" />
+            <span>Export CSV</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="relative flex items-center w-full sm:max-w-sm">
+            <Search
+              size={13.5}
+              strokeWidth={1.75}
+              className="pointer-events-none absolute left-2.5"
+              style={dim}
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              data-testid="field-sampling-search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter markets, corridors, addresses, or call-outs…"
+              aria-label="Filter markets, corridors, addresses, or call-outs"
+              className="spark-input w-full rounded-lg pl-8 pr-7 py-1.5 text-xs outline-none"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear field sampling search"
+                className="absolute right-2 inline-flex items-center justify-center cursor-pointer bg-transparent border-0"
+                style={dim}
+              >
+                <X size={13} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+          {normalizedSearch ? (
+            <span className="text-xs tab-num" style={dim}>
+              {visibleLocations.length} of {scopedLocations.length} stops ·{" "}
+              {visibleCallouts.length} of {scopedCallouts.length} call-outs
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {/* Fused KPI Header Band */}
@@ -873,113 +1078,244 @@ const ReportBody: React.FC<{
       <div className="spark-card p-5">
         <h3 className="font-bold text-sm mb-1">Locations Hit</h3>
         <p className="text-xs mb-3 tab-num" style={dimmer}>
-          {visibleLocations.length} stop
-          {visibleLocations.length === 1 ? "" : "s"} in window
+          {normalizedSearch
+            ? `${visibleLocations.length} of ${scopedLocations.length} stops matching`
+            : `${visibleLocations.length} stop${visibleLocations.length === 1 ? "" : "s"} in window`}
         </p>
         {visibleLocations.length === 0 ? (
           <p className="text-xs py-4 text-center" style={dim}>
-            No stops recorded in this window.
+            {normalizedSearch ? (
+              <>
+                No stops match “{searchQuery.trim()}”.{" "}
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="underline font-semibold cursor-pointer bg-transparent border-0 p-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Clear filter
+                </button>
+              </>
+            ) : (
+              "No stops recorded in this window."
+            )}
           </p>
         ) : (
-          <div className="spark-table-scroll max-h-[420px] overflow-y-auto">
-            <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
-              <thead className="spark-sticky-thead">
-                <tr
-                  className="text-[11px] uppercase tracking-wider"
-                  style={{
-                    borderBottom: "1px solid var(--spark-border, #1f2418)",
-                    color: "var(--spark-text-meta)",
-                  }}
-                >
-                  <th
-                    scope="col"
-                    className="text-left py-2 pr-3 font-semibold mono"
+          <>
+            {/* Mobile stop cards */}
+            <div
+              data-testid="field-sampling-mobile-locations"
+              className="md:hidden divide-y rounded-lg border border-[var(--spark-border)]"
+            >
+              {visibleLocations.map((loc, i) => {
+                const marketKey =
+                  (loc.market ?? "Unspecified").trim() || "Unspecified";
+                const marketCount = marketStopCounts.get(marketKey) ?? 0;
+                const isMarketActive = Boolean(loc.market && market === loc.market);
+                return (
+                  <article
+                    key={i}
+                    className="p-3 space-y-1.5 text-xs"
+                    style={{
+                      borderColor: "var(--spark-hairline, var(--spark-border))",
+                    }}
                   >
-                    DATE
-                  </th>
-                  <th
-                    scope="col"
-                    className="text-left py-2 pr-3 font-semibold mono"
-                  >
-                    MARKET
-                  </th>
-                  <th
-                    scope="col"
-                    className="text-left py-2 pr-3 font-semibold mono"
-                  >
-                    CORRIDOR
-                  </th>
-                  <th
-                    scope="col"
-                    className="text-left py-2 pr-3 font-semibold mono"
-                  >
-                    ADDRESS
-                  </th>
-                  <th
-                    scope="col"
-                    className="text-right py-2 pl-2 font-semibold mono whitespace-nowrap"
-                  >
-                    MARKET STOPS
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleLocations.map((loc, i) => {
-                  const marketKey =
-                    (loc.market ?? "Unspecified").trim() || "Unspecified";
-                  const marketCount = marketStopCounts.get(marketKey) ?? 0;
-                  const barPct = computeMicroBarPct(
-                    marketCount,
-                    maxMarketStops,
-                  );
-                  return (
-                    <tr
-                      key={i}
-                      style={{
-                        borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)",
-                      }}
-                    >
-                      <td
-                        className="py-2 pr-3 tab-num whitespace-nowrap"
-                        style={{ color: "var(--spark-text-secondary)" }}
-                      >
-                        {shortDate(loc.date)}
-                      </td>
-                      <td className="py-2 pr-3 font-semibold">
-                        {loc.market ?? "—"}
-                      </td>
-                      <td
-                        className="py-2 pr-3"
-                        style={{ color: "var(--spark-text)" }}
-                      >
-                        {loc.corridor ?? "—"}
-                      </td>
-                      <td className="py-2 pr-3" style={dim}>
-                        {loc.address ?? "—"}
-                      </td>
-                      <td className="py-2 pl-2 text-right tab-num whitespace-nowrap">
-                        <div className="relative inline-flex min-w-[54px] justify-end px-1.5 py-0.5 rounded-[4px] overflow-hidden">
-                          {barPct > 0 ? (
-                            <span
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-y-0 right-0 rounded-[4px]"
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {loc.market ? (
+                            <button
+                              type="button"
+                              aria-pressed={isMarketActive}
+                              onClick={() =>
+                                startTransition(() =>
+                                  setMarket(isMarketActive ? null : (loc.market ?? null)),
+                                )
+                              }
+                              className="font-semibold text-sm text-left hover:underline cursor-pointer bg-transparent border-0 p-0"
                               style={{
-                                width: `${barPct}%`,
-                                background: "rgba(var(--spark-ink-rgb), 0.11)",
+                                color: isMarketActive
+                                  ? "var(--spark-ok-ink)"
+                                  : "var(--spark-text)",
                               }}
-                            />
-                          ) : null}
-                          <span className="relative z-[1] font-semibold">
-                            {marketCount}
+                              title={
+                                isMarketActive
+                                  ? "Clear market filter"
+                                  : `Filter report to ${loc.market}`
+                              }
+                            >
+                              {loc.market}
+                            </button>
+                          ) : (
+                            <span
+                              className="font-semibold text-sm"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              —
+                            </span>
+                          )}
+                          <span
+                            className="chip chip-sm chip-muted tab-num"
+                            title={`${marketCount} stop${marketCount === 1 ? "" : "s"} in ${marketKey}`}
+                          >
+                            {marketCount} {marketCount === 1 ? "stop" : "stops"}
                           </span>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {loc.corridor ? (
+                          <p
+                            className="font-medium m-0 mt-0.5"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {loc.corridor}
+                          </p>
+                        ) : null}
+                      </div>
+                      <span
+                        className="mono text-[11px] tab-num whitespace-nowrap shrink-0"
+                        style={dim}
+                      >
+                        {shortDate(loc.date)}
+                      </span>
+                    </div>
+                    {loc.address ? (
+                      <p className="m-0 leading-snug" style={dim}>
+                        {loc.address}
+                      </p>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Desktop locations table */}
+            <div className="hidden md:block spark-table-scroll max-h-[420px] overflow-y-auto">
+              <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
+                <thead className="spark-sticky-thead">
+                  <tr
+                    className="text-[11px] uppercase tracking-wider"
+                    style={{
+                      borderBottom: "1px solid var(--spark-border)",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    <th
+                      scope="col"
+                      className="text-left py-2 pr-3 font-semibold mono"
+                    >
+                      DATE
+                    </th>
+                    <th
+                      scope="col"
+                      className="text-left py-2 pr-3 font-semibold mono"
+                    >
+                      MARKET
+                    </th>
+                    <th
+                      scope="col"
+                      className="text-left py-2 pr-3 font-semibold mono"
+                    >
+                      CORRIDOR
+                    </th>
+                    <th
+                      scope="col"
+                      className="text-left py-2 pr-3 font-semibold mono"
+                    >
+                      ADDRESS
+                    </th>
+                    <th
+                      scope="col"
+                      className="text-right py-2 pl-2 font-semibold mono whitespace-nowrap"
+                    >
+                      MARKET STOPS
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleLocations.map((loc, i) => {
+                    const marketKey =
+                      (loc.market ?? "Unspecified").trim() || "Unspecified";
+                    const marketCount = marketStopCounts.get(marketKey) ?? 0;
+                    const barPct = computeMicroBarPct(
+                      marketCount,
+                      maxMarketStops,
+                    );
+                    const isMarketActive = Boolean(
+                      loc.market && market === loc.market,
+                    );
+                    return (
+                      <tr
+                        key={i}
+                        style={{
+                          borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)",
+                        }}
+                      >
+                        <td
+                          className="py-2 pr-3 tab-num whitespace-nowrap"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          {shortDate(loc.date)}
+                        </td>
+                        <td className="py-2 pr-3 font-semibold">
+                          {loc.market ? (
+                            <button
+                              type="button"
+                              aria-pressed={isMarketActive}
+                              onClick={() =>
+                                startTransition(() =>
+                                  setMarket(isMarketActive ? null : (loc.market ?? null)),
+                                )
+                              }
+                              className="font-semibold text-left hover:underline cursor-pointer bg-transparent border-0 p-0"
+                              style={{
+                                color: isMarketActive
+                                  ? "var(--spark-ok-ink)"
+                                  : "var(--spark-text)",
+                              }}
+                              title={
+                                isMarketActive
+                                  ? "Clear market filter"
+                                  : `Filter report to ${loc.market}`
+                              }
+                            >
+                              {loc.market}
+                            </button>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td
+                          className="py-2 pr-3"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {loc.corridor ?? "—"}
+                        </td>
+                        <td className="py-2 pr-3" style={dim}>
+                          {loc.address ?? "—"}
+                        </td>
+                        <td className="py-2 pl-2 text-right tab-num whitespace-nowrap">
+                          <div className="relative inline-flex min-w-[54px] justify-end px-1.5 py-0.5 rounded-[4px] overflow-hidden">
+                            {barPct > 0 ? (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-y-0 right-0 rounded-[4px]"
+                                style={{
+                                  width: `${barPct}%`,
+                                  background: "rgba(var(--spark-ink-rgb), 0.11)",
+                                }}
+                              />
+                            ) : null}
+                            <span className="relative z-[1] font-semibold">
+                              {marketCount}
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
@@ -1028,7 +1364,7 @@ const ReportBody: React.FC<{
                 </div>
                 <span
                   className="mono text-[11px] tab-num"
-                  style={{ color: "var(--spark-lime, #f2f3ee)" }}
+                  style={{ color: "var(--spark-ok-ink)" }}
                 >
                   {fmtDateTime(shift.startTime)}
                 </span>
@@ -1044,8 +1380,9 @@ const ReportBody: React.FC<{
           <div>
             <h3 className="font-bold text-sm">Field Call-Outs</h3>
             <p className="mono text-[11px] mt-1 tab-num" style={dimmer}>
-              {report.callouts.length} NOTE
-              {report.callouts.length === 1 ? "" : "S"} IN WINDOW
+              {normalizedSearch
+                ? `${visibleCallouts.length} OF ${scopedCallouts.length} NOTES MATCHING`
+                : `${scopedCallouts.length} NOTE${scopedCallouts.length === 1 ? "" : "S"} IN WINDOW`}
             </p>
           </div>
           <button
@@ -1059,11 +1396,11 @@ const ReportBody: React.FC<{
             }
             className="text-xs px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
             style={{
-              background: "var(--spark-lime, #f2f3ee)",
+              background: "var(--spark-lime)",
               color: "var(--spark-on-accent)",
             }}
           >
-            <FileText size={13} strokeWidth={2} aria-hidden="true" />
+            <FileText size={13} strokeWidth={1.75} aria-hidden="true" />
             <span>
               {summaryInFlight ? "Summarizing…" : "Summarize with AI"}
             </span>
@@ -1082,7 +1419,7 @@ const ReportBody: React.FC<{
             <p
               className="mono text-[11px] mb-2"
               style={{
-                color: "var(--spark-lime, #f2f3ee)",
+                color: "var(--spark-ok-ink)",
                 letterSpacing: "0.08em",
               }}
             >
@@ -1097,7 +1434,21 @@ const ReportBody: React.FC<{
 
         {visibleCallouts.length === 0 ? (
           <p className="text-xs py-4 text-center" style={dim}>
-            No field notes or feedback in this window.
+            {normalizedSearch ? (
+              <>
+                No field call-outs match “{searchQuery.trim()}”.{" "}
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="underline font-semibold cursor-pointer bg-transparent border-0 p-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Clear filter
+                </button>
+              </>
+            ) : (
+              "No field notes or feedback in this window."
+            )}
           </p>
         ) : (
           <ul className="space-y-2">

@@ -135,11 +135,6 @@ const ShelfMetricExplainer: React.FC<{
   </span>
 );
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
-const FIELD_STYLE = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
 
 const OK_PILL = {
   background: "var(--spark-ok-bg)",
@@ -702,8 +697,7 @@ const ShelfVoiceBody: React.FC<{
               onChange={(e) => setMsrpInput(e.target.value)}
               placeholder={hub.medianPrice ?? "e.g. 2.49"}
               aria-label="Target MSRP price in dollars"
-              className="w-24 px-2 py-1 rounded-md text-xs tab-num"
-              style={FIELD_STYLE}
+              className="spark-input w-24 px-2 py-1 rounded-md text-xs tab-num"
             />
           </label>
         </div>
@@ -966,8 +960,7 @@ const ShelfVoiceBody: React.FC<{
                 onChange={(e) => setStoreQuery(e.target.value)}
                 placeholder="Search store or market…"
                 aria-label="Search stores in shelf compliance table"
-                className="pl-8 pr-3 py-1.5 rounded-lg text-xs w-56"
-                style={FIELD_STYLE}
+                className="spark-input pl-8 pr-3 py-1.5 rounded-lg text-xs w-56"
               />
             </label>
             <span data-testid="shelf-copy-fix-digest" className="inline-flex">
@@ -1250,8 +1243,255 @@ const ShelfVoiceBody: React.FC<{
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <>
+            {/* Mobile audited-door cards */}
+            <div
+              data-testid="shelf-voice-mobile-cards"
+              className="md:hidden divide-y rounded-xl overflow-hidden"
+              style={{
+                ...BORDER,
+                background: "var(--spark-surface)",
+              }}
+            >
+              {visibleStores.map((row) => {
+                const statusBadge = shelfStatusBadge(row.latestStatus);
+                const drift = computePriceDrift(row.latestPrice, targetMsrp);
+                const knownVisits = row.onShelfVisits + row.notFoundVisits;
+                const isLowSample = knownVisits > 0 && knownVisits < 3;
+                const osaTone: "ok" | "warn" | "default" =
+                  isLowSample || row.osaRatePct == null
+                    ? "default"
+                    : row.osaRatePct >= 85
+                      ? "ok"
+                      : row.osaRatePct < 70
+                        ? "warn"
+                        : "default";
+                const marketSubtitle = [
+                  row.market,
+                  row.stateCode &&
+                  !row.market.toUpperCase().includes(row.stateCode.toUpperCase())
+                    ? row.stateCode
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ");
+                const levelLabel = shelfLevelLabel(row.shelfLevel);
+                const hasSignals =
+                  row.missingTagVisits > 0 ||
+                  row.oosGapVisits > 0 ||
+                  Boolean(row.stockoutSignal) ||
+                  Boolean(row.competitorPromo) ||
+                  row.hasBeforeAfter ||
+                  Boolean(levelLabel);
+
+                return (
+                  <article
+                    key={`${row.storeKey || row.storeName}-${row.latestDate}`}
+                    className="p-3.5 space-y-2.5 text-xs"
+                    style={{
+                      borderColor: "var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openStoreSheet({
+                              storeKey: row.storeKey || undefined,
+                              recapId: row.latestRecapUuid || undefined,
+                              storeName: row.storeName,
+                              fallbackTitle: row.storeName,
+                            })
+                          }
+                          className="font-semibold text-sm text-left hover:underline cursor-pointer bg-transparent border-0 p-0"
+                          style={TEXT}
+                        >
+                          {row.storeName}
+                        </button>
+                        <p className="text-xs tab-num m-0 mt-0.5" style={META}>
+                          {marketSubtitle || "Unmapped"} · {row.visitCount}{" "}
+                          {row.visitCount === 1 ? "visit" : "visits"}
+                        </p>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span
+                          className="inline-flex px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap"
+                          style={statusBadge.style}
+                        >
+                          {statusBadge.label}
+                        </span>
+                        {row.latestDate ? (
+                          <span className="text-[11px] tab-num" style={META}>
+                            {row.latestDate}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 tab-num">
+                      <div
+                        className="rounded-lg px-2.5 py-1.5"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border:
+                            "1px solid var(--spark-hairline, var(--spark-border))",
+                        }}
+                      >
+                        <p className="text-[11px] m-0" style={META}>
+                          OSA %
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-1 flex-wrap">
+                          {row.osaRatePct != null ? (
+                            osaTone === "ok" || osaTone === "warn" ? (
+                              <span
+                                className="inline-flex px-1.5 py-0.5 rounded text-xs font-semibold"
+                                style={osaTone === "ok" ? OK_PILL : WARN_PILL}
+                              >
+                                {row.osaRatePct}%
+                              </span>
+                            ) : (
+                              <span className="font-semibold" style={TEXT}>
+                                {row.osaRatePct}%
+                              </span>
+                            )
+                          ) : (
+                            <span style={META}>—</span>
+                          )}
+                          {isLowSample ? (
+                            <span
+                              className="text-[11px]"
+                              style={META}
+                              title="Small sample (fewer than 3 audited visits)"
+                            >
+                              n={knownVisits}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div
+                        className="rounded-lg px-2.5 py-1.5"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border:
+                            "1px solid var(--spark-hairline, var(--spark-border))",
+                        }}
+                      >
+                        <p className="text-[11px] m-0" style={META}>
+                          Facings
+                        </p>
+                        <p className="font-semibold m-0 mt-0.5" style={TEXT}>
+                          {row.latestFacings != null ? (
+                            <>
+                              {row.latestFacings}
+                              {row.avgFacings != null &&
+                              row.avgFacings !== row.latestFacings ? (
+                                <span
+                                  className="font-normal text-[11px]"
+                                  style={META}
+                                >
+                                  {" "}
+                                  (avg {row.avgFacings})
+                                </span>
+                              ) : null}
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </p>
+                      </div>
+
+                      <div
+                        className="rounded-lg px-2.5 py-1.5"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border:
+                            "1px solid var(--spark-hairline, var(--spark-border))",
+                        }}
+                      >
+                        <p className="text-[11px] m-0" style={META}>
+                          Shelf price
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-1 flex-wrap">
+                          <span className="font-semibold" style={TEXT}>
+                            {row.latestPrice ? `$${row.latestPrice}` : "—"}
+                          </span>
+                          {drift ? (
+                            <span
+                              className="px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                              style={drift.isDrift ? WARN_PILL : OK_PILL}
+                            >
+                              {drift.deltaPct > 0 ? "+" : ""}
+                              {drift.deltaPct}%
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    {hasSignals ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {row.missingTagVisits > 0 ? (
+                          <span
+                            className="px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
+                            style={WARN_PILL}
+                          >
+                            Missing tag ({row.missingTagVisits})
+                          </span>
+                        ) : null}
+                        {row.oosGapVisits > 0 ? (
+                          <span
+                            className="px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
+                            style={WARN_PILL}
+                          >
+                            OOS gap ({row.oosGapVisits})
+                          </span>
+                        ) : null}
+                        {row.stockoutSignal ? (
+                          <span
+                            className="px-2 py-0.5 rounded-md text-xs font-semibold"
+                            style={WARN_PILL}
+                            title={row.stockoutSignal}
+                          >
+                            Stockout
+                          </span>
+                        ) : null}
+                        {row.competitorPromo ? (
+                          <span
+                            className="px-2 py-0.5 rounded-md text-xs font-semibold"
+                            style={MUTED_PILL}
+                            title={row.competitorPromo}
+                          >
+                            Comp promo
+                          </span>
+                        ) : null}
+                        {row.hasBeforeAfter ? (
+                          <span
+                            className="px-2 py-0.5 rounded-md text-xs font-semibold"
+                            style={OK_PILL}
+                          >
+                            Before/After
+                          </span>
+                        ) : null}
+                        {levelLabel ? (
+                          <span
+                            className="px-2 py-0.5 rounded-md text-xs font-semibold"
+                            style={MUTED_PILL}
+                          >
+                            {levelLabel}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Desktop audited-doors table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
               <thead>
                 <tr style={META}>
                   {(
@@ -1573,7 +1813,8 @@ const ShelfVoiceBody: React.FC<{
                 </tr>
               </tfoot>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </section>
 

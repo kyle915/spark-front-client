@@ -22,6 +22,7 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import { InkSwitch } from "@/motion/InkSwitch";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { PendingAmbassadorsQuery } from "@/api/queries/PendingAmbassadorsQuery";
 import type { PendingAmbassadorsQuery as PendingAmbassadorsQueryType } from "@api/queries/__generated__/PendingAmbassadorsQuery.graphql";
 import { UsersQuery } from "@/api/queries/UsersQuery";
@@ -829,28 +830,26 @@ const Inner: React.FC<{
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div
-              className="pill-group flex-wrap"
-              role="group"
-              aria-label="Filter people by role"
-            >
-              {[
-                { key: "all", label: "Everyone" },
-                { key: "spark-admin", label: "Admins" },
-                { key: "client", label: "Clients" },
-                { key: "ambassador", label: "Ambassadors" },
-              ].map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  aria-pressed={roleFilter === f.key}
-                  onClick={() => setRoleFilter(f.key)}
-                  className={`pill-btn tab-num ${roleFilter === f.key ? "on" : ""}`}
-                >
-                  {f.label} ({counts[f.key] ?? counts.all ?? 0})
-                </button>
-              ))}
-            </div>
+            <LeafTabs
+              size="sm"
+              ariaLabel="Filter people by role"
+              value={roleFilter}
+              onChange={setRoleFilter}
+              options={[
+                { key: "all", label: "Everyone", count: counts.all ?? 0 },
+                {
+                  key: "spark-admin",
+                  label: "Admins",
+                  count: (counts["spark-admin"] ?? 0) + (counts.admin ?? 0),
+                },
+                { key: "client", label: "Clients", count: counts.client ?? 0 },
+                {
+                  key: "ambassador",
+                  label: "Ambassadors",
+                  count: counts.ambassador ?? 0,
+                },
+              ]}
+            />
             <div className="flex flex-wrap items-center gap-2">
               <input
                 ref={searchInputRef}

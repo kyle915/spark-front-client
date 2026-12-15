@@ -43,6 +43,38 @@ export function isFieldPlanMissingAddress(row: FmEvent): boolean {
   return booksWithIgnite(row) && !row.address?.trim();
 }
 
+export function getFieldPlanBookingGaps(
+  row: Pick<
+    FmEvent,
+    | "status"
+    | "activity"
+    | "address"
+    | "startsOn"
+    | "needsFieldSupport"
+    | "supportTimes"
+    | "startTime"
+  >,
+): string[] {
+  if (row.status === "submitted" || !booksWithIgnite(row)) {
+    return [];
+  }
+  const gaps: string[] = [];
+  if (!row.address?.trim()) {
+    gaps.push("Missing address");
+  }
+  if (!row.startsOn?.trim()) {
+    gaps.push("Missing date");
+  }
+  if (
+    row.needsFieldSupport &&
+    !row.supportTimes?.trim() &&
+    !row.startTime?.trim()
+  ) {
+    gaps.push("Missing shift time");
+  }
+  return gaps;
+}
+
 export function classifyFieldPlanRows(
   rows: readonly FmEvent[],
 ): FieldPlanFilterCounts {

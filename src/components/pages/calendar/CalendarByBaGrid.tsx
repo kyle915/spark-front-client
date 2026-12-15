@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, Clock, Plus, RefreshCw, UserPlus } from "lucide-react";
+import { AlertTriangle, Clock, Plus, RefreshCw, Search, UserPlus, X } from "lucide-react";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import { cleanCalendarShiftTitle, ymdOf } from "./calendarGridUtils";
 import type {
@@ -270,6 +271,13 @@ const ByBaSkeleton: React.FC = () => (
   </div>
 );
 
+type BaFilterMode = "all" | "conflicts" | "live" | "compliance";
+
+const matchesShiftQuery = (shift: CalendarStaffingShift, query: string): boolean =>
+  (shift.store ?? "").toLowerCase().includes(query) ||
+  (shift.eventName ?? "").toLowerCase().includes(query) ||
+  (shift.brandName ?? "").toLowerCase().includes(query);
+
 export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
   days,
   data,
@@ -285,17 +293,28 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
 }) => {
   const todayDate = useMemo(() => today ?? new Date(), [today]);
   const dayKeys = useMemo(() => days.map(ymdOf), [days]);
-  const [conflictsOnly, setConflictsOnly] = useState(initialConflictsOnly);
+  const [baFilter, setBaFilter] = useState<BaFilterMode>(
+    initialConflictsOnly ? "conflicts" : "all",
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const conflictsOnly = baFilter === "conflicts";
+
+  const filteredOpenShifts = useMemo(() => {
+    const raw = (data?.openShifts ?? []) as CalendarStaffingShiftWithConflicts[];
+    if (!normalizedSearch) return raw;
+    return raw.filter((s) => matchesShiftQuery(s, normalizedSearch));
+  }, [data, normalizedSearch]);
 
   const openShiftsByDay = useMemo(() => {
     const map = new Map<string, CalendarStaffingShiftWithConflicts[]>();
-    for (const s of data?.openShifts ?? []) {
+    for (const s of filteredOpenShifts) {
       const bucket = map.get(s.date);
       if (bucket) bucket.push(s);
       else map.set(s.date, [s]);
     }
     return map;
-  }, [data]);
+  }, [filteredOpenShifts]);
 
   const dailyTotalsByDay = useMemo(() => {
     const map = new Map<string, CalendarDayLaborTotal>();
@@ -351,6 +370,44 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
     [data],
   );
 
+  const filterCounts = useMemo(() => {
+    const allRows = (data?.baRows ?? []) as CalendarBaWeekRowWithConflicts[];
+    let conflicts = 0;
+    let live = 0;
+    let compliance = 0;
+    for (const row of allRows) {
+      if (rowConflicts.get(row.ambassadorUuid)?.hasConflict) conflicts += 1;
+      if (row.shifts.some((s) => s.isLiveNow || s.status === "clocked_in")) {
+        live += 1;
+      }
+      if (!row.isComplianceReady) compliance += 1;
+    }
+    return { all: allRows.length, conflicts, live, compliance };
+  }, [data, rowConflicts]);
+
+  const baRows = useMemo(() => {
+    const allRows = (data?.baRows ?? []) as CalendarBaWeekRowWithConflicts[];
+    return allRows.filter((row) => {
+      if (baFilter === "conflicts") {
+        if (!rowConflicts.get(row.ambassadorUuid)?.hasConflict) return false;
+      } else if (baFilter === "live") {
+        if (!row.shifts.some((s) => s.isLiveNow || s.status === "clocked_in")) {
+          return false;
+        }
+      } else if (baFilter === "compliance") {
+        if (row.isComplianceReady) return false;
+      }
+      if (!normalizedSearch) return true;
+      if (row.name.toLowerCase().includes(normalizedSearch)) return true;
+      return row.shifts.some((s) => matchesShiftQuery(s, normalizedSearch));
+    });
+  }, [data, baFilter, rowConflicts, normalizedSearch]);
+
+  const filteredOpenHours = useMemo(() => {
+    if (!normalizedSearch) return summary.openHours;
+    return filteredOpenShifts.reduce((acc, s) => acc + (s.hours || 0), 0);
+  }, [normalizedSearch, summary.openHours, filteredOpenShifts]);
+
   if (loading && !data) {
     return <ByBaSkeleton />;
   }
@@ -395,11 +452,9 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
     );
   }
 
-  const allBaRows = data.baRows as CalendarBaWeekRowWithConflicts[];
   const effectiveConflictsOnly = conflictsOnly && conflictCount > 0;
-  const baRows = effectiveConflictsOnly
-    ? allBaRows.filter((row) => rowConflicts.get(row.ambassadorUuid)?.hasConflict)
-    : allBaRows;
+  const hasLocalFilter = baFilter !== "all" || Boolean(normalizedSearch);
+  const anyFiltersActive = filtersActive || hasLocalFilter;
 
   return (
     <div
@@ -464,7 +519,9 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
               type="button"
               data-testid="calendar-ba-conflicts-filter"
               aria-pressed={effectiveConflictsOnly}
-              onClick={() => setConflictsOnly((v) => !v)}
+              onClick={() =>
+                setBaFilter((v) => (v === "conflicts" ? "all" : "conflicts"))
+              }
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num cursor-pointer transition"
               style={
                 effectiveConflictsOnly
@@ -494,8 +551,264 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
         </div>
       </div>
 
+      {/* Secondary filter toolbar: quick BA status lens + inline search */}
+      <div
+        data-testid="calendar-by-ba-toolbar"
+        className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+        style={{
+          background: "var(--spark-surface)",
+          borderBottom: "1px solid var(--spark-border)",
+        }}
+      >
+        <LeafTabs<BaFilterMode>
+          size="sm"
+          ariaLabel="Filter ambassadors on schedule"
+          value={baFilter}
+          onChange={setBaFilter}
+          options={[
+            { key: "all", label: "All BAs", count: filterCounts.all },
+            {
+              key: "conflicts",
+              label: "Conflicts & <30m",
+              count: filterCounts.conflicts,
+            },
+            { key: "live", label: "Live now", count: filterCounts.live },
+            {
+              key: "compliance",
+              label: "Missing docs",
+              count: filterCounts.compliance,
+            },
+          ]}
+        />
+
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+          <div className="relative flex-1 sm:flex-initial sm:w-64">
+            <Search
+              size={13}
+              strokeWidth={1.75}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
+              style={{ color: "var(--spark-text-meta)" }}
+            />
+            <input
+              type="search"
+              data-testid="calendar-by-ba-search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter BA, store, or brand…"
+              aria-label="Filter BA, store, or brand"
+              className="spark-input w-full rounded-lg pl-8 pr-7 py-1.5 text-xs"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear schedule filter"
+                className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                style={{
+                  background: "transparent",
+                  border: 0,
+                  padding: 0,
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                <X size={12} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+          {hasLocalFilter ? (
+            <button
+              type="button"
+              onClick={() => {
+                setBaFilter("all");
+                setSearchQuery("");
+              }}
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs shrink-0 cursor-pointer"
+            >
+              Reset
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Mobile day-by-day staffing agenda (<md) */}
+      <div
+        data-testid="calendar-by-ba-mobile-agenda"
+        className="md:hidden divide-y divide-spark-border"
+      >
+        {days.map((d, idx) => {
+          const dayYmd = dayKeys[idx];
+          const isToday = isSameCalendarDay(d, todayDate);
+          const dayOpen = openShiftsByDay.get(dayYmd) ?? [];
+          const dayTotal = dailyTotalsByDay.get(dayYmd);
+          const dayBaShifts = baRows.flatMap((row) => {
+            const conflictInfo = rowConflicts.get(row.ambassadorUuid);
+            return row.shifts
+              .filter((s) => s.date === dayYmd)
+              .map((shift) => ({ row, shift, conflictInfo }));
+          });
+          return (
+            <section
+              key={dayYmd}
+              className="p-3.5 space-y-2.5"
+              style={{
+                background: isToday
+                  ? "color-mix(in srgb, var(--spark-ok-bg) 35%, var(--spark-surface))"
+                  : "var(--spark-surface)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="text-xs font-bold"
+                    style={{
+                      color: isToday ? "var(--spark-ok-ink)" : "var(--spark-text)",
+                    }}
+                  >
+                    {d.toLocaleDateString("en-US", {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </span>
+                  {isToday ? (
+                    <span
+                      className="mono text-[9.5px] font-semibold px-1.5 py-0.5 rounded"
+                      style={{
+                        background: "var(--spark-ok-bg)",
+                        color: "var(--spark-ok-ink)",
+                      }}
+                    >
+                      TODAY
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {dayOpen.length > 0 ? (
+                    <span
+                      className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold tab-num"
+                      style={{
+                        background: "var(--spark-warn-bg)",
+                        color: "var(--spark-warn-badge-ink)",
+                        border: "1px solid var(--spark-warn-border)",
+                      }}
+                    >
+                      {dayOpen.length} open
+                    </span>
+                  ) : null}
+                  {dayTotal && (dayTotal.totalHours > 0 || dayTotal.estimatedPay > 0) ? (
+                    <span
+                      className="text-[11px] tab-num"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {formatLaborCurrency(dayTotal.estimatedPay)} ·{" "}
+                      {formatStaffingHours(dayTotal.totalHours)}
+                    </span>
+                  ) : null}
+                  {onScheduleSlot ? (
+                    <button
+                      type="button"
+                      onClick={() => onScheduleSlot(d)}
+                      title={`Schedule demo on ${dayYmd}`}
+                      aria-label={`Schedule demo on ${dayYmd}`}
+                      className="w-6 h-6 rounded-full grid place-items-center cursor-pointer"
+                      style={{
+                        border: "1px solid var(--spark-border)",
+                        background: "var(--spark-surface)",
+                        color: "var(--spark-text-secondary)",
+                      }}
+                    >
+                      <Plus size={12} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              {dayOpen.length === 0 && dayBaShifts.length === 0 ? (
+                <p
+                  className="text-xs m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {anyFiltersActive ? "No matching shifts" : "No shifts scheduled"}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {dayOpen.length > 0 ? (
+                    <div className="space-y-1.5">
+                      <p
+                        className="label-mini m-0"
+                        style={{ color: "var(--spark-warn-badge-ink)" }}
+                      >
+                        OPEN SHIFTS
+                      </p>
+                      {dayOpen.map((shift) => (
+                        <OpenShiftPill
+                          key={`mobile-open-${shift.eventUuid}`}
+                          shift={shift}
+                          onAssignOpenShift={onAssignOpenShift}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {dayBaShifts.length > 0 ? (
+                    <div className="space-y-2">
+                      {dayBaShifts.map(({ row, shift, conflictInfo }) => (
+                        <div
+                          key={`mobile-ba-${row.ambassadorUuid}-${shift.eventUuid}`}
+                          className="space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onOpenBaProfile(row.ambassadorUuid, row.name)
+                              }
+                              className="text-xs font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-left"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {row.name}
+                            </button>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className="text-[10.5px] tab-num"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                {formatStaffingHours(row.totalHours)} ·{" "}
+                                {formatLaborCurrency(row.estimatedPay)}
+                              </span>
+                              {!row.isComplianceReady ? (
+                                <span
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] font-semibold"
+                                  style={{
+                                    background: "var(--spark-danger-bg)",
+                                    color: "var(--spark-danger-ink)",
+                                    border: "1px solid var(--spark-danger-border)",
+                                  }}
+                                >
+                                  {row.readinessMissing[0] || "Compliance pending"}
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                          <BaShiftCard
+                            shift={shift}
+                            conflicts={conflictInfo?.byShiftId.get(shift.eventUuid)}
+                            onOpenShift={onOpenShift}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+
       {/* Horizontal scroll wrapper with sticky left Team member column */}
-      <div className="overflow-x-auto">
+      <div className="hidden md:block overflow-x-auto">
         <table
           className="w-full"
           style={{
@@ -649,14 +962,16 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                       className="text-[11px] m-0 mt-0.5 tab-num"
                       style={{
                         color:
-                          data.openShifts.length > 0
+                          filteredOpenShifts.length > 0
                             ? "var(--spark-warn-badge-ink)"
                             : "var(--spark-text-meta)",
                       }}
                     >
-                      {data.openShifts.length > 0
-                        ? `${data.openShifts.length} open · ${formatStaffingHours(summary.openHours)}`
-                        : "All shifts staffed"}
+                      {filteredOpenShifts.length > 0
+                        ? `${filteredOpenShifts.length} open · ${formatStaffingHours(filteredOpenHours)}`
+                        : normalizedSearch
+                          ? "No matching open shifts"
+                          : "All shifts staffed"}
                     </p>
                   </div>
                 </div>
@@ -714,7 +1029,7 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                     size="sm"
                     className="mx-auto mb-2.5"
                   />
-                  {filtersActive
+                  {anyFiltersActive
                     ? "No team members match the current filter for this week."
                     : "No ambassadors scheduled for this week yet. Click an open shift above to assign a BA."}
                 </td>

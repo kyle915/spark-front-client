@@ -52,6 +52,7 @@ import {
 } from "./clientRebatesHelpers";
 import { computeMicroBarPct } from "./tableMagnitudeMath";
 import { TableHairlineMeter } from "./TableHairlineMeter";
+import { LeafTabs } from "@/motion/LeafTabs";
 
 type RebateTableSortKey =
   | "name"
@@ -66,11 +67,6 @@ const META = { color: "var(--spark-text-meta)" } as const;
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 const LazyQrCodeCanvas = lazy(() => import("@/shared/LazyQrCodeCanvas"));
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
-const FIELD_STYLE = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
 
 function fmtUsd(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return "—";
@@ -303,7 +299,31 @@ const RebatesBody: React.FC<{
   );
 
   const analytics = data.receiptCampaignAnalytics;
-  const campaigns = analytics.campaigns ?? [];
+  const campaigns = useMemo(
+    () => analytics.campaigns ?? [],
+    [analytics.campaigns],
+  );
+  const [campaignStatusFilter, setCampaignStatusFilter] = useState<
+    "all" | "active" | "paused"
+  >("all");
+  const campaignCounts = useMemo(() => {
+    let active = 0;
+    let paused = 0;
+    for (const c of campaigns) {
+      if (c.isActive) active += 1;
+      else paused += 1;
+    }
+    return { all: campaigns.length, active, paused };
+  }, [campaigns]);
+  const visibleCampaigns = useMemo(() => {
+    if (campaignStatusFilter === "active") {
+      return campaigns.filter((c) => c.isActive);
+    }
+    if (campaignStatusFilter === "paused") {
+      return campaigns.filter((c) => !c.isActive);
+    }
+    return campaigns;
+  }, [campaigns, campaignStatusFilter]);
   const topStores = useMemo(() => {
     const raw = analytics.topStores ?? [];
     if (!scope.active) return raw;
@@ -579,8 +599,7 @@ const RebatesBody: React.FC<{
               aria-label="Filter by rebate campaign"
               value={campaignId ?? ""}
               onChange={(e) => setCampaignId(e.target.value || null)}
-              className="rounded-lg px-3 py-1.5 text-xs"
-              style={FIELD_STYLE}
+              className="spark-input rounded-lg px-3 py-1.5 text-xs"
             >
               <option value="">All rebate campaigns ({campaigns.length})</option>
               {campaigns.map((c) => (
@@ -820,34 +839,70 @@ const RebatesBody: React.FC<{
       {/* Campaigns + QR Share Cards */}
       {campaigns.length > 0 ? (
         <section className="spark-card p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <Ticket size={15} style={META} />
-            <h2 className="display text-base font-bold m-0">
-              Active Rebate Campaigns &amp; Share Links ({campaigns.length})
-            </h2>
-          </div>
-          <div
-            className="divide-y"
-            style={{ borderTop: "1px solid var(--spark-border)" }}
-          >
-            {campaigns.map((c) => (
-              <CampaignQrCard
-                key={c.id}
-                name={c.name}
-                slug={c.slug}
-                publicUrl={c.publicUrl}
-                isActive={c.isActive}
-                rewardAmount={c.rewardAmount}
-                budgetCap={c.budgetCap}
-                totalPaid={c.totalPaid}
-                totalCommitted={c.totalCommitted}
-                budgetRemaining={c.budgetRemaining}
-                submitted={c.submitted}
-                validated={c.validated}
-                paid={c.paid}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Ticket size={15} strokeWidth={1.75} style={META} />
+              <h2 className="display text-base font-bold m-0">
+                Active Rebate Campaigns &amp; Share Links ({campaigns.length})
+              </h2>
+            </div>
+            {campaigns.length > 1 ? (
+              <LeafTabs
+                size="sm"
+                ariaLabel="Filter rebate campaigns"
+                value={campaignStatusFilter}
+                onChange={setCampaignStatusFilter}
+                options={[
+                  { key: "all", label: "All", count: campaignCounts.all },
+                  { key: "active", label: "Active", count: campaignCounts.active },
+                  { key: "paused", label: "Paused", count: campaignCounts.paused },
+                ]}
               />
-            ))}
+            ) : null}
           </div>
+          {visibleCampaigns.length === 0 ? (
+            <div
+              className="py-5 text-center text-xs space-y-2"
+              style={{
+                borderTop: "1px solid var(--spark-border)",
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              <p className="m-0">
+                No {campaignStatusFilter} rebate campaigns in this window.
+              </p>
+              <button
+                type="button"
+                onClick={() => setCampaignStatusFilter("all")}
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs cursor-pointer"
+              >
+                Show all campaigns
+              </button>
+            </div>
+          ) : (
+            <div
+              className="divide-y"
+              style={{ borderTop: "1px solid var(--spark-border)" }}
+            >
+              {visibleCampaigns.map((c) => (
+                <CampaignQrCard
+                  key={c.id}
+                  name={c.name}
+                  slug={c.slug}
+                  publicUrl={c.publicUrl}
+                  isActive={c.isActive}
+                  rewardAmount={c.rewardAmount}
+                  budgetCap={c.budgetCap}
+                  totalPaid={c.totalPaid}
+                  totalCommitted={c.totalCommitted}
+                  budgetRemaining={c.budgetRemaining}
+                  submitted={c.submitted}
+                  validated={c.validated}
+                  paid={c.paid}
+                />
+              ))}
+            </div>
+          )}
         </section>
       ) : null}
 
@@ -869,8 +924,7 @@ const RebatesBody: React.FC<{
                 onChange={(e) => setTableSearch(e.target.value)}
                 placeholder="Filter stores or SKUs…"
                 aria-label="Filter redeeming stores or SKUs"
-                className="w-full rounded-lg pl-8 pr-8 py-1.5 text-xs"
-                style={FIELD_STYLE}
+                className="spark-input w-full rounded-lg pl-8 pr-8 py-1.5 text-xs"
               />
               {tableSearch ? (
                 <button
@@ -903,8 +957,122 @@ const RebatesBody: React.FC<{
                   : "No store-level receipt redemptions in this window yet."}
               </p>
             ) : (
-              <div className="max-h-[52vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
-                <table className="w-full text-xs">
+              <>
+                <div
+                  data-testid="rebates-stores-mobile-cards"
+                  className="md:hidden divide-y rounded-lg border border-[var(--spark-border)]"
+                >
+                  {sortedStores.map((row) => {
+                    const appr = rebateRowApprovalPct(row.validated, row.submitted);
+                    const mult = rebateRowReturnMultiple(
+                      row.receiptPurchaseTotal,
+                      row.rebatePaid,
+                    );
+                    const isLowSample = row.validated < 3;
+                    return (
+                      <article
+                        key={row.storeName}
+                        className="p-3 space-y-2 text-xs"
+                        style={{
+                          borderColor: "var(--spark-hairline, var(--spark-border))",
+                        }}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openStoreSheet({
+                                storeName: row.storeName,
+                                fallbackTitle: row.storeName,
+                              })
+                            }
+                            className="text-left text-sm font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 min-w-0 truncate"
+                            style={{ color: "var(--spark-text)" }}
+                            title={`Inspect ${row.storeName}`}
+                          >
+                            {row.storeName}
+                          </button>
+                          <span
+                            className="tab-num font-semibold whitespace-nowrap shrink-0"
+                            style={
+                              mult != null && mult >= 1 && !isLowSample
+                                ? { color: "var(--spark-ok-ink)" }
+                                : META
+                            }
+                            title={
+                              isLowSample
+                                ? "Low sample (fewer than 3 validated receipts)"
+                                : undefined
+                            }
+                          >
+                            {mult != null ? (
+                              <>
+                                <span>{mult.toFixed(1)}×</span>
+                                {isLowSample ? (
+                                  <span
+                                    data-testid="rebates-low-sample-badge"
+                                    className="ml-1 text-[11px] font-normal"
+                                    style={META}
+                                  >
+                                    (n={row.validated})
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : (
+                              "—"
+                            )}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 tab-num">
+                          <div
+                            className="rounded-md px-2 py-1.5"
+                            style={{ background: "var(--spark-surface-2)" }}
+                          >
+                            <p className="text-[11px] m-0" style={META}>
+                              Validated / Sub
+                            </p>
+                            <p className="font-semibold m-0 mt-0.5">
+                              {row.validated} / {row.submitted}
+                              {appr != null ? (
+                                <span
+                                  className="ml-1 font-normal text-[11px]"
+                                  style={META}
+                                >
+                                  ({appr}%)
+                                </span>
+                              ) : null}
+                            </p>
+                          </div>
+                          <div
+                            className="rounded-md px-2 py-1.5"
+                            style={{ background: "var(--spark-surface-2)" }}
+                          >
+                            <p className="text-[11px] m-0" style={META}>
+                              Rebate paid
+                            </p>
+                            <p className="font-semibold m-0 mt-0.5">
+                              {fmtUsd(row.rebatePaid)}
+                            </p>
+                          </div>
+                          <div
+                            className="rounded-md px-2 py-1.5 col-span-2 flex items-center justify-between gap-2"
+                            style={{ background: "var(--spark-surface-2)" }}
+                          >
+                            <span className="text-[11px]" style={META}>
+                              Verified retail spend
+                            </span>
+                            <span className="font-semibold">
+                              {fmtUsd(row.receiptPurchaseTotal)}
+                            </span>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block max-h-[52vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
+                  <table className="w-full text-xs">
                   <thead
                     className="sticky top-0 z-[2] bg-[var(--spark-surface)]"
                     style={{ borderBottom: "1px solid var(--spark-border)" }}
@@ -1057,7 +1225,8 @@ const RebatesBody: React.FC<{
                     })}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </section>
 
@@ -1070,8 +1239,116 @@ const RebatesBody: React.FC<{
                   : "No SKU-matched receipt redemptions in this window yet."}
               </p>
             ) : (
-              <div className="max-h-[52vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
-                <table className="w-full text-xs">
+              <>
+                <div
+                  data-testid="rebates-skus-mobile-cards"
+                  className="md:hidden divide-y rounded-lg border border-[var(--spark-border)]"
+                >
+                  {sortedProducts.map((row) => {
+                    const appr = rebateRowApprovalPct(row.validated, row.submitted);
+                    const mult = rebateRowReturnMultiple(
+                      row.receiptPurchaseTotal,
+                      row.rebatePaid,
+                    );
+                    const isLowSample = row.validated < 3;
+                    return (
+                      <article
+                        key={row.productName}
+                        className="p-3 space-y-2 text-xs"
+                        style={{
+                          borderColor: "var(--spark-hairline, var(--spark-border))",
+                        }}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <Link
+                            to={`/reports/sku-scorecard?sku=${encodeURIComponent(row.productName)}`}
+                            className="text-sm font-semibold hover:underline no-underline min-w-0 truncate"
+                            style={{ color: "var(--spark-text)" }}
+                            title={`View ${row.productName} in SKU Scorecard`}
+                          >
+                            {row.productName}
+                          </Link>
+                          <span
+                            className="tab-num font-semibold whitespace-nowrap shrink-0"
+                            style={
+                              mult != null && mult >= 1 && !isLowSample
+                                ? { color: "var(--spark-ok-ink)" }
+                                : META
+                            }
+                            title={
+                              isLowSample
+                                ? "Low sample (fewer than 3 validated receipts)"
+                                : undefined
+                            }
+                          >
+                            {mult != null ? (
+                              <>
+                                <span>{mult.toFixed(1)}×</span>
+                                {isLowSample ? (
+                                  <span
+                                    data-testid="rebates-low-sample-badge"
+                                    className="ml-1 text-[11px] font-normal"
+                                    style={META}
+                                  >
+                                    (n={row.validated})
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : (
+                              "—"
+                            )}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 tab-num">
+                          <div
+                            className="rounded-md px-2 py-1.5"
+                            style={{ background: "var(--spark-surface-2)" }}
+                          >
+                            <p className="text-[11px] m-0" style={META}>
+                              Validated / Sub
+                            </p>
+                            <p className="font-semibold m-0 mt-0.5">
+                              {row.validated} / {row.submitted}
+                              {appr != null ? (
+                                <span
+                                  className="ml-1 font-normal text-[11px]"
+                                  style={META}
+                                >
+                                  ({appr}%)
+                                </span>
+                              ) : null}
+                            </p>
+                          </div>
+                          <div
+                            className="rounded-md px-2 py-1.5"
+                            style={{ background: "var(--spark-surface-2)" }}
+                          >
+                            <p className="text-[11px] m-0" style={META}>
+                              Rebate paid
+                            </p>
+                            <p className="font-semibold m-0 mt-0.5">
+                              {fmtUsd(row.rebatePaid)}
+                            </p>
+                          </div>
+                          <div
+                            className="rounded-md px-2 py-1.5 col-span-2 flex items-center justify-between gap-2"
+                            style={{ background: "var(--spark-surface-2)" }}
+                          >
+                            <span className="text-[11px]" style={META}>
+                              Verified retail spend
+                            </span>
+                            <span className="font-semibold">
+                              {fmtUsd(row.receiptPurchaseTotal)}
+                            </span>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block max-h-[52vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
+                  <table className="w-full text-xs">
                   <thead
                     className="sticky top-0 z-[2] bg-[var(--spark-surface)]"
                     style={{ borderBottom: "1px solid var(--spark-border)" }}
@@ -1218,7 +1495,8 @@ const RebatesBody: React.FC<{
                     })}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </section>
         </div>

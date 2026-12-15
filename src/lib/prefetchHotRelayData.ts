@@ -27,13 +27,24 @@ import { PilotQueriesRetailerPosPageQuery } from "@/api/queries/PilotQueriesReta
 import { PilotQueriesDemoCostsPageQuery } from "@/api/queries/PilotQueriesDemoCostsPageQuery";
 import { PitchDeckQueriesPhotoWallQuery } from "@/api/queries/PitchDeckQueries";
 import { EventPnlQuery } from "@/api/queries/EventPnlQuery";
+import { ReceiptCampaignAnalyticsQuery } from "@/api/queries/ClientRebatesQueries";
+import { EventTypeQuery } from "@/api/queries/EventTypeQuery";
+import { TenantCheckinCodeQuery } from "@/api/queries/TenantCheckinCodeQuery";
+import { WalkupShiftsQuery } from "@/api/queries/WalkupShiftsQuery";
+import { ReceiptCampaignsQuery } from "@/api/queries/ReceiptCampaignsQuery";
+import { UsersQuery } from "@/api/queries/UsersQuery";
+import { ComplianceDocumentsQueueQuery } from "@/api/queries/ComplianceDocumentsQueries";
+import { ClientsQuery } from "@/api/queries/ClientsQuery";
+import { AdminClientDirectoryQuery } from "@/api/queries/AdminClientDirectoryQuery";
 import { resolvePilotPeriod, type PilotRangeKey } from "@/pilot/pilotPeriodFilter";
 import {
   periodToPilotPeriodKey,
   useReportingPeriodStore,
 } from "@/store/reportingPeriodStore";
+import { useAuthStore } from "@/store/authStore";
 import { addDaysIso, opsTodayIso } from "@/utils/venueDay";
 import { INBOX_PAGE_SIZE } from "@/components/pages/inbox/inboxListFilters";
+import { PEOPLE_PAGE_SIZE } from "@/components/pages/people/peopleListFilters";
 import { accountMapPageSize } from "@/components/pages/map/accountMapPages";
 import { readCurrentTerritoryFilterArgs } from "@/store/territoryStore";
 import {
@@ -48,10 +59,13 @@ import {
   approvalsDecidedPrefetchVariables,
   approvalsQueuePrefetchVariables,
   clientDashboardRollupVariables,
+  complianceQueueDefaultVariables,
+  fieldSamplingEventTypesVariables,
   localYmd,
   programPerformanceStageVariables,
   programReportsConversionVariables,
   programReportsRollupVariables,
+  rebatesAnalyticsDefaultVariables,
   recapsListDefaultServerFilters,
   shelfVoiceCompetitorVariables,
   shelfVoiceDefaultVariables,
@@ -609,6 +623,97 @@ export function prefetchRouteDataOnIntent(
       startDate,
       endDate,
     })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/reports/rebates") {
+    const rawRange = (urlParams.get("range") || "").trim().toLowerCase();
+    const rawPeriod = (urlParams.get("period") || "").trim().toLowerCase();
+    const isExplicitRebateRange = (v: string) =>
+      VALID_PILOT_RANGES.has(v as PilotRangeKey) || v === "30" || v === "90";
+    const explicitRange = isExplicitRebateRange(rawRange)
+      ? rawRange
+      : isExplicitRebateRange(rawPeriod)
+        ? rawPeriod
+        : null;
+    const effectiveRange =
+      explicitRange ?? useReportingPeriodStore.getState().period ?? "90d";
+    void fetchQuery(
+      environment,
+      ReceiptCampaignAnalyticsQuery,
+      rebatesAnalyticsDefaultVariables(
+        String(tenantId),
+        effectiveRange,
+        urlParams.get("from") ?? "",
+        urlParams.get("to") ?? "",
+        urlParams.get("campaign") || null,
+      ),
+    )
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/field-sampling-report") {
+    void fetchQuery(
+      environment,
+      EventTypeQuery,
+      fieldSamplingEventTypesVariables(String(tenantId)),
+    )
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/walkups" && !isClient) {
+    void fetchQuery(environment, TenantCheckinCodeQuery, {
+      userUuid: useAuthStore.getState().user?.uuid ?? null,
+    })
+      .toPromise()
+      .catch(() => {});
+    void fetchQuery(environment, WalkupShiftsQuery, { status: null })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/receipts" && !isClient) {
+    void fetchQuery(environment, ReceiptCampaignsQuery, {
+      filters: { tenantId },
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/people") {
+    void fetchQuery(environment, UsersQuery, {
+      filters: { tenantId },
+      first: PEOPLE_PAGE_SIZE,
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/people/compliance" && !isClient) {
+    void fetchQuery(
+      environment,
+      ComplianceDocumentsQueueQuery,
+      complianceQueueDefaultVariables(),
+    )
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/clients" && !isClient) {
+    void fetchQuery(environment, ClientsQuery, { filters: {}, first: 500 })
+      .toPromise()
+      .catch(() => {});
+    void fetchQuery(environment, AdminClientDirectoryQuery, {})
       .toPromise()
       .catch(() => {});
   }

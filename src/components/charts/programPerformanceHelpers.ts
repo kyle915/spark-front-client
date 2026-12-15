@@ -844,3 +844,132 @@ export function buildChannelBreakdownRows(
   const total = combined.reduce((sum, item) => sum + item.value, 0);
   return { rows: combined, total };
 }
+
+const FORMULA_INJECTION_RE = /^[=+\-@\t\r]/;
+
+function escapeStageCsvCell(
+  value: string | number | null | undefined,
+): string {
+  if (value == null) return "";
+  if (typeof value === "number" && !Number.isFinite(value)) return "";
+  const raw = String(value);
+  const safe = FORMULA_INJECTION_RE.test(raw) ? `'${raw}` : raw;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+/**
+ * Formats a concise plain-text executive brief for the active ProgramPerformanceStage
+ * window, channel lens, KPI headline metrics, and top breakdown rows.
+ */
+export function formatStageExecutiveBrief(args: {
+  sectionTitle?: string;
+  friendlyDates: string;
+  channelLabel: string;
+  activeKpiLabel: string;
+  totalSampled: number;
+  sold: number;
+  convPct: number | null;
+  totalEvents: number;
+  avgPerEvent: number | null;
+  topBreakdownRows?: ReadonlyArray<{ label: string; value: number }>;
+}): string {
+  const heading = args.sectionTitle?.trim() || "Program performance";
+  const channelText = args.channelLabel.trim() || "All channels";
+  const lines: string[] = [
+    `${heading} — ${args.friendlyDates} (${channelText})`,
+    `Active view: ${args.activeKpiLabel}`,
+    `Consumers sampled: ${args.totalSampled.toLocaleString("en-US")}`,
+    `Units sold: ${args.sold > 0 ? args.sold.toLocaleString("en-US") : "—"}`,
+    `Conversion: ${args.convPct != null && Number.isFinite(args.convPct) ? `${args.convPct.toFixed(1)}%` : "—"}`,
+    `Events run: ${args.totalEvents.toLocaleString("en-US")}`,
+    `Avg / event: ${args.avgPerEvent != null && Number.isFinite(args.avgPerEvent) ? args.avgPerEvent.toLocaleString("en-US") : "—"}`,
+  ];
+
+  const topRows = (args.topBreakdownRows ?? [])
+    .filter((row) => row.label.trim().length > 0 && Number.isFinite(row.value))
+    .slice(0, 5);
+  if (topRows.length > 0) {
+    lines.push("", `Top ${args.activeKpiLabel}:`);
+    for (const row of topRows) {
+      const formattedVal = /%|conversion/i.test(args.activeKpiLabel)
+        ? `${row.value.toFixed(1)}%`
+        : row.value.toLocaleString("en-US");
+      lines.push(`- ${row.label.trim()}: ${formattedVal}`);
+    }
+  }
+
+  return lines.join("\n");
+}
+
+/**
+ * Builds a formula-injection-safe RFC 4180 CSV containing the stage KPI summary
+ * and the active breakdown table rows.
+ */
+export function buildStageBreakdownCsv(args: {
+  friendlyDates: string;
+  channelLabel: string;
+  activeKpiLabel: string;
+  totalSampled: number;
+  sold: number;
+  convPct: number | null;
+  totalEvents: number;
+  avgPerEvent: number | null;
+  breakdownHeader: string;
+  rows: ReadonlyArray<{
+    label: string;
+    value: number;
+    secondary?: string | number | null;
+  }>;
+}): string {
+  const rowLine = (cells: ReadonlyArray<string | number | null | undefined>) =>
+    cells.map(escapeStageCsvCell).join(",");
+
+  const lines: string[] = [
+    rowLine(["Metric", "Value"]),
+    rowLine(["Date Range", args.friendlyDates]),
+    rowLine(["Channel", args.channelLabel]),
+    rowLine(["Active KPI", args.activeKpiLabel]),
+    rowLine(["Consumers Sampled", args.totalSampled]),
+    rowLine(["Units Sold", args.sold]),
+    rowLine([
+      "Conversion %",
+      args.convPct != null && Number.isFinite(args.convPct)
+        ? `${args.convPct.toFixed(1)}%`
+        : "",
+    ]),
+    rowLine(["Events Run", args.totalEvents]),
+    rowLine([
+      "Avg / Event",
+      args.avgPerEvent != null && Number.isFinite(args.avgPerEvent)
+        ? args.avgPerEvent
+        : "",
+    ]),
+    "",
+  ];
+
+  const hasSecondary = args.rows.some(
+    (r) => r.secondary != null && r.secondary !== "",
+  );
+  lines.push(
+    rowLine(
+      hasSecondary
+        ? [args.breakdownHeader, args.activeKpiLabel, "Secondary"]
+        : [args.breakdownHeader, args.activeKpiLabel],
+    ),
+  );
+
+  for (const row of args.rows) {
+    lines.push(
+      rowLine(
+        hasSecondary
+          ? [row.label, row.value, row.secondary ?? ""]
+          : [row.label, row.value],
+      ),
+    );
+  }
+
+  return lines.join("\n");
+}

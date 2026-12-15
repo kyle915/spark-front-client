@@ -5,6 +5,7 @@ export interface LeafTabOption<T extends string> {
   label: React.ReactNode;
   title?: string;
   count?: number | null;
+  testId?: string;
 }
 
 /**
@@ -105,6 +106,7 @@ export function LeafTabs<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
+            data-testid={opt.testId}
             title={opt.title}
             onClick={() => onChange(opt.key)}
             onKeyDown={(e) => handleKeyDown(e, idx)}

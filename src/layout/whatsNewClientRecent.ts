@@ -14,6 +14,18 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14s72",
+    date: "December 14, 2026",
+    title:
+      "One-Click Chart Briefs, Mobile Product & Shelf Cards, Quick Date & Shift Presets & Faster Report Loads",
+    items: [
+      "Performance chart briefs & exports — Switched channel and breakdown views on the main performance stage to smooth sliding tabs, and added one-click Copy Brief and CSV download actions right in the chart header.",
+      "Mobile Product, Shelf & Rebate cards — SKU Scorecard, Shelf & Voice, Rebates & Trial, and Field Sampling now switch cleanly to stacked mobile cards on phones, alongside campaign status tabs and a Copy Field Brief summary.",
+      "Faster date, time & address pickers — Added Today, Tomorrow, and +7d date chips, one-click common demo time presets, full keyboard address navigation, and crisp light and dark contrast across shared form pickers.",
+      "Instant Plan briefs & report preloading — Added one-click Copy Plan Brief and mobile list cards on Plans, while hovering Rebates, Field Sampling, and People links now preloads data quietly before you click.",
+    ],
+  },
+  {
     id: "2026-12-14s71",
     date: "December 14, 2026",
     title:

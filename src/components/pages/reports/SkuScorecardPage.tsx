@@ -804,6 +804,7 @@ export const SkuScorecardTable: React.FC<{
   items: readonly SkuScorecardItemWithBases[];
   totalCount: number;
   activeComparisonIds: readonly string[];
+  winners?: DeckWinners;
   sortKey: SkuSortKey;
   sortDir: SkuSortDir;
   skuSearch: string;
@@ -816,6 +817,7 @@ export const SkuScorecardTable: React.FC<{
   items,
   totalCount,
   activeComparisonIds,
+  winners,
   sortKey,
   sortDir,
   skuSearch,
@@ -825,6 +827,10 @@ export const SkuScorecardTable: React.FC<{
   onSort,
   onToggleSku,
 }) => {
+  const effectiveWinners = useMemo(
+    () => winners ?? computeDeckWinners(items),
+    [winners, items],
+  );
   const maxSamples = useMemo(
     () => items.reduce((m, i) => Math.max(m, i.samplesCount), 0),
     [items],
@@ -945,12 +951,7 @@ export const SkuScorecardTable: React.FC<{
               onChange={(e) => onSkuSearchChange(e.target.value)}
               placeholder="Filter SKUs, pack size, retailer…"
               aria-label="Filter SKUs"
-              className="rounded-lg pl-8 pr-7 py-1.5 text-xs w-56 sm:w-64 outline-none"
-              style={{
-                background: "var(--spark-field-bg, var(--spark-surface))",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
+              className="spark-input rounded-lg pl-8 pr-7 py-1.5 text-xs w-56 sm:w-64 outline-none"
             />
             {skuSearch ? (
               <button
@@ -1085,8 +1086,347 @@ export const SkuScorecardTable: React.FC<{
         </div>
       ) : null}
 
-      <div className="spark-card overflow-x-auto max-h-[68vh] overflow-y-auto">
-        <table className="w-full text-sm border-collapse">
+      <div className="spark-card overflow-hidden">
+        {/* Mobile stacked SKU cards */}
+        <div
+          data-testid="sku-scorecard-mobile-cards"
+          className="md:hidden divide-y"
+          style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          {items.length === 0 ? (
+            <div
+              className="px-4 py-8 text-center text-xs"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              No SKUs match “{skuSearch.trim()}”.{" "}
+              <button
+                type="button"
+                onClick={() => onSkuSearchChange("")}
+                className="underline font-semibold cursor-pointer bg-transparent border-0 p-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Clear filter
+              </button>
+            </div>
+          ) : (
+            items.map((item) => {
+              const inDeck = activeComparisonIds.includes(item.productId);
+              const topRetailer = item.topRetailers[0];
+              const topTheme = item.feedbackThemes[0];
+              const lowSample = isLowSampleDemoCount(item.demosCount);
+              const isLeader =
+                effectiveWinners.unitsPerDemoMaxId === item.productId ||
+                effectiveWinners.conversionMaxId === item.productId ||
+                effectiveWinners.unitsSoldMaxId === item.productId;
+              const convTint = lowSample
+                ? undefined
+                : rateCellTintStyle(
+                    computeRateTintAlpha(item.conversionPct, convRange),
+                    showRateColors,
+                  );
+              const firstTimeTint = lowSample
+                ? undefined
+                : rateCellTintStyle(
+                    computeRateTintAlpha(item.firstTimePct, firstTimeRange),
+                    showRateColors,
+                  );
+              const initials = item.productName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w.charAt(0).toUpperCase())
+                .join("");
+
+              return (
+                <article
+                  key={item.productId}
+                  className="p-3.5 space-y-3"
+                  style={{
+                    borderColor: "var(--spark-hairline, var(--spark-border))",
+                    background: inDeck
+                      ? "var(--spark-surface-2)"
+                      : "var(--spark-surface)",
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <div
+                        className="w-10 h-10 rounded-lg overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border: "1px solid var(--spark-border)",
+                          color: "var(--spark-text-secondary)",
+                        }}
+                      >
+                        {item.imageUrl ? (
+                          <SparkThumb
+                            sources={[
+                              directThumbUrl(item.imageUrl, 400),
+                              item.imageUrl,
+                            ]}
+                            alt={item.productName}
+                            unavailableLabel={initials || "SKU"}
+                          />
+                        ) : (
+                          <span>{initials || "SKU"}</span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className="text-sm font-semibold truncate m-0"
+                          style={{ color: "var(--spark-text)" }}
+                          title={item.productName}
+                        >
+                          {item.productName}
+                        </p>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                          {item.category ? (
+                            <span className="chip chip-sm chip-muted">
+                              {item.category}
+                            </span>
+                          ) : null}
+                          {isLeader ? <LeaderPill /> : null}
+                          {lowSample ? (
+                            <span
+                              data-testid="sku-low-sample-badge"
+                              className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                              style={{
+                                background: "var(--spark-surface-2)",
+                                color: "var(--spark-text-meta)",
+                                border: "1px solid var(--spark-border)",
+                              }}
+                              title="Low sample (fewer than 3 demos)"
+                            >
+                              Low sample · n={item.demosCount}
+                            </span>
+                          ) : (
+                            <span
+                              className="text-xs tab-num"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              {item.demosCount.toLocaleString("en-US")} demos
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      aria-pressed={inDeck}
+                      onClick={() => onToggleSku(item.productId)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition"
+                      style={
+                        inDeck
+                          ? {
+                              background: "var(--spark-lime)",
+                              color: "var(--spark-on-accent)",
+                              border: "1px solid var(--spark-lime)",
+                            }
+                          : {
+                              background: "var(--spark-surface)",
+                              color: "var(--spark-text-secondary)",
+                              border: "1px solid var(--spark-border)",
+                            }
+                      }
+                    >
+                      {inDeck ? (
+                        <Check
+                          size={12}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <span>{inDeck ? "Comparing" : "Compare"}</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 tab-num text-xs">
+                    <div
+                      className="rounded-lg px-2.5 py-2"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border:
+                          "1px solid var(--spark-hairline, var(--spark-border))",
+                      }}
+                    >
+                      <p
+                        className="text-[11px] m-0"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Units / Demo
+                      </p>
+                      <p
+                        className="text-sm font-bold m-0 mt-0.5"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {item.unitsPerDemo != null
+                          ? item.unitsPerDemo.toFixed(1)
+                          : "—"}
+                      </p>
+                    </div>
+
+                    <div
+                      className="rounded-lg px-2.5 py-2"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border:
+                          "1px solid var(--spark-hairline, var(--spark-border))",
+                      }}
+                    >
+                      <p
+                        className="text-[11px] m-0"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Conversion %
+                      </p>
+                      <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                        <span
+                          className={`text-sm font-bold ${convTint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
+                          style={{
+                            color: "var(--spark-text)",
+                            ...(convTint ?? {}),
+                          }}
+                        >
+                          {item.conversionPct != null
+                            ? `${item.conversionPct.toFixed(1)}%`
+                            : "—"}
+                        </span>
+                        {item.conversionDeltaPp != null ? (
+                          <span
+                            className="text-[11px] font-medium"
+                            style={{
+                              color:
+                                item.conversionDeltaPp > 0.2
+                                  ? "var(--spark-ok-ink)"
+                                  : item.conversionDeltaPp < -0.2
+                                    ? "var(--spark-orange)"
+                                    : "var(--spark-text-meta)",
+                            }}
+                          >
+                            {item.conversionDeltaPp > 0 ? "+" : ""}
+                            {item.conversionDeltaPp.toFixed(1)}pp
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div
+                      className="rounded-lg px-2.5 py-2"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border:
+                          "1px solid var(--spark-hairline, var(--spark-border))",
+                      }}
+                    >
+                      <p
+                        className="text-[11px] m-0"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Units Sold
+                      </p>
+                      <div className="flex items-baseline gap-1.5 mt-0.5">
+                        <span
+                          className="text-sm font-bold"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {item.unitsSold.toLocaleString("en-US")}
+                        </span>
+                        {item.unitsDeltaPct != null ? (
+                          <span
+                            className="text-[11px] font-medium"
+                            style={{
+                              color:
+                                item.unitsDeltaPct > 0.5
+                                  ? "var(--spark-ok-ink)"
+                                  : item.unitsDeltaPct < -0.5
+                                    ? "var(--spark-orange)"
+                                    : "var(--spark-text-meta)",
+                            }}
+                          >
+                            {item.unitsDeltaPct > 0 ? "+" : ""}
+                            {item.unitsDeltaPct.toFixed(0)}%
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div
+                      className="rounded-lg px-2.5 py-2"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border:
+                          "1px solid var(--spark-hairline, var(--spark-border))",
+                      }}
+                    >
+                      <p
+                        className="text-[11px] m-0"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Samples
+                      </p>
+                      <p
+                        className="text-sm font-bold m-0 mt-0.5"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {item.samplesCount.toLocaleString("en-US")}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span
+                      className="inline-flex items-center gap-1 tab-num"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      <span>First-Time %</span>
+                      <span
+                        className={`font-semibold ${firstTimeTint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
+                        style={{
+                          color: "var(--spark-text)",
+                          ...(firstTimeTint ?? {}),
+                        }}
+                      >
+                        {item.firstTimePct != null
+                          ? `${item.firstTimePct.toFixed(1)}%`
+                          : "—"}
+                      </span>
+                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                      {topRetailer ? (
+                        <span
+                          className="chip chip-sm chip-muted inline-flex items-center gap-1 max-w-[11rem]"
+                          title={topRetailer.retailerName}
+                        >
+                          <Store
+                            size={11}
+                            strokeWidth={1.75}
+                            className="shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            {topRetailer.retailerName}
+                          </span>
+                        </span>
+                      ) : null}
+                      {topTheme ? (
+                        <span
+                          className={`${sentimentChipClass(topTheme.sentiment)} max-w-[12rem]`}
+                          title={topTheme.label}
+                        >
+                          <span className="truncate">{topTheme.label}</span>
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop full SKU table */}
+        <div className="hidden md:block overflow-x-auto max-h-[68vh] overflow-y-auto">
+          <table className="w-full text-sm border-collapse">
           <thead>
             <tr
               className="sticky top-0 z-[2] text-left text-xs"
@@ -1508,6 +1848,7 @@ export const SkuScorecardTable: React.FC<{
             </tfoot>
           ) : null}
         </table>
+        </div>
       </div>
     </section>
   );
@@ -2091,14 +2432,8 @@ export default function SkuScorecardPage() {
                       type="date"
                       value={uiCustomFrom}
                       onChange={(e) => handleCustomFrom(e.target.value)}
-                      className="rounded-lg px-2.5 py-1.5"
-                      style={{
-                        background:
-                          "var(--spark-field-bg, var(--spark-surface))",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                        colorScheme: inputColorScheme(),
-                      }}
+                      className="spark-input rounded-lg px-2.5 py-1.5"
+                      style={{ colorScheme: inputColorScheme() }}
                     />
                   </label>
                   <label className="inline-flex items-center gap-1.5">
@@ -2107,14 +2442,8 @@ export default function SkuScorecardPage() {
                       type="date"
                       value={uiCustomTo}
                       onChange={(e) => handleCustomTo(e.target.value)}
-                      className="rounded-lg px-2.5 py-1.5"
-                      style={{
-                        background:
-                          "var(--spark-field-bg, var(--spark-surface))",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                        colorScheme: inputColorScheme(),
-                      }}
+                      className="spark-input rounded-lg px-2.5 py-1.5"
+                      style={{ colorScheme: inputColorScheme() }}
                     />
                   </label>
                 </div>
