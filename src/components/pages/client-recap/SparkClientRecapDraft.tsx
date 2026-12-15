@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { commitMutation, fetchQuery } from "react-relay";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Check, Copy, Search } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkConfirm from "@/shared/SparkConfirm";
-import { LeafTabs } from "@/motion/LeafTabs";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import environment from "@/api/relay/environment";
 import {
+  ClientRecapDecksQuery,
   ClientRecapDraftPdfQuery,
   ClientRecapDraftQuery,
   ClientRecapDraftsQuery,
 } from "@/api/queries/ClientRecapDraftQuery";
 import type { ClientRecapDraftQuery as DraftQueryType } from "@api/queries/__generated__/ClientRecapDraftQuery.graphql";
+import type { ClientRecapDraftQueryDecksQuery as DecksQueryType } from "@api/queries/__generated__/ClientRecapDraftQueryDecksQuery.graphql";
 import type { ClientRecapDraftQueryListQuery as DraftsQueryType } from "@api/queries/__generated__/ClientRecapDraftQueryListQuery.graphql";
 import type { ClientRecapDraftQueryPdfQuery as PdfQueryType } from "@api/queries/__generated__/ClientRecapDraftQueryPdfQuery.graphql";
 import {
@@ -50,19 +53,190 @@ import {
   type DraftText,
 } from "./clientRecapDraft";
 import { downloadPdf } from "./downloadPdf";
-import { downloadClientRecapDeckPptx } from "./clientRecapDeckPptx";
 
 type Draft = NonNullable<DraftQueryType["response"]["clientRecapDraft"]["draft"]>;
 type DraftSummary = DraftsQueryType["response"]["clientRecapDrafts"][number];
+type ReadyDeckSummary = DecksQueryType["response"]["clientRecapDecks"][number];
 
-const fieldStyle: React.CSSProperties = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-surface)",
-  color: "var(--spark-text)",
-  borderRadius: "var(--spark-radius-control, 8px)",
-  padding: "8px 10px",
-  fontSize: 14,
-  minHeight: 38,
+type DatePresetKey = "7d" | "30d" | "last_month" | "qtd" | "custom";
+type SavedDraftStatus = "draft" | "ready" | "sent";
+type SavedDraftFilter = "all" | SavedDraftStatus;
+
+const DATE_PRESET_TABS: readonly LeafTabOption<DatePresetKey>[] = [
+  { key: "7d", label: "Last 7d" },
+  { key: "30d", label: "Last 30d" },
+  { key: "last_month", label: "Last month" },
+  { key: "qtd", label: "QTD" },
+  { key: "custom", label: "Custom" },
+];
+
+const SENT_DECKS_STORAGE_KEY = "spark.clientRecapDeckSentUuids";
+
+const readSentDeckUuids = (): Set<string> => {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = window.localStorage.getItem(SENT_DECKS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((v): v is string => typeof v === "string"));
+  } catch {
+    return new Set();
+  }
+};
+
+const writeSentDeckUuid = (uuid: string, sent: boolean): void => {
+  if (typeof window === "undefined") return;
+  try {
+    const set = readSentDeckUuids();
+    if (sent) set.add(uuid);
+    else set.delete(uuid);
+    window.localStorage.setItem(
+      SENT_DECKS_STORAGE_KEY,
+      JSON.stringify(Array.from(set)),
+    );
+  } catch {
+    // Ignore storage errors (private mode / quota).
+  }
+};
+
+const toYmd = (d: Date): string => {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+const rangeForPreset = (
+  preset: Exclude<DatePresetKey, "custom">,
+  today: Date = new Date(),
+): { start: string; end: string } => {
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (preset === "7d") {
+    const start = new Date(end);
+    start.setDate(start.getDate() - 7);
+    return { start: toYmd(start), end: toYmd(end) };
+  }
+  if (preset === "30d") {
+    const start = new Date(end);
+    start.setDate(start.getDate() - 30);
+    return { start: toYmd(start), end: toYmd(end) };
+  }
+  if (preset === "last_month") {
+    const start = new Date(end.getFullYear(), end.getMonth() - 1, 1);
+    const lastDay = new Date(end.getFullYear(), end.getMonth(), 0);
+    return { start: toYmd(start), end: toYmd(lastDay) };
+  }
+  const quarterStartMonth = Math.floor(end.getMonth() / 3) * 3;
+  const start = new Date(end.getFullYear(), quarterStartMonth, 1);
+  return { start: toYmd(start), end: toYmd(end) };
+};
+
+const inferPreset = (
+  start: string,
+  end: string,
+  today: Date = new Date(),
+): DatePresetKey => {
+  for (const key of ["7d", "30d", "last_month", "qtd"] as const) {
+    const candidate = rangeForPreset(key, today);
+    if (candidate.start === start && candidate.end === end) return key;
+  }
+  return "custom";
+};
+
+const savedStatusLabel = (status: SavedDraftStatus): string => {
+  if (status === "sent") return "Sent";
+  if (status === "ready") return "Ready";
+  return "Draft";
+};
+
+const savedStatusChipClass = (status: SavedDraftStatus): string => {
+  if (status === "sent") return "chip-sky";
+  if (status === "ready") return "chip-lime";
+  return "chip-muted";
+};
+
+const buildClientEmailSummary = ({
+  title,
+  tenantName,
+  period,
+  deckNumbers,
+  summary,
+  takeaways,
+  nextSteps,
+}: {
+  title: string;
+  tenantName: string;
+  period: string;
+  deckNumbers: ReadonlyArray<{ readonly label: string; readonly value: number }>;
+  summary: string;
+  takeaways: readonly string[];
+  nextSteps: readonly string[];
+}): string => {
+  const lines: string[] = [];
+  const cleanTitle = title.trim() || "Client Recap Deck";
+  lines.push(
+    tenantName && !cleanTitle.toLowerCase().includes(tenantName.toLowerCase())
+      ? `${tenantName} — ${cleanTitle}`
+      : cleanTitle,
+  );
+  if (period.trim()) {
+    lines.push(`Period: ${period.trim()}`);
+  }
+
+  if (deckNumbers.length > 0) {
+    lines.push("", "Headline Metrics:");
+    for (const metric of deckNumbers) {
+      lines.push(`• ${metric.label}: ${metric.value.toLocaleString("en-US")}`);
+    }
+  }
+
+  const trimmedSummary = summary.trim();
+  if (trimmedSummary) {
+    lines.push("", "Summary:", trimmedSummary);
+  }
+
+  const cleanedTakeaways = cleanTakeaways(takeaways);
+  if (cleanedTakeaways.length > 0) {
+    lines.push("", "Key Takeaways:");
+    for (const item of cleanedTakeaways) {
+      lines.push(`• ${item}`);
+    }
+  }
+
+  const cleanedNextSteps = cleanNextSteps(nextSteps);
+  if (cleanedNextSteps.length > 0) {
+    lines.push("", "Next Steps:");
+    cleanedNextSteps.forEach((step, idx) => {
+      lines.push(`${idx + 1}. ${step}`);
+    });
+  }
+
+  return lines.join("\n");
+};
+
+const copyTextToClipboard = async (text: string): Promise<boolean> => {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback.
+    }
+  }
+  if (typeof document === "undefined") return false;
+  try {
+    const el = document.createElement("textarea");
+    el.value = text;
+    el.setAttribute("readonly", "");
+    el.style.position = "fixed";
+    el.style.opacity = "0";
+    document.body.appendChild(el);
+    el.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(el);
+    return ok;
+  } catch {
+    return false;
+  }
 };
 
 const meta: React.CSSProperties = { color: "var(--spark-text-meta)" };
@@ -106,23 +280,54 @@ const StartDraft: React.FC = () => {
   );
   const [start, setStart] = useState(first.start);
   const [end, setEnd] = useState(first.end);
+  const [preset, setPreset] = useState<DatePresetKey>(() =>
+    inferPreset(first.start, first.end),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [recent, setRecent] = useState<readonly DraftSummary[]>([]);
+  const [readyDecks, setReadyDecks] = useState<readonly ReadyDeckSummary[]>([]);
+  const [statusFilter, setStatusFilter] = useState<SavedDraftFilter>("all");
+  const [draftSearch, setDraftSearch] = useState("");
 
   useEffect(() => {
     if (!tenantId) return;
     let live = true;
-    fetchQuery<DraftsQueryType>(environment, ClientRecapDraftsQuery, { tenantId: String(tenantId) })
-      .toPromise()
-      .then((data) => {
-        if (live) setRecent(data?.clientRecapDrafts ?? []);
-      })
-      .catch(() => undefined);
+    const tid = String(tenantId);
+    Promise.all([
+      fetchQuery<DraftsQueryType>(environment, ClientRecapDraftsQuery, { tenantId: tid })
+        .toPromise()
+        .catch(() => null),
+      fetchQuery<DecksQueryType>(environment, ClientRecapDecksQuery, { tenantId: tid })
+        .toPromise()
+        .catch(() => null),
+    ]).then(([draftsData, decksData]) => {
+      if (!live) return;
+      setRecent(draftsData?.clientRecapDrafts ?? []);
+      setReadyDecks(decksData?.clientRecapDecks ?? []);
+    });
     return () => {
       live = false;
     };
   }, [tenantId]);
+
+  const handlePresetChange = (next: DatePresetKey) => {
+    setPreset(next);
+    if (next === "custom") return;
+    const range = rangeForPreset(next);
+    setStart(range.start);
+    setEnd(range.end);
+  };
+
+  const handleStartChange = (nextStart: string) => {
+    setStart(nextStart);
+    setPreset(inferPreset(nextStart, end));
+  };
+
+  const handleEndChange = (nextEnd: string) => {
+    setEnd(nextEnd);
+    setPreset(inferPreset(start, nextEnd));
+  };
 
   const problem = rangeProblem(start, end);
 
@@ -149,6 +354,62 @@ const StartDraft: React.FC = () => {
     });
   };
 
+  const recentWithStatus = useMemo(() => {
+    const readyByUuid = new Map(readyDecks.map((d) => [d.uuid, d]));
+    const sentUuids = readSentDeckUuids();
+    return recent.map((d) => {
+      const ready = readyByUuid.get(d.uuid);
+      const status: SavedDraftStatus = ready
+        ? sentUuids.has(d.uuid)
+          ? "sent"
+          : "ready"
+        : "draft";
+      return {
+        ...d,
+        status,
+        readyAt: ready?.readyAt ?? "",
+      };
+    });
+  }, [recent, readyDecks]);
+
+  const statusCounts = useMemo(() => {
+    const counts = { all: recentWithStatus.length, draft: 0, ready: 0, sent: 0 };
+    for (const d of recentWithStatus) {
+      counts[d.status] += 1;
+    }
+    return counts;
+  }, [recentWithStatus]);
+
+  const statusTabs = useMemo<readonly LeafTabOption<SavedDraftFilter>[]>(
+    () => [
+      { key: "all", label: "All", count: statusCounts.all },
+      { key: "draft", label: "Draft", count: statusCounts.draft },
+      { key: "ready", label: "Ready", count: statusCounts.ready },
+      { key: "sent", label: "Sent", count: statusCounts.sent },
+    ],
+    [statusCounts],
+  );
+
+  const visibleDrafts = useMemo(() => {
+    const q = draftSearch.trim().toLowerCase();
+    return recentWithStatus.filter((d) => {
+      if (statusFilter !== "all" && d.status !== statusFilter) return false;
+      if (!q) return true;
+      const hay = [
+        d.title || "Client recap deck",
+        d.period,
+        d.tenantName,
+        d.status,
+        savedStatusLabel(d.status),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [recentWithStatus, statusFilter, draftSearch]);
+
+  const hasDraftFilter = statusFilter !== "all" || Boolean(draftSearch.trim());
+
   return (
     <Layout>
       <div className="space-y-5 max-w-3xl spark-scale">
@@ -162,88 +423,179 @@ const StartDraft: React.FC = () => {
             Choose a client first.
           </p>
         ) : (
-          <div className="spark-card p-5 space-y-4">
-            <div className="flex items-end gap-3 flex-wrap">
-              <div>
-                <Label htmlFor="draft-start">From</Label>
-                <input
-                  id="draft-start"
-                  type="date"
-                  value={start}
-                  max={end || undefined}
-                  onChange={(e) => setStart(e.target.value)}
-                  style={{ ...fieldStyle, colorScheme: inputColorScheme() }}
+          <>
+            <div className="spark-card p-5 space-y-4">
+              <div className="space-y-2">
+                <span className="label-mini block" style={meta}>
+                  Date window
+                </span>
+                <LeafTabs
+                  size="sm"
+                  ariaLabel="Quick date presets for client recap deck"
+                  options={DATE_PRESET_TABS}
+                  value={preset}
+                  onChange={handlePresetChange}
                 />
               </div>
-              <div>
-                <Label htmlFor="draft-end">To</Label>
-                <input
-                  id="draft-end"
-                  type="date"
-                  value={end}
-                  min={start || undefined}
-                  onChange={(e) => setEnd(e.target.value)}
-                  style={{ ...fieldStyle, colorScheme: inputColorScheme() }}
-                />
-              </div>
-              <button
-                type="button"
-                className="spark-btn-primary"
-                onClick={create}
-                disabled={busy || Boolean(problem)}
-              >
-                {busy ? "Building…" : "Build the deck"}
-              </button>
-            </div>
-            {problem ? (
-              <p className="text-sm" style={meta}>
-                {problem}
-              </p>
-            ) : null}
-            {busy ? (
-              <p className="text-sm" style={secondary} role="status">
-                Pulling the numbers, photos and consumer comments and writing a first draft. This
-                can take up to a minute. For a big program the summary is finished in the
-                background.
-              </p>
-            ) : null}
-            {error ? (
-              <p className="text-sm" role="alert" style={{ color: "var(--spark-flag-ink)" }}>
-                {error}
-              </p>
-            ) : null}
-            <p className="text-xs" style={meta}>
-              Built from approved recaps only, with no-product visits left out of the demo count.
-              Only Ignite staff see it until you mark it ready; nothing is emailed.
-            </p>
-          </div>
-        )}
 
-        {recent.length > 0 ? (
-          <div className="spark-card p-5">
-            <SectionTitle>Recent decks</SectionTitle>
-            <ul className="list-none p-0 m-0 mt-2">
-              {recent.map((d) => (
-                <li
-                  key={d.uuid}
-                  className="flex items-baseline justify-between gap-3 py-2"
-                  style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+              <div className="flex items-end gap-3 flex-wrap">
+                <div>
+                  <Label htmlFor="draft-start">From</Label>
+                  <input
+                    id="draft-start"
+                    type="date"
+                    value={start}
+                    max={end || undefined}
+                    onChange={(e) => handleStartChange(e.target.value)}
+                    className="spark-input rounded-lg px-3 py-2 text-sm min-h-[38px]"
+                    style={{ colorScheme: inputColorScheme() }}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="draft-end">To</Label>
+                  <input
+                    id="draft-end"
+                    type="date"
+                    value={end}
+                    min={start || undefined}
+                    onChange={(e) => handleEndChange(e.target.value)}
+                    className="spark-input rounded-lg px-3 py-2 text-sm min-h-[38px]"
+                    style={{ colorScheme: inputColorScheme() }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="spark-btn-primary"
+                  onClick={create}
+                  disabled={busy || Boolean(problem)}
                 >
-                  <Link
-                    to={`/reports/client-recap/${d.uuid}`}
-                    className="text-sm font-semibold hover:underline"
-                    style={{ color: "var(--spark-text)" }}
+                  {busy ? "Building…" : "Build the deck"}
+                </button>
+              </div>
+              {problem ? (
+                <p className="text-sm" style={meta}>
+                  {problem}
+                </p>
+              ) : null}
+              {busy ? (
+                <p className="text-sm" style={secondary} role="status">
+                  Pulling the numbers, photos and consumer comments and writing a first draft. This
+                  can take up to a minute. For a big program the summary is finished in the
+                  background.
+                </p>
+              ) : null}
+              {error ? (
+                <p className="text-sm" role="alert" style={{ color: "var(--spark-flag-ink)" }}>
+                  {error}
+                </p>
+              ) : null}
+              <p className="text-xs" style={meta}>
+                Built from approved recaps only, with no-product visits left out of the demo count.
+                Only Ignite staff see it until you mark it ready; nothing is emailed.
+              </p>
+            </div>
+
+            <div className="spark-card p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <SectionTitle>Recent decks</SectionTitle>
+                <span className="text-xs tab-num" style={meta}>
+                  {visibleDrafts.length} of {recentWithStatus.length}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <LeafTabs
+                  size="sm"
+                  ariaLabel="Filter saved recap decks by status"
+                  options={statusTabs}
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                />
+                <div className="flex items-center gap-2 flex-wrap">
+                  <label className="relative flex items-center">
+                    <Search
+                      size={13}
+                      strokeWidth={1.75}
+                      className="absolute left-2.5 pointer-events-none"
+                      style={meta}
+                    />
+                    <input
+                      type="search"
+                      data-testid="client-recap-drafts-search-input"
+                      value={draftSearch}
+                      onChange={(e) => setDraftSearch(e.target.value)}
+                      placeholder="Search title, window, or status…"
+                      aria-label="Search recent recap decks"
+                      className="spark-input rounded-lg pl-8 pr-3 py-1.5 text-xs w-56"
+                    />
+                  </label>
+                  {hasDraftFilter ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter("all");
+                        setDraftSearch("");
+                      }}
+                      className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold"
+                    >
+                      Reset
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              {recentWithStatus.length === 0 ? (
+                <p className="text-sm pt-2 m-0" style={meta}>
+                  No saved decks yet — pick a date window above to build your first deck.
+                </p>
+              ) : visibleDrafts.length === 0 ? (
+                <div className="py-5 text-center space-y-2">
+                  <p className="text-sm m-0" style={secondary}>
+                    No saved decks match the current search or status filter.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter("all");
+                      setDraftSearch("");
+                    }}
+                    className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
                   >
-                    {d.title || "Client recap deck"}
-                  </Link>
-                  <span className="text-xs" style={meta}>
-                    {d.period}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+                    Reset filters
+                  </button>
+                </div>
+              ) : (
+                <ul className="list-none p-0 m-0">
+                  {visibleDrafts.map((d) => (
+                    <li
+                      key={d.uuid}
+                      className="flex items-center justify-between gap-3 py-2.5 flex-wrap"
+                      style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+                    >
+                      <div className="min-w-0 flex items-center gap-2.5">
+                        <Link
+                          to={`/reports/client-recap/${d.uuid}`}
+                          className="text-sm font-semibold hover:underline truncate"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {d.title || "Client recap deck"}
+                        </Link>
+                        <span
+                          className={`chip chip-sm shrink-0 ${savedStatusChipClass(d.status)}`}
+                        >
+                          {savedStatusLabel(d.status)}
+                        </span>
+                      </div>
+                      <span className="text-xs shrink-0" style={meta}>
+                        {d.period}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </Layout>
   );
@@ -322,7 +674,11 @@ const PhotoPicker: React.FC<{
             { key: "all", label: "All photos" },
           ]}
         />
-        <button type="button" className="text-sm underline ml-auto cursor-pointer" style={secondary} onClick={onClose}>
+        <button
+          type="button"
+          className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold ml-auto"
+          onClick={onClose}
+        >
           Done
         </button>
       </div>
@@ -431,12 +787,11 @@ const LineList: React.FC<{
             value={line}
             rows={2}
             onChange={(e) => onChange(lines.map((t, j) => (j === i ? e.target.value : t)))}
-            style={{ ...fieldStyle, flex: 1, lineHeight: 1.45, resize: "vertical" }}
+            className="spark-input flex-1 rounded-lg px-3 py-2 text-sm leading-relaxed resize-y"
           />
           <button
             type="button"
-            className="text-xs underline pt-2"
-            style={meta}
+            className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs mt-0.5 shrink-0"
             onClick={() => onChange(lines.filter((_, j) => j !== i))}
           >
             Remove
@@ -447,8 +802,7 @@ const LineList: React.FC<{
     {lines.length < max ? (
       <button
         type="button"
-        className="text-sm underline mt-2"
-        style={secondary}
+        className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold mt-2.5"
         onClick={() => onChange([...lines, ""])}
       >
         {addLabel}
@@ -565,8 +919,18 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
   const sharing = sharingMode !== null;
   const [downloading, setDownloading] = useState(false);
   const [downloadingPptx, setDownloadingPptx] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const [picking, setPicking] = useState(false);
   const [pendingLeaveTo, setPendingLeaveTo] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const apply = useCallback((d: Draft) => {
     const loadedPhotos = d.photos.map((p) => ({ ...p }));
@@ -753,6 +1117,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
               resolve();
               return;
             }
+            writeSentDeckUuid(uuid, next === "ready" && notifyClient);
             showAlert(
               next === "ready"
                 ? notifyClient
@@ -814,6 +1179,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
               .filter((q) => !hiddenQuotes.includes(q.text))
               .map((q) => q.text)
           : latest.quotes;
+      const { downloadClientRecapDeckPptx } = await import("./clientRecapDeckPptx");
       const slideCount = await downloadClientRecapDeckPptx({
         title: title.trim() || latest.title,
         tenantName: latest.tenantName,
@@ -834,6 +1200,33 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
       showAlert("The PowerPoint (.pptx) could not be made. Try again.", "error");
     } finally {
       setDownloadingPptx(false);
+    }
+  };
+
+  const copyEmailSummary = async () => {
+    if (!draft) return;
+    const text = buildClientEmailSummary({
+      title: title.trim() || draft.title,
+      tenantName: draft.tenantName,
+      period: draft.period,
+      deckNumbers: draft.deckNumbers,
+      summary: summary.trim() || draft.summary,
+      takeaways,
+      nextSteps,
+    });
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
+      setCopiedSummary(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedSummary(false);
+        copyTimerRef.current = null;
+      }, 2200);
+      showAlert("Copied client-ready email summary to clipboard.", "success");
+    } else {
+      showAlert("Couldn't copy email summary to clipboard.", "error");
     }
   };
 
@@ -878,6 +1271,21 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
                   {saving ? "Saving…" : dirty ? "Save changes" : "Saved"}
                 </button>
               ) : null}
+              <button
+                type="button"
+                data-testid="client-recap-copy-email-summary-btn"
+                className="spark-btn-ghost"
+                onClick={() => void copyEmailSummary()}
+                disabled={saving}
+                title="Copy a client-ready email summary with metrics, takeaways, and next steps"
+              >
+                {copiedSummary ? (
+                  <Check size={14} strokeWidth={2} />
+                ) : (
+                  <Copy size={14} strokeWidth={1.75} />
+                )}
+                {copiedSummary ? "Copied summary" : "Copy email summary"}
+              </button>
               <button
                 type="button"
                 className="spark-btn-ghost"
@@ -963,7 +1371,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
               value={title}
               maxLength={160}
               onChange={(e) => setTitle(e.target.value)}
-              style={{ ...fieldStyle, width: "100%" }}
+              className="spark-input w-full rounded-lg px-3 py-2 text-sm min-h-[38px]"
             />
           </div>
 
@@ -1061,7 +1469,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
                 value={summary}
                 rows={5}
                 onChange={(e) => setSummary(e.target.value)}
-                style={{ ...fieldStyle, width: "100%", lineHeight: 1.5, resize: "vertical" }}
+                className="spark-input w-full rounded-lg px-3 py-2 text-sm leading-relaxed resize-y"
               />
             </div>
             <div>
@@ -1094,7 +1502,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
           </div>
 
           <div className="spark-card p-5">
-            <div className="flex items-baseline gap-3 flex-wrap">
+            <div className="flex items-center gap-3 flex-wrap">
               <SectionTitle>Photos</SectionTitle>
               <span className="text-xs" style={meta}>
                 {photos.length} of {MAX_DRAFT_PHOTOS}. The first one is the cover. Receipts,
@@ -1102,8 +1510,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
               </span>
               <button
                 type="button"
-                className="text-sm underline ml-auto"
-                style={secondary}
+                className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold ml-auto"
                 onClick={() => setPicking((v) => !v)}
               >
                 {picking ? "Close" : "Add photos"}
@@ -1137,11 +1544,10 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
                     <p className="text-xs truncate" style={meta}>
                       {photoPlace(p) || p.category}
                     </p>
-                    <div className="flex items-center gap-3 mt-1 text-xs">
+                    <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                       <button
                         type="button"
-                        className="underline disabled:opacity-40"
-                        style={secondary}
+                        className="spark-btn-ghost !px-2 !py-1 !text-[11px] disabled:opacity-40"
                         disabled={i === 0}
                         onClick={() => setPhotos((cur) => moveItem(cur, i, -1))}
                       >
@@ -1149,8 +1555,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
                       </button>
                       <button
                         type="button"
-                        className="underline disabled:opacity-40"
-                        style={secondary}
+                        className="spark-btn-ghost !px-2 !py-1 !text-[11px] disabled:opacity-40"
                         disabled={i === photos.length - 1}
                         onClick={() => setPhotos((cur) => moveItem(cur, i, 1))}
                       >
@@ -1158,8 +1563,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
                       </button>
                       <button
                         type="button"
-                        className="underline"
-                        style={meta}
+                        className="spark-btn-ghost !px-2 !py-1 !text-[11px]"
                         onClick={() => setPhotos((cur) => cur.filter((x) => x.id !== p.id))}
                       >
                         Remove
@@ -1205,8 +1609,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
                       </span>
                       <button
                         type="button"
-                        className="text-xs underline whitespace-nowrap"
-                        style={meta}
+                        className="spark-btn-ghost !px-2.5 !py-1 !text-xs whitespace-nowrap shrink-0"
                         onClick={() => setHiddenQuotes((cur) => toggleIn(cur, q.text, !hidden))}
                       >
                         {hidden ? "Put back" : "Leave out"}

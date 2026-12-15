@@ -2,13 +2,28 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
-import { ArrowRight, Download, ExternalLink, FileSpreadsheet, Link2, Pin, Search, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  CheckSquare,
+  Copy,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  Link2,
+  Pin,
+  Search,
+  Square,
+  X,
+} from "lucide-react";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { LikeBurst } from "@/motion/LikeBurst";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { PHOTOS_HUB_TABS } from "@/shared/sparkHubNav";
 import environment from "@/api/relay/environment";
 import { PitchDeckQueriesPhotoWallQuery } from "@/api/queries/PitchDeckQueries";
@@ -17,7 +32,7 @@ import { PitchDeckMutationsTogglePinMutation } from "@/api/mutations/PitchDeckMu
 import type { PitchDeckMutationsTogglePinMutation as TogglePinType } from "@/api/mutations/__generated__/PitchDeckMutationsTogglePinMutation.graphql";
 import { CreatePhotoAlbumShareLinkMutation } from "@/api/mutations/DataPortabilityMutations";
 import type { DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation as CreateAlbumType } from "@api/mutations/__generated__/DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation.graphql";
-import { photoAlbumPublicUrl } from "@/utils/publicHosts";
+import { clientOrigin, photoAlbumPublicUrl } from "@/utils/publicHosts";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { directThumbUrl } from "@/utils/thumb";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
@@ -50,20 +65,34 @@ import {
 const PAGE_SIZE = 60;
 
 const META = { color: "var(--spark-text-meta)" } as const;
-const FIELD_STYLE: React.CSSProperties = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-};
-const PRIMARY_BTN_STYLE: React.CSSProperties = {
-  background: "var(--spark-lime)",
-  color: "var(--spark-on-accent)",
-  border: "1px solid var(--spark-lime)",
-};
-const GHOST_BTN_STYLE: React.CSSProperties = {
-  background: "var(--spark-surface-2, var(--spark-surface))",
-  color: "var(--spark-text)",
-  border: "1px solid var(--spark-border)",
+
+const DATE_RANGE_OPTIONS: readonly LeafTabOption<DateRangeKey>[] = DATE_RANGES.map(
+  (r) => ({ key: r.key, label: r.label }),
+);
+
+const VALID_RANGE_KEYS = new Set<string>(DATE_RANGES.map((r) => r.key));
+
+const parseDateRangeKey = (raw: string | null): DateRangeKey =>
+  raw && VALID_RANGE_KEYS.has(raw) ? (raw as DateRangeKey) : "all";
+
+const buildWallQueryParams = (filters: {
+  range: DateRangeKey;
+  retailer: string;
+  market: string;
+  sku: string;
+  category: string;
+  search: string;
+  pinnedOnly: boolean;
+}): URLSearchParams => {
+  const qs = new URLSearchParams();
+  if (filters.range !== "all") qs.set("range", filters.range);
+  if (filters.retailer.trim()) qs.set("retailer", filters.retailer.trim());
+  if (filters.market.trim()) qs.set("market", filters.market.trim());
+  if (filters.sku.trim()) qs.set("sku", filters.sku.trim());
+  if (filters.category.trim()) qs.set("category", filters.category.trim());
+  if (filters.search.trim()) qs.set("search", filters.search.trim());
+  if (filters.pinnedOnly) qs.set("pinned", "1");
+  return qs;
 };
 
 type PhotoRow = PhotoWallQueryType["response"]["photoWall"]["photos"][number];
@@ -129,6 +158,8 @@ const PhotoWallBody: React.FC<{
   search: string;
   pinnedOnly: boolean;
   hasActiveFilters: boolean;
+  selectMode: boolean;
+  onExitSelectMode: () => void;
   onResetFilters: () => void;
   onResetToNational: () => void;
   onSummary: (summary: WallHeaderSummary) => void;
@@ -148,6 +179,8 @@ const PhotoWallBody: React.FC<{
   search,
   pinnedOnly,
   hasActiveFilters,
+  selectMode,
+  onExitSelectMode,
   onResetFilters,
   onResetToNational,
   onSummary,
@@ -192,6 +225,8 @@ const PhotoWallBody: React.FC<{
   );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [batchPinning, setBatchPinning] = useState(false);
   const [albumComposerOpen, setAlbumComposerOpen] = useState(false);
   const [albumTitle, setAlbumTitle] = useState("");
   const [albumNote, setAlbumNote] = useState("");
@@ -212,7 +247,22 @@ const PhotoWallBody: React.FC<{
     setTotal(wall.total);
     setPinnedCount(wall.pinnedCount);
     setLightboxIndex(null);
+    const validIds = new Set(wall.photos.map((p) => p.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) next.add(id);
+      });
+      return next.size === prev.size ? prev : next;
+    });
   }, [wall, fetchKey]);
+
+  useEffect(() => {
+    if (!selectMode) {
+      setSelectedIds((prev) => (prev.size > 0 ? new Set() : prev));
+    }
+  }, [selectMode]);
 
   const visiblePhotos = useMemo(
     () =>
@@ -250,51 +300,93 @@ const PhotoWallBody: React.FC<{
     onOptions({ retailers, markets, skus, categories });
   }, [wall.retailers, wall.markets, wall.skus, wall.categories, photos, onOptions]);
 
-  const downloadWallZip = useCallback(async () => {
-    if (visiblePhotos.length === 0 || zipProgress) return;
-    setZipProgress({ done: 0, total: visiblePhotos.length });
-    try {
-      const zipName = buildRecapPhotosZipFilename({
-        brand: tenantSlug,
-        store: pinnedOnly ? "pinned_deck_photos" : market || retailer || "photo_wall",
-        date: endDate ?? new Date().toISOString().slice(0, 10),
-        fallback: "photo_wall",
-      });
-      const added = await downloadRecapPhotosZip(
-        visiblePhotos.map((p) => ({
-          url: p.url,
-          prefix: [p.eventDate?.slice(0, 10), photoTitle(p), p.category]
-            .filter(Boolean)
-            .join("_"),
-        })),
-        zipName,
-        {
-          onProgress: (done, totalCount) =>
-            setZipProgress({ done, total: totalCount }),
-        },
-      );
-      if (added === 0) {
-        showAlert("None of the visible photos could be downloaded.", "warning");
-      } else {
-        showAlert(
-          `Downloaded ${added} photo${added === 1 ? "" : "s"} (.zip).`,
-          "success",
+  const selectedPhotos = useMemo(
+    () => visiblePhotos.filter((p) => selectedIds.has(p.id)),
+    [visiblePhotos, selectedIds],
+  );
+
+  const toggleSelected = useCallback((photoId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(photoId)) next.delete(photoId);
+      else next.add(photoId);
+      return next;
+    });
+  }, []);
+
+  const selectAllVisible = useCallback(() => {
+    setSelectedIds(new Set(visiblePhotos.map((p) => p.id)));
+  }, [visiblePhotos]);
+
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+  }, []);
+
+  const downloadPhotosZip = useCallback(
+    async (items: readonly PhotoRow[], storeSlug: string) => {
+      if (items.length === 0 || zipProgress) return;
+      setZipProgress({ done: 0, total: items.length });
+      try {
+        const zipName = buildRecapPhotosZipFilename({
+          brand: tenantSlug,
+          store: storeSlug,
+          date: endDate ?? new Date().toISOString().slice(0, 10),
+          fallback: "photo_wall",
+        });
+        const added = await downloadRecapPhotosZip(
+          items.map((p) => ({
+            url: p.url,
+            prefix: [p.eventDate?.slice(0, 10), photoTitle(p), p.category]
+              .filter(Boolean)
+              .join("_"),
+          })),
+          zipName,
+          {
+            onProgress: (done, totalCount) =>
+              setZipProgress({ done, total: totalCount }),
+          },
         );
+        if (added === 0) {
+          showAlert("None of the selected photos could be downloaded.", "warning");
+        } else {
+          showAlert(
+            `Downloaded ${added} photo${added === 1 ? "" : "s"} (.zip).`,
+            "success",
+          );
+        }
+      } catch (e) {
+        showAlert(`Photo zip failed: ${(e as Error).message}`, "error");
+      } finally {
+        setZipProgress(null);
       }
-    } catch (e) {
-      showAlert(`Photo zip failed: ${(e as Error).message}`, "error");
-    } finally {
-      setZipProgress(null);
-    }
-  }, [visiblePhotos, zipProgress, tenantSlug, pinnedOnly, market, retailer, endDate, showAlert]);
+    },
+    [zipProgress, tenantSlug, endDate, showAlert],
+  );
+
+  const downloadWallZip = useCallback(async () => {
+    await downloadPhotosZip(
+      visiblePhotos,
+      pinnedOnly ? "pinned_deck_photos" : market || retailer || "photo_wall",
+    );
+  }, [downloadPhotosZip, visiblePhotos, pinnedOnly, market, retailer]);
+
+  const downloadSelectedZip = useCallback(async () => {
+    await downloadPhotosZip(selectedPhotos, "selected_wall_photos");
+  }, [downloadPhotosZip, selectedPhotos]);
 
   const albumTargets = useMemo(() => {
+    if (selectedPhotos.length > 0) {
+      return {
+        photos: selectedPhotos.slice(0, 48),
+        scopeLabel: "selected" as const,
+      };
+    }
     const pinnedInView = visiblePhotos.filter((p) => p.isPinned);
     return {
       photos: (pinnedInView.length > 0 ? pinnedInView : visiblePhotos).slice(0, 48),
-      usingPinned: pinnedInView.length > 0,
+      scopeLabel: pinnedInView.length > 0 ? ("pinned" as const) : ("visible" as const),
     };
-  }, [visiblePhotos]);
+  }, [selectedPhotos, visiblePhotos]);
 
   const defaultAlbumTitle = brandName
     ? `${brandName} · Curated Photo Album`
@@ -436,6 +528,152 @@ const PhotoWallBody: React.FC<{
     [visiblePhotos],
   );
 
+  const commitPinAsync = useCallback(
+    (photoId: string, pinned: boolean) =>
+      new Promise<{ ok: boolean; isPinned: boolean; error?: string | null }>((resolve) => {
+        commitPin({
+          variables: { photoId, pinned },
+          onCompleted: (res) => {
+            const out = res.togglePhotoWallPin;
+            if (!out?.ok) {
+              resolve({ ok: false, isPinned: !pinned, error: out?.error });
+              return;
+            }
+            resolve({ ok: true, isPinned: Boolean(out.isPinned) });
+          },
+          onError: () => resolve({ ok: false, isPinned: !pinned, error: "Could not update pin." }),
+        });
+      }),
+    [commitPin],
+  );
+
+  const batchSetPin = useCallback(
+    async (targetPinned: boolean) => {
+      if (batchPinning || selectedPhotos.length === 0) return;
+      const targets = selectedPhotos.filter((p) => p.isPinned !== targetPinned);
+      if (targets.length === 0) {
+        showAlert(
+          targetPinned
+            ? "All selected photos are already pinned."
+            : "None of the selected photos are pinned.",
+          "info",
+        );
+        return;
+      }
+
+      const targetIds = new Set(targets.map((p) => p.id));
+      const snapshotPhotos = photos;
+      const snapshotPinnedCount = pinnedCount;
+      const snapshotTotal = total;
+
+      setBatchPinning(true);
+      setPhotos((cur) =>
+        pinnedOnly && !targetPinned
+          ? cur.filter((p) => !targetIds.has(p.id))
+          : cur.map((p) => (targetIds.has(p.id) ? { ...p, isPinned: targetPinned } : p)),
+      );
+      setPinnedCount((c) =>
+        Math.max(0, c + (targetPinned ? targets.length : -targets.length)),
+      );
+      if (pinnedOnly && !targetPinned) {
+        setTotal((t) => Math.max(0, t - targets.length));
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          targetIds.forEach((id) => next.delete(id));
+          return next;
+        });
+      }
+
+      const failedIds = new Set<string>();
+      const verifiedState = new Map<string, boolean>();
+      const CHUNK = 4;
+      for (let i = 0; i < targets.length; i += CHUNK) {
+        const slice = targets.slice(i, i + CHUNK);
+        const results = await Promise.all(
+          slice.map(async (photo) => ({
+            photo,
+            res: await commitPinAsync(photo.id, targetPinned),
+          })),
+        );
+        for (const { photo, res } of results) {
+          if (!res.ok) {
+            failedIds.add(photo.id);
+          } else {
+            verifiedState.set(photo.id, res.isPinned);
+          }
+        }
+      }
+
+      if (failedIds.size > 0) {
+        if (failedIds.size === targets.length) {
+          setPhotos(snapshotPhotos);
+          setPinnedCount(snapshotPinnedCount);
+          setTotal(snapshotTotal);
+          showAlert("Could not update pins for the selected photos.", "error");
+        } else {
+          const rollbackRows = new Map(
+            snapshotPhotos
+              .filter((p) => failedIds.has(p.id))
+              .map((p) => [p.id, p]),
+          );
+          setPhotos((cur) => {
+            if (pinnedOnly && !targetPinned) {
+              const present = new Set(cur.map((p) => p.id));
+              const restored = Array.from(rollbackRows.values()).filter(
+                (p) => !present.has(p.id),
+              );
+              return [...restored, ...cur];
+            }
+            return cur.map((p) => {
+              if (failedIds.has(p.id)) {
+                return rollbackRows.get(p.id) ?? { ...p, isPinned: !targetPinned };
+              }
+              if (verifiedState.has(p.id)) {
+                return { ...p, isPinned: Boolean(verifiedState.get(p.id)) };
+              }
+              return p;
+            });
+          });
+          setPinnedCount((c) =>
+            Math.max(0, c + (targetPinned ? -failedIds.size : failedIds.size)),
+          );
+          if (pinnedOnly && !targetPinned) {
+            setTotal((t) => t + failedIds.size);
+          }
+          const okCount = targets.length - failedIds.size;
+          showAlert(
+            `Updated ${okCount} of ${targets.length} photos; ${failedIds.size} could not be saved.`,
+            "warning",
+          );
+        }
+      } else {
+        setPhotos((cur) =>
+          cur.map((p) =>
+            verifiedState.has(p.id)
+              ? { ...p, isPinned: Boolean(verifiedState.get(p.id)) }
+              : p,
+          ),
+        );
+        const msg = targetPinned
+          ? `Pinned ${targets.length} photo${targets.length === 1 ? "" : "s"} for Buyer Pitch Decks.`
+          : `Unpinned ${targets.length} photo${targets.length === 1 ? "" : "s"} from Buyer Pitch Decks.`;
+        setBanner(msg);
+        showAlert(msg, "success");
+      }
+      setBatchPinning(false);
+    },
+    [
+      batchPinning,
+      selectedPhotos,
+      photos,
+      pinnedCount,
+      total,
+      pinnedOnly,
+      commitPinAsync,
+      showAlert,
+    ],
+  );
+
   const togglePin = (photoId: string, currentlyPinned: boolean) => {
     const nextPinned = !currentlyPinned;
     const prevPhotos = photos;
@@ -543,8 +781,7 @@ const PhotoWallBody: React.FC<{
                   color: "var(--spark-text-meta)",
                 }}
               >
-                {albumTargets.photos.length}{" "}
-                {albumTargets.usingPinned ? "pinned" : "visible"}{" "}
+                {albumTargets.photos.length} {albumTargets.scopeLabel}{" "}
                 {albumTargets.photos.length === 1 ? "photo" : "photos"}
               </span>
             </div>
@@ -570,8 +807,7 @@ const PhotoWallBody: React.FC<{
                 value={albumTitle}
                 onChange={(e) => setAlbumTitle(e.target.value)}
                 placeholder={defaultAlbumTitle}
-                className="w-full px-3 py-2 rounded-xl text-xs"
-                style={FIELD_STYLE}
+                className="spark-input w-full px-3 py-2 rounded-lg text-xs"
               />
             </label>
             <label className="block space-y-1">
@@ -585,8 +821,7 @@ const PhotoWallBody: React.FC<{
                 value={albumNote}
                 onChange={(e) => setAlbumNote(e.target.value)}
                 placeholder="Highlights from this month's top-performing doors…"
-                className="w-full px-3 py-2 rounded-xl text-xs resize-none"
-                style={FIELD_STYLE}
+                className="spark-input w-full px-3 py-2 rounded-lg text-xs resize-none"
               />
             </label>
           </div>
@@ -599,8 +834,7 @@ const PhotoWallBody: React.FC<{
               <button
                 type="button"
                 onClick={() => setAlbumComposerOpen(false)}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
-                style={GHOST_BTN_STYLE}
+                className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-medium"
               >
                 Cancel
               </button>
@@ -608,12 +842,114 @@ const PhotoWallBody: React.FC<{
                 type="button"
                 disabled={sharingAlbum || !albumTitle.trim() || albumTargets.photos.length === 0}
                 onClick={shareCuratedAlbum}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50 transition hover:opacity-90"
-                style={PRIMARY_BTN_STYLE}
+                className="spark-btn-primary !px-3.5 !py-1.5 !text-xs font-bold"
               >
                 {sharingAlbum ? "Creating link…" : "Create & copy link"}
               </button>
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {selectMode || selectedPhotos.length > 0 ? (
+        <div
+          data-testid="photo-wall-batch-bar"
+          role="region"
+          aria-label="Batch photo actions"
+          className="spark-card p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+          style={{
+            border: "1px solid var(--spark-border)",
+            background: "var(--spark-surface)",
+          }}
+        >
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className="mono text-[11px] font-semibold px-2.5 py-1 rounded-full tab-num"
+              style={{
+                background:
+                  selectedPhotos.length > 0
+                    ? "var(--spark-ok-bg)"
+                    : "var(--spark-surface-2)",
+                color:
+                  selectedPhotos.length > 0
+                    ? "var(--spark-ok-ink)"
+                    : "var(--spark-text-meta)",
+                border: `1px solid ${
+                  selectedPhotos.length > 0
+                    ? "var(--spark-ok-border)"
+                    : "var(--spark-border)"
+                }`,
+              }}
+            >
+              {selectedPhotos.length} selected
+            </span>
+            <button
+              type="button"
+              disabled={
+                visiblePhotos.length === 0 ||
+                selectedPhotos.length === visiblePhotos.length
+              }
+              onClick={selectAllVisible}
+              className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-medium disabled:opacity-45"
+            >
+              Select visible
+            </button>
+            <button
+              type="button"
+              disabled={selectedPhotos.length === 0}
+              onClick={clearSelection}
+              className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-medium disabled:opacity-45"
+            >
+              Clear
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              disabled={
+                batchPinning ||
+                selectedPhotos.length === 0 ||
+                selectedPhotos.every((p) => p.isPinned)
+              }
+              onClick={() => void batchSetPin(true)}
+              className="spark-btn-primary !px-3 !py-1.5 !text-xs font-semibold"
+            >
+              <Pin size={12.5} strokeWidth={2} aria-hidden />
+              <span>{batchPinning ? "Updating…" : "Pin for Buyer Deck"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={
+                batchPinning ||
+                selectedPhotos.length === 0 ||
+                selectedPhotos.every((p) => !p.isPinned)
+              }
+              onClick={() => void batchSetPin(false)}
+              className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold disabled:opacity-45"
+            >
+              <span>Unpin</span>
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(zipProgress) || selectedPhotos.length === 0}
+              onClick={() => void downloadSelectedZip()}
+              className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold disabled:opacity-45"
+            >
+              <Download size={12.5} strokeWidth={1.9} aria-hidden />
+              <span>
+                {zipProgress
+                  ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
+                  : "Download selected ZIP"}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={onExitSelectMode}
+              className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-medium"
+            >
+              Done
+            </button>
           </div>
         </div>
       ) : null}
@@ -633,121 +969,169 @@ const PhotoWallBody: React.FC<{
 
       {visiblePhotos.length > 0 ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3">
-          {visiblePhotos.map((photo, idx) => (
-            <article
-              key={photo.id}
-              className="rounded-xl overflow-hidden flex flex-col group"
-              style={{
-                border: "1px solid var(--spark-border)",
-                background: "var(--spark-surface)",
-              }}
-            >
-              <div
-                className="relative aspect-[4/3] overflow-hidden"
-                style={{ background: "rgba(var(--spark-ink-rgb),0.05)" }}
+          {visiblePhotos.map((photo, idx) => {
+            const isSelected = selectedIds.has(photo.id);
+            return (
+              <article
+                key={photo.id}
+                className={`rounded-xl overflow-hidden flex flex-col group transition ${
+                  isSelected ? "ring-2 ring-[var(--spark-lime)]" : ""
+                }`}
+                style={{
+                  border: `1px solid ${
+                    isSelected ? "var(--spark-lime)" : "var(--spark-border)"
+                  }`,
+                  background: "var(--spark-surface)",
+                }}
               >
-                <button
-                  type="button"
-                  className="absolute inset-0 w-full h-full block cursor-zoom-in border-0 p-0 bg-transparent"
-                  onClick={() => setLightboxIndex(idx)}
-                  aria-label={`Inspect photo from ${photoTitle(photo)}`}
+                <div
+                  className="relative aspect-[4/3] overflow-hidden"
+                  style={{ background: "rgba(var(--spark-ink-rgb),0.05)" }}
                 >
-                  <RecapPhotoImg
-                    displayUrl={photo.url}
-                    rawUrl={photo.url}
-                    width={400}
-                    preferDirectThumb
-                    eager={idx < 12}
-                    alt={photo.caption || photo.store || "In-store photo"}
-                    className="w-full h-full"
-                    imgClassName="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
-                  />
-                </button>
-                <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
-                  <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-                    <CopyBrandedCardButton
-                      variant="overlay"
-                      card={{
-                        kind: "field-photo",
-                        photoUrl: photo.url,
-                        fallbackPhotoUrl: directThumbUrl(photo.url, 800) || photo.url,
-                        title: photoTitle(photo),
-                        subtitle: photoSubline(photo) || null,
-                        caption: photo.caption || photo.category || null,
-                        badge: photo.isPinned ? "Pinned for deck" : null,
-                      }}
-                    />
-                  </div>
-                  <LikeBurst active={photo.isPinned} className="rounded-full">
-                    <button
-                      type="button"
-                      disabled={pinInFlight}
-                      aria-pressed={photo.isPinned}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        togglePin(photo.id, photo.isPinned);
-                      }}
-                      title={
-                        photo.isPinned
-                          ? "Unpin from Buyer Pitch Deck"
-                          : "Pin to Buyer Pitch Deck"
+                  <button
+                    type="button"
+                    aria-pressed={selectMode ? isSelected : undefined}
+                    className={`absolute inset-0 w-full h-full block border-0 p-0 bg-transparent ${
+                      selectMode ? "cursor-pointer" : "cursor-zoom-in"
+                    }`}
+                    onClick={() => {
+                      if (selectMode) {
+                        toggleSelected(photo.id);
+                      } else {
+                        setLightboxIndex(idx);
                       }
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer disabled:opacity-60 active:scale-[0.97] ${
-                        photo.isPinned
-                          ? "opacity-100"
-                          : "opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100"
-                      }`}
+                    }}
+                    aria-label={
+                      selectMode
+                        ? `${isSelected ? "Deselect" : "Select"} photo from ${photoTitle(photo)}`
+                        : `Inspect photo from ${photoTitle(photo)}`
+                    }
+                  >
+                    <RecapPhotoImg
+                      displayUrl={photo.url}
+                      rawUrl={photo.url}
+                      width={400}
+                      preferDirectThumb
+                      eager={idx < 12}
+                      alt={photo.caption || photo.store || "In-store photo"}
+                      className="w-full h-full"
+                      imgClassName="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+                    />
+                  </button>
+                  {selectMode ? (
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute top-2 left-2 z-10 inline-flex items-center justify-center w-6 h-6 rounded-md transition"
                       style={
-                        photo.isPinned
-                          ? PRIMARY_BTN_STYLE
+                        isSelected
+                          ? {
+                              background: "var(--spark-lime)",
+                              color: "var(--spark-on-accent)",
+                              border: "1px solid var(--spark-lime)",
+                            }
                           : {
-                              background: "rgba(15, 19, 16, 0.78)",
+                              background: "rgba(15, 19, 16, 0.72)",
                               color: "#f6f6f2",
-                              border: "1px solid rgba(255, 255, 255, 0.24)",
+                              border: "1px solid rgba(255, 255, 255, 0.35)",
                               backdropFilter: "blur(6px)",
                             }
                       }
                     >
-                      <Pin size={11.5} strokeWidth={2.1} aria-hidden />
-                      <span>{photo.isPinned ? "Pinned" : "Pin"}</span>
-                    </button>
-                  </LikeBurst>
-                </div>
-              </div>
-              <div className="p-2.5 space-y-1 flex-1 flex flex-col">
-                {/* Walk-in titles embed the date ("11/23/2026 - 42nd St…"),
-                    and store / retailer / market often repeat each other.
-                    Say each thing once; print the date once. */}
-                <p
-                  className="text-xs font-semibold leading-snug line-clamp-2 m-0"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  {photoTitle(photo)}
-                </p>
-                {photoSubline(photo) ? (
-                  <p className="text-xs line-clamp-1 m-0" style={META}>
-                    {photoSubline(photo)}
-                  </p>
-                ) : null}
-                <p className="text-xs line-clamp-1 m-0" style={META}>
-                  {photo.category}
-                  {photo.skus.length ? ` · ${photo.skus.slice(0, 2).join(", ")}` : ""}
-                </p>
-                {photo.recapUuid ? (
-                  <div className="pt-1 mt-auto">
-                    <Link
-                      to={`/recap/view-custom/${photo.recapUuid}`}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium no-underline hover:underline"
-                      style={{ color: "var(--spark-text-secondary)" }}
-                    >
-                      <span>Open recap</span>
-                      <ExternalLink size={11} strokeWidth={1.9} aria-hidden />
-                    </Link>
+                      {isSelected ? (
+                        <Check size={14} strokeWidth={2.5} />
+                      ) : (
+                        <Square size={13} strokeWidth={1.9} />
+                      )}
+                    </span>
+                  ) : null}
+                  <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+                    {!selectMode ? (
+                      <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                        <CopyBrandedCardButton
+                          variant="overlay"
+                          card={{
+                            kind: "field-photo",
+                            photoUrl: photo.url,
+                            fallbackPhotoUrl: directThumbUrl(photo.url, 800) || photo.url,
+                            title: photoTitle(photo),
+                            subtitle: photoSubline(photo) || null,
+                            caption: photo.caption || photo.category || null,
+                            badge: photo.isPinned ? "Pinned for deck" : null,
+                          }}
+                        />
+                      </div>
+                    ) : null}
+                    <LikeBurst active={photo.isPinned} className="rounded-full">
+                      <button
+                        type="button"
+                        disabled={pinInFlight || batchPinning}
+                        aria-pressed={photo.isPinned}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          togglePin(photo.id, photo.isPinned);
+                        }}
+                        title={
+                          photo.isPinned
+                            ? "Unpin from Buyer Pitch Deck"
+                            : "Pin to Buyer Pitch Deck"
+                        }
+                        className={
+                          photo.isPinned
+                            ? "spark-btn-primary !px-2.5 !py-1 !rounded-full !text-[11px] font-semibold opacity-100"
+                            : "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer disabled:opacity-60 active:scale-[0.97] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100"
+                        }
+                        style={
+                          photo.isPinned
+                            ? undefined
+                            : {
+                                background: "rgba(15, 19, 16, 0.78)",
+                                color: "#f6f6f2",
+                                border: "1px solid rgba(255, 255, 255, 0.24)",
+                                backdropFilter: "blur(6px)",
+                              }
+                        }
+                      >
+                        <Pin size={11.5} strokeWidth={2.1} aria-hidden />
+                        <span>{photo.isPinned ? "Pinned" : "Pin"}</span>
+                      </button>
+                    </LikeBurst>
                   </div>
-                ) : null}
-              </div>
-            </article>
-          ))}
+                </div>
+                <div className="p-2.5 space-y-1 flex-1 flex flex-col">
+                  {/* Walk-in titles embed the date ("11/23/2026 - 42nd St…"),
+                      and store / retailer / market often repeat each other.
+                      Say each thing once; print the date once. */}
+                  <p
+                    className="text-xs font-semibold leading-snug line-clamp-2 m-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {photoTitle(photo)}
+                  </p>
+                  {photoSubline(photo) ? (
+                    <p className="text-xs line-clamp-1 m-0" style={META}>
+                      {photoSubline(photo)}
+                    </p>
+                  ) : null}
+                  <p className="text-xs line-clamp-1 m-0" style={META}>
+                    {photo.category}
+                    {photo.skus.length ? ` · ${photo.skus.slice(0, 2).join(", ")}` : ""}
+                  </p>
+                  {photo.recapUuid ? (
+                    <div className="pt-1 mt-auto">
+                      <Link
+                        to={`/recap/view-custom/${photo.recapUuid}`}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium no-underline hover:underline"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        <span>Open recap</span>
+                        <ExternalLink size={11} strokeWidth={1.9} aria-hidden />
+                      </Link>
+                    </div>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <SparkEmptyState
@@ -771,8 +1155,7 @@ const PhotoWallBody: React.FC<{
                   <button
                     type="button"
                     onClick={onResetToNational}
-                    className="spark-press px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-                    style={PRIMARY_BTN_STYLE}
+                    className="spark-btn-primary spark-press !px-4 !py-2 !text-xs"
                   >
                     Turn off My Territory
                   </button>
@@ -781,8 +1164,9 @@ const PhotoWallBody: React.FC<{
                   <button
                     type="button"
                     onClick={onResetFilters}
-                    className="spark-press px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-                    style={scope.active ? GHOST_BTN_STYLE : PRIMARY_BTN_STYLE}
+                    className={`${
+                      scope.active ? "spark-btn-ghost" : "spark-btn-primary"
+                    } spark-press !px-4 !py-2 !text-xs font-semibold`}
                   >
                     Reset filters
                   </button>
@@ -799,8 +1183,7 @@ const PhotoWallBody: React.FC<{
             type="button"
             disabled={loadingMore}
             onClick={() => void loadMore()}
-            className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
-            style={PRIMARY_BTN_STYLE}
+            className="spark-btn-primary !px-4 !py-2 !text-xs font-bold"
           >
             {loadingMore
               ? "Loading…"
@@ -824,27 +1207,39 @@ const PhotoWallBody: React.FC<{
 };
 
 export const PhotoWallPage: React.FC = () => {
+  const showAlert = useAlertStore((s) => s.showAlert);
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [range, setRange] = useState<DateRangeKey>("all");
+  const [range, setRange] = useState<DateRangeKey>(() =>
+    parseDateRangeKey(searchParams.get("range")),
+  );
   const [retailerInput, setRetailerInput] = useState(
     () => searchParams.get("retailer") ?? "",
   );
   const [marketInput, setMarketInput] = useState(
     () => searchParams.get("market") ?? "",
   );
-  const [skuInput, setSkuInput] = useState("");
-  const [categoryInput, setCategoryInput] = useState("");
-  const [searchInput, setSearchInput] = useState("");
+  const [skuInput, setSkuInput] = useState(
+    () => searchParams.get("sku") ?? "",
+  );
+  const [categoryInput, setCategoryInput] = useState(
+    () => searchParams.get("category") ?? "",
+  );
+  const [searchInput, setSearchInput] = useState(
+    () => searchParams.get("search") ?? "",
+  );
 
   const [debounced, setDebounced] = useState(() => ({
-    retailer: searchParams.get("retailer") ?? "",
-    market: searchParams.get("market") ?? "",
-    sku: "",
-    category: "",
-    search: "",
+    retailer: (searchParams.get("retailer") ?? "").trim(),
+    market: (searchParams.get("market") ?? "").trim(),
+    sku: (searchParams.get("sku") ?? "").trim(),
+    category: (searchParams.get("category") ?? "").trim(),
+    search: (searchParams.get("search") ?? "").trim(),
   }));
+
+  const [selectMode, setSelectMode] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const [summary, setSummary] = useState<WallHeaderSummary>({
     loaded: false,
@@ -860,6 +1255,7 @@ export const PhotoWallPage: React.FC = () => {
   const shareTriggerRef = useRef<(() => void) | null>(null);
   const csvTriggerRef = useRef<(() => void) | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const lastWrittenQsRef = useRef<string>(searchParams.toString());
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -911,8 +1307,33 @@ export const PhotoWallPage: React.FC = () => {
   const [fetchKey, setFetchKey] = useState(0);
   const dates = useMemo(() => rangeDates(range), [range]);
 
+  // Sync external URL query param changes (e.g. shared wall links or back/forward)
   useEffect(() => {
+    const currentQs = searchParams.toString();
+    if (currentQs === lastWrittenQsRef.current) return;
+    lastWrittenQsRef.current = currentQs;
+
+    const nextRange = parseDateRangeKey(searchParams.get("range"));
+    const nextRetailer = searchParams.get("retailer") ?? "";
+    const nextMarket = searchParams.get("market") ?? "";
+    const nextSku = searchParams.get("sku") ?? "";
+    const nextCategory = searchParams.get("category") ?? "";
+    const nextSearch = searchParams.get("search") ?? "";
     const nextPinned = searchParams.get("pinned") === "1";
+
+    setRange(nextRange);
+    setRetailerInput(nextRetailer);
+    setMarketInput(nextMarket);
+    setSkuInput(nextSku);
+    setCategoryInput(nextCategory);
+    setSearchInput(nextSearch);
+    setDebounced({
+      retailer: nextRetailer.trim(),
+      market: nextMarket.trim(),
+      sku: nextSku.trim(),
+      category: nextCategory.trim(),
+      search: nextSearch.trim(),
+    });
     setPinnedOnly((prev) => {
       if (prev !== nextPinned) {
         setFetchKey((k) => k + 1);
@@ -920,6 +1341,29 @@ export const PhotoWallPage: React.FC = () => {
       return nextPinned;
     });
   }, [searchParams]);
+
+  // Keep browser URL query params synced with active filters for clean bookmarking & sharing
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    for (const key of ["range", "retailer", "market", "sku", "category", "search", "pinned"]) {
+      next.delete(key);
+    }
+    const activeQs = buildWallQueryParams({
+      range,
+      retailer: debounced.retailer,
+      market: debounced.market,
+      sku: debounced.sku,
+      category: debounced.category,
+      search: debounced.search,
+      pinnedOnly,
+    });
+    activeQs.forEach((val, key) => next.set(key, val));
+    const nextStr = next.toString();
+    if (nextStr !== searchParams.toString()) {
+      lastWrittenQsRef.current = nextStr;
+      setSearchParams(next, { replace: true });
+    }
+  }, [range, debounced, pinnedOnly, searchParams, setSearchParams]);
 
   const hasActiveFilters = Boolean(
     range !== "all" ||
@@ -947,21 +1391,52 @@ export const PhotoWallPage: React.FC = () => {
     });
     setPinnedOnly(false);
     const next = new URLSearchParams(searchParams);
-    next.delete("retailer");
-    next.delete("market");
-    next.delete("pinned");
+    for (const key of ["range", "retailer", "market", "sku", "category", "search", "pinned"]) {
+      next.delete(key);
+    }
+    lastWrittenQsRef.current = next.toString();
     setSearchParams(next, { replace: true });
     setFetchKey((k) => k + 1);
   }, [searchParams, setSearchParams]);
 
   const togglePinnedOnly = () => {
-    const nextOn = !pinnedOnly;
-    setPinnedOnly(nextOn);
-    const next = new URLSearchParams(searchParams);
-    if (nextOn) next.set("pinned", "1");
-    else next.delete("pinned");
-    setSearchParams(next, { replace: true });
+    setPinnedOnly((prev) => !prev);
   };
+
+  const copyWallLink = useCallback(async () => {
+    const qs = buildWallQueryParams({
+      range,
+      retailer: retailerInput,
+      market: marketInput,
+      sku: skuInput,
+      category: categoryInput,
+      search: searchInput,
+      pinnedOnly,
+    }).toString();
+    const origin =
+      typeof window !== "undefined" &&
+      window.location.hostname !== "spark.igniteproductions.co"
+        ? window.location.origin
+        : clientOrigin();
+    const url = `${origin}/photo-wall${qs ? `?${qs}` : ""}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+      showAlert("Filtered photo wall link copied.", "success");
+    } catch {
+      showAlert(`Photo wall link ready: ${url}`, "info");
+    }
+  }, [
+    range,
+    retailerInput,
+    marketInput,
+    skuInput,
+    categoryInput,
+    searchInput,
+    pinnedOnly,
+    showAlert,
+  ]);
 
   const buildDeckHref = useMemo(() => {
     const qs = new URLSearchParams({ deck: "1" });
@@ -1005,8 +1480,7 @@ export const PhotoWallPage: React.FC = () => {
                 data-testid="photo-wall-share-album-btn"
                 disabled={summary.sharingAlbum}
                 onClick={() => shareTriggerRef.current?.()}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition hover:opacity-85"
-                style={GHOST_BTN_STYLE}
+                className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold disabled:opacity-60"
               >
                 <Link2 size={13.5} strokeWidth={1.9} aria-hidden />
                 <span>
@@ -1018,8 +1492,7 @@ export const PhotoWallPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => csvTriggerRef.current?.()}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85"
-                style={GHOST_BTN_STYLE}
+                className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold"
               >
                 <FileSpreadsheet size={13.5} strokeWidth={1.9} aria-hidden />
                 <span>Export Photo Manifest CSV</span>
@@ -1030,8 +1503,7 @@ export const PhotoWallPage: React.FC = () => {
                 type="button"
                 disabled={Boolean(summary.zipProgress)}
                 onClick={() => zipTriggerRef.current?.()}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition hover:opacity-85"
-                style={GHOST_BTN_STYLE}
+                className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold disabled:opacity-60"
               >
                 <Download size={13.5} strokeWidth={1.9} aria-hidden />
                 <span>
@@ -1043,8 +1515,7 @@ export const PhotoWallPage: React.FC = () => {
             ) : null}
             <Link
               to={buildDeckHref}
-              className="px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 no-underline transition hover:opacity-90"
-              style={PRIMARY_BTN_STYLE}
+              className="spark-btn-primary !px-4 !py-2 !text-xs font-bold"
             >
               <span>
                 Build Buyer Deck ({summary.pinnedCount}{" "}
@@ -1079,8 +1550,7 @@ export const PhotoWallPage: React.FC = () => {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search captions, stores, or notes… (/)"
-              className="w-full pl-8 pr-8 py-2 rounded-xl text-xs"
-              style={FIELD_STYLE}
+              className="spark-input w-full pl-8 pr-8 py-2 rounded-lg text-xs"
             />
             {searchInput ? (
               <button
@@ -1095,26 +1565,23 @@ export const PhotoWallPage: React.FC = () => {
             ) : null}
           </div>
 
-          <select
-            aria-label="Date range"
-            value={range}
-            onChange={(e) => setRange(e.target.value as DateRangeKey)}
-            className="px-3 py-2 rounded-xl text-xs"
-            style={FIELD_STYLE}
-          >
-            {DATE_RANGES.map((r) => (
-              <option key={r.key} value={r.key}>
-                {r.label}
-              </option>
-            ))}
-          </select>
+          <div className="overflow-x-auto max-w-full">
+            <LeafTabs
+              size="sm"
+              ariaLabel="Date range"
+              options={DATE_RANGE_OPTIONS}
+              value={range}
+              onChange={setRange}
+            />
+          </div>
 
           <button
             type="button"
             aria-pressed={pinnedOnly}
             onClick={togglePinnedOnly}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition"
-            style={pinnedOnly ? PRIMARY_BTN_STYLE : FIELD_STYLE}
+            className={`${
+              pinnedOnly ? "spark-btn-primary" : "spark-btn-ghost"
+            } !px-3 !py-1.5 !text-xs font-semibold whitespace-nowrap`}
           >
             <Pin size={12.5} strokeWidth={2} aria-hidden />
             <span>Pinned only</span>
@@ -1125,12 +1592,39 @@ export const PhotoWallPage: React.FC = () => {
             ) : null}
           </button>
 
+          <button
+            type="button"
+            data-testid="photo-wall-select-mode-btn"
+            aria-pressed={selectMode}
+            disabled={summary.loaded && summary.visibleCount === 0}
+            onClick={() => setSelectMode((prev) => !prev)}
+            className={`${
+              selectMode ? "spark-btn-primary" : "spark-btn-ghost"
+            } !px-3 !py-1.5 !text-xs font-semibold whitespace-nowrap disabled:opacity-45`}
+          >
+            <CheckSquare size={12.5} strokeWidth={2} aria-hidden />
+            <span>{selectMode ? "Done selecting" : "Select photos"}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="photo-wall-copy-link-btn"
+            onClick={() => void copyWallLink()}
+            className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold whitespace-nowrap"
+          >
+            {linkCopied ? (
+              <Check size={12.5} strokeWidth={2.2} aria-hidden />
+            ) : (
+              <Copy size={12.5} strokeWidth={1.9} aria-hidden />
+            )}
+            <span>{linkCopied ? "Link copied" : "Copy wall link"}</span>
+          </button>
+
           {hasActiveFilters ? (
             <button
               type="button"
               onClick={resetAllFilters}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition hover:opacity-80 bg-transparent border-0"
-              style={{ color: "var(--spark-text-secondary)" }}
+              className="spark-btn-ghost !border-transparent !px-2.5 !py-1.5 !text-xs font-medium whitespace-nowrap"
             >
               <X size={12.5} strokeWidth={2} aria-hidden />
               <span>Clear filters</span>
@@ -1145,8 +1639,7 @@ export const PhotoWallPage: React.FC = () => {
             value={retailerInput}
             onChange={(e) => setRetailerInput(e.target.value)}
             placeholder="All retailers / stores…"
-            className="px-3 py-2 rounded-xl text-xs"
-            style={FIELD_STYLE}
+            className="spark-input w-full px-3 py-2 rounded-lg text-xs"
           />
           <datalist id="photo-wall-retailers">
             {filterOptions.retailers.map((r) => (
@@ -1160,8 +1653,7 @@ export const PhotoWallPage: React.FC = () => {
             value={marketInput}
             onChange={(e) => setMarketInput(e.target.value)}
             placeholder="All markets / states…"
-            className="px-3 py-2 rounded-xl text-xs"
-            style={FIELD_STYLE}
+            className="spark-input w-full px-3 py-2 rounded-lg text-xs"
           />
           <datalist id="photo-wall-markets">
             {filterOptions.markets.map((m) => (
@@ -1175,8 +1667,7 @@ export const PhotoWallPage: React.FC = () => {
             value={skuInput}
             onChange={(e) => setSkuInput(e.target.value)}
             placeholder="All SKUs / products…"
-            className="px-3 py-2 rounded-xl text-xs"
-            style={FIELD_STYLE}
+            className="spark-input w-full px-3 py-2 rounded-lg text-xs"
           />
           <datalist id="photo-wall-skus">
             {filterOptions.skus.map((s) => (
@@ -1188,8 +1679,7 @@ export const PhotoWallPage: React.FC = () => {
             aria-label="Filter by photo category"
             value={categoryInput}
             onChange={(e) => setCategoryInput(e.target.value)}
-            className="px-3 py-2 rounded-xl text-xs"
-            style={FIELD_STYLE}
+            className="spark-input w-full px-3 py-2 rounded-lg text-xs"
           >
             <option value="">All photo categories</option>
             {categoryInput && !filterOptions.categories.includes(categoryInput) ? (
@@ -1204,29 +1694,7 @@ export const PhotoWallPage: React.FC = () => {
         </div>
       </div>
 
-      <Suspense
-        fallback={
-          <div
-            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3"
-            aria-busy="true"
-            aria-label="Loading photo wall"
-          >
-            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
-              <div
-                key={i}
-                className="rounded-xl overflow-hidden"
-                style={{ border: "1px solid var(--spark-border)" }}
-              >
-                <div className="skeleton-block aspect-[4/3] w-full" />
-                <div className="p-2.5 space-y-1.5">
-                  <div className="skeleton-block h-3.5 w-3/4 rounded" />
-                  <div className="skeleton-block h-3 w-1/2 rounded" />
-                </div>
-              </div>
-            ))}
-          </div>
-        }
-      >
+      <Suspense fallback={<PanelSkeleton label="Loading photo wall" />}>
         <PhotoWallBody
           scope={scope}
           startDate={dates.startDate}
@@ -1238,6 +1706,8 @@ export const PhotoWallPage: React.FC = () => {
           search={debounced.search}
           pinnedOnly={pinnedOnly}
           hasActiveFilters={hasActiveFilters}
+          selectMode={selectMode}
+          onExitSelectMode={() => setSelectMode(false)}
           onResetFilters={resetAllFilters}
           onResetToNational={() => setMode("national")}
           onSummary={setSummary}

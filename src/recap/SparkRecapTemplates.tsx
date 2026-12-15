@@ -3,6 +3,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { useNavigate } from "react-router";
 import {
   Camera,
+  Copy,
   Eye,
   Minus,
   Pencil,
@@ -596,7 +597,7 @@ const Inner: React.FC = () => {
                     <p className="label-mini">Fields</p>
                   </div>
                 </div>
-                <div className="mt-4 pt-1 grid grid-cols-2 gap-2 mt-auto">
+                <div className="pt-3 grid grid-cols-2 gap-2 mt-auto">
                   <button
                     type="button"
                     data-testid="recap-template-preview-btn"
@@ -622,6 +623,20 @@ const Inner: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    data-testid="recap-template-duplicate-btn"
+                    onClick={() =>
+                      navigate(
+                        `/recaps/templates/new?clone=${encodeURIComponent(t.uuid)}`,
+                      )
+                    }
+                    className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold"
+                    title="Duplicate this template and its fields into a new template"
+                  >
+                    <Copy size={12} strokeWidth={1.75} />
+                    Duplicate
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => navigate("/recap/custom-list")}
                     className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold"
                   >
@@ -632,7 +647,7 @@ const Inner: React.FC = () => {
                     onClick={() =>
                       navigate(`/recap-templates/${t.uuid}/edit`)
                     }
-                    className="spark-btn-primary !px-2.5 !py-1.5 !text-xs"
+                    className="spark-btn-primary col-span-2 !px-2.5 !py-1.5 !text-xs"
                     title="Add, rename, reorder, or delete fields + sections"
                   >
                     <Pencil size={12} strokeWidth={1.75} />

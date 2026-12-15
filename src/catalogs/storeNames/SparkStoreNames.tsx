@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GitMerge } from "lucide-react";
 import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
@@ -7,7 +7,6 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
-import { MergeRetailersSheet } from "@/catalogs/components/MergeRetailersSheet";
 import {
   acceptBlocker,
   acceptSummary,
@@ -36,6 +35,10 @@ import {
  * name. Nothing else changes: no retailer, request or event is edited, and
  * an accepted name can be shown on its own again.
  */
+
+const MergeRetailersSheet = lazy(
+  () => import("@/catalogs/components/MergeRetailersSheet"),
+);
 
 const meta = { color: "var(--spark-text-meta)" } as const;
 const secondary = { color: "var(--spark-text-secondary)" } as const;
@@ -505,15 +508,17 @@ export function SparkStoreNamesContent() {
         </>
       )}
 
-      {isAdmin ? (
-        <MergeRetailersSheet
-          open={mergeOpen}
-          onOpenChange={setMergeOpen}
-          tenantId={tenantId}
-          onMerged={() => {
-            if (tenantId) void load(tenantId);
-          }}
-        />
+      {isAdmin && mergeOpen ? (
+        <Suspense fallback={null}>
+          <MergeRetailersSheet
+            open={mergeOpen}
+            onOpenChange={setMergeOpen}
+            tenantId={tenantId}
+            onMerged={() => {
+              if (tenantId) void load(tenantId);
+            }}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

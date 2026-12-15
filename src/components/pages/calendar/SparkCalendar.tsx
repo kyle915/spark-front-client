@@ -22,7 +22,6 @@ import {
   useTerritoryStore,
 } from "@/store/territoryStore";
 import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
-import EventQuickPeekSheet from "@/components/dashboard/EventQuickPeekSheet";
 import {
   fetchCalendarShiftSignals,
   invalidateEventPeekCache,
@@ -87,6 +86,9 @@ const BAProfileModal = lazy(
 const CalendarByBaGrid = lazy(() => import("./CalendarByBaGrid"));
 const CalendarCoverageRail = lazy(() => import("./CalendarCoverageRail"));
 const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
+const EventQuickPeekSheet = lazy(
+  () => import("@/components/dashboard/EventQuickPeekSheet"),
+);
 
 /**
  * Spark v2 — Shifts Board, Studio Calendar.
@@ -1438,31 +1440,35 @@ const SparkCalendarInner: React.FC<{
         </Suspense>
       ) : null}
 
-      <EventQuickPeekSheet
-        open={peekUuid !== null}
-        onOpenChange={(next) => {
-          if (!next) onPeekUuidChange(null);
-        }}
-        shift={activeLiveShift}
-        eventUuid={peekUuid}
-        index={peekIndex >= 0 ? peekIndex : 0}
-        total={orderedShifts.length}
-        onStep={handleStepPeek}
-        onNudgeBa={
-          !isClient
-            ? (uuid, name) =>
-                onOpenBaProfile({ uuid, name, autoOpenDm: true })
-            : undefined
-        }
-        onAssignBa={
-          !isClient
-            ? (detail: EventPeekDetail) => {
-                onPeekUuidChange(null);
-                onAssignTarget(detail);
-              }
-            : undefined
-        }
-      />
+      {peekUuid !== null ? (
+        <Suspense fallback={null}>
+          <EventQuickPeekSheet
+            open={peekUuid !== null}
+            onOpenChange={(next) => {
+              if (!next) onPeekUuidChange(null);
+            }}
+            shift={activeLiveShift}
+            eventUuid={peekUuid}
+            index={peekIndex >= 0 ? peekIndex : 0}
+            total={orderedShifts.length}
+            onStep={handleStepPeek}
+            onNudgeBa={
+              !isClient
+                ? (uuid, name) =>
+                    onOpenBaProfile({ uuid, name, autoOpenDm: true })
+                : undefined
+            }
+            onAssignBa={
+              !isClient
+                ? (detail: EventPeekDetail) => {
+                    onPeekUuidChange(null);
+                    onAssignTarget(detail);
+                  }
+                : undefined
+            }
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 };
@@ -2069,31 +2075,35 @@ export default function SparkCalendar() {
                     </Suspense>
                   </div>
                 </div>
-                <EventQuickPeekSheet
-                  open={peekUuid !== null}
-                  onOpenChange={(next) => {
-                    if (!next) setPeekUuid(null);
-                  }}
-                  shift={null}
-                  eventUuid={peekUuid}
-                  index={byBaPeekIndex >= 0 ? byBaPeekIndex : 0}
-                  total={orderedByBaShiftUuids.length}
-                  onStep={handleStepByBaPeek}
-                  onNudgeBa={
-                    !isClient
-                      ? (uuid, name) =>
-                          setBaProfileTarget({ uuid, name, autoOpenDm: true })
-                      : undefined
-                  }
-                  onAssignBa={
-                    !isClient
-                      ? (detail: EventPeekDetail) => {
-                          setPeekUuid(null);
-                          setAssignTarget(detail);
-                        }
-                      : undefined
-                  }
-                />
+                {peekUuid !== null ? (
+                  <Suspense fallback={null}>
+                    <EventQuickPeekSheet
+                      open={peekUuid !== null}
+                      onOpenChange={(next) => {
+                        if (!next) setPeekUuid(null);
+                      }}
+                      shift={null}
+                      eventUuid={peekUuid}
+                      index={byBaPeekIndex >= 0 ? byBaPeekIndex : 0}
+                      total={orderedByBaShiftUuids.length}
+                      onStep={handleStepByBaPeek}
+                      onNudgeBa={
+                        !isClient
+                          ? (uuid, name) =>
+                              setBaProfileTarget({ uuid, name, autoOpenDm: true })
+                          : undefined
+                      }
+                      onAssignBa={
+                        !isClient
+                          ? (detail: EventPeekDetail) => {
+                              setPeekUuid(null);
+                              setAssignTarget(detail);
+                            }
+                          : undefined
+                      }
+                    />
+                  </Suspense>
+                ) : null}
               </>
             ) : (
               <Suspense fallback={<CalendarGridSkeleton />}>

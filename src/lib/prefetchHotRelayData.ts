@@ -22,6 +22,16 @@ import { ActivationPlansQuery } from "@/api/queries/ActivationPlansQuery";
 import { MissingRecapEventsQuery } from "@/api/queries/MissingRecapEventsQuery";
 import { CustomRecapTemplateBuilderQuery } from "@/api/queries/CustomRecapTemplateBuilderQuery";
 import { RoiPacingPageQuery } from "@/api/queries/RoiPacingQueries";
+import { PilotQueriesBuyerReportPageQuery } from "@/api/queries/PilotQueriesBuyerReportPageQuery";
+import { PilotQueriesRetailerPosPageQuery } from "@/api/queries/PilotQueriesRetailerPosPageQuery";
+import { PilotQueriesDemoCostsPageQuery } from "@/api/queries/PilotQueriesDemoCostsPageQuery";
+import { PitchDeckQueriesPhotoWallQuery } from "@/api/queries/PitchDeckQueries";
+import { EventPnlQuery } from "@/api/queries/EventPnlQuery";
+import { resolvePilotPeriod, type PilotRangeKey } from "@/pilot/pilotPeriodFilter";
+import {
+  periodToPilotPeriodKey,
+  useReportingPeriodStore,
+} from "@/store/reportingPeriodStore";
 import { addDaysIso, opsTodayIso } from "@/utils/venueDay";
 import { INBOX_PAGE_SIZE } from "@/components/pages/inbox/inboxListFilters";
 import { accountMapPageSize } from "@/components/pages/map/accountMapPages";
@@ -38,6 +48,7 @@ import {
   approvalsDecidedPrefetchVariables,
   approvalsQueuePrefetchVariables,
   clientDashboardRollupVariables,
+  localYmd,
   programPerformanceStageVariables,
   programReportsConversionVariables,
   programReportsRollupVariables,
@@ -56,6 +67,51 @@ import {
 } from "./hotRelayPrefetchState";
 
 export { resetHotRelayDataPrefetch };
+
+const VALID_PILOT_RANGES = new Set<PilotRangeKey>([
+  "all",
+  "30d",
+  "90d",
+  "ytd",
+  "custom",
+]);
+const VALID_DEMO_COST_GROUPS = new Set([
+  "store",
+  "program",
+  "provider",
+  "month",
+]);
+
+function resolvePilotPrefetchPeriod(urlParams: URLSearchParams): {
+  periodStart: string | null;
+  periodEnd: string | null;
+} {
+  const raw = (urlParams.get("range") || urlParams.get("period") || "")
+    .trim()
+    .toLowerCase();
+  let range: PilotRangeKey | null = null;
+  if (VALID_PILOT_RANGES.has(raw as PilotRangeKey)) {
+    range = raw as PilotRangeKey;
+  } else if (raw === "30") {
+    range = "30d";
+  } else if (raw === "90") {
+    range = "90d";
+  }
+  if (!range) {
+    const storedPeriod = useReportingPeriodStore.getState().period;
+    if (storedPeriod) {
+      const mapped = periodToPilotPeriodKey(storedPeriod, "90d");
+      range = mapped === "180d" ? "90d" : mapped;
+    } else {
+      range = "all";
+    }
+  }
+  return resolvePilotPeriod(
+    range,
+    urlParams.get("from") ?? "",
+    urlParams.get("to") ?? "",
+  );
+}
 
 function warmRecapsListForTenant(
   environment: Environment,
@@ -228,9 +284,13 @@ export function prefetchRouteDataOnIntent(
       .connection;
     if (conn?.saveData) return;
   }
+  const queryIndex = rawPath.indexOf("?");
+  const queryStr =
+    queryIndex >= 0 ? rawPath.slice(queryIndex + 1).split("#", 1)[0] : "";
+  const urlParams = new URLSearchParams(queryStr);
   const path = rawPath.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
   const isClient = Boolean(opts?.isClient);
-  const intentKey = `${tenantId}:${isClient ? "client" : "admin"}:${path}`;
+  const intentKey = `${tenantId}:${isClient ? "client" : "admin"}:${path}${queryStr ? `?${queryStr}` : ""}`;
   if (hasWarmedIntentKey(intentKey)) return;
   markWarmedIntentKey(intentKey);
 
@@ -463,6 +523,91 @@ export function prefetchRouteDataOnIntent(
       groupBy: "retailer",
       sortBy: "units_per_dollar",
       ...readCurrentTerritoryFilterArgs(isClient),
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/buyer-report") {
+    const { periodStart, periodEnd } = resolvePilotPrefetchPeriod(urlParams);
+    void fetchQuery(environment, PilotQueriesBuyerReportPageQuery, {
+      periodStart,
+      periodEnd,
+      retailerFilter: urlParams.get("retailer") || null,
+      marketFilter: urlParams.get("market") || null,
+      providerUuid: null,
+      ...readCurrentTerritoryFilterArgs(isClient),
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/retailer-pos") {
+    const { periodStart, periodEnd } = resolvePilotPrefetchPeriod(urlParams);
+    void fetchQuery(environment, PilotQueriesRetailerPosPageQuery, {
+      periodStart,
+      periodEnd,
+      contributionPerUnit: null,
+      ...readCurrentTerritoryFilterArgs(isClient),
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/demo-costs") {
+    const { periodStart, periodEnd } = resolvePilotPrefetchPeriod(urlParams);
+    const rawGroupBy = urlParams.get("groupBy") ?? "";
+    const groupBy = VALID_DEMO_COST_GROUPS.has(rawGroupBy) ? rawGroupBy : "store";
+    void fetchQuery(environment, PilotQueriesDemoCostsPageQuery, {
+      groupBy,
+      periodStart,
+      periodEnd,
+      providerUuid: null,
+      ...readCurrentTerritoryFilterArgs(isClient),
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/photo-wall") {
+    void fetchQuery(environment, PitchDeckQueriesPhotoWallQuery, {
+      startDate: null,
+      endDate: null,
+      retailer: urlParams.get("retailer") || null,
+      market: urlParams.get("market") || null,
+      sku: null,
+      category: null,
+      search: null,
+      pinnedOnly: urlParams.get("pinned") === "1",
+      first: 60,
+      offset: 0,
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/pnl" && !isClient) {
+    const now = new Date();
+    const storedPeriod = useReportingPeriodStore.getState().period;
+    const endDate = localYmd(now);
+    let startDate: string;
+    if (storedPeriod === "ytd") {
+      startDate = `${now.getFullYear()}-01-01`;
+    } else {
+      const days = storedPeriod === "90d" || storedPeriod === "180d" ? 89 : 29;
+      const start = new Date(now);
+      start.setDate(start.getDate() - days);
+      startDate = localYmd(start);
+    }
+    void fetchQuery(environment, EventPnlQuery, {
+      tenantId,
+      startDate,
+      endDate,
     })
       .toPromise()
       .catch(() => {});

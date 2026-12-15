@@ -19,11 +19,12 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
 } from "react";
 import { useParams } from "react-router";
-import { ShieldCheck } from "lucide-react";
+import { CheckCircle2, Mic, Search, ShieldCheck, X } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
@@ -149,6 +150,24 @@ type BaStatusResponse = {
 };
 
 type HubTab = "guide" | "faqs" | "check";
+type HubSection = "guide" | "resources" | "faqs" | "quiz";
+
+const STUDIO_INPUT_CLASS =
+  "spark-input w-full min-h-[44px] px-3 py-2.5 text-[14.5px] rounded-[8px] box-border";
+
+function trainingInputStyle(
+  theme: TrainingHubTheme,
+  extra?: CSSProperties,
+): CSSProperties {
+  return {
+    fontFamily: BODY,
+    borderColor: theme.cardBorder,
+    background: theme.isLiquidDeath ? "#141414" : "#ffffff",
+    color: theme.text,
+    ...(theme.isLiquidDeath ? { borderRadius: 4 } : null),
+    ...extra,
+  };
+}
 
 function apiOrigin(): string {
   try {
@@ -629,8 +648,10 @@ export default function TrainingHub() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => !readCachedTrainingHub(code));
   const [activeTab, setActiveTab] = useState<HubTab>("guide");
+  const [activeSection, setActiveSection] = useState<HubSection>("guide");
 
-  // Searchable FAQs & pre-shift AI Brand Coach state
+  // Searchable SKUs, FAQs & pre-shift AI Brand Coach state
+  const [skuQuery, setSkuQuery] = useState("");
   const [faqQuery, setFaqQuery] = useState("");
   const [lang] = useFieldLocale();
   const pitchCoach = useRealtimeVoice();
@@ -741,6 +762,65 @@ export default function TrainingHub() {
       void checkBaStatus(initialIdentity.email, initialIdentity.phone);
     }
   }, [hub, initialIdentity.email, initialIdentity.phone, checkBaStatus]);
+
+  const ignoreScrollSyncUntilRef = useRef(0);
+
+  const scrollToSectionAnchor = useCallback((anchorId: string) => {
+    if (typeof document === "undefined") return;
+    const el = document.getElementById(anchorId);
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, []);
+
+  const jumpToSection = useCallback(
+    (section: HubSection) => {
+      const targetTab: HubTab =
+        section === "faqs" ? "faqs" : section === "quiz" ? "check" : "guide";
+      const anchorId = `training-section-${section}`;
+      ignoreScrollSyncUntilRef.current = Date.now() + 650;
+      setActiveSection(section);
+      if (activeTab !== targetTab) {
+        setActiveTab(targetTab);
+        if (typeof window !== "undefined") {
+          window.requestAnimationFrame(() => scrollToSectionAnchor(anchorId));
+        }
+      } else {
+        scrollToSectionAnchor(anchorId);
+      }
+    },
+    [activeTab, scrollToSectionAnchor],
+  );
+
+  const resourceCount = hub?.resources?.length ?? 0;
+  useEffect(() => {
+    if (
+      activeTab !== "guide" ||
+      resourceCount === 0 ||
+      typeof IntersectionObserver === "undefined" ||
+      typeof document === "undefined"
+    ) {
+      return;
+    }
+    const resourcesEl = document.getElementById("training-section-resources");
+    if (!resourcesEl) return;
+    let mounted = false;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!mounted) {
+          mounted = true;
+          return;
+        }
+        if (Date.now() < ignoreScrollSyncUntilRef.current) return;
+        const entry = entries[0];
+        if (!entry) return;
+        setActiveSection(entry.isIntersecting ? "resources" : "guide");
+      },
+      { rootMargin: "-90px 0px -65% 0px", threshold: 0.01 },
+    );
+    observer.observe(resourcesEl);
+    return () => observer.disconnect();
+  }, [activeTab, resourceCount]);
 
   const handleAskAi = async (e: FormEvent) => {
     e.preventDefault();
@@ -1041,12 +1121,25 @@ export default function TrainingHub() {
   const logoPlate = tenantLogoPlate({ name: hub.brandName }, true);
   const kit = hub.brandKit;
   const faqs = kit?.shopperFaqs ?? [];
-  const skus = kit?.activeSkus ?? [];
+  const activeSkus = kit?.activeSkus ?? [];
   const quiz = hub.quiz;
   const hasQuizOrCreds = Boolean(
-    (quiz && (quiz.questions.length > 0 || quiz.attestationText || quiz.requiredCredentials.length > 0)),
+    quiz &&
+      (quiz.questions.length > 0 ||
+        quiz.attestationText ||
+        quiz.requiredCredentials.length > 0),
   );
   const hasFaqsOrQa = faqs.length > 0 || Boolean(hub.aiQaAvailable);
+  const isCertified = Boolean(baStatus?.certified || quizResult?.passed);
+  const normalizedSkuQuery = skuQuery.trim().toLowerCase();
+  const filteredSkus = normalizedSkuQuery
+    ? activeSkus.filter((sku) => {
+        const hay = [sku.name, sku.category ?? "", sku.description ?? ""]
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(normalizedSkuQuery);
+      })
+    : activeSkus;
   const filteredFaqs = faqQuery.trim()
     ? faqs.filter((f) => {
         const q = faqQuery.trim().toLowerCase();
@@ -1057,19 +1150,70 @@ export default function TrainingHub() {
       })
     : faqs;
 
-  const fieldInputStyle: React.CSSProperties = {
-    width: "100%",
-    boxSizing: "border-box",
-    padding: "11px 12px",
-    borderRadius: theme.isLiquidDeath ? 4 : 10,
-    border: `1px solid ${theme.cardBorder}`,
-    background: theme.isLiquidDeath ? "#141414" : "#fafaf8",
-    color: theme.text,
-    fontSize: 14.5,
-    fontFamily: BODY,
-  };
+  const sectionItems: {
+    id: HubSection;
+    label: string;
+    count: number | null;
+    certified?: boolean;
+  }[] = [
+    {
+      id: "guide",
+      label: lang === "es" ? tf(lang, "Guide & SKUs") : "Guide & SKUs",
+      count: activeSkus.length > 0 ? activeSkus.length : null,
+    },
+    ...(hub.resources.length > 0
+      ? [
+          {
+            id: "resources" as const,
+            label: lang === "es" ? "Recursos" : "Resources",
+            count: hub.resources.length,
+          },
+        ]
+      : []),
+    ...(hasFaqsOrQa
+      ? [
+          {
+            id: "faqs" as const,
+            label: lang === "es" ? "Preguntas" : "Shopper FAQs",
+            count: faqs.length > 0 ? faqs.length : null,
+          },
+        ]
+      : []),
+    ...(hasQuizOrCreds
+      ? [
+          {
+            id: "quiz" as const,
+            label: lang === "es" ? "Quiz y Certs" : "Quiz & Certs",
+            count:
+              !isCertified && quiz?.questions.length
+                ? quiz.questions.length
+                : null,
+            certified: isCertified,
+          },
+        ]
+      : []),
+  ];
 
-  const cardSurface: React.CSSProperties = {
+  const quizTotalSteps = quiz
+    ? quiz.questions.length + (quiz.attestationText ? 1 : 0)
+    : 0;
+  const quizAnsweredSteps = quiz
+    ? quiz.questions.filter((q) => answers[q.id] !== undefined).length +
+      (quiz.attestationText && attested ? 1 : 0)
+    : 0;
+  const activeSectionIdx = Math.max(
+    0,
+    sectionItems.findIndex((item) => item.id === activeSection),
+  );
+  const progressFraction = isCertified
+    ? 1
+    : quizTotalSteps > 0 && quizAnsweredSteps > 0
+      ? Math.max(0.15, Math.min(1, quizAnsweredSteps / quizTotalSteps))
+      : sectionItems.length > 1
+        ? (activeSectionIdx + 1) / sectionItems.length
+        : 1;
+
+  const cardSurface: CSSProperties = {
     border: `1px solid ${theme.cardBorder}`,
     background: theme.cardBg,
     borderRadius: theme.isLiquidDeath ? 0 : 14,
@@ -1220,79 +1364,150 @@ export default function TrainingHub() {
         ) : null}
       </header>
 
-      {/* Mobile-first Brand Hub section tabs */}
-      {hasFaqsOrQa || hasQuizOrCreds ? (
-        <nav
-          aria-label="Brand Hub sections"
+      {/* Sticky mobile section jump & progress bar */}
+      <nav
+        data-testid="training-hub-section-nav"
+        aria-label="Brand Hub sections"
+        className="sticky top-0 z-20"
+        style={{
+          margin: "0 -18px 20px",
+          padding: "10px 18px 0",
+          background: theme.isLiquidDeath
+            ? "rgba(10, 10, 10, 0.94)"
+            : "rgba(246, 246, 242, 0.94)",
+          backdropFilter: "blur(8px)",
+          borderBottom: `1px solid ${theme.cardBorder}`,
+        }}
+      >
+        <div
           style={{
             display: "flex",
+            alignItems: "center",
             gap: 8,
-            marginBottom: 20,
             overflowX: "auto",
-            paddingBottom: 4,
+            paddingBottom: 10,
           }}
         >
-          {(
-            [
-              { id: "guide" as const, label: tf(lang, "Guide & SKUs") },
-              ...(hasFaqsOrQa
-                ? [
-                    {
-                      id: "faqs" as const,
-                      label: faqs.length
-                        ? lang === "es"
-                          ? `Preguntas (${faqs.length}) e IA`
-                          : `FAQs (${faqs.length}) & Ask AI`
-                        : tf(lang, "Ask AI Brand Coach"),
-                    },
-                  ]
-                : []),
-              ...(hasQuizOrCreds
-                ? [
-                    {
-                      id: "check" as const,
-                      label: baStatus?.certified
-                        ? `${tf(lang, "Readiness Check")} ✓`
-                        : quiz?.questions.length
-                          ? `${tf(lang, "Readiness Check")} (${quiz.questions.length}Q)`
-                          : tf(lang, "Compliance Credentials"),
-                    },
-                  ]
-                : []),
-            ]
-          ).map((tab) => {
-            const active = activeTab === tab.id;
+          {sectionItems.map((item) => {
+            const active =
+              activeSection === item.id ||
+              (item.id === "faqs" && activeTab === "faqs") ||
+              (item.id === "quiz" && activeTab === "check");
             return (
               <button
-                key={tab.id}
+                key={item.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                aria-current={active ? "location" : undefined}
+                onClick={() => jumpToSection(item.id)}
+                className="spark-press"
                 style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
                   fontFamily: MONO,
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: 700,
-                  letterSpacing: "0.08em",
+                  letterSpacing: "0.06em",
                   textTransform: "uppercase",
-                  padding: "10px 14px",
-                  minHeight: 42,
-                  borderRadius: theme.isLiquidDeath ? 0 : 10,
+                  padding: "8px 12px",
+                  minHeight: 40,
+                  borderRadius: theme.isLiquidDeath ? 0 : 8,
                   border: `1px solid ${active ? theme.accent : theme.cardBorder}`,
                   background: active ? theme.buttonBg : theme.cardBg,
                   color: active ? theme.buttonColor : theme.text,
                   cursor: "pointer",
                   whiteSpace: "nowrap",
+                  flexShrink: 0,
                 }}
               >
-                {tab.label}
+                <span>{item.label}</span>
+                {item.certified ? (
+                  <span
+                    data-testid="training-hub-nav-certified-badge"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 3,
+                      padding: "2px 6px",
+                      borderRadius: 999,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      background: active
+                        ? theme.isLiquidDeath
+                          ? "rgba(22, 163, 74, 0.2)"
+                          : "rgba(134, 239, 172, 0.22)"
+                        : "rgba(22, 163, 74, 0.16)",
+                      color: active
+                        ? theme.isLiquidDeath
+                          ? "#15803d"
+                          : "#86efac"
+                        : theme.isLiquidDeath
+                          ? "#86efac"
+                          : "#15803d",
+                    }}
+                  >
+                    <CheckCircle2 size={12} strokeWidth={2.3} aria-hidden="true" />
+                    <span>{lang === "es" ? "Cert" : "Done"}</span>
+                  </span>
+                ) : item.count !== null ? (
+                  <span
+                    className="tab-num"
+                    style={{
+                      fontSize: 10.5,
+                      padding: "1px 6px",
+                      borderRadius: 999,
+                      background: active
+                        ? theme.isLiquidDeath
+                          ? "rgba(10, 10, 10, 0.14)"
+                          : "rgba(255, 255, 255, 0.18)"
+                        : theme.isLiquidDeath
+                          ? "rgba(244, 239, 227, 0.1)"
+                          : "rgba(20, 22, 15, 0.07)",
+                      color: active ? theme.buttonColor : theme.muted,
+                    }}
+                  >
+                    {item.count}
+                  </span>
+                ) : null}
               </button>
             );
           })}
-        </nav>
-      ) : null}
+        </div>
+        <div
+          aria-hidden="true"
+          style={{
+            height: 2,
+            width: "100%",
+            background: theme.isLiquidDeath
+              ? "rgba(244, 239, 227, 0.1)"
+              : "rgba(20, 22, 15, 0.08)",
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              height: "100%",
+              width: "100%",
+              background: isCertified ? "#16a34a" : theme.accent,
+              transform: `scaleX(${progressFraction})`,
+              transformOrigin: "left",
+              transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
+          />
+        </div>
+      </nav>
 
       {/* TAB 1: GUIDE, TALKING POINTS, SKUS & TRAINING MEDIA */}
       {activeTab === "guide" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div
+          id="training-section-guide"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 16,
+            scrollMarginTop: 84,
+          }}
+        >
           {kit && (kit.talkingPoints || kit.targetMsrp) ? (
             <section style={cardSurface} aria-label="Pitch and price">
               <div
@@ -1422,101 +1637,230 @@ export default function TrainingHub() {
             </section>
           ) : null}
 
-          {skus.length > 0 ? (
+          {activeSkus.length > 0 ? (
             <section style={cardSurface} aria-label="Active SKUs">
-              <h2
-                style={{
-                  fontFamily: theme.displayFont,
-                  fontSize: 18,
-                  margin: "0 0 12px",
-                }}
-              >
-                Active SKUs ({skus.length})
-              </h2>
               <div
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
                   gap: 10,
+                  flexWrap: "wrap",
+                  marginBottom: 12,
                 }}
               >
-                {skus.map((sku) => (
-                  <div
-                    key={sku.id}
+                <h2
+                  style={{
+                    fontFamily: theme.displayFont,
+                    fontSize: 18,
+                    margin: 0,
+                  }}
+                >
+                  Active SKUs (
+                  {normalizedSkuQuery
+                    ? `${filteredSkus.length} of ${activeSkus.length}`
+                    : activeSkus.length}
+                  )
+                </h2>
+              </div>
+              {activeSkus.length >= 4 ? (
+                <div className="relative" style={{ marginBottom: 12 }}>
+                  <Search
+                    size={15}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+                    style={{ color: theme.muted }}
+                  />
+                  <input
+                    type="search"
+                    data-testid="training-hub-sku-search-input"
+                    aria-label={
+                      lang === "es"
+                        ? "Buscar productos, sabores o notas"
+                        : "Search SKUs, flavors, or talking points"
+                    }
+                    value={skuQuery}
+                    onChange={(e) => setSkuQuery(e.target.value)}
+                    placeholder={
+                      lang === "es"
+                        ? "Buscar sabor, categoría o notas de producto…"
+                        : "Search SKU, flavor, category, or talking points…"
+                    }
+                    className={STUDIO_INPUT_CLASS}
+                    style={trainingInputStyle(theme, {
+                      paddingLeft: 36,
+                      paddingRight: skuQuery ? 38 : 12,
+                    })}
+                  />
+                  {skuQuery ? (
+                    <button
+                      type="button"
+                      aria-label="Clear SKU search"
+                      onClick={() => setSkuQuery("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-md border-0 bg-transparent cursor-pointer"
+                      style={{ width: 32, height: 32, color: theme.muted }}
+                    >
+                      <X size={15} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {filteredSkus.length === 0 ? (
+                <div
+                  style={{
+                    border: `1px dashed ${theme.cardBorder}`,
+                    borderRadius: theme.isLiquidDeath ? 0 : 10,
+                    padding: "14px 14px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <p style={{ margin: 0, fontSize: 13.5, color: theme.muted }}>
+                    No SKUs match &ldquo;{skuQuery.trim()}&rdquo;.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSkuQuery("")}
+                    className="spark-press"
                     style={{
+                      fontFamily: MONO,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      padding: "8px 12px",
+                      minHeight: 38,
+                      borderRadius: theme.isLiquidDeath ? 0 : 8,
                       border: `1px solid ${theme.cardBorder}`,
-                      borderRadius: theme.isLiquidDeath ? 0 : 10,
-                      padding: 12,
-                      display: "flex",
-                      gap: 10,
-                      alignItems: "flex-start",
+                      background: theme.isLiquidDeath ? "#1a1918" : "#f6f6f2",
+                      color: theme.text,
+                      cursor: "pointer",
                     }}
                   >
-                    {sku.imageUrl ? (
-                      <img
-                        src={sku.imageUrl}
-                        alt={sku.name}
-                        style={{
-                          width: 44,
-                          height: 44,
-                          objectFit: "contain",
-                          borderRadius: 8,
-                          flexShrink: 0,
-                          background: "#fff",
-                          padding: 2,
-                        }}
-                      />
-                    ) : null}
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 14, color: theme.text }}>
-                        {sku.name}
-                      </div>
-                      {sku.category ? (
-                        <div
+                    Reset search
+                  </button>
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
+                    gap: 10,
+                  }}
+                >
+                  {filteredSkus.map((sku) => (
+                    <div
+                      key={sku.id}
+                      style={{
+                        border: `1px solid ${theme.cardBorder}`,
+                        borderRadius: theme.isLiquidDeath ? 0 : 10,
+                        padding: 12,
+                        display: "flex",
+                        gap: 10,
+                        alignItems: "flex-start",
+                      }}
+                    >
+                      {sku.imageUrl ? (
+                        <img
+                          src={sku.imageUrl}
+                          alt={sku.name}
                           style={{
-                            fontFamily: MONO,
-                            fontSize: 10.5,
-                            color: theme.muted,
-                            textTransform: "uppercase",
-                            marginTop: 2,
+                            width: 44,
+                            height: 44,
+                            objectFit: "contain",
+                            borderRadius: 8,
+                            flexShrink: 0,
+                            background: "#fff",
+                            padding: 2,
                           }}
-                        >
-                          {sku.category}
+                        />
+                      ) : null}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: 14, color: theme.text }}>
+                          {sku.name}
                         </div>
-                      ) : null}
-                      {sku.description ? (
-                        <p
-                          style={{
-                            margin: "4px 0 0",
-                            fontSize: 12.5,
-                            lineHeight: 1.45,
-                            color: theme.description,
-                          }}
-                        >
-                          {sku.description}
-                        </p>
-                      ) : null}
+                        {sku.category ? (
+                          <div
+                            style={{
+                              fontFamily: MONO,
+                              fontSize: 10.5,
+                              color: theme.muted,
+                              textTransform: "uppercase",
+                              marginTop: 2,
+                            }}
+                          >
+                            {sku.category}
+                          </div>
+                        ) : null}
+                        {sku.description ? (
+                          <p
+                            style={{
+                              margin: "4px 0 0",
+                              fontSize: 12.5,
+                              lineHeight: 1.45,
+                              color: theme.description,
+                            }}
+                          >
+                            {sku.description}
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </section>
           ) : null}
 
           {hub.resources.length > 0 ? (
-            <ul
+            <section
+              id="training-section-resources"
+              aria-label="Training resources"
               style={{
                 display: "flex",
                 flexDirection: "column",
-                gap: 14,
-                margin: 0,
-                padding: 0,
+                gap: 12,
+                scrollMarginTop: 84,
               }}
             >
-              {hub.resources.map((res, i) => (
-                <ResourceCard key={res.id} res={res} index={i} theme={theme} />
-              ))}
-            </ul>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  padding: "4px 2px 0",
+                }}
+              >
+                <h2
+                  style={{
+                    fontFamily: theme.displayFont,
+                    fontSize: 18,
+                    margin: 0,
+                  }}
+                >
+                  {lang === "es" ? tf(lang, "Training Resources") : "Resources"} (
+                  {hub.resources.length})
+                </h2>
+              </div>
+              <ul
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 14,
+                  margin: 0,
+                  padding: 0,
+                }}
+              >
+                {hub.resources.map((res, i) => (
+                  <ResourceCard key={res.id} res={res} index={i} theme={theme} />
+                ))}
+              </ul>
+            </section>
           ) : null}
 
           {hasQuizOrCreds ? (
@@ -1533,7 +1877,7 @@ export default function TrainingHub() {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveTab("check")}
+                onClick={() => jumpToSection("quiz")}
                 style={{
                   fontFamily: MONO,
                   fontSize: 12,
@@ -1557,7 +1901,15 @@ export default function TrainingHub() {
 
       {/* TAB 2: SEARCHABLE SHOPPER FAQS & PRE-SHIFT AI BRAND COACH */}
       {activeTab === "faqs" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div
+          id="training-section-faqs"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 16,
+            scrollMarginTop: 84,
+          }}
+        >
           {hub.aiQaAvailable ? (
             <section style={cardSurface} aria-label="Ask Brand AI">
               <h2
@@ -1579,7 +1931,8 @@ export default function TrainingHub() {
                   onChange={(e) => setQaInput(e.target.value)}
                   placeholder="e.g. How much caffeine? Is it vegan? Target price?"
                   maxLength={300}
-                  style={{ ...fieldInputStyle, flex: "1 1 220px" }}
+                  className={STUDIO_INPUT_CLASS}
+                  style={trainingInputStyle(theme, { flex: "1 1 220px", width: "auto" })}
                 />
                 <button
                   type="submit"
@@ -1676,6 +2029,9 @@ export default function TrainingHub() {
                           )
                         }
                         style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
                           fontFamily: MONO,
                           fontSize: 11.5,
                           letterSpacing: "0.08em",
@@ -1685,10 +2041,12 @@ export default function TrainingHub() {
                           border: "none",
                           borderRadius: theme.isLiquidDeath ? 0 : 10,
                           padding: "9px 14px",
+                          minHeight: 40,
                           cursor: "pointer",
                         }}
                       >
-                        🎙️ {lang === "es" ? "Practicar Pitch" : "Practice Pitch"}
+                        <Mic size={13.5} strokeWidth={2} aria-hidden="true" />
+                        <span>{lang === "es" ? "Practicar Pitch" : "Practice Pitch"}</span>
                       </button>
                     )}
                   </div>
@@ -1766,17 +2124,76 @@ export default function TrainingHub() {
                   Available offline
                 </span>
               </div>
-              <input
-                type="search"
-                value={faqQuery}
-                onChange={(e) => setFaqQuery(e.target.value)}
-                placeholder="Search shopper FAQs…"
-                style={{ ...fieldInputStyle, marginBottom: 12 }}
-              />
+              <div className="relative" style={{ marginBottom: 12 }}>
+                <Search
+                  size={15}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+                  style={{ color: theme.muted }}
+                />
+                <input
+                  type="search"
+                  aria-label="Search shopper FAQs"
+                  value={faqQuery}
+                  onChange={(e) => setFaqQuery(e.target.value)}
+                  placeholder={tf(lang, "Search shopper FAQs…")}
+                  className={STUDIO_INPUT_CLASS}
+                  style={trainingInputStyle(theme, {
+                    paddingLeft: 36,
+                    paddingRight: faqQuery ? 38 : 12,
+                  })}
+                />
+                {faqQuery ? (
+                  <button
+                    type="button"
+                    aria-label="Clear FAQ search"
+                    onClick={() => setFaqQuery("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-md border-0 bg-transparent cursor-pointer"
+                    style={{ width: 32, height: 32, color: theme.muted }}
+                  >
+                    <X size={15} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
               {filteredFaqs.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 14, color: theme.muted }}>
-                  No FAQs match &ldquo;{faqQuery.trim()}&rdquo;. Try asking the Brand AI Coach above!
-                </p>
+                <div
+                  style={{
+                    border: `1px dashed ${theme.cardBorder}`,
+                    borderRadius: theme.isLiquidDeath ? 0 : 10,
+                    padding: "14px 14px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <p style={{ margin: 0, fontSize: 13.5, color: theme.muted }}>
+                    No FAQs match &ldquo;{faqQuery.trim()}&rdquo;. Try asking the Brand AI Coach above!
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setFaqQuery("")}
+                    className="spark-press"
+                    style={{
+                      fontFamily: MONO,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      padding: "8px 12px",
+                      minHeight: 38,
+                      borderRadius: theme.isLiquidDeath ? 0 : 8,
+                      border: `1px solid ${theme.cardBorder}`,
+                      background: theme.isLiquidDeath ? "#1a1918" : "#f6f6f2",
+                      color: theme.text,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Reset search
+                  </button>
+                </div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {filteredFaqs.map((faq, idx) => (
@@ -1812,7 +2229,15 @@ export default function TrainingHub() {
 
       {/* TAB 3: READINESS QUIZ, CERTIFICATION & COMPLIANCE CREDENTIALS */}
       {activeTab === "check" && quiz ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div
+          id="training-section-quiz"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 16,
+            scrollMarginTop: 84,
+          }}
+        >
           {baStatus?.certified || quizResult?.passed ? (
             <BaVerifiedCredentialCard
               ambassadorName={baName}
@@ -1880,7 +2305,8 @@ export default function TrainingHub() {
                   onChange={(e) => setBaName(e.target.value)}
                   placeholder="Full name *"
                   autoComplete="name"
-                  style={{ ...fieldInputStyle, scrollMarginTop: 24 }}
+                  className={STUDIO_INPUT_CLASS}
+                  style={trainingInputStyle(theme, { scrollMarginTop: 88 })}
                 />
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
@@ -1897,7 +2323,8 @@ export default function TrainingHub() {
                   onChange={(e) => setBaEmail(e.target.value)}
                   placeholder="Email"
                   autoComplete="email"
-                  style={{ ...fieldInputStyle, scrollMarginTop: 24 }}
+                  className={STUDIO_INPUT_CLASS}
+                  style={trainingInputStyle(theme, { scrollMarginTop: 88 })}
                 />
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
@@ -1914,7 +2341,8 @@ export default function TrainingHub() {
                   onChange={(e) => setBaPhone(e.target.value)}
                   placeholder="10-digit cell"
                   autoComplete="tel"
-                  style={{ ...fieldInputStyle, scrollMarginTop: 24 }}
+                  className={STUDIO_INPUT_CLASS}
+                  style={trainingInputStyle(theme, { scrollMarginTop: 88 })}
                 />
               </div>
             </div>
@@ -1970,7 +2398,7 @@ export default function TrainingHub() {
                     id={`training-quiz-q-${q.id}`}
                     tabIndex={-1}
                     style={{
-                      scrollMarginTop: 24,
+                      scrollMarginTop: 88,
                       border: `1px solid ${
                         graded
                           ? graded.isCorrect
@@ -2056,7 +2484,7 @@ export default function TrainingHub() {
                     fontSize: 13.5,
                     lineHeight: 1.5,
                     cursor: "pointer",
-                    scrollMarginTop: 24,
+                    scrollMarginTop: 88,
                   }}
                 >
                   <input
@@ -2181,7 +2609,8 @@ export default function TrainingHub() {
                 value={credType}
                 onChange={(e) => setCredType(e.target.value)}
                 aria-label="Credential type"
-                style={fieldInputStyle}
+                className={STUDIO_INPUT_CLASS}
+                style={trainingInputStyle(theme)}
               >
                 {(quiz.availableCredentialTypes.length
                   ? quiz.availableCredentialTypes
@@ -2203,14 +2632,16 @@ export default function TrainingHub() {
                 value={credTitle}
                 onChange={(e) => setCredTitle(e.target.value)}
                 placeholder="Label (optional, e.g. TX TABC)"
-                style={fieldInputStyle}
+                className={STUDIO_INPUT_CLASS}
+                style={trainingInputStyle(theme)}
               />
               <input
                 type="date"
                 value={credExpiresOn}
                 onChange={(e) => setCredExpiresOn(e.target.value)}
                 aria-label="Expiration date"
-                style={fieldInputStyle}
+                className={STUDIO_INPUT_CLASS}
+                style={trainingInputStyle(theme)}
               />
             </div>
 

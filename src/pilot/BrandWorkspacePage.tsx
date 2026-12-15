@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Check, Copy, ExternalLink, Link2, Trash2 } from "lucide-react";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import {
@@ -36,22 +37,17 @@ import type { PilotWorkspaceSharedLinkMutationsCreateMutation as CreateSharedLin
 import type { PilotWorkspaceSharedLinkMutationsRevokeMutation as RevokeSharedLinkType } from "@/api/mutations/__generated__/PilotWorkspaceSharedLinkMutationsRevokeMutation.graphql";
 
 const META = { color: "var(--spark-text-meta)" } as const;
-const BORDER = { border: "1px solid var(--spark-border)" } as const;
-const FIELD_STYLE = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
-const PRIMARY_BTN_STYLE = {
-  background: "var(--spark-lime)",
-  color: "var(--spark-on-accent)",
-  border: "1px solid var(--spark-lime)",
-} as const;
 const OK_BANNER_STYLE = {
   background: "var(--spark-ok-bg)",
   color: "var(--spark-ok-ink)",
   border: "1px solid var(--spark-ok-border)",
 } as const;
+const DANGER_GHOST_STYLE = {
+  color: "var(--spark-flag-ink)",
+  borderColor: "var(--spark-danger-border)",
+} as const;
+
+type WorkspaceSectionFilter = "all" | "agencies" | "team";
 
 interface MintedWorkspaceSharedLink {
   token: string;
@@ -97,12 +93,30 @@ const WorkspaceSkeleton: React.FC = () => (
   <div
     aria-busy="true"
     aria-label="Loading workspace"
-    className="space-y-6 max-w-6xl"
+    className="space-y-6 w-full"
   >
     <div className="space-y-2">
       <div className="skeleton-block h-3 w-48 rounded" />
       <div className="skeleton-block h-7 w-72 rounded-md" />
       <div className="skeleton-block h-3.5 w-56 rounded" />
+    </div>
+    <div className="spark-kpi-band">
+      <div
+        className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+        style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+      >
+        {[0, 1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className="px-4 py-3.5 space-y-2"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <div className="skeleton-block h-3 w-24 rounded" />
+            <div className="skeleton-block h-6 w-14 rounded-md" />
+            <div className="skeleton-block h-3 w-28 rounded" />
+          </div>
+        ))}
+      </div>
     </div>
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       {[0, 1].map((idx) => (
@@ -170,6 +184,8 @@ const WorkspaceBody: React.FC<{
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [sectionFilter, setSectionFilter] =
+    useState<WorkspaceSectionFilter>("all");
   const [pendingRevoke, setPendingRevoke] =
     useState<PendingWorkspaceRevoke>(null);
 
@@ -316,8 +332,25 @@ const WorkspaceBody: React.FC<{
     return <WorkspaceSkeleton />;
   }
 
+  const activeMembersCount = ws.members.filter(
+    (m) => m.status === "active",
+  ).length;
+  const includedProvidersCount = ws.providers.filter(
+    (p) => p.includeInCombinedReporting,
+  ).length;
+  const activeAssignmentsCount = ws.assignments.filter(
+    (a) =>
+      a.status !== "declined" &&
+      a.status !== "cancelled" &&
+      a.status !== "revoked",
+  ).length;
+  const activeSharedLinksCount = sharedLinks.filter((l) => !l.revoked).length;
+  const showAgenciesSection =
+    sectionFilter === "all" || sectionFilter === "agencies";
+  const showTeamSection = sectionFilter === "all" || sectionFilter === "team";
+
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="space-y-6 w-full">
       <SparkPageHeader
         eyebrow={`Brand-Owned Workspace · ${ws.mode} (${ws.planTier})`}
         title={`${ws.tenantName} Workspace & Agencies`}
@@ -332,6 +365,122 @@ const WorkspaceBody: React.FC<{
         }
       />
 
+      {/* 4-cell Workspace KPI Summary Band */}
+      <div
+        className="spark-kpi-band"
+        data-testid="brand-workspace-kpi-band"
+      >
+        <div
+          className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          <div
+            className="px-4 py-3 min-w-0"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p className="text-xs font-medium m-0" style={META}>
+              Team members
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {activeMembersCount}
+            </p>
+            <p className="text-xs m-0 mt-0.5 truncate" style={META}>
+              {ws.invitations.length > 0
+                ? `${ws.invitations.length} pending invite${ws.invitations.length === 1 ? "" : "s"}`
+                : `${ws.members.length} total in workspace`}
+            </p>
+          </div>
+          <div
+            className="px-4 py-3 min-w-0"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p className="text-xs font-medium m-0" style={META}>
+              Agency partners
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {ws.providers.length}
+            </p>
+            <p className="text-xs m-0 mt-0.5 truncate" style={META}>
+              {includedProvidersCount} in combined rollups
+            </p>
+          </div>
+          <div
+            className="px-4 py-3 min-w-0"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p className="text-xs font-medium m-0" style={META}>
+              Active assignments
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{
+                color:
+                  activeAssignmentsCount > 0
+                    ? "var(--spark-ok-ink)"
+                    : "var(--spark-text)",
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {activeAssignmentsCount}
+            </p>
+            <p className="text-xs m-0 mt-0.5 truncate" style={META}>
+              {ws.assignments.length} scoped mobile link
+              {ws.assignments.length === 1 ? "" : "s"}
+            </p>
+          </div>
+          <div
+            className="px-4 py-3 min-w-0"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p className="text-xs font-medium m-0" style={META}>
+              Shared links
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {activeSharedLinksCount}
+            </p>
+            <p className="text-xs m-0 mt-0.5 truncate" style={META}>
+              {sharedLinks.length > 0
+                ? `${sharedLinks.length} minted in browser`
+                : "Revocable read-only"}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Section Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="overflow-x-auto max-w-full min-w-0">
+          <LeafTabs<WorkspaceSectionFilter>
+            size="sm"
+            ariaLabel="Filter workspace sections"
+            value={sectionFilter}
+            onChange={setSectionFilter}
+            options={[
+              { key: "all", label: "All sections" },
+              {
+                key: "agencies",
+                label: "Agencies & work",
+                count: ws.providers.length + ws.assignments.length,
+              },
+              {
+                key: "team",
+                label: "Team & links",
+                count: ws.members.length + activeSharedLinksCount,
+              },
+            ]}
+          />
+        </div>
+      </div>
+
       {feedback && (
         <div
           className="p-3 rounded-xl text-xs font-medium"
@@ -343,7 +492,12 @@ const WorkspaceBody: React.FC<{
 
       {/* Admin controls: Register Agency + Invite Member */}
       {ws.isBrandAdmin && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div
+          className={`grid grid-cols-1 ${
+            showAgenciesSection && showTeamSection ? "lg:grid-cols-2" : ""
+          } gap-5`}
+        >
+          {showAgenciesSection && (
           <form
             className="spark-card p-5 space-y-3"
             onSubmit={(e) => {
@@ -382,28 +536,27 @@ const WorkspaceBody: React.FC<{
                 value={provName}
                 onChange={(e) => setProvName(e.target.value)}
                 placeholder="Agency name (e.g. FieldPulse)"
-                className="px-3 py-2 rounded-xl text-sm"
-                style={FIELD_STYLE}
+                className="spark-input px-3 py-2 rounded-lg text-sm"
               />
               <input
                 type="email"
                 value={provEmail}
                 onChange={(e) => setProvEmail(e.target.value)}
                 placeholder="ops@agency.com"
-                className="px-3 py-2 rounded-xl text-sm"
-                style={FIELD_STYLE}
+                className="spark-input px-3 py-2 rounded-lg text-sm"
               />
             </div>
             <button
               type="submit"
               disabled={registering}
-              className="px-4 py-2 rounded-xl text-xs font-bold"
-              style={PRIMARY_BTN_STYLE}
+              className="spark-btn-primary !px-4 !py-2 !text-xs"
             >
               + Add Provider
             </button>
           </form>
+          )}
 
+          {showTeamSection && (
           <form
             className="spark-card p-5 space-y-3"
             onSubmit={(e) => {
@@ -442,14 +595,12 @@ const WorkspaceBody: React.FC<{
                 value={invEmail}
                 onChange={(e) => setInvEmail(e.target.value)}
                 placeholder="teammate@brand.com"
-                className="px-3 py-2 rounded-xl text-sm"
-                style={FIELD_STYLE}
+                className="spark-input px-3 py-2 rounded-lg text-sm"
               />
               <select
                 value={invRole}
                 onChange={(e) => setInvRole(e.target.value)}
-                className="px-3 py-2 rounded-xl text-sm"
-                style={FIELD_STYLE}
+                className="spark-input px-3 py-2 rounded-lg text-sm"
               >
                 <option value="brand_admin">Brand Admin</option>
                 <option value="brand_reviewer">Brand Ops / Reviewer</option>
@@ -464,8 +615,7 @@ const WorkspaceBody: React.FC<{
                 required
                 value={invProviderUuid}
                 onChange={(e) => setInvProviderUuid(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl text-sm"
-                style={FIELD_STYLE}
+                className="spark-input w-full px-3 py-2 rounded-lg text-sm"
               >
                 <option value="">Select agency organization…</option>
                 {ws.providers.map((p) => (
@@ -505,18 +655,19 @@ const WorkspaceBody: React.FC<{
             <button
               type="submit"
               disabled={inviting}
-              className="px-4 py-2 rounded-xl text-xs font-bold"
-              style={PRIMARY_BTN_STYLE}
+              className="spark-btn-primary !px-4 !py-2 !text-xs"
             >
               Send Workspace Invite
             </button>
           </form>
+          )}
         </div>
       )}
 
       {/* Providers & Combined-Reporting Source Inclusion */}
+      {showAgenciesSection && (
       <section className="spark-card p-5 space-y-4">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="display text-lg font-bold">
             Field Providers & Combined-Reporting Inclusion
           </h2>
@@ -529,7 +680,86 @@ const WorkspaceBody: React.FC<{
             No outside field providers registered yet.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="md:hidden space-y-3">
+            {ws.providers.map((p) => (
+              <article
+                key={p.uuid}
+                className="rounded-xl p-3.5 space-y-2.5 text-xs"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border:
+                    "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p
+                      className="text-sm font-semibold truncate m-0"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {p.name}
+                    </p>
+                    <p className="mono text-xs m-0 mt-0.5 truncate" style={META}>
+                      {p.contactEmail || "—"}
+                    </p>
+                  </div>
+                  {ws.isBrandAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingRevoke({
+                          kind: "provider",
+                          uuid: p.uuid,
+                          name: p.name,
+                        })
+                      }
+                      className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold shrink-0 cursor-pointer"
+                      style={DANGER_GHOST_STYLE}
+                    >
+                      Revoke agency
+                    </button>
+                  ) : null}
+                </div>
+                <div
+                  className="pt-2"
+                  style={{ borderTop: "1px solid var(--spark-border)" }}
+                >
+                  {ws.canEditBrandOps ? (
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={p.includeInCombinedReporting}
+                        onChange={(e) => {
+                          commitInclusion({
+                            variables: {
+                              providerUuid: p.uuid,
+                              includeInCombinedReporting: e.target.checked,
+                              notes: "Updated from Workspace settings",
+                            },
+                            onCompleted: () => bump(),
+                          });
+                        }}
+                      />
+                      <span>
+                        {p.includeInCombinedReporting
+                          ? "Included in rollups & insights"
+                          : "Excluded from combined rollups"}
+                      </span>
+                    </label>
+                  ) : (
+                    <span>
+                      {p.includeInCombinedReporting
+                        ? "Included in combined reporting"
+                        : "Excluded from combined rollups"}
+                    </span>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr style={META}>
@@ -589,11 +819,8 @@ const WorkspaceBody: React.FC<{
                               name: p.name,
                             })
                           }
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-                          style={{
-                            color: "var(--spark-flag-ink, #a8340f)",
-                            border: "1px solid rgba(239,90,42,0.4)",
-                          }}
+                          className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold cursor-pointer"
+                          style={DANGER_GHOST_STYLE}
                         >
                           Revoke agency
                         </button>
@@ -604,10 +831,13 @@ const WorkspaceBody: React.FC<{
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
+      )}
 
       {/* Program / Visit Assignments + Mobile Field Links */}
+      {showAgenciesSection && (
       <section className="spark-card p-5 space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
@@ -655,8 +885,7 @@ const WorkspaceBody: React.FC<{
               required
               value={assignProvUuid}
               onChange={(e) => setAssignProvUuid(e.target.value)}
-              className="px-3 py-2 rounded-xl text-xs"
-              style={FIELD_STYLE}
+              className="spark-input px-3 py-2 rounded-lg text-xs"
             >
               <option value="">Select agency…</option>
               {ws.providers.map((p) => (
@@ -668,8 +897,7 @@ const WorkspaceBody: React.FC<{
             <select
               value={assignProgramId}
               onChange={(e) => setAssignProgramId(e.target.value)}
-              className="px-3 py-2 rounded-xl text-xs"
-              style={FIELD_STYLE}
+              className="spark-input px-3 py-2 rounded-lg text-xs"
             >
               <option value="">All retail programs</option>
               {ws.programs.map((pr) => (
@@ -682,28 +910,148 @@ const WorkspaceBody: React.FC<{
               type="date"
               value={assignDueDate}
               onChange={(e) => setAssignDueDate(e.target.value)}
-              className="px-3 py-2 rounded-xl text-xs"
-              style={FIELD_STYLE}
+              className="spark-input px-3 py-2 rounded-lg text-xs"
             />
             <input
               value={assignNotes}
               onChange={(e) => setAssignNotes(e.target.value)}
               placeholder="Briefing / store instructions"
-              className="px-3 py-2 rounded-xl text-xs"
-              style={FIELD_STYLE}
+              className="spark-input px-3 py-2 rounded-lg text-xs"
             />
             <button
               type="submit"
               disabled={assigning}
-              className="px-3 py-2 rounded-xl text-xs font-bold"
-              style={PRIMARY_BTN_STYLE}
+              className="spark-btn-primary !px-3 !py-2 !text-xs"
             >
               + Assign Program
             </button>
           </form>
         )}
 
-        <div className="overflow-x-auto">
+        {/* Mobile stacked agency assignment cards */}
+        <div
+          data-testid="brand-workspace-mobile-cards"
+          className="md:hidden space-y-3"
+        >
+          {ws.assignments.length === 0 ? (
+            <p className="text-xs m-0" style={META}>
+              No agency program or visit assignments yet.
+            </p>
+          ) : (
+            ws.assignments.map((a) => {
+              const mobileUrl = providerSubmitUrl(a.submissionCode);
+              const walkupUrl = checkinUrl(a.submissionCode);
+              return (
+                <article
+                  key={a.uuid}
+                  className="rounded-xl p-3.5 space-y-2.5 text-xs"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p
+                        className="text-sm font-semibold truncate m-0"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {a.providerName}
+                      </p>
+                      <p className="text-xs m-0 mt-0.5" style={META}>
+                        {a.storeLabel ?? a.programName ?? a.scopeType}
+                        {a.dueDate ? ` · due ${a.dueDate}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className="shrink-0 px-2 py-0.5 rounded-md mono text-xs font-semibold"
+                      style={{
+                        background: "var(--spark-surface)",
+                        color: "var(--spark-text-secondary)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      {a.status}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copyLink(mobileUrl, a.uuid)}
+                      className="px-2.5 py-1 rounded-lg mono text-xs font-semibold cursor-pointer"
+                      style={OK_BANNER_STYLE}
+                    >
+                      {copiedCode === a.uuid
+                        ? "Copied!"
+                        : `Copy ${a.submissionCode}`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyLink(walkupUrl, `${a.uuid}-w`)}
+                      className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold"
+                    >
+                      {copiedCode === `${a.uuid}-w`
+                        ? "Copied check-in"
+                        : "Check-in URL"}
+                    </button>
+                  </div>
+
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 pt-2"
+                    style={{ borderTop: "1px solid var(--spark-border)" }}
+                  >
+                    {ws.viewerProviderUuid === a.providerUuid &&
+                    a.status === "assigned" ? (
+                      <div className="inline-flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            commitRespond({
+                              variables: {
+                                assignmentUuid: a.uuid,
+                                decision: "accept",
+                                responseNote: "Accepted in portal",
+                              },
+                              onCompleted: () => bump(),
+                            })
+                          }
+                          className="spark-btn-primary !px-2.5 !py-1 !text-xs"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            commitRespond({
+                              variables: {
+                                assignmentUuid: a.uuid,
+                                decision: "decline",
+                                responseNote: "Capacity conflict",
+                              },
+                              onCompleted: () => bump(),
+                            })
+                          }
+                          className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold"
+                          style={DANGER_GHOST_STYLE}
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    ) : (
+                      <span style={META}>
+                        Response: {a.responseNote || "—"}
+                      </span>
+                    )}
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr style={META}>
@@ -734,7 +1082,7 @@ const WorkspaceBody: React.FC<{
                         <button
                           type="button"
                           onClick={() => copyLink(mobileUrl, a.uuid)}
-                          className="px-2.5 py-1 rounded-lg mono text-xs font-semibold"
+                          className="px-2.5 py-1 rounded-lg mono text-xs font-semibold cursor-pointer"
                           style={OK_BANNER_STYLE}
                         >
                           {copiedCode === a.uuid
@@ -744,8 +1092,7 @@ const WorkspaceBody: React.FC<{
                         <button
                           type="button"
                           onClick={() => copyLink(walkupUrl, `${a.uuid}-w`)}
-                          className="px-2 py-1 rounded-lg text-[11px]"
-                          style={FIELD_STYLE}
+                          className="spark-btn-ghost !px-2 !py-1 !text-xs"
                         >
                           {copiedCode === `${a.uuid}-w`
                             ? "Copied check-in"
@@ -769,8 +1116,7 @@ const WorkspaceBody: React.FC<{
                                 onCompleted: () => bump(),
                               })
                             }
-                            className="px-2.5 py-1 rounded-lg font-semibold"
-                            style={PRIMARY_BTN_STYLE}
+                            className="spark-btn-primary !px-2.5 !py-1 !text-xs"
                           >
                             Accept
                           </button>
@@ -786,8 +1132,8 @@ const WorkspaceBody: React.FC<{
                                 onCompleted: () => bump(),
                               })
                             }
-                            className="px-2.5 py-1 rounded-lg font-semibold"
-                            style={{ color: "var(--spark-flag-ink, #a8340f)", ...BORDER }}
+                            className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold"
+                            style={DANGER_GHOST_STYLE}
                           >
                             Decline
                           </button>
@@ -803,14 +1149,96 @@ const WorkspaceBody: React.FC<{
           </table>
         </div>
       </section>
+      )}
 
       {/* Active Members & Approvers */}
-      {ws.canViewConsolidated && (
+      {showTeamSection && ws.canViewConsolidated && (
         <section className="spark-card p-5 space-y-3">
           <h2 className="display text-lg font-bold">
             Workspace Members & Designated Approvers
           </h2>
-          <div className="overflow-x-auto">
+          <div
+            data-testid="brand-workspace-members-mobile-cards"
+            className="md:hidden space-y-3"
+          >
+            {ws.members.map((m) => {
+              const rights = [
+                m.canApproveRecaps ? "Recaps" : null,
+                m.canApproveFinance ? "Finance" : null,
+                m.canApproveSpend ? "Spend/Rebook" : null,
+              ].filter(Boolean);
+              return (
+                <article
+                  key={m.uuid}
+                  className="rounded-xl p-3.5 space-y-2.5 text-xs"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p
+                        className="text-sm font-semibold truncate m-0"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {m.fullName || m.email}
+                      </p>
+                      <p className="mono text-xs m-0 mt-0.5 truncate" style={META}>
+                        {m.email}
+                      </p>
+                    </div>
+                    <span
+                      className="shrink-0 px-2 py-0.5 rounded-md mono text-xs font-semibold"
+                      style={
+                        m.status === "active"
+                          ? OK_BANNER_STYLE
+                          : {
+                              background: "var(--spark-surface)",
+                              color: "var(--spark-text-secondary)",
+                              border: "1px solid var(--spark-border)",
+                            }
+                      }
+                    >
+                      {m.status}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="m-0" style={{ color: "var(--spark-text)" }}>
+                      {workspaceRoleLabel(m.workspaceRole)}
+                      {m.providerName ? ` · ${m.providerName}` : ""}
+                    </p>
+                    <p className="m-0" style={META}>
+                      Approver rights: {rights.length > 0 ? rights.join(", ") : "—"}
+                    </p>
+                  </div>
+                  {ws.isBrandAdmin && m.status === "active" ? (
+                    <div
+                      className="pt-2 flex justify-end"
+                      style={{ borderTop: "1px solid var(--spark-border)" }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPendingRevoke({
+                            kind: "member",
+                            uuid: m.uuid,
+                            email: m.email,
+                          })
+                        }
+                        className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold cursor-pointer"
+                        style={DANGER_GHOST_STYLE}
+                      >
+                        Revoke
+                      </button>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr style={META}>
@@ -835,7 +1263,7 @@ const WorkspaceBody: React.FC<{
                     >
                       <td className="py-2.5 pr-3">
                         <div className="font-medium">{m.fullName || m.email}</div>
-                        <div className="mono text-[11px]" style={META}>
+                        <div className="mono text-xs" style={META}>
                           {m.email}
                         </div>
                       </td>
@@ -859,11 +1287,8 @@ const WorkspaceBody: React.FC<{
                                   email: m.email,
                                 })
                               }
-                              className="px-2.5 py-1 rounded-lg text-xs cursor-pointer"
-                              style={{
-                                color: "var(--spark-flag-ink, #a8340f)",
-                                border: "1px solid rgba(239,90,42,0.35)",
-                              }}
+                              className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold cursor-pointer"
+                              style={DANGER_GHOST_STYLE}
                             >
                               Revoke
                             </button>
@@ -880,9 +1305,9 @@ const WorkspaceBody: React.FC<{
       )}
 
       {/* Pending Workspace Invitations */}
-      {ws.isBrandAdmin && ws.invitations.length > 0 && (
+      {showTeamSection && ws.isBrandAdmin && ws.invitations.length > 0 && (
         <section className="spark-card p-5 space-y-3">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="display text-lg font-bold">
               Pending Workspace Invitations
             </h2>
@@ -890,7 +1315,66 @@ const WorkspaceBody: React.FC<{
               {ws.invitations.length} pending
             </span>
           </div>
-          <div className="overflow-x-auto">
+          <div className="md:hidden space-y-3">
+            {ws.invitations.map((inv) => {
+              const inviteUrl = `${clientOrigin()}/workspace-invite/${encodeURIComponent(inv.token)}`;
+              const key = `inv:${inv.uuid}`;
+              return (
+                <article
+                  key={inv.uuid}
+                  className="rounded-xl p-3.5 space-y-2 text-xs"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p
+                        className="text-sm font-semibold truncate m-0"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {inv.email}
+                      </p>
+                      <p className="text-xs m-0 mt-0.5" style={META}>
+                        {workspaceRoleLabel(inv.workspaceRole)}
+                        {inv.providerName ? ` · ${inv.providerName}` : ""}
+                      </p>
+                    </div>
+                    <span className="mono text-xs shrink-0" style={META}>
+                      {inv.status}
+                    </span>
+                  </div>
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 pt-2"
+                    style={{ borderTop: "1px solid var(--spark-border)" }}
+                  >
+                    <span className="mono tab-num" style={META}>
+                      Expires: {inv.expiresAt ? inv.expiresAt.slice(0, 10) : "—"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void copyLink(inviteUrl, key)}
+                      className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedCode === key ? (
+                        <Check size={12} strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      <span>
+                        {copiedCode === key
+                          ? "Copied invite link"
+                          : "Copy invite link"}
+                      </span>
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr style={META}>
@@ -923,13 +1407,12 @@ const WorkspaceBody: React.FC<{
                         <button
                           type="button"
                           onClick={() => void copyLink(inviteUrl, key)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-                          style={FIELD_STYLE}
+                          className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                         >
                           {copiedCode === key ? (
-                            <Check size={12} aria-hidden="true" />
+                            <Check size={12} strokeWidth={1.75} aria-hidden="true" />
                           ) : (
-                            <Copy size={12} aria-hidden="true" />
+                            <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
                           )}
                           <span>
                             {copiedCode === key ? "Copied invite link" : "Copy invite link"}
@@ -946,12 +1429,12 @@ const WorkspaceBody: React.FC<{
       )}
 
       {/* Shared Workspace Links */}
-      {(ws.isBrandAdmin || ws.canEditBrandOps || ws.canViewConsolidated) && (
+      {showTeamSection && (ws.isBrandAdmin || ws.canEditBrandOps || ws.canViewConsolidated) && (
         <section className="spark-card p-5 space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="display text-lg font-bold flex items-center gap-2">
-                <Link2 size={16} aria-hidden="true" />
+                <Link2 size={16} strokeWidth={1.75} aria-hidden="true" />
                 <span>Shared Workspace Links</span>
               </h2>
               <p className="text-xs mt-0.5" style={META}>
@@ -959,7 +1442,7 @@ const WorkspaceBody: React.FC<{
               </p>
             </div>
             <span className="text-xs mono tab-num" style={META}>
-              {sharedLinks.filter((l) => !l.revoked).length} active
+              {activeSharedLinksCount} active
             </span>
           </div>
 
@@ -1035,8 +1518,7 @@ const WorkspaceBody: React.FC<{
                   e.target.value === "visit" ? "visit" : "buyer_report",
                 )
               }
-              className="px-3 py-2 rounded-xl text-xs"
-              style={FIELD_STYLE}
+              className="spark-input px-3 py-2 rounded-lg text-xs"
             >
               <option value="buyer_report">Weekly Buyer Store Report</option>
               <option value="visit">Canonical Visit Recap</option>
@@ -1048,8 +1530,7 @@ const WorkspaceBody: React.FC<{
                   aria-label="Select visit for shared link"
                   value={shareVisitUuid}
                   onChange={(e) => setShareVisitUuid(e.target.value)}
-                  className="px-3 py-2 rounded-xl text-xs sm:col-span-2"
-                  style={FIELD_STYLE}
+                  className="spark-input px-3 py-2 rounded-lg text-xs sm:col-span-2"
                 >
                   <option value="">Latest workspace visit (auto)</option>
                   {visitOptions.map((v) => (
@@ -1064,13 +1545,12 @@ const WorkspaceBody: React.FC<{
                   value={shareVisitUuid}
                   onChange={(e) => setShareVisitUuid(e.target.value)}
                   placeholder="Optional visit UUID (blank for latest)"
-                  className="px-3 py-2 rounded-xl text-xs sm:col-span-2 mono"
-                  style={FIELD_STYLE}
+                  className="spark-input px-3 py-2 rounded-lg text-xs sm:col-span-2 mono"
                 />
               )
             ) : (
               <div
-                className="px-3 py-2 rounded-xl text-xs sm:col-span-2 flex items-center"
+                className="px-3 py-2 rounded-lg text-xs sm:col-span-2 flex items-center"
                 style={{
                   ...META,
                   border: "1px dashed var(--spark-border)",
@@ -1083,15 +1563,108 @@ const WorkspaceBody: React.FC<{
             <button
               type="submit"
               disabled={creatingSharedLink}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
-              style={PRIMARY_BTN_STYLE}
+              className="spark-btn-primary !px-3.5 !py-2 !text-xs cursor-pointer disabled:opacity-50"
             >
               {creatingSharedLink ? "Minting…" : "+ Mint Shared Link"}
             </button>
           </form>
 
           {sharedLinks.length > 0 ? (
-            <div className="overflow-x-auto">
+            <>
+            <div className="md:hidden space-y-3">
+              {sharedLinks.map((link) => {
+                const url = workspaceSharePublicUrl(link.token);
+                const copyKey = `share:${link.token}`;
+                const isRevoking = revokingToken === link.token;
+                return (
+                  <article
+                    key={link.token}
+                    className="rounded-xl p-3.5 space-y-2.5 text-xs"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border:
+                        "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p
+                          className="text-sm font-semibold truncate m-0"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {link.label}
+                        </p>
+                        <p className="mono text-xs m-0 mt-0.5 tab-num" style={META}>
+                          {link.token.slice(0, 18)}… · {link.createdAt.slice(0, 10)}
+                        </p>
+                      </div>
+                      {link.revoked ? (
+                        <span
+                          className="shrink-0 mono text-xs px-1.5 py-0.5 rounded"
+                          style={DANGER_GHOST_STYLE}
+                        >
+                          Revoked
+                        </span>
+                      ) : null}
+                    </div>
+                    <div
+                      className="flex flex-wrap items-center gap-2 pt-2"
+                      style={{ borderTop: "1px solid var(--spark-border)" }}
+                    >
+                      {!link.revoked ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void copyLink(url, copyKey)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+                            style={OK_BANNER_STYLE}
+                          >
+                            {copiedCode === copyKey ? (
+                              <Check size={12} strokeWidth={1.75} aria-hidden="true" />
+                            ) : (
+                              <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
+                            )}
+                            <span>
+                              {copiedCode === copyKey ? "Copied" : "Copy link"}
+                            </span>
+                          </button>
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="spark-btn-ghost !px-2 !py-1 !text-xs inline-flex items-center gap-1 no-underline"
+                          >
+                            <span>Open</span>
+                            <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
+                          </a>
+                          {(ws.isBrandAdmin || ws.canEditBrandOps) && (
+                            <button
+                              type="button"
+                              disabled={isRevoking || revokingSharedLink}
+                              onClick={() =>
+                                setPendingRevoke({
+                                  kind: "sharedLink",
+                                  token: link.token,
+                                  label: link.label,
+                                })
+                              }
+                              className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              style={DANGER_GHOST_STYLE}
+                            >
+                              <Trash2 size={11} strokeWidth={1.75} aria-hidden="true" />
+                              <span>{isRevoking ? "Revoking…" : "Revoke"}</span>
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <span style={META}>Access disabled</span>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr style={META}>
@@ -1115,17 +1688,17 @@ const WorkspaceBody: React.FC<{
                           <span className="font-medium">{link.label}</span>
                           {link.revoked ? (
                             <span
-                              className="ml-2 mono text-[10px] uppercase px-1.5 py-0.5 rounded"
+                              className="ml-2 mono text-xs px-1.5 py-0.5 rounded"
                               style={{
-                                color: "var(--spark-flag-ink, #a8340f)",
-                                border: "1px solid rgba(239,90,42,0.35)",
+                                color: "var(--spark-flag-ink)",
+                                border: "1px solid var(--spark-danger-border)",
                               }}
                             >
                               Revoked
                             </span>
                           ) : null}
                         </td>
-                        <td className="py-2.5 pr-3 mono text-[11px]" style={META}>
+                        <td className="py-2.5 pr-3 mono text-xs" style={META}>
                           {link.token.slice(0, 18)}…
                         </td>
                         <td className="py-2.5 pr-3 mono tab-num" style={META}>
@@ -1142,9 +1715,9 @@ const WorkspaceBody: React.FC<{
                                   style={OK_BANNER_STYLE}
                                 >
                                   {copiedCode === copyKey ? (
-                                    <Check size={12} aria-hidden="true" />
+                                    <Check size={12} strokeWidth={1.75} aria-hidden="true" />
                                   ) : (
-                                    <Copy size={12} aria-hidden="true" />
+                                    <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
                                   )}
                                   <span>
                                     {copiedCode === copyKey ? "Copied" : "Copy link"}
@@ -1154,11 +1727,10 @@ const WorkspaceBody: React.FC<{
                                   href={url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs no-underline"
-                                  style={FIELD_STYLE}
+                                  className="spark-btn-ghost !px-2 !py-1 !text-xs inline-flex items-center gap-1 no-underline"
                                 >
                                   <span>Open</span>
-                                  <ExternalLink size={11} aria-hidden="true" />
+                                  <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
                                 </a>
                                 {(ws.isBrandAdmin || ws.canEditBrandOps) && (
                                   <button
@@ -1171,13 +1743,10 @@ const WorkspaceBody: React.FC<{
                                         label: link.label,
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
-                                    style={{
-                                      color: "var(--spark-flag-ink, #a8340f)",
-                                      border: "1px solid rgba(239,90,42,0.35)",
-                                    }}
+                                    className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                    style={DANGER_GHOST_STYLE}
                                   >
-                                    <Trash2 size={11} aria-hidden="true" />
+                                    <Trash2 size={11} strokeWidth={1.75} aria-hidden="true" />
                                     <span>{isRevoking ? "Revoking…" : "Revoke"}</span>
                                   </button>
                                 )}
@@ -1193,6 +1762,7 @@ const WorkspaceBody: React.FC<{
                 </tbody>
               </table>
             </div>
+            </>
           ) : (
             <p className="text-xs m-0" style={META}>
               No shared workspace links minted from this browser yet. Mint one above to share a read-only link.
@@ -1244,17 +1814,13 @@ const WorkspaceBody: React.FC<{
                 value={manualRevokeToken}
                 onChange={(e) => setManualRevokeToken(e.target.value)}
                 placeholder="Revoke any previously shared token (wsl_…)"
-                className="px-3 py-1.5 rounded-lg text-xs mono flex-1 min-w-[220px]"
-                style={FIELD_STYLE}
+                className="spark-input px-3 py-1.5 rounded-lg text-xs mono flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px]"
               />
               <button
                 type="submit"
                 disabled={!manualRevokeToken.trim() || revokingSharedLink}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
-                style={{
-                  color: "var(--spark-flag-ink, #a8340f)",
-                  border: "1px solid rgba(239,90,42,0.35)",
-                }}
+                className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold cursor-pointer disabled:opacity-50"
+                style={DANGER_GHOST_STYLE}
               >
                 Revoke token
               </button>
@@ -1264,7 +1830,7 @@ const WorkspaceBody: React.FC<{
       )}
 
       {/* Audit Log */}
-      {ws.auditLogs.length > 0 && (
+      {sectionFilter === "all" && ws.auditLogs.length > 0 && (
         <section className="spark-card p-5 space-y-3">
           <h2 className="display text-base font-bold">
             Workspace Security & Permission Audit Trail
@@ -1278,14 +1844,14 @@ const WorkspaceBody: React.FC<{
               >
                 <span>
                   <strong
-                    className="mono text-[11px] uppercase mr-2"
+                    className="mono text-xs mr-2"
                     style={{ color: "var(--spark-ok-ink)" }}
                   >
                     {log.category}
                   </strong>
                   {log.summary}
                 </span>
-                <span className="mono text-[11px]" style={META}>
+                <span className="mono text-xs" style={META}>
                   {log.actorEmail ?? "system"} · {log.createdAt.slice(0, 19).replace("T", " ")}
                 </span>
               </li>

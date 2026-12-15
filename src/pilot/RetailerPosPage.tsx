@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   ArrowUpDown,
+  ArrowUpRight,
   Bookmark,
   Check,
   Copy,
@@ -11,6 +12,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { TableHairlineMeter } from "@/components/pages/reports/TableHairlineMeter";
 import {
@@ -86,21 +88,13 @@ import type { PosAutomationMutationsBulkResolvePosAliasesMutation } from "@/api/
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
-const FIELD_STYLE = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
-const PRIMARY_BTN_STYLE = {
-  background: "var(--spark-lime)",
-  color: "var(--spark-on-accent)",
-  border: "1px solid var(--spark-lime)",
-} as const;
 const OK_BANNER_STYLE = {
   background: "var(--spark-ok-bg)",
   color: "var(--spark-ok-ink)",
   border: "1px solid var(--spark-ok-border)",
 } as const;
+
+type PosWeekFilterMode = "all" | "lifted" | "shared" | "missing_pos";
 
 const haloValueLabels = valueLabels("all");
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
@@ -225,6 +219,8 @@ const PosBody: React.FC<{
   const showAlert = useAlertStore((s) => s.showAlert);
   const [briefCopied, setBriefCopied] = useState(false);
   const [weekSearch, setWeekSearch] = useState("");
+  const [weekFilterMode, setWeekFilterMode] =
+    useState<PosWeekFilterMode>("all");
   const [weekSortKey, setWeekSortKey] = useState<
     "store" | "week" | "demos" | "rep" | "rawPos" | "adjPos" | "halo" | "lift" | "roi"
   >("adjPos");
@@ -314,16 +310,54 @@ const PosBody: React.FC<{
   const [rowProdMap, setRowProdMap] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const weekFilterCounts = useMemo(() => {
+    const raw = pos?.storeWeeks ?? [];
+    let lifted = 0;
+    let shared = 0;
+    let missingPos = 0;
+    for (const sw of raw) {
+      if (
+        sw.incrementalLiftUnits != null &&
+        sw.incrementalLiftUnits !== "" &&
+        Number(sw.incrementalLiftUnits) > 0
+      ) {
+        lifted += 1;
+      }
+      if (sw.sharedStoreWeek) shared += 1;
+      if (sw.adjustedRegisterUnits == null) missingPos += 1;
+    }
+    return {
+      all: raw.length,
+      lifted,
+      shared,
+      missing_pos: missingPos,
+    };
+  }, [pos?.storeWeeks]);
+
   const filteredSortedStoreWeeks = useMemo(() => {
     const raw = pos?.storeWeeks ?? [];
+    const byMode = raw.filter((sw) => {
+      if (weekFilterMode === "lifted") {
+        return (
+          sw.incrementalLiftUnits != null &&
+          sw.incrementalLiftUnits !== "" &&
+          Number(sw.incrementalLiftUnits) > 0
+        );
+      }
+      if (weekFilterMode === "shared") return Boolean(sw.sharedStoreWeek);
+      if (weekFilterMode === "missing_pos") {
+        return sw.adjustedRegisterUnits == null;
+      }
+      return true;
+    });
     const q = weekSearch.trim().toLowerCase();
     const filtered = q
-      ? raw.filter(
+      ? byMode.filter(
           (sw) =>
             sw.storeLabel.toLowerCase().includes(q) ||
             sw.weekStart.toLowerCase().includes(q),
         )
-      : raw;
+      : byMode;
     const dir = weekSortDir === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => {
       switch (weekSortKey) {
@@ -369,7 +403,7 @@ const PosBody: React.FC<{
           return ((a.adjustedRegisterUnits ?? -1) - (b.adjustedRegisterUnits ?? -1)) * dir;
       }
     });
-  }, [pos?.storeWeeks, weekSearch, weekSortKey, weekSortDir]);
+  }, [pos?.storeWeeks, weekFilterMode, weekSearch, weekSortKey, weekSortDir]);
 
   const storeWeekTotals = useMemo(() => {
     let demos = 0;
@@ -529,7 +563,7 @@ const PosBody: React.FC<{
           <SparkIllustration kind="reports-pos" size="sm" className="shrink-0" />
           <div className="space-y-2 min-w-0">
             <p
-              className="text-xs uppercase font-semibold tracking-wider m-0"
+              className="text-xs font-semibold m-0"
               style={{ color: "var(--spark-warn-badge-ink)" }}
             >
               Retailer sales unavailable
@@ -557,12 +591,12 @@ const PosBody: React.FC<{
               >
                 {briefCopied ? (
                   <>
-                    <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+                    <Check size={12} strokeWidth={1.75} aria-hidden="true" />
                     <span>Copied brief</span>
                   </>
                 ) : (
                   <>
-                    <Copy size={12} strokeWidth={1.85} aria-hidden="true" />
+                    <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
                     <span>Copy POS Velocity Brief</span>
                   </>
                 )}
@@ -573,39 +607,39 @@ const PosBody: React.FC<{
                 onClick={handleOpenBuyerDeck}
                 className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Presentation size={12} strokeWidth={1.85} aria-hidden="true" />
+                <Presentation size={12} strokeWidth={1.75} aria-hidden="true" />
                 <span>Package into Buyer Deck</span>
               </button>
             </div>
           </div>
-          <section className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="spark-card p-4">
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="spark-card p-4 min-w-0">
             <p className="text-xs font-medium" style={META}>
               Feed Coverage
             </p>
             <p
-              className="display text-xl font-bold tab-num mt-1"
+              className="display text-lg sm:text-xl font-bold tab-num mt-1"
               style={{ color: "var(--spark-ok-ink)", letterSpacing: "-0.025em" }}
             >
               {pos.matchedStoreSkuWeeks}/{pos.eligibleStoreSkuWeeks} (
               {formatCoveragePercent(pos.coverageRatio)})
             </p>
-            <p className="text-[11px] mt-1" style={META}>
+            <p className="text-xs mt-1" style={META}>
               Store × SKU × week cells
             </p>
           </div>
 
-          <div className="spark-card p-4">
+          <div className="spark-card p-4 min-w-0">
             <p className="text-xs font-medium" style={META}>
               Rep-Observed vs Raw POS
             </p>
             <p
-              className="display text-xl font-bold tab-num mt-1"
+              className="display text-lg sm:text-xl font-bold tab-num mt-1"
               style={{ letterSpacing: "-0.025em" }}
             >
               {pos.repObservedUnits} vs {pos.registerUnits ?? "—"}
             </p>
-            <p className="text-[11px] mt-1 tab-num inline-flex items-center gap-1" style={META}>
+            <p className="text-xs mt-1 tab-num inline-flex items-center gap-1" style={META}>
               <span>Crew bought: -{pos.crewPurchasedUnits} units</span>
               <PosMetricExplainer
                 id="crew-bought"
@@ -615,7 +649,7 @@ const PosBody: React.FC<{
             </p>
           </div>
 
-          <div className="spark-card p-4">
+          <div className="spark-card p-4 min-w-0">
             <p className="text-xs font-medium inline-flex items-center gap-1" style={META}>
               <span>Adjusted POS Units</span>
               <PosMetricExplainer
@@ -626,17 +660,17 @@ const PosBody: React.FC<{
               />
             </p>
             <p
-              className="display text-xl font-bold tab-num mt-1"
+              className="display text-lg sm:text-xl font-bold tab-num mt-1"
               style={{ letterSpacing: "-0.025em" }}
             >
               {pos.adjustedRegisterUnits ?? "—"}
             </p>
-            <p className="text-[11px] mt-1" style={META}>
+            <p className="text-xs mt-1" style={META}>
               Raw register preserved intact
             </p>
           </div>
 
-          <div className="spark-card p-4">
+          <div className="spark-card p-4 min-w-0">
             <p className="text-xs font-medium inline-flex items-center gap-1" style={META}>
               <span>Incremental Lift</span>
               <PosMetricExplainer
@@ -646,20 +680,20 @@ const PosBody: React.FC<{
               />
             </p>
             <p
-              className="display text-xl font-bold tab-num mt-1"
+              className="display text-lg sm:text-xl font-bold tab-num mt-1"
               style={{ letterSpacing: "-0.025em" }}
             >
               {pos.incrementalLiftUnits
                 ? `${pos.incrementalLiftUnits} units`
                 : "Withheld"}
             </p>
-            <p className="text-[11px] mt-1 tab-num" style={META}>
+            <p className="text-xs mt-1 tab-num" style={META}>
               {pos.liftWithheldReason ??
                 `Observed diff: ${pos.observedVsBaselineDiff ?? "—"}`}
             </p>
           </div>
 
-          <div className="spark-card p-4">
+          <div className="spark-card p-4 min-w-0">
             <p className="text-xs font-medium inline-flex items-center gap-1" style={META}>
               <span>Contribution & ROI</span>
               <PosMetricExplainer
@@ -669,12 +703,12 @@ const PosBody: React.FC<{
               />
             </p>
             <p
-              className="display text-xl font-bold tab-num mt-1"
+              className="display text-lg sm:text-xl font-bold tab-num mt-1"
               style={{ color: "var(--spark-ok-ink)", letterSpacing: "-0.025em" }}
             >
               {pos.roi != null ? `${pos.roi}x` : "Withheld"}
             </p>
-            <p className="text-[11px] mt-1 tab-num" style={META}>
+            <p className="text-xs mt-1 tab-num" style={META}>
               {pos.roiWithheldReason ??
                 `Contribution: ${formatHonestMoney(pos.incrementalContribution)}`}
             </p>
@@ -703,7 +737,14 @@ const PosBody: React.FC<{
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs tab-num">
               {pos.halo.baselineAvgUnits != null ? (
-                <span className="px-2.5 py-1 rounded-lg font-medium" style={FIELD_STYLE}>
+                <span
+                  className="px-2.5 py-1 rounded-lg font-medium"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
                   Pre-demo baseline: {pos.halo.baselineAvgUnits} u/wk
                 </span>
               ) : null}
@@ -795,26 +836,24 @@ const PosBody: React.FC<{
             <h2 className="display text-base font-bold">
               Upload Permissioned Retailer POS CSV
             </h2>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <input
                 required
                 value={bannerName}
                 onChange={(e) => setBannerName(e.target.value)}
                 placeholder="Retailer banner (e.g. FreshMart)"
-                className="px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
+                className="spark-input px-3 py-2 rounded-lg text-xs"
               />
               <select
                 value={feedCompleteness}
                 onChange={(e) => setFeedCompleteness(e.target.value)}
-                className="px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
+                className="spark-input px-3 py-2 rounded-lg text-xs"
               >
                 <option value="complete">Complete weekly feed</option>
                 <option value="partial">Partial feed</option>
                 <option value="delayed">Delayed feed</option>
               </select>
-              <label className="col-span-2 text-xs space-y-1">
+              <label className="sm:col-span-2 text-xs space-y-1">
                 <span style={META}>Portal preset (optional)</span>
                 <select
                   value={presetKey}
@@ -826,8 +865,7 @@ const PosBody: React.FC<{
                       setBannerName(preset.defaultBanner);
                     }
                   }}
-                  className="w-full px-3 py-2 rounded-lg"
-                  style={FIELD_STYLE}
+                  className="spark-input w-full px-3 py-2 rounded-lg text-xs"
                 >
                   <option value="">Auto-detect headers</option>
                   {automation.presets.map((p) => (
@@ -842,7 +880,7 @@ const PosBody: React.FC<{
               type="file"
               accept=".csv,text/csv"
               onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-base-300 file:text-xs file:font-semibold file:bg-base-200"
+              className="block w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[var(--spark-border)] file:text-xs file:font-semibold file:bg-[var(--spark-surface-2)] file:text-[var(--spark-text)]"
               style={{ color: "var(--spark-text)" }}
             />
             <textarea
@@ -850,14 +888,12 @@ const PosBody: React.FC<{
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               placeholder="retailer,store_id,store_name,city,state,sku,week_start,units_sold,baseline_units"
-              className="w-full p-2.5 rounded-lg text-xs mono"
-              style={FIELD_STYLE}
+              className="spark-input w-full p-2.5 rounded-lg text-xs mono"
             />
             <button
               type="submit"
               disabled={importing || !csvText.trim()}
-              className="px-4 py-2 rounded-lg text-xs font-bold"
-              style={PRIMARY_BTN_STYLE}
+              className="spark-btn-primary !px-4 !py-2 !text-xs"
             >
               {importing ? "Importing POS…" : "Import Retailer POS"}
             </button>
@@ -898,12 +934,11 @@ const PosBody: React.FC<{
               <h2 className="display text-base font-bold">
                 Link Demo Crew Product Purchase Adjustment
               </h2>
-              <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                 <select
                   value={crewVisitUuid}
                   onChange={(e) => setCrewVisitUuid(e.target.value)}
-                  className="col-span-2 px-3 py-2 rounded-lg"
-                  style={FIELD_STYLE}
+                  className="spark-input sm:col-span-2 px-3 py-2 rounded-lg text-xs"
                 >
                   <option value="">Select visit…</option>
                   {visits.map((v) => (
@@ -915,8 +950,7 @@ const PosBody: React.FC<{
                 <select
                   value={crewProductId}
                   onChange={(e) => setCrewProductId(e.target.value)}
-                  className="px-3 py-2 rounded-lg"
-                  style={FIELD_STYLE}
+                  className="spark-input px-3 py-2 rounded-lg text-xs"
                 >
                   <option value="">Select SKU…</option>
                   {ws.products.map((p) => (
@@ -931,15 +965,13 @@ const PosBody: React.FC<{
                   value={crewUnits}
                   onChange={(e) => setCrewUnits(e.target.value)}
                   placeholder="Units bought at register"
-                  className="px-3 py-2 rounded-lg tab-num"
-                  style={FIELD_STYLE}
+                  className="spark-input px-3 py-2 rounded-lg text-xs tab-num"
                 />
               </div>
               <button
                 type="submit"
                 disabled={linkingCrew}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold"
-                style={PRIMARY_BTN_STYLE}
+                className="spark-btn-primary !px-3 !py-1.5 !text-xs"
               >
                 Link Crew Purchase
               </button>
@@ -968,13 +1000,11 @@ const PosBody: React.FC<{
                 value={contribInput}
                 onChange={(e) => setContribInput(e.target.value)}
                 placeholder="2.40"
-                className="w-28 px-3 py-1.5 rounded-lg tab-num"
-                style={FIELD_STYLE}
+                className="spark-input w-28 px-3 py-1.5 rounded-lg text-xs tab-num"
               />
               <button
                 type="submit"
-                className="px-3 py-1.5 rounded-lg font-semibold"
-                style={FIELD_STYLE}
+                className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
               >
                 Save Margin
               </button>
@@ -1031,8 +1061,7 @@ const PosBody: React.FC<{
               <select
                 value={feedSourceKind}
                 onChange={(e) => setFeedSourceKind(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
+                className="spark-input w-full px-3 py-2 rounded-lg text-xs"
               >
                 <option value="email_drop">Email forward / webhook</option>
                 <option value="sftp">SFTP / scheduled sync</option>
@@ -1045,15 +1074,13 @@ const PosBody: React.FC<{
                 value={feedNotes}
                 onChange={(e) => setFeedNotes(e.target.value)}
                 placeholder="e.g. UNFI Clearview Monday export"
-                className="w-full px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
+                className="spark-input w-full px-3 py-2 rounded-lg text-xs"
               />
             </label>
             <button
               type="submit"
               disabled={savingFeed || !bannerName.trim()}
-              className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
-              style={PRIMARY_BTN_STYLE}
+              className="spark-btn-primary !px-4 !py-2 !text-xs cursor-pointer"
             >
               {savingFeed ? "Saving…" : "Enable automated feed"}
             </button>
@@ -1095,8 +1122,7 @@ const PosBody: React.FC<{
                                   setFeedback("Could not copy email.");
                                 }
                               }}
-                              className="px-2 py-0.5 rounded font-semibold cursor-pointer"
-                              style={FIELD_STYLE}
+                              className="spark-btn-ghost !px-2 !py-0.5 !text-xs font-semibold cursor-pointer"
                             >
                               Copy email
                             </button>
@@ -1104,7 +1130,7 @@ const PosBody: React.FC<{
                         ) : null}
                         {f.dropUrlPath ? (
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="mono text-[11px] break-all" style={META}>
+                            <span className="mono text-xs break-all" style={META}>
                               {f.dropUrlPath}
                             </span>
                             <button
@@ -1118,8 +1144,7 @@ const PosBody: React.FC<{
                                   setFeedback("Could not copy URL.");
                                 }
                               }}
-                              className="px-2 py-0.5 rounded font-semibold cursor-pointer"
-                              style={FIELD_STYLE}
+                              className="spark-btn-ghost !px-2 !py-0.5 !text-xs font-semibold cursor-pointer"
                             >
                               Copy URL
                             </button>
@@ -1131,9 +1156,16 @@ const PosBody: React.FC<{
                       </td>
                       <td className="py-2 pr-3">
                         <span
-                          className={`chip chip-sm ${
-                            f.enabled ? "chip-lime" : "chip-muted"
-                          }`}
+                          className="px-2 py-0.5 rounded-md text-xs font-semibold"
+                          style={
+                            f.enabled
+                              ? OK_BANNER_STYLE
+                              : {
+                                  background: "var(--spark-surface-2)",
+                                  color: "var(--spark-text-secondary)",
+                                  border: "1px solid var(--spark-border)",
+                                }
+                          }
                         >
                           {f.enabled ? "Enabled" : "Paused"}
                         </span>
@@ -1163,8 +1195,7 @@ const PosBody: React.FC<{
                                 },
                               });
                             }}
-                            className="px-2 py-1 rounded font-semibold cursor-pointer"
-                            style={FIELD_STYLE}
+                            className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold cursor-pointer"
                           >
                             {f.enabled ? "Pause" : "Resume"}
                           </button>
@@ -1189,8 +1220,7 @@ const PosBody: React.FC<{
                                 },
                               });
                             }}
-                            className="px-2 py-1 rounded font-semibold cursor-pointer"
-                            style={FIELD_STYLE}
+                            className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold cursor-pointer"
                           >
                             Rotate token
                           </button>
@@ -1205,8 +1235,11 @@ const PosBody: React.FC<{
                                 },
                               });
                             }}
-                            className="px-2 py-1 rounded font-semibold cursor-pointer"
-                            style={FIELD_STYLE}
+                            className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold cursor-pointer"
+                            style={{
+                              color: "var(--spark-flag-ink)",
+                              borderColor: "var(--spark-danger-border)",
+                            }}
                           >
                             Delete
                           </button>
@@ -1221,7 +1254,7 @@ const PosBody: React.FC<{
 
           {automation.recentDrops.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider" style={META}>
+              <h3 className="text-xs font-semibold" style={META}>
                 Recent automated drops
               </h3>
               <ul className="mt-2 space-y-1.5 text-xs">
@@ -1260,7 +1293,51 @@ const PosBody: React.FC<{
       {pos.imports.length > 0 && (
         <section className="spark-card p-5 space-y-3">
           <h2 className="display text-base font-bold">Import history</h2>
-          <div className="overflow-x-auto">
+          <div className="md:hidden space-y-2.5">
+            {pos.imports.map((imp) => (
+              <article
+                key={imp.uuid}
+                className="rounded-xl p-3 space-y-1.5 text-xs"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border:
+                    "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p
+                      className="text-sm font-semibold truncate m-0"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {imp.retailerBanner}
+                      {imp.isActiveVersion ? "" : " (superseded)"}
+                    </p>
+                    <p className="tab-num m-0 mt-0.5 truncate" style={META}>
+                      {imp.filename} · v{imp.version} · {imp.feedCompleteness}
+                    </p>
+                  </div>
+                  <span className="tab-num shrink-0 font-semibold" style={META}>
+                    {imp.matchedRows}/{imp.totalRows} matched
+                  </span>
+                </div>
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 pt-1.5 tab-num"
+                  style={{ borderTop: "1px solid var(--spark-border)", ...META }}
+                >
+                  <span>
+                    {imp.periodStart} → {imp.periodEnd}
+                  </span>
+                  <span>
+                    {imp.unmatchedRows > 0
+                      ? `${imp.unmatchedRows} unmatched`
+                      : imp.createdAt.slice(0, 16)}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr style={META}>
@@ -1331,8 +1408,7 @@ const PosBody: React.FC<{
                         setFeedback("Could not run AI alias matcher right now."),
                     });
                   }}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
-                  style={PRIMARY_BTN_STYLE}
+                  className="spark-btn-primary !px-3 !py-1.5 !text-xs cursor-pointer"
                 >
                   {suggestingAliases
                     ? "Matching with AI…"
@@ -1397,7 +1473,14 @@ const PosBody: React.FC<{
                   style={{ borderTop: "1px solid var(--spark-border)" }}
                 >
                   <div>
-                    <span className="chip chip-sm chip-muted mr-1.5">
+                    <span
+                      className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium mr-1.5"
+                      style={{
+                        background: "var(--spark-surface)",
+                        color: "var(--spark-text-secondary)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
                       {s.kind}
                     </span>
                     <strong>{s.rawKey}</strong> →{" "}
@@ -1441,8 +1524,7 @@ const PosBody: React.FC<{
                         },
                       });
                     }}
-                    className="px-2.5 py-1 rounded-lg font-bold cursor-pointer"
-                    style={PRIMARY_BTN_STYLE}
+                    className="spark-btn-primary !px-2.5 !py-1 !text-xs cursor-pointer"
                   >
                     Accept & save alias
                   </button>
@@ -1474,8 +1556,7 @@ const PosBody: React.FC<{
                           [ur.uuid]: e.target.value,
                         }))
                       }
-                      className="px-2.5 py-1.5 rounded-lg"
-                      style={FIELD_STYLE}
+                      className="spark-input px-2.5 py-1.5 rounded-lg text-xs"
                     >
                       <option value="">Store…</option>
                       {ws.stores.map((s) => (
@@ -1492,8 +1573,7 @@ const PosBody: React.FC<{
                           [ur.uuid]: e.target.value,
                         }))
                       }
-                      className="px-2.5 py-1.5 rounded-lg"
-                      style={FIELD_STYLE}
+                      className="spark-input px-2.5 py-1.5 rounded-lg text-xs"
                     >
                       <option value="">Product…</option>
                       {ws.products.map((p) => (
@@ -1519,8 +1599,7 @@ const PosBody: React.FC<{
                           onCompleted: () => bump(),
                         });
                       }}
-                      className="px-3 py-1.5 rounded-lg font-bold"
-                      style={PRIMARY_BTN_STYLE}
+                      className="spark-btn-primary !px-3 !py-1.5 !text-xs"
                     >
                       Resolve
                     </button>
@@ -1551,12 +1630,9 @@ const PosBody: React.FC<{
                 formula="POS ÷ Rep = Adjusted POS ÷ Rep Observed"
               />
             </h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <div
-                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 min-w-[200px]"
-                style={FIELD_STYLE}
-              >
-                <Search size={12.5} style={META} aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+              <div className="spark-input flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 min-w-0 w-full sm:w-auto sm:min-w-[200px]">
+                <Search size={12.5} strokeWidth={1.75} style={META} aria-hidden="true" />
                 <input
                   type="search"
                   data-testid="pos-store-week-search"
@@ -1575,7 +1651,7 @@ const PosBody: React.FC<{
                     className="bg-transparent border-0 p-0 cursor-pointer"
                     style={META}
                   >
-                    <X size={12} />
+                    <X size={12} strokeWidth={1.75} />
                   </button>
                 ) : null}
               </div>
@@ -1629,12 +1705,257 @@ const PosBody: React.FC<{
                 }
                 className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Download size={12.5} aria-hidden="true" />
+                <Download size={12.5} strokeWidth={1.75} aria-hidden="true" />
                 <span>Export CSV</span>
               </button>
             </div>
           </div>
-          <div className="max-h-[68vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
+
+          <div className="overflow-x-auto max-w-full min-w-0">
+            <LeafTabs<PosWeekFilterMode>
+              size="sm"
+              ariaLabel="Filter store-week POS rows"
+              value={weekFilterMode}
+              onChange={setWeekFilterMode}
+              options={[
+                { key: "all", label: "All rows", count: weekFilterCounts.all },
+                {
+                  key: "lifted",
+                  label: "Positive lift",
+                  count: weekFilterCounts.lifted,
+                },
+                {
+                  key: "shared",
+                  label: "Shared weeks",
+                  count: weekFilterCounts.shared,
+                },
+                {
+                  key: "missing_pos",
+                  label: "Missing POS",
+                  count: weekFilterCounts.missing_pos,
+                },
+              ]}
+            />
+          </div>
+
+          {filteredSortedStoreWeeks.length === 0 ? (
+            <div className="py-6 text-center text-xs space-y-2" style={META}>
+              <p className="m-0">
+                No store-week POS rows match the active filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setWeekSearch("");
+                  setWeekFilterMode("all");
+                }}
+                className="spark-btn-ghost !py-1 !px-3 !text-xs cursor-pointer"
+              >
+                Reset filter
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Mobile stacked store POS velocity & lift cards */}
+              <div
+                data-testid="retailer-pos-mobile-cards"
+                className="md:hidden space-y-3"
+              >
+                {filteredSortedStoreWeeks.map((sw) => {
+                  const halo = computePosHaloMultiple(
+                    sw.adjustedRegisterUnits,
+                    sw.repObservedUnits,
+                  );
+                  const liftNum =
+                    sw.incrementalLiftUnits != null &&
+                    sw.incrementalLiftUnits !== ""
+                      ? Number(sw.incrementalLiftUnits)
+                      : null;
+                  const liftPct = computePosLiftPct(
+                    sw.adjustedRegisterUnits,
+                    liftNum,
+                  );
+                  const adjPosBarPct = computeMicroBarPct(
+                    sw.adjustedRegisterUnits,
+                    maxAdjustedUnits,
+                  );
+                  const impliedBaseline =
+                    sw.adjustedRegisterUnits != null &&
+                    liftNum != null &&
+                    Number.isFinite(liftNum)
+                      ? Math.max(0, Math.round(sw.adjustedRegisterUnits - liftNum))
+                      : null;
+                  const velocitySummary =
+                    impliedBaseline != null && sw.adjustedRegisterUnits != null
+                      ? `${impliedBaseline} → ${sw.adjustedRegisterUnits} u/wk`
+                      : sw.adjustedRegisterUnits != null
+                        ? `${sw.adjustedRegisterUnits} adj. POS`
+                        : "POS missing";
+                  return (
+                    <article
+                      key={`${sw.storeKey}:${sw.weekStart}`}
+                      className="rounded-xl p-3.5 space-y-2.5"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border:
+                          "1px solid var(--spark-hairline, var(--spark-border))",
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openStoreSheet({
+                                storeKey: sw.storeKey,
+                                storeName: sw.storeLabel,
+                                fallbackTitle: sw.storeLabel,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 text-sm font-semibold text-left hover:underline cursor-pointer bg-transparent border-0 p-0 max-w-full"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            <span className="truncate">{sw.storeLabel}</span>
+                            <ArrowUpRight
+                              size={13}
+                              strokeWidth={1.75}
+                              className="shrink-0"
+                              style={META}
+                              aria-hidden="true"
+                            />
+                          </button>
+                          <p
+                            className="text-xs tab-num m-0 mt-0.5"
+                            style={META}
+                          >
+                            {sw.weekStart} · {sw.demoCount} demo
+                            {sw.demoCount === 1 ? "" : "s"}
+                            {sw.sharedStoreWeek ? " (deduped)" : ""}
+                          </p>
+                        </div>
+                        <span
+                          className="shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap tab-num"
+                          style={
+                            liftPct != null && liftPct > 0
+                              ? OK_BANNER_STYLE
+                              : liftPct != null && liftPct < 0
+                                ? {
+                                    background: "var(--spark-warn-badge-bg)",
+                                    color: "var(--spark-warn-badge-ink)",
+                                    border: "1px solid var(--spark-border)",
+                                  }
+                                : {
+                                    background: "var(--spark-surface)",
+                                    color: "var(--spark-text-secondary)",
+                                    border: "1px solid var(--spark-border)",
+                                  }
+                          }
+                        >
+                          {liftPct != null
+                            ? `${liftPct > 0 ? "+" : ""}${liftPct}% lift`
+                            : "No baseline"}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5 text-xs tab-num">
+                        <div className="min-w-0">
+                          <p className="m-0 font-medium" style={META}>
+                            Baseline vs promo
+                          </p>
+                          <p
+                            className="m-0 mt-0.5 font-semibold"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {velocitySummary}
+                          </p>
+                          <TableHairlineMeter
+                            pct={adjPosBarPct}
+                            name="mobile-adjusted-pos"
+                            align="left"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="m-0 font-medium" style={META}>
+                            Halo multiple
+                          </p>
+                          <p
+                            className="m-0 mt-0.5 font-semibold"
+                            style={{
+                              color:
+                                halo != null
+                                  ? "var(--spark-ok-ink)"
+                                  : "var(--spark-text-meta)",
+                            }}
+                          >
+                            {halo != null ? `${halo.toFixed(1)}×` : "—"}
+                          </p>
+                          <p className="m-0 text-xs" style={META}>
+                            Rep {sw.repObservedUnits} · Raw{" "}
+                            {sw.registerUnits ?? "—"}
+                          </p>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="m-0 font-medium" style={META}>
+                            Incremental lift
+                          </p>
+                          <p
+                            className="m-0 mt-0.5 font-semibold"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {sw.incrementalLiftUnits
+                              ? `${sw.incrementalLiftUnits} units`
+                              : "Withheld"}
+                          </p>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="m-0 font-medium" style={META}>
+                            ROI
+                          </p>
+                          <p
+                            className="m-0 mt-0.5 font-semibold"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {sw.roi != null ? `${sw.roi}x` : "Withheld"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-2 pt-2"
+                        style={{ borderTop: "1px solid var(--spark-border)" }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openStoreSheet({
+                              storeKey: sw.storeKey,
+                              storeName: sw.storeLabel,
+                              fallbackTitle: sw.storeLabel,
+                            })
+                          }
+                          className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium cursor-pointer"
+                        >
+                          Store profile
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleOpenBuyerDeck}
+                          className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Presentation
+                            size={12}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <span>Buyer Pack</span>
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="hidden md:block max-h-[68vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
             <table className="w-full text-left text-xs">
               <thead
                 className="sticky top-0 z-[2] bg-[var(--spark-surface)]"
@@ -1683,7 +2004,7 @@ const PosBody: React.FC<{
                         }}
                       >
                         <span>{label}</span>
-                        <ArrowUpDown size={11} aria-hidden="true" />
+                        <ArrowUpDown size={11} strokeWidth={1.75} aria-hidden="true" />
                       </button>
                     </th>
                   ))}
@@ -1774,7 +2095,7 @@ const PosBody: React.FC<{
                     <td className="py-2.5 pr-3 text-right tab-num">
                       <div>{sw.incrementalLiftUnits ?? "Withheld"}</div>
                       <div
-                        className="text-[10px] font-medium"
+                        className="text-xs font-medium"
                         style={{
                           color:
                             liftPct != null && liftPct > 0
@@ -1838,6 +2159,8 @@ const PosBody: React.FC<{
               </tfoot>
             </table>
           </div>
+            </>
+          )}
         </section>
       )}
     </div>
@@ -2000,33 +2323,35 @@ export const RetailerPosPage: React.FC = () => {
         title="Retailer POS sales, lift & ROI"
         support="Deduplicates multiple demos in the same store-week, subtracts linked crew product purchases in adjusted views, and withholds lift/ROI until baseline and cost coverage hold."
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <PilotPeriodBar
-              range={range}
-              onRangeChange={handleRangeChange}
-              customStart={customStart}
-              onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
-              customEnd={customEnd}
-              onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
-              ariaLabel="Retailer POS date window"
-            />
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+            <div className="overflow-x-auto max-w-full min-w-0">
+              <PilotPeriodBar
+                range={range}
+                onRangeChange={handleRangeChange}
+                customStart={customStart}
+                onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
+                customEnd={customEnd}
+                onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
+                ariaLabel="Retailer POS date window"
+              />
+            </div>
             <button
               type="button"
               data-testid="toggle-saved-views-btn"
               aria-expanded={savedViewsOpen}
               onClick={() => setSavedViewsOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+              className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               style={
                 savedViewsOpen
                   ? {
                       background: "var(--spark-selected-bg)",
                       color: "var(--spark-selected-ink)",
-                      border: "1px solid transparent",
+                      borderColor: "transparent",
                     }
-                  : FIELD_STYLE
+                  : undefined
               }
             >
-              <Bookmark size={13} strokeWidth={1.85} aria-hidden="true" />
+              <Bookmark size={13} strokeWidth={1.75} aria-hidden="true" />
               <span>Saved views</span>
             </button>
           </div>

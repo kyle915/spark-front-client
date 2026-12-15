@@ -35,6 +35,13 @@ const getRecapLocation = (row: RecapRow) =>
   row.event?.request?.location?.name ??
   "-";
 
+const STATUS_CHIP_MAP: Record<string, string> = {
+  Pending: "chip-orange",
+  Approved: "chip-lime",
+  Rejected: "chip-orange",
+  Cancelled: "chip-muted",
+};
+
 export const requestColumns: Column<RequestRow>[] = [
   {
     key: "name",
@@ -43,7 +50,12 @@ export const requestColumns: Column<RequestRow>[] = [
       <div className="flex flex-col">
         <span className="font-medium">{row.name}</span>
         {row.requestType?.name && (
-          <span className="text-xs opacity-60">{row.requestType.name}</span>
+          <span
+            className="text-xs"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {row.requestType.name}
+          </span>
         )}
       </div>
     ),
@@ -54,7 +66,7 @@ export const requestColumns: Column<RequestRow>[] = [
     render: (_v, row) => (
       <div className="flex flex-col text-sm">
         <span className="font-medium">{formatDate(row.date ?? null)}</span>
-        <span className="opacity-60">
+        <span style={{ color: "var(--spark-text-meta)" }}>
           {formatTime(row.startTime ?? null)} -{" "}
           {formatTime(row.endTime ?? null)}
         </span>
@@ -76,7 +88,14 @@ export const requestColumns: Column<RequestRow>[] = [
       <div className="group relative max-w-[220px]">
         <span className="block truncate">{row.address ?? "-"}</span>
         {row.address ? (
-          <div className="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-max max-w-xs rounded-md border border-base-300 bg-base-100 px-3 py-2 text-xs shadow-lg group-hover:block whitespace-normal break-words">
+          <div
+            className="spark-popover pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-max max-w-xs rounded-lg px-3 py-2 text-xs group-hover:block whitespace-normal break-words"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
             {row.address}
           </div>
         ) : null}
@@ -98,24 +117,15 @@ export const requestColumns: Column<RequestRow>[] = [
   {
     key: "status",
     label: "Status",
-    render: (_v, row) => {
-      const statusColorMap: Record<string, string> = {
-        Pending: "badge-warning",
-        Approved: "badge-success",
-        Rejected: "badge-error",
-        Cancelled: "badge-neutral",
-      };
-
-      return (
-        <span
-          className={`badge badge-sm badge-outline rounded-2xl ${
-            statusColorMap[row.status?.name ?? ""] ?? ""
-          }`}
-        >
-          {row.status?.name ?? "-"}
-        </span>
-      );
-    },
+    render: (_v, row) => (
+      <span
+        className={`chip chip-sm ${
+          STATUS_CHIP_MAP[row.status?.name ?? ""] ?? "chip-muted"
+        }`}
+      >
+        {row.status?.name ?? "-"}
+      </span>
+    ),
   },
 ];
 
@@ -126,7 +136,14 @@ export const eventColumns: Column<EventRow>[] = [
     render: (_v, row) => (
       <div className="flex flex-col">
         <span className="font-medium">{row.name}</span>
-        {row.name && <span className="text-xs opacity-60">{row.name}</span>}
+        {row.name && (
+          <span
+            className="text-xs"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {row.name}
+          </span>
+        )}
       </div>
     ),
   },
@@ -164,7 +181,7 @@ export const eventColumns: Column<EventRow>[] = [
     key: "eventType",
     label: "Type",
     render: (_v, row) => (
-      <span className="badge badge-soft badge-secondary badge-sm">
+      <span className="chip chip-sm chip-muted">
         {row.eventType?.name ?? "-"}
       </span>
     ),
@@ -172,24 +189,15 @@ export const eventColumns: Column<EventRow>[] = [
   {
     key: "status",
     label: "Status",
-    render: (_v, row) => {
-      const statusColorMap: Record<string, string> = {
-        Pending: "badge-warning",
-        Approved: "badge-success",
-        Rejected: "badge-error",
-        Cancelled: "badge-neutral",
-      };
-
-      return (
-        <span
-          className={`badge badge-sm badge-outline ${
-            statusColorMap[row.status?.name ?? ""] ?? ""
-          }`}
-        >
-          {row.status?.name ?? "-"}
-        </span>
-      );
-    },
+    render: (_v, row) => (
+      <span
+        className={`chip chip-sm ${
+          STATUS_CHIP_MAP[row.status?.name ?? ""] ?? "chip-muted"
+        }`}
+      >
+        {row.status?.name ?? "-"}
+      </span>
+    ),
   },
 ];
 

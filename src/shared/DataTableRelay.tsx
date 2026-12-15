@@ -1,7 +1,13 @@
 import { useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 import type { Column } from "@/types/columnsTypes";
-import { RefreshCw } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  RefreshCw,
+} from "lucide-react";
 
 interface RelayPageInfo {
   hasNextPage: boolean;
@@ -274,7 +280,7 @@ export default function DataTableRelay<T>({
               {columns.map((col) => (
                 <th
                   key={String(col.key)}
-                  className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap"
+                  className="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {col.label}
@@ -282,7 +288,7 @@ export default function DataTableRelay<T>({
               ))}
               {customActions ? (
                 <th
-                  className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap"
+                  className="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {customActions.headerLabel ?? "Actions"}
@@ -357,8 +363,9 @@ export default function DataTableRelay<T>({
               background: "transparent",
             }}
             title="Previous chunk"
+            aria-label="Previous chunk"
           >
-            «
+            <ChevronsLeft size={14} strokeWidth={1.75} aria-hidden="true" />
           </button>
         ) : null}
 
@@ -373,8 +380,9 @@ export default function DataTableRelay<T>({
             background: "transparent",
           }}
           title="Previous"
+          aria-label="Previous"
         >
-          ‹
+          <ChevronLeft size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>
 
         {paginationItems.map((item) =>
@@ -447,8 +455,9 @@ export default function DataTableRelay<T>({
             background: "transparent",
           }}
           title="Next"
+          aria-label="Next"
         >
-          ›
+          <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>
 
         {onNextChunk ? (
@@ -463,8 +472,9 @@ export default function DataTableRelay<T>({
               background: "transparent",
             }}
             title="Next chunk"
+            aria-label="Next chunk"
           >
-            »
+            <ChevronsRight size={14} strokeWidth={1.75} aria-hidden="true" />
           </button>
         ) : null}
       </div>

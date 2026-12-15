@@ -40,6 +40,7 @@ import type { PilotMutationsSetBuyerDigestMutation as SetBuyerDigestType } from 
 import {
   ArrowRight,
   ArrowUpDown,
+  ArrowUpRight,
   Bookmark,
   CalendarClock,
   Check,
@@ -50,6 +51,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { TableHairlineMeter } from "@/components/pages/reports/TableHairlineMeter";
 import { TenantCohortMatrixQuery } from "@/api/queries/CohortAnalyticsQueries";
@@ -101,16 +103,6 @@ import { resolvePilotPeriod, type PilotRangeKey } from "./pilotPeriodFilter";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
-const FIELD_STYLE = {
-  border: "1px solid var(--spark-border)",
-  background: "var(--spark-field-bg, var(--spark-surface))",
-  color: "var(--spark-text)",
-} as const;
-const PRIMARY_BTN_STYLE = {
-  background: "var(--spark-lime)",
-  color: "var(--spark-on-accent)",
-  border: "1px solid var(--spark-lime)",
-} as const;
 const OK_BANNER_STYLE = {
   background: "var(--spark-ok-bg)",
   color: "var(--spark-ok-ink)",
@@ -254,8 +246,8 @@ export const BuyerReportKeyTakeaways: React.FC<{
       }}
     >
       <div className="min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-wider m-0" style={META}>
-          Top Velocity Door
+        <p className="text-xs font-semibold m-0" style={META}>
+          Top velocity door
         </p>
         <p
           className="text-xs font-bold m-0 mt-1 truncate"
@@ -278,8 +270,8 @@ export const BuyerReportKeyTakeaways: React.FC<{
       </div>
 
       <div className="min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-wider m-0" style={META}>
-          Average Units / Visit
+        <p className="text-xs font-semibold m-0" style={META}>
+          Average units / visit
         </p>
         <p
           className="text-xs font-bold m-0 mt-1"
@@ -296,8 +288,8 @@ export const BuyerReportKeyTakeaways: React.FC<{
       </div>
 
       <div className="min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-wider m-0" style={META}>
-          Standout Opportunity
+        <p className="text-xs font-semibold m-0" style={META}>
+          Standout opportunity
         </p>
         <p
           className="text-xs font-bold m-0 mt-1 truncate"
@@ -646,6 +638,37 @@ const BuyerReportBody: React.FC<{
   const canManageDigest = Boolean(ws.canManagePos || ws.isBrandAdmin);
   const liveDigestEnabled = ws.buyerWeeklyDigestEnabled ?? digestEnabled;
 
+  const handleCreateRebook = (row: (typeof sortedReportRows)[number]) => {
+    if (!row.recommendationId) return;
+    commitCreateAction({
+      variables: {
+        findingId: String(row.recommendationId),
+        actionType: "rebook",
+        selectedStoreKey: row.storeKey,
+        idempotencyKey: `buyer:${row.recommendationId}:${row.storeKey}:${Date.now()}`,
+        providerUuid: null,
+        ownerUserId: null,
+        targetDate: null,
+        dueDate: null,
+        budgetAmount: null,
+        holdReason: "",
+        nextReviewDate: null,
+        notes: "Created directly from Buyer Report",
+      },
+      onCompleted: (resp) => {
+        if (resp.createStoreInsightAction?.ok) {
+          setBanner(`Created Rebook decision for ${row.storeLabel}.`);
+          bump();
+        } else {
+          setBanner(
+            resp.createStoreInsightAction?.error ??
+              "Could not create rebook decision.",
+          );
+        }
+      },
+    });
+  };
+
   return (
     <div className="space-y-5 w-full">
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -660,8 +683,7 @@ const BuyerReportBody: React.FC<{
               value={providerUuid}
               onChange={(e) => setProviderUuid(e.target.value)}
               aria-label="Field provider filter"
-              className="px-3 py-1.5 rounded-lg text-xs"
-              style={FIELD_STYLE}
+              className="spark-input px-3 py-1.5 rounded-lg text-xs"
             >
               <option value="">All field providers</option>
               {ws.providers.map((p) => (
@@ -675,10 +697,9 @@ const BuyerReportBody: React.FC<{
             <button
               type="button"
               onClick={() => setDigestSheetOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
-              style={FIELD_STYLE}
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <CalendarClock size={13.5} strokeWidth={1.9} aria-hidden />
+              <CalendarClock size={13.5} strokeWidth={1.75} aria-hidden />
               <span>Schedule digest</span>
               {liveDigestEnabled ? (
                 <span
@@ -718,12 +739,12 @@ const BuyerReportBody: React.FC<{
               >
                 {briefCopied ? (
                   <>
-                    <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+                    <Check size={12} strokeWidth={1.75} aria-hidden="true" />
                     <span>Copied brief</span>
                   </>
                 ) : (
                   <>
-                    <Copy size={12} strokeWidth={1.85} aria-hidden="true" />
+                    <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
                     <span>Copy Buyer Brief</span>
                   </>
                 )}
@@ -748,7 +769,7 @@ const BuyerReportBody: React.FC<{
                 }}
                 className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Presentation size={12} strokeWidth={1.85} aria-hidden="true" />
+                <Presentation size={12} strokeWidth={1.75} aria-hidden="true" />
                 <span>Package into Buyer Deck</span>
               </button>
             </>
@@ -792,11 +813,8 @@ const BuyerReportBody: React.FC<{
         </div>
         {reportRows.length > 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div
-              className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 min-w-[220px] flex-1 max-w-sm"
-              style={FIELD_STYLE}
-            >
-              <Search size={13} style={META} aria-hidden="true" />
+            <div className="spark-input flex items-center gap-2 rounded-lg px-2.5 py-1.5 min-w-0 w-full sm:w-auto sm:min-w-[220px] flex-1 max-w-sm">
+              <Search size={13} strokeWidth={1.75} style={META} aria-hidden="true" />
               <input
                 type="search"
                 data-testid="buyer-report-search-input"
@@ -815,49 +833,35 @@ const BuyerReportBody: React.FC<{
                   className="bg-transparent border-0 p-0 cursor-pointer"
                   style={META}
                 >
-                  <X size={12} />
+                  <X size={12} strokeWidth={1.75} />
                 </button>
               ) : null}
             </div>
-            <div
-              className="flex flex-wrap items-center gap-1.5"
-              role="group"
-              aria-label="Filter buyer report doors"
-            >
-              {(
-                [
-                  ["all", "All", filterCounts.all],
-                  ["recommended", "Has Recommendation", filterCounts.recommended],
-                  ["needs_decision", "Needs Decision", filterCounts.needs_decision],
-                  ["pos_matched", "POS Matched", filterCounts.pos_matched],
-                ] as const
-              ).map(([key, label, count]) => {
-                const active = quickFilter === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setQuickFilter(key)}
-                    className="px-2.5 py-1 rounded-full text-xs font-semibold tab-num cursor-pointer transition"
-                    style={
-                      active
-                        ? {
-                            background: "var(--spark-selected-bg)",
-                            color: "var(--spark-selected-ink)",
-                            border: "1px solid transparent",
-                          }
-                        : {
-                            background: "var(--spark-surface)",
-                            color: "var(--spark-text-secondary)",
-                            border: "1px solid var(--spark-border)",
-                          }
-                    }
-                  >
-                    {label} ({count})
-                  </button>
-                );
-              })}
+            <div className="overflow-x-auto max-w-full min-w-0">
+              <LeafTabs<BuyerReportQuickFilter>
+                size="sm"
+                ariaLabel="Filter buyer report doors"
+                value={quickFilter}
+                onChange={setQuickFilter}
+                options={[
+                  { key: "all", label: "All", count: filterCounts.all },
+                  {
+                    key: "recommended",
+                    label: "Has recommendation",
+                    count: filterCounts.recommended,
+                  },
+                  {
+                    key: "needs_decision",
+                    label: "Needs decision",
+                    count: filterCounts.needs_decision,
+                  },
+                  {
+                    key: "pos_matched",
+                    label: "POS matched",
+                    count: filterCounts.pos_matched,
+                  },
+                ]}
+              />
             </div>
           </div>
         ) : null}
@@ -891,7 +895,206 @@ const BuyerReportBody: React.FC<{
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto max-h-[65vh] overflow-y-auto">
+          <>
+          {/* Mobile stacked store performance ranking cards */}
+          <div
+            data-testid="buyer-report-mobile-cards"
+            className="md:hidden space-y-3"
+          >
+            {sortedReportRows.map((r) => {
+              const upv = computeUnitsPerVisit(r.repObservedUnits, r.visitCount);
+              const vsMed = computeVsMedianPct(upv, medianUnitsPerVisit);
+              const cpu = computeCostPerUnit(
+                r.supportedBrandCost,
+                r.repObservedUnits,
+                { incomplete: r.hasIncompleteCost },
+              );
+              const upvBarPct = computeMicroBarPct(upv, maxUnitsPerVisit);
+              return (
+                <article
+                  key={r.storeKey}
+                  className="rounded-xl p-3.5 space-y-2.5"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openStoreSheet({
+                            storeKey: r.storeKey,
+                            storeName: r.storeLabel,
+                            fallbackTitle: r.storeLabel,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 text-sm font-semibold text-left hover:underline cursor-pointer bg-transparent border-0 p-0 max-w-full"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <span className="truncate">{r.storeLabel}</span>
+                        <ArrowUpRight
+                          size={13}
+                          strokeWidth={1.75}
+                          className="shrink-0"
+                          style={META}
+                          aria-hidden="true"
+                        />
+                      </button>
+                      <p className="text-xs m-0 mt-0.5 truncate" style={META}>
+                        {r.retailerBanner} · {r.market || "—"}
+                        {r.providers.length > 0
+                          ? ` · ${r.providers.join(", ")}`
+                          : ""}
+                      </p>
+                    </div>
+                    {vsMed != null && filteredReportRows.length >= 2 ? (
+                      <span
+                        className="shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap tab-num"
+                        style={
+                          vsMed > 0
+                            ? OK_BANNER_STYLE
+                            : vsMed < 0
+                              ? {
+                                  background: "var(--spark-warn-badge-bg)",
+                                  color: "var(--spark-warn-badge-ink)",
+                                  border: "1px solid var(--spark-border)",
+                                }
+                              : {
+                                  background: "var(--spark-surface)",
+                                  color: "var(--spark-text-secondary)",
+                                  border: "1px solid var(--spark-border)",
+                                }
+                        }
+                      >
+                        {vsMed > 0 ? `+${vsMed}%` : `${vsMed}%`} vs med
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 text-xs tab-num">
+                    <div className="min-w-0">
+                      <p className="m-0 font-medium" style={META}>
+                        Visits
+                      </p>
+                      <p
+                        className="m-0 mt-0.5 font-semibold"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {r.visitCount} · {r.repObservedUnits} observed
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="m-0 font-medium" style={META}>
+                        Units / visit
+                      </p>
+                      <p
+                        className="m-0 mt-0.5 font-semibold"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {upv != null ? upv.toFixed(1) : "—"}
+                      </p>
+                      <TableHairlineMeter
+                        pct={upvBarPct}
+                        name="mobile-units-per-visit"
+                        align="left"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="m-0 font-medium" style={META}>
+                        Cost / unit
+                      </p>
+                      <p
+                        className="m-0 mt-0.5 font-semibold"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {cpu ?? "—"}
+                      </p>
+                      <p className="m-0 text-xs" style={META}>
+                        {formatHonestMoney(r.supportedBrandCost, {
+                          isConfirmedZero: true,
+                          incomplete: r.hasIncompleteCost,
+                        })}{" "}
+                        supported
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="m-0 font-medium" style={META}>
+                        Adjusted POS
+                      </p>
+                      <p
+                        className="m-0 mt-0.5 font-semibold"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {r.adjustedRegisterUnits != null
+                          ? `${r.adjustedRegisterUnits} units`
+                          : "—"}
+                      </p>
+                      <p className="m-0 text-xs truncate" style={META}>
+                        {r.posCoverageLabel}
+                      </p>
+                    </div>
+                  </div>
+
+                  {r.recommendationSummary ? (
+                    <p
+                      className="text-xs m-0"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {r.recommendationSummary}
+                    </p>
+                  ) : null}
+
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 pt-2"
+                    style={{ borderTop: "1px solid var(--spark-border)" }}
+                  >
+                    {r.currentActionType ? (
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span
+                          className="px-2 py-0.5 rounded-md text-xs font-semibold"
+                          style={OK_BANNER_STYLE}
+                        >
+                          {storeActionLabel(
+                            r.currentActionType as StoreActionTypeKind,
+                          )}{" "}
+                          · {r.currentActionStatus}
+                        </span>
+                        {r.currentActionProvider ?? r.currentActionOwner ? (
+                          <span className="text-xs truncate" style={META}>
+                            {r.currentActionProvider ?? r.currentActionOwner}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {r.recommendationId && ws.canEditBrandOps ? (
+                          <button
+                            type="button"
+                            disabled={creatingAction}
+                            onClick={() => handleCreateRebook(r)}
+                            className="spark-btn-primary !px-2.5 !py-1 !text-xs cursor-pointer disabled:opacity-50"
+                          >
+                            Rebook
+                          </button>
+                        ) : null}
+                        <Link
+                          to={`/requests/create?venue=${encodeURIComponent(r.storeLabel)}`}
+                          className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold no-underline"
+                        >
+                          Schedule demo
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto max-h-[65vh] overflow-y-auto">
             <table className="w-full text-left text-xs">
               <thead
                 className="sticky top-0 z-[2]"
@@ -948,7 +1151,7 @@ const BuyerReportBody: React.FC<{
                           }}
                         >
                           <span>{label}</span>
-                          <ArrowUpDown size={11} aria-hidden="true" />
+                          <ArrowUpDown size={11} strokeWidth={1.75} aria-hidden="true" />
                         </button>
                       ) : (
                         label
@@ -1102,45 +1305,15 @@ const BuyerReportBody: React.FC<{
                             <button
                               type="button"
                               disabled={creatingAction}
-                              onClick={() => {
-                                commitCreateAction({
-                                  variables: {
-                                    findingId: String(r.recommendationId),
-                                    actionType: "rebook",
-                                    selectedStoreKey: r.storeKey,
-                                    idempotencyKey: `buyer:${r.recommendationId}:${r.storeKey}:${Date.now()}`,
-                                    providerUuid: null,
-                                    ownerUserId: null,
-                                    targetDate: null,
-                                    dueDate: null,
-                                    budgetAmount: null,
-                                    holdReason: "",
-                                    nextReviewDate: null,
-                                    notes: "Created directly from Buyer Report",
-                                  },
-                                  onCompleted: (resp) => {
-                                    if (resp.createStoreInsightAction?.ok) {
-                                      setBanner(`Created Rebook decision for ${r.storeLabel}.`);
-                                      bump();
-                                    } else {
-                                      setBanner(
-                                        resp.createStoreInsightAction?.error ??
-                                          "Could not create rebook decision.",
-                                      );
-                                    }
-                                  },
-                                });
-                              }}
-                              className="px-2 py-1 rounded-md text-xs font-bold cursor-pointer disabled:opacity-50"
-                              style={PRIMARY_BTN_STYLE}
+                              onClick={() => handleCreateRebook(r)}
+                              className="spark-btn-primary !px-2.5 !py-1 !text-xs cursor-pointer disabled:opacity-50"
                             >
                               Rebook
                             </button>
                           ) : null}
                           <Link
                             to={`/requests/create?venue=${encodeURIComponent(r.storeLabel)}`}
-                            className="px-2 py-1 rounded-md text-xs font-semibold no-underline hover:opacity-80"
-                            style={FIELD_STYLE}
+                            className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold no-underline"
                           >
                             Schedule demo
                           </Link>
@@ -1207,6 +1380,7 @@ const BuyerReportBody: React.FC<{
               </tfoot>
             </table>
           </div>
+          </>
         )}
       </section>
 
@@ -1265,8 +1439,7 @@ const BuyerReportBody: React.FC<{
                     ) : act.actionType === "rebook" ? (
                       <Link
                         to={`/requests/create?venue=${encodeURIComponent(act.storeLabel)}`}
-                        className="px-2 py-0.5 rounded-md text-xs font-semibold no-underline"
-                        style={FIELD_STYLE}
+                        className="spark-btn-ghost !px-2 !py-0.5 !text-xs font-semibold no-underline"
                       >
                         Schedule demo →
                       </Link>
@@ -1324,8 +1497,7 @@ const BuyerReportBody: React.FC<{
                             onCompleted: () => bump(),
                           })
                         }
-                        className="px-3 py-1 rounded-lg font-bold"
-                        style={PRIMARY_BTN_STYLE}
+                        className="spark-btn-primary !px-3 !py-1 !text-xs"
                       >
                         Accept Rebook
                       </button>
@@ -1341,10 +1513,10 @@ const BuyerReportBody: React.FC<{
                             onCompleted: () => bump(),
                           })
                         }
-                        className="px-3 py-1 rounded-lg font-semibold"
+                        className="spark-btn-ghost !px-3 !py-1 !text-xs font-semibold"
                         style={{
-                          color: "var(--spark-flag-ink, #a8340f)",
-                          ...BORDER,
+                          color: "var(--spark-flag-ink)",
+                          borderColor: "var(--spark-danger-border)",
                         }}
                       >
                         Decline
@@ -1366,8 +1538,7 @@ const BuyerReportBody: React.FC<{
                             [act.uuid]: e.target.value,
                           }))
                         }
-                        className="px-2.5 py-1 rounded-lg"
-                        style={FIELD_STYLE}
+                        className="spark-input px-2.5 py-1 rounded-lg text-xs"
                       >
                         <option value="">Reassign agency…</option>
                         {ws.providers.map((p) => (
@@ -1395,8 +1566,7 @@ const BuyerReportBody: React.FC<{
                             },
                           });
                         }}
-                        className="px-3 py-1 rounded-lg font-semibold"
-                        style={FIELD_STYLE}
+                        className="spark-btn-ghost !px-3 !py-1 !text-xs font-semibold"
                       >
                         Reassign
                       </button>
@@ -1445,8 +1615,7 @@ const BuyerReportBody: React.FC<{
                           <button
                             type="button"
                             onClick={() => setCompletingRebookUuid(act.uuid)}
-                            className="px-3 py-1 rounded-lg font-bold cursor-pointer"
-                            style={PRIMARY_BTN_STYLE}
+                            className="spark-btn-primary !px-3 !py-1 !text-xs cursor-pointer"
                           >
                             Complete Rebook Outcome
                           </button>
@@ -1511,8 +1680,7 @@ const BuyerReportBody: React.FC<{
                                   updateField("consumersSampled", e.target.value)
                                 }
                                 placeholder="Consumers sampled"
-                                className="px-2.5 py-1.5 rounded-lg tab-num"
-                                style={FIELD_STYLE}
+                                className="spark-input px-2.5 py-1.5 rounded-lg text-xs tab-num"
                               />
                               <input
                                 type="number"
@@ -1525,8 +1693,7 @@ const BuyerReportBody: React.FC<{
                                   )
                                 }
                                 placeholder="Samples handed out"
-                                className="px-2.5 py-1.5 rounded-lg tab-num"
-                                style={FIELD_STYLE}
+                                className="spark-input px-2.5 py-1.5 rounded-lg text-xs tab-num"
                               />
                               <input
                                 type="number"
@@ -1536,8 +1703,7 @@ const BuyerReportBody: React.FC<{
                                   updateField("repObservedUnits", e.target.value)
                                 }
                                 placeholder="Units sold"
-                                className="px-2.5 py-1.5 rounded-lg tab-num"
-                                style={FIELD_STYLE}
+                                className="spark-input px-2.5 py-1.5 rounded-lg text-xs tab-num"
                               />
                             </div>
                             <input
@@ -1547,15 +1713,13 @@ const BuyerReportBody: React.FC<{
                                 updateField("notes", e.target.value)
                               }
                               placeholder="Return visit outcome notes (e.g. endcap secured, strong reorder pull-through)…"
-                              className="w-full px-2.5 py-1.5 rounded-lg"
-                              style={FIELD_STYLE}
+                              className="spark-input w-full px-2.5 py-1.5 rounded-lg text-xs"
                             />
                             <div className="flex items-center gap-2">
                               <button
                                 type="submit"
                                 disabled={completingRebook}
-                                className="px-3 py-1.5 rounded-lg font-bold cursor-pointer disabled:opacity-50"
-                                style={PRIMARY_BTN_STYLE}
+                                className="spark-btn-primary !px-3 !py-1.5 !text-xs cursor-pointer disabled:opacity-50"
                               >
                                 {completingRebook
                                   ? "Completing…"
@@ -1564,8 +1728,7 @@ const BuyerReportBody: React.FC<{
                               <button
                                 type="button"
                                 onClick={() => setCompletingRebookUuid(null)}
-                                className="px-2.5 py-1.5 rounded-lg cursor-pointer"
-                                style={FIELD_STYLE}
+                                className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -1590,8 +1753,7 @@ const BuyerReportBody: React.FC<{
                           }))
                         }
                         placeholder="Verify restock note (e.g. grocery manager confirmed 6 cases stocked)…"
-                        className="flex-1 min-w-[240px] px-3 py-1.5 rounded-lg"
-                        style={FIELD_STYLE}
+                        className="spark-input flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px] px-3 py-1.5 rounded-lg text-xs"
                       />
                       <button
                         type="button"
@@ -1613,8 +1775,7 @@ const BuyerReportBody: React.FC<{
                             },
                           });
                         }}
-                        className="px-3 py-1.5 rounded-lg font-bold"
-                        style={PRIMARY_BTN_STYLE}
+                        className="spark-btn-primary !px-3 !py-1.5 !text-xs"
                       >
                         Verify Restock
                       </button>
@@ -1745,8 +1906,7 @@ const BuyerReportBody: React.FC<{
                   value={digestEmails}
                   onChange={(e) => setDigestEmails(e.target.value)}
                   placeholder="buyer@brand.com, finance@brand.com"
-                  className="w-full px-3 py-2 rounded-lg text-xs"
-                  style={FIELD_STYLE}
+                  className="spark-input w-full px-3 py-2 rounded-lg text-xs"
                 />
               </label>
 
@@ -1754,8 +1914,7 @@ const BuyerReportBody: React.FC<{
                 <button
                   type="button"
                   onClick={() => setDigestSheetOpen(false)}
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
-                  style={FIELD_STYLE}
+                  className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold cursor-pointer"
                 >
                   Close
                 </button>
@@ -1782,8 +1941,7 @@ const BuyerReportBody: React.FC<{
                       },
                     });
                   }}
-                  className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
-                  style={PRIMARY_BTN_STYLE}
+                  className="spark-btn-primary !px-4 !py-2 !text-xs cursor-pointer disabled:opacity-50"
                 >
                   {savingDigest ? "Saving…" : "Save recipients"}
                 </button>
@@ -1943,11 +2101,8 @@ const BuyerBannerMatrixBody: React.FC<{
           </p>
         </div>
 
-        <div
-          className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 min-w-[200px] max-w-xs"
-          style={FIELD_STYLE}
-        >
-          <Search size={13} style={META} aria-hidden="true" />
+        <div className="spark-input flex items-center gap-2 rounded-lg px-2.5 py-1.5 min-w-0 w-full sm:w-auto sm:min-w-[200px] max-w-xs">
+          <Search size={13} strokeWidth={1.75} style={META} aria-hidden="true" />
           <input
             type="search"
             data-testid="buyer-banner-matrix-search"
@@ -1966,13 +2121,140 @@ const BuyerBannerMatrixBody: React.FC<{
               className="bg-transparent border-0 p-0 cursor-pointer"
               style={META}
             >
-              <X size={12} />
+              <X size={12} strokeWidth={1.75} />
             </button>
           ) : null}
         </div>
       </div>
 
-      <div className="max-h-[65vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
+      {/* Mobile stacked banner cards */}
+      <div className="md:hidden space-y-3">
+        {rows.length === 0 ? (
+          <div className="py-6 text-center text-xs" style={META}>
+            No retailer banners match “{search.trim()}”.{" "}
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
+              style={{ color: "var(--spark-text)" }}
+            >
+              Clear filter
+            </button>
+          </div>
+        ) : (
+          rows.map((r) => {
+            const isLowSample = r.visits > 0 && r.visits < 3;
+            const isCurrentlyFiltered =
+              activeBannerLower.length > 0 &&
+              r.label.toLowerCase() === activeBannerLower;
+            return (
+              <article
+                key={r.cohortKey}
+                className="rounded-xl p-3.5 space-y-2.5"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border:
+                    "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p
+                      className="text-sm font-semibold truncate m-0"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {r.label}
+                    </p>
+                    <p className="text-xs tab-num m-0 mt-0.5" style={META}>
+                      {r.visits} visit{r.visits === 1 ? "" : "s"} ·{" "}
+                      {r.uniqueStores} store{r.uniqueStores === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isLowSample ? (
+                      <span
+                        className="px-1.5 py-0.5 rounded text-xs font-medium tab-num"
+                        style={{
+                          background: "var(--spark-surface)",
+                          color: "var(--spark-text-meta)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        n={r.visits}
+                      </span>
+                    ) : null}
+                    {isCurrentlyFiltered ? (
+                      <span
+                        className="px-1.5 py-0.5 rounded text-xs font-semibold"
+                        style={OK_BANNER_STYLE}
+                      >
+                        Active
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs tab-num">
+                  <div>
+                    <p className="m-0" style={META}>
+                      Units sold
+                    </p>
+                    <p className="m-0 font-semibold">
+                      {r.unitsSold.toLocaleString("en-US")}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="m-0" style={META}>
+                      Conv % · Avg u/demo
+                    </p>
+                    <p className="m-0 font-semibold">
+                      {r.conversionPct != null ? `${r.conversionPct}%` : "—"} ·{" "}
+                      {r.avgUnitsPerDemo != null
+                        ? r.avgUnitsPerDemo.toFixed(1)
+                        : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="m-0" style={META}>
+                      OSA % · POS lift
+                    </p>
+                    <p className="m-0 font-semibold">
+                      {r.osaRatePct != null ? `${r.osaRatePct}%` : "—"} ·{" "}
+                      {r.posLiftPct != null
+                        ? `${r.posLiftPct > 0 ? "+" : ""}${r.posLiftPct}%`
+                        : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="m-0" style={META}>
+                      Cost / unit
+                    </p>
+                    <p className="m-0 font-semibold">
+                      {r.costPerUnit != null
+                        ? `$${r.costPerUnit.toFixed(2)}`
+                        : "—"}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className="pt-2 flex justify-end"
+                  style={{ borderTop: "1px solid var(--spark-border)" }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectBanner(r.label)}
+                    className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>Filter stores</span>
+                    <ArrowRight size={11} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                </div>
+              </article>
+            );
+          })
+        )}
+      </div>
+
+      <div className="hidden md:block max-h-[65vh] overflow-auto rounded-lg border border-[var(--spark-border)]">
         <table className="w-full text-left text-xs">
           <thead
             className="sticky top-0 z-[2]"
@@ -2017,7 +2299,7 @@ const BuyerBannerMatrixBody: React.FC<{
                       }}
                     >
                       <span>{col.label}</span>
-                      <ArrowUpDown size={11} aria-hidden="true" />
+                      <ArrowUpDown size={11} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   </th>
                 );
@@ -2215,7 +2497,7 @@ const BuyerBannerMatrixBody: React.FC<{
                         className="spark-btn-ghost !py-1 !px-2 !text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <span>Filter stores</span>
-                        <ArrowRight size={11} aria-hidden="true" />
+                        <ArrowRight size={11} strokeWidth={1.75} aria-hidden="true" />
                       </button>
                     </td>
                   </tr>
@@ -2532,8 +2814,7 @@ export const BuyerReportPage: React.FC = () => {
               type="button"
               disabled={exportingFormat !== null}
               onClick={() => void handleExport("csv")}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
-              style={FIELD_STYLE}
+              className="spark-btn-ghost !px-3.5 !py-2 !text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
             >
               <Download size={14} strokeWidth={1.75} />
               {exportingFormat === "csv" ? "Exporting…" : "Export CSV"}
@@ -2542,16 +2823,14 @@ export const BuyerReportPage: React.FC = () => {
               type="button"
               disabled={exportingFormat !== null}
               onClick={() => void handleExport("xlsx")}
-              className="px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
-              style={PRIMARY_BTN_STYLE}
+              className="spark-btn-primary !px-4 !py-2 !text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
             >
               <Download size={14} strokeWidth={1.75} />
               {exportingFormat === "xlsx" ? "Building XLSX…" : "Export Buyer XLSX"}
             </button>
             <Link
               to="/setup-guide#saved-views"
-              className="px-3 py-2 rounded-lg text-xs font-semibold no-underline"
-              style={FIELD_STYLE}
+              className="spark-btn-ghost !px-3 !py-2 !text-xs font-semibold no-underline"
             >
               Setup guide
             </Link>
@@ -2565,49 +2844,41 @@ export const BuyerReportPage: React.FC = () => {
       />
 
       <div className="sticky top-0 z-20 spark-sticky-horizon py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full">
           <div
             data-testid="buyer-report-view-lens"
-            role="tablist"
-            aria-label="Buyer report view"
-            className="pill-group"
+            className="overflow-x-auto max-w-full min-w-0"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewLens === "store"}
-              onClick={() => startTransition(() => setViewLens("store"))}
-              className={`pill-btn ${viewLens === "store" ? "on" : ""}`}
-            >
-              By Store
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewLens === "banner"}
-              onClick={() => startTransition(() => setViewLens("banner"))}
-              className={`pill-btn ${viewLens === "banner" ? "on" : ""}`}
-            >
-              By Banner Matrix
-            </button>
+            <LeafTabs<"store" | "banner">
+              size="sm"
+              ariaLabel="Buyer report view"
+              value={viewLens}
+              onChange={(next) => startTransition(() => setViewLens(next))}
+              options={[
+                { key: "store", label: "By store" },
+                { key: "banner", label: "By banner matrix" },
+              ]}
+            />
           </div>
 
-          <PilotPeriodBar
-            range={range}
-            onRangeChange={(next) => {
-              const norm = normalizeSharedPeriod(next);
-              if (norm) {
-                prevSharedPeriodRef.current = norm;
-                setSharedPeriod(norm);
-              }
-              startTransition(() => setRange(next));
-            }}
-            customStart={customStart}
-            onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
-            customEnd={customEnd}
-            onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
-            ariaLabel="Buyer report date window"
-          />
+          <div className="overflow-x-auto max-w-full min-w-0">
+            <PilotPeriodBar
+              range={range}
+              onRangeChange={(next) => {
+                const norm = normalizeSharedPeriod(next);
+                if (norm) {
+                  prevSharedPeriodRef.current = norm;
+                  setSharedPeriod(norm);
+                }
+                startTransition(() => setRange(next));
+              }}
+              customStart={customStart}
+              onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
+              customEnd={customEnd}
+              onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
+              ariaLabel="Buyer report date window"
+            />
+          </div>
 
           <span
             data-testid="buyer-report-channel-scope"
@@ -2623,10 +2894,11 @@ export const BuyerReportPage: React.FC = () => {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex items-center min-w-[170px] w-48 sm:w-52">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+          <div className="relative flex items-center min-w-0 w-full sm:w-52">
             <Search
               size={12.5}
+              strokeWidth={1.75}
               style={META}
               className="pointer-events-none absolute left-2.5"
               aria-hidden="true"
@@ -2639,8 +2911,7 @@ export const BuyerReportPage: React.FC = () => {
               }}
               placeholder="Retailer banner…"
               aria-label="Filter by retailer banner"
-              className="w-full pl-7 pr-6 py-1.5 rounded-lg text-xs"
-              style={FIELD_STYLE}
+              className="spark-input w-full pl-7 pr-6 py-1.5 rounded-lg text-xs"
             />
             {retailerFilter ? (
               <button
@@ -2650,7 +2921,7 @@ export const BuyerReportPage: React.FC = () => {
                 className="absolute right-2 bg-transparent border-0 p-0 cursor-pointer inline-flex items-center"
                 style={META}
               >
-                <X size={12} aria-hidden="true" />
+                <X size={12} strokeWidth={1.75} aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -2660,18 +2931,18 @@ export const BuyerReportPage: React.FC = () => {
             data-testid="toggle-saved-views-btn"
             aria-expanded={savedViewsOpen}
             onClick={() => setSavedViewsOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             style={
               savedViewsOpen
                 ? {
                     background: "var(--spark-selected-bg)",
                     color: "var(--spark-selected-ink)",
-                    border: "1px solid transparent",
+                    borderColor: "transparent",
                   }
-                : FIELD_STYLE
+                : undefined
             }
           >
-            <Bookmark size={13} strokeWidth={1.85} aria-hidden="true" />
+            <Bookmark size={13} strokeWidth={1.75} aria-hidden="true" />
             <span>Saved views</span>
           </button>
 
@@ -2681,18 +2952,18 @@ export const BuyerReportPage: React.FC = () => {
               data-testid="buyer-more-filters-btn"
               aria-expanded={moreFiltersOpen}
               onClick={() => setMoreFiltersOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+              className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               style={
                 moreFiltersOpen || activeMoreFiltersCount > 0
                   ? {
                       background: "var(--spark-selected-bg)",
                       color: "var(--spark-selected-ink)",
-                      border: "1px solid transparent",
+                      borderColor: "transparent",
                     }
-                  : FIELD_STYLE
+                  : undefined
               }
             >
-              <SlidersHorizontal size={13} strokeWidth={1.85} aria-hidden="true" />
+              <SlidersHorizontal size={13} strokeWidth={1.75} aria-hidden="true" />
               <span>More filters</span>
               {activeMoreFiltersCount > 0 ? (
                 <span
@@ -2713,7 +2984,7 @@ export const BuyerReportPage: React.FC = () => {
                 data-testid="buyer-more-filters-popover"
                 role="dialog"
                 aria-label="More buyer report filters"
-                className="absolute right-0 top-full mt-2 z-40 w-72 sm:w-80 rounded-xl p-3.5 space-y-3 text-xs"
+                className="absolute right-0 top-full mt-2 z-40 w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-xl p-3.5 space-y-3 text-xs"
                 style={{
                   background: "var(--spark-surface)",
                   border: "1px solid var(--spark-border)",
@@ -2757,8 +3028,7 @@ export const BuyerReportPage: React.FC = () => {
                       startTransition(() => setMarketFilter(v));
                     }}
                     placeholder="Filter by market / city / state…"
-                    className="w-full px-2.5 py-1.5 rounded-lg text-xs"
-                    style={FIELD_STYLE}
+                    className="spark-input w-full px-2.5 py-1.5 rounded-lg text-xs"
                   />
                 </label>
 
@@ -2780,8 +3050,7 @@ export const BuyerReportPage: React.FC = () => {
                       );
                     }}
                     placeholder="Any (0)"
-                    className="w-full px-2.5 py-1.5 rounded-lg text-xs tab-num"
-                    style={FIELD_STYLE}
+                    className="spark-input w-full px-2.5 py-1.5 rounded-lg text-xs tab-num"
                   />
                 </label>
 

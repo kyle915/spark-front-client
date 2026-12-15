@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Controller } from "react-hook-form";
 import type {
   Control,
@@ -25,34 +26,46 @@ const FormInputText = <T extends FieldValues>({
   type = "text",
   disabled = false,
 }: FormInputTextProps<T>) => {
+  const inputId = useId();
+
   return (
     <Controller
       name={name}
       control={control}
       rules={rules}
       render={({ field, fieldState: { error } }) => (
-        <div className="form-control w-full">
-          <label className="label">
-            <span className="label-text">{label}</span>
+        <div className="space-y-1.5 w-full">
+          <label
+            htmlFor={inputId}
+            className="block text-xs font-medium"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            {label}
           </label>
           <input
             {...field}
+            id={inputId}
             type={type}
             placeholder={placeholder}
             disabled={disabled}
-            className="spark-input input w-full rounded-lg px-4 py-2 focus:outline-none"
+            aria-invalid={error ? true : undefined}
+            className="spark-input w-full rounded-lg px-3.5 py-2 text-sm focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed"
             style={
               error
-                ? { borderColor: "var(--color-error, #ff5470)" }
+                ? { borderColor: "var(--spark-flag-ink)" }
                 : undefined
             }
             data-testid={String(name)}
           />
 
           {error && (
-            <label className="label">
-              <span className="label-text-alt text-error">{error.message}</span>
-            </label>
+            <p
+              role="alert"
+              className="text-xs m-0"
+              style={{ color: "var(--spark-flag-ink)" }}
+            >
+              {error.message}
+            </p>
           )}
         </div>
       )}

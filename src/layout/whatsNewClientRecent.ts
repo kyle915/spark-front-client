@@ -14,6 +14,18 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14s71",
+    date: "December 14, 2026",
+    title:
+      "Mobile Store & POS Cards, Batch Curated Photo Wall Pinning, Cleaner Forms & Faster Tab Switching",
+    items: [
+      "Mobile Store & POS analytics — Buyer Report, Retailer POS, and Workspace & Agencies now switch cleanly to stacked mobile cards on phones and tablets with smooth sliding filter tabs.",
+      "Batch photo curation & wall links — Curated Photo Wall now adds multi-select pinning for buyer decks, batch ZIP downloads, sliding date tabs, and one-click shareable filtered links.",
+      "Consistent forms & directory tables — Shared text fields, toggle switches, table headers, status chips, and pagination controls have been refreshed across Spark for clearer readability.",
+      "Faster report navigation — Hovering between Buyer Report, Retailer POS, Demo Costs, and Curated Photo Wall now preloads the next tab quietly while heavier sheets stay unloaded until opened.",
+    ],
+  },
+  {
     id: "2026-12-14s70",
     date: "December 14, 2026",
     title:

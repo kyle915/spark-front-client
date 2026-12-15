@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { useForm, type Control } from "react-hook-form";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -27,8 +27,11 @@ import { useRelayPagination } from "@/hooks/useRelayPagination";
 import useSparkRole from "@/hooks/useSparkRole";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { RetailersTableContent } from "./components/RetailersTableContent";
-import { MergeRetailersSheet } from "./components/MergeRetailersSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+
+const MergeRetailersSheet = lazy(
+  () => import("./components/MergeRetailersSheet"),
+);
 
 type RetailerFormValues = {
   name: string;
@@ -475,13 +478,15 @@ export const RetailersList = () => {
         />
       )}
 
-      {isAdmin ? (
-        <MergeRetailersSheet
-          open={mergeOpen}
-          onOpenChange={setMergeOpen}
-          tenantId={tenantId}
-          onMerged={() => tableRefreshRef.current?.()}
-        />
+      {isAdmin && mergeOpen ? (
+        <Suspense fallback={null}>
+          <MergeRetailersSheet
+            open={mergeOpen}
+            onOpenChange={setMergeOpen}
+            tenantId={tenantId}
+            onMerged={() => tableRefreshRef.current?.()}
+          />
+        </Suspense>
       ) : null}
     </Layout>
   );

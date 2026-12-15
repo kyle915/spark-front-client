@@ -14,16 +14,21 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Check,
+  Copy,
   Download,
   Search,
   X,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { EventPnlQuery } from "@/api/queries/EventPnlQuery";
 import type { EventPnlQuery as EventPnlQueryType } from "@api/queries/__generated__/EventPnlQuery.graphql";
+import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import {
   normalizeSharedPeriod,
@@ -62,16 +67,104 @@ export type { PnlRow, PnlSortKey, PnlSortState };
  */
 
 type PnlPeriodPreset = "30d" | "90d" | "ytd" | "custom";
+type PnlMarginTriage = "all" | "low_margin" | "unbilled";
 
-const PNL_PERIOD_OPTIONS: ReadonlyArray<{
-  key: PnlPeriodPreset;
-  label: string;
-}> = [
+const LOW_MARGIN_PCT_THRESHOLD = 25;
+
+const PNL_PERIOD_OPTIONS: ReadonlyArray<LeafTabOption<PnlPeriodPreset>> = [
   { key: "30d", label: "30d" },
   { key: "90d", label: "90d" },
   { key: "ytd", label: "YTD" },
   { key: "custom", label: "Custom" },
 ];
+
+function isLowMarginPnlRow(row: PnlRow): boolean {
+  if (row.grossMarginPct != null && Number.isFinite(row.grossMarginPct)) {
+    return row.grossMarginPct < LOW_MARGIN_PCT_THRESHOLD;
+  }
+  if (row.grossMargin != null && Number.isFinite(row.grossMargin)) {
+    if (row.billableRevenue != null && row.billableRevenue > 0) {
+      return (
+        (row.grossMargin / row.billableRevenue) * 100 < LOW_MARGIN_PCT_THRESHOLD
+      );
+    }
+    return row.grossMargin < 0;
+  }
+  return false;
+}
+
+function buildPnlMarginBrief(args: {
+  start: string;
+  end: string;
+  rows: readonly PnlRow[];
+  totals: ReturnType<typeof computePnlTotals>;
+  filterSummary?: string;
+}): string {
+  const { start, end, rows, totals, filterSummary } = args;
+  const marginStr =
+    totals.grossMargin != null
+      ? `${money(totals.grossMargin)}${
+          totals.grossMarginPct != null
+            ? ` (${fmtPct(totals.grossMarginPct)})`
+            : ""
+        }`
+      : "—";
+  const revStr = totals.hasRevenue
+    ? `${money(totals.billableRevenue)}${
+        totals.invoicedRevenue > 0
+          ? ` (${money(totals.invoicedRevenue)} invoiced)`
+          : " (rate card est.)"
+      }`
+    : "— (no rate card or invoice)";
+
+  const lowMarginRows = rows
+    .filter(isLowMarginPnlRow)
+    .sort(
+      (a, b) =>
+        (a.grossMarginPct ?? Number.NEGATIVE_INFINITY) -
+        (b.grossMarginPct ?? Number.NEGATIVE_INFINITY),
+    );
+  const unbilledRows = rows.filter((r) => r.isBilled === false);
+
+  const lines = [
+    `Event P&L Margin Brief (${start} to ${end}${filterSummary ? ` · ${filterSummary}` : ""})`,
+    `Events: ${rows.length} · Hours: ${totals.hours.toFixed(1)} · BAs: ${totals.baCount}`,
+    `Billable revenue: ${revStr}`,
+    `Total cost: ${money(totals.total)} (Labor ${money(totals.labor)} + Spend ${money(totals.spend)})`,
+    `Gross margin: ${marginStr}`,
+    `Attention: ${lowMarginRows.length} low-margin (<25%) · ${unbilledRows.length} unbilled`,
+  ];
+
+  if (lowMarginRows.length > 0) {
+    const topLow = lowMarginRows
+      .slice(0, 3)
+      .map((r) => {
+        const name = cleanEventName(r.name) || r.name;
+        const m =
+          r.grossMargin != null
+            ? `${money(r.grossMargin)}${r.grossMarginPct != null ? ` / ${fmtPct(r.grossMarginPct)}` : ""}`
+            : "—";
+        return `${name} (${m})`;
+      })
+      .join("; ");
+    lines.push(`Lowest margin: ${topLow}`);
+  }
+
+  if (unbilledRows.length > 0) {
+    const topUnbilled = unbilledRows
+      .slice(0, 3)
+      .map((r) => {
+        const name = cleanEventName(r.name) || r.name;
+        const est =
+          r.billableRevenue != null ? money(r.billableRevenue) : "no rate card";
+        return `${name} (${est})`;
+      })
+      .join("; ");
+    lines.push(`Top unbilled: ${topUnbilled}`);
+  }
+
+  return lines.join("\n");
+}
 
 function presetFromSharedPeriod(
   period: SharedReportingPeriod | null | undefined,
@@ -93,33 +186,23 @@ function datesForPnlPreset(
   return { start: isoLocal(daysAgo(days, now)), end };
 }
 
-// A function so the colour scheme is read at render, not at import.
-const inputStyle = (): React.CSSProperties => ({
-  padding: "6px 10px",
-  borderRadius: 8,
-  background: "rgba(var(--spark-ink-rgb),0.04)",
-  border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
-  color: "var(--spark-text)",
-  colorScheme: inputColorScheme(),
-});
-
 const SortGlyph: React.FC<{
   column: PnlSortKey;
   sort: PnlSortState | null;
 }> = ({ column, sort }) => {
   if (sort?.key === column) {
     return sort.direction === "asc" ? (
-      <ArrowUp size={12} strokeWidth={2} aria-hidden />
+      <ArrowUp size={12} strokeWidth={1.75} aria-hidden="true" />
     ) : (
-      <ArrowDown size={12} strokeWidth={2} aria-hidden />
+      <ArrowDown size={12} strokeWidth={1.75} aria-hidden="true" />
     );
   }
   return (
     <ArrowUpDown
-      size={11}
+      size={12}
       strokeWidth={1.75}
       className="opacity-45"
-      aria-hidden
+      aria-hidden="true"
     />
   );
 };
@@ -166,83 +249,6 @@ function billingBadgeMeta(row: PnlRow): {
   return null;
 }
 
-const EventPnlSkeleton: React.FC = () => (
-  <div
-    className="space-y-4"
-    aria-busy="true"
-    aria-label="Loading event P&L"
-    data-testid="pnl-skeleton"
-  >
-    {/* Fused KPI strip skeleton */}
-    <div className="spark-card overflow-hidden">
-      <div
-        className="grid grid-cols-2 lg:grid-cols-4 gap-px"
-        style={{
-          background: "var(--spark-hairline, var(--spark-border))",
-          borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
-        }}
-      >
-        {[0, 1, 2, 3].map((idx) => (
-          <div
-            key={idx}
-            className="px-4 py-3.5 space-y-2"
-            style={{ background: "var(--spark-surface)" }}
-          >
-            <div className="spark-skeleton skeleton-block h-3 w-24 rounded" />
-            <div className="spark-skeleton skeleton-block h-7 w-24 rounded" />
-            <div className="spark-skeleton skeleton-block h-3 w-32 rounded" />
-          </div>
-        ))}
-      </div>
-      <div
-        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px"
-        style={{ background: "var(--spark-hairline, var(--spark-border))" }}
-      >
-        {[0, 1, 2, 3, 4].map((idx) => (
-          <div
-            key={idx}
-            className="px-4 py-3 space-y-1.5"
-            style={{ background: "var(--spark-surface)" }}
-          >
-            <div className="spark-skeleton skeleton-block h-3 w-16 rounded" />
-            <div className="spark-skeleton skeleton-block h-5 w-20 rounded" />
-          </div>
-        ))}
-      </div>
-    </div>
-
-    {/* Filter bar skeleton */}
-    <div className="flex items-center justify-between gap-2.5 flex-wrap">
-      <div className="spark-skeleton skeleton-block h-8 w-64 rounded-lg" />
-      <div className="spark-skeleton skeleton-block h-8 w-28 rounded-lg" />
-    </div>
-
-    {/* Tabular rows skeleton */}
-    <div
-      className="rounded-xl p-4 space-y-3"
-      style={{
-        border: "1px solid var(--spark-border)",
-        background: "var(--spark-surface)",
-      }}
-    >
-      <div className="spark-skeleton skeleton-block h-7 w-full rounded" />
-      {[0, 1, 2, 3, 4, 5].map((row) => (
-        <div
-          key={row}
-          className="grid grid-cols-6 gap-3 py-2"
-          style={{ borderTop: "1px solid rgba(var(--spark-ink-rgb),0.05)" }}
-        >
-          <div className="spark-skeleton skeleton-block h-4 w-20 rounded" />
-          <div className="spark-skeleton skeleton-block h-4 col-span-2 w-4/5 rounded" />
-          <div className="spark-skeleton skeleton-block h-4 w-16 rounded ml-auto" />
-          <div className="spark-skeleton skeleton-block h-4 w-20 rounded ml-auto" />
-          <div className="spark-skeleton skeleton-block h-4 w-16 rounded ml-auto" />
-        </div>
-      ))}
-    </div>
-  </div>
-);
-
 export const EventPnlView: React.FC<{
   rows: readonly PnlRow[];
   start: string;
@@ -261,13 +267,31 @@ export const EventPnlView: React.FC<{
   initialSort = null,
 }) => {
   const inRouter = useInRouterContext();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const [search, setSearch] = useState(initialSearch);
   const [flaggedOnly, setFlaggedOnly] = useState(initialFlaggedOnly);
-  const [unbilledOnly, setUnbilledOnly] = useState(initialUnbilledOnly);
+  const [marginTriage, setMarginTriage] = useState<PnlMarginTriage>(() =>
+    initialUnbilledOnly ? "unbilled" : "all",
+  );
   const [sort, setSort] = useState<PnlSortState | null>(initialSort);
+  const [briefCopied, setBriefCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current != null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    },
+    [],
+  );
 
   const flaggedCount = useMemo(
     () => rows.filter((r) => r.estimated || r.missingRates > 0).length,
+    [rows],
+  );
+  const lowMarginCount = useMemo(
+    () => rows.filter(isLowMarginPnlRow).length,
     [rows],
   );
   const allUnbilledCount = useMemo(
@@ -275,10 +299,42 @@ export const EventPnlView: React.FC<{
     [rows],
   );
 
-  const filteredRows = useMemo(
-    () => filterPnlRows(rows, { search, flaggedOnly, unbilledOnly }),
-    [rows, search, flaggedOnly, unbilledOnly],
+  const marginTriageOptions = useMemo<
+    readonly LeafTabOption<PnlMarginTriage>[]
+  >(
+    () => [
+      {
+        key: "all",
+        label: "All",
+        count: rows.length,
+        title: "Show all events in this reporting window",
+      },
+      {
+        key: "low_margin",
+        label: "Low margin (<25%)",
+        count: lowMarginCount,
+        title: "Isolate activations with gross margin below 25%",
+      },
+      {
+        key: "unbilled",
+        label: "Unbilled",
+        count: allUnbilledCount,
+        title: "Unbilled only — events not yet linked to a client invoice",
+      },
+    ],
+    [rows.length, lowMarginCount, allUnbilledCount],
   );
+
+  const filteredRows = useMemo(() => {
+    const base = filterPnlRows(rows, {
+      search,
+      flaggedOnly,
+      unbilledOnly: marginTriage === "unbilled",
+    });
+    return marginTriage === "low_margin"
+      ? base.filter(isLowMarginPnlRow)
+      : base;
+  }, [rows, search, flaggedOnly, marginTriage]);
 
   const sortedRows = useMemo(
     () => sortPnlRows(filteredRows, sort),
@@ -300,7 +356,59 @@ export const EventPnlView: React.FC<{
   }, [sortedRows]);
 
   const { avgPerHour, avgPerEvent } = totals;
-  const isFiltered = search.trim().length > 0 || flaggedOnly || unbilledOnly;
+  const isFiltered =
+    search.trim().length > 0 || flaggedOnly || marginTriage !== "all";
+
+  const resetFilters = useCallback(() => {
+    setSearch("");
+    setFlaggedOnly(false);
+    setMarginTriage("all");
+  }, []);
+
+  const handleCopyMarginBrief = useCallback(async () => {
+    if (sortedRows.length === 0) return;
+    const activeFilterParts: string[] = [];
+    if (marginTriage === "low_margin") {
+      activeFilterParts.push("Low margin (<25%)");
+    } else if (marginTriage === "unbilled") {
+      activeFilterParts.push("Unbilled");
+    }
+    if (flaggedOnly) activeFilterParts.push("Incomplete / Est.");
+    if (search.trim()) activeFilterParts.push(`Search: "${search.trim()}"`);
+
+    const brief = buildPnlMarginBrief({
+      start,
+      end,
+      rows: sortedRows,
+      totals,
+      filterSummary:
+        activeFilterParts.length > 0 ? activeFilterParts.join(", ") : undefined,
+    });
+
+    try {
+      await navigator.clipboard.writeText(brief);
+      setBriefCopied(true);
+      if (copyTimerRef.current != null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setBriefCopied(false);
+        copyTimerRef.current = null;
+      }, 2200);
+      showAlert("Event P&L margin brief copied.", "success");
+    } catch {
+      showAlert("Could not copy margin brief.", "warning");
+    }
+  }, [
+    sortedRows,
+    marginTriage,
+    flaggedOnly,
+    search,
+    start,
+    end,
+    totals,
+    showAlert,
+  ]);
 
   const toggleSort = (key: PnlSortKey) => {
     setSort((prev) => nextPnlSortState(prev, key));
@@ -498,16 +606,60 @@ export const EventPnlView: React.FC<{
         </p>
       )}
 
-      {/* Instant search + filter pills + Export CSV */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
-        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+      {/* Margin triage LeafTabs + search + flagged toggle + Copy Margin Brief & Export CSV */}
+      <div className="space-y-2.5 mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="overflow-x-auto max-w-full">
+            <LeafTabs
+              size="sm"
+              ariaLabel="Event margin triage"
+              value={marginTriage}
+              onChange={setMarginTriage}
+              options={marginTriageOptions}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="pnl-copy-margin-brief-btn"
+              onClick={() => void handleCopyMarginBrief()}
+              disabled={sortedRows.length === 0}
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+            >
+              {briefCopied ? (
+                <>
+                  <Check size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Brief copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Copy Margin Brief</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={sortedRows.length === 0}
+              className="spark-btn-primary !py-1.5 !px-3 !text-xs whitespace-nowrap"
+            >
+              <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <label className="relative flex items-center w-full sm:w-64">
             <Search
               size={14}
               strokeWidth={1.75}
               className="absolute left-2.5 pointer-events-none"
               style={{ color: "var(--spark-text-meta)" }}
-              aria-hidden
+              aria-hidden="true"
             />
             <input
               type="search"
@@ -522,10 +674,10 @@ export const EventPnlView: React.FC<{
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label="Clear search"
-                className="absolute right-2 p-0.5 rounded cursor-pointer"
+                className="absolute right-2 p-0.5 rounded cursor-pointer bg-transparent border-0"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                <X size={12} strokeWidth={2} aria-hidden />
+                <X size={13} strokeWidth={1.75} aria-hidden="true" />
               </button>
             ) : null}
           </label>
@@ -535,48 +687,19 @@ export const EventPnlView: React.FC<{
               type="button"
               aria-pressed={flaggedOnly}
               onClick={() => setFlaggedOnly((v) => !v)}
-              className="text-xs px-2.5 py-1.5 rounded-lg font-medium inline-flex items-center gap-1.5 transition cursor-pointer"
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium whitespace-nowrap"
               style={
                 flaggedOnly
                   ? {
                       background: "rgba(239, 90, 42, 0.14)",
-                      border: "1px solid rgba(239, 90, 42, 0.42)",
+                      borderColor: "rgba(239, 90, 42, 0.42)",
                       color: "var(--spark-flag-ink)",
                     }
-                  : {
-                      background: "transparent",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text-secondary)",
-                    }
+                  : undefined
               }
             >
               <span>Incomplete / Est. only</span>
               <span className="tab-num opacity-80">({flaggedCount})</span>
-            </button>
-          ) : null}
-
-          {allUnbilledCount > 0 ? (
-            <button
-              type="button"
-              aria-pressed={unbilledOnly}
-              onClick={() => setUnbilledOnly((v) => !v)}
-              className="text-xs px-2.5 py-1.5 rounded-lg font-medium inline-flex items-center gap-1.5 transition cursor-pointer"
-              style={
-                unbilledOnly
-                  ? {
-                      background: "rgba(245, 158, 11, 0.14)",
-                      border: "1px solid rgba(245, 158, 11, 0.42)",
-                      color: "var(--spark-warn-badge-ink, var(--spark-gold))",
-                    }
-                  : {
-                      background: "transparent",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text-secondary)",
-                    }
-              }
-            >
-              <span>Unbilled only</span>
-              <span className="tab-num opacity-80">({allUnbilledCount})</span>
             </button>
           ) : null}
 
@@ -589,24 +712,209 @@ export const EventPnlView: React.FC<{
             </span>
           ) : null}
         </div>
+      </div>
 
-        <button
-          type="button"
-          onClick={exportCsv}
-          disabled={sortedRows.length === 0}
-          className="text-xs px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-          style={{
-            background: "var(--spark-lime, #f2f3ee)",
-            color: "var(--spark-on-accent)",
-          }}
-        >
-          <Download size={14} strokeWidth={1.75} aria-hidden />
-          Export CSV
-        </button>
+      {/* Stacked mobile P&L cards */}
+      <div data-testid="pnl-mobile-cards" className="md:hidden space-y-3">
+        {sortedRows.length === 0 ? (
+          <div
+            className="spark-card p-6 text-center space-y-2"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            <p className="text-xs m-0">
+              {isFiltered
+                ? "No events match the current filter."
+                : "No staffed or cost-bearing events in this range."}
+            </p>
+            {isFiltered ? (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium"
+              >
+                Reset filters
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          sortedRows.map((r) => {
+            const displayName = cleanEventName(r.name) || r.name;
+            const badge = billingBadgeMeta(r);
+            const rowMarginColor =
+              r.grossMargin == null
+                ? "var(--spark-text-meta)"
+                : r.grossMargin >= 0
+                  ? "var(--spark-ok-ink, var(--spark-lime))"
+                  : "var(--spark-orange)";
+            return (
+              <article
+                key={r.uuid}
+                className="rounded-xl p-3.5 space-y-3"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    {inRouter ? (
+                      <Link
+                        to={`/event/view/${r.uuid}`}
+                        className="text-sm font-semibold no-underline hover:underline block truncate"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {displayName}
+                      </Link>
+                    ) : (
+                      <a
+                        href={`/event/view/${r.uuid}`}
+                        className="text-sm font-semibold no-underline hover:underline block truncate"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {displayName}
+                      </a>
+                    )}
+                    <p
+                      className="mono text-xs m-0 mt-0.5 tab-num"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {r.date ? formatEventDate(r.date) : "—"} · {r.baCount} BA
+                      {r.baCount === 1 ? "" : "s"} · {r.hours.toFixed(1)} hrs
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                    {badge ? (
+                      <span
+                        title={badge.title}
+                        className="mono text-xs font-semibold px-2 py-0.5 rounded-full inline-block"
+                        style={badge.style}
+                      >
+                        {badge.label}
+                      </span>
+                    ) : null}
+                    {r.estimated &&
+                      (inRouter ? (
+                        <Link
+                          to="/timesheet"
+                          className="mono text-xs font-semibold px-1.5 py-0.5 rounded no-underline hover:underline inline-flex items-center"
+                          style={{
+                            background: "var(--spark-warn-bg)",
+                            color: "var(--spark-warn-ink)",
+                          }}
+                          title="No clock pair for at least one BA — review clock-ins on Timesheet"
+                        >
+                          Est.
+                        </Link>
+                      ) : (
+                        <a
+                          href="/timesheet"
+                          className="mono text-xs font-semibold px-1.5 py-0.5 rounded no-underline hover:underline inline-flex items-center"
+                          style={{
+                            background: "var(--spark-warn-bg)",
+                            color: "var(--spark-warn-ink)",
+                          }}
+                          title="No clock pair for at least one BA — review clock-ins on Timesheet"
+                        >
+                          Est.
+                        </a>
+                      ))}
+                    {r.missingRates > 0 &&
+                      (inRouter ? (
+                        <Link
+                          to={`/event/view/${r.uuid}`}
+                          className="mono text-xs font-semibold px-1.5 py-0.5 rounded no-underline hover:underline inline-flex items-center"
+                          style={{
+                            background: "rgba(239, 90, 42, 0.12)",
+                            color: "var(--spark-flag-ink, var(--spark-orange))",
+                          }}
+                          title="BAs without a booked rate — open event bookings to set rates"
+                        >
+                          {r.missingRates} no rate
+                        </Link>
+                      ) : (
+                        <a
+                          href={`/event/view/${r.uuid}`}
+                          className="mono text-xs font-semibold px-1.5 py-0.5 rounded no-underline hover:underline inline-flex items-center"
+                          style={{
+                            background: "rgba(239, 90, 42, 0.12)",
+                            color: "var(--spark-flag-ink, var(--spark-orange))",
+                          }}
+                          title="BAs without a booked rate — open event bookings to set rates"
+                        >
+                          {r.missingRates} no rate
+                        </a>
+                      ))}
+                  </div>
+                </div>
+
+                <div
+                  className="grid grid-cols-3 gap-2.5 pt-2.5"
+                  style={{
+                    borderTop:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <div>
+                    <p
+                      className="text-xs m-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Cost
+                    </p>
+                    <p className="tab-num text-sm font-semibold m-0 mt-0.5">
+                      {money(r.totalCost)}
+                    </p>
+                    <p
+                      className="mono text-xs m-0 mt-0.5 tab-num"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {money(r.laborCost)} + {money(r.spend)}
+                    </p>
+                  </div>
+                  <div>
+                    <p
+                      className="text-xs m-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Revenue
+                    </p>
+                    <p className="tab-num text-sm font-semibold m-0 mt-0.5">
+                      {r.billableRevenue != null
+                        ? money(r.billableRevenue)
+                        : "—"}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p
+                      className="text-xs m-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Gross margin
+                    </p>
+                    <p
+                      className="tab-num text-sm font-semibold m-0 mt-0.5"
+                      style={{ color: rowMarginColor }}
+                    >
+                      {r.grossMargin != null ? money(r.grossMargin) : "—"}
+                    </p>
+                    {r.grossMarginPct != null ? (
+                      <p
+                        className="mono text-xs m-0 mt-0.5 tab-num"
+                        style={{ color: rowMarginColor }}
+                      >
+                        {fmtPct(r.grossMarginPct)}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        )}
       </div>
 
       <div
-        className="spark-table-scroll max-h-[72vh] overflow-y-auto rounded-xl"
+        className="hidden md:block spark-table-scroll max-h-[72vh] overflow-y-auto rounded-xl"
         style={{ border: "1px solid var(--spark-border)" }}
       >
         <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
@@ -642,9 +950,22 @@ export const EventPnlView: React.FC<{
                   className="px-3 py-6 text-center text-xs"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  {isFiltered
-                    ? "No events match the current filter."
-                    : "No staffed or cost-bearing events in this range."}
+                  <div className="space-y-2">
+                    <p className="m-0">
+                      {isFiltered
+                        ? "No events match the current filter."
+                        : "No staffed or cost-bearing events in this range."}
+                    </p>
+                    {isFiltered ? (
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium"
+                      >
+                        Reset filters
+                      </button>
+                    ) : null}
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -684,7 +1005,23 @@ export const EventPnlView: React.FC<{
                     <td className="px-3 py-2">
                       {/* Walk-in titles start with the date the Date column
                           already shows; print it once. */}
-                      {cleanEventName(r.name) || r.name}
+                      {inRouter ? (
+                        <Link
+                          to={`/event/view/${r.uuid}`}
+                          className="no-underline hover:underline"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {cleanEventName(r.name) || r.name}
+                        </Link>
+                      ) : (
+                        <a
+                          href={`/event/view/${r.uuid}`}
+                          className="no-underline hover:underline"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {cleanEventName(r.name) || r.name}
+                        </a>
+                      )}
                       {r.estimated &&
                         (inRouter ? (
                           <Link
@@ -697,7 +1034,7 @@ export const EventPnlView: React.FC<{
                             }}
                             title="No clock pair for at least one BA — review clock-ins on Timesheet"
                           >
-                            EST.
+                            Est.
                           </Link>
                         ) : (
                           <a
@@ -710,7 +1047,7 @@ export const EventPnlView: React.FC<{
                             }}
                             title="No clock pair for at least one BA — review clock-ins on Timesheet"
                           >
-                            EST.
+                            Est.
                           </a>
                         ))}
                       {r.missingRates > 0 &&
@@ -725,7 +1062,7 @@ export const EventPnlView: React.FC<{
                             }}
                             title="BAs without a booked rate — open event bookings to set rates"
                           >
-                            {r.missingRates} NO RATE
+                            {r.missingRates} no rate
                           </Link>
                         ) : (
                           <a
@@ -738,7 +1075,7 @@ export const EventPnlView: React.FC<{
                             }}
                             title="BAs without a booked rate — open event bookings to set rates"
                           >
-                            {r.missingRates} NO RATE
+                            {r.missingRates} no rate
                           </a>
                         ))}
                     </td>
@@ -855,7 +1192,7 @@ export const EventPnlView: React.FC<{
                 }}
               >
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-left text-xs tracking-wider uppercase"
+                  className="sticky bottom-0 z-10 px-3 py-2.5 text-left text-xs font-semibold"
                   style={{
                     background: "var(--spark-surface-2, var(--spark-surface))",
                     boxShadow: "inset 0 1px 0 var(--spark-border)",
@@ -1059,23 +1396,15 @@ const SparkPnl: React.FC = () => {
           title="Event P&L"
           support="Labor (clock-in to clock-out × booked rate), expense-receipt spend, billable revenue, and live agency gross margin per event."
           action={
-            <div className="flex flex-wrap items-center gap-2">
-              <div
-                className="pill-group"
-                role="group"
-                aria-label="P&L reporting window"
-              >
-                {PNL_PERIOD_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    aria-pressed={preset === opt.key}
-                    onClick={() => handlePresetChange(opt.key)}
-                    className={`pill-btn ${preset === opt.key ? "on" : ""}`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
+              <div className="overflow-x-auto max-w-full">
+                <LeafTabs
+                  size="sm"
+                  ariaLabel="P&L reporting window"
+                  value={preset}
+                  onChange={handlePresetChange}
+                  options={PNL_PERIOD_OPTIONS}
+                />
               </div>
               <div className="inline-flex items-center gap-1.5 text-xs">
                 <input
@@ -1091,8 +1420,8 @@ const SparkPnl: React.FC = () => {
                       setStart(val);
                     });
                   }}
-                  className="tab-num"
-                  style={inputStyle()}
+                  className="spark-input tab-num text-xs rounded-lg px-2.5 py-1.5"
+                  style={{ colorScheme: inputColorScheme() }}
                 />
                 <span style={{ color: "var(--spark-text-meta)" }}>→</span>
                 <input
@@ -1108,8 +1437,8 @@ const SparkPnl: React.FC = () => {
                       setEnd(val);
                     });
                   }}
-                  className="tab-num"
-                  style={inputStyle()}
+                  className="spark-input tab-num text-xs rounded-lg px-2.5 py-1.5"
+                  style={{ colorScheme: inputColorScheme() }}
                 />
               </div>
             </div>
@@ -1117,7 +1446,13 @@ const SparkPnl: React.FC = () => {
         />
         {tenantId ? (
           <div className={isPending ? "spark-pending-dim" : undefined}>
-            <Suspense fallback={<EventPnlSkeleton />}>
+            <Suspense
+              fallback={
+                <div data-testid="pnl-skeleton">
+                  <PanelSkeleton label="Loading event P&L" />
+                </div>
+              }
+            >
               <Table tenantId={tenantId} start={start} end={end} />
             </Suspense>
           </div>

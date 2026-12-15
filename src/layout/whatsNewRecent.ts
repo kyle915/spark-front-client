@@ -12,6 +12,19 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14s71o",
+    date: "December 14, 2026",
+    title:
+      "Live Template Phone Preview & Cloning, Recap Deck Email Summaries, P&L Margin Briefs & Training Nav",
+    staffOnly: true,
+    items: [
+      "Recap template builder — Added a live mobile phone preview rail while creating or editing templates plus a one-click Duplicate button to clone existing brand templates in seconds.",
+      "Client recap deck studio — Added one-click date window presets, draft status filters and search, a Copy Email Summary button for client handoffs, and on-demand PowerPoint bundle loading.",
+      "Event P&L & Campaign Cost — Added sliding period and low-margin or unbilled triage tabs, one-click Copy Margin Brief summaries, and responsive mobile margin cards across both views.",
+      "Field Training Hub & lighter screens — Added a sticky section jump bar and instant SKU search on public Training Hubs, and deferred calendar and retailer merge sheets until opened.",
+    ],
+  },
+  {
     id: "2026-12-14s70o",
     date: "December 14, 2026",
     title:
@@ -813,6 +826,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-14s71o",
+  "2026-12-14s71",
   "2026-12-14s70o",
   "2026-12-14s70",
   "2026-12-14s69o",
