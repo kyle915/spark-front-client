@@ -356,8 +356,7 @@ describe("Wave 15 Item #9 — Public Parity, Channel Miniatures, BA Credential &
   it("6. upgrades SparkAcademy and SparkAcademyManage with academy illustration, semantic buttons, and pill-group tabs", () => {
     const academySrc = read("src/components/pages/academy/SparkAcademy.tsx");
     expect(academySrc).toContain('illustration="academy"');
-    expect(academySrc).toContain('className="pill-group flex-wrap"');
-    expect(academySrc).toContain("pill-btn");
+    expect(academySrc).toContain("LeafTabs");
     expect(academySrc).toContain("<button\n      type=\"button\"\n      onClick={onOpen}");
     expect(academySrc).not.toContain('<div className="spark-card hov p-5 cursor-pointer" onClick={onOpen}>');
 

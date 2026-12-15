@@ -17,9 +17,9 @@ import { useAlertStore } from "@store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import FormCheckbox from "@/shared/FormCheckbox";
 import FormInputText from "@/shared/FormInputText";
-import { ArrowLeft, PlusCircle, RefreshCw } from "lucide-react";
+import { ArrowLeft, PlusCircle, RefreshCw, Search } from "lucide-react";
 import { useRelayPagination } from "@/hooks/useRelayPagination";
-import Loading from "@/shared/Loading";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { EventTypesTableContent } from "./components/EventTypesTableContent";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
@@ -62,7 +62,7 @@ const EventTypeForm = ({
           className="inline-flex items-center gap-1.5 text-xs font-medium transition hover:opacity-100"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
           Back to list
         </Link>
       </div>
@@ -168,8 +168,8 @@ export function EventTypesTable({
   }, [onRefreshReady, refresh]);
 
   return (
-    <Suspense fallback={<Loading />}>
-      {queryRef && (
+    <Suspense fallback={<PanelSkeleton label="Loading event types" />}>
+      {queryRef ? (
         <EventTypesTableContent
           queryRef={queryRef}
           currentPage={displayPage}
@@ -180,6 +180,8 @@ export function EventTypesTable({
           onPageLoaded={handlePageLoaded}
           isNavigating={isNavigating}
         />
+      ) : (
+        <PanelSkeleton label="Loading event types" />
       )}
     </Suspense>
   );
@@ -196,32 +198,36 @@ export function EventTypesPage() {
   return (
     <>
       <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
-        <input
-          className="spark-input text-xs rounded-[8px] px-3 py-2 w-64"
-          placeholder="Search event types…"
-          value={rawQ}
-          onChange={(e) => {
-            const value = e.target.value;
-            setSearchParams((prev) => {
-              const next = new URLSearchParams(prev);
-              if (value) next.set("q", value);
-              else next.delete("q");
-              return next;
-            });
-          }}
-        />
+        <div className="relative w-64 max-w-full">
+          <Search
+            size={14}
+            strokeWidth={1.75}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+            style={{ color: "var(--spark-text-meta)" }}
+            aria-hidden="true"
+          />
+          <input
+            className="spark-input text-xs rounded-[8px] pl-8 pr-3 py-2 w-full"
+            placeholder="Search event types…"
+            value={rawQ}
+            onChange={(e) => {
+              const value = e.target.value;
+              setSearchParams((prev) => {
+                const next = new URLSearchParams(prev);
+                if (value) next.set("q", value);
+                else next.delete("q");
+                return next;
+              });
+            }}
+          />
+        </div>
 
         <button
           type="button"
-          className="spark-press px-3 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          style={{
-            background: "var(--spark-surface)",
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text)",
-          }}
+          className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold"
           onClick={() => refreshRef.current?.()}
         >
-          <RefreshCw className="w-3.5 h-3.5" />
+          <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
           Reload
         </button>
       </div>
@@ -252,14 +258,10 @@ export const EventTypesList = () => {
         action={
           <button
             type="button"
-            className="spark-press px-3.5 py-2 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
+            className="spark-btn-primary !py-2 !px-3.5 !text-xs"
             onClick={() => navigate("/catalogs/event-types/create")}
           >
-            <PlusCircle className="w-4 h-4" />
+            <PlusCircle className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             New Event Type
           </button>
         }

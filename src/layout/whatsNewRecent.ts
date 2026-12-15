@@ -12,6 +12,19 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14s69o",
+    date: "December 14, 2026",
+    title:
+      "Refreshed Catalogs & Form Controls, Jump Scope Tabs, Present Mode & Portfolio Triage",
+    staffOnly: true,
+    items: [
+      "Consistent forms & catalogs — Unified autocomplete pickers, image uploaders, and submit buttons across Request, Event, Product, and Catalog forms, and added SKU packshot coverage stats plus Grid or Table views on Products.",
+      "Jump scope tabs & Present mode — Added Tab-switched scope filters and a keyboard legend to Jump, plus a one-click Present mode across Client Home and Reports for live QBR screen-shares.",
+      "Team, compliance & saved links — Added member search and invite filters on Workspace Team, one-click Copy Pending Emails on Legal Acceptances, and shareable filtered view links across Recaps and Photos.",
+      "Portfolio triage & approval links — Added a Needs Attention filter, mobile brand cards, and a one-click Copy Portfolio Brief on Portfolio, plus calendar downloads and quick decline chips on email approval links.",
+    ],
+  },
+  {
     id: "2026-12-14s68o",
     date: "December 14, 2026",
     title:
@@ -787,6 +800,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-14s69o",
+  "2026-12-14s69",
   "2026-12-14s68o",
   "2026-12-14s68",
   "2026-12-13s67o",

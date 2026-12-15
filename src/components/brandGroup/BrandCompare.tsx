@@ -25,6 +25,8 @@ import { SetBrandGroupAccessMutation } from "@/api/mutations/SetBrandGroupAccess
 import type { SetBrandGroupAccessMutation as SetBrandGroupAccessMutationType } from "@api/mutations/__generated__/SetBrandGroupAccessMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
+import { InkSwitch } from "@/motion/InkSwitch";
 export { BrandViewSwitch } from "./BrandViewSwitch";
 
 const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
@@ -48,11 +50,6 @@ import {
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
-const FIELD = {
-  background: "var(--spark-surface)",
-  border: "1px solid var(--spark-border)",
-  color: "var(--spark-text)",
-} as const;
 
 const PORTFOLIO_QUERY = `
   query BrandGroupPortfolioQuery(
@@ -149,6 +146,11 @@ const PERIODS: { key: Exclude<Period, "custom">; label: string }[] = [
   { key: "90", label: "90D" },
   { key: "ytd", label: "YTD" },
   { key: "all", label: "All time" },
+];
+
+const PERIOD_TAB_OPTIONS: readonly LeafTabOption<Period>[] = [
+  ...PERIODS,
+  { key: "custom", label: "Custom" },
 ];
 
 const iso = (d: Date) => {
@@ -279,8 +281,7 @@ function AccessManager({ tenantId }: { tenantId: string }) {
                 type="button"
                 disabled={busy}
                 onClick={() => save(g.email, false)}
-                className="text-[12px] px-2.5 py-1 rounded-lg cursor-pointer"
-                style={{ border: "1px solid var(--spark-border)", color: "var(--spark-text-secondary)" }}
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs cursor-pointer"
               >
                 Remove
               </button>
@@ -297,8 +298,7 @@ function AccessManager({ tenantId }: { tenantId: string }) {
       >
         <input
           type="email"
-          className="px-3 py-1.5 rounded-lg text-sm flex-1 min-w-0"
-          style={FIELD}
+          className="spark-input px-3 py-1.5 rounded-lg text-sm flex-1 min-w-0 outline-none"
           placeholder="executive@brand.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -560,22 +560,67 @@ export function BrandComparePanel({
     }
   };
 
-  const tabs: Array<{ id: PortfolioTab; label: string; icon: React.ReactNode; badge?: number }> = [
-    { id: "overview", label: "Overview & Brand Compare", icon: <Layers size={13.5} /> },
-    {
-      id: "schedule",
-      label: "Unified Schedule & Map",
-      icon: <Calendar size={13.5} />,
-      badge: portfolio?.upcomingEvents.length,
-    },
-    {
-      id: "photos",
-      label: "Photo Proof Wall",
-      icon: <ImageIcon size={13.5} />,
-      badge: portfolio?.recentPhotos.length,
-    },
-    { id: "billing", label: "Billing Overview", icon: <Receipt size={13.5} /> },
-  ];
+  const tabOptions = useMemo<readonly LeafTabOption<PortfolioTab>[]>(
+    () => [
+      {
+        key: "overview",
+        label: (
+          <span className="inline-flex items-center gap-1.5">
+            <Layers size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>Overview &amp; Brand Compare</span>
+          </span>
+        ),
+      },
+      {
+        key: "schedule",
+        label: (
+          <span className="inline-flex items-center gap-1.5">
+            <Calendar size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>Unified Schedule &amp; Map</span>
+          </span>
+        ),
+        count:
+          portfolio && portfolio.upcomingEvents.length > 0
+            ? portfolio.upcomingEvents.length
+            : undefined,
+      },
+      {
+        key: "photos",
+        label: (
+          <span className="inline-flex items-center gap-1.5">
+            <ImageIcon size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>Photo Proof Wall</span>
+          </span>
+        ),
+        count:
+          portfolio && portfolio.recentPhotos.length > 0
+            ? portfolio.recentPhotos.length
+            : undefined,
+      },
+      {
+        key: "billing",
+        label: (
+          <span className="inline-flex items-center gap-1.5">
+            <Receipt size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>Billing Overview</span>
+          </span>
+        ),
+      },
+    ],
+    [portfolio],
+  );
+
+  const photoBrandTabOptions = useMemo<readonly LeafTabOption<string>[]>(
+    () => [
+      {
+        key: "",
+        label: "All brands",
+        count: portfolio?.recentPhotos.length ?? 0,
+      },
+      ...photoBrands.map((brand) => ({ key: brand, label: brand })),
+    ],
+    [photoBrands, portfolio?.recentPhotos.length],
+  );
 
   const activePhoto =
     lightboxIndex != null ? filteredPhotos[lightboxIndex] ?? null : null;
@@ -608,17 +653,16 @@ export function BrandComparePanel({
               data-testid="portfolio-copy-qbr-brief-btn"
               onClick={() => void handleCopyQbrBrief()}
               disabled={!portfolio}
-              className="spark-btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
-              style={FIELD}
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
             >
               {qbrBriefCopied ? (
                 <>
-                  <Check size={13} strokeWidth={1.9} />
+                  <Check size={13} strokeWidth={1.75} aria-hidden="true" />
                   Copied QBR Brief
                 </>
               ) : (
                 <>
-                  <Copy size={13} strokeWidth={1.9} />
+                  <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
                   Copy Portfolio QBR Brief
                 </>
               )}
@@ -627,10 +671,9 @@ export function BrandComparePanel({
               type="button"
               onClick={handleExportCsv}
               disabled={!portfolio}
-              className="spark-btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
-              style={FIELD}
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
             >
-              <Download size={13} strokeWidth={1.9} />
+              <Download size={13} strokeWidth={1.75} aria-hidden="true" />
               Export Portfolio CSV
             </button>
             <button
@@ -639,7 +682,7 @@ export function BrandComparePanel({
               disabled={!portfolio}
               className="spark-btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
             >
-              <Printer size={13} strokeWidth={1.9} />
+              <Printer size={13} strokeWidth={1.75} aria-hidden="true" />
               Print / Save QBR PDF
             </button>
           </div>
@@ -647,32 +690,20 @@ export function BrandComparePanel({
 
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="pill-group" role="group" aria-label="Portfolio date window">
-              {PERIODS.map((p) => (
-                <button
-                  key={p.key}
-                  type="button"
-                  onClick={() => setPeriod(p.key)}
-                  className={`pill-btn ${period === p.key ? "on" : ""}`}
-                >
-                  {p.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => {
-                  if (!customStart || !customEnd) {
-                    const fallback = periodRange("90", "", "");
-                    setCustomStart(fallback.startDate ?? "");
-                    setCustomEnd(fallback.endDate ?? "");
-                  }
-                  setPeriod("custom");
-                }}
-                className={`pill-btn ${period === "custom" ? "on" : ""}`}
-              >
-                Custom
-              </button>
-            </div>
+            <LeafTabs<Period>
+              size="sm"
+              options={PERIOD_TAB_OPTIONS}
+              value={period}
+              onChange={(next) => {
+                if (next === "custom" && (!customStart || !customEnd)) {
+                  const fallback = periodRange("90", "", "");
+                  setCustomStart(fallback.startDate ?? "");
+                  setCustomEnd(fallback.endDate ?? "");
+                }
+                setPeriod(next);
+              }}
+              ariaLabel="Portfolio date window"
+            />
 
             {period === "custom" ? (
               <div className="flex items-center gap-1.5">
@@ -681,8 +712,7 @@ export function BrandComparePanel({
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
                   aria-label="Portfolio start date"
-                  className="px-2.5 py-1 rounded-lg text-xs mono"
-                  style={FIELD}
+                  className="spark-input px-2.5 py-1 rounded-lg text-xs mono outline-none"
                 />
                 <span className="text-xs" style={META}>
                   to
@@ -692,74 +722,39 @@ export function BrandComparePanel({
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
                   aria-label="Portfolio end date"
-                  className="px-2.5 py-1 rounded-lg text-xs mono"
-                  style={FIELD}
+                  className="spark-input px-2.5 py-1 rounded-lg text-xs mono outline-none"
                 />
               </div>
             ) : null}
 
-            <label
-              className="flex items-center gap-2 text-xs font-medium ml-1 cursor-pointer"
-              style={SECONDARY}
-            >
-              <input
-                type="checkbox"
-                className="toggle toggle-sm"
+            <div className="ml-1">
+              <InkSwitch
+                size="sm"
                 checked={coOnly}
-                onChange={(e) => setCoOnly(e.target.checked)}
+                onChange={setCoOnly}
+                label={
+                  <span className="text-xs font-medium" style={SECONDARY}>
+                    Co-activations only
+                  </span>
+                }
+                ariaLabel="Co-activations only"
               />
-              Co-activations only
-            </label>
+            </div>
           </div>
         </div>
 
         {/* 4-Tab Bar */}
         <div
-          role="tablist"
-          aria-label="Portfolio Portal sections"
-          className="flex flex-wrap items-center gap-1.5 pt-2 print:hidden"
+          className="pt-2.5 overflow-x-auto print:hidden"
           style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
         >
-          {tabs.map((t) => {
-            const active = activeTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(t.id)}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
-                style={
-                  active
-                    ? {
-                        background: "var(--spark-selected-bg)",
-                        color: "var(--spark-selected-ink)",
-                        border: "1px solid var(--spark-border)",
-                      }
-                    : {
-                        background: "transparent",
-                        color: "var(--spark-text-secondary)",
-                        border: "1px solid transparent",
-                      }
-                }
-              >
-                {t.icon}
-                <span>{t.label}</span>
-                {typeof t.badge === "number" && t.badge > 0 ? (
-                  <span
-                    className="mono text-[10px] px-1.5 py-0.2 rounded-full tab-num"
-                    style={{
-                      background: "var(--spark-surface-2)",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
-                    {t.badge}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+          <LeafTabs<PortfolioTab>
+            size="sm"
+            options={tabOptions}
+            value={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Portfolio Portal sections"
+          />
         </div>
       </div>
 
@@ -779,8 +774,7 @@ export function BrandComparePanel({
           <button
             type="button"
             onClick={() => void fetchPortfolio(true)}
-            className="spark-btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-            style={FIELD}
+            className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold cursor-pointer"
           >
             Try again
           </button>
@@ -867,13 +861,186 @@ export function BrandComparePanel({
                 />
               </div>
 
-              <div className="spark-card p-5 overflow-x-auto">
+              <div className="spark-card p-4 sm:p-5">
                 <p
                   className="mono text-[10px] mb-3"
                   style={{ letterSpacing: "0.18em", ...META }}
                 >
                   {portfolio.groupName.toUpperCase()} · SIDE-BY-SIDE BRAND PERFORMANCE &amp; PIPELINE
                 </p>
+
+                {/* Mobile stacked brand cards */}
+                <div
+                  data-testid="brand-compare-mobile-cards"
+                  className="md:hidden space-y-3"
+                >
+                  {sortedBrands.map((b) => {
+                    const beatsUnitBaseline =
+                      b.unitsPerDemo != null &&
+                      velocityBaseline.unitsPerDemo != null &&
+                      b.unitsPerDemo >= velocityBaseline.unitsPerDemo;
+                    return (
+                      <article
+                        key={b.tenantPk}
+                        className="rounded-xl p-3.5 space-y-2.5"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border:
+                            "1px solid var(--spark-hairline, var(--spark-border))",
+                        }}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold truncate m-0">
+                              {b.name}
+                            </p>
+                            <p className="text-[11px] tab-num m-0" style={META}>
+                              {fmt(b.recaps)} recaps ({fmt(b.retailRecaps)}{" "}
+                              retail · {fmt(b.otherRecaps)} event)
+                              {b.recapsSharePct > 0
+                                ? ` · ${b.recapsSharePct.toFixed(0)}% of demos`
+                                : ""}
+                            </p>
+                          </div>
+                          {b.overdueCents > 0 ? (
+                            <span
+                              className="shrink-0 px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num whitespace-nowrap"
+                              style={{
+                                background:
+                                  "var(--spark-danger-bg, rgba(239, 90, 42, 0.14))",
+                                color:
+                                  "var(--spark-danger-ink, var(--spark-orange))",
+                                border:
+                                  "1px solid var(--spark-danger-border, rgba(239, 90, 42, 0.3))",
+                              }}
+                            >
+                              {formatUsdFromCents(b.overdueCents)} overdue
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <div
+                            className="rounded-lg px-2.5 py-1.5"
+                            style={{
+                              background: "var(--spark-surface)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            <span className="block text-[10.5px]" style={META}>
+                              Sampled
+                            </span>
+                            <span className="font-semibold tab-num">
+                              {fmt(b.consumersSampled)}
+                            </span>
+                            <span
+                              className="block text-[10px] tab-num"
+                              style={META}
+                            >
+                              {b.sampledPerDemo == null
+                                ? "—"
+                                : `${b.sampledPerDemo.toFixed(1)}/demo`}
+                            </span>
+                          </div>
+                          <div
+                            className="rounded-lg px-2.5 py-1.5"
+                            style={{
+                              background: "var(--spark-surface)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            <span className="block text-[10.5px]" style={META}>
+                              Units sold
+                            </span>
+                            <span className="font-semibold tab-num">
+                              {fmt(b.unitsSold)}
+                            </span>
+                            <span
+                              className="block text-[10px] tab-num font-medium"
+                              style={
+                                beatsUnitBaseline
+                                  ? { color: "var(--spark-ok-ink)" }
+                                  : META
+                              }
+                            >
+                              {b.unitsPerDemo == null
+                                ? "—"
+                                : `${b.unitsPerDemo.toFixed(1)}/demo`}
+                            </span>
+                          </div>
+                          <div
+                            className="rounded-lg px-2.5 py-1.5"
+                            style={{
+                              background: "var(--spark-surface)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            <span className="block text-[10.5px]" style={META}>
+                              Conversion
+                            </span>
+                            <span className="font-semibold tab-num">
+                              {b.conversionPct == null
+                                ? "—"
+                                : `${b.conversionPct.toFixed(1)}%`}
+                            </span>
+                            <span
+                              className="block text-[10px] tab-num"
+                              style={META}
+                            >
+                              {b.unitsSharePct > 0
+                                ? `${b.unitsSharePct.toFixed(0)}% share`
+                                : "—"}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div
+                          className="flex items-center justify-between gap-2 text-[11px] tab-num pt-0.5 flex-wrap"
+                          style={SECONDARY}
+                        >
+                          <span>
+                            {fmt(b.openRequests)} open reqs ·{" "}
+                            {fmt(b.upcomingEvents)} upcoming
+                          </span>
+                          <span className="font-semibold">
+                            {formatUsdFromCents(b.outstandingCents)} open
+                          </span>
+                        </div>
+                      </article>
+                    );
+                  })}
+
+                  {sortedBrands.length > 0 ? (
+                    <div
+                      className="rounded-xl p-3.5 text-xs space-y-1 tab-num"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <p className="font-semibold m-0">
+                        Portfolio Total &amp; Baseline
+                      </p>
+                      <p className="m-0" style={SECONDARY}>
+                        {fmt(rollup.totalRecaps)} recaps ·{" "}
+                        {fmt(rollup.totalSampled)} sampled ·{" "}
+                        {fmt(rollup.totalUnitsSold)} units sold
+                        {rollup.portfolioConversionPct != null
+                          ? ` (${rollup.portfolioConversionPct.toFixed(1)}% conv)`
+                          : ""}
+                      </p>
+                      <p className="m-0" style={META}>
+                        {fmt(rollup.totalOpenRequests)} open reqs ·{" "}
+                        {fmt(rollup.totalUpcomingShifts)} upcoming ·{" "}
+                        {formatUsdFromCents(rollup.totalOutstandingCents)}{" "}
+                        outstanding
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Desktop comparison table */}
+                <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs" style={META}>
@@ -1153,6 +1320,7 @@ export function BrandComparePanel({
                     </tfoot>
                   ) : null}
                 </table>
+                </div>
               </div>
 
               {portfolio.compare.notes.length > 0 ? (
@@ -1173,8 +1341,7 @@ export function BrandComparePanel({
                   value={scheduleBrandFilter}
                   onChange={(e) => setScheduleBrandFilter(e.target.value)}
                   aria-label="Filter schedule by brand"
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium"
-                  style={FIELD}
+                  className="spark-input px-3 py-1.5 rounded-lg text-xs font-medium outline-none"
                 >
                   <option value="">All portfolio brands</option>
                   {availableScheduleBrands.map((b) => (
@@ -1457,30 +1624,17 @@ export function BrandComparePanel({
           {activeTab === "photos" ? (
             <div className="space-y-4">
               {photoBrands.length > 1 ? (
-                <div className="flex flex-wrap items-center gap-1.5 print:hidden">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPhotoBrandFilter("");
+                <div className="overflow-x-auto print:hidden">
+                  <LeafTabs<string>
+                    size="sm"
+                    options={photoBrandTabOptions}
+                    value={photoBrandFilter}
+                    onChange={(brand) => {
+                      setPhotoBrandFilter(brand);
                       setLightboxIndex(null);
                     }}
-                    className={`pill-btn ${photoBrandFilter === "" ? "on" : ""}`}
-                  >
-                    All brands ({portfolio.recentPhotos.length})
-                  </button>
-                  {photoBrands.map((brand) => (
-                    <button
-                      key={brand}
-                      type="button"
-                      onClick={() => {
-                        setPhotoBrandFilter(brand);
-                        setLightboxIndex(null);
-                      }}
-                      className={`pill-btn ${photoBrandFilter === brand ? "on" : ""}`}
-                    >
-                      {brand}
-                    </button>
-                  ))}
+                    ariaLabel="Filter photos by brand"
+                  />
                 </div>
               ) : null}
 
@@ -1704,10 +1858,9 @@ export function BrandComparePanel({
                           )
                         }
                         aria-label="Previous photo"
-                        className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
-                        style={FIELD}
+                        className="spark-btn-ghost !p-0 w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
                       >
-                        <ChevronLeft size={15} />
+                        <ChevronLeft size={15} strokeWidth={1.75} />
                       </button>
                       <span className="mono text-[11px] px-1 tab-num" style={META}>
                         {(lightboxIndex ?? 0) + 1} / {filteredPhotos.length}
@@ -1720,10 +1873,9 @@ export function BrandComparePanel({
                           )
                         }
                         aria-label="Next photo"
-                        className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
-                        style={FIELD}
+                        className="spark-btn-ghost !p-0 w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
                       >
-                        <ChevronRight size={15} />
+                        <ChevronRight size={15} strokeWidth={1.75} />
                       </button>
                     </>
                   ) : null}
@@ -1731,10 +1883,9 @@ export function BrandComparePanel({
                     type="button"
                     onClick={() => setLightboxIndex(null)}
                     aria-label="Close photo preview"
-                    className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
-                    style={FIELD}
+                    className="spark-btn-ghost !p-0 w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
                   >
-                    <X size={15} />
+                    <X size={15} strokeWidth={1.75} />
                   </button>
                 </div>
               </div>

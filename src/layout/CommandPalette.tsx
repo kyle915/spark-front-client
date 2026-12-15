@@ -62,6 +62,7 @@ import {
   Layers,
   Loader2,
   Megaphone,
+  MonitorPlay,
   Package,
   Palette,
   Plug,
@@ -87,6 +88,7 @@ import {
 } from "@/store/reportingPeriodStore";
 import { useTerritoryStore } from "@/store/territoryStore";
 import { setAppearance, useAppearance } from "@/theme/appearance";
+import { togglePresentMode } from "@/shared/presentMode";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import { checkinUrl, sparkFormUrl } from "@/utils/publicHosts";
@@ -140,6 +142,7 @@ type CommandEntry = {
   hideForAgency?: boolean;
   Icon: React.ComponentType<{
     size?: number;
+    strokeWidth?: number;
     className?: string;
     style?: React.CSSProperties;
   }>;
@@ -148,6 +151,36 @@ type CommandEntry = {
   actionBadge?: string;
   run?: () => void | Promise<void>;
 };
+
+type PaletteScope =
+  | "all"
+  | "pages"
+  | "stores"
+  | "recaps"
+  | "requests"
+  | "actions";
+
+const PALETTE_SCOPES: readonly { id: PaletteScope; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "pages", label: "Pages" },
+  { id: "stores", label: "Stores" },
+  { id: "recaps", label: "Recaps" },
+  { id: "requests", label: "Requests" },
+  { id: "actions", label: "Actions" },
+];
+
+function groupMatchesScope(
+  groupId: JumpGroupId,
+  scope: PaletteScope,
+): boolean {
+  if (scope === "all") return true;
+  if (scope === "pages") return groupId === "pages" || groupId === "views";
+  if (scope === "stores") return groupId === "stores";
+  if (scope === "recaps") return groupId === "recaps";
+  if (scope === "requests") return groupId === "requests" || groupId === "events";
+  if (scope === "actions") return groupId === "actions";
+  return false;
+}
 
 const AGENCY_ROLES = new Set([
   "provider_manager",
@@ -522,6 +555,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     workspaceOverview: capabilities?.workspaceOverview,
   });
   const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<PaletteScope>("all");
   const [active, setActive] = useState(0);
   const [origin, setOrigin] = useState<JumpOrigin | null>(initialOrigin);
   const [ghostQuery, setGhostQuery] = useState("");
@@ -562,8 +596,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   useEffect(() => {
     if (open) {
       setQuery("");
+      setScope("all");
       setActive(0);
       requestAnimationFrame(() => inputRef.current?.focus());
+    } else {
+      setScope("all");
     }
   }, [open]);
 
@@ -1099,41 +1136,74 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       pushScored(exportReportCsvEntry, false);
     }
 
-    // Instant workspace state commands: appearance, reporting window, territory reset
-    const switchToLightEntry: CommandEntry = {
-      id: "action-appearance-light",
-      label: "Switch to Light mode",
+    // Instant utility actions: theme toggle, Present Mode, What's new, reporting window, territory reset
+    const toggleThemeEntry: CommandEntry = {
+      id: "action-toggle-theme",
+      label: "Toggle Light / Dark theme",
       hint:
         appearance === "light"
-          ? "Workspace · Light appearance is currently active"
-          : "Workspace · Switch Spark interface to Light mode",
+          ? "Utility · Switch Spark interface to Dark mode"
+          : "Utility · Switch Spark interface to Light mode",
       to: "",
-      Icon: Sun,
-      keywords: "switch light mode theme appearance day bright",
-      actionBadge: "↵ Run",
+      Icon: appearance === "light" ? Moon : Sun,
+      keywords:
+        "toggle switch light dark mode theme appearance day night bright obsidian",
+      actionBadge: "↵ Toggle",
       run: () => {
-        setAppearance("light");
-        useAlertStore.getState().showAlert("Switched to Light mode.", "info");
+        const nextAppearance = appearance === "light" ? "dark" : "light";
+        setAppearance(nextAppearance);
+        useAlertStore
+          .getState()
+          .showAlert(
+            nextAppearance === "light"
+              ? "Switched to Light mode."
+              : "Switched to Dark mode.",
+            "info",
+          );
       },
     };
-    const switchToDarkEntry: CommandEntry = {
-      id: "action-appearance-dark",
-      label: "Switch to Dark mode",
-      hint:
-        appearance === "dark"
-          ? "Workspace · Dark appearance is currently active"
-          : "Workspace · Switch Spark interface to Dark mode",
+    const togglePresentEntry: CommandEntry = {
+      id: "action-toggle-present-mode",
+      label: "Toggle Present Mode",
+      hint: isClient
+        ? "Utility · Full-bleed executive & QBR presentation view (⌘⇧P)"
+        : "Utility · Full-bleed boardroom & QBR presentation view (⌘⇧P)",
       to: "",
-      Icon: Moon,
-      keywords: "switch dark mode theme appearance night obsidian",
-      actionBadge: "↵ Run",
+      Icon: MonitorPlay,
+      keywords:
+        "toggle present mode presentation qbr boardroom fullscreen executive deck",
+      actionBadge: "⌘⇧P",
       run: () => {
-        setAppearance("dark");
-        useAlertStore.getState().showAlert("Switched to Dark mode.", "info");
+        const nextPresent = togglePresentMode();
+        useAlertStore
+          .getState()
+          .showAlert(
+            nextPresent
+              ? "Entered Present Mode (Esc to exit)."
+              : "Exited Present Mode.",
+            "info",
+          );
       },
     };
-    pushScored(switchToLightEntry, appearance === "dark");
-    pushScored(switchToDarkEntry, appearance === "light");
+    const whatsNewEntry: CommandEntry = {
+      id: "action-whats-new",
+      label: "What's new in Spark",
+      hint: isClient
+        ? "Utility · Recent product updates for your brand portal"
+        : "Utility · Recent Spark platform & ops release notes",
+      to: "",
+      Icon: Megaphone,
+      keywords: "whats new what's new release notes changelog updates features",
+      actionBadge: "↵ Open",
+      run: () => {
+        window.dispatchEvent(
+          new CustomEvent("spark:open-info-panel", { detail: "whatsNew" }),
+        );
+      },
+    };
+    pushScored(toggleThemeEntry, true);
+    pushScored(togglePresentEntry, true);
+    pushScored(whatsNewEntry, true);
 
     for (const opt of REPORTING_WINDOW_OPTIONS) {
       const isCurrent = activePeriod === opt.period;
@@ -1695,15 +1765,43 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
 
     for (const id of JUMP_GROUP_ORDER) {
+      if (id === "recents") {
+        const items = pool.filter((entry) => {
+          if (jumpGroupOf(entry.id) !== "recents") return false;
+          if (scope === "all") return true;
+          const underlyingGroup = jumpGroupOf(entry.id.replace(/^recent-/, ""));
+          return groupMatchesScope(underlyingGroup, scope);
+        });
+        if (items.length === 0) continue;
+        groups.push({
+          id,
+          label: tenantId
+            ? "Recent in this workspace"
+            : JUMP_GROUP_LABEL[id],
+          items,
+        });
+        continue;
+      }
+      if (!groupMatchesScope(id, scope)) continue;
       const items = pool.filter((entry) => jumpGroupOf(entry.id) === id);
       if (items.length === 0) continue;
       groups.push({
         id,
-        label:
-          id === "recents" && tenantId
-            ? "Recent in this workspace"
-            : JUMP_GROUP_LABEL[id],
+        label: JUMP_GROUP_LABEL[id],
         items,
+      });
+    }
+
+    if (
+      askSparkEntry &&
+      !promoteAskSpark &&
+      scope !== "all" &&
+      scope !== "actions"
+    ) {
+      groups.push({
+        id: "ask",
+        label: "Ask Spark",
+        items: [askSparkEntry],
       });
     }
 
@@ -1720,6 +1818,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     };
   }, [
     query,
+    scope,
     actionEntries,
     askSparkEntry,
     canAskSpark,
@@ -1781,6 +1880,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       e.preventDefault();
       keyboardNavRef.current = true;
       setActive((a) => Math.max(0, a - 1));
+    } else if (e.key === "Tab") {
+      e.preventDefault();
+      keyboardNavRef.current = false;
+      setScope((prev) => {
+        const idx = PALETTE_SCOPES.findIndex((s) => s.id === prev);
+        const delta = e.shiftKey ? -1 : 1;
+        const nextIdx =
+          (idx + delta + PALETTE_SCOPES.length) % PALETTE_SCOPES.length;
+        return PALETTE_SCOPES[nextIdx]?.id ?? "all";
+      });
+      setActive(0);
+      inputRef.current?.focus();
     } else if (e.key === "Enter") {
       e.preventDefault();
       const target = filtered[active] ?? filtered[0];
@@ -1843,7 +1954,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div className="flex items-center gap-2.5 pl-3.5 pr-2.5 sm:pr-3">
           <Search
             size={16}
-            strokeWidth={1.85}
+            strokeWidth={1.75}
             className="shrink-0"
             style={{ color: "var(--spark-text-meta)" }}
             aria-hidden="true"
@@ -1899,7 +2010,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 color: "var(--spark-text-meta)",
               }}
             >
-              <X size={14} strokeWidth={2} aria-hidden="true" />
+              <X size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
           ) : null}
           <button
@@ -1923,6 +2034,48 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           </span>
         ) : null}
         <div
+          data-testid="cmd-palette-scopes"
+          role="tablist"
+          aria-label="Filter command palette scope"
+          className="flex items-center gap-1 px-3.5 pb-2.5 overflow-x-auto hide-scroll"
+          style={{ scrollbarWidth: "none" }}
+        >
+          {PALETTE_SCOPES.map((tab) => {
+            const isSelected = scope === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                tabIndex={-1}
+                onClick={() => {
+                  keyboardNavRef.current = false;
+                  setScope(tab.id);
+                  setActive(0);
+                  inputRef.current?.focus();
+                }}
+                className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                style={
+                  isSelected
+                    ? {
+                        background: "var(--spark-selected-row)",
+                        color: "var(--spark-text)",
+                        border: "1px solid var(--spark-border)",
+                      }
+                    : {
+                        background: "transparent",
+                        color: "var(--spark-text-meta)",
+                        border: "1px solid transparent",
+                      }
+                }
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        <div
           style={{
             borderTop: "1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb),0.08))",
           }}
@@ -1938,7 +2091,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               className="px-4 py-6 text-center text-sm"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              No matching pages or records.
+              {scope !== "all" &&
+              scope !== "pages" &&
+              scope !== "actions" &&
+              query.trim().length < 2
+                ? `Type at least 2 characters to search ${scope}.`
+                : "No matching pages or records."}
             </p>
           )}
           {filtered.length === 0 && searching && (
@@ -1996,6 +2154,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       >
                         <Icon
                           size={15}
+                          strokeWidth={1.75}
                           className="shrink-0"
                           style={{
                             color: on
@@ -2085,7 +2244,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               <kbd className="mono text-xs px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
                 ↵
               </kbd>
-              <span>Select</span>
+              <span>Open</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="mono text-xs px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
+                Tab
+              </kbd>
+              <span>Scope</span>
             </span>
             <span className="inline-flex items-center gap-1">
               <kbd className="mono text-xs px-1.5 py-0.5 rounded border border-[var(--spark-border)]">

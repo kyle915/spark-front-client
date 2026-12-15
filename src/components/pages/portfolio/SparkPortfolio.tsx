@@ -23,6 +23,8 @@ import {
   useReportingPeriodStore,
   type SharedReportingPeriod,
 } from "@/store/reportingPeriodStore";
+import { useAlertStore } from "@/store/alertStore";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import {
@@ -61,6 +63,8 @@ export type PortfolioVelocityMetric =
   | "sold"
   | "conversion"
   | "avgPerEvent";
+
+export type PortfolioTriageFilter = "all" | "attention" | "top_converting";
 
 export interface PortfolioBrandRow {
   readonly tenantId: string;
@@ -104,7 +108,8 @@ export interface PortfolioDataLike {
   readonly brands: ReadonlyArray<PortfolioBrandRow>;
 }
 
-const RANGE_OPTIONS: ReadonlyArray<{ key: RangePreset; label: string }> = [
+// Sliding LeafTabs options (rendered via Studio .pill-group / .pill-btn tokens).
+const RANGE_OPTIONS: ReadonlyArray<LeafTabOption<RangePreset>> = [
   { key: "7d", label: "7D" },
   { key: "30d", label: "30D" },
   { key: "90d", label: "90D" },
@@ -201,10 +206,16 @@ export function avgSampledPerEvent(b: PortfolioBrandRow): number {
 // eslint-disable-next-line react-refresh/only-export-components
 export function brandAttentionReasons(b: PortfolioBrandRow): string[] {
   const reasons: string[] = [];
-  if (b.budgetTarget > 0 && (b.pacingPct ?? 0) > OVER_BUDGET_THRESHOLD) {
-    reasons.push(`Over budget (${Math.round(b.pacingPct ?? 0)}%)`);
-  } else if (b.budgetTarget > 0 && (b.pacingPct ?? 0) < LOW_PACING_THRESHOLD) {
-    reasons.push(`Low pacing (${Math.round(b.pacingPct ?? 0)}%)`);
+  const pacing =
+    typeof b.pacingPct === "number" && Number.isFinite(b.pacingPct)
+      ? b.pacingPct
+      : b.budgetTarget > 0
+        ? 0
+        : null;
+  if (pacing != null && pacing > OVER_BUDGET_THRESHOLD) {
+    reasons.push(`Over budget (${Math.round(pacing)}%)`);
+  } else if (pacing != null && pacing < LOW_PACING_THRESHOLD) {
+    reasons.push(`Low pacing (${Math.round(pacing)}%)`);
   }
   if (b.pendingRecaps > 0) {
     reasons.push(
@@ -217,7 +228,36 @@ export function brandAttentionReasons(b: PortfolioBrandRow): string[] {
 /** True when a brand is over budget, below pacing threshold, or has pending recaps. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function brandNeedsAttention(b: PortfolioBrandRow): boolean {
-  return brandAttentionReasons(b).length > 0;
+  return (
+    (b.pacingPct != null &&
+      (b.pacingPct < LOW_PACING_THRESHOLD ||
+        b.pacingPct > OVER_BUDGET_THRESHOLD)) ||
+    b.pendingRecaps > 0 ||
+    brandAttentionReasons(b).length > 0
+  );
+}
+
+function topConvertingPool(
+  brands: ReadonlyArray<PortfolioBrandRow>,
+): PortfolioBrandRow[] {
+  const withConversion = brands.filter(
+    (b) =>
+      typeof b.conversionPct === "number" &&
+      Number.isFinite(b.conversionPct) &&
+      b.conversionPct > 0,
+  );
+  const qualified = withConversion.filter(
+    (b) =>
+      b.recapsApproved >= MIN_CONVERSION_RECAPS &&
+      b.consumersSampled >= MIN_CONVERSION_SAMPLED,
+  );
+  const pool = qualified.length > 0 ? qualified : withConversion;
+  return [...pool].sort(
+    (a, b) =>
+      (b.conversionPct ?? 0) - (a.conversionPct ?? 0) ||
+      b.unitsSold - a.unitsSold ||
+      b.consumersSampled - a.consumersSampled,
+  );
 }
 
 function attentionSeverityScore(b: PortfolioBrandRow): number {
@@ -300,13 +340,23 @@ export function filterAndSortPortfolioBrands(
   opts: {
     search: string;
     needsAttentionOnly: boolean;
+    triage?: PortfolioTriageFilter;
     sortKey: PortfolioSortKey;
     sortDir: PortfolioSortDir;
   },
 ): PortfolioBrandRow[] {
+  const effectiveTriage: PortfolioTriageFilter =
+    opts.triage ?? (opts.needsAttentionOnly ? "attention" : "all");
+  const topConvIds =
+    effectiveTriage === "top_converting"
+      ? new Set(topConvertingPool(brands).map((b) => b.tenantUuid))
+      : null;
   const q = opts.search.trim().toLowerCase();
   const filtered = brands.filter((b) => {
-    if (opts.needsAttentionOnly && !brandNeedsAttention(b)) return false;
+    if (effectiveTriage === "attention" && !brandNeedsAttention(b)) return false;
+    if (effectiveTriage === "top_converting" && !topConvIds?.has(b.tenantUuid)) {
+      return false;
+    }
     if (!q) return true;
     return (
       b.tenantName.toLowerCase().includes(q) ||
@@ -437,6 +487,18 @@ export function buildPortfolioExecutiveBrief(
   const pacingPct =
     budget > 0 ? Math.round((spend / budget) * 100) : null;
 
+  const deltaParts: string[] = [];
+  if (brandsOverride == null) {
+    const sampledD = formatPortfolioPctDelta(portfolio.consumersSampledDeltaPct);
+    const soldD = formatPortfolioPctDelta(portfolio.unitsSoldDeltaPct);
+    const recapsD = formatPortfolioPctDelta(portfolio.recapsDeltaPct);
+    const convD = formatPortfolioPpDelta(portfolio.conversionDeltaPp);
+    if (sampledD) deltaParts.push(`sampled ${sampledD.label}`);
+    if (soldD) deltaParts.push(`units sold ${soldD.label}`);
+    if (convD) deltaParts.push(`conv ${convD.label}`);
+    if (recapsD) deltaParts.push(`events ${recapsD.label}`);
+  }
+
   const lines: string[] = [
     `*Portfolio Executive Brief · ${portfolio.startDate} → ${portfolio.endDate}* (${brands.length} ${brands.length === 1 ? "brand" : "brands"})`,
     `• *Totals:* ${events.toLocaleString("en-US")} approved events · ${sampled.toLocaleString("en-US")} sampled · ${sold.toLocaleString("en-US")} units sold${
@@ -444,16 +506,23 @@ export function buildPortfolioExecutiveBrief(
     } · ${money(spend)} spend${
       budget > 0 ? ` (${pacingPct ?? 0}% of ${money(budget)} target)` : ""
     }`,
-    `• *Pipeline:* ${pending.toLocaleString("en-US")} pending recaps · ${upcoming.toLocaleString("en-US")} upcoming 30d shifts`,
   ];
+  if (deltaParts.length > 0) {
+    lines.push(`• *Vs prior period:* ${deltaParts.join(" · ")}`);
+  }
+  lines.push(
+    `• *Pipeline:* ${pending.toLocaleString("en-US")} pending recaps · ${upcoming.toLocaleString("en-US")} upcoming 30d shifts`,
+  );
 
-  if (takeaways.topConverting) {
-    const tc = takeaways.topConverting;
-    lines.push(
-      `• *Top converting:* ${tc.tenantName} — ${tc.conversionPct?.toFixed(1)}% conv (${tc.unitsSold.toLocaleString("en-US")} sold across ${tc.recapsApproved} ${tc.recapsApproved === 1 ? "event" : "events"}${
-        takeaways.topConvertingLowSample ? `, n=${tc.recapsApproved}` : ""
-      })`,
-    );
+  const rankedConverters = topConvertingPool(brands).slice(0, 3);
+  if (rankedConverters.length > 0) {
+    const convSummary = rankedConverters
+      .map(
+        (b) =>
+          `${b.tenantName} ${b.conversionPct?.toFixed(1)}% (${b.unitsSold.toLocaleString("en-US")} sold / ${b.recapsApproved} ${b.recapsApproved === 1 ? "event" : "events"})`,
+      )
+      .join(" · ");
+    lines.push(`• *Top converting:* ${convSummary}`);
   }
   if (takeaways.topVolume) {
     const tv = takeaways.topVolume;
@@ -505,9 +574,10 @@ export const PortfolioBodyView: React.FC<{
   initialSortDir = "desc",
   initialNeedsAttentionOnly = false,
 }) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
   const [search, setSearch] = useState("");
-  const [needsAttentionOnly, setNeedsAttentionOnly] = useState(
-    initialNeedsAttentionOnly,
+  const [triage, setTriage] = useState<PortfolioTriageFilter>(
+    initialNeedsAttentionOnly ? "attention" : "all",
   );
   const [sortKey, setSortKey] = useState<PortfolioSortKey>(initialSortKey);
   const [sortDir, setSortDir] = useState<PortfolioSortDir>(initialSortDir);
@@ -532,16 +602,35 @@ export const PortfolioBodyView: React.FC<{
     [p.brands],
   );
 
+  const topConvertingCount = useMemo(
+    () => topConvertingPool(p.brands).length,
+    [p.brands],
+  );
+
   const visibleBrands = useMemo(
     () =>
       filterAndSortPortfolioBrands(p.brands, {
         search,
-        needsAttentionOnly,
+        needsAttentionOnly: triage === "attention",
+        triage,
         sortKey,
         sortDir,
       }),
-    [p.brands, search, needsAttentionOnly, sortKey, sortDir],
+    [p.brands, search, triage, sortKey, sortDir],
   );
+
+  const handleTriageChange = useCallback((next: PortfolioTriageFilter) => {
+    setTriage(next);
+    if (next === "top_converting") {
+      setSortKey("conversionPct");
+      setSortDir("desc");
+    }
+  }, []);
+
+  const resetMatrixFilters = useCallback(() => {
+    setSearch("");
+    setTriage("all");
+  }, []);
 
   const handleSort = useCallback(
     (nextKey: PortfolioSortKey) => {
@@ -579,11 +668,14 @@ export const PortfolioBodyView: React.FC<{
           () => setBriefCopied(false),
           2000,
         );
+        showAlert("Portfolio leadership brief copied.", "success");
+      } else {
+        showAlert("Clipboard unavailable in this browser.", "warning");
       }
     } catch {
-      /* ignore clipboard denial */
+      showAlert("Could not copy portfolio brief to clipboard.", "warning");
     }
-  }, [p, visibleBrands]);
+  }, [p, visibleBrands, showAlert]);
 
   const maxSampled = useMemo(
     () =>
@@ -907,11 +999,17 @@ export const PortfolioBodyView: React.FC<{
                   {attentionCount > 0 ? (
                     <button
                       type="button"
-                      onClick={() => setNeedsAttentionOnly((v) => !v)}
+                      data-testid="portfolio-needs-attention-btn"
+                      aria-pressed={triage === "attention"}
+                      onClick={() =>
+                        setTriage((cur) =>
+                          cur === "attention" ? "all" : "attention",
+                        )
+                      }
                       className="text-[11px] font-semibold underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
                       style={{ color: "var(--spark-warn-ink)" }}
                     >
-                      {needsAttentionOnly ? "Show all" : "Filter table"}
+                      {triage === "attention" ? "Show all" : "Filter table"}
                     </button>
                   ) : null}
                 </div>
@@ -967,26 +1065,14 @@ export const PortfolioBodyView: React.FC<{
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <div
-                  className="pill-group"
-                  role="group"
-                  aria-label="Brand comparison metric"
-                  data-testid="portfolio-velocity-metric-toggle"
-                >
-                  {VELOCITY_METRICS.map((m) => {
-                    const active = velocityMetric === m.key;
-                    return (
-                      <button
-                        key={m.key}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setVelocityMetric(m.key)}
-                        className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
-                      >
-                        {m.label}
-                      </button>
-                    );
-                  })}
+                <div data-testid="portfolio-velocity-metric-toggle">
+                  <LeafTabs<PortfolioVelocityMetric>
+                    size="sm"
+                    options={VELOCITY_METRICS}
+                    value={velocityMetric}
+                    onChange={setVelocityMetric}
+                    ariaLabel="Brand comparison metric"
+                  />
                 </div>
                 {!comparison.cfg.isRate ? (
                   <RankedBarModeToggle
@@ -1054,18 +1140,45 @@ export const PortfolioBodyView: React.FC<{
           {/* Brand Performance & Pacing Matrix Table */}
           <section className="spark-card overflow-hidden">
             <div
-              className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+              className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5"
               style={{ borderBottom: "1px solid var(--spark-border)" }}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <Building2 size={15} aria-hidden="true" />
-                <h2 className="text-sm font-bold m-0">
-                  Brand Performance &amp; Pacing Matrix (
-                  {visibleBrands.length === p.brands.length
-                    ? p.brands.length
-                    : `${visibleBrands.length} of ${p.brands.length}`}
-                  )
-                </h2>
+              <div className="flex flex-wrap items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Building2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <h2 className="text-sm font-bold m-0">
+                    Brand Performance &amp; Pacing Matrix (
+                    {visibleBrands.length === p.brands.length
+                      ? p.brands.length
+                      : `${visibleBrands.length} of ${p.brands.length}`}
+                    )
+                  </h2>
+                </div>
+                <div data-testid="portfolio-triage-tabs">
+                  <LeafTabs<PortfolioTriageFilter>
+                    size="sm"
+                    options={[
+                      {
+                        key: "all",
+                        label: "All brands",
+                        count: p.brands.length,
+                      },
+                      {
+                        key: "attention",
+                        label: "Needs attention",
+                        count: attentionCount,
+                      },
+                      {
+                        key: "top_converting",
+                        label: "Top converting",
+                        count: topConvertingCount,
+                      },
+                    ]}
+                    value={triage}
+                    onChange={handleTriageChange}
+                    ariaLabel="Filter portfolio brands"
+                  />
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1073,7 +1186,7 @@ export const PortfolioBodyView: React.FC<{
                 <div className="relative flex items-center">
                   <Search
                     size={12.5}
-                    strokeWidth={1.85}
+                    strokeWidth={1.75}
                     className="pointer-events-none absolute left-2.5"
                     style={META}
                     aria-hidden="true"
@@ -1085,12 +1198,7 @@ export const PortfolioBodyView: React.FC<{
                     placeholder="Search brands…"
                     aria-label="Search brands"
                     data-testid="portfolio-search-input"
-                    className="rounded-lg pl-7 pr-6 py-1 text-xs w-44 sm:w-52 outline-none"
-                    style={{
-                      border: "1px solid var(--spark-border)",
-                      background: "var(--spark-field-bg, var(--spark-surface))",
-                      color: "var(--spark-text)",
-                    }}
+                    className="spark-input rounded-lg pl-7 pr-6 py-1 text-xs w-44 sm:w-52 outline-none"
                   />
                   {search ? (
                     <button
@@ -1100,63 +1208,27 @@ export const PortfolioBodyView: React.FC<{
                       className="absolute right-1.5 inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
                       style={META}
                     >
-                      <X size={12} strokeWidth={2} aria-hidden="true" />
+                      <X size={12} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   ) : null}
                 </div>
 
-                {/* Needs attention filter toggle */}
+                {/* Copy Portfolio Leadership Brief */}
                 <button
                   type="button"
-                  data-testid="portfolio-needs-attention-btn"
-                  aria-pressed={needsAttentionOnly}
-                  onClick={() => setNeedsAttentionOnly((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors"
-                  style={
-                    needsAttentionOnly
-                      ? {
-                          background: "var(--spark-warn-bg)",
-                          color: "var(--spark-warn-ink)",
-                          border: "1px solid var(--spark-warn-border)",
-                        }
-                      : {
-                          background: "var(--spark-surface-2)",
-                          color: "var(--spark-text-secondary)",
-                          border: "1px solid var(--spark-border)",
-                        }
-                  }
-                >
-                  <AlertTriangle size={12} aria-hidden="true" />
-                  <span>Needs attention</span>
-                  <span
-                    className="tab-num rounded-full px-1.5 py-0.2 text-[10px]"
-                    style={{
-                      background: "var(--spark-surface)",
-                      color:
-                        attentionCount > 0
-                          ? "var(--spark-warn-ink)"
-                          : "var(--spark-text-meta)",
-                      border: "1px solid var(--spark-border)",
-                    }}
-                  >
-                    {attentionCount}
-                  </span>
-                </button>
-
-                {/* Copy Executive Brief */}
-                <button
-                  type="button"
-                  data-testid="portfolio-copy-brief-btn"
+                  data-testid="portfolio-copy-leadership-brief"
                   onClick={() => void handleCopyExecutiveBrief()}
                   className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                  title="Copy Slack/executive summary of portfolio totals, top brands, and flagged items"
+                  title="Copy leadership rollup of date window, totals, period deltas, top converters, and flagged brands"
                 >
                   {briefCopied ? (
-                    <Check size={12.5} aria-hidden="true" />
+                    <Check size={12.5} strokeWidth={1.75} aria-hidden="true" />
                   ) : (
-                    <Copy size={12.5} aria-hidden="true" />
+                    <Copy size={12.5} strokeWidth={1.75} aria-hidden="true" />
                   )}
-                  <span>{briefCopied ? "Brief copied" : "Copy Executive Brief"}</span>
+                  <span>
+                    {briefCopied ? "Brief copied" : "Copy Portfolio Brief"}
+                  </span>
                 </button>
 
                 {/* Export CSV */}
@@ -1166,13 +1238,234 @@ export const PortfolioBodyView: React.FC<{
                   onClick={handleExportCsv}
                   className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
-                  <Download size={12.5} aria-hidden="true" />
+                  <Download size={12.5} strokeWidth={1.75} aria-hidden="true" />
                   <span>Export CSV</span>
                 </button>
               </div>
             </div>
 
-            <div className="overflow-x-auto spark-table-scroll">
+            {/* Mobile stacked brand cards */}
+            <div
+              data-testid="portfolio-mobile-cards"
+              className="md:hidden divide-y"
+              style={{ borderColor: "var(--spark-border)" }}
+            >
+              {visibleBrands.length === 0 ? (
+                <div className="px-4 py-8 text-center text-xs" style={META}>
+                  No brands match the active filter.{" "}
+                  <button
+                    type="button"
+                    onClick={resetMatrixFilters}
+                    className="underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
+                    style={TEXT}
+                  >
+                    Reset filters
+                  </button>
+                </div>
+              ) : (
+                visibleBrands.map((b) => {
+                  const reasons = brandAttentionReasons(b);
+                  const hasPacing =
+                    b.budgetTarget > 0 ||
+                    (typeof b.pacingPct === "number" &&
+                      Number.isFinite(b.pacingPct));
+                  const pacingNum = b.pacingPct ?? 0;
+                  const pacingBadge = hasPacing
+                    ? pacingNum > OVER_BUDGET_THRESHOLD
+                      ? {
+                          label: `Over budget · ${Math.round(pacingNum)}%`,
+                          style: {
+                            background: "var(--spark-warn-bg)",
+                            color: "var(--spark-warn-ink)",
+                            border: "1px solid var(--spark-warn-border)",
+                          },
+                        }
+                      : pacingNum < LOW_PACING_THRESHOLD
+                        ? {
+                            label: `Behind pace · ${Math.round(pacingNum)}%`,
+                            style: {
+                              background: "var(--spark-warn-bg)",
+                              color: "var(--spark-warn-ink)",
+                              border: "1px solid var(--spark-warn-border)",
+                            },
+                          }
+                        : {
+                            label: `On pace · ${Math.round(pacingNum)}%`,
+                            style: {
+                              background: "var(--spark-ok-bg)",
+                              color: "var(--spark-ok-ink)",
+                              border: "1px solid var(--spark-ok-border)",
+                            },
+                          }
+                    : {
+                        label: "No budget cap",
+                        style: {
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text-meta)",
+                          border: "1px solid var(--spark-border)",
+                        },
+                      };
+                  return (
+                    <article
+                      key={b.tenantUuid}
+                      className="p-4 space-y-3"
+                      style={{ borderColor: "var(--spark-border)" }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenBrand(b.tenantUuid, b.tenantId, "/")
+                            }
+                            className="text-left text-sm font-semibold truncate hover:underline bg-transparent border-0 p-0 cursor-pointer max-w-full"
+                            style={TEXT}
+                          >
+                            {b.tenantName}
+                          </button>
+                          {reasons.length > 0 ? (
+                            <p
+                              className="text-[11px] font-medium m-0 mt-0.5"
+                              style={{ color: "var(--spark-warn-ink)" }}
+                            >
+                              {reasons.join(" · ")}
+                            </p>
+                          ) : null}
+                        </div>
+                        <span
+                          className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num whitespace-nowrap"
+                          style={pacingBadge.style}
+                        >
+                          {pacingBadge.label}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-xs">
+                        <div
+                          className="rounded-lg px-2.5 py-2"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            border:
+                              "1px solid var(--spark-hairline, var(--spark-border))",
+                          }}
+                        >
+                          <span className="block text-[10.5px]" style={META}>
+                            Sampled
+                          </span>
+                          <span className="font-semibold tab-num" style={TEXT}>
+                            {b.consumersSampled.toLocaleString("en-US")}
+                          </span>
+                        </div>
+                        <div
+                          className="rounded-lg px-2.5 py-2"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            border:
+                              "1px solid var(--spark-hairline, var(--spark-border))",
+                          }}
+                        >
+                          <span className="block text-[10.5px]" style={META}>
+                            Units sold
+                          </span>
+                          <span className="font-semibold tab-num" style={TEXT}>
+                            {b.unitsSold.toLocaleString("en-US")}
+                          </span>
+                        </div>
+                        <div
+                          className="rounded-lg px-2.5 py-2"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            border:
+                              "1px solid var(--spark-hairline, var(--spark-border))",
+                          }}
+                        >
+                          <span className="block text-[10.5px]" style={META}>
+                            Conv %
+                          </span>
+                          <span
+                            className="font-semibold tab-num"
+                            style={{
+                              color:
+                                b.conversionPct != null &&
+                                (p.overallConversionPct == null ||
+                                  b.conversionPct >= p.overallConversionPct)
+                                  ? "var(--spark-ok-ink)"
+                                  : "var(--spark-text)",
+                            }}
+                          >
+                            {b.conversionPct != null
+                              ? `${b.conversionPct.toFixed(1)}%`
+                              : "—"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div
+                        className="flex items-center justify-between gap-2 text-xs flex-wrap"
+                        style={SECONDARY}
+                      >
+                        <div className="flex items-center gap-3 tab-num">
+                          <span>
+                            {b.recapsApproved.toLocaleString("en-US")} events
+                          </span>
+                          <span>{money(b.spendAmount)}</span>
+                          {b.pendingRecaps > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onOpenBrand(
+                                  b.tenantUuid,
+                                  b.tenantId,
+                                  "/approvals",
+                                )
+                              }
+                              className="chip chip-sm chip-orange cursor-pointer"
+                            >
+                              {b.pendingRecaps} pending
+                            </button>
+                          ) : null}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenBrand(
+                                b.tenantUuid,
+                                b.tenantId,
+                                "/roi-pacing",
+                              )
+                            }
+                            className="spark-btn-ghost !py-1 !px-2 !text-xs font-semibold cursor-pointer"
+                          >
+                            Pacing
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenBrand(b.tenantUuid, b.tenantId, "/")
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                            style={{
+                              background: "var(--spark-lime)",
+                              color: "var(--spark-on-accent)",
+                            }}
+                          >
+                            Workspace
+                            <ArrowRight
+                              size={11}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto spark-table-scroll">
               <table
                 className="w-full text-xs"
                 style={{ borderCollapse: "collapse" }}
@@ -1256,10 +1549,7 @@ export const PortfolioBodyView: React.FC<{
                         No brands match the active filter.{" "}
                         <button
                           type="button"
-                          onClick={() => {
-                            setSearch("");
-                            setNeedsAttentionOnly(false);
-                          }}
+                          onClick={resetMatrixFilters}
                           className="underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
                           style={TEXT}
                         >
@@ -1800,26 +2090,14 @@ export const SparkPortfolio: React.FC = () => {
           title="Portfolio Overview"
           support="Aggregate sampling velocity, conversion, monthly budget burn, pending approvals, and upcoming schedule across every brand you manage."
           action={
-            <div
-              className="pill-group"
-              role="group"
-              aria-label="Portfolio date range"
-              data-testid="portfolio-range-pills"
-            >
-              {RANGE_OPTIONS.map(({ key, label }) => {
-                const active = preset === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => handlePresetChange(key)}
-                    className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+            <div data-testid="portfolio-range-pills">
+              <LeafTabs<RangePreset>
+                size="sm"
+                options={RANGE_OPTIONS}
+                value={preset}
+                onChange={handlePresetChange}
+                ariaLabel="Portfolio date range"
+              />
             </div>
           }
         />

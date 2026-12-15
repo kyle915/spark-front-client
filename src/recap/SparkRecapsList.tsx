@@ -15,7 +15,9 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 import {
   ArrowUpDown,
   Calendar,
+  Check,
   LayoutGrid,
+  Link2,
   List,
   MoreHorizontal,
   PanelRight,
@@ -148,6 +150,10 @@ import { useRecapReviewFlags } from "./useRecapReviewFlags";
 import type { ReviewFlagSummary } from "./reviewCheckDisplay";
 import { useRecapTypeCounts } from "./useRecapTypeCounts";
 import { recapShareOrigin } from "@/utils/publicHosts";
+import {
+  buildRecapViewShareUrl,
+  clientStarterRecapPresets,
+} from "./recapViewUrl";
 import { inputColorScheme } from "@/theme/inputColorScheme";
 import {
   countRecapTriage,
@@ -2808,7 +2814,9 @@ export default function SparkRecapsList() {
   );
   const [stateFilter, setStateFilter] = useState(initialUrlFilters.state);
   const [rmmFilter, setRmmFilter] = useState(initialUrlFilters.rmm);
-  const [baName, setBaName] = useState(initialUrlFilters.ba || baFromNav);
+  const [baName, setBaName] = useState(
+    isClient ? "" : initialUrlFilters.ba || baFromNav,
+  );
   const [statusFilter, setStatusFilterState] = useState<StatusKey>(
     initialUrlFilters.status,
   );
@@ -2873,7 +2881,11 @@ export default function SparkRecapsList() {
     setRetailerFilter(parsed.retailer);
     setStateFilter(parsed.state);
     setRmmFilter(parsed.rmm);
-    if (parsed.ba || !baFromNav) setBaName(parsed.ba);
+    if (isClient) {
+      setBaName("");
+    } else if (parsed.ba || !baFromNav) {
+      setBaName(parsed.ba);
+    }
     setDateFrom(parsed.from);
     setDateTo(parsed.to);
     setPage(parsed.page);
@@ -2884,7 +2896,7 @@ export default function SparkRecapsList() {
       parsed.retailer,
       parsed.state,
       parsed.rmm,
-      (parsed.ba || (!baFromNav ? "" : baName)).trim(),
+      (isClient ? "" : parsed.ba || (!baFromNav ? "" : baName)).trim(),
       parsed.from,
       parsed.to,
     ].join("|");
@@ -2899,7 +2911,7 @@ export default function SparkRecapsList() {
       retailer: retailerFilter,
       state: stateFilter,
       rmm: rmmFilter,
-      ba: baName,
+      ba: isClient ? "" : baName,
       from: dateFrom,
       to: dateTo,
       page,
@@ -2929,8 +2941,8 @@ export default function SparkRecapsList() {
     setSearchParams,
   ]);
   useEffect(() => {
-    if (baFromNav) setBaName(baFromNav);
-  }, [baFromNav]);
+    if (!isClient && baFromNav) setBaName(baFromNav);
+  }, [isClient, baFromNav]);
   const [opsOpen, setOpsOpen] = useState(false);
   const opsPanelRef = useRef<HTMLDivElement | null>(null);
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
@@ -4071,13 +4083,17 @@ export default function SparkRecapsList() {
   }, [viewsKey]);
   const isSavedViewActive = (v: SavedView) =>
     v.search === search &&
-    v.retailerFilter === retailerFilter &&
-    v.stateFilter === stateFilter &&
-    (v.baName ?? "") === baName &&
+    (v.retailerFilter || "all") === (retailerFilter || "all") &&
+    (v.stateFilter || "all") === (stateFilter || "all") &&
+    (isClient ? true : (v.baName ?? "") === baName) &&
     v.statusFilter === statusFilter &&
     (v.activationFilter ?? "all") === activationFilter &&
     v.dateFrom === dateFrom &&
     v.dateTo === dateTo;
+  const clientStarterPresets = useMemo<SavedView[]>(
+    () => clientStarterRecapPresets(),
+    [],
+  );
   const quickStaffNeedsReview14d = (): SavedView => {
     const end = new Date();
     const start = new Date();
@@ -4087,14 +4103,54 @@ export default function SparkRecapsList() {
     return {
       name: "Needs review · 14d",
       search: "",
-      retailerFilter: "",
-      stateFilter: "",
+      retailerFilter: "all",
+      stateFilter: "all",
       baName: "",
       statusFilter: "needs_review",
       activationFilter: "all",
       dateFrom: fmt(start),
       dateTo: fmt(end),
     };
+  };
+  const [viewLinkCopied, setViewLinkCopied] = useState(false);
+  const viewLinkCopiedTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (viewLinkCopiedTimerRef.current !== null) {
+        window.clearTimeout(viewLinkCopiedTimerRef.current);
+      }
+    };
+  }, []);
+  const handleCopyViewLink = async () => {
+    const url = buildRecapViewShareUrl({
+      isClient,
+      origin: typeof window !== "undefined" ? window.location.origin : "",
+      search,
+      retailerFilter,
+      stateFilter,
+      baName: isClient ? "" : baName,
+      statusFilter,
+      activationFilter,
+      dateFrom,
+      dateTo,
+    });
+    try {
+      await navigator.clipboard.writeText(url);
+      setViewLinkCopied(true);
+      if (viewLinkCopiedTimerRef.current !== null) {
+        window.clearTimeout(viewLinkCopiedTimerRef.current);
+      }
+      viewLinkCopiedTimerRef.current = window.setTimeout(
+        () => setViewLinkCopied(false),
+        2000,
+      );
+      showAlert("Shareable view link copied.", "success");
+    } catch {
+      showAlert(
+        "Couldn't reach the clipboard — copy the URL from your address bar.",
+        "warning",
+      );
+    }
   };
   const [pinViewPromptOpen, setPinViewPromptOpen] = useState(false);
   modalOpenRef.current = Boolean(
@@ -4115,7 +4171,7 @@ export default function SparkRecapsList() {
         search,
         retailerFilter,
         stateFilter,
-        baName,
+        baName: isClient ? "" : baName,
         statusFilter,
         activationFilter,
         dateFrom,
@@ -4129,10 +4185,16 @@ export default function SparkRecapsList() {
     setSearchInput(v.search);
     startFilterTransition(() => {
       setSearch(v.search);
-      setRetailerFilter(v.retailerFilter);
-      setStateFilter(v.stateFilter);
-      setBaName(v.baName ?? "");
-      setStatusFilterState(v.statusFilter);
+      setRetailerFilter(v.retailerFilter || "all");
+      setStateFilter(v.stateFilter || "all");
+      setBaName(isClient ? "" : v.baName ?? "");
+      setStatusFilterState(
+        isClient
+          ? v.statusFilter === "all"
+            ? "all"
+            : "approved"
+          : v.statusFilter,
+      );
       setActivationFilterState(v.activationFilter ?? "all");
       setDateFrom(v.dateFrom);
       setDateTo(v.dateTo);
@@ -5562,82 +5624,165 @@ export default function SparkRecapsList() {
                 </span>
               ))}
           </div>
-          {(savedViews.length > 0 || removableChips.length > 0 || !isClient) ? (
-            <div className="flex flex-wrap items-center gap-1.5" aria-label="Pinned filter views">
-              {savedViews.map((v) => {
-                const active = isSavedViewActive(v);
-                return (
-                  <span
-                    key={v.name}
-                    className="inline-flex items-center rounded-lg overflow-hidden text-xs transition"
-                    style={{
-                      border: active
-                        ? "1px solid var(--spark-ok-ink)"
-                        : "1px solid var(--spark-border)",
-                      background: active
-                        ? "var(--spark-ok-bg)"
-                        : "var(--spark-bg)",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => applyView(v)}
-                      aria-pressed={active}
-                      className="px-2 py-0.5 font-medium hover:opacity-85 cursor-pointer"
-                      style={{ color: "var(--spark-text)", background: "transparent", border: 0 }}
-                      title={`Apply pinned view "${v.name}"`}
-                    >
-                      {v.name}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Remove saved view ${v.name}`}
-                      onClick={() =>
-                        persistViews(savedViews.filter((sv) => sv.name !== v.name))
-                      }
-                      className="px-1.5 py-0.5 hover:opacity-85 cursor-pointer"
+          {(() => {
+            const defaultStatusForRole: StatusKey = isClient
+              ? "approved"
+              : "needs_review";
+            const hasPinnableFilter =
+              removableChips.length > 0 ||
+              Boolean(search.trim()) ||
+              (retailerFilter !== "all" && Boolean(retailerFilter)) ||
+              (stateFilter !== "all" && Boolean(stateFilter)) ||
+              (!isClient && Boolean(baName.trim())) ||
+              activationFilter !== "all" ||
+              Boolean(dateFrom) ||
+              Boolean(dateTo) ||
+              statusFilter !== defaultStatusForRole;
+            return (
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                aria-label="Pinned filter views"
+              >
+                {savedViews.map((v) => {
+                  const active = isSavedViewActive(v);
+                  return (
+                    <span
+                      key={v.name}
+                      className="inline-flex items-center rounded-lg overflow-hidden text-xs transition"
                       style={{
-                        color: "var(--spark-text-meta)",
-                        background: "transparent",
-                        borderLeft: "1px solid var(--spark-hairline, var(--spark-border))",
+                        border: active
+                          ? "1px solid var(--spark-ok-ink)"
+                          : "1px solid var(--spark-border)",
+                        background: active
+                          ? "var(--spark-ok-bg)"
+                          : "var(--spark-bg)",
                       }}
                     >
-                      ×
-                    </button>
-                  </span>
-                );
-              })}
-              {!isClient && savedViews.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => applyView(v)}
+                        aria-pressed={active}
+                        className="px-2 py-0.5 font-medium hover:opacity-85 cursor-pointer"
+                        style={{
+                          color: "var(--spark-text)",
+                          background: "transparent",
+                          border: 0,
+                        }}
+                        title={`Apply pinned view "${v.name}"`}
+                      >
+                        {v.name}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove saved view ${v.name}`}
+                        onClick={() =>
+                          persistViews(
+                            savedViews.filter((sv) => sv.name !== v.name),
+                          )
+                        }
+                        className="px-1.5 py-0.5 hover:opacity-85 cursor-pointer"
+                        style={{
+                          color: "var(--spark-text-meta)",
+                          background: "transparent",
+                          borderLeft:
+                            "1px solid var(--spark-hairline, var(--spark-border))",
+                        }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                })}
+                {isClient && savedViews.length === 0
+                  ? clientStarterPresets.map((preset) => {
+                      const active = isSavedViewActive(preset);
+                      return (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          onClick={() => applyView(preset)}
+                          aria-pressed={active}
+                          className="px-2 py-0.5 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-90"
+                          style={{
+                            border: active
+                              ? "1px solid var(--spark-ok-ink)"
+                              : "1px solid var(--spark-border)",
+                            color: active
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-text-secondary)",
+                            background: active
+                              ? "var(--spark-ok-bg)"
+                              : "var(--spark-bg)",
+                          }}
+                          title={`Quick preset: ${preset.name}`}
+                        >
+                          {preset.name}
+                        </button>
+                      );
+                    })
+                  : null}
+                {!isClient && savedViews.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => applyView(quickStaffNeedsReview14d())}
+                    className="px-2 py-0.5 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-90"
+                    style={{
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text-secondary)",
+                      background: "var(--spark-bg)",
+                    }}
+                    title="Quick preset: recaps awaiting approval from the last 14 days"
+                  >
+                    Needs review · 14d
+                  </button>
+                ) : null}
+                {hasPinnableFilter ? (
+                  <button
+                    type="button"
+                    onClick={pinCurrentView}
+                    className="px-2 py-0.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-90"
+                    style={{
+                      border: "1px dashed var(--spark-border)",
+                      color: "var(--spark-text)",
+                      background: "transparent",
+                    }}
+                  >
+                    + Pin view
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => applyView(quickStaffNeedsReview14d())}
-                  className="px-2 py-0.5 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-90"
+                  data-testid="recaps-copy-view-link"
+                  onClick={() => void handleCopyViewLink()}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-90"
                   style={{
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text-secondary)",
-                    background: "var(--spark-bg)",
+                    border: viewLinkCopied
+                      ? "1px solid var(--spark-ok-ink)"
+                      : "1px solid var(--spark-border)",
+                    color: viewLinkCopied
+                      ? "var(--spark-ok-ink)"
+                      : "var(--spark-text-secondary)",
+                    background: viewLinkCopied
+                      ? "var(--spark-ok-bg)"
+                      : "var(--spark-bg)",
                   }}
-                  title="Quick preset: recaps awaiting approval from the last 14 days"
+                  title="Copy shareable link to this filtered recap view"
                 >
-                  Needs review · 14d
+                  {viewLinkCopied ? (
+                    <>
+                      <Check size={12} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Link copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Link2 size={12} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Copy view link</span>
+                    </>
+                  )}
                 </button>
-              ) : null}
-              {removableChips.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={pinCurrentView}
-                  className="px-2 py-0.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-90"
-                  style={{
-                    border: "1px dashed var(--spark-border)",
-                    color: "var(--spark-text)",
-                    background: "transparent",
-                  }}
-                >
-                  + Pin view
-                </button>
-              ) : null}
-            </div>
-          ) : null}
+              </div>
+            );
+          })()}
         </div>
 
 
@@ -5945,7 +6090,11 @@ export default function SparkRecapsList() {
             kicker="Pin view"
             title="Name this filter view"
             description="Save your active search, retailer, state, status, and date filters for one-click reuse."
-            placeholder="e.g. Girl Beer CA this week"
+            placeholder={
+              isClient
+                ? "e.g. TX Retail — Last 30d"
+                : "e.g. Needs review CA — 14d"
+            }
             confirmLabel="Pin view"
             onConfirm={confirmPinCurrentView}
             onCancel={() => setPinViewPromptOpen(false)}

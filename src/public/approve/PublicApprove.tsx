@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
+import { ArrowUpRight, Calendar, Download, MapPin } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { SparkMark } from "@/recap/SparkMark";
 import {
@@ -91,6 +92,307 @@ function publicApprovalBaseUrl(): string {
 
 const ROW_LABEL_CLS = "text-xs font-medium";
 const ROW_VALUE_CLS = "text-sm font-medium";
+
+const DECLINE_REASON_PRESETS = [
+  "Store schedule conflict",
+  "Requested SKU out of stock",
+  "Budget hold",
+  "Need different date or time",
+] as const;
+
+export type ApprovalCalendarRequest = {
+  accountName?: string | null;
+  address?: string | null;
+  date?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  tenantName?: string | null;
+  displayId?: string | null;
+  activationType?: string | null;
+  products?: string[] | null;
+};
+
+export interface ApprovalCalendarLinks {
+  title: string;
+  filename: string;
+  icsContent: string;
+  googleCalendarUrl: string;
+}
+
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+
+function parseCalendarDate(raw: string | null | undefined): {
+  year: number;
+  month: number;
+  day: number;
+} | null {
+  const s = (raw ?? "").trim();
+  if (!s) return null;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (iso) {
+    const year = Number(iso[1]);
+    const month = Number(iso[2]);
+    const day = Number(iso[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return { year, month, day };
+    }
+  }
+  const ms = Date.parse(s);
+  if (!Number.isFinite(ms)) return null;
+  const d = new Date(ms);
+  return {
+    year: d.getFullYear(),
+    month: d.getMonth() + 1,
+    day: d.getDate(),
+  };
+}
+
+function parseCalendarTime(raw: string | null | undefined): {
+  hours: number;
+  minutes: number;
+  seconds: number;
+} | null {
+  const s = (raw ?? "").trim();
+  if (!s) return null;
+  const ampm = /^(\d{1,2})(?::(\d{2}))?(?::(\d{2}))?\s*(am|pm)$/i.exec(s);
+  if (ampm) {
+    let hours = Number(ampm[1]);
+    const minutes = Number(ampm[2] ?? "0");
+    const seconds = Number(ampm[3] ?? "0");
+    const meridiem = ampm[4].toLowerCase();
+    if (hours < 1 || hours > 12 || minutes > 59 || seconds > 59) return null;
+    if (meridiem === "am") {
+      hours = hours === 12 ? 0 : hours;
+    } else {
+      hours = hours === 12 ? 12 : hours + 12;
+    }
+    return { hours, minutes, seconds };
+  }
+  const h24 = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s);
+  if (h24) {
+    const hours = Number(h24[1]);
+    const minutes = Number(h24[2]);
+    const seconds = Number(h24[3] ?? "0");
+    if (hours > 23 || minutes > 59 || seconds > 59) return null;
+    return { hours, minutes, seconds };
+  }
+  return null;
+}
+
+function formatIcsDateOnly(year: number, month: number, day: number): string {
+  return `${year}${pad2(month)}${pad2(day)}`;
+}
+
+function formatIcsLocalDateTime(d: Date): string {
+  return (
+    `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}T` +
+    `${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`
+  );
+}
+
+function formatIcsUtcStamp(d: Date): string {
+  return (
+    `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T` +
+    `${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}Z`
+  );
+}
+
+function escapeIcsValue(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r?\n/g, "\\n");
+}
+
+function foldIcsLine(line: string): string {
+  const encoder = new TextEncoder();
+  if (encoder.encode(line).length <= 75) return line;
+  const chunks: string[] = [];
+  let current = "";
+  let currentBytes = 0;
+  for (const ch of line) {
+    const chBytes = encoder.encode(ch).length;
+    if (currentBytes + chBytes > 75 && current.length > 0) {
+      chunks.push(current);
+      current = ` ${ch}`;
+      currentBytes = 1 + chBytes;
+    } else {
+      current += ch;
+      currentBytes += chBytes;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.join("\r\n");
+}
+
+/**
+ * Pure helper generating RFC 5545 `.ics` calendar content and a pre-filled
+ * Google Calendar `TEMPLATE` URL from an approved request payload.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildApprovalCalendarLinks(
+  req: ApprovalCalendarRequest,
+  now: Date = new Date(),
+): ApprovalCalendarLinks {
+  const brand = (req.tenantName ?? "").trim();
+  const venue = (req.accountName ?? "").trim();
+  const address = (req.address ?? "").trim();
+  const title =
+    [brand, venue].filter(Boolean).join(" · ") ||
+    venue ||
+    brand ||
+    "Field activation";
+
+  const location =
+    venue && address
+      ? address.toLowerCase().includes(venue.toLowerCase())
+        ? address
+        : `${venue}, ${address}`
+      : address || venue;
+
+  const detailLines: string[] = [];
+  if (brand) detailLines.push(`Brand: ${brand}`);
+  if (req.activationType?.trim()) {
+    detailLines.push(`Activation type: ${req.activationType.trim()}`);
+  }
+  if (venue) detailLines.push(`Venue: ${venue}`);
+  if (address) detailLines.push(`Address: ${address}`);
+  if (req.products && req.products.length > 0) {
+    detailLines.push(`Products: ${req.products.join(", ")}`);
+  }
+  if (req.displayId?.trim()) {
+    detailLines.push(`Reference: ${req.displayId.trim()}`);
+  }
+  const details = detailLines.join("\n");
+
+  const parsedDate = parseCalendarDate(req.date) ?? {
+    year: now.getFullYear(),
+    month: now.getMonth() + 1,
+    day: now.getDate(),
+  };
+  const parsedStart = parseCalendarTime(req.startTime);
+  const parsedEnd = parseCalendarTime(req.endTime);
+
+  let icsStartLine: string;
+  let icsEndLine: string;
+  let googleDates: string;
+
+  if (parsedStart) {
+    const startDate = new Date(
+      parsedDate.year,
+      parsedDate.month - 1,
+      parsedDate.day,
+      parsedStart.hours,
+      parsedStart.minutes,
+      parsedStart.seconds,
+    );
+    let endDate = parsedEnd
+      ? new Date(
+          parsedDate.year,
+          parsedDate.month - 1,
+          parsedDate.day,
+          parsedEnd.hours,
+          parsedEnd.minutes,
+          parsedEnd.seconds,
+        )
+      : new Date(startDate.getTime() + 4 * 60 * 60 * 1000);
+    if (endDate.getTime() <= startDate.getTime()) {
+      endDate = new Date(startDate.getTime() + 4 * 60 * 60 * 1000);
+    }
+    const startToken = formatIcsLocalDateTime(startDate);
+    const endToken = formatIcsLocalDateTime(endDate);
+    icsStartLine = `DTSTART:${startToken}`;
+    icsEndLine = `DTEND:${endToken}`;
+    googleDates = `${startToken}/${endToken}`;
+  } else {
+    const startToken = formatIcsDateOnly(
+      parsedDate.year,
+      parsedDate.month,
+      parsedDate.day,
+    );
+    const nextDay = new Date(
+      parsedDate.year,
+      parsedDate.month - 1,
+      parsedDate.day + 1,
+    );
+    const endToken = formatIcsDateOnly(
+      nextDay.getFullYear(),
+      nextDay.getMonth() + 1,
+      nextDay.getDate(),
+    );
+    icsStartLine = `DTSTART;VALUE=DATE:${startToken}`;
+    icsEndLine = `DTEND;VALUE=DATE:${endToken}`;
+    googleDates = `${startToken}/${endToken}`;
+  }
+
+  const uidSeed = `${req.displayId || "approval"}-${parsedDate.year}${pad2(parsedDate.month)}${pad2(parsedDate.day)}-${venue || brand || "event"}`
+    .replace(/[^a-zA-Z0-9._-]/g, "-")
+    .replace(/-+/g, "-")
+    .slice(0, 64);
+
+  const lines: string[] = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Ignite Productions//Spark Approvals//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${uidSeed}@client.igniteproductions.co`,
+    `DTSTAMP:${formatIcsUtcStamp(now)}`,
+    icsStartLine,
+    icsEndLine,
+    `SUMMARY:${escapeIcsValue(title)}`,
+  ];
+  if (location) {
+    lines.push(`LOCATION:${escapeIcsValue(location)}`);
+  }
+  if (details) {
+    lines.push(`DESCRIPTION:${escapeIcsValue(details)}`);
+  }
+  lines.push("STATUS:CONFIRMED", "END:VEVENT", "END:VCALENDAR");
+
+  const icsContent = `${lines.map(foldIcsLine).join("\r\n")}\r\n`;
+
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title,
+    dates: googleDates,
+  });
+  if (location) params.set("location", location);
+  if (details) params.set("details", details);
+
+  const filenameSlug = [brand || "ignite", venue || "activation", req.date || ""]
+    .filter(Boolean)
+    .join("-")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 56);
+
+  return {
+    title,
+    filename: `${filenameSlug || "ignite-activation"}.ics`,
+    icsContent,
+    googleCalendarUrl: `https://calendar.google.com/calendar/render?${params.toString()}`,
+  };
+}
+
+function downloadApprovalIcs(links: ApprovalCalendarLinks): void {
+  if (typeof document === "undefined") return;
+  const blob = new Blob([links.icsContent], {
+    type: "text/calendar;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = links.filename;
+  anchor.rel = "noopener";
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export type PublicApproveBadgeState = "pending" | "approved" | "declined";
 
@@ -477,16 +779,40 @@ const PublicApprove: React.FC = () => {
   if (!data) return null; // shouldn't happen, but keeps TS happy
 
   const req = data.request;
+  const hasAddress = Boolean(
+    req.address && req.address.trim() && req.address.trim() !== "—",
+  );
+  const mapsHref = hasAddress
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(req.address.trim())}`
+    : null;
+
+  const resolvedState: "approved" | "declined" | null =
+    doneState ??
+    (data.result === "approved" || data.result === "declined"
+      ? data.result
+      : req.status?.slug === "approved" || req.status?.slug === "declined"
+        ? req.status.slug
+        : null);
 
   // Already-resolved or just-resolved success state.
-  if (doneState) {
+  if (resolvedState) {
     const resolvedEyebrow = [req.tenantName, req.displayId]
       .filter(Boolean)
       .join(" · ");
+    const calendarLinks =
+      resolvedState === "approved" ? buildApprovalCalendarLinks(req) : null;
+    const scheduleSummary = req.date
+      ? `${req.date}${
+          req.startTime || req.endTime
+            ? ` · ${[req.startTime, req.endTime].filter(Boolean).join(" – ")}`
+            : ""
+        }`
+      : null;
+
     return (
       <Shell req={req}>
         <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
-          <PublicApproveStatusBadge state={doneState} />
+          <PublicApproveStatusBadge state={resolvedState} />
           {resolvedEyebrow ? (
             <span
               className="text-xs font-medium tab-num"
@@ -500,21 +826,96 @@ const PublicApprove: React.FC = () => {
           className="display text-2xl font-bold mb-3"
           style={{ letterSpacing: "-0.025em", color: "#14160f" }}
         >
-          {doneState === "approved"
+          {resolvedState === "approved"
             ? "You're all set — Ignite is staffing it."
             : "Thanks for the heads-up."}
         </h1>
         <p className="text-sm mb-6 leading-relaxed" style={{ color: "rgba(20, 22, 15, 0.74)" }}>
-          {doneState === "approved"
+          {resolvedState === "approved"
             ? `${req.accountName} on ${req.date} has been marked approved. The requestor and the Ignite team have been notified.`
             : `${req.accountName} on ${req.date} has been declined. The requestor (${req.requestorEmail || "—"}) was notified along with your reason.`}
         </p>
-        {req.declineReason && doneState === "declined" && (
+        {calendarLinks && resolvedState === "approved" && (
+          <div
+            data-testid="public-approve-calendar-strip"
+            className="rounded-xl p-4 space-y-3"
+            style={{
+              background: "#f6f6f2",
+              border: "1px solid #dcddd5",
+              color: "#14160f",
+            }}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold m-0"
+                  style={{ color: "#14160f" }}
+                >
+                  <Calendar size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Add to calendar</span>
+                </p>
+                <p
+                  className="text-xs tab-num mt-1 mb-0"
+                  style={{ color: "rgba(20, 22, 15, 0.66)" }}
+                >
+                  {[scheduleSummary, req.accountName || null]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              {mapsHref ? (
+                <a
+                  href={mapsHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium underline underline-offset-2 shrink-0"
+                  style={{ color: "#2b4c08" }}
+                >
+                  <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Open in Maps</span>
+                  <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
+                </a>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="public-approve-download-ics"
+                onClick={() => downloadApprovalIcs(calendarLinks)}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
+                style={{
+                  background: "#14160f",
+                  color: "#ffffff",
+                  border: "1px solid #14160f",
+                }}
+              >
+                <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>Download .ics</span>
+              </button>
+              <a
+                data-testid="public-approve-google-calendar"
+                href={calendarLinks.googleCalendarUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold transition no-underline"
+                style={{
+                  background: "#ffffff",
+                  color: "#14160f",
+                  border: "1px solid #dcddd5",
+                }}
+              >
+                <span>Google Calendar</span>
+                <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        )}
+        {req.declineReason && resolvedState === "declined" && (
           <div
             className="rounded-xl p-4 text-sm"
             style={{ background: "#f6f6f2", border: "1px solid #dcddd5", color: "#14160f" }}
           >
-            <p className="mono text-[10px] font-semibold uppercase tracking-[0.16em] mb-1" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
+            <p className="text-xs font-semibold mb-1" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
               Reason
             </p>
             {req.declineReason}
@@ -528,10 +929,6 @@ const PublicApprove: React.FC = () => {
   }
 
   // Live action state — render request details + buttons.
-  const hasAddress = Boolean(req.address && req.address.trim() && req.address.trim() !== "—");
-  const mapsHref = hasAddress
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(req.address.trim())}`
-    : null;
   const headerEyebrow =
     [req.tenantName, req.displayId].filter(Boolean).join(" · ") ||
     "Activation request";
@@ -613,11 +1010,13 @@ const PublicApprove: React.FC = () => {
               <a
                 href={mapsHref}
                 target="_blank"
-                rel="noreferrer"
-                className="text-xs font-medium underline underline-offset-2 shrink-0"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium underline underline-offset-2 shrink-0"
                 style={{ color: "#2b4c08" }}
               >
-                Open in Maps
+                <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Open in Maps</span>
+                <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
               </a>
             ) : null
           }
@@ -671,11 +1070,48 @@ const PublicApprove: React.FC = () => {
         >
           <label
             htmlFor="public-approve-decline-reason"
-            className="block mono text-[10px] font-semibold uppercase tracking-[0.16em] mb-2"
-            style={{ color: "rgba(20, 22, 15, 0.62)" }}
+            className="block text-xs font-semibold mb-2"
+            style={{ color: "rgba(20, 22, 15, 0.72)" }}
           >
             What's the reason?
           </label>
+          <div
+            role="group"
+            aria-label="Quick decline reasons"
+            data-testid="public-approve-decline-presets"
+            className="flex flex-wrap gap-1.5 mb-2.5"
+          >
+            {DECLINE_REASON_PRESETS.map((preset) => {
+              const selected = reason.trim() === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setReason(preset);
+                    if (err?.error === "reason_required") setErr(null);
+                  }}
+                  className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer"
+                  style={
+                    selected
+                      ? {
+                          background: "#14160f",
+                          color: "#ffffff",
+                          border: "1px solid #14160f",
+                        }
+                      : {
+                          background: "#ffffff",
+                          color: "#14160f",
+                          border: "1px solid #dcddd5",
+                        }
+                  }
+                >
+                  {preset}
+                </button>
+              );
+            })}
+          </div>
           <textarea
             id="public-approve-decline-reason"
             ref={declineReasonRef}

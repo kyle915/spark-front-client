@@ -1,5 +1,6 @@
 import SparkOverlay from "@/shared/SparkOverlay";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { fetchQuery, graphql } from "react-relay";
 import { useForm } from "react-hook-form";
@@ -19,15 +20,20 @@ import { useAlertStore } from "@store/alertStore";
 import ConfirmationModal from "../shared/ConfirmationModal";
 import ImageUpload from "../shared/ImageUpload";
 import environment from "@api/relay/environment";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import {
   Archive,
   ArchiveRestore,
+  ArrowUpRight,
   Edit,
   ImageOff,
-  Trash2Icon,
+  Loader2,
+  Trash2,
 } from "lucide-react";
 
 export type ProductArchiveFilter = "active" | "archived" | "all";
+export type ProductsViewMode = "grid" | "table";
 
 type ProductNode = {
   id: string;
@@ -81,6 +87,9 @@ type TenantProductsGridProps = {
   statusFilter?: ProductArchiveFilter;
   onStatusFilterChange?: (next: ProductArchiveFilter) => void;
   searchQuery?: string;
+  viewMode?: ProductsViewMode;
+  missingImageOnly?: boolean;
+  onMissingImageOnlyChange?: (next: boolean) => void;
   hideTypeFilter?: boolean;
   hideStatusFilter?: boolean;
 };
@@ -143,15 +152,22 @@ const DeleteProductButton = ({
     <>
       <button
         type="button"
-        className="btn btn-ghost btn-sm text-error"
+        className="spark-btn-ghost !p-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+        style={{ color: "var(--spark-danger-ink, #ef5a2a)" }}
         onClick={() => setIsConfirmOpen(true)}
         disabled={isDeleting}
         title={`Delete ${productName}`}
+        aria-label={`Delete ${productName}`}
       >
         {isDeleting ? (
-          <span className="loading loading-spinner loading-sm" />
+          <Loader2
+            size={15}
+            strokeWidth={1.75}
+            className="animate-spin"
+            aria-hidden="true"
+          />
         ) : (
-          <Trash2Icon size={15} strokeWidth={1.75} />
+          <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
         )}
       </button>
       <ConfirmationModal
@@ -218,16 +234,12 @@ const ArchiveProductButton = ({
       disabled={isArchiving}
       className={
         compact
-          ? "px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-          : "px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          ? "spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold disabled:opacity-50"
+          : "spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold disabled:opacity-50"
       }
       style={{
-        borderRadius: "var(--spark-radius-control, 8px)",
-        border: "1px solid var(--spark-border)",
         background: archived ? "var(--spark-surface)" : "var(--spark-surface-2)",
-        color: archived
-          ? "var(--spark-text-primary)"
-          : "var(--spark-text-secondary)",
+        color: archived ? "var(--spark-text)" : "var(--spark-text-secondary)",
       }}
       title={
         archived
@@ -237,12 +249,12 @@ const ArchiveProductButton = ({
     >
       {archived ? (
         <>
-          <ArchiveRestore size={14} strokeWidth={1.75} />
+          <ArchiveRestore size={14} strokeWidth={1.75} aria-hidden="true" />
           {isArchiving ? "Restoring…" : "Restore"}
         </>
       ) : (
         <>
-          <Archive size={14} strokeWidth={1.75} />
+          <Archive size={14} strokeWidth={1.75} aria-hidden="true" />
           {isArchiving ? "Archiving…" : "Archive"}
         </>
       )}
@@ -493,36 +505,55 @@ const EditProductModal = ({
       <div>
         <h3 className="font-bold text-lg">Edit product</h3>
         <form className="space-y-4 mt-4" onSubmit={handleSubmit(onSubmit)}>
-          <div className="form-control">
-            <label className="label">
-              <span className="label-text">Name</span>
+          <div className="w-full">
+            <label className="block mb-1.5">
+              <span
+                className="text-xs font-medium"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Name
+              </span>
             </label>
             <input
-              className={`input input-bordered w-full ${
-                errors.name ? "input-error" : ""
-              }`}
+              className="spark-input w-full min-h-10 px-3 py-2 text-sm outline-none"
+              style={{
+                borderRadius: "var(--spark-radius-control, 8px)",
+                ...(errors.name
+                  ? { borderColor: "var(--spark-danger-ink, #ef5a2a)" }
+                  : undefined),
+              }}
               {...register("name", {
                 required: "Name is required",
                 minLength: { value: 2, message: "Min 2 characters" },
               })}
             />
-            {errors.name && (
-              <label className="label">
-                <span className="label-text-alt text-error">
-                  {errors.name.message}
-                </span>
-              </label>
-            )}
+            {errors.name?.message ? (
+              <p
+                className="mt-1.5 text-xs font-medium"
+                style={{ color: "var(--spark-danger-ink, #ef5a2a)" }}
+              >
+                {errors.name.message}
+              </p>
+            ) : null}
           </div>
 
-          <div className="form-control">
-            <label className="label">
-              <span className="label-text">Product type</span>
+          <div className="w-full">
+            <label className="block mb-1.5">
+              <span
+                className="text-xs font-medium"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Product type
+              </span>
             </label>
             <select
-              className={`select select-bordered w-full ${
-                errors.productTypeId ? "select-error" : ""
-              }`}
+              className="spark-input w-full min-h-10 px-3 py-2 text-sm outline-none"
+              style={{
+                borderRadius: "var(--spark-radius-control, 8px)",
+                ...(errors.productTypeId
+                  ? { borderColor: "var(--spark-danger-ink, #ef5a2a)" }
+                  : undefined),
+              }}
               {...register("productTypeId", {
                 required: "Product type is required",
               })}
@@ -534,22 +565,29 @@ const EditProductModal = ({
                 </option>
               ))}
             </select>
-            {errors.productTypeId && (
-              <label className="label">
-                <span className="label-text-alt text-error">
-                  {errors.productTypeId.message}
-                </span>
-              </label>
-            )}
+            {errors.productTypeId?.message ? (
+              <p
+                className="mt-1.5 text-xs font-medium"
+                style={{ color: "var(--spark-danger-ink, #ef5a2a)" }}
+              >
+                {errors.productTypeId.message}
+              </p>
+            ) : null}
           </div>
 
-          <div className="form-control">
-            <label className="label">
-              <span className="label-text">Description</span>
+          <div className="w-full">
+            <label className="block mb-1.5">
+              <span
+                className="text-xs font-medium"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Description
+              </span>
             </label>
             <textarea
               rows={3}
-              className="textarea textarea-bordered w-full"
+              className="spark-input w-full px-3 py-2 text-sm outline-none"
+              style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
               placeholder="Short description shown with this product…"
               {...register("description")}
             />
@@ -566,7 +604,7 @@ const EditProductModal = ({
             <div className="min-w-0">
               <p
                 className="text-xs font-semibold"
-                style={{ color: "var(--spark-text-primary)" }}
+                style={{ color: "var(--spark-text)" }}
               >
                 {localArchived
                   ? "Archived SKU — hidden from new pickers"
@@ -585,22 +623,20 @@ const EditProductModal = ({
               type="button"
               disabled={isBusy}
               onClick={handleToggleArchivedInModal}
-              className="px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+              className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold shrink-0 disabled:opacity-50"
               style={{
-                borderRadius: "var(--spark-radius-control, 8px)",
-                border: "1px solid var(--spark-border)",
                 background: "var(--spark-surface)",
-                color: "var(--spark-text-primary)",
+                color: "var(--spark-text)",
               }}
             >
               {localArchived ? (
                 <>
-                  <ArchiveRestore size={14} strokeWidth={1.75} />
+                  <ArchiveRestore size={14} strokeWidth={1.75} aria-hidden="true" />
                   {isArchiving ? "Restoring…" : "Restore SKU"}
                 </>
               ) : (
                 <>
-                  <Archive size={14} strokeWidth={1.75} />
+                  <Archive size={14} strokeWidth={1.75} aria-hidden="true" />
                   {isArchiving ? "Archiving…" : "Archive SKU"}
                 </>
               )}
@@ -647,7 +683,7 @@ const EditProductModal = ({
   );
 };
 
-const TenantProductsGrid = ({
+const TenantProductsGridInner = ({
   tenantId,
   onDeleted,
   refreshKey = 0,
@@ -656,6 +692,9 @@ const TenantProductsGrid = ({
   statusFilter,
   onStatusFilterChange,
   searchQuery = "",
+  viewMode = "grid",
+  missingImageOnly,
+  onMissingImageOnlyChange,
   hideTypeFilter = false,
   hideStatusFilter = false,
 }: TenantProductsGridProps) => {
@@ -669,6 +708,10 @@ const TenantProductsGrid = ({
   const [internalStatusFilter, setInternalStatusFilter] =
     useState<ProductArchiveFilter>(statusFilter ?? "active");
   const effectiveStatusFilter = statusFilter ?? internalStatusFilter;
+  const [internalMissingImageOnly, setInternalMissingImageOnly] =
+    useState<boolean>(Boolean(missingImageOnly));
+  const effectiveMissingImageOnly =
+    missingImageOnly ?? internalMissingImageOnly;
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState<{
@@ -693,7 +736,13 @@ const TenantProductsGrid = ({
       before: null,
     });
     setCurrentPage(1);
-  }, [tenantId, productTypeIdFilter, effectiveStatusFilter, searchQuery]);
+  }, [
+    tenantId,
+    productTypeIdFilter,
+    effectiveStatusFilter,
+    searchQuery,
+    effectiveMissingImageOnly,
+  ]);
 
   const productTypesData = useLazyLoadQuery<ProductTypesQueryType>(
     ProductTypesQuery,
@@ -723,10 +772,10 @@ const TenantProductsGrid = ({
   const trimmedQ = searchQuery.trim();
   const variables = useMemo(
     () => ({
-      first: pagination.first,
-      after: pagination.after,
-      last: pagination.last,
-      before: pagination.before,
+      first: effectiveMissingImageOnly ? 100 : pagination.first,
+      after: effectiveMissingImageOnly ? null : pagination.after,
+      last: effectiveMissingImageOnly ? null : pagination.last,
+      before: effectiveMissingImageOnly ? null : pagination.before,
       ...(trimmedQ ? { q: trimmedQ } : {}),
       filters: {
         tenantId,
@@ -741,6 +790,7 @@ const TenantProductsGrid = ({
       },
     }),
     [
+      effectiveMissingImageOnly,
       effectiveStatusFilter,
       pagination.after,
       pagination.before,
@@ -754,12 +804,13 @@ const TenantProductsGrid = ({
 
   const fetchKeyWithPage = useMemo(
     () =>
-      `${combinedFetchKey}-${effectiveStatusFilter}-${trimmedQ}-${currentPage}-${
+      `${combinedFetchKey}-${effectiveStatusFilter}-${trimmedQ}-${effectiveMissingImageOnly ? "missing" : "all"}-${currentPage}-${
         pagination.after ?? ""
       }-${pagination.before ?? ""}`,
     [
       combinedFetchKey,
       currentPage,
+      effectiveMissingImageOnly,
       effectiveStatusFilter,
       pagination.after,
       pagination.before,
@@ -772,15 +823,41 @@ const TenantProductsGrid = ({
     fetchKey: fetchKeyWithPage,
   });
 
-  const products: ProductNode[] =
-    data?.products?.edges?.flatMap(
-      (edge: { node?: ProductNode | null } | null) =>
-        edge?.node ? [edge.node] : []
-    ) ?? [];
+  const products: ProductNode[] = useMemo(
+    () =>
+      data?.products?.edges?.flatMap(
+        (edge: { node?: ProductNode | null } | null) =>
+          edge?.node ? [edge.node] : []
+      ) ?? [],
+    [data]
+  );
+
+  const withPackshotCount = useMemo(
+    () => products.filter((p) => Boolean(p.image?.trim())).length,
+    [products]
+  );
+  const missingImageCount = products.length - withPackshotCount;
+
+  const visibleProducts = useMemo(
+    () =>
+      effectiveMissingImageOnly
+        ? products.filter((p) => !p.image?.trim())
+        : products,
+    [effectiveMissingImageOnly, products]
+  );
 
   const pageInfo = data?.products?.pageInfo;
   const totalCount = data?.products?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
+  const statusTabOptions = useMemo<readonly LeafTabOption<ProductArchiveFilter>[]>(
+    () => [
+      { key: "active", label: "Active", count: activeCount },
+      { key: "archived", label: "Archived", count: archivedCount },
+      { key: "all", label: "All", count: activeCount + archivedCount },
+    ],
+    [activeCount, archivedCount]
+  );
 
   const handleDeleted = () => {
     setFetchKey((prev) => prev + 1);
@@ -795,6 +872,11 @@ const TenantProductsGrid = ({
   const handleStatusChange = (next: ProductArchiveFilter) => {
     setInternalStatusFilter(next);
     onStatusFilterChange?.(next);
+  };
+
+  const handleMissingImageChange = (next: boolean) => {
+    setInternalMissingImageOnly(next);
+    onMissingImageOnlyChange?.(next);
   };
 
   const handleNextPage = () => {
@@ -834,73 +916,31 @@ const TenantProductsGrid = ({
     setCurrentPage(1);
   };
 
+  const inViewLabel =
+    totalCount > products.length
+      ? `of ${products.length} on page`
+      : `of ${products.length} in view`;
+
   return (
-    <div className="mt-4">
+    <div className="space-y-4">
       {(!hideTypeFilter || !hideStatusFilter) && (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-wrap items-end gap-4">
             {!hideStatusFilter && (
               <div>
                 <span className="label-mini block mb-1.5">Picker status</span>
-                <div
-                  role="tablist"
-                  aria-label="Filter SKUs by archive status"
-                  className="inline-flex items-center p-1 gap-1"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    border: "1px solid var(--spark-border)",
-                    borderRadius: "var(--spark-radius-control, 8px)",
-                  }}
-                >
-                  {(
-                    [
-                      { id: "active", label: "Active", count: activeCount },
-                      {
-                        id: "archived",
-                        label: "Archived",
-                        count: archivedCount,
-                      },
-                      {
-                        id: "all",
-                        label: "All",
-                        count: activeCount + archivedCount,
-                      },
-                    ] as const
-                  ).map((tab) => {
-                    const selected = effectiveStatusFilter === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        onClick={() => handleStatusChange(tab.id)}
-                        className="px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums"
-                        style={{
-                          borderRadius: "6px",
-                          background: selected
-                            ? "var(--spark-surface)"
-                            : "transparent",
-                          color: selected
-                            ? "var(--spark-text-primary)"
-                            : "var(--spark-text-secondary)",
-                        }}
-                      >
-                        {tab.label}
-                        <span
-                          className="text-[11px] opacity-70 tabular-nums"
-                        >
-                          {tab.count}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <LeafTabs<ProductArchiveFilter>
+                  size="sm"
+                  ariaLabel="Filter SKUs by archive status"
+                  value={effectiveStatusFilter}
+                  onChange={handleStatusChange}
+                  options={statusTabOptions}
+                />
               </div>
             )}
 
             {!hideTypeFilter && (
-              <label className="form-control w-full sm:w-60">
+              <label className="w-full sm:w-60 block">
                 <span className="label-mini block mb-1.5">Category</span>
                 <select
                   className="spark-input w-full px-3 py-2 text-sm"
@@ -920,75 +960,405 @@ const TenantProductsGrid = ({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs tabular-nums">
+      {/* 4-cell fused catalog KPI band */}
+      <div className="spark-kpi-band">
         <div
-          className="flex items-center gap-3"
-          style={{ color: "var(--spark-text-secondary)" }}
+          className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
         >
-          <span>
-            <strong style={{ color: "var(--spark-text-primary)" }}>
-              {activeCount}
-            </strong>{" "}
-            active in pickers
-          </span>
-          {archivedCount > 0 || effectiveStatusFilter !== "active" ? (
-            <>
-              <span style={{ color: "var(--spark-border)" }}>·</span>
+          <button
+            type="button"
+            onClick={() => {
+              handleMissingImageChange(false);
+              handleStatusChange("active");
+            }}
+            className="text-left px-4 py-3.5 transition-colors cursor-pointer hover:bg-spark-surface-2"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Active SKUs
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {activeCount.toLocaleString()}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Live in pickers
+            </p>
+          </button>
+
+          <div
+            className="px-4 py-3.5"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              With packshot
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-ok-ink)", letterSpacing: "-0.02em" }}
+            >
+              {withPackshotCount.toLocaleString()}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0 tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {products.length > 0
+                ? `${Math.round((withPackshotCount / products.length) * 100)}% ${inViewLabel}`
+                : "No SKUs in view"}
+            </p>
+          </div>
+
+          <div
+            className="px-4 py-3.5 flex flex-col justify-between"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() =>
-                  handleStatusChange(
-                    effectiveStatusFilter === "archived" ? "active" : "archived"
-                  )
-                }
-                className="underline-offset-2 hover:underline cursor-pointer"
-                style={{ color: "var(--spark-text-secondary)" }}
+                onClick={() => handleMissingImageChange(!effectiveMissingImageOnly)}
+                className="text-xs font-medium m-0 cursor-pointer hover:underline text-left"
+                style={{ color: "var(--spark-text-meta)" }}
               >
-                <strong style={{ color: "var(--spark-text-primary)" }}>
-                  {archivedCount}
-                </strong>{" "}
-                archived
+                Missing image
               </button>
-            </>
-          ) : null}
+              {missingImageCount > 0 ? (
+                <Link
+                  to="/brand-kit?tab=studio"
+                  className="text-[11px] font-semibold inline-flex items-center gap-0.5 hover:underline shrink-0"
+                  style={{ color: "var(--spark-link)" }}
+                >
+                  Visual Studio
+                  <ArrowUpRight size={11} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              ) : null}
+            </div>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{
+                color:
+                  missingImageCount > 0
+                    ? "var(--spark-orange)"
+                    : "var(--spark-text)",
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {missingImageCount.toLocaleString()}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {missingImageCount > 0
+                ? effectiveMissingImageOnly
+                  ? "Filter active"
+                  : "Click to filter missing"
+                : "All in-view SKUs covered"}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              handleMissingImageChange(false);
+              handleStatusChange(
+                effectiveStatusFilter === "archived" ? "active" : "archived"
+              );
+            }}
+            className="text-left px-4 py-3.5 transition-colors cursor-pointer hover:bg-spark-surface-2"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Archived
+            </p>
+            <p
+              className="display tab-num text-xl font-bold mt-1 mb-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {archivedCount.toLocaleString()}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Hidden from new pickers
+            </p>
+          </button>
         </div>
-        <span style={{ color: "var(--spark-text-meta)" }}>
-          Showing {products.length} of {totalCount}
-        </span>
       </div>
 
-      {products.length === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tab-num">
+        <span style={{ color: "var(--spark-text-meta)" }}>
+          {effectiveMissingImageOnly
+            ? `Showing ${visibleProducts.length} SKU${visibleProducts.length === 1 ? "" : "s"} missing a packshot`
+            : `Showing ${visibleProducts.length} of ${totalCount}`}
+        </span>
+        {effectiveMissingImageOnly ? (
+          <button
+            type="button"
+            onClick={() => handleMissingImageChange(false)}
+            className="text-xs font-medium hover:underline cursor-pointer"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            Show all packshot states
+          </button>
+        ) : null}
+      </div>
+
+      {visibleProducts.length === 0 ? (
         <div
           className="spark-card p-6 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
           style={{ color: "var(--spark-text-secondary)" }}
         >
           <span>
-            {effectiveStatusFilter === "archived"
-              ? "No archived SKUs. Archive discontinued or seasonal products from the Active view to hide them from Request and BA Check-In dropdowns."
-              : trimmedQ
-                ? `No SKUs match "${trimmedQ}".`
-                : "No active SKUs found for this filter."}
+            {effectiveMissingImageOnly
+              ? "Every SKU in this view already has a packshot."
+              : effectiveStatusFilter === "archived"
+                ? "No archived SKUs. Archive discontinued or seasonal products from the Active view to hide them from Request and BA Check-In dropdowns."
+                : trimmedQ
+                  ? `No SKUs match "${trimmedQ}".`
+                  : "No active SKUs found for this filter."}
           </span>
-          {effectiveStatusFilter !== "all" && archivedCount > 0 ? (
-            <button
-              type="button"
-              onClick={() => handleStatusChange("archived")}
-              className="px-3 py-1.5 text-xs font-semibold shrink-0 cursor-pointer"
-              style={{
-                borderRadius: "var(--spark-radius-control, 8px)",
-                border: "1px solid var(--spark-border)",
-                background: "var(--spark-surface-2)",
-                color: "var(--spark-text-primary)",
-              }}
-            >
-              View {archivedCount} archived
-            </button>
-          ) : null}
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {effectiveMissingImageOnly ? (
+              <button
+                type="button"
+                onClick={() => handleMissingImageChange(false)}
+                className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
+              >
+                Show all SKUs
+              </button>
+            ) : null}
+            {!effectiveMissingImageOnly &&
+            effectiveStatusFilter !== "all" &&
+            archivedCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => handleStatusChange("archived")}
+                className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
+              >
+                View {archivedCount} archived
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : viewMode === "table" ? (
+        <div className="spark-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <th
+                    className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    SKU
+                  </th>
+                  <th
+                    className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Category
+                  </th>
+                  <th
+                    className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Packshot
+                  </th>
+                  <th
+                    className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Status
+                  </th>
+                  <th
+                    className="py-2.5 px-4 text-right text-[11px] font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-spark-hairline">
+                {visibleProducts.map((product) => {
+                  const archived = Boolean(product.isArchived);
+                  const hasImage = Boolean(product.image?.trim());
+                  return (
+                    <tr
+                      key={product.id}
+                      className="spark-row-hover transition-colors"
+                      style={{ opacity: archived ? 0.78 : 1 }}
+                    >
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-3 min-w-[200px]">
+                          <div
+                            className="w-10 h-10 shrink-0 overflow-hidden flex items-center justify-center"
+                            style={{
+                              borderRadius: "var(--spark-radius-control, 8px)",
+                              border: "1px solid var(--spark-border)",
+                              background: "var(--spark-surface-2)",
+                            }}
+                          >
+                            {hasImage && product.image ? (
+                              <img
+                                src={product.image}
+                                alt={product.name}
+                                className="w-full h-full object-cover"
+                                style={{
+                                  filter: archived ? "grayscale(0.35)" : "none",
+                                }}
+                              />
+                            ) : (
+                              <ImageOff
+                                size={16}
+                                strokeWidth={1.75}
+                                style={{
+                                  color: "var(--spark-text-meta)",
+                                  opacity: 0.55,
+                                }}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p
+                              className="font-semibold text-sm leading-snug truncate m-0"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {product.name}
+                            </p>
+                            {product.description ? (
+                              <p
+                                className="text-xs truncate max-w-[320px] m-0 mt-0.5"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                {product.description}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span
+                          className="chip chip-sm normal-case tracking-normal"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            borderColor: "var(--spark-border)",
+                            color: "var(--spark-text-secondary)",
+                          }}
+                        >
+                          {product.productType?.name ?? "Uncategorized"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {hasImage ? (
+                          <span
+                            className="chip chip-sm"
+                            style={{
+                              background: "var(--spark-ok-bg)",
+                              borderColor: "var(--spark-ok-border)",
+                              color: "var(--spark-ok-ink)",
+                            }}
+                          >
+                            Packshot ready
+                          </span>
+                        ) : (
+                          <div className="inline-flex items-center gap-2">
+                            <span className="chip chip-sm chip-orange">
+                              Missing
+                            </span>
+                            <Link
+                              to="/brand-kit?tab=studio"
+                              className="text-xs font-medium inline-flex items-center gap-0.5 hover:underline"
+                              style={{ color: "var(--spark-link)" }}
+                            >
+                              Studio
+                              <ArrowUpRight
+                                size={12}
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                            </Link>
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {archived ? (
+                          <span className="chip chip-sm chip-muted">
+                            Archived
+                          </span>
+                        ) : (
+                          <span
+                            className="chip chip-sm"
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              borderColor: "var(--spark-border)",
+                              color: "var(--spark-text)",
+                            }}
+                          >
+                            Active
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingProduct(product)}
+                            className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold"
+                            style={{
+                              background: "var(--spark-surface)",
+                              color: "var(--spark-text)",
+                            }}
+                          >
+                            <Edit size={13} strokeWidth={1.75} aria-hidden="true" />
+                            Edit
+                          </button>
+                          <ArchiveProductButton
+                            product={product}
+                            onChanged={handleUpdated}
+                            compact
+                          />
+                          <DeleteProductButton
+                            productId={product.id}
+                            productName={product.name}
+                            onDeleted={handleDeleted}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-2">
-          {products.map((product, idx) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {visibleProducts.map((product, idx) => {
             const archived = Boolean(product.isArchived);
+            const hasImage = Boolean(product.image?.trim());
             return (
               <div
                 key={product.id}
@@ -1007,8 +1377,8 @@ const TenantProductsGrid = ({
                     background: "var(--spark-surface-2)",
                   }}
                 >
-                  <div className="aspect-square w-full flex items-center justify-center">
-                    {product.image ? (
+                  <div className="aspect-square w-full flex flex-col items-center justify-center gap-2">
+                    {hasImage && product.image ? (
                       <img
                         src={product.image}
                         alt={product.name}
@@ -1016,11 +1386,22 @@ const TenantProductsGrid = ({
                         style={{ filter: archived ? "grayscale(0.35)" : "none" }}
                       />
                     ) : (
-                      <ImageOff
-                        size={36}
-                        strokeWidth={1.5}
-                        style={{ color: "var(--spark-text-meta)", opacity: 0.45 }}
-                      />
+                      <>
+                        <ImageOff
+                          size={32}
+                          strokeWidth={1.75}
+                          style={{ color: "var(--spark-text-meta)", opacity: 0.45 }}
+                          aria-hidden="true"
+                        />
+                        <Link
+                          to="/brand-kit?tab=studio"
+                          className="text-xs font-semibold inline-flex items-center gap-1 hover:underline"
+                          style={{ color: "var(--spark-link)" }}
+                        >
+                          Add in Visual Studio
+                          <ArrowUpRight size={12} strokeWidth={1.75} aria-hidden="true" />
+                        </Link>
+                      </>
                     )}
                   </div>
                   {archived ? (
@@ -1033,7 +1414,7 @@ const TenantProductsGrid = ({
                         color: "var(--spark-text-secondary)",
                       }}
                     >
-                      <Archive size={11} strokeWidth={1.75} />
+                      <Archive size={11} strokeWidth={1.75} aria-hidden="true" />
                       Archived
                     </span>
                   ) : null}
@@ -1042,7 +1423,7 @@ const TenantProductsGrid = ({
                 <div className="mt-3 flex-1 flex flex-col">
                   <div
                     className="font-semibold text-sm leading-snug line-clamp-2"
-                    style={{ color: "var(--spark-text-primary)" }}
+                    style={{ color: "var(--spark-text)" }}
                   >
                     {product.name}
                   </div>
@@ -1080,15 +1461,13 @@ const TenantProductsGrid = ({
                       <button
                         type="button"
                         onClick={() => setEditingProduct(product)}
-                        className="px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="spark-btn-ghost !px-2.5 !py-1.5 !text-xs font-semibold"
                         style={{
-                          borderRadius: "var(--spark-radius-control, 8px)",
-                          border: "1px solid var(--spark-border)",
                           background: "var(--spark-surface)",
-                          color: "var(--spark-text-primary)",
+                          color: "var(--spark-text)",
                         }}
                       >
-                        <Edit size={13} strokeWidth={1.75} />
+                        <Edit size={13} strokeWidth={1.75} aria-hidden="true" />
                         Edit
                       </button>
 
@@ -1112,11 +1491,12 @@ const TenantProductsGrid = ({
         </div>
       )}
 
-      {totalPages > 1 || pageInfo?.hasNextPage || pageInfo?.hasPreviousPage ? (
-        <div className="flex items-center justify-center gap-4 mt-6 mb-6 tabular-nums">
+      {!effectiveMissingImageOnly &&
+      (totalPages > 1 || pageInfo?.hasNextPage || pageInfo?.hasPreviousPage) ? (
+        <div className="flex items-center justify-center gap-4 pt-2 pb-4 tab-num">
           <button
             type="button"
-            className="btn btn-ghost btn-sm border border-base-300"
+            className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold disabled:opacity-45 disabled:cursor-not-allowed"
             onClick={handlePreviousPage}
             disabled={!pageInfo?.hasPreviousPage}
           >
@@ -1130,7 +1510,7 @@ const TenantProductsGrid = ({
           </span>
           <button
             type="button"
-            className="btn btn-ghost btn-sm border border-base-300"
+            className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold disabled:opacity-45 disabled:cursor-not-allowed"
             onClick={handleNextPage}
             disabled={!pageInfo?.hasNextPage}
           >
@@ -1139,15 +1519,23 @@ const TenantProductsGrid = ({
         </div>
       ) : null}
 
-      {editingProduct && (
+      {editingProduct ? (
         <EditProductModal
           product={editingProduct}
           tenantId={tenantId}
           onClose={() => setEditingProduct(null)}
           onUpdated={handleUpdated}
         />
-      )}
+      ) : null}
     </div>
+  );
+};
+
+const TenantProductsGrid = (props: TenantProductsGridProps) => {
+  return (
+    <Suspense fallback={<PanelSkeleton label="Loading products" />}>
+      <TenantProductsGridInner {...props} />
+    </Suspense>
   );
 };
 

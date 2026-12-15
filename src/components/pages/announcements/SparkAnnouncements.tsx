@@ -8,6 +8,8 @@ import { useNavigate } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { X } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
@@ -32,13 +34,10 @@ const AUDIENCE_LABELS: Record<AudienceOption, string> = {
   all: "Everyone (BAs + Brand Clients)",
 };
 
-const AUDIENCE_FILTER_OPTIONS: ReadonlyArray<{
-  id: AudienceFilter;
-  label: string;
-}> = [
-  { id: "all", label: "All" },
-  { id: "ambassadors", label: "Ambassadors" },
-  { id: "clients", label: "Clients" },
+const AUDIENCE_FILTER_OPTIONS: readonly LeafTabOption<AudienceFilter>[] = [
+  { key: "all", label: "All" },
+  { key: "ambassadors", label: "Ambassadors" },
+  { key: "clients", label: "Clients" },
 ];
 
 type Row = {
@@ -117,6 +116,22 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         matchesAnnouncementAudienceFilter(r.audience, audienceFilter),
       ),
     [rows, audienceFilter],
+  );
+
+  const ambassadorAlertCount = useMemo(
+    () =>
+      rows.filter((r) =>
+        matchesAnnouncementAudienceFilter(r.audience, "ambassadors"),
+      ).length,
+    [rows],
+  );
+
+  const clientUpdateCount = useMemo(
+    () =>
+      rows.filter((r) =>
+        matchesAnnouncementAudienceFilter(r.audience, "clients"),
+      ).length,
+    [rows],
   );
 
   const reset = useCallback(() => {
@@ -222,27 +237,95 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         }
       />
 
+      <div className="spark-kpi-band">
+        <div
+          className="grid grid-cols-1 sm:grid-cols-3 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          <div
+            className="px-4 py-3.5"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Total broadcasts
+            </p>
+            <p
+              className="display tab-num text-2xl font-bold mt-1 mb-0"
+              style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
+            >
+              {rows.length.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Sent in this workspace
+            </p>
+          </div>
+          <div
+            className="px-4 py-3.5"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Ambassador alerts
+            </p>
+            <p
+              className="display tab-num text-2xl font-bold mt-1 mb-0"
+              style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
+            >
+              {ambassadorAlertCount.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Mobile push notifications
+            </p>
+          </div>
+          <div
+            className="px-4 py-3.5"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Client updates
+            </p>
+            <p
+              className="display tab-num text-2xl font-bold mt-1 mb-0"
+              style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
+            >
+              {clientUpdateCount.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Portal notification bell
+            </p>
+          </div>
+        </div>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="pill-group"
-          role="group"
-          aria-label="Filter announcements by audience"
           data-testid="announcements-audience-filter"
+          className="pill-group !p-0 !border-0 !bg-transparent"
         >
-          {AUDIENCE_FILTER_OPTIONS.map((opt) => {
-            const active = audienceFilter === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setAudienceFilter(opt.id)}
-                className={`pill-btn ${active ? "on" : ""}`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
+          <LeafTabs<AudienceFilter>
+            size="sm"
+            ariaLabel="Filter announcements by audience"
+            value={audienceFilter}
+            onChange={setAudienceFilter}
+            options={AUDIENCE_FILTER_OPTIONS}
+          />
         </div>
         {rows.length > 0 ? (
           <span
@@ -355,7 +438,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               aria-label="Close announcement composer"
               className="spark-btn-ghost !p-1.5 cursor-pointer disabled:opacity-50"
             >
-              <X size={15} aria-hidden />
+              <X size={15} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
           <div className="space-y-3">
@@ -535,16 +618,7 @@ export default function SparkAnnouncements() {
 
   return (
     <Layout>
-      <Suspense
-        fallback={
-          <div
-            className="grid place-items-center text-xs py-12"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Loading announcements…
-          </div>
-        }
-      >
+      <Suspense fallback={<PanelSkeleton label="Loading announcements" />}>
         {tenantId ? (
           <Inner tenantId={tenantId} />
         ) : (

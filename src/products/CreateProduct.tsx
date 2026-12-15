@@ -15,13 +15,13 @@ import FormInputText from "@shared/FormInputText";
 import FormTextarea from "@shared/FormTextarea";
 import FormAutocomplete from "@shared/FormAutocomplete";
 import ImageUpload from "@shared/ImageUpload";
-import Loading from "@shared/Loading";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import environment from "@api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import { SparkGhostLink } from "@/shared/SparkGhostButton";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, Loader2, Save } from "lucide-react";
 
 type ProductFormValues = {
   name: string;
@@ -150,6 +150,7 @@ const ProductForm = () => {
       const message =
         error instanceof Error ? error.message : "Error uploading image.";
       showAlert(message, "error");
+      setLoading(false);
       return;
     }
 
@@ -184,12 +185,13 @@ const ProductForm = () => {
             "error"
           );
         }
+        setLoading(false);
       },
       onError: (error) => {
         showAlert(`Error creating product: ${error.message}`, "error");
+        setLoading(false);
       },
     });
-    setLoading(false);
   };
 
   const handleImageError = (error: string) => {
@@ -235,7 +237,9 @@ const ProductForm = () => {
             />
 
             {tenantId ? (
-              <Suspense fallback={<Loading />}>
+              <Suspense
+                fallback={<PanelSkeleton label="Loading product types" />}
+              >
                 <ProductTypeSelect
                   key={tenantId}
                   tenantId={tenantId}
@@ -287,49 +291,33 @@ const ProductForm = () => {
           </SparkGhostLink>
           <SparkPrimaryButton
             type="submit"
-            disabled={isInFlight && loading}
+            disabled={isInFlight || loading}
           >
-            {loading ? (
-              <span>Saving…</span>
+            {loading || isInFlight ? (
+              <>
+                <Loader2
+                  size={14}
+                  strokeWidth={1.75}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+                <span>Saving…</span>
+              </>
             ) : (
               <>
-                <Save size={14} strokeWidth={1.75} />
+                <Save size={14} strokeWidth={1.75} aria-hidden="true" />
                 Create product
               </>
             )}
           </SparkPrimaryButton>
         </div>
       </form>
-
-      {/* <div className="mt-6">
-        <h2 className="text-xl font-semibold mb-2">
-          Products for selected tenant
-        </h2>
-        {!tenantId ? (
-          <div className="alert alert-warning">
-            <span>Select a tenant to view its products.</span>
-          </div>
-        ) : (
-          // <Suspense fallback={<Loading />}>
-          <TenantProductsGrid
-            tenantId={tenantId}
-            refreshKey={productsRefreshKey}
-            productTypeIdFilter={selectedProductTypeId}
-            hideTypeFilter
-          />
-          // </Suspense>
-        )}
-      </div> */}
     </Layout>
   );
 };
 
 const CreateProduct = () => {
-  return (
-    // <Suspense fallback={<Layout><Loading /></Layout>}>
-    <ProductForm />
-    // </Suspense>
-  );
+  return <ProductForm />;
 };
 
 export default CreateProduct;

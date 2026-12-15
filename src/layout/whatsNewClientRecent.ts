@@ -14,6 +14,18 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-14s69",
+    date: "December 14, 2026",
+    title:
+      "Full-Screen Present Mode, Saved Recap & Photo Filter Links, Faster Jump Search & Calendar Approvals",
+    items: [
+      "Present mode for live reviews — Added a one-click Present mode on Home and Reports that hides navigation clutter for screen-sharing and keeps a compact period switcher and summary copy bar within reach.",
+      "Saved Recap & Photo views — Pin your favorite filtered views on My Recaps and Photos and copy a shareable filtered link in one click so teammates land on the exact same market, retailer, or channel slice.",
+      "Smarter Jump command bar — Opening Jump now offers quick scope tabs for Pages, Stores, Recaps, and Requests alongside instant theme, presentation, and link shortcuts.",
+      "Email approvals & portfolio triage — Request approval links now include one-click calendar downloads and quick decline notes, Shared Visit links lock to branded light paper, and multi-brand Portfolios add mobile cards and a Needs Attention filter.",
+    ],
+  },
+  {
     id: "2026-12-14s68",
     date: "December 14, 2026",
     title:

@@ -9,9 +9,12 @@
  * surface (out of scope for this page).
  */
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { Search, X } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -50,11 +53,46 @@ const ROLE_TONE: Record<string, string> = {
   ambassador: "var(--spark-gold)",
 };
 
+type TeamFilterTab = "all" | "admins" | "clients" | "pending";
+
+const matchesTeamSearch = (u: UserNode, query: string): boolean => {
+  if (!query) return true;
+  return (
+    displayName(u).toLowerCase().includes(query) ||
+    (u.email ?? "").toLowerCase().includes(query) ||
+    (u.role?.name ?? "").toLowerCase().includes(query)
+  );
+};
+
 const Inner: React.FC = () => {
   const { tenantId, user: currentUser } = useAuthStore();
   const currentEmail = (currentUser?.email ?? "").toLowerCase() || null;
   const [inviteOpen, setInviteOpen] = useState(false);
   const [fetchKey, setFetchKey] = useState(0);
+  const [filterTab, setFilterTab] = useState<TeamFilterTab>("all");
+  const [search, setSearch] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName ?? "";
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (!searchInputRef.current) return;
+      e.preventDefault();
+      searchInputRef.current.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Optimistic removal: deleteUser deactivates the user server-side (and the
   // tenant queryset filters on is_active), but useLazyLoadQuery won't refetch
@@ -96,10 +134,59 @@ const Inner: React.FC = () => {
     });
   }, [allUsers]);
 
+  const workspaceMembers = useMemo(
+    () => [...adminUsers, ...clientUsers],
+    [adminUsers, clientUsers],
+  );
+
+  const pendingUsers = useMemo(() => {
+    return workspaceMembers.filter(
+      (u) =>
+        describeUserActivation({
+          lastLogin: u.lastLogin,
+          passwordSet: u.passwordSet,
+        }).state === "invited",
+    );
+  }, [workspaceMembers]);
+
+  const q = search.trim().toLowerCase();
+
+  const filteredAdmins = useMemo(
+    () => adminUsers.filter((u) => matchesTeamSearch(u, q)),
+    [adminUsers, q],
+  );
+
+  const filteredClients = useMemo(
+    () => clientUsers.filter((u) => matchesTeamSearch(u, q)),
+    [clientUsers, q],
+  );
+
+  const filteredPending = useMemo(
+    () => pendingUsers.filter((u) => matchesTeamSearch(u, q)),
+    [pendingUsers, q],
+  );
+
+  const filterTabOptions = useMemo<readonly LeafTabOption<TeamFilterTab>[]>(
+    () => [
+      { key: "all", label: "All", count: workspaceMembers.length },
+      { key: "admins", label: "Admins", count: adminUsers.length },
+      { key: "clients", label: "Client users", count: clientUsers.length },
+      { key: "pending", label: "Pending invites", count: pendingUsers.length },
+    ],
+    [workspaceMembers.length, adminUsers.length, clientUsers.length, pendingUsers.length],
+  );
+
+  const hasFilters = Boolean(q || filterTab !== "all");
+  const allFilteredEmpty =
+    filterTab === "all" &&
+    q.length > 0 &&
+    filteredAdmins.length === 0 &&
+    filteredClients.length === 0;
+
   return (
     <div className="space-y-6 w-full max-w-[1600px]">
       <SparkPageHeader
-        eyebrow={`Team · ${allUsers.length.toLocaleString("en-US")} total`}
+        eyebrow={`Team · ${workspaceMembers.length.toLocaleString("en-US")} members`}
         title="Workspace team"
         support="Admins, client stakeholders, and workspace members. Brand Ambassadors live on the People page."
         action={
@@ -109,23 +196,204 @@ const Inner: React.FC = () => {
         }
       />
 
-      {/* Admins */}
-      <Section
-        title="Admins"
-        subtitle="Full access to this workspace."
-        users={adminUsers}
-        onRemoved={onRemoved}
-        currentEmail={currentEmail}
-      />
+      <div className="spark-kpi-band">
+        <div
+          className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Total members
+            </p>
+            <p
+              className="display tab-num text-2xl font-bold mt-1 mb-0"
+              style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
+            >
+              {workspaceMembers.length.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Admins &amp; brand stakeholders
+            </p>
+          </div>
+          <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Admins
+            </p>
+            <p
+              className="display tab-num text-2xl font-bold mt-1 mb-0"
+              style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
+            >
+              {adminUsers.length.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Full workspace access
+            </p>
+          </div>
+          <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Client users
+            </p>
+            <p
+              className="display tab-num text-2xl font-bold mt-1 mb-0"
+              style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
+            >
+              {clientUsers.length.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Brand portal stakeholders
+            </p>
+          </div>
+          <div className="px-4 py-3.5" style={{ background: "var(--spark-surface)" }}>
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Pending invites
+            </p>
+            <p
+              className="display tab-num text-2xl font-bold mt-1 mb-0"
+              style={{
+                letterSpacing: "-0.025em",
+                color:
+                  pendingUsers.length > 0
+                    ? "var(--spark-gold)"
+                    : "var(--spark-ok-ink)",
+              }}
+            >
+              {pendingUsers.length.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Awaiting first sign-in
+            </p>
+          </div>
+        </div>
+      </div>
 
-      {/* Clients */}
-      <Section
-        title="Client users"
-        subtitle="Brand stakeholders with limited access (their requests + recaps)."
-        users={clientUsers}
-        onRemoved={onRemoved}
-        currentEmail={currentEmail}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <LeafTabs<TeamFilterTab>
+          size="sm"
+          ariaLabel="Filter team members"
+          value={filterTab}
+          onChange={setFilterTab}
+          options={filterTabOptions}
+        />
+        <div className="relative w-full sm:w-auto">
+          <Search
+            size={14}
+            strokeWidth={1.75}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
+            style={{ color: "var(--spark-text-meta)" }}
+          />
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search team by name or email… (/)"
+            aria-label="Search workspace team"
+            className="spark-input rounded-lg pl-8 pr-7 py-1.5 text-xs w-full sm:w-64"
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded cursor-pointer"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <X size={12} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {allFilteredEmpty ? (
+        <SparkEmptyState
+          title="No team members match your search."
+          body="Try a different name, email address, or clear the active filter."
+          action={
+            hasFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setFilterTab("all");
+                }}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer"
+              >
+                Reset filters
+              </button>
+            ) : undefined
+          }
+        />
+      ) : filterTab === "pending" ? (
+        <Section
+          title="Pending invites"
+          subtitle="Invited members who haven't set a password or signed in yet."
+          users={filteredPending}
+          onRemoved={onRemoved}
+          currentEmail={currentEmail}
+          emptyTitle={
+            q
+              ? "No pending invites match your search."
+              : "Every workspace member has activated their account."
+          }
+        />
+      ) : (
+        <>
+          {(filterTab === "all" || filterTab === "admins") && (
+            <Section
+              title="Admins"
+              subtitle="Full access to this workspace."
+              users={filteredAdmins}
+              onRemoved={onRemoved}
+              currentEmail={currentEmail}
+              emptyTitle={
+                q
+                  ? "No admins match your search."
+                  : "No admins in this workspace yet."
+              }
+            />
+          )}
+
+          {(filterTab === "all" || filterTab === "clients") && (
+            <Section
+              title="Client users"
+              subtitle="Brand stakeholders with limited access (their requests + recaps)."
+              users={filteredClients}
+              onRemoved={onRemoved}
+              currentEmail={currentEmail}
+              emptyTitle={
+                q
+                  ? "No client users match your search."
+                  : "No client users in this workspace yet."
+              }
+            />
+          )}
+        </>
+      )}
 
       {inviteOpen && (
         <InviteUserModal
@@ -146,7 +414,8 @@ const Section: React.FC<{
   users: UserNode[];
   onRemoved: (id: string) => void;
   currentEmail: string | null;
-}> = ({ title, subtitle, users, onRemoved, currentEmail }) => {
+  emptyTitle?: string;
+}> = ({ title, subtitle, users, onRemoved, currentEmail, emptyTitle }) => {
   const { items, hasMore, remaining, showMore, sentinelRef } =
     useProgressiveSlice(users, { initial: 48, step: 48 });
 
@@ -168,7 +437,7 @@ const Section: React.FC<{
       </div>
       {users.length === 0 ? (
         <SparkEmptyState
-          title={`No ${title.toLowerCase()} in this workspace yet.`}
+          title={emptyTitle ?? `No ${title.toLowerCase()} in this workspace yet.`}
         />
       ) : (
         <>
@@ -619,16 +888,7 @@ export default function SparkTeam() {
   }
   return (
     <Layout>
-      <Suspense
-        fallback={
-          <div
-            className="text-xs py-12"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Loading team…
-          </div>
-        }
-      >
+      <Suspense fallback={<PanelSkeleton label="Loading workspace team" />}>
         <Inner />
       </Suspense>
     </Layout>

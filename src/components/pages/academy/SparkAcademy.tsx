@@ -1,7 +1,10 @@
 import React, { Suspense, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
+import { BookOpen, Clock, Search, X } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -25,22 +28,23 @@ const Card: React.FC<{
   onOpen: () => void;
 }> = ({ m, onOpen }) => {
   const color = kindColor(m.kind);
-  const readMins = Math.max(1, Math.round(m.body.split(/\s+/).filter(Boolean).length / 200));
+  const readMins = Math.max(
+    1,
+    Math.round(m.body.split(/\s+/).filter(Boolean).length / 200),
+  );
   return (
     <button
       type="button"
       onClick={onOpen}
       className="spark-card hov p-5 cursor-pointer text-left w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--spark-lime)]"
     >
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex items-center justify-between gap-2 mb-2">
         <span
-          className="mono text-[10px]"
-          style={{
-            letterSpacing: "0.16em",
-            color,
-          }}
+          className="inline-flex items-center gap-1.5 text-xs font-medium"
+          style={{ color }}
         >
-          {kindLabel(m.kind).toUpperCase()}
+          <BookOpen size={13} strokeWidth={1.75} aria-hidden="true" />
+          <span>{kindLabel(m.kind)}</span>
         </span>
         {m.published ? (
           <span className="chip chip-lime">PUBLISHED</span>
@@ -56,13 +60,11 @@ const Card: React.FC<{
       </h3>
       <div className="flex items-center justify-between mt-4">
         <span
-          className="mono text-[10px]"
-          style={{
-            letterSpacing: "0.14em",
-            color: "var(--spark-text-meta)",
-          }}
+          className="inline-flex items-center gap-1.5 text-xs tab-num"
+          style={{ color: "var(--spark-text-meta)" }}
         >
-          ~{readMins} MIN READ
+          <Clock size={12} strokeWidth={1.75} aria-hidden="true" />
+          <span>~{readMins} min read</span>
         </span>
       </div>
     </button>
@@ -99,17 +101,31 @@ const AcademyInner: React.FC<{ tenantId: string; isAdmin: boolean }> = ({
     [data],
   );
 
-  const kinds = useMemo(() => {
-    const set = new Set<string>();
-    modules.forEach((m) => set.add(m.kind));
-    return Array.from(set).sort();
-  }, [modules]);
+  const visibleBase = useMemo(
+    () => (isAdmin ? modules : modules.filter((m) => m.published)),
+    [modules, isAdmin],
+  );
+
+  const kindOptions = useMemo<readonly LeafTabOption<string>[]>(() => {
+    const counts = new Map<string, number>();
+    for (const m of visibleBase) {
+      counts.set(m.kind, (counts.get(m.kind) ?? 0) + 1);
+    }
+    const sortedKinds = Array.from(counts.keys()).sort();
+    return [
+      { key: "all", label: "All", count: visibleBase.length },
+      ...sortedKinds.map((k) => ({
+        key: k,
+        label: kindLabel(k),
+        count: counts.get(k) ?? 0,
+      })),
+    ];
+  }, [visibleBase]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    return modules.filter((m) => {
+    return visibleBase.filter((m) => {
       if (kindFilter !== "all" && m.kind !== kindFilter) return false;
-      if (!isAdmin && !m.published) return false;
       if (
         q &&
         !m.title.toLowerCase().includes(q) &&
@@ -118,7 +134,7 @@ const AcademyInner: React.FC<{ tenantId: string; isAdmin: boolean }> = ({
         return false;
       return true;
     });
-  }, [modules, kindFilter, search, isAdmin]);
+  }, [visibleBase, kindFilter, search]);
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -150,49 +166,50 @@ const AcademyInner: React.FC<{ tenantId: string; isAdmin: boolean }> = ({
       />
 
       <div className="spark-card p-4 flex flex-wrap items-center gap-3">
-        <span className="label-mini">KIND</span>
-        <div
-          className="pill-group flex-wrap"
-          role="tablist"
-          aria-label="Filter modules by kind"
+        <span
+          className="text-xs font-medium"
+          style={{ color: "var(--spark-text-meta)" }}
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={kindFilter === "all"}
-            onClick={() => setKindFilter("all")}
-            className={`pill-btn ${kindFilter === "all" ? "on" : ""}`}
-          >
-            All
-          </button>
-          {kinds.map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={kindFilter === k}
-              onClick={() => setKindFilter(k)}
-              className={`pill-btn ${kindFilter === k ? "on" : ""}`}
-            >
-              {kindLabel(k)}
-            </button>
-          ))}
-        </div>
-        <span className="flex-1" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search modules…"
-          className="rounded-xl text-xs"
-          style={{
-            padding: "0.45rem 0.9rem",
-            background: "var(--spark-bg)",
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text)",
-            maxWidth: 220,
-            outline: "none",
-          }}
+          Kind
+        </span>
+        <LeafTabs<string>
+          size="sm"
+          ariaLabel="Filter modules by kind"
+          value={kindFilter}
+          onChange={setKindFilter}
+          options={kindOptions}
+          className="flex-wrap"
         />
+        <span className="flex-1" />
+        <div className="relative">
+          <Search
+            size={13}
+            strokeWidth={1.75}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
+            style={{ color: "var(--spark-text-meta)" }}
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search modules…"
+            aria-label="Search training modules"
+            className="spark-input rounded-lg pl-8 pr-7 py-1.5 text-xs"
+            style={{ maxWidth: 220 }}
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded cursor-pointer"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <X size={12} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -238,22 +255,7 @@ export default function SparkAcademy() {
 
   return (
     <Layout>
-      <Suspense
-        fallback={
-          <div
-            className="space-y-4 max-w-5xl py-4"
-            aria-busy="true"
-            aria-label="Loading academy"
-          >
-            <div className="skeleton-block h-8 w-56 rounded-lg" />
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="skeleton-block h-36 rounded-xl" />
-              ))}
-            </div>
-          </div>
-        }
-      >
+      <Suspense fallback={<PanelSkeleton label="Loading training modules" />}>
         {tenantId ? (
           <AcademyInner tenantId={tenantId} isAdmin={isAdmin} />
         ) : (

@@ -1,11 +1,18 @@
-import { UploadCloud } from "lucide-react";
-import React, { useState, useRef } from "react";
+import { UploadCloud, X } from "lucide-react";
+import React, { useRef, useState } from "react";
 
 interface ImageUploadProps {
   onImageSelected: (file: File | null) => void;
   showHelperText?: boolean;
   onError?: (error: string) => void;
   currentImage?: string | null;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
 }
 
 const ImageUpload: React.FC<ImageUploadProps> = ({
@@ -15,6 +22,10 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
   showHelperText = true,
 }) => {
   const [preview, setPreview] = useState<string | null>(currentImage || null);
+  const [selectedFileMeta, setSelectedFileMeta] = useState<{
+    name: string;
+    size: number;
+  } | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -33,18 +44,14 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
     return null;
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const applyFile = (file: File) => {
     const validationError = validateFile(file);
     if (validationError) {
-      if (onError) {
-        onError(validationError);
-      }
+      onError?.(validationError);
       return;
     }
 
+    setSelectedFileMeta({ name: file.name, size: file.size });
     const reader = new FileReader();
     reader.onloadend = () => {
       setPreview(reader.result as string);
@@ -52,6 +59,12 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
     reader.readAsDataURL(file);
 
     onImageSelected(file);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    applyFile(file);
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -64,33 +77,19 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
     }
   };
 
-  const handleDrop = async (e: React.DragEvent) => {
+  const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
 
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
-
-    const validationError = validateFile(file);
-    if (validationError) {
-      if (onError) {
-        onError(validationError);
-      }
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-
-    onImageSelected(file);
+    applyFile(file);
   };
 
   const handleRemove = () => {
     setPreview(null);
+    setSelectedFileMeta(null);
     onImageSelected(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -98,68 +97,129 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
   };
 
   return (
-    <div className="form-control w-full">
-      {showHelperText && (
-        <label className="label">
-          <span className="label-text">Product Image (Optional)</span>
+    <div className="w-full">
+      {showHelperText ? (
+        <label className="block mb-1.5">
+          <span
+            className="text-xs font-medium"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            Product Image (Optional)
+          </span>
         </label>
-      )}
+      ) : null}
 
       <div
-        className={`relative border-2 border-dashed rounded-lg p-6 transition-colors ${
-          dragActive ? "border-primary bg-primary/10" : "border-base-300"
-        } ${!showHelperText ? "border-2 border-primary" : ""}`}
+        className="relative p-6 transition-colors"
+        style={{
+          background: dragActive
+            ? "rgba(var(--spark-ink-rgb), 0.06)"
+            : "var(--spark-surface-2)",
+          border: dragActive
+            ? "1.5px dashed var(--spark-text)"
+            : "1.5px dashed var(--spark-border)",
+          borderRadius: "var(--spark-radius-card, 12px)",
+        }}
         onDragEnter={handleDrag}
         onDragLeave={handleDrag}
         onDragOver={handleDrag}
         onDrop={handleDrop}
       >
         {preview ? (
-          <div className="relative">
-            <img
-              src={preview}
-              alt="Product preview"
-              className="max-h-64 mx-auto rounded-lg object-contain"
-            />
-            <button
-              type="button"
-              onClick={handleRemove}
-              className="btn btn-sm btn-circle btn-error absolute top-2 right-2"
-            >
-              ✕
-            </button>
-          </div>
-        ) : (
-          <div className="text-center">
-            <svg
-              className="mx-auto h-12 w-12 text-base-content/50"
-              stroke="currentColor"
-              fill="none"
-              viewBox="0 0 48 48"
-              aria-hidden="true"
-            >
-              <path
-                d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
+          <div className="space-y-3">
+            <div className="relative flex items-center justify-center">
+              <img
+                src={preview}
+                alt="Product preview"
+                className="max-h-64 mx-auto object-contain"
+                style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
               />
-            </svg>
-            <div className="mt-4">
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={handleRemove}
+                aria-label="Remove image"
+                className="spark-btn-ghost !p-1.5 absolute top-2 right-2"
+                style={{
+                  background: "var(--spark-surface)",
+                  color: "var(--spark-text)",
+                }}
               >
-                <UploadCloud className="w-4 h-4" />
-                Select Image
+                <X size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
-            <p className="mt-2 text-xs text-base-content/60">
-              or drag and drop
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-spark-hairline">
+              {selectedFileMeta ? (
+                <span
+                  className="inline-flex items-center gap-2 px-2.5 py-1 text-xs max-w-full"
+                  style={{
+                    borderRadius: "var(--spark-radius-control, 8px)",
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  <span className="truncate font-medium max-w-[220px]">
+                    {selectedFileMeta.name}
+                  </span>
+                  <span
+                    className="tab-num shrink-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {formatFileSize(selectedFileMeta.size)}
+                  </span>
+                </span>
+              ) : (
+                <span
+                  className="text-xs"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Current product image
+                </span>
+              )}
+
+              <button
+                type="button"
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-semibold"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <UploadCloud size={13} strokeWidth={1.75} aria-hidden="true" />
+                Replace
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center text-center py-2">
+            <div
+              className="w-11 h-11 flex items-center justify-center mb-3"
+              style={{
+                borderRadius: "var(--spark-radius-control, 8px)",
+                background: "var(--spark-surface)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
+              }}
+            >
+              <UploadCloud size={20} strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <button
+              type="button"
+              className="spark-btn-primary !py-1.5 !px-3.5 !text-xs"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <UploadCloud size={14} strokeWidth={1.75} aria-hidden="true" />
+              Select Image
+            </button>
+            <p
+              className="mt-2.5 text-xs"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              or drag and drop here
             </p>
-            <p className="text-xs text-base-content/60">
-              PNG, JPG, WebP up to 5MB
+            <p
+              className="mt-0.5 text-xs"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              PNG, JPG, or WebP up to 5 MB
             </p>
           </div>
         )}

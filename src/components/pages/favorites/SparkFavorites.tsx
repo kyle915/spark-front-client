@@ -22,7 +22,9 @@ import React, {
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { useNavigate } from "react-router";
+import { Search, Star, X } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { useAuthStore } from "@/store/authStore";
@@ -272,16 +274,66 @@ const Inner: React.FC = () => {
         support="Starred Brand Ambassadors surface first on every applicant pool across your team."
       />
 
-      {/* KPI tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi label="FAVORITED" value={favs.length} highlight />
-        <Kpi label="ACTIVE POOL" value={all.length} />
-        <Kpi
-          label="AVG RATING"
-          value={avgRating != null ? avgRating.toFixed(2) : "—"}
-          highlight
-        />
-        <Kpi label="UNFILED" value={others.length} />
+      {/* 2-cell hairline KPI band */}
+      <div className="spark-kpi-band">
+        <div
+          className="grid grid-cols-1 sm:grid-cols-2 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          <div
+            className="px-4 py-3.5"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Starred captains
+            </p>
+            <p
+              className="display tab-num text-2xl font-bold mt-1 mb-0"
+              style={{
+                letterSpacing: "-0.025em",
+                color: favs.length > 0 ? "var(--spark-lime)" : "var(--spark-text)",
+              }}
+            >
+              {favs.length.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs tab-num mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {avgRating != null
+                ? `Avg rating ${avgRating.toFixed(2)} · surfaced first on shifts`
+                : "Surfaced first on every applicant pool"}
+            </p>
+          </div>
+          <div
+            className="px-4 py-3.5"
+            style={{ background: "var(--spark-surface)" }}
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Active roster pool
+            </p>
+            <p
+              className="display tab-num text-2xl font-bold mt-1 mb-0"
+              style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
+            >
+              {totalPool.toLocaleString("en-US")}
+            </p>
+            <p
+              className="text-xs tab-num mt-1 mb-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {hasMore
+                ? `${all.length.toLocaleString("en-US")} loaded · ${others.length.toLocaleString("en-US")} available to star`
+                : `${others.length.toLocaleString("en-US")} available to star`}
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Favorites grid */}
@@ -323,18 +375,34 @@ const Inner: React.FC = () => {
           >
             Browse all BAs
           </h2>
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, email, or market…"
-            className="rounded-xl text-sm w-full max-w-sm"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              padding: "0.6rem 0.95rem",
-            }}
-          />
+          <div className="relative w-full max-w-sm">
+            <Search
+              size={14}
+              strokeWidth={1.75}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+              style={{ color: "var(--spark-text-meta)" }}
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by name, email, or market…"
+              aria-label="Search ambassadors by name, email, or market"
+              className="spark-input rounded-xl text-sm w-full pl-9 pr-8 py-2"
+            />
+            {search ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded cursor-pointer"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                <X size={13} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
         </div>
         {others.length === 0 ? (
           all.length === 0 ? (
@@ -379,50 +447,32 @@ const Inner: React.FC = () => {
   );
 };
 
-const Kpi: React.FC<{
-  label: string;
-  value: React.ReactNode;
-  highlight?: boolean;
-}> = ({ label, value, highlight }) => (
-  <div className="spark-card p-4">
-    <p
-      className="mono text-[10px]"
-      style={{
-        letterSpacing: "0.18em",
-        color: "var(--spark-text-meta)",
-      }}
-    >
-      {label}
-    </p>
-    <p
-      className="tab-num text-3xl font-bold mt-1"
-      style={{ color: highlight ? "var(--spark-lime)" : undefined }}
-    >
-      {value}
-    </p>
-  </div>
-);
-
 const StarButton: React.FC<{
   isFav: boolean;
   busy: boolean;
   onToggle: () => void;
 }> = ({ isFav, busy, onToggle }) => (
   <button
+    type="button"
     onClick={onToggle}
     disabled={busy}
     aria-label={isFav ? "Unstar" : "Star"}
-    className="mono text-lg transition"
+    className="inline-flex items-center justify-center p-1 rounded-md transition"
     style={{
       background: "transparent",
       border: "none",
-      color: isFav ? "var(--spark-lime)" : "rgba(var(--spark-ink-rgb),0.30)",
+      color: isFav ? "var(--spark-lime)" : "rgba(var(--spark-ink-rgb),0.34)",
       cursor: busy ? "default" : "pointer",
       opacity: busy ? 0.5 : 1,
     }}
     title={isFav ? "Remove from favorites" : "Add to favorites"}
   >
-    ★
+    <Star
+      size={16}
+      strokeWidth={1.75}
+      fill={isFav ? "currentColor" : "none"}
+      aria-hidden="true"
+    />
   </button>
 );
 
@@ -540,26 +590,21 @@ const BaCard: React.FC<{
         <StarButton isFav={row.isFavorited} busy={busy} onToggle={onToggle} />
       </div>
       <div
-        className="flex items-center justify-between mt-3"
+        className="flex items-center justify-between mt-3 pt-2"
         style={{ borderTop: "1px solid rgba(var(--spark-ink-rgb),0.05)" }}
       >
         <span
-          className="mono text-[10px] mt-2"
-          style={{
-            letterSpacing: "0.16em",
-            color: "var(--spark-lime)",
-          }}
+          className="inline-flex items-center gap-1 text-xs font-medium tab-num"
+          style={{ color: "var(--spark-lime)" }}
         >
-          ★ {ratingText}
+          <Star size={12} strokeWidth={1.75} fill="currentColor" aria-hidden="true" />
+          <span>{ratingText}</span>
         </span>
         <span
-          className="mono text-[10px] mt-2"
-          style={{
-            letterSpacing: "0.14em",
-            color: "var(--spark-text-meta)",
-          }}
+          className="text-xs font-medium"
+          style={{ color: "var(--spark-text-meta)" }}
         >
-          {row.isActive ? "ACTIVE" : "INACTIVE"}
+          {row.isActive ? "Active" : "Inactive"}
         </span>
       </div>
     </div>
@@ -585,16 +630,7 @@ export default function SparkFavorites() {
   }
   return (
     <Layout>
-      <Suspense
-        fallback={
-          <div
-            className="text-xs py-12"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Loading favorites…
-          </div>
-        }
-      >
+      <Suspense fallback={<PanelSkeleton label="Loading favorite ambassadors" />}>
         <Inner />
       </Suspense>
     </Layout>

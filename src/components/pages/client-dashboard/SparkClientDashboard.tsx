@@ -44,6 +44,7 @@ import {
   RecommendedActionsSkeleton,
 } from "@/layout/PageSkeletons";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useSidebarCounts } from "@/hooks/useSidebarCounts";
 import { ClientHomeOverviewQuery } from "@/api/queries/ClientHomeOverviewQuery";
@@ -61,6 +62,7 @@ import type { RankedRetailer } from "@/components/pages/client-dashboard/topReta
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { buildTrackerUrlParams } from "@/requests/masterTrackerFilters";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import PresentModeControl from "@/shared/PresentModeControl";
 import { TerritoryScopeBadge } from "@/shared/TerritoryScopeBadge";
 import {
   territoryFilterArgs,
@@ -831,14 +833,17 @@ const ClientInner: React.FC = () => {
     },
     [],
   );
-  const activePurchaseIntent =
-    purchaseIntentSummary && purchaseIntentSummary.horizon === horizon
-      ? {
-          rate: purchaseIntentSummary.rate,
-          asked: purchaseIntentSummary.asked,
-          priorText: purchaseIntentSummary.priorText,
-        }
-      : null;
+  const activePurchaseIntent = useMemo(
+    () =>
+      purchaseIntentSummary && purchaseIntentSummary.horizon === horizon
+        ? {
+            rate: purchaseIntentSummary.rate,
+            asked: purchaseIntentSummary.asked,
+            priorText: purchaseIntentSummary.priorText,
+          }
+        : null,
+    [purchaseIntentSummary, horizon],
+  );
 
   const horizonWindow = useMemo(
     () => computeSnapshotHorizon(horizon),
@@ -915,6 +920,91 @@ const ClientInner: React.FC = () => {
       weeklySummary: weeklySummaryForTenant,
     });
 
+  const handleCopyExecutiveSummary = useCallback(async () => {
+    const title = brandLabel || "Program";
+    const lines: string[] = [
+      `${title} — Executive Summary (${horizonWindow.heading}: ${horizonWindow.startDate} to ${horizonWindow.endDate})`,
+    ];
+    if (scope.active) {
+      const scopeParts = [
+        scope.states.length > 0 ? `States: ${scope.states.join(", ")}` : "",
+        scope.chains.length > 0 ? `Chains: ${scope.chains.join(", ")}` : "",
+      ].filter(Boolean);
+      if (scopeParts.length > 0) {
+        lines.push(`Territory: ${scopeParts.join(" · ")}`);
+      }
+    }
+    if (activePurchaseIntent) {
+      lines.push(
+        `Purchase intent: ${activePurchaseIntent.rate}${activePurchaseIntent.asked ? ` (${activePurchaseIntent.asked})` : ""}`,
+      );
+    }
+    if (typeof document !== "undefined") {
+      const takeawayBand = document.querySelector(
+        '[data-testid="client-home-executive-takeaway-band"]',
+      );
+      const summaryParagraphs = takeawayBand
+        ? Array.from(takeawayBand.querySelectorAll("p"))
+            .map((p) => p.textContent?.trim() ?? "")
+            .filter((t) => t.length >= 24 && !/^compiled from/i.test(t))
+            .slice(0, 3)
+        : [];
+      if (summaryParagraphs.length > 0) {
+        lines.push("", ...summaryParagraphs);
+      }
+    }
+    if (counts.upcoming > 0) {
+      lines.push(
+        `Upcoming scheduled activations: ${counts.upcoming.toLocaleString()}`,
+      );
+    }
+    lines.push("", "Compiled from approved recaps on Spark by Ignite Productions");
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      useAlertStore
+        .getState()
+        .showAlert("Copied executive summary to clipboard.", "success");
+    } catch {
+      useAlertStore
+        .getState()
+        .showAlert("Couldn't copy executive summary right now.", "error");
+    }
+  }, [brandLabel, horizonWindow, scope, activePurchaseIntent, counts.upcoming]);
+
+  const presentHorizonControls = (
+    <div
+      role="group"
+      aria-label="Switch presentation date horizon"
+      className="inline-flex items-center gap-0.5"
+    >
+      {SNAPSHOT_HORIZON_OPTIONS.map((opt) => {
+        const active = horizon === opt.key;
+        return (
+          <button
+            key={opt.key}
+            type="button"
+            aria-pressed={active}
+            onClick={() => handleHorizonChange(opt.key)}
+            className="px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition border-0"
+            style={
+              active
+                ? {
+                    background: "var(--spark-lime)",
+                    color: "var(--spark-on-accent)",
+                  }
+                : {
+                    background: "transparent",
+                    color: "var(--spark-text-secondary)",
+                  }
+            }
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className="space-y-4 w-full spark-fade-in spark-scale">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2 border-b border-spark-hairline">
@@ -963,15 +1053,17 @@ const ClientInner: React.FC = () => {
 
       {/* For brand-new workspaces with zero live data, surface unified onboarding + quick-start links at top. */}
       {!hasLiveProgram ? (
-        <ErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <BrandOnboardingProgressCard
-              tenantId={tenantId ? String(tenantId) : null}
-              brandName={brandLabel}
-              hasLiveProgram={false}
-            />
-          </Suspense>
-        </ErrorBoundary>
+        <div data-present-hide="true">
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <BrandOnboardingProgressCard
+                tenantId={tenantId ? String(tenantId) : null}
+                brandName={brandLabel}
+                hasLiveProgram={false}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
       ) : null}
 
       {/* Tab content */}
@@ -1002,98 +1094,106 @@ const ClientInner: React.FC = () => {
                   </span>
                 </div>
 
-                {counts.approvals > 0 ||
-                counts.recapsDue > 0 ||
-                counts.alertsUnread > 0 ? (
-                  <div
-                    role="region"
-                    aria-label="Items needing your attention"
-                    className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm"
-                  >
-                    {counts.approvals > 0 ? (
-                      <button
-                        type="button"
-                        onPointerEnter={() => {
-                          void loadSparkSheet().catch(() => {});
-                          void loadClientApprovalsModule().catch(() => {});
-                        }}
-                        onFocus={() => {
-                          void loadSparkSheet().catch(() => {});
-                          void loadClientApprovalsModule().catch(() => {});
-                        }}
-                        onClick={() => setApprovalsOpen(true)}
-                        className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
-                      >
+                <div className="flex flex-wrap items-center gap-2">
+                  {counts.approvals > 0 ||
+                  counts.recapsDue > 0 ||
+                  counts.alertsUnread > 0 ? (
+                    <div
+                      data-present-hide="true"
+                      role="region"
+                      aria-label="Items needing your attention"
+                      className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm"
+                    >
+                      {counts.approvals > 0 ? (
+                        <button
+                          type="button"
+                          onPointerEnter={() => {
+                            void loadSparkSheet().catch(() => {});
+                            void loadClientApprovalsModule().catch(() => {});
+                          }}
+                          onFocus={() => {
+                            void loadSparkSheet().catch(() => {});
+                            void loadClientApprovalsModule().catch(() => {});
+                          }}
+                          onClick={() => setApprovalsOpen(true)}
+                          className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="w-1.5 h-1.5 rounded-full shrink-0 bg-spark-orange"
+                          />
+                          <span className="font-semibold tab-num text-spark-text">
+                            <CountReel value={counts.approvals} />
+                          </span>
+                          <span className="text-spark-secondary">
+                            approval{counts.approvals === 1 ? "" : "s"} waiting
+                          </span>
+                          <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
+                            Review
+                          </span>
+                        </button>
+                      ) : null}
+                      {counts.approvals > 0 &&
+                      (counts.recapsDue > 0 || counts.alertsUnread > 0) ? (
                         <span
                           aria-hidden="true"
-                          className="w-1.5 h-1.5 rounded-full shrink-0 bg-spark-orange"
+                          className="h-3.5 w-px shrink-0 bg-spark-hairline"
                         />
-                        <span className="font-semibold tab-num text-spark-text">
-                          <CountReel value={counts.approvals} />
-                        </span>
-                        <span className="text-spark-secondary">
-                          approval{counts.approvals === 1 ? "" : "s"} waiting
-                        </span>
-                        <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
-                          Review
-                        </span>
-                      </button>
-                    ) : null}
-                    {counts.approvals > 0 &&
-                    (counts.recapsDue > 0 || counts.alertsUnread > 0) ? (
-                      <span
-                        aria-hidden="true"
-                        className="h-3.5 w-px shrink-0 bg-spark-hairline"
-                      />
-                    ) : null}
-                    {/* recapsDue is server-side (missing_recap_events): past/wrapped
-                        only — upcoming scheduled activations are excluded. */}
-                    {counts.recapsDue > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => navigate("/recaps/list")}
-                        className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
-                      >
+                      ) : null}
+                      {/* recapsDue is server-side (missing_recap_events): past/wrapped
+                          only — upcoming scheduled activations are excluded. */}
+                      {counts.recapsDue > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate("/recaps/list")}
+                          className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="w-1.5 h-1.5 rounded-full shrink-0 bg-spark-orange"
+                          />
+                          <span className="font-semibold tab-num text-spark-text">
+                            <CountReel value={counts.recapsDue} />
+                          </span>
+                          <span className="text-spark-secondary">
+                            recap{counts.recapsDue === 1 ? "" : "s"} due
+                          </span>
+                          <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
+                            Open
+                          </span>
+                        </button>
+                      ) : null}
+                      {counts.recapsDue > 0 && counts.alertsUnread > 0 ? (
                         <span
                           aria-hidden="true"
-                          className="w-1.5 h-1.5 rounded-full shrink-0 bg-spark-orange"
+                          className="h-3.5 w-px shrink-0 bg-spark-hairline"
                         />
-                        <span className="font-semibold tab-num text-spark-text">
-                          <CountReel value={counts.recapsDue} />
-                        </span>
-                        <span className="text-spark-secondary">
-                          recap{counts.recapsDue === 1 ? "" : "s"} due
-                        </span>
-                        <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
-                          Open
-                        </span>
-                      </button>
-                    ) : null}
-                    {counts.recapsDue > 0 && counts.alertsUnread > 0 ? (
-                      <span
-                        aria-hidden="true"
-                        className="h-3.5 w-px shrink-0 bg-spark-hairline"
-                      />
-                    ) : null}
-                    {counts.alertsUnread > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => navigate("/inbox")}
-                        className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
-                      >
-                        <span className="font-semibold tab-num text-spark-text">
-                          <CountReel value={counts.alertsUnread} />
-                        </span>
-                        <span className="text-spark-secondary">
-                          unread in inbox
-                        </span>
-                        <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
-                          Open
-                        </span>
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
+                      ) : null}
+                      {counts.alertsUnread > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate("/inbox")}
+                          className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
+                        >
+                          <span className="font-semibold tab-num text-spark-text">
+                            <CountReel value={counts.alertsUnread} />
+                          </span>
+                          <span className="text-spark-secondary">
+                            unread in inbox
+                          </span>
+                          <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
+                            Open
+                          </span>
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <PresentModeControl
+                    extraControls={presentHorizonControls}
+                    onCopySummary={handleCopyExecutiveSummary}
+                    copyLabel="Copy executive summary"
+                  />
+                </div>
               </div>
 
               <div
@@ -1263,6 +1363,7 @@ const ClientInner: React.FC = () => {
                   >
                     <div
                       data-testid="client-home-deeper-insights-disclosure"
+                      data-present-hide={!deeperInsightsOpen ? "true" : undefined}
                       className="spark-card px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
@@ -1350,15 +1451,17 @@ const ClientInner: React.FC = () => {
 
                 {/* 7. Compact Onboarding Strip (auto-collapsed once brand has active reporting) */}
                 {hasLiveProgram ? (
-                  <ErrorBoundary fallback={null}>
-                    <Suspense fallback={null}>
-                      <BrandOnboardingProgressCard
-                        tenantId={tenantId ? String(tenantId) : null}
-                        brandName={brandLabel}
-                        hasLiveProgram={hasLiveProgram}
-                      />
-                    </Suspense>
-                  </ErrorBoundary>
+                  <div data-present-hide="true">
+                    <ErrorBoundary fallback={null}>
+                      <Suspense fallback={null}>
+                        <BrandOnboardingProgressCard
+                          tenantId={tenantId ? String(tenantId) : null}
+                          brandName={brandLabel}
+                          hasLiveProgram={hasLiveProgram}
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
+                  </div>
                 ) : null}
               </div>
             </>

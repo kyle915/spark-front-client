@@ -10,8 +10,44 @@ import { useWorkspaceEpoch } from "@/api/relay/environment";
 import { useAlertStore } from "@/store/alertStore";
 import type {
   SavedFilterViewsProps,
+  SavedViewPrefsKey,
   SavedViewRecord,
 } from "./savedFilterViewsTypes";
+
+export type ExtendedSavedFilterViewsProps<T> = Omit<
+  SavedFilterViewsProps<T>,
+  "prefsKey"
+> & {
+  prefsKey: SavedViewPrefsKey | (string & {});
+  fallbackPrefsKey?: string;
+  showInlineChips?: boolean;
+};
+
+const MAX_INLINE_CHIPS = 6;
+
+function canonicalizeSnapshotValue(val: unknown): unknown {
+  if (Array.isArray(val)) return val.map(canonicalizeSnapshotValue);
+  if (val && typeof val === "object") {
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(val as Record<string, unknown>).sort()) {
+      const v = (val as Record<string, unknown>)[k];
+      if (v !== undefined) out[k] = canonicalizeSnapshotValue(v);
+    }
+    return out;
+  }
+  return val;
+}
+
+function snapshotsEqual<T>(a: T, b: T): boolean {
+  try {
+    return (
+      JSON.stringify(canonicalizeSnapshotValue(a)) ===
+      JSON.stringify(canonicalizeSnapshotValue(b))
+    );
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Reusable saved-filter-views dropdown + 1-click permalink button matching
@@ -21,11 +57,13 @@ import type {
  */
 function Inner<T>({
   prefsKey,
+  fallbackPrefsKey,
+  showInlineChips = false,
   snapshot,
   onApply,
   buildShareUrl,
   placeholder = "Save current view as…",
-}: SavedFilterViewsProps<T>) {
+}: ExtendedSavedFilterViewsProps<T>) {
   const showAlert = useAlertStore((s) => s.showAlert);
   const workspaceEpoch = useWorkspaceEpoch();
   const data = useLazyLoadQuery<MyPreferencesQueryType>(
@@ -36,10 +74,20 @@ function Inner<T>({
 
   const stored = (data?.myPreferences?.prefs ?? {}) as Record<string, unknown>;
   const rawStored = stored[prefsKey];
+  const rawFallback =
+    fallbackPrefsKey && fallbackPrefsKey !== prefsKey
+      ? stored[fallbackPrefsKey]
+      : undefined;
 
-  const [views, setViews] = useState<SavedViewRecord<T>[]>(() =>
-    Array.isArray(rawStored) ? (rawStored as SavedViewRecord<T>[]) : [],
-  );
+  const [views, setViews] = useState<SavedViewRecord<T>[]>(() => {
+    const primary = Array.isArray(rawStored)
+      ? (rawStored as SavedViewRecord<T>[])
+      : [];
+    if (primary.length > 0) return primary;
+    return Array.isArray(rawFallback)
+      ? (rawFallback as SavedViewRecord<T>[])
+      : [];
+  });
   const [open, setOpen] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [filterQuery, setFilterQuery] = useState("");
@@ -121,8 +169,24 @@ function Inner<T>({
     }
   };
 
+  const currentShareUrl = useMemo(
+    () => (buildShareUrl ? buildShareUrl(snapshot) : null),
+    [buildShareUrl, snapshot],
+  );
+
+  const isViewActive = (target: T): boolean => {
+    if (snapshotsEqual(target, snapshot)) return true;
+    if (buildShareUrl && currentShareUrl !== null) {
+      return buildShareUrl(target) === currentShareUrl;
+    }
+    return false;
+  };
+
   return (
-    <div ref={containerRef} className="relative inline-flex items-center gap-1.5">
+    <div
+      ref={containerRef}
+      className="relative inline-flex items-center gap-1.5 flex-wrap"
+    >
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -131,7 +195,7 @@ function Inner<T>({
         className={`pill-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${open ? "on" : ""}`}
         title="Saved filter views"
       >
-        <Bookmark size={12} strokeWidth={1.85} />
+        <Bookmark size={12} strokeWidth={1.75} />
         <span>Views{views.length ? ` (${views.length})` : ""}</span>
       </button>
 
@@ -144,16 +208,78 @@ function Inner<T>({
         >
           {copiedCurrent ? (
             <>
-              <Check size={12} strokeWidth={2.2} />
+              <Check size={12} strokeWidth={1.75} />
               <span>Copied</span>
             </>
           ) : (
             <>
-              <Link2 size={12} strokeWidth={1.85} />
+              <Link2 size={12} strokeWidth={1.75} />
               <span>Copy link</span>
             </>
           )}
         </button>
+      ) : null}
+
+      {showInlineChips && views.length > 0 ? (
+        <div
+          className="inline-flex items-center gap-1 flex-wrap"
+          aria-label="Saved view presets"
+          data-testid="saved-views-inline-chips"
+        >
+          {views.slice(0, MAX_INLINE_CHIPS).map((w) => {
+            const active = isViewActive(w.v);
+            return (
+              <span
+                key={w.name}
+                className="inline-flex items-center rounded-lg overflow-hidden text-xs transition"
+                style={{
+                  border: active
+                    ? "1px solid var(--spark-ok-ink)"
+                    : "1px solid var(--spark-border)",
+                  background: active
+                    ? "var(--spark-ok-bg)"
+                    : "var(--spark-surface)",
+                }}
+              >
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    onApply(w.v);
+                    showAlert(`View “${w.name}” applied.`, "success");
+                  }}
+                  className="px-2 py-1 font-medium max-w-[160px] truncate hover:opacity-85 cursor-pointer"
+                  style={{
+                    color: active ? "var(--spark-ok-ink)" : "var(--spark-text)",
+                    background: "transparent",
+                    border: 0,
+                  }}
+                  title={`Apply saved view “${w.name}”`}
+                >
+                  {w.name}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove saved view ${w.name}`}
+                  title={`Remove saved view ${w.name}`}
+                  onClick={() =>
+                    persist(views.filter((x) => x.name !== w.name))
+                  }
+                  className="inline-flex items-center justify-center px-1.5 py-1 hover:opacity-85 cursor-pointer"
+                  style={{
+                    color: "var(--spark-text-meta)",
+                    background: "transparent",
+                    border: 0,
+                    borderLeft:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <X size={11} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </span>
+            );
+          })}
+        </div>
       ) : null}
 
       {open && (
@@ -334,7 +460,7 @@ function Inner<T>({
 }
 
 // Suspense-isolated so a slow prefs fetch can never block the parent page.
-function SavedFilterViews<T>(props: SavedFilterViewsProps<T>) {
+function SavedFilterViews<T>(props: ExtendedSavedFilterViewsProps<T>) {
   const workspaceEpoch = useWorkspaceEpoch();
   return (
     <Suspense
@@ -346,7 +472,10 @@ function SavedFilterViews<T>(props: SavedFilterViewsProps<T>) {
         />
       }
     >
-      <Inner key={`${workspaceEpoch}:${props.prefsKey}`} {...props} />
+      <Inner
+        key={`${workspaceEpoch}:${props.prefsKey}:${props.fallbackPrefsKey ?? ""}`}
+        {...props}
+      />
     </Suspense>
   );
 }

@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import Loading from "@/shared/Loading";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import LoadingButton from "@/shared/LoadingButton";
 import FormAutocomplete from "@/shared/FormAutocomplete";
 import FormInputText from "@/shared/FormInputText";
@@ -148,7 +148,7 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
           className="inline-flex items-center gap-1.5 text-xs font-medium transition hover:opacity-100"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.85} aria-hidden="true" />
+          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
           Back to Goals
         </Link>
       </div>
@@ -270,7 +270,7 @@ const CreateGoalsContent = () => {
   }
 
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PanelSkeleton label="Loading goals" />}>
       <CreateGoalsForm tenantId={tenantId} />
     </Suspense>
   );

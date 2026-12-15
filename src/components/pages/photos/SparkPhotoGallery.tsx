@@ -34,6 +34,7 @@ const PhotoLightbox = lazy(() =>
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { LikeBurst } from "@/motion/LikeBurst";
 import { LeafTabs } from "@/motion/LeafTabs";
+import { InkSwitch } from "@/motion/InkSwitch";
 import { PHOTOS_HUB_TABS } from "@/shared/sparkHubNav";
 import { TenantPhotoGalleryQuery } from "@/api/queries/TenantPhotoGalleryQuery";
 import type { TenantPhotoGalleryQuery as QueryType } from "@api/queries/__generated__/TenantPhotoGalleryQuery.graphql";
@@ -53,7 +54,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { directThumbUrl } from "@/utils/thumb";
-import { photoAlbumPublicUrl } from "@/utils/publicHosts";
+import { clientOrigin, photoAlbumPublicUrl } from "@/utils/publicHosts";
 import {
   downloadCsvFile,
   escapeCsvCell,
@@ -1048,11 +1049,11 @@ const SparkPhotoGallery: React.FC = () => {
     (snap: PhotoViewSnapshot) => {
       const originAndPath =
         typeof window !== "undefined"
-          ? `${window.location.origin}${window.location.pathname}`
+          ? `${isClient ? clientOrigin() : window.location.origin}${window.location.pathname}`
           : "/photos";
       return buildPhotoViewShareUrl(originAndPath, searchParams, snap);
     },
-    [searchParams],
+    [isClient, searchParams],
   );
 
   const clearGalleryFilters = useCallback(() => {
@@ -1543,7 +1544,11 @@ const SparkPhotoGallery: React.FC = () => {
                   </>
                 ) : null}
                 <SavedFilterViews
-                  prefsKey="photoViews"
+                  prefsKey={
+                    tenantId ? `photoViews:${String(tenantId)}` : "photoViews"
+                  }
+                  fallbackPrefsKey="photoViews"
+                  showInlineChips
                   snapshot={currentViewSnapshot}
                   onApply={applyPhotoViewSnapshot}
                   buildShareUrl={buildPhotoShareUrl}
@@ -1553,18 +1558,25 @@ const SparkPhotoGallery: React.FC = () => {
             }
             extraRowSlot={
               searching && isAdmin ? (
-                <label className="inline-flex items-center gap-1.5 text-xs px-1">
-                  <input
-                    type="checkbox"
+                <div className="px-1">
+                  <InkSwitch
+                    size="sm"
                     checked={includePending}
-                    onChange={(e) => {
-                      setIncludePending(e.target.checked);
+                    onChange={(next) => {
+                      setIncludePending(next);
                       setPage(0);
                     }}
-                    style={{ accentColor: "var(--spark-lime)" }}
+                    label={
+                      <span
+                        className="text-xs font-medium"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        Include recaps waiting for approval
+                      </span>
+                    }
+                    ariaLabel="Include recaps waiting for approval"
                   />
-                  Include recaps waiting for approval
-                </label>
+                </div>
               ) : null
             }
             statusNote={

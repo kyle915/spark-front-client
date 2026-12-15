@@ -2635,8 +2635,60 @@ function ProgramReportBodyInner({
     }
   };
 
+  const presentPeriodControls = (
+    <div
+      role="group"
+      aria-label="Switch presentation report period"
+      className="inline-flex items-center gap-0.5"
+    >
+      {(
+        [
+          ["30", "30d"],
+          ["90", "90d"],
+          ["180", "6m"],
+          ["ytd", "YTD"],
+        ] as const
+      ).map(([key, shortLabel]) => {
+        const active = rangeKey === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={active}
+            onClick={() => {
+              const norm = normalizeSharedPeriod(key);
+              if (norm) setSharedPeriod(norm);
+              startTransition(() => setRangeKey(key));
+            }}
+            className="px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition border-0"
+            style={
+              active
+                ? {
+                    background: "var(--spark-lime)",
+                    color: "var(--spark-on-accent)",
+                  }
+                : {
+                    background: "transparent",
+                    color: "var(--spark-text-secondary)",
+                  }
+            }
+          >
+            {shortLabel}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const reportHeaderActions = (
     <>
+      <PresentModeControl
+        className={`hidden sm:inline-flex ${embedded ? "!py-1 !px-2.5 !text-xs" : ""}`.trim()}
+        extraControls={presentPeriodControls}
+        onCopySummary={tenantId ? handleCopyBrief : undefined}
+        copyLabel="Copy executive brief"
+      />
+
       <div ref={exportMenuRef} className="relative">
         <SparkGhostButton
           className={embedded ? "!py-1 !px-2.5 !text-xs" : ""}
@@ -2645,17 +2697,16 @@ function ProgramReportBodyInner({
           aria-expanded={exportMenuOpen}
           aria-label="Export and share report"
         >
-          <Download size={14} strokeWidth={1.9} aria-hidden />
+          <Download size={14} strokeWidth={1.75} aria-hidden />
           <span>Export &amp; share</span>
           <ChevronDown
             size={13}
-            strokeWidth={2}
+            strokeWidth={1.75}
             className={`transition-transform duration-150 ${exportMenuOpen ? "rotate-180" : ""}`}
             aria-hidden
           />
         </SparkGhostButton>
 
-        {/* Kept mounted when closed so PresentModeControl keeps ⌘⇧P and active presentation state intact */}
         <div
           role="menu"
           aria-label="Export and share actions"
@@ -2676,7 +2727,7 @@ function ProgramReportBodyInner({
             title="Copy a formatted executive summary for the selected date range"
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            <FileText size={13.5} strokeWidth={1.85} className="text-spark-meta" aria-hidden />
+            <FileText size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
             <span>{exportBusy === "brief" ? "Copying…" : "Copy brief"}</span>
           </button>
 
@@ -2691,7 +2742,7 @@ function ProgramReportBodyInner({
             title="Download CSV of KPIs, weekly velocity, top stores, states, and SKUs for this date range"
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            <FileSpreadsheet size={13.5} strokeWidth={1.85} className="text-spark-meta" aria-hidden />
+            <FileSpreadsheet size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
             <span>{exportBusy === "csv" ? "Exporting…" : "Export CSV"}</span>
           </button>
 
@@ -2706,7 +2757,7 @@ function ProgramReportBodyInner({
             title="Save the current view as a print-ready PDF"
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2"
           >
-            <Printer size={13.5} strokeWidth={1.85} className="text-spark-meta" aria-hidden />
+            <Printer size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
             <span>Export PDF</span>
           </button>
 
@@ -2721,7 +2772,7 @@ function ProgramReportBodyInner({
               onClick={() => setExportMenuOpen(false)}
               className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium no-underline text-spark-text transition hover:bg-spark-surface-2"
             >
-              <Layers size={13.5} strokeWidth={1.85} className="text-spark-meta" aria-hidden />
+              <Layers size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
               <span>Build deck</span>
             </Link>
           ) : null}
@@ -2737,19 +2788,22 @@ function ProgramReportBodyInner({
             title="Share a live public link or manage monthly report emails"
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            <Share2 size={13.5} strokeWidth={1.85} className="text-spark-meta" aria-hidden />
+            <Share2 size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
             <span>Share &amp; schedule</span>
           </button>
 
           <div
-            className="my-1 border-t border-spark-hairline"
+            className="my-1 border-t border-spark-hairline sm:hidden"
           />
 
           <div
-            className="pt-0.5"
+            className="pt-0.5 sm:hidden"
             onClick={() => setExportMenuOpen(false)}
           >
-            <PresentModeControl className="w-full justify-start !px-2.5 !py-2" />
+            <PresentModeControl
+              renderDock={false}
+              className="w-full justify-start !px-2.5 !py-2"
+            />
           </div>
         </div>
       </div>

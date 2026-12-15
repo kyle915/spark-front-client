@@ -22,10 +22,10 @@ import { useAuthStore } from "@/store/authStore";
 import FormAutocomplete from "@/shared/FormAutocomplete";
 import FormInputText from "@/shared/FormInputText";
 import { useLocationsByState } from "@/requests/hooks/useLocationsByState";
-import { ArrowLeft, GitMerge, PlusCircle, RefreshCw, X } from "lucide-react";
+import { ArrowLeft, GitMerge, PlusCircle, RefreshCw, Search, X } from "lucide-react";
 import { useRelayPagination } from "@/hooks/useRelayPagination";
 import useSparkRole from "@/hooks/useSparkRole";
-import Loading from "@/shared/Loading";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { RetailersTableContent } from "./components/RetailersTableContent";
 import { MergeRetailersSheet } from "./components/MergeRetailersSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -200,7 +200,7 @@ const RetailerForm = ({
           className="inline-flex items-center gap-1.5 text-xs font-medium transition hover:opacity-100"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
           Back to list
         </Link>
       </div>
@@ -290,15 +290,10 @@ const RetailerForm = ({
 
         <div className="pt-2 flex items-center justify-end gap-2">
           <Link
-            className="spark-press px-3.5 py-2 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5"
-            style={{
-              background: "var(--spark-surface)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
+            className="spark-btn-ghost !py-2 !px-3.5 !text-xs font-semibold"
             to="/catalogs/retailers/list"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             Cancel
           </Link>
 
@@ -342,13 +337,13 @@ export function RetailersTable({
     },
   });
 
-  // 🔑 Exponer refresh al padre
+  // Expose refresh to parent
   useEffect(() => {
     onRefreshReady?.(refresh);
   }, [onRefreshReady, refresh]);
 
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PanelSkeleton label="Loading retailers" />}>
       {queryRef ? (
         <RetailersTableContent
           queryRef={queryRef}
@@ -361,7 +356,7 @@ export function RetailersTable({
           isNavigating={isNavigating}
         />
       ) : (
-        <Loading />
+        <PanelSkeleton label="Loading retailers" />
       )}
     </Suspense>
   );
@@ -383,32 +378,36 @@ export function RetailersPage({
   return (
     <>
       <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
-        <input
-          className="spark-input text-xs rounded-[8px] px-3 py-2 w-64"
-          placeholder="Search retailers…"
-          value={rawQ}
-          onChange={(e) => {
-            const value = e.target.value;
-            setSearchParams((prev) => {
-              const next = new URLSearchParams(prev);
-              if (value) next.set("q", value);
-              else next.delete("q");
-              return next;
-            });
-          }}
-        />
+        <div className="relative w-64 max-w-full">
+          <Search
+            size={14}
+            strokeWidth={1.75}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+            style={{ color: "var(--spark-text-meta)" }}
+            aria-hidden="true"
+          />
+          <input
+            className="spark-input text-xs rounded-[8px] pl-8 pr-3 py-2 w-full"
+            placeholder="Search retailers…"
+            value={rawQ}
+            onChange={(e) => {
+              const value = e.target.value;
+              setSearchParams((prev) => {
+                const next = new URLSearchParams(prev);
+                if (value) next.set("q", value);
+                else next.delete("q");
+                return next;
+              });
+            }}
+          />
+        </div>
 
         <button
           type="button"
-          className="spark-press px-3 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          style={{
-            background: "var(--spark-surface)",
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text)",
-          }}
+          className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold"
           onClick={() => refreshRef.current?.()}
         >
-          <RefreshCw className="w-3.5 h-3.5" />
+          <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
           Reload
         </button>
       </div>
@@ -445,28 +444,19 @@ export const RetailersList = () => {
             {isAdmin && tenantId ? (
               <button
                 type="button"
-                className="spark-press px-3 py-2 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                style={{
-                  background: "var(--spark-surface)",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text)",
-                }}
+                className="spark-btn-ghost !py-2 !px-3 !text-xs font-semibold"
                 onClick={() => setMergeOpen(true)}
               >
-                <GitMerge className="w-3.5 h-3.5" />
+                <GitMerge className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 Merge Duplicate Retailers
               </button>
             ) : null}
             <button
               type="button"
-              className="spark-press px-3.5 py-2 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-              }}
+              className="spark-btn-primary !py-2 !px-3.5 !text-xs"
               onClick={() => navigate("/catalogs/retailers/create")}
             >
-              <PlusCircle className="w-4 h-4" />
+              <PlusCircle className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               New Retailer
             </button>
           </div>
