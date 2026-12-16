@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-15s74o",
+    date: "December 15, 2026",
+    title: "Event Calendar Schedule Sync & Smarter Multi-Store Sheet Matching",
+    staffOnly: true,
+    items: [
+      "Event Calendar schedule sync — Reconcile brand schedules directly from Event Calendar sheet tabs while automatically skipping hidden, struck-through, or red-cancelled rows and preserving all worked shifts, punches, and recaps.",
+      "Multi-store staffing match & map pins — Sheet staffing sync now prioritizes street addresses before retailer banner names so same-day multi-store events stay cleanly matched, and updated store locations refresh their map pins automatically.",
+    ],
+  },
+  {
     id: "2026-12-15s73o",
     date: "December 15, 2026",
     title: "Standing Walk-Up Link Takedown Controls & Inactive Link Cleanup",
@@ -849,6 +859,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-15s74o",
   "2026-12-15s73o",
   "2026-12-14s72o",
   "2026-12-14s72",
