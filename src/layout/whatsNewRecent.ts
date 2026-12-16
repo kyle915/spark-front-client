@@ -12,6 +12,15 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-16s75o",
+    date: "December 16, 2026",
+    title: "Shopper Voice Intelligence Reliability & Automated Import Checks",
+    staffOnly: true,
+    items: [
+      "Shopper voice intelligence fix — Fixed a server lookup error when Ask Spark or connected AI tools request shopper objections, purchase intent, and competitor mentions, while keeping ambassador names and contact details scrubbed from quotes.",
+    ],
+  },
+  {
     id: "2026-12-15s74o",
     date: "December 15, 2026",
     title: "Event Calendar Schedule Sync & Smarter Multi-Store Sheet Matching",
@@ -859,6 +868,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-16s75o",
   "2026-12-15s74o",
   "2026-12-15s73o",
   "2026-12-14s72o",
