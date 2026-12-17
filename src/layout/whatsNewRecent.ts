@@ -12,6 +12,15 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-17s76o",
+    date: "December 17, 2026",
+    title: "Photo Library Background Tagging Memory & Poison-File Guardrails",
+    staffOnly: true,
+    items: [
+      "Reliable photo library tagging — Hardened hourly recap photo tagging with single-pass image resizing, oversized-file guards, and automatic quarantine for corrupt uploads so one bad file can never stall the photo queue.",
+    ],
+  },
+  {
     id: "2026-12-16s75o",
     date: "December 16, 2026",
     title: "Shopper Voice Intelligence Reliability & Automated Import Checks",
@@ -868,6 +877,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-17s76o",
   "2026-12-16s75o",
   "2026-12-15s74o",
   "2026-12-15s73o",
