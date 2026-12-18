@@ -34,6 +34,7 @@ import { postGql } from "./fieldMarketingGql";
 import { resultsBadge } from "./planResultsFormat";
 import ProgramSwitch from "./ProgramSwitch";
 import ScorecardKpiCard from "./ScorecardKpiCard";
+import { isStrictTorchTenant } from "./torch";
 import {
   downloadCsv,
   fieldMarketingCsv,
@@ -333,7 +334,8 @@ function BookingReadinessBadge({ row }: { row: FmEvent }) {
 }
 
 export default function FieldMarketing() {
-  const { tenantId } = useAuthStore();
+  const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
+  const strictTorch = isStrictTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const { isClient } = useSparkRole();
   const [searchParams, setSearchParams] = useSearchParams();
   const [resultsFor, setResultsFor] = useState<FmEvent | null>(null);
@@ -495,7 +497,11 @@ export default function FieldMarketing() {
   }, [toast]);
 
   const skuOptions = board?.skus ?? [];
-  const managers = board?.managers?.length ? board.managers : FALLBACK_MANAGERS;
+  const managers = board?.managers?.length
+    ? board.managers
+    : strictTorch
+      ? FALLBACK_MANAGERS
+      : [];
   const events = useMemo(() => {
     const rows = board?.events ?? [];
     return rows.filter((row) => matchesTactic(row.activity, tactic));
@@ -1604,13 +1610,19 @@ export default function FieldMarketing() {
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="text-spark-secondary">
-                    RMM <span className="font-medium text-spark-text">{activeManager.name}</span>{" "}
-                    <a
-                      href={`mailto:${activeManager.email}`}
-                      className="underline underline-offset-2 text-spark-text"
-                    >
-                      {activeManager.email}
-                    </a>
+                    {activeManager.email || activeManager.phone ? "RMM" : "Market"}{" "}
+                    <span className="font-medium text-spark-text">{activeManager.name}</span>
+                    {activeManager.email ? (
+                      <>
+                        {" "}
+                        <a
+                          href={`mailto:${activeManager.email}`}
+                          className="underline underline-offset-2 text-spark-text"
+                        >
+                          {activeManager.email}
+                        </a>
+                      </>
+                    ) : null}
                   </span>
                 </>
               ) : null}
@@ -2717,15 +2729,19 @@ export default function FieldMarketing() {
                   <p className="text-sm text-spark-secondary">
                     {manager.name}
                   </p>
-                  <p className="text-xs text-spark-meta">
-                    {manager.phone}
-                  </p>
-                  <a
-                    href={`mailto:${manager.email}`}
-                    className="inline-block text-xs underline underline-offset-2 pt-0.5 text-spark-text"
-                  >
-                    {manager.email}
-                  </a>
+                  {manager.phone ? (
+                    <p className="text-xs text-spark-meta">
+                      {manager.phone}
+                    </p>
+                  ) : null}
+                  {manager.email ? (
+                    <a
+                      href={`mailto:${manager.email}`}
+                      className="inline-block text-xs underline underline-offset-2 pt-0.5 text-spark-text"
+                    >
+                      {manager.email}
+                    </a>
+                  ) : null}
                 </div>
               ))}
             </div>

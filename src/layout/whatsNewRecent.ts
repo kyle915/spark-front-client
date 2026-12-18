@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s78o",
+    date: "December 18, 2026",
+    title: "Multi-Brand Field Marketing Program & Real American Beer Workspace Setup",
+    staffOnly: true,
+    items: [
+      "Multi-brand Field Marketing plans & scorecards — Enabled the Retail sampling vs Field marketing switcher, monthly scorecard, Plans tracker, and Push to Plan linking for Real American Beer with regional Midwest, Southeast, Texas, and Southwest markets and catalog-backed product picks.",
+      "Torch-parity walk-up programs & reversible client preview — Added a one-click workspace setup workflow that equips Real American Beer with Retail, Event, Guerilla, and Seeding walk-up execution forms, Brand Kit defaults, and clean client-review preview data without changing its existing standing code.",
+    ],
+  },
+  {
     id: "2026-12-17s77o",
     date: "December 17, 2026",
     title: "Platform Security Hardening, Private Media & Vision Reliability",
@@ -889,6 +899,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-18s78o",
+  "2026-12-18s78",
   "2026-12-17s77o",
   "2026-12-17s77",
   "2026-12-17s76o",

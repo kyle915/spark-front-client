@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useAuthStore } from "@/store/authStore";
 import FieldMarketingEventRecaps from "./FieldMarketingEventRecaps";
 import ScorecardKpiCard, { type ScorecardKpi } from "./ScorecardKpiCard";
+import { isStrictTorchTenant } from "./torch";
 
 /**
  * Monthly Field Marketing scorecard for the dashboard.
@@ -154,8 +155,22 @@ function currentMonth(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function formatManagerPill(manager: Manager): string {
+  const label = manager.marketLabel.trim();
+  const name = manager.name.trim();
+  if (
+    !name ||
+    name.toLowerCase().startsWith(label.toLowerCase()) ||
+    /\bteam$/i.test(name)
+  ) {
+    return label;
+  }
+  return `${label} · ${name.split(" ")[0]}`;
+}
+
 export default function FieldMarketingScorecard() {
-  const { tenantId } = useAuthStore();
+  const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
+  const strictTorch = isStrictTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const [month, setMonth] = useState(currentMonth);
   const [marketFilter, setMarketFilter] = useState("");
   const [board, setBoard] = useState<Board | null>(null);
@@ -195,7 +210,11 @@ export default function FieldMarketingScorecard() {
     return rows;
   }, [board]);
 
-  const managers = board?.managers?.length ? board.managers : FALLBACK_MANAGERS;
+  const managers = board?.managers?.length
+    ? board.managers
+    : strictTorch
+      ? FALLBACK_MANAGERS
+      : [];
   const activeManager = marketFilter
     ? managers.find((m) => m.market === marketFilter)
     : null;
@@ -255,22 +274,35 @@ export default function FieldMarketingScorecard() {
             aria-selected={marketFilter === manager.market}
             className={`pill-btn ${marketFilter === manager.market ? "on" : ""}`}
             onClick={() => setMarketFilter(manager.market)}
-            title={`${manager.name} · ${manager.email}`}
+            title={
+              manager.email
+                ? `${manager.name} · ${manager.email}`
+                : manager.name
+            }
           >
-            {manager.marketLabel} · {manager.name.split(" ")[0]}
+            {formatManagerPill(manager)}
           </button>
         ))}
       </div>
       {activeManager ? (
         <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
-          RMM · <span className="font-medium" style={{ color: "var(--spark-text)" }}>{activeManager.name}</span> · {activeManager.phone} ·{" "}
-          <a
-            href={`mailto:${activeManager.email}`}
-            className="underline underline-offset-2"
-            style={{ color: "var(--spark-text)" }}
-          >
-            {activeManager.email}
-          </a>
+          {activeManager.email || activeManager.phone ? "RMM" : "Market"} ·{" "}
+          <span className="font-medium" style={{ color: "var(--spark-text)" }}>
+            {activeManager.name}
+          </span>
+          {activeManager.phone ? <> · {activeManager.phone}</> : null}
+          {activeManager.email ? (
+            <>
+              {" "}·{" "}
+              <a
+                href={`mailto:${activeManager.email}`}
+                className="underline underline-offset-2"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {activeManager.email}
+              </a>
+            </>
+          ) : null}
         </p>
       ) : (
         <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>

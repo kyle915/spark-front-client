@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s78",
+    date: "December 18, 2026",
+    title: "Field Marketing Switch on Home & Expanded Program Tracking",
+    items: [
+      "Direct Field Marketing view on Home — Switching between Retail sampling and Field marketing at the top of Home now loads your monthly field marketing scorecard, regional filters, and attached event recaps right away.",
+      "Cleaner regional team labels — Brands using regional field teams now see clean market tabs and summaries without blank contact placeholders.",
+    ],
+  },
+  {
     id: "2026-12-17s77",
     date: "December 17, 2026",
     title: "Stronger Account Security, Smoother Sessions & Safer Exports",

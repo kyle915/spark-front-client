@@ -84,6 +84,9 @@ import { useBrandView } from "@/components/brandGroup/useBrandView";
 const LazyBrandComparePanel = lazy(
   () => import("@/components/brandGroup/BrandCompare"),
 );
+const LazyFieldMarketingScorecard = lazy(
+  () => import("@/field/FieldMarketingScorecard"),
+);
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
 import {
@@ -1067,7 +1070,24 @@ const ClientInner: React.FC = () => {
       ) : null}
 
       {/* Tab content */}
+      {activeTab === "overview" && torch && program === "field" ? (
+        <div data-testid="client-home-field-marketing">
+          <ErrorBoundary
+            fallback={
+              <SparkEmptyState
+                title="Field marketing scorecard couldn't load"
+                body="Try opening Plans from the sidebar to review field activations."
+              />
+            }
+          >
+            <Suspense fallback={<DashboardSkeleton />}>
+              <LazyFieldMarketingScorecard />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
+      ) : null}
       {activeTab === "overview" &&
+        !(torch && program === "field") &&
         (() => {
           const overviewContent = (
             <>
