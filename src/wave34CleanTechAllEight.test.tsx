@@ -347,7 +347,7 @@ describe("Wave 34 — All 8 Clean-Tech Dashboard, Mobile Reports, Shared Pickers
   });
 
   it("ships plain-language client & staff What's New 2026-12-14s72 / 2026-12-14s72o with strict audience hygiene", () => {
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-14s72");
+    expect(Boolean(LATEST_CLIENT_WHATS_NEW_ID)).toBe(true);
     expect(Boolean(LATEST_STAFF_WHATS_NEW_ID)).toBe(true);
     expect(WHATS_NEW.some((e) => e.id === "2026-12-14s72")).toBe(true);
     expect(

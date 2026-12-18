@@ -52,7 +52,9 @@ import {
 } from "@/shared/offlinePunchQueue";
 import {
   captureGps,
+  clearSavedProfile,
   deviceTimezone,
+  EMPTY_PROFILE,
   formatDuration,
   gpsNote,
   loadDevice,
@@ -878,6 +880,10 @@ export default function PublicClock() {
           locationBlocked={precheckBlocked}
           onOpenLocationGuide={() => setShowLocationGuide(true)}
           onSubmit={clockIn}
+          onClearProfile={() => {
+            clearSavedProfile(token);
+            setProfile({ ...EMPTY_PROFILE });
+          }}
           onLostPhone={() => {
             setError(null);
             setView({ kind: "byEmail" });
@@ -1125,6 +1131,7 @@ function ClockInForm({
   locationBlocked,
   onOpenLocationGuide,
   onSubmit,
+  onClearProfile,
   onLostPhone,
 }: {
   profile: ClockProfile;
@@ -1135,6 +1142,7 @@ function ClockInForm({
   locationBlocked?: boolean;
   onOpenLocationGuide: () => void;
   onSubmit: (e: FormEvent) => void;
+  onClearProfile: () => void;
   onLostPhone: () => void;
 }) {
   const field = (key: keyof ClockProfile) => ({
@@ -1191,6 +1199,31 @@ function ClockInForm({
           maxLength={300}
         />
       </label>
+      {(profile.firstName ||
+        profile.lastName ||
+        profile.email ||
+        profile.market ||
+        profile.address) ? (
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6 }}>
+          <button
+            type="button"
+            disabled={Boolean(busy)}
+            onClick={onClearProfile}
+            style={{
+              background: "transparent",
+              border: "none",
+              padding: "6px 2px",
+              fontSize: 12,
+              fontWeight: 600,
+              color: "#57534e",
+              textDecoration: "underline",
+              cursor: "pointer",
+            }}
+          >
+            Clear saved info
+          </button>
+        </div>
+      ) : null}
       {locationBlocked ? (
         <div
           role="status"

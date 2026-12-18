@@ -17,6 +17,7 @@ import React, {
   useState,
 } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { toSafeExternalHref, toSafeHref } from "@/utils/safeUrl";
 import {
   useLazyLoadQuery,
   useMutation,
@@ -1859,9 +1860,9 @@ const PlanScheduleSection: React.FC<{
                           </span>
                         ) : null}
                         {tracking ? (
-                          r.carrierTrackingUrl ? (
+                          toSafeExternalHref(r.carrierTrackingUrl) ? (
                             <a
-                              href={r.carrierTrackingUrl}
+                              href={toSafeExternalHref(r.carrierTrackingUrl) ?? undefined}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium mono px-2 py-0.5 rounded-md no-underline hover:underline"
@@ -1903,9 +1904,9 @@ const PlanScheduleSection: React.FC<{
                                 ? ` · ${r.caseDropDeliveryProof.recipientName}`
                                 : ""}
                             </span>
-                            {r.caseDropDeliveryProof.photoUrl ? (
+                            {toSafeHref(r.caseDropDeliveryProof.photoUrl) ? (
                               <a
-                                href={r.caseDropDeliveryProof.photoUrl}
+                                href={toSafeHref(r.caseDropDeliveryProof.photoUrl) ?? undefined}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 text-[11px] font-medium underline underline-offset-2"
@@ -2652,9 +2653,9 @@ const PlanScheduleSection: React.FC<{
                 }}
               >
                 <span className="mono truncate">{qrTarget.tracking}</span>
-                {qrTarget.trackingUrl ? (
+                {toSafeExternalHref(qrTarget.trackingUrl) ? (
                   <a
-                    href={qrTarget.trackingUrl}
+                    href={toSafeExternalHref(qrTarget.trackingUrl) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-semibold shrink-0 underline"

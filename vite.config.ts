@@ -93,6 +93,7 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(packageJson.version),
   },
   build: {
+    sourcemap: false,
     // Lift the warn threshold but more importantly split the giant
     // shared bundle into purpose-built chunks so cold-load only pulls
     // what the route needs. Pre-fix: 2.7MB single index chunk. Post-

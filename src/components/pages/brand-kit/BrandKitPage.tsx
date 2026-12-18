@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useState } from "react";
 import { useSearchParams } from "react-router";
+import { toSafeHref } from "@/utils/safeUrl";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   Aperture,
@@ -576,10 +577,10 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 {idealSetupResource ? "Regenerate" : "Generate"}
               </button>
             </div>
-            {idealSetupResource ? (
+            {idealSetupResource && toSafeHref(idealSetupResource.url) ? (
               <div className="space-y-2">
                 <a
-                  href={idealSetupResource.url}
+                  href={toSafeHref(idealSetupResource.url) ?? undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="block rounded-xl overflow-hidden border"
@@ -635,9 +636,9 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               </span>
             </div>
 
-            {kit.trainingUrl ? (
+            {toSafeHref(kit.trainingUrl) ? (
               <a
-                href={kit.trainingUrl}
+                href={toSafeHref(kit.trainingUrl) ?? undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-between gap-3 rounded-xl p-3 text-sm transition hover:opacity-90 no-underline"
@@ -662,10 +663,13 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               </p>
             ) : (
               <ul className="space-y-2 list-none p-0 m-0">
-                {kit.prepLinks.map((link, idx) => (
+                {kit.prepLinks.map((link, idx) => {
+                  const safePrepHref = toSafeHref(link.url);
+                  if (!safePrepHref) return null;
+                  return (
                   <li key={`${link.url}-${idx}`}>
                     <a
-                      href={link.url}
+                      href={safePrepHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-start justify-between gap-3 rounded-xl p-3 transition hover:opacity-95 no-underline"
@@ -709,7 +713,8 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                       />
                     </a>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </section>

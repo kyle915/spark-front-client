@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { toSafeExternalHref, toSafeHref } from "@/utils/safeUrl";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { CountReel } from "@/motion/CountReel";
@@ -319,17 +320,19 @@ const ShareLink: React.FC<{ slug: string }> = ({ slug }) => {
           "Copy"
         )}
       </button>
-      <a
-        href={url}
-        target="_blank"
-        rel="noreferrer"
-        onClick={(e) => e.stopPropagation()}
-        className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center gap-1 no-underline"
-        style={ghostButton}
-      >
-        <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
-        <span>Open</span>
-      </a>
+      {toSafeHref(url) ? (
+        <a
+          href={toSafeHref(url) ?? undefined}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center gap-1 no-underline"
+          style={ghostButton}
+        >
+          <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
+          <span>Open</span>
+        </a>
+      ) : null}
     </div>
   );
 };
@@ -762,17 +765,17 @@ const ReceiptCard: React.FC<{
             borderRight: "1px solid var(--spark-border)",
           }}
         >
-          {receipt.publicUrl ? (
+          {toSafeHref(receipt.publicUrl) ? (
             <a
-              href={receipt.publicUrl}
+              href={toSafeHref(receipt.publicUrl) ?? undefined}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="absolute inset-0"
               title="Open full image"
             >
               <RecapPhotoImg
-                displayUrl={receipt.publicUrl}
-                rawUrl={receipt.publicUrl}
+                displayUrl={receipt.publicUrl ?? ""}
+                rawUrl={receipt.publicUrl ?? ""}
                 width="full"
                 alt="Receipt"
                 className="w-full h-full object-cover"
@@ -1005,11 +1008,11 @@ const ReceiptCard: React.FC<{
                 mark it paid.
               </p>
               <div className="flex flex-wrap gap-2 justify-end">
-                {receipt.payoutLink ? (
+                {toSafeExternalHref(receipt.payoutLink) ? (
                   <a
-                    href={receipt.payoutLink}
+                    href={toSafeExternalHref(receipt.payoutLink) ?? undefined}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 no-underline"
                     style={limeButton}
                   >
@@ -1372,15 +1375,17 @@ const ReceiptQuickInspectCockpit: React.FC<{
                   );
                 })}
               </div>
-              <a
-                href={active.publicUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs underline text-spark-secondary hover:text-spark-text"
-              >
-                <span>Original</span>
-                <ExternalLink size={11} strokeWidth={1.85} aria-hidden />
-              </a>
+              {toSafeHref(active.publicUrl) ? (
+                <a
+                  href={toSafeHref(active.publicUrl) ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs underline text-spark-secondary hover:text-spark-text"
+                >
+                  <span>Original</span>
+                  <ExternalLink size={11} strokeWidth={1.85} aria-hidden />
+                </a>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -1560,11 +1565,11 @@ const ReceiptQuickInspectCockpit: React.FC<{
 
           {active.status === "validated" && !active.paidAt && (
             <div className="flex flex-wrap items-center gap-2">
-              {active.payoutLink && (
+              {toSafeExternalHref(active.payoutLink) && (
                 <a
-                  href={active.payoutLink}
+                  href={toSafeExternalHref(active.payoutLink) ?? undefined}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="px-3 py-2 rounded-xl text-xs font-semibold no-underline border border-spark-border bg-transparent text-spark-text inline-flex items-center gap-1"
                 >
                   <span>Open PayPal.Me</span>

@@ -138,9 +138,12 @@ function visitSlots(value: unknown): VisitSlot[] {
   return slots.length > 0 ? slots : [{ date: "", startTime: "12:00", endTime: "16:00" }];
 }
 
+export const PUBLIC_FORM_DRAFT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
 export function readPublicFormDraft(
   slug: string,
   storage: DraftStorage = liveDraftStorage(),
+  nowMs: number = Date.now(),
 ): PublicFormDraft | null {
   if (!slug.trim()) return null;
   try {
@@ -148,6 +151,14 @@ export function readPublicFormDraft(
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PublicFormDraft>;
     if (!parsed || parsed.v !== 1 || parsed.slug !== slug) return null;
+    if (
+      typeof parsed.savedAt === "number" &&
+      parsed.savedAt > 0 &&
+      nowMs - parsed.savedAt > PUBLIC_FORM_DRAFT_TTL_MS
+    ) {
+      storage.removeItem(publicFormDraftKey(slug));
+      return null;
+    }
     const draft: PublicFormDraft = {
       v: 1,
       slug,

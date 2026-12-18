@@ -3,6 +3,7 @@ import { BookOpen, MessageSquare, Paperclip, X } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import environment from "@/api/relay/environment";
+import { toSafeHref } from "@/utils/safeUrl";
 import useSparkRole from "@/hooks/useSparkRole";
 import { ChatThreadQuery } from "@/api/queries/ChatThreadQuery";
 import type { ChatThreadQuery as ChatThreadQueryType } from "@api/queries/__generated__/ChatThreadQuery.graphql";
@@ -89,17 +90,19 @@ const MessageAttachments: React.FC<{
   return (
     <div className="flex flex-col gap-2 mt-1">
       {items.map((a) => {
+        const safeAttachmentHref = toSafeHref(a.url);
+        if (!safeAttachmentHref) return null;
         if (a.kind === "image") {
           return (
             <a
               key={a.uuid}
-              href={a.url ?? "#"}
+              href={safeAttachmentHref}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               style={{ display: "block" }}
             >
               <img
-                src={a.url ?? ""}
+                src={safeAttachmentHref}
                 alt={a.originalFilename ?? "attachment"}
                 style={{
                   maxWidth: 220,
@@ -115,9 +118,9 @@ const MessageAttachments: React.FC<{
         return (
           <a
             key={a.uuid}
-            href={a.url ?? "#"}
+            href={safeAttachmentHref}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs"
             style={{
               background: mine ? "rgba(var(--spark-bg-rgb),0.12)" : "rgba(var(--spark-ink-rgb),0.07)",

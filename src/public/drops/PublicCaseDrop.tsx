@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { toSafeExternalHref } from "@/utils/safeUrl";
 import {
   Camera,
   CheckCircle2,
@@ -183,9 +184,9 @@ export const CaseDropCardView: React.FC<{
               </span>
             ))}
             {info.tracking ? (
-              info.tracking.trackingUrl ? (
+              toSafeExternalHref(info.tracking.trackingUrl) ? (
                 <a
-                  href={info.tracking.trackingUrl}
+                  href={toSafeExternalHref(info.tracking.trackingUrl) ?? undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold no-underline hover:underline"

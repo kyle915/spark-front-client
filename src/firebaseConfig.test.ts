@@ -14,6 +14,7 @@ type RedirectRule = { source: string; destination: string; type: number };
 type HostingTarget = {
   target: string;
   public: string;
+  ignore?: string[];
   rewrites?: RewriteRule[];
   headers?: HeaderRule[];
   redirects?: RedirectRule[];
@@ -57,11 +58,23 @@ function headerMapFor(rule: HeaderRule): Map<string, string> {
 }
 
 describe("firebase.json R3 security headers, R4 split caching & R6b edge CDN", () => {
-  it("preserves the spark redirect target intact", () => {
+  it("preserves the spark redirect target intact with security headers", () => {
     const config = loadFirebaseJson();
     const spark = config.hosting.find((h) => h.target === "spark");
     expect(spark).toBeDefined();
     expect(spark?.public).toBe("hosting/spark-redirect");
+    expect(spark?.ignore).toContain("**/*.map");
+    const sparkGlobal = spark?.headers?.find((r) => r.source === "**");
+    expect(sparkGlobal).toBeDefined();
+    const sparkHeaders = headerMapFor(sparkGlobal!);
+    expect(sparkHeaders.get("strict-transport-security")).toBe(
+      "max-age=31536000; includeSubDomains; preload",
+    );
+    expect(sparkHeaders.get("x-content-type-options")).toBe("nosniff");
+    expect(sparkHeaders.get("x-frame-options")).toBe("DENY");
+    expect(sparkHeaders.get("referrer-policy")).toBe(
+      "strict-origin-when-cross-origin",
+    );
     expect(spark?.redirects).toEqual([
       {
         source: "/",
@@ -175,17 +188,17 @@ describe("firebase.json R3 security headers, R4 split caching & R6b edge CDN", (
           "https://api.igniteproductions.co",
           "https://*.igniteproductions.co",
           "https://spark-api-new-490085168610.us-central1.run.app",
-          "https://*.run.app",
           "https://accounts.google.com",
           "https://maps.googleapis.com",
           "https://places.googleapis.com",
           "https://maps.gstatic.com",
           "https://storage.googleapis.com",
-          "https://*.googleapis.com",
           "https://photon.komoot.io",
           "https://api.open-meteo.com",
         ]),
       );
+      expect(directives.get("connect-src")).not.toContain("https://*.run.app");
+      expect(directives.get("connect-src")).not.toContain("https://*.googleapis.com");
       expect(directives.get("worker-src")).toEqual(["'self'", "blob:"]);
       expect(directives.get("manifest-src")).toEqual(["'self'", "blob:"]);
       expect(directives.get("media-src")).toEqual(
@@ -194,28 +207,30 @@ describe("firebase.json R3 security headers, R4 split caching & R6b edge CDN", (
           "blob:",
           "data:",
           "https://storage.googleapis.com",
-          "https://*.googleapis.com",
-          "https://*.run.app",
+          "https://spark-api-new-490085168610.us-central1.run.app",
           "https://api.igniteproductions.co",
           "https://*.igniteproductions.co",
         ]),
       );
+      expect(directives.get("media-src")).not.toContain("https://*.run.app");
+      expect(directives.get("media-src")).not.toContain("https://*.googleapis.com");
       expect(directives.get("frame-src")).toEqual(
         expect.arrayContaining([
           "'self'",
           "blob:",
           "https://accounts.google.com",
           "https://storage.googleapis.com",
-          "https://*.googleapis.com",
           "https://api.igniteproductions.co",
           "https://*.igniteproductions.co",
-          "https://*.run.app",
+          "https://spark-api-new-490085168610.us-central1.run.app",
           "https://www.youtube-nocookie.com",
           "https://www.youtube.com",
           "https://player.vimeo.com",
           "https://drive.google.com",
         ]),
       );
+      expect(directives.get("frame-src")).not.toContain("https://*.run.app");
+      expect(directives.get("frame-src")).not.toContain("https://*.googleapis.com");
       expect(directives.get("frame-ancestors")).toEqual(["'self'"]);
       expect(directives.get("object-src")).toEqual(["'none'"]);
       expect(directives.get("base-uri")).toEqual(["'self'"]);
@@ -224,7 +239,26 @@ describe("firebase.json R3 security headers, R4 split caching & R6b edge CDN", (
         "https://accounts.google.com",
       ]);
 
-      // /training/**/*.html CSP override must sit AFTER ** so field-guide.html can unpack blobs
+      // Admin target must also opt out of indexing globally
+      if (targetName === "admin") {
+        expect(headers.get("x-robots-tag")).toBe("noindex, nofollow");
+      }
+
+      // Source maps must never be uploaded to Firebase Hosting
+      expect(target?.ignore).toContain("**/*.map");
+
+      // Tokenized public & magic routes must suppress Referer leaks and indexing
+      const tokenizedRule = rules.find(
+        (r) =>
+          r.source ===
+          "/@(magic|r|pitch|clock|approve|invoice|report|drop|rescue|jobs)/**",
+      );
+      expect(tokenizedRule).toBeDefined();
+      const tokenizedHeaders = headerMapFor(tokenizedRule!);
+      expect(tokenizedHeaders.get("referrer-policy")).toBe("no-referrer");
+      expect(tokenizedHeaders.get("x-robots-tag")).toBe("noindex, nofollow");
+
+      // /training/**/*.html CSP override must sit AFTER ** and isolate into a sandboxed origin
       const trainingHtmlIdx = rules.findIndex(
         (r) => r.source === "/training/**/*.html",
       );
@@ -232,6 +266,16 @@ describe("firebase.json R3 security headers, R4 split caching & R6b edge CDN", (
       const trainingCsp =
         headerMapFor(rules[trainingHtmlIdx]!).get("content-security-policy") ?? "";
       const trainingDirectives = parseCspDirectives(trainingCsp);
+      expect(trainingDirectives.get("sandbox")).toEqual(
+        expect.arrayContaining([
+          "allow-scripts",
+          "allow-popups",
+          "allow-downloads",
+        ]),
+      );
+      expect(trainingDirectives.get("sandbox")).not.toContain(
+        "allow-same-origin",
+      );
       expect(trainingDirectives.get("script-src")).toEqual(
         expect.arrayContaining(["'self'", "'unsafe-inline'", "'unsafe-eval'", "blob:"]),
       );
@@ -313,9 +357,7 @@ describe("firebase.json R3 security headers, R4 split caching & R6b edge CDN", (
         headerValue("/.well-known/apple-app-site-association", "cache-control"),
       ).toBe("no-cache, no-store, must-revalidate");
 
-      expect(headerValue("/api/public/img/thumb", "cache-control")).toBe(
-        "public, max-age=31536000, s-maxage=31536000, immutable",
-      );
+      expect(rules.find((r) => r.source === "/api/public/img/thumb")).toBeUndefined();
     }
 
     const clientRules =

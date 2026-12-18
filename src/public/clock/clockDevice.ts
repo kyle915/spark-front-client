@@ -21,7 +21,13 @@ export type GpsReading = {
   gpsStatus: GpsStatus;
 };
 
-type Stored = { sessionToken?: string | null; profile?: Partial<ClockProfile> };
+type Stored = {
+  sessionToken?: string | null;
+  profile?: Partial<ClockProfile>;
+  savedAt?: number;
+};
+
+export const CLOCK_PROFILE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 export const EMPTY_PROFILE: ClockProfile = {
   firstName: "",
@@ -33,11 +39,27 @@ export const EMPTY_PROFILE: ClockProfile = {
 
 const key = (token: string) => `spark-clock:${token}`;
 
-function read(token: string): Stored {
+function read(token: string, nowMs: number = Date.now()): Stored {
   try {
     const raw = window.localStorage.getItem(key(token));
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-    return parsed && typeof parsed === "object" ? (parsed as Stored) : {};
+    if (!parsed || typeof parsed !== "object") return {};
+    const stored = parsed as Stored;
+    if (
+      typeof stored.savedAt === "number" &&
+      Number.isFinite(stored.savedAt) &&
+      nowMs - stored.savedAt > CLOCK_PROFILE_TTL_MS
+    ) {
+      // Preserve an active sessionToken if present, but expire stale personal profile fields.
+      if (stored.sessionToken) {
+        const trimmed: Stored = { sessionToken: stored.sessionToken };
+        write(token, trimmed);
+        return trimmed;
+      }
+      window.localStorage.removeItem(key(token));
+      return {};
+    }
+    return stored;
   } catch {
     return {};
   }
@@ -51,8 +73,11 @@ function write(token: string, next: Stored): void {
   }
 }
 
-export function loadDevice(token: string): { sessionToken: string | null; profile: ClockProfile } {
-  const stored = read(token);
+export function loadDevice(
+  token: string,
+  nowMs: number = Date.now(),
+): { sessionToken: string | null; profile: ClockProfile } {
+  const stored = read(token, nowMs);
   const profile = { ...EMPTY_PROFILE };
   for (const field of Object.keys(EMPTY_PROFILE) as (keyof ClockProfile)[]) {
     const value = stored.profile?.[field];
@@ -65,8 +90,25 @@ export function saveSessionToken(token: string, sessionToken: string | null): vo
   write(token, { ...read(token), sessionToken });
 }
 
-export function saveProfile(token: string, profile: ClockProfile): void {
-  write(token, { ...read(token), profile });
+export function saveProfile(
+  token: string,
+  profile: ClockProfile,
+  nowMs: number = Date.now(),
+): void {
+  write(token, { ...read(token, nowMs), profile, savedAt: nowMs });
+}
+
+export function clearSavedProfile(token: string): void {
+  const current = read(token);
+  if (current.sessionToken) {
+    write(token, { sessionToken: current.sessionToken });
+    return;
+  }
+  try {
+    window.localStorage.removeItem(key(token));
+  } catch {
+    /* private mode */
+  }
 }
 
 export function gpsStatusForError(code: number | undefined): GpsStatus {

@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { toSafeExternalHref } from "@/utils/safeUrl";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -2007,9 +2008,9 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                         <div className="flex items-center gap-2 text-xs">
                           <Truck size={13} />
                           <span className="mono">{kit.trackingNumber}</span>
-                          {kit.trackingUrl ? (
+                          {toSafeExternalHref(kit.trackingUrl) ? (
                             <a
-                              href={kit.trackingUrl}
+                              href={toSafeExternalHref(kit.trackingUrl) ?? undefined}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 underline font-semibold"
@@ -2196,9 +2197,9 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                       <span>{m.note || m.eventName || "—"}</span>
                       {m.trackingNumber ? (
                         <span className="ml-2 mono text-[11px]">
-                          {m.trackingUrl ? (
+                          {toSafeExternalHref(m.trackingUrl) ? (
                             <a
-                              href={m.trackingUrl}
+                              href={toSafeExternalHref(m.trackingUrl) ?? undefined}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="underline"

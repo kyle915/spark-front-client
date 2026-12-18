@@ -83,8 +83,14 @@ let refreshInFlight: Promise<string | null> | null = null;
 /**
  * Single-flight JWT refresh so concurrent requests hitting an expired token
  * share one refreshToken network round-trip.
+ *
+ * Non-destructive on transient failures: offline drops, timeouts, 429 rate
+ * limits, and 5xx gateway errors (e.g. Cloud Run cold starts) return `null`
+ * without wiping `@token` / `@refreshToken` so users aren't kicked to login.
+ * Only definitive auth rejections (HTTP 401/403, missing refresh token, or an
+ * explicit HTTP 200 GraphQL refusal) clear credentials and log out.
  */
-async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
 
   const { refreshToken, logout } = useAuthStore.getState();
@@ -110,7 +116,36 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
           }),
         },
       );
-      const refreshResult = await refreshResponse.json();
+
+      // Definitive auth rejection — revoke local session.
+      if (refreshResponse.status === 401 || refreshResponse.status === 403) {
+        logout();
+        useAlertStore
+          .getState()
+          .showAlert("Session expired. Please login again.", "error");
+        return null;
+      }
+
+      // Transient gateway / rate-limit failure — preserve stored tokens.
+      if (refreshResponse.status === 429 || refreshResponse.status >= 500) {
+        return null;
+      }
+
+      let refreshResult: {
+        data?: {
+          refreshToken?: {
+            success?: boolean;
+            token?: { token?: string | null } | null;
+          } | null;
+        };
+      } | null = null;
+      try {
+        refreshResult = await refreshResponse.json();
+      } catch {
+        // Non-JSON proxy/edge error body — treat as transient, do not log out.
+        return null;
+      }
+
       const refreshData = refreshResult?.data?.refreshToken;
       if (refreshData?.success && refreshData?.token?.token) {
         const newToken: string = refreshData.token.token;
@@ -121,12 +156,17 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
         });
         return newToken;
       }
-      throw new Error("Refresh failed");
+
+      // Server answered cleanly (HTTP 2xx) and explicitly refused the refresh token.
+      if (refreshResponse.ok) {
+        logout();
+        useAlertStore
+          .getState()
+          .showAlert("Session expired. Please login again.", "error");
+      }
+      return null;
     } catch {
-      logout();
-      useAlertStore
-        .getState()
-        .showAlert("Session expired. Please login again.", "error");
+      // Network error / offline / timeout — preserve session tokens for retry.
       return null;
     } finally {
       refreshInFlight = null;

@@ -343,7 +343,7 @@ const Inner: React.FC = () => {
       csvFile.text(),
       import("xlsx"),
     ]);
-    const wb = XLSX.read(text, { type: "string" });
+    const wb = XLSX.read(text, { type: "string", sheetRows: 5000 });
     // Rename the first sheet to "Requests" so it matches the backend
     // template convention regardless of what the source CSV calls it.
     if (wb.SheetNames.length > 0 && wb.SheetNames[0] !== "Requests") {
@@ -367,12 +367,16 @@ const Inner: React.FC = () => {
       showAlert("Pick a .xlsx, .xls, or .csv file.", "warning");
       return;
     }
+    if (f.size > 10 * 1024 * 1024) {
+      showAlert("Spreadsheet is too large (10 MB maximum). Split the file and try again.", "warning");
+      return;
+    }
 
     try {
       const XLSX = await import("xlsx");
       const wb = isCsv
-        ? XLSX.read(await f.text(), { type: "string" })
-        : XLSX.read(await f.arrayBuffer(), { type: "array" });
+        ? XLSX.read(await f.text(), { type: "string", sheetRows: 5000 })
+        : XLSX.read(await f.arrayBuffer(), { type: "array", sheetRows: 5000 });
 
       const sheetNames = wb.SheetNames.filter(Boolean);
       if (sheetNames.length === 0) {

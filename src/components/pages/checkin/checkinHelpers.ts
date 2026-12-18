@@ -228,13 +228,33 @@ export type Identity = {
   lastEventTypeId?: string;
 };
 export const IDENTITY_KEY = (code: string) => `@spark.checkin.who/${code}`;
+export const IDENTITY_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
-export const readIdentity = (code: string): Identity => {
+export const clearIdentity = (code: string): void => {
+  try {
+    window.localStorage.removeItem(IDENTITY_KEY(code));
+  } catch {
+    /* private mode */
+  }
+};
+
+export const readIdentity = (
+  code: string,
+  nowMs: number = Date.now(),
+): Identity => {
   const empty: Identity = { firstName: "", lastName: "", phone: "", email: "" };
   try {
     const raw = window.localStorage.getItem(IDENTITY_KEY(code));
     if (!raw) return empty;
-    const p = JSON.parse(raw) as Partial<Identity>;
+    const p = JSON.parse(raw) as Partial<Identity> & { savedAt?: unknown };
+    if (
+      typeof p.savedAt === "number" &&
+      Number.isFinite(p.savedAt) &&
+      nowMs - p.savedAt > IDENTITY_TTL_MS
+    ) {
+      clearIdentity(code);
+      return empty;
+    }
     return {
       firstName: p.firstName || "",
       lastName: p.lastName || "",
@@ -248,9 +268,16 @@ export const readIdentity = (code: string): Identity => {
   }
 };
 
-export const writeIdentity = (code: string, who: Identity): void => {
+export const writeIdentity = (
+  code: string,
+  who: Identity,
+  nowMs: number = Date.now(),
+): void => {
   try {
-    window.localStorage.setItem(IDENTITY_KEY(code), JSON.stringify(who));
+    window.localStorage.setItem(
+      IDENTITY_KEY(code),
+      JSON.stringify({ ...who, savedAt: nowMs }),
+    );
   } catch {
     /* private mode / quota — prefill is a convenience, never required */
   }

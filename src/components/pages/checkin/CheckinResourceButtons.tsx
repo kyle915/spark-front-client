@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { toSafeHref } from "@/utils/safeUrl";
 import type { CheckinResource } from "./checkinTypes";
 import { resourceCard } from "./checkinStyles";
 
@@ -189,17 +190,17 @@ export default function CheckinResourceButtons({
             >
               {body}
             </button>
-          ) : (
+          ) : toSafeHref(r.url) ? (
             <a
               key={`${r.url}-${i}`}
-              href={r.url}
+              href={toSafeHref(r.url) ?? undefined}
               target="_blank"
               rel="noopener noreferrer"
               style={resourceCard(accent)}
             >
               {body}
             </a>
-          );
+          ) : null;
         })}
       </div>
       {viewing ? (

@@ -16,6 +16,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   contrast-mobile:
     runs-on: ubuntu-latest
@@ -32,14 +35,28 @@ jobs:
       - name: Install deps
         run: npm ci
 
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        env:
+          CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" != "true" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium
+          fi
 
       - name: Build preview bundle for E2E
         run: npm run build:e2e
 
       - name: Contrast + mobile viewport guardrails
-        run: npm run test:e2e
+        run: npx playwright test e2e/contrast-mobile-guardrails.spec.ts
         env:
           CI: "true"
 

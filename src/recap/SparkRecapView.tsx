@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { toSafeHref } from "@/utils/safeUrl";
 import {
   ArrowLeftRight,
   CalendarPlus,
@@ -1760,8 +1761,9 @@ const SparkRecapInner: React.FC<{
                       onCompleted: (res) => {
                         if (res.generateRecapPdf?.success) {
                           const file = res.generateRecapPdf.recapFile?.file;
-                          if (file) {
-                            window.open(recapFileUrl(file), "_blank");
+                          const safePdfUrl = file ? toSafeHref(recapFileUrl(file)) : null;
+                          if (safePdfUrl) {
+                            window.open(safePdfUrl, "_blank", "noopener,noreferrer");
                           }
                           setPdfDoneCount((c) => c + 1);
                           showAlert("PDF ready.", "success");

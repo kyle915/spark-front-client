@@ -2,6 +2,7 @@ import { Suspense, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { ClockLinksQuery } from "@/api/queries/ClockLinksQuery";
+import { toSafeHref } from "@/utils/safeUrl";
 import { ClockSessionsQuery } from "@/api/queries/ClockSessionsQuery";
 import type { ClockLinksQuery as ClockLinksQueryType } from "@api/queries/__generated__/ClockLinksQuery.graphql";
 import type { ClockSessionsQuery as ClockSessionsQueryType } from "@api/queries/__generated__/ClockSessionsQuery.graphql";
@@ -258,9 +259,10 @@ function SessionsTable({ linkId, refreshKey, onChanged }: { linkId: string; refr
     );
   }
 
-  const gpsCell = (url: string | null | undefined, status: string | null | undefined, accuracy: number | null | undefined) =>
-    url ? (
-      <a href={url} target="_blank" rel="noreferrer" style={{ color: "var(--spark-lime)" }}>
+  const gpsCell = (url: string | null | undefined, status: string | null | undefined, accuracy: number | null | undefined) => {
+    const safeUrl = toSafeHref(url);
+    return safeUrl ? (
+      <a href={safeUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--spark-lime)" }}>
         Map{accuracy != null ? ` ±${Math.round(accuracy)}m` : ""}
       </a>
     ) : status ? (
@@ -268,6 +270,7 @@ function SessionsTable({ linkId, refreshKey, onChanged }: { linkId: string; refr
     ) : (
       "—"
     );
+  };
 
   return (
     <div className="overflow-x-auto mt-3">
@@ -413,11 +416,13 @@ function LinkCard({ link, serviceAccountEmail, bump, refreshKey }: { link: Link;
           <button type="button" onClick={copy} className="px-3 py-2 rounded-xl text-sm font-semibold" style={limeBtn}>
             Copy link
           </button>
-          <a href={link.url} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl text-sm font-semibold" style={ghostBtn}>
-            Open page
-          </a>
-          {link.sheetUrl ? (
-            <a href={link.sheetUrl} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl text-sm font-semibold" style={ghostBtn}>
+          {toSafeHref(link.url) ? (
+            <a href={toSafeHref(link.url) ?? undefined} target="_blank" rel="noopener noreferrer" className="px-3 py-2 rounded-xl text-sm font-semibold" style={ghostBtn}>
+              Open page
+            </a>
+          ) : null}
+          {toSafeHref(link.sheetUrl) ? (
+            <a href={toSafeHref(link.sheetUrl) ?? undefined} target="_blank" rel="noopener noreferrer" className="px-3 py-2 rounded-xl text-sm font-semibold" style={ghostBtn}>
               Open sheet
             </a>
           ) : null}

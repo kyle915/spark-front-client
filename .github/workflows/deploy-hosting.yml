@@ -50,6 +50,9 @@ concurrency:
 # producing `could not find site "spark-new-admin" for project "***"`.
 # Hardcoding it as a workflow-level env so every step has a single
 # source of truth.
+permissions:
+  contents: read
+
 env:
   FIREBASE_PROJECT_ID: spark-479222
   GOOGLE_CLOUD_QUOTA_PROJECT: spark-479222
@@ -68,7 +71,7 @@ jobs:
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
 
       - name: Require Vite build secrets
         env:
@@ -103,15 +106,17 @@ jobs:
           VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
 
       - name: Install Firebase CLI
-        run: npm install -g firebase-tools@latest
+        run: npm install -g firebase-tools@16.0.0
 
       # Service-account JSON → file on disk → ADC pickup. Same secret
       # the FirebaseExtended action used; no new env required.
       - name: Set up Firebase auth
+        env:
+          FIREBASE_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DENO }}
         run: |
-          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_DENO }}' > "$HOME/firebase-key.json"
+          (umask 077 && printf '%s' "$FIREBASE_SA_KEY" > "$HOME/firebase-key.json")
           echo "GOOGLE_APPLICATION_CREDENTIALS=$HOME/firebase-key.json" >> "$GITHUB_ENV"
-          python3 -c "import json; print('CI SA:', json.load(open('$HOME/firebase-key.json'))['client_email'])"
+          python3 -c "import json, os; print('CI SA:', json.load(open(os.path.expanduser('~/firebase-key.json')))['client_email'])"
 
       # Explicitly register the target → resource mapping in CI's
       # project context so `--only hosting:admin / hosting:client`
@@ -120,14 +125,14 @@ jobs:
       # CLI then has the mapping it needs.
       - name: Apply hosting targets
         run: |
-          firebase target:apply hosting admin spark-new-admin --project "${{ env.FIREBASE_PROJECT_ID }}" --non-interactive
-          firebase target:apply hosting client spark-new-client --project "${{ env.FIREBASE_PROJECT_ID }}" --non-interactive
+          firebase target:apply hosting admin spark-new-admin --project "$FIREBASE_PROJECT_ID" --non-interactive
+          firebase target:apply hosting client spark-new-client --project "$FIREBASE_PROJECT_ID" --non-interactive
 
       - name: Deploy hosting:admin (spark-new-admin)
-        run: firebase deploy --only hosting:admin --project "${{ env.FIREBASE_PROJECT_ID }}" --non-interactive
+        run: firebase deploy --only hosting:admin --project "$FIREBASE_PROJECT_ID" --non-interactive
 
       - name: Deploy hosting:client (spark-new-client)
-        run: firebase deploy --only hosting:client --project "${{ env.FIREBASE_PROJECT_ID }}" --non-interactive
+        run: firebase deploy --only hosting:client --project "$FIREBASE_PROJECT_ID" --non-interactive
 
       - name: Clean up Firebase auth file
         if: always()

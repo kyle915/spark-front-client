@@ -15,6 +15,11 @@ import { cleanAccountListBeforeUpload } from "./accountMapIntelApi";
 
 /** Read a file into rows. Rejects with a sentence a person can act on. */
 async function readFile(file: File): Promise<UploadedAccount[]> {
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error(
+      "That file is larger than 10 MB. Split it into smaller batches and upload again.",
+    );
+  }
   if (file.name.toLowerCase().endsWith(".csv")) {
     const { default: Papa } = await import("papaparse");
     return new Promise((resolve, reject) => {
@@ -31,7 +36,7 @@ async function readFile(file: File): Promise<UploadedAccount[]> {
     file.arrayBuffer(),
     import("xlsx"),
   ]);
-  const wb = XLSX.read(buf);
+  const wb = XLSX.read(buf, { sheetRows: 5000 });
   const sheet = wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json<Record<string, string | number>>(sheet, {
     defval: "",

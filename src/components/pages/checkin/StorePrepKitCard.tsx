@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { toSafeHref } from "@/utils/safeUrl";
 import { card, helperText, hexRelativeLuminance } from "./checkinStyles";
 import { useFieldLocale } from "./fieldLocale";
 import {
@@ -828,12 +829,15 @@ export function StorePrepKitCard({
               >
                 BA materials
               </p>
-              {kit.resources.map((r, i) => (
+              {kit.resources.map((r, i) => {
+                const safeResourceHref = toSafeHref(r.url);
+                if (!safeResourceHref) return null;
+                return (
                 <a
                   key={`${r.url}-${i}`}
-                  href={r.url}
+                  href={safeResourceHref}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   style={{
                     display: "block",
                     padding: "10px 12px",
@@ -867,7 +871,8 @@ export function StorePrepKitCard({
                     </span>
                   ) : null}
                 </a>
-              ))}
+                );
+              })}
             </div>
           ) : null}
         </div>

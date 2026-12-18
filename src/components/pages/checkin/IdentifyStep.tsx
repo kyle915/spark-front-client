@@ -29,6 +29,7 @@ import {
   CHECKIN_MAX_FUTURE_DAYS,
   CHECKIN_MAX_PAST_DAYS,
   apiOrigin,
+  clearIdentity,
   fmtDay,
   fmtTime,
   normalizePlace,
@@ -1342,11 +1343,11 @@ export default function IdentifyStep({
         <p style={{ fontSize: 12, lineHeight: 1.45, margin: "6px 0 0", color: "#57534e" }}>
           Ignite may text this number about your shift and recap. Msg frequency varies; msg &amp; data rates may
           apply. Reply STOP to opt out, HELP for help. By continuing you agree to the{" "}
-          <a href="/terms-of-service#sms" target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>
+          <a href="/terms-of-service#sms" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>
             Terms
           </a>{" "}
           and{" "}
-          <a href="/privacy-policy" target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>
+          <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>
             Privacy Policy
           </a>
           .
@@ -1354,6 +1355,33 @@ export default function IdentifyStep({
       )}
       <label htmlFor="checkin-email" style={{ ...label, marginTop: 12 }}>Email (optional)</label>
       <input id="checkin-email" style={{ ...input, marginTop: 0 }} placeholder="Email (optional)" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      {(firstName || lastName || phone || email) ? (
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6 }}>
+          <button
+            type="button"
+            onClick={() => {
+              clearIdentity(code);
+              setFirstName("");
+              setLastName("");
+              setPhone("");
+              setEmail("");
+              setIdentityAsk(null);
+            }}
+            style={{
+              background: "transparent",
+              border: "none",
+              padding: "6px 2px",
+              fontSize: 12,
+              fontWeight: 600,
+              color: "#57534e",
+              textDecoration: "underline",
+              cursor: "pointer",
+            }}
+          >
+            Clear saved info
+          </button>
+        </div>
+      ) : null}
 
       {activeOpenShift ? (
         <div

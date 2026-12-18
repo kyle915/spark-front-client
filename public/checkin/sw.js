@@ -22,7 +22,11 @@ const TRAINING_CACHE = "spark-checkin-training-v1";
 // when a BA opens their check-in card so tap-to-zoom works in dead-zone basements.
 const MEDIA_CACHE = "spark-checkin-media-v1";
 const MEDIA_CACHE_LIMIT = 16;
-const KEEP = [CACHE, PREVIEW_CACHE, TRAINING_CACHE, MEDIA_CACHE];
+// Hashed Vite chunks under /assets/* get their own FIFO-bounded cache so
+// repeated deploys cannot accumulate stale bundles without bound on iOS Safari.
+const ASSETS_CACHE = "spark-checkin-assets-v1";
+const ASSETS_CACHE_LIMIT = 48;
+const KEEP = [CACHE, ASSETS_CACHE, PREVIEW_CACHE, TRAINING_CACHE, MEDIA_CACHE];
 // A navigation that has not answered by now falls back to the cached shell.
 // Network-first with no deadline meant one bar of signal held a reload on a
 // blank white page for as long as the browser cared to wait — exactly when a
@@ -178,10 +182,13 @@ function cachedJsonRequest(request, cacheName) {
   });
 }
 
+function isHashedAsset(url) {
+  return url.origin === self.location.origin && url.pathname.startsWith("/assets/");
+}
+
 function isShellAsset(url) {
   if (url.origin !== self.location.origin) return false;
   return (
-    url.pathname.startsWith("/assets/") ||
     url.pathname.startsWith("/legal/") ||
     url.pathname.startsWith("/fonts/") ||
     url.pathname.startsWith("/checkin/") ||
@@ -212,19 +219,23 @@ function cacheableImage(res) {
   return true;
 }
 
-async function trimMediaCache(cache) {
+async function trimCache(cache, limit) {
   if (!cache || typeof cache.keys !== "function" || typeof cache.delete !== "function") {
     return;
   }
   try {
     const keys = await cache.keys();
-    if (keys.length > MEDIA_CACHE_LIMIT) {
-      const excess = keys.slice(0, keys.length - MEDIA_CACHE_LIMIT);
+    if (keys.length > limit) {
+      const excess = keys.slice(0, keys.length - limit);
       await Promise.all(excess.map((k) => cache.delete(k)));
     }
   } catch {
     /* ignore cache trim errors */
   }
+}
+
+function trimMediaCache(cache) {
+  return trimCache(cache, MEDIA_CACHE_LIMIT);
 }
 
 function cachedMediaRequest(request) {
@@ -331,6 +342,24 @@ self.addEventListener("fetch", (event) => {
 
   if (isPrepMediaImage(request, url)) {
     event.respondWith(cachedMediaRequest(request));
+    return;
+  }
+
+  if (isHashedAsset(url)) {
+    event.respondWith(
+      caches.open(ASSETS_CACHE).then(async (cache) => {
+        const hit = await cache.match(request);
+        if (hit) return hit;
+        const res = await fetch(request);
+        if (res.ok) {
+          void cache
+            .put(request, res.clone())
+            .then(() => trimCache(cache, ASSETS_CACHE_LIMIT))
+            .catch(() => {});
+        }
+        return res;
+      }),
+    );
     return;
   }
 

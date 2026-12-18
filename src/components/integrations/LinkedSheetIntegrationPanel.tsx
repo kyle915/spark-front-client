@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link } from "react-router";
+import { toSafeExternalHref } from "@/utils/safeUrl";
 import { LinkedSheetIntegrationQuery } from "@/api/queries/LinkedSheetIntegrationQuery";
 import type { LinkedSheetIntegrationQuery as LinkedSheetIntegrationQueryType } from "@/api/queries/__generated__/LinkedSheetIntegrationQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
@@ -160,11 +161,11 @@ const LinkedSheetIntegrationPanel: React.FC = () => {
         </div>
       ) : null}
 
-      {hasSheet ? (
+      {hasSheet && toSafeExternalHref(tenant.linkedSheetUrl) ? (
         <a
-          href={tenant.linkedSheetUrl ?? "#"}
+          href={toSafeExternalHref(tenant.linkedSheetUrl) ?? undefined}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           className="inline-flex text-sm font-semibold underline"
           style={{ color: "var(--spark-lime)" }}
         >

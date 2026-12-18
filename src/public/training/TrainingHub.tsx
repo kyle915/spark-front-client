@@ -23,6 +23,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { toSafeEmbedSrc, toSafeHref } from "@/utils/safeUrl";
 import { useParams } from "react-router";
 import { CheckCircle2, Mic, Search, ShieldCheck, X } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
@@ -190,9 +191,12 @@ const KIND_LABEL: Record<ResourceKind, string> = {
 
 const TRAINING_CACHE_PREFIX = "spark:training-hub:v2:";
 const BA_IDENTITY_KEY = "spark:training-ba-identity:v1";
+const BA_IDENTITY_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 function openExternally(url: string) {
-  window.open(url, "_blank", "noopener,noreferrer");
+  const safe = toSafeHref(url);
+  if (!safe) return;
+  window.open(safe, "_blank", "noopener,noreferrer");
 }
 
 function readCachedTrainingHub(code: string): Hub | null {
@@ -219,12 +223,29 @@ function writeCachedTrainingHub(code: string, hub: Hub): void {
   }
 }
 
+function clearSavedIdentity() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(BA_IDENTITY_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 function readSavedIdentity(): { name: string; email: string; phone: string } {
   if (typeof window === "undefined") return { name: "", email: "", phone: "" };
   try {
     const raw = window.localStorage.getItem(BA_IDENTITY_KEY);
     if (!raw) return { name: "", email: "", phone: "" };
     const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (
+      typeof parsed.savedAt === "number" &&
+      Number.isFinite(parsed.savedAt) &&
+      Date.now() - parsed.savedAt > BA_IDENTITY_TTL_MS
+    ) {
+      clearSavedIdentity();
+      return { name: "", email: "", phone: "" };
+    }
     return {
       name: typeof parsed.name === "string" ? parsed.name : "",
       email: typeof parsed.email === "string" ? parsed.email : "",
@@ -238,7 +259,10 @@ function readSavedIdentity(): { name: string; email: string; phone: string } {
 function writeSavedIdentity(val: { name: string; email: string; phone: string }) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(BA_IDENTITY_KEY, JSON.stringify(val));
+    window.localStorage.setItem(
+      BA_IDENTITY_KEY,
+      JSON.stringify({ ...val, savedAt: Date.now() }),
+    );
   } catch {
     /* ignore */
   }
@@ -618,10 +642,10 @@ function ResourceCard({
               preload="metadata"
               style={{ width: "100%", display: "block", maxHeight: "70vh" }}
             />
-          ) : (
+          ) : toSafeEmbedSrc(res.embedUrl ?? res.url) ? (
             <div style={{ position: "relative", paddingTop: "56.25%" }}>
               <iframe
-                src={res.embedUrl ?? res.url}
+                src={toSafeEmbedSrc(res.embedUrl ?? res.url) ?? undefined}
                 title={res.title}
                 allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen"
                 allowFullScreen
@@ -634,7 +658,7 @@ function ResourceCard({
                 }}
               />
             </div>
-          )}
+          ) : null}
         </div>
       ) : null}
     </li>
@@ -1561,7 +1585,7 @@ export default function TrainingHub() {
             </section>
           ) : null}
 
-          {kit?.idealSetupImageUrl ? (
+          {toSafeEmbedSrc(kit?.idealSetupImageUrl) ? (
             <section style={cardSurface} aria-label="Ideal tasting table setup">
               <div
                 style={{
@@ -1599,7 +1623,7 @@ export default function TrainingHub() {
                 </span>
               </div>
               <a
-                href={kit.idealSetupImageUrl}
+                href={toSafeEmbedSrc(kit?.idealSetupImageUrl) ?? undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Open full-size Ideal Tasting Table Setup photo"
@@ -1612,7 +1636,7 @@ export default function TrainingHub() {
                 }}
               >
                 <img
-                  src={kit.idealSetupImageUrl}
+                  src={toSafeEmbedSrc(kit?.idealSetupImageUrl) ?? undefined}
                   alt={`Ideal tasting table setup for ${hub.brandName || "brand"}`}
                   style={{
                     display: "block",
@@ -1622,7 +1646,7 @@ export default function TrainingHub() {
                   }}
                 />
               </a>
-              {kit.idealSetupNote ? (
+              {kit?.idealSetupNote ? (
                 <p
                   style={{
                     margin: "10px 0 0",
@@ -2346,6 +2370,32 @@ export default function TrainingHub() {
                 />
               </div>
             </div>
+            {(baName || baEmail || baPhone) ? (
+              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSavedIdentity();
+                    setBaName("");
+                    setBaEmail("");
+                    setBaPhone("");
+                    setBaStatus(null);
+                  }}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    padding: "6px 2px",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: theme.muted,
+                    textDecoration: "underline",
+                    cursor: "pointer",
+                  }}
+                >
+                  Clear saved info
+                </button>
+              </div>
+            ) : null}
 
             {baStatus ? (
               <div

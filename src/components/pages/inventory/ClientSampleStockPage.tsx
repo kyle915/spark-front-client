@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { AlertTriangle, ArrowUpRight, Copy, Download, Package, Search, Send, Truck, X } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { toSafeExternalHref } from "@/utils/safeUrl";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
@@ -902,9 +903,9 @@ const SampleStockBody: React.FC<{
                     </td>
                     <td className="py-2 px-2 text-right tab-num">{m.quantityAfter}</td>
                     <td className="py-2 pl-3" style={META}>
-                      {m.trackingUrl ? (
+                      {toSafeExternalHref(m.trackingUrl) ? (
                         <a
-                          href={m.trackingUrl}
+                          href={toSafeExternalHref(m.trackingUrl) ?? undefined}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="underline mr-2"

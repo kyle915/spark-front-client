@@ -41,11 +41,13 @@ const IGNITE_HOME = "https://igniteproductions.co";
 const FALLBACK_ACCENT = "#C4D82E";
 const ORANGE = "#EF5A2A";
 const BA_CONTACT_STORAGE_KEY = "spark_public_job_board_ba_contact";
+const BA_CONTACT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 type SavedBaContact = {
   name: string;
   phone: string;
   email: string;
+  savedAt?: number;
 };
 
 function loadSavedBaContact(): SavedBaContact | null {
@@ -57,6 +59,14 @@ function loadSavedBaContact(): SavedBaContact | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SavedBaContact> | null;
     if (!parsed || typeof parsed !== "object") return null;
+    if (
+      typeof parsed.savedAt === "number" &&
+      Number.isFinite(parsed.savedAt) &&
+      Date.now() - parsed.savedAt > BA_CONTACT_TTL_MS
+    ) {
+      window.localStorage.removeItem(BA_CONTACT_STORAGE_KEY);
+      return null;
+    }
     const name = typeof parsed.name === "string" ? parsed.name.trim() : "";
     const phone = typeof parsed.phone === "string" ? formatPhone(parsed.phone) : "";
     const email = typeof parsed.email === "string" ? parsed.email.trim() : "";
@@ -72,7 +82,10 @@ function persistSavedBaContact(contact: SavedBaContact): boolean {
     return false;
   }
   try {
-    window.localStorage.setItem(BA_CONTACT_STORAGE_KEY, JSON.stringify(contact));
+    window.localStorage.setItem(
+      BA_CONTACT_STORAGE_KEY,
+      JSON.stringify({ ...contact, savedAt: Date.now() }),
+    );
     return true;
   } catch {
     return false;

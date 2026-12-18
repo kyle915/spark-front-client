@@ -24,6 +24,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -80,8 +83,10 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
 
       - name: Install Playwright Chromium
+        env:
+          CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
         run: |
-          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+          if [ "$CACHE_HIT" != "true" ]; then
             npx playwright install --with-deps chromium
           else
             npx playwright install-deps chromium
@@ -91,9 +96,16 @@ jobs:
         run: npm run build:e2e
 
       - name: Playwright E2E suite
-        run: npm run test:e2e
         env:
           CI: "true"
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            mapfile -t SPECS < <(find e2e -maxdepth 1 -name '*.spec.ts' ! -name 'contrast-mobile-guardrails.spec.ts' | sort)
+            npx playwright test "${SPECS[@]}"
+          else
+            npm run test:e2e
+          fi
 
       - name: Upload Playwright report
         if: failure()

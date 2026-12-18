@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-17s77",
+    date: "December 17, 2026",
+    title: "Stronger Account Security, Smoother Sessions & Safer Exports",
+    items: [
+      "Smarter session stability — Brief connection hiccups no longer sign you out unexpectedly, while resetting a password or deactivating a team member ends old sessions immediately.",
+      "Safer links & spreadsheet exports — External tracking links, shared documents, and spreadsheet downloads now include extra safety checks, and shared report and invite links keep private URLs out of browser referrers.",
+      "One-tap saved info controls — Public event booking forms now clear remembered contact details automatically after two weeks and include a quick Clear saved info option for shared devices.",
+    ],
+  },
+  {
     id: "2026-12-14s72",
     date: "December 14, 2026",
     title:

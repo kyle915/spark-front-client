@@ -501,6 +501,9 @@ ${contentHtml}
 export function openDeck(html: string): boolean {
   const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
   const win = window.open(url, "_blank");
+  if (win) {
+    win.opener = null;
+  }
   // Give the tab time to load the file before releasing it.
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return Boolean(win);

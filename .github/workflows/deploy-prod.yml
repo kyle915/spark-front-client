@@ -55,6 +55,9 @@ env:
   # bill/check Service Usage against a different project and 403.
   GOOGLE_CLOUD_QUOTA_PROJECT: spark-479222
 
+permissions:
+  contents: read
+
 jobs:
   build_and_deploy:
     if: ${{ github.event_name == 'push' || inputs.only_spark != true }}
@@ -70,7 +73,13 @@ jobs:
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test
 
       # Fail closed before Vite compiles — empty secrets bake
       # `clientId: void 0` into the bundle and break prod login.
@@ -109,25 +118,27 @@ jobs:
           VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
 
       - name: Install Firebase CLI
-        run: npm install -g firebase-tools@latest
+        run: npm install -g firebase-tools@16.0.0
 
       - name: Set up Firebase auth
+        env:
+          FIREBASE_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DENO }}
         run: |
-          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_DENO }}' > "$HOME/firebase-key.json"
+          (umask 077 && printf '%s' "$FIREBASE_SA_KEY" > "$HOME/firebase-key.json")
           echo "GOOGLE_APPLICATION_CREDENTIALS=$HOME/firebase-key.json" >> "$GITHUB_ENV"
           # Identity only — never print private_key.
-          python3 -c "import json; print('CI SA:', json.load(open('$HOME/firebase-key.json'))['client_email'])"
+          python3 -c "import json, os; print('CI SA:', json.load(open(os.path.expanduser('~/firebase-key.json')))['client_email'])"
 
       - name: Apply hosting targets
         run: |
-          firebase target:apply hosting admin spark-new-admin --project "${{ env.FIREBASE_PROJECT_ID }}" --non-interactive
-          firebase target:apply hosting client spark-new-client --project "${{ env.FIREBASE_PROJECT_ID }}" --non-interactive
+          firebase target:apply hosting admin spark-new-admin --project "$FIREBASE_PROJECT_ID" --non-interactive
+          firebase target:apply hosting client spark-new-client --project "$FIREBASE_PROJECT_ID" --non-interactive
 
       - name: Deploy hosting:admin (spark-new-admin)
-        run: firebase deploy --only hosting:admin --project "${{ env.FIREBASE_PROJECT_ID }}" --non-interactive
+        run: firebase deploy --only hosting:admin --project "$FIREBASE_PROJECT_ID" --non-interactive
 
       - name: Deploy hosting:client (spark-new-client)
-        run: firebase deploy --only hosting:client --project "${{ env.FIREBASE_PROJECT_ID }}" --non-interactive
+        run: firebase deploy --only hosting:client --project "$FIREBASE_PROJECT_ID" --non-interactive
 
       # spark.igniteproductions.co CNAMEs to the default site of project
       # spark-front-client-prod — a different Firebase project than
@@ -138,14 +149,15 @@ jobs:
         continue-on-error: true
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-prod-key.json
+          FIREBASE_SA_PROD_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}
         run: |
-          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}' > "$GOOGLE_APPLICATION_CREDENTIALS"
+          (umask 077 && printf '%s' "$FIREBASE_SA_PROD_KEY" > "$GOOGLE_APPLICATION_CREDENTIALS")
           firebase target:apply hosting spark spark-front-client-prod --project spark-front-client-prod --non-interactive
           firebase deploy --only hosting:spark --project spark-front-client-prod --non-interactive
 
-      - name: Clean up Firebase auth file
+      - name: Clean up Firebase auth files
         if: always()
-        run: rm -f "$HOME/firebase-key.json"
+        run: rm -f "$HOME/firebase-key.json" "$RUNNER_TEMP/firebase-prod-key.json"
 
   # Local `firebase deploy --only hosting:spark` needs a valid CLI login.
   # This job ships just the leftover spark. host from any branch via
@@ -163,11 +175,13 @@ jobs:
           node-version: '22'
 
       - name: Install Firebase CLI
-        run: npm install -g firebase-tools@latest
+        run: npm install -g firebase-tools@16.0.0
 
       - name: Set up Firebase auth
+        env:
+          FIREBASE_SA_PROD_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}
         run: |
-          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}' > "$HOME/firebase-key.json"
+          (umask 077 && printf '%s' "$FIREBASE_SA_PROD_KEY" > "$HOME/firebase-key.json")
           echo "GOOGLE_APPLICATION_CREDENTIALS=$HOME/firebase-key.json" >> "$GITHUB_ENV"
 
       - name: Deploy hosting:spark (spark.igniteproductions.co)

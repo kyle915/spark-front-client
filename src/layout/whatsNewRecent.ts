@@ -12,6 +12,18 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-17s77o",
+    date: "December 17, 2026",
+    title: "Platform Security Hardening, Private Media & Vision Reliability",
+    staffOnly: true,
+    items: [
+      "Immediate offboarding & password safety — Deactivated accounts are blocked immediately across API calls, token refreshes, and social login, while password reset links are single-use and revoke active sessions and connected tool tokens.",
+      "Uploads, PDFs & private media — Signed uploads now enforce a safe file-type allowlist, PDF rendering and webhooks block internal network fetches, and private signed media URLs are enabled with cross-origin download support.",
+      "Tighter hosting headers & clean packages — Removed legacy parser and markdown packages to reach zero production security advisories, sandboxed training HTML bundles, narrowed browser security headers, and added spreadsheet upload size limits.",
+      "Vision cron & field device hygiene — Shelf and receipt photo jobs now enforce strict image size caps and poison-file quarantine, check-in offline caches cap hashed assets, and public BA forms expire saved contact info after 14 days.",
+    ],
+  },
+  {
     id: "2026-12-17s76o",
     date: "December 17, 2026",
     title: "Photo Library Background Tagging Memory & Poison-File Guardrails",
@@ -877,6 +889,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-17s77o",
+  "2026-12-17s77",
   "2026-12-17s76o",
   "2026-12-16s75o",
   "2026-12-15s74o",

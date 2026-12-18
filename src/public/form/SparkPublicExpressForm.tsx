@@ -133,6 +133,8 @@ interface SubmittedSetupSnapshot {
   distributorName: string;
 }
 
+const EXPRESS_CONTACT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
 function readRememberedExpressContact(): RememberedExpressContact | null {
   try {
     if (typeof window === "undefined" || !window.localStorage) return null;
@@ -140,6 +142,14 @@ function readRememberedExpressContact(): RememberedExpressContact | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+    if (
+      typeof parsed.savedAt === "number" &&
+      Number.isFinite(parsed.savedAt) &&
+      Date.now() - parsed.savedAt > EXPRESS_CONTACT_TTL_MS
+    ) {
+      window.localStorage.removeItem(EXPRESS_CONTACT_STORAGE_KEY);
       return null;
     }
     const contact: RememberedExpressContact = {
@@ -179,6 +189,7 @@ function writeRememberedExpressContact(contact: RememberedExpressContact): void 
         phone: (contact.phone ?? "").trim(),
         distributorId: (contact.distributorId ?? "").trim(),
         distributorName: (contact.distributorName ?? "").trim(),
+        savedAt: Date.now(),
       }),
     );
   } catch {
@@ -2114,24 +2125,50 @@ function ExpressFormBody() {
                 )}
             </div>
           </Field>
-          <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              data-testid="express-remember-contact"
-              checked={rememberContact}
-              onChange={(e) => setRememberContact(e.target.checked)}
-              className="h-4 w-4 rounded cursor-pointer"
-              style={{ accentColor: "var(--spark-lime, #14160f)" }}
-            />
-            <span
-              className="text-xs font-medium"
-              style={{
-                color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
-              }}
-            >
-              Remember my contact &amp; distributor on this device
-            </span>
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <label className="flex items-center gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                data-testid="express-remember-contact"
+                checked={rememberContact}
+                onChange={(e) => setRememberContact(e.target.checked)}
+                className="h-4 w-4 rounded cursor-pointer"
+                style={{ accentColor: "var(--spark-lime, #14160f)" }}
+              />
+              <span
+                className="text-xs font-medium"
+                style={{
+                  color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
+                }}
+              >
+                Remember my contact &amp; distributor on this device
+              </span>
+            </label>
+            {(rememberContact ||
+              requestorName ||
+              requestorEmail ||
+              requestorPhone) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  clearRememberedExpressContact();
+                  setRememberContact(false);
+                  setRequestorName("");
+                  setRequestorEmail("");
+                  setRequestorPhone("");
+                  setDistributorId("");
+                  setDistributorName("");
+                  setDistributorQ("");
+                }}
+                className="text-xs font-semibold underline cursor-pointer bg-transparent border-0 p-1"
+                style={{
+                  color: "var(--spark-text-meta, rgba(20, 22, 15, 0.65))",
+                }}
+              >
+                Clear saved info
+              </button>
+            ) : null}
+          </div>
           <Field label="Notes">
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} rows={3} placeholder="Anything our team should know?" />
           </Field>

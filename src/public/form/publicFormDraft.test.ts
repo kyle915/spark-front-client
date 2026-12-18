@@ -80,7 +80,7 @@ describe("public form draft", () => {
     // Another tenant never sees this draft.
     expect(readPublicFormDraft("famus-energy", storage)).toBeNull();
 
-    const restored = readPublicFormDraft("wook-water", storage);
+    const restored = readPublicFormDraft("wook-water", storage, 1234 + 1000);
     expect(restored).toMatchObject({
       venue: "Valley Beer",
       baCount: 3,

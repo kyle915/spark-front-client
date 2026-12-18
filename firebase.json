@@ -8,7 +8,8 @@
         "**/node_modules/**",
         "**/.DS_Store",
         "**/.gitignore",
-        "**/.eslintrc*"
+        "**/.eslintrc*",
+        "**/*.map"
       ],
       "rewrites": [
         {
@@ -56,9 +57,20 @@
               "value": "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()"
             },
             {
+              "key": "X-Robots-Tag",
+              "value": "noindex, nofollow"
+            },
+            {
               "key": "Content-Security-Policy",
-              "value": "default-src 'self'; script-src 'self' 'sha256-Emx2li6y96WSVOTlpA/HCWVvSLQghHfTUlQ4r81mmb8=' 'wasm-unsafe-eval' https://accounts.google.com https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://accounts.google.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https: https://api.igniteproductions.co https://*.igniteproductions.co; connect-src 'self' https://api.igniteproductions.co https://*.igniteproductions.co https://spark-api-new-490085168610.us-central1.run.app https://*.run.app https://accounts.google.com https://maps.googleapis.com https://places.googleapis.com https://maps.gstatic.com https://storage.googleapis.com https://*.googleapis.com https://photon.komoot.io https://api.open-meteo.com https://api.openai.com; frame-src 'self' blob: https://accounts.google.com https://storage.googleapis.com https://*.googleapis.com https://api.igniteproductions.co https://*.igniteproductions.co https://*.run.app https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://drive.google.com; frame-ancestors 'self'; worker-src 'self' blob:; manifest-src 'self' blob:; media-src 'self' blob: data: https://storage.googleapis.com https://*.googleapis.com https://*.run.app https://api.igniteproductions.co https://*.igniteproductions.co; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com"
+              "value": "default-src 'self'; script-src 'self' 'sha256-Emx2li6y96WSVOTlpA/HCWVvSLQghHfTUlQ4r81mmb8=' 'wasm-unsafe-eval' https://accounts.google.com https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://accounts.google.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https: https://api.igniteproductions.co https://*.igniteproductions.co; connect-src 'self' https://api.igniteproductions.co https://*.igniteproductions.co https://spark-api-new-490085168610.us-central1.run.app https://accounts.google.com https://maps.googleapis.com https://places.googleapis.com https://maps.gstatic.com https://storage.googleapis.com https://photon.komoot.io https://api.open-meteo.com https://api.openai.com; frame-src 'self' blob: https://accounts.google.com https://storage.googleapis.com https://api.igniteproductions.co https://*.igniteproductions.co https://spark-api-new-490085168610.us-central1.run.app https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://drive.google.com; frame-ancestors 'self'; worker-src 'self' blob:; manifest-src 'self' blob:; media-src 'self' blob: data: https://storage.googleapis.com https://spark-api-new-490085168610.us-central1.run.app https://api.igniteproductions.co https://*.igniteproductions.co; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com"
             }
+          ]
+        },
+        {
+          "source": "/@(magic|r|pitch|clock|approve|invoice|report|drop|rescue|jobs)/**",
+          "headers": [
+            { "key": "Referrer-Policy", "value": "no-referrer" },
+            { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
           ]
         },
         {
@@ -141,12 +153,12 @@
           ]
         },
         {
-          "//": "Self-extracting training HTML bundles (e.g. public/training/ld/field-guide.html) unpack React/Babel/assets into blob: URLs at runtime.",
+          "//": "Self-extracting training HTML bundles (e.g. public/training/ld/field-guide.html) unpack React/Babel/assets into blob: URLs at runtime. Sandboxed into an opaque origin so they never share localStorage/auth tokens with admin/client.",
           "source": "/training/**/*.html",
           "headers": [
             {
               "key": "Content-Security-Policy",
-              "value": "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' blob: data:; font-src 'self' data: blob:; img-src 'self' data: blob: https:; connect-src 'self' blob: data:; frame-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+              "value": "sandbox allow-scripts allow-popups allow-downloads; default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' blob: data:; font-src 'self' data: blob:; img-src 'self' data: blob: https:; connect-src 'self' blob: data:; frame-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
             }
           ]
         },
@@ -164,15 +176,6 @@
             { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
             { "key": "Content-Type", "value": "application/manifest+json" }
           ]
-        },
-        {
-          "source": "/api/public/img/thumb",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "public, max-age=31536000, s-maxage=31536000, immutable"
-            }
-          ]
         }
       ]
     },
@@ -184,7 +187,35 @@
         "**/node_modules/**",
         "**/.DS_Store",
         "**/.gitignore",
-        "**/.eslintrc*"
+        "**/.eslintrc*",
+        "**/*.map"
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Strict-Transport-Security",
+              "value": "max-age=31536000; includeSubDomains; preload"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            },
+            {
+              "key": "X-Robots-Tag",
+              "value": "noindex, nofollow"
+            }
+          ]
+        }
       ],
       "redirects": [
         {
@@ -207,7 +238,8 @@
         "**/node_modules/**",
         "**/.DS_Store",
         "**/.gitignore",
-        "**/.eslintrc*"
+        "**/.eslintrc*",
+        "**/*.map"
       ],
       "rewrites": [
         {
@@ -256,8 +288,15 @@
             },
             {
               "key": "Content-Security-Policy",
-              "value": "default-src 'self'; script-src 'self' 'sha256-Emx2li6y96WSVOTlpA/HCWVvSLQghHfTUlQ4r81mmb8=' 'wasm-unsafe-eval' https://accounts.google.com https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://accounts.google.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https: https://api.igniteproductions.co https://*.igniteproductions.co; connect-src 'self' https://api.igniteproductions.co https://*.igniteproductions.co https://spark-api-new-490085168610.us-central1.run.app https://*.run.app https://accounts.google.com https://maps.googleapis.com https://places.googleapis.com https://maps.gstatic.com https://storage.googleapis.com https://*.googleapis.com https://photon.komoot.io https://api.open-meteo.com https://api.openai.com; frame-src 'self' blob: https://accounts.google.com https://storage.googleapis.com https://*.googleapis.com https://api.igniteproductions.co https://*.igniteproductions.co https://*.run.app https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://drive.google.com; frame-ancestors 'self'; worker-src 'self' blob:; manifest-src 'self' blob:; media-src 'self' blob: data: https://storage.googleapis.com https://*.googleapis.com https://*.run.app https://api.igniteproductions.co https://*.igniteproductions.co; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com"
+              "value": "default-src 'self'; script-src 'self' 'sha256-Emx2li6y96WSVOTlpA/HCWVvSLQghHfTUlQ4r81mmb8=' 'wasm-unsafe-eval' https://accounts.google.com https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://accounts.google.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https: https://api.igniteproductions.co https://*.igniteproductions.co; connect-src 'self' https://api.igniteproductions.co https://*.igniteproductions.co https://spark-api-new-490085168610.us-central1.run.app https://accounts.google.com https://maps.googleapis.com https://places.googleapis.com https://maps.gstatic.com https://storage.googleapis.com https://photon.komoot.io https://api.open-meteo.com https://api.openai.com; frame-src 'self' blob: https://accounts.google.com https://storage.googleapis.com https://api.igniteproductions.co https://*.igniteproductions.co https://spark-api-new-490085168610.us-central1.run.app https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://drive.google.com; frame-ancestors 'self'; worker-src 'self' blob:; manifest-src 'self' blob:; media-src 'self' blob: data: https://storage.googleapis.com https://spark-api-new-490085168610.us-central1.run.app https://api.igniteproductions.co https://*.igniteproductions.co; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com"
             }
+          ]
+        },
+        {
+          "source": "/@(magic|r|pitch|clock|approve|invoice|report|drop|rescue|jobs)/**",
+          "headers": [
+            { "key": "Referrer-Policy", "value": "no-referrer" },
+            { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
           ]
         },
         {
@@ -346,12 +385,12 @@
           ]
         },
         {
-          "//": "Self-extracting training HTML bundles (e.g. public/training/ld/field-guide.html) unpack React/Babel/assets into blob: URLs at runtime.",
+          "//": "Self-extracting training HTML bundles (e.g. public/training/ld/field-guide.html) unpack React/Babel/assets into blob: URLs at runtime. Sandboxed into an opaque origin so they never share localStorage/auth tokens with admin/client.",
           "source": "/training/**/*.html",
           "headers": [
             {
               "key": "Content-Security-Policy",
-              "value": "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' blob: data:; font-src 'self' data: blob:; img-src 'self' data: blob: https:; connect-src 'self' blob: data:; frame-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+              "value": "sandbox allow-scripts allow-popups allow-downloads; default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' blob: data:; font-src 'self' data: blob:; img-src 'self' data: blob: https:; connect-src 'self' blob: data:; frame-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
             }
           ]
         },
@@ -367,15 +406,6 @@
           "headers": [
             { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
             { "key": "Content-Type", "value": "application/manifest+json" }
-          ]
-        },
-        {
-          "source": "/api/public/img/thumb",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "public, max-age=31536000, s-maxage=31536000, immutable"
-            }
           ]
         }
       ]
