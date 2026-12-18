@@ -1126,7 +1126,8 @@ test.describe("R3/R4: firebase.json security headers, CSP SHA-256 & split Cache-
       expect(connectSrc).toContain("https://places.googleapis.com");
       expect(connectSrc).toContain("https://maps.gstatic.com");
       expect(connectSrc).toContain("https://storage.googleapis.com");
-      expect(connectSrc).toContain("https://*.googleapis.com");
+      expect(connectSrc).not.toContain("https://*.googleapis.com");
+      expect(connectSrc).not.toContain("https://*.run.app");
 
       const imgSrc = directives.get("img-src") ?? [];
       expect(imgSrc).toContain("data:");
@@ -1142,7 +1143,8 @@ test.describe("R3/R4: firebase.json security headers, CSP SHA-256 & split Cache-
       const mediaSrc = (directives.get("media-src") ?? []).join(" ");
       expect(mediaSrc).toContain("blob:");
       expect(mediaSrc).toContain("https://storage.googleapis.com");
-      expect(mediaSrc).toContain("https://*.googleapis.com");
+      expect(mediaSrc).not.toContain("https://*.googleapis.com");
+      expect(mediaSrc).not.toContain("https://*.run.app");
 
       expect(directives.get("object-src")).toEqual(["'none'"]);
 
@@ -1161,7 +1163,7 @@ test.describe("R3/R4: firebase.json security headers, CSP SHA-256 & split Cache-
     }
   });
 
-  test("split Cache-Control scopes immutable to /assets/**, /fonts/*.woff2 & /api/public/img/thumb and SWR to unhashed public assets", () => {
+  test("split Cache-Control scopes immutable to /assets/** and /fonts/*.woff2 and SWR to unhashed public assets", () => {
     const config = loadFirebaseConfig();
 
     for (const targetName of ["admin", "client"] as const) {
@@ -1173,16 +1175,14 @@ test.describe("R3/R4: firebase.json security headers, CSP SHA-256 & split Cache-
           .find((r) => r.source === source)
           ?.headers.find((h) => h.key.toLowerCase() === "cache-control")?.value;
 
-      // Ensure broad wildcard immutable rule and stale /_thumbs/** rule are absent
+      // Ensure broad wildcard immutable rule and stale /_thumbs/** & /api/public/img/thumb rules are absent
       const broadRule = rules.find(
         (r) => r.source === "**/*.@(js|css|woff|woff2|ttf|otf|png|jpg|jpeg|gif|webp|svg|ico)",
       );
       expect(broadRule).toBeUndefined();
       expect(rules.some((r) => r.source.includes("_thumbs"))).toBe(false);
+      expect(rules.find((r) => r.source === "/api/public/img/thumb")).toBeUndefined();
 
-      expect(findCache("/api/public/img/thumb")).toBe(
-        "public, max-age=31536000, s-maxage=31536000, immutable",
-      );
       expect(findCache("/assets/**")).toBe(
         "public, max-age=31536000, immutable",
       );
