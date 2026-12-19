@@ -314,7 +314,7 @@ export const SandboxBrandPage: React.FC = () => {
   if (loading) {
     return (
       <div
-        className="min-h-screen flex items-center justify-center p-6"
+        className="min-h-[100dvh] flex items-center justify-center p-6"
         style={{ background: "#f6f6f2", color: "#14160f" }}
       >
         <div className="text-center space-y-2">
@@ -332,7 +332,7 @@ export const SandboxBrandPage: React.FC = () => {
   if (loadError || !payload) {
     return (
       <div
-        className="min-h-screen flex items-center justify-center p-6"
+        className="min-h-[100dvh] flex items-center justify-center p-6"
         style={{ background: "#f6f6f2", color: "#14160f" }}
       >
         <div className="rounded-xl p-6 max-w-md w-full space-y-3" style={CARD}>
@@ -362,7 +362,7 @@ export const SandboxBrandPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: "#f6f6f2", color: "#14160f" }}>
+    <div className="min-h-[100dvh]" style={{ background: "#f6f6f2", color: "#14160f" }}>
       {/* Top Sandbox Banner */}
       <div
         className="sticky top-0 z-30 border-b"

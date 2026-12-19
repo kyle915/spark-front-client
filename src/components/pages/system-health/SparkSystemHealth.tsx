@@ -17,6 +17,7 @@ import {
   type SystemOpsSummary,
 } from "@/components/pages/clients/adminOpsClient";
 import SparkGhostButton from "@/shared/SparkGhostButton";
+import { postGql } from "@/api/httpClient";
 
 /**
  * System Health — Ignite-admin observability. Surfaces the backend error
@@ -28,25 +29,6 @@ import SparkGhostButton from "@/shared/SparkGhostButton";
  * non-admins get null). Raw postGql — same pattern as NotificationBell /
  * BaActivationPanel, no Relay codegen.
  */
-
-async function postGql<T>(
-  query: string,
-  variables?: Record<string, unknown>,
-): Promise<T> {
-  const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-    },
-    body: JSON.stringify(variables ? { query, variables } : { query }),
-  });
-  const json = await res.json();
-  if (json.errors?.length) {
-    throw new Error(json.errors.map((e: { message: string }) => e.message).join("; "));
-  }
-  return json.data as T;
-}
 
 type ErrorRow = {
   signature: string;

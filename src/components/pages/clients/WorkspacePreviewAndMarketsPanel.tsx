@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkConfirm from "@/shared/SparkConfirm";
 import PreviewDataBadge from "@/shared/PreviewDataBadge";
 import { useAlertStore } from "@/store/alertStore";
 import {
@@ -16,12 +17,47 @@ interface Props {
   brandName?: string;
 }
 
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function slugKey(raw: string): string {
   return raw
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function validateMarkets(rows: FieldMarketRow[]): {
+  rowErrors: Record<number, string>;
+  hasErrors: boolean;
+} {
+  const rowErrors: Record<number, string> = {};
+  const seenKeys = new Map<string, number>();
+
+  rows.forEach((row, idx) => {
+    const label = row.label.trim();
+    const key = slugKey(row.key || label);
+    const email = row.managerEmail.trim();
+    const messages: string[] = [];
+
+    if (!label) {
+      messages.push("Enter a market label.");
+    } else if (seenKeys.has(key)) {
+      messages.push("Duplicate market name.");
+    } else {
+      seenKeys.set(key, idx);
+    }
+
+    if (email && !SIMPLE_EMAIL_RE.test(email)) {
+      messages.push("Enter a valid email address.");
+    }
+
+    if (messages.length > 0) {
+      rowErrors[idx] = messages.join(" ");
+    }
+  });
+
+  return { rowErrors, hasErrors: Object.keys(rowErrors).length > 0 };
 }
 
 const WorkspacePreviewAndMarketsPanel: React.FC<Props> = ({
@@ -31,14 +67,20 @@ const WorkspacePreviewAndMarketsPanel: React.FC<Props> = ({
   const showAlert = useAlertStore((s) => s.showAlert);
 
   // Preview launcher state
-  const [previewBusy, setPreviewBusy] = useState<"seed" | "purge" | null>(null);
+  const [previewBusy, setPreviewBusy] = useState<"seed" | "check" | "purge" | null>(
+    null,
+  );
   const [previewNote, setPreviewNote] = useState<string | null>(null);
+  const [pendingClearCount, setPendingClearCount] = useState<number | null>(null);
 
   // Regional markets & managers state
   const [markets, setMarkets] = useState<FieldMarketRow[]>([]);
   const [loadingMarkets, setLoadingMarkets] = useState(true);
   const [savingMarkets, setSavingMarkets] = useState(false);
   const [marketsError, setMarketsError] = useState<string | null>(null);
+  const [showValidation, setShowValidation] = useState(false);
+
+  const validation = useMemo(() => validateMarkets(markets), [markets]);
 
   const loadMarkets = useCallback(async () => {
     setLoadingMarkets(true);
@@ -59,30 +101,69 @@ const WorkspacePreviewAndMarketsPanel: React.FC<Props> = ({
     void loadMarkets();
   }, [loadMarkets]);
 
-  const handlePreview = async (mode: "seed" | "purge") => {
-    setPreviewBusy(mode);
+  const handleSeedPreview = async () => {
+    setPreviewBusy("seed");
     setPreviewNote(null);
     try {
-      const res = await runWorkspacePreview({ tenantId, mode, apply: true });
-      if (mode === "seed") {
-        const msg = `Preview data ready for ${brandName || res.tenant} (zero outbound emails or alerts sent).`;
-        setPreviewNote(msg);
-        showAlert(msg, "success");
-      } else {
-        const removed = Object.values(res.counts ?? {}).reduce(
-          (sum, val) => sum + (Number.isFinite(val) ? val : 0),
-          0,
-        );
-        const msg =
-          removed > 0
-            ? `Cleared ${removed} preview record${removed === 1 ? "" : "s"} for ${brandName || res.tenant}.`
-            : `No preview records left to clear for ${brandName || res.tenant}.`;
-        setPreviewNote(msg);
-        showAlert(msg, "success");
-      }
+      const res = await runWorkspacePreview({ tenantId, mode: "seed", apply: true });
+      const msg = `Preview data ready for ${brandName || res.tenant} (zero outbound emails or alerts sent).`;
+      setPreviewNote(msg);
+      showAlert(msg, "success");
     } catch (err) {
+      const msg = err instanceof Error ? err.message : "Preview action failed.";
+      setPreviewNote(msg);
+      showAlert(msg, "error");
+    } finally {
+      setPreviewBusy(null);
+    }
+  };
+
+  const handleRequestClearPreview = async () => {
+    setPreviewBusy("check");
+    setPreviewNote(null);
+    try {
+      const dryRun = await runWorkspacePreview({
+        tenantId,
+        mode: "purge",
+        apply: false,
+      });
+      const count = Object.values(dryRun.counts ?? {}).reduce(
+        (sum, val) => sum + (Number.isFinite(val) ? val : 0),
+        0,
+      );
+      if (count === 0) {
+        const msg = `No preview records found to clear for ${brandName || dryRun.tenant}.`;
+        setPreviewNote(msg);
+        showAlert(msg, "info");
+        return;
+      }
+      setPendingClearCount(count);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not inspect preview data.";
+      setPreviewNote(msg);
+      showAlert(msg, "error");
+    } finally {
+      setPreviewBusy(null);
+    }
+  };
+
+  const handleConfirmClearPreview = async () => {
+    setPreviewBusy("purge");
+    try {
+      const res = await runWorkspacePreview({ tenantId, mode: "purge", apply: true });
+      const removed = Object.values(res.counts ?? {}).reduce(
+        (sum, val) => sum + (Number.isFinite(val) ? val : 0),
+        0,
+      );
       const msg =
-        err instanceof Error ? err.message : "Preview action failed.";
+        removed > 0
+          ? `Cleared ${removed} preview record${removed === 1 ? "" : "s"} for ${brandName || res.tenant}.`
+          : `No preview records left to clear for ${brandName || res.tenant}.`;
+      setPreviewNote(msg);
+      showAlert(msg, "success");
+      setPendingClearCount(null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not clear preview data.";
       setPreviewNote(msg);
       showAlert(msg, "error");
     } finally {
@@ -125,21 +206,25 @@ const WorkspacePreviewAndMarketsPanel: React.FC<Props> = ({
   };
 
   const handleSaveMarkets = async () => {
-    setSavingMarkets(true);
+    setShowValidation(true);
     setMarketsError(null);
+    if (validation.hasErrors) {
+      setMarketsError("Fix the highlighted market rows before saving.");
+      return;
+    }
+    setSavingMarkets(true);
     try {
-      const cleaned = markets
-        .map((row) => ({
-          ...row,
-          label: row.label.trim(),
-          key: slugKey(row.key || row.label),
-          managerName: row.managerName.trim(),
-          managerEmail: row.managerEmail.trim(),
-          managerPhone: row.managerPhone.trim(),
-        }))
-        .filter((row) => row.label && row.key);
+      const cleaned = markets.map((row) => ({
+        ...row,
+        label: row.label.trim(),
+        key: slugKey(row.key || row.label),
+        managerName: row.managerName.trim(),
+        managerEmail: row.managerEmail.trim(),
+        managerPhone: row.managerPhone.trim(),
+      }));
       const saved = await saveFieldMarkets(tenantId, cleaned);
       setMarkets(saved);
+      setShowValidation(false);
       showAlert("Saved regional markets & manager roster.", "success");
     } catch (err) {
       const msg =
@@ -172,7 +257,7 @@ const WorkspacePreviewAndMarketsPanel: React.FC<Props> = ({
               type="button"
               data-testid="seed-preview-data-btn"
               disabled={previewBusy !== null}
-              onClick={() => void handlePreview("seed")}
+              onClick={() => void handleSeedPreview()}
             >
               {previewBusy === "seed" ? "Seeding…" : "Seed preview data"}
             </SparkPrimaryButton>
@@ -180,9 +265,13 @@ const WorkspacePreviewAndMarketsPanel: React.FC<Props> = ({
               type="button"
               data-testid="clear-preview-data-btn"
               disabled={previewBusy !== null}
-              onClick={() => void handlePreview("purge")}
+              onClick={() => void handleRequestClearPreview()}
             >
-              {previewBusy === "purge" ? "Clearing…" : "Clear preview data"}
+              {previewBusy === "check"
+                ? "Checking…"
+                : previewBusy === "purge"
+                  ? "Clearing…"
+                  : "Clear preview data"}
             </SparkGhostButton>
           </div>
         </div>
@@ -238,56 +327,96 @@ const WorkspacePreviewAndMarketsPanel: React.FC<Props> = ({
           </p>
         ) : (
           <div className="space-y-2.5">
-            {markets.map((row, idx) => (
-              <div
-                key={`${idx}-${row.key}`}
-                className="grid grid-cols-1 md:grid-cols-[1fr_1fr_1.1fr_1fr_auto] gap-2 items-center rounded-xl border border-spark-border bg-spark-surface-2 p-2.5"
-              >
-                <input
-                  type="text"
-                  aria-label={`Market label ${idx + 1}`}
-                  placeholder="Market label (e.g. Midwest)"
-                  value={row.label}
-                  onChange={(e) => handleUpdateMarket(idx, "label", e.target.value)}
-                  className="rounded-lg border border-spark-border bg-spark-surface px-2.5 py-1.5 text-xs text-spark-text placeholder:text-spark-meta"
-                />
-                <input
-                  type="text"
-                  aria-label={`Manager name ${idx + 1}`}
-                  placeholder="Manager name (optional)"
-                  value={row.managerName}
-                  onChange={(e) => handleUpdateMarket(idx, "managerName", e.target.value)}
-                  className="rounded-lg border border-spark-border bg-spark-surface px-2.5 py-1.5 text-xs text-spark-text placeholder:text-spark-meta"
-                />
-                <input
-                  type="email"
-                  aria-label={`Manager email ${idx + 1}`}
-                  placeholder="Manager email (optional)"
-                  value={row.managerEmail}
-                  onChange={(e) => handleUpdateMarket(idx, "managerEmail", e.target.value)}
-                  className="rounded-lg border border-spark-border bg-spark-surface px-2.5 py-1.5 text-xs text-spark-text placeholder:text-spark-meta"
-                />
-                <input
-                  type="tel"
-                  aria-label={`Manager phone ${idx + 1}`}
-                  placeholder="Phone (optional)"
-                  value={row.managerPhone}
-                  onChange={(e) => handleUpdateMarket(idx, "managerPhone", e.target.value)}
-                  className="rounded-lg border border-spark-border bg-spark-surface px-2.5 py-1.5 text-xs text-spark-text placeholder:text-spark-meta"
-                />
-                <button
-                  type="button"
-                  aria-label={`Remove market ${row.label || idx + 1}`}
-                  onClick={() => handleRemoveMarket(idx)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-spark-border bg-spark-surface text-spark-meta hover:text-spark-text"
+            {markets.map((row, idx) => {
+              const rowErr = showValidation ? validation.rowErrors[idx] : undefined;
+              return (
+                <div
+                  key={`${idx}-${row.key}`}
+                  className="rounded-xl border bg-spark-surface-2 p-2.5 space-y-1.5"
+                  style={{
+                    borderColor: rowErr
+                      ? "color-mix(in srgb, var(--spark-orange) 60%, var(--spark-border))"
+                      : "var(--spark-border)",
+                  }}
                 >
-                  <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              </div>
-            ))}
+                  <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_1.1fr_1fr_auto] gap-2 items-center">
+                    <input
+                      type="text"
+                      aria-label={`Market label ${idx + 1}`}
+                      aria-invalid={Boolean(rowErr && !row.label.trim())}
+                      placeholder="Market label (e.g. Midwest)"
+                      value={row.label}
+                      onChange={(e) => handleUpdateMarket(idx, "label", e.target.value)}
+                      className="rounded-lg border border-spark-border bg-spark-surface px-2.5 py-1.5 text-xs text-spark-text placeholder:text-spark-meta"
+                    />
+                    <input
+                      type="text"
+                      aria-label={`Manager name ${idx + 1}`}
+                      placeholder="Manager name (optional)"
+                      value={row.managerName}
+                      onChange={(e) => handleUpdateMarket(idx, "managerName", e.target.value)}
+                      className="rounded-lg border border-spark-border bg-spark-surface px-2.5 py-1.5 text-xs text-spark-text placeholder:text-spark-meta"
+                    />
+                    <input
+                      type="email"
+                      aria-label={`Manager email ${idx + 1}`}
+                      aria-invalid={Boolean(
+                        rowErr &&
+                          row.managerEmail.trim() &&
+                          !SIMPLE_EMAIL_RE.test(row.managerEmail.trim()),
+                      )}
+                      placeholder="Manager email (optional)"
+                      value={row.managerEmail}
+                      onChange={(e) => handleUpdateMarket(idx, "managerEmail", e.target.value)}
+                      className="rounded-lg border border-spark-border bg-spark-surface px-2.5 py-1.5 text-xs text-spark-text placeholder:text-spark-meta"
+                    />
+                    <input
+                      type="tel"
+                      aria-label={`Manager phone ${idx + 1}`}
+                      placeholder="Phone (optional)"
+                      value={row.managerPhone}
+                      onChange={(e) => handleUpdateMarket(idx, "managerPhone", e.target.value)}
+                      className="rounded-lg border border-spark-border bg-spark-surface px-2.5 py-1.5 text-xs text-spark-text placeholder:text-spark-meta"
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove market ${row.label || idx + 1}`}
+                      onClick={() => handleRemoveMarket(idx)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-spark-border bg-spark-surface text-spark-meta hover:text-spark-text"
+                    >
+                      <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </div>
+                  {rowErr ? (
+                    <p
+                      role="alert"
+                      className="text-[11px] m-0 font-medium"
+                      style={{ color: "var(--spark-flag-ink, #a8340f)" }}
+                    >
+                      {rowErr}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
+
+      {pendingClearCount !== null ? (
+        <SparkConfirm
+          kicker="Preview cleanup"
+          title={`Clear ${pendingClearCount} preview record${pendingClearCount === 1 ? "" : "s"}?`}
+          body={`Removes seeded preview rows for ${brandName || "this brand"} only. Real activations, templates, Brand Kit settings, and standing walk-up links stay untouched.`}
+          confirmLabel="Clear preview data"
+          tone="danger"
+          busy={previewBusy === "purge"}
+          onCancel={() => {
+            if (previewBusy !== "purge") setPendingClearCount(null);
+          }}
+          onConfirm={() => void handleConfirmClearPreview()}
+        />
+      ) : null}
     </div>
   );
 };

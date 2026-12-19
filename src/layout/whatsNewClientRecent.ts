@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s81",
+    date: "December 18, 2026",
+    title: "Clearer Preview Labels Across Dashboards & Smoother Mobile Demo Views",
+    items: [
+      "Preview data labels across more views — Sample weekly summaries, recommendations, and campaign plans now carry the same quiet Preview data badge so review items are always easy to distinguish from live results.",
+      "Smoother mobile demo height — Fixed viewport height behavior on the interactive demo page so mobile browsers no longer shift layout as address bars collapse.",
+      "Clearer Field Marketing access messages — Removed outdated single-brand wording from access and login error messages.",
+    ],
+  },
+  {
     id: "2026-12-18s80",
     date: "December 18, 2026",
     title: "Faster Cached Brand Logos Across Every Page",

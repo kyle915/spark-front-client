@@ -9,10 +9,10 @@ describe("planErrorMessage", () => {
 
   it("names access problems instead of showing raw server text", () => {
     expect(planErrorMessage("It looks like you are not a member of this tenant.")).toMatch(
-      /isn't linked to Torch THC/,
+      /isn't linked to this brand/,
     );
     expect(planErrorMessage("get() returned more than one TenantedUser -- it returned 2!")).toMatch(
-      /isn't linked to Torch THC/,
+      /isn't linked to this brand/,
     );
     expect(planErrorMessage("Field marketing is for the brand team.")).toMatch(
       /brand ambassador account/,

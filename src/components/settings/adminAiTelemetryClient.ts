@@ -3,6 +3,8 @@
  * (`GET /api/admin/ai-telemetry?hours=24|168|720`).
  */
 
+import { apiOrigin, authHeader } from "@/api/httpClient";
+
 export type AiTelemetryWindowHours = 24 | 168 | 720;
 
 export interface AdminAiTelemetryRow {
@@ -53,27 +55,6 @@ export interface AdminAiTelemetrySnapshot {
   byFeature: AdminAiTelemetryRow[];
   byModel: AdminAiTelemetryRow[];
   byTenant: AdminAiTelemetryRow[];
-}
-
-function apiOrigin(): string {
-  try {
-    return new URL(import.meta.env.VITE_GRAPHQL_ENDPOINT as string).origin;
-  } catch {
-    return "";
-  }
-}
-
-function authHeader(): Record<string, string> {
-  let token: string | null = null;
-  try {
-    token =
-      typeof localStorage !== "undefined"
-        ? localStorage.getItem("@token")
-        : null;
-  } catch {
-    token = null;
-  }
-  return token ? { Authorization: `JWT ${token}` } : {};
 }
 
 export async function fetchAdminAiTelemetry(

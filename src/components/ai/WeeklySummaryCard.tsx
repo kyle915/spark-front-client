@@ -1,6 +1,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
+import PreviewDataBadge from "@/shared/PreviewDataBadge";
+import { isPreviewRecord } from "@/field/torch";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { TenantWeeklySummaryQuery } from "@/api/queries/TenantWeeklySummaryQuery";
 import type { TenantWeeklySummaryQuery as TenantWeeklySummaryQueryType } from "@api/queries/__generated__/TenantWeeklySummaryQuery.graphql";
@@ -348,6 +350,7 @@ const Body: React.FC<{
           >
             Weekly summary
           </h2>
+          {isPreviewRecord(summary.text) ? <PreviewDataBadge /> : null}
           {isArchiveView ? (
             <span
               className="px-2 py-0.5 rounded-full text-xs font-semibold"

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useAuthStore } from "@/store/authStore";
 import FieldMarketingEventRecaps from "./FieldMarketingEventRecaps";
 import ScorecardKpiCard, { type ScorecardKpi } from "./ScorecardKpiCard";
+import { postGql } from "@/api/httpClient";
 import { isStrictTorchTenant, TORCH_FALLBACK_MANAGERS } from "./torch";
 
 /**
@@ -91,25 +92,6 @@ const BOARD = `
     }
   }
 `;
-
-async function postGql<T>(
-  query: string,
-  variables: Record<string, unknown>,
-): Promise<T> {
-  const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  const json = await res.json();
-  if (json.errors?.length) {
-    throw new Error(json.errors[0]?.message || "Request failed");
-  }
-  return json.data as T;
-}
 
 function shiftMonth(month: string, delta: number): string {
   const [yearS, monS] = month.split("-");

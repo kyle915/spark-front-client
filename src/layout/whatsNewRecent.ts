@@ -12,6 +12,18 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s81o",
+    date: "December 18, 2026",
+    title: "Safer Preview Cleanup, Market Validation & Tighter Type/CI Guardrails",
+    staffOnly: true,
+    items: [
+      "Dry-run confirm for preview cleanup — Clicking Clear preview data now checks how many preview records will be removed and asks for confirmation before deleting anything.",
+      "Inline regional market validation — Duplicate market names and invalid manager emails now highlight directly below the row before saving.",
+      "Shared API client & cleaner error logs — Consolidated duplicate fetch helpers into one shared client module and replaced remaining silent catch blocks in recap and check-in paths with structured warning logs.",
+      "Smaller maintenance module & faster CI — Extracted 32 repair, backfill, audit, and dump handlers into their own module, added path filters to skip unnecessary CI/deploys on docs edits, and promoted the type-check baseline to blocking.",
+    ],
+  },
+  {
     id: "2026-12-18s80o",
     date: "December 18, 2026",
     title: "In-App Preview Controls, Regional Market Editor & Unified Ops Health",
@@ -923,6 +935,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-18s81o",
+  "2026-12-18s81",
   "2026-12-18s80o",
   "2026-12-18s80",
   "2026-12-18s79o",

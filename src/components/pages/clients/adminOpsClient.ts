@@ -5,6 +5,8 @@
  *  - GET /api/admin/ops/system-ops-summary
  */
 
+import { apiOrigin, authHeader } from "@/api/httpClient";
+
 export interface FieldMarketRow {
   key: string;
   label: string;
@@ -41,25 +43,6 @@ export interface SystemOpsSummary {
     receipts: number;
     awaitingPayoutReceipts: number;
   };
-}
-
-function apiOrigin(): string {
-  const endpoint = (import.meta.env.VITE_GRAPHQL_ENDPOINT ?? "").trim();
-  if (!endpoint) return "";
-  try {
-    return new URL(endpoint).origin;
-  } catch {
-    return "";
-  }
-}
-
-function authHeader(): Record<string, string> {
-  try {
-    const token = window.localStorage.getItem("@token") ?? "";
-    return token ? { Authorization: `JWT ${token}` } : {};
-  } catch {
-    return {};
-  }
 }
 
 async function readErrorMessage(resp: Response, fallback: string): Promise<string> {

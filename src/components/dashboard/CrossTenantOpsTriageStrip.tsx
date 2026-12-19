@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Clock, RefreshCw } from "lucide-react";
 import useSparkRole from "@/hooks/useSparkRole";
 import { switchWorkspace } from "@/layout/workspaceSwitch";
 import { useAuthStore } from "@/store/authStore";
+import { apiOrigin, authHeader } from "@/api/httpClient";
 import type { SwitchableTenant } from "@/lib/tenantDeepLink";
 
 export type OpsTriageOldestKind = "approval" | "recap" | "walkup" | "receipt";
@@ -209,27 +210,6 @@ export function resolveReviewOldestTarget(
     targetPath: defaultBrandTargetPath(chosen),
     ageLabel: fallbackAge,
   };
-}
-
-function apiOrigin(): string {
-  try {
-    return new URL(import.meta.env.VITE_GRAPHQL_ENDPOINT as string).origin;
-  } catch {
-    return "";
-  }
-}
-
-function authHeader(): Record<string, string> {
-  let token: string | null = null;
-  try {
-    token =
-      typeof localStorage !== "undefined"
-        ? localStorage.getItem("@token")
-        : null;
-  } catch {
-    token = null;
-  }
-  return token ? { Authorization: `JWT ${token}` } : {};
 }
 
 async function fetchCrossTenantOpsTriage(

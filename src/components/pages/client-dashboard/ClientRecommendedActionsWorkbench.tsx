@@ -20,6 +20,8 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import PreviewDataBadge from "@/shared/PreviewDataBadge";
+import { isPreviewRecord } from "@/field/torch";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { ClientSignalCountsQuery } from "@/api/queries/ClientSignalCountsQuery";
 import type { ClientSignalCountsQuery as ClientSignalCountsQueryType } from "@api/queries/__generated__/ClientSignalCountsQuery.graphql";
@@ -562,6 +564,9 @@ const WorkbenchRecommendationRow: React.FC<{
           kind={item.kind}
           scopeKey={item.scopeKey}
         />
+        {isPreviewRecord(item.text) || isPreviewRecord(item.scopeKey) ? (
+          <PreviewDataBadge className="mb-1" />
+        ) : null}
         {triaged && triageEntry ? (
           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium mb-1 bg-spark-surface-2 text-spark-meta border border-spark-border">
             {triageEntry.status === "done" ? "Done" : "Snoozed"}

@@ -25,7 +25,8 @@ import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
-import { isTorchTenant } from "@/field/torch";
+import { isTorchTenant, isPreviewRecord } from "@/field/torch";
+import PreviewDataBadge from "@/shared/PreviewDataBadge";
 import useSparkRole from "@/hooks/useSparkRole";
 import { ActivationPlansQuery } from "@/api/queries/ActivationPlansQuery";
 import type { ActivationPlansQuery as ActivationPlansQueryType } from "@api/queries/__generated__/ActivationPlansQuery.graphql";
@@ -455,9 +456,14 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
                 </span>
               ) : null}
             </div>
-            <h2 className="spark-title text-lg font-semibold leading-snug line-clamp-2">
-              {plan.name}
-            </h2>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h2 className="spark-title text-lg font-semibold leading-snug line-clamp-2">
+                {plan.name}
+              </h2>
+              {isPreviewRecord(plan.conceptBrief) || isPreviewRecord(plan.name) ? (
+                <PreviewDataBadge />
+              ) : null}
+            </div>
             <p className="mt-1 text-xs" style={{ color: "var(--plan-faint)" }}>
               {WINDOW_LABEL[windowKind]} ·{" "}
               {formatPlanWindow(plan.startDate, plan.endDate)}

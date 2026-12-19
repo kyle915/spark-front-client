@@ -21,6 +21,7 @@ import { territoryFilterArgs, useActiveTerritoryScope } from "@/store/territoryS
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
+import { apiOrigin as sharedApiOrigin } from "@/api/httpClient";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 
@@ -34,15 +35,7 @@ const PACK_WINDOW_OPTIONS: readonly LeafTabOption<PackWindow>[] = [
   { key: "all", label: "All", title: "All time" },
 ];
 
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "https://api.igniteproductions.co";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "https://api.igniteproductions.co";
-  }
-}
+const apiOrigin = () => sharedApiOrigin() || "https://api.igniteproductions.co";
 
 function isoDaysAgo(days: number): string {
   const d = new Date();
