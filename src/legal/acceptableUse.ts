@@ -4,6 +4,7 @@ import {
   LEGAL_EFFECTIVE_DATE,
   LEGAL_EMAIL,
   LEGAL_PLATFORM,
+  LEGAL_AUP_LAST_UPDATED,
 } from "./common";
 
 export const acceptableUsePolicy: LegalDocument = {
@@ -14,7 +15,7 @@ export const acceptableUsePolicy: LegalDocument = {
   company: LEGAL_COMPANY,
   platform: LEGAL_PLATFORM,
   effectiveDate: LEGAL_EFFECTIVE_DATE,
-  lastUpdated: LEGAL_EFFECTIVE_DATE,
+  lastUpdated: LEGAL_AUP_LAST_UPDATED,
   intro: [
     "This Acceptable Use Policy sets the rules for using Spark by Ignite. It is part of the [Terms of Service](/terms-of-service) and applies to everyone who accesses Spark, including Clients, their Authorized Users, Ambassadors, and anyone using an application connected to Spark. Capitalized terms have the meaning given in the Terms.",
   ],
@@ -81,7 +82,7 @@ export const acceptableUsePolicy: LegalDocument = {
           body: [
             {
               list: [
-                "Do not falsify or alter clock-in and clock-out times, location data, recaps, consumer counts, sales figures, photos, receipts, or mileage.",
+                "Do not falsify or alter check-in and check-out times, location data, recaps, consumer counts, sales figures, photos, receipts, or mileage.",
                 "Do not use location-spoofing apps or other tools to misrepresent where you are.",
                 "Do not submit photos or receipts that are not from the activation they are attached to.",
               ],

@@ -10,6 +10,7 @@ export const LEGAL_EFFECTIVE_DATE = "November 17, 2026";
 export const LEGAL_TERMS_LAST_UPDATED = "December 18, 2026";
 export const LEGAL_TERMS_EFFECTIVE_DATE = "January 4, 2027";
 export const LEGAL_PRIVACY_LAST_UPDATED = "December 18, 2026";
+export const LEGAL_AUP_LAST_UPDATED = "December 18, 2026";
 
 export const LEGAL_CONTACT_LINES = [
   `Company: ${LEGAL_COMPANY}, ${LEGAL_LOCATION}`,
