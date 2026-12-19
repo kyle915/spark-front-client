@@ -2,12 +2,13 @@ import type { CSSProperties } from "react";
 import {
   sanitizeSpendAmountInput,
   spendAmountError,
+  spendAmountSuggestions,
 } from "./spendAmount";
 
 /**
  * Dollar input shared by walk-up recap fields and ops recap editors.
  * The $ is a prefix only — the value callback receives digits and at
- * most one decimal, never a "$" string.
+ * most one decimal (normalizing comma decimals from non-US keyboards).
  */
 export function SpendAmountInput({
   value,
@@ -27,7 +28,19 @@ export function SpendAmountInput({
 }) {
   const shown = sanitizeSpendAmountInput(value);
   const err = spendAmountError(shown);
+  const suggestions = err ? spendAmountSuggestions(shown) : null;
   const marginTop = inputStyle?.marginTop;
+  const fixBtnStyle: CSSProperties = {
+    minHeight: 32,
+    padding: "4px 10px",
+    borderRadius: 8,
+    fontSize: 12,
+    fontWeight: 600,
+    cursor: "pointer",
+    background: "var(--spark-surface-2, #f4f4f1)",
+    border: "1px solid var(--spark-border, #d6d3d1)",
+    color: "var(--spark-text, #14160f)",
+  };
   return (
     <div>
       <div style={{ position: "relative", marginTop }}>
@@ -61,10 +74,38 @@ export function SpendAmountInput({
         />
       </div>
       {err ? (
-        <p style={{ color: "#EF5A2A", fontSize: 12, margin: "6px 0 0" }}>{err}</p>
+        <div style={{ marginTop: 6 }}>
+          <p style={{ color: "#EF5A2A", fontSize: 12, margin: 0 }}>{err}</p>
+          {suggestions ? (
+            <div
+              data-testid="spend-amount-quick-fixes"
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 6,
+                marginTop: 6,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => onChange(suggestions.cents)}
+                style={fixBtnStyle}
+              >
+                Use ${suggestions.cents}
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange(suggestions.whole)}
+                style={fixBtnStyle}
+              >
+                Use ${suggestions.whole}
+              </button>
+            </div>
+          ) : null}
+        </div>
       ) : hint ? (
         <p style={{ fontSize: 12, opacity: 0.55, margin: "6px 0 0" }}>
-          Dollars and cents, like 24.89
+          Whole dollars or cents, like 38 or 24.89
         </p>
       ) : null}
     </div>

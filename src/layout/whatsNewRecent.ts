@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-19s88o",
+    date: "December 19, 2026",
+    title: "Smoother Spend Amount Entry on Mobile & Non-US Keyboards",
+    staffOnly: true,
+    items: [
+      "Accepts whole dollars & comma decimals — Account Spend Amount fields now accept 1-3 digit whole dollars (like 38 saved as 38.00) and comma decimals from European or non-US phone keyboards (like 38,50 saved as 38.50) while still stripping thousands commas.",
+      "One-tap fix chips for ambiguous 4-digit entries — When someone enters 4 or more digits without a decimal (like 2489), the field offers quick Use $24.89 and Use $2489.00 buttons so BAs never get stuck.",
+    ],
+  },
+  {
     id: "2026-12-19s87o",
     date: "December 19, 2026",
     title: "Clearer Geofence Prompt & Accurate Walk-Up GPS Labels",
@@ -1011,6 +1021,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-19s88o",
   "2026-12-19s87o",
   "2026-12-19s86o",
   "2026-12-19s86",

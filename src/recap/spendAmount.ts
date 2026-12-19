@@ -1,9 +1,10 @@
 /**
  * Walk-up (and ops) dollar spend fields.
  *
- * BAs type 2489 meaning $24.89. A silent cents conversion would also turn a
- * real $2,489 into $24.89, so a whole number with no period is rejected.
- * 24.89, 24.8, and 2489.00 are dollars and are stored as a numeric string
+ * Ambiguous 4+ digit whole numbers with no period (2489) are rejected so a
+ * missing decimal is never silently saved as thousands. 1–3 digit whole dollars
+ * (38 -> 38.00), comma decimals from non-US keyboards (38,50 -> 38.50), and
+ * standard decimals (24.89, 24.8, 2489.00) are stored as a numeric string
  * (no "$"). Existing saved values are not rewritten here.
  */
 
@@ -43,12 +44,20 @@ export function isSpendAmountField(field: {
   );
 }
 
-/** Digits and at most one decimal point. Strips $ , and spaces. */
+/**
+ * Digits and at most one decimal point. Accepts comma decimals from non-US
+ * phone keyboards (e.g. "38,50", "38,") while still stripping thousands commas
+ * (e.g. "2,489", "2,489.00"), "$", and spaces.
+ */
 export function sanitizeSpendAmountInput(raw: string): string {
-  const stripped = String(raw ?? "").replace(/[$,\s]/g, "");
+  const cleaned = String(raw ?? "").replace(/[^0-9.,]/g, "");
+  const normalized =
+    !cleaned.includes(".") && /^\d*,\d{0,2}$/.test(cleaned)
+      ? cleaned.replace(",", ".")
+      : cleaned;
   let out = "";
   let seenDot = false;
-  for (const ch of stripped) {
+  for (const ch of normalized) {
     if (ch >= "0" && ch <= "9") {
       out += ch;
       continue;
@@ -63,25 +72,41 @@ export function sanitizeSpendAmountInput(raw: string): string {
 
 function parsedDollars(cleaned: string): number | null {
   if (!cleaned || cleaned === ".") return null;
-  if (!/^\d*\.\d*$/.test(cleaned) || !cleaned.includes(".")) return null;
-  if (cleaned === ".") return null;
+  if (cleaned.includes(".")) {
+    if (!/^\d*\.\d*$/.test(cleaned)) return null;
+  } else if (!/^\d{1,3}$/.test(cleaned)) {
+    return null;
+  }
   const n = Number(cleaned);
   if (!Number.isFinite(n) || n < 0) return null;
   return n;
 }
 
 /**
- * Null when blank or a valid dollar amount. The cents message when a
- * non-blank value has no period (2489) or isn't a dollar figure.
+ * Null when blank, a 1-3 digit whole dollar amount (38), or a decimal dollar
+ * amount (24.89, 38,50). Returns the cents message for ambiguous 4+ digit
+ * whole numbers (2489) or invalid figures.
  */
 export function spendAmountError(raw: string | null | undefined): string | null {
   const trimmed = String(raw ?? "").trim();
   if (!trimmed || trimmed === "$") return null;
   const cleaned = sanitizeSpendAmountInput(trimmed);
-  if (!cleaned || cleaned === ".") return SPEND_CENTS_MESSAGE;
-  if (!cleaned.includes(".")) return SPEND_CENTS_MESSAGE;
   if (parsedDollars(cleaned) == null) return SPEND_CENTS_MESSAGE;
   return null;
+}
+
+/**
+ * One-tap disambiguation options for an ambiguous 4+ digit whole number
+ * (e.g. "2489" -> ["24.89", "2489.00"]). Returns null otherwise.
+ */
+export function spendAmountSuggestions(
+  raw: string | null | undefined,
+): { cents: string; whole: string } | null {
+  const cleaned = sanitizeSpendAmountInput(String(raw ?? ""));
+  if (!/^\d{4,}$/.test(cleaned)) return null;
+  const cents = `${cleaned.slice(0, -2)}.${cleaned.slice(-2)}`;
+  const whole = `${cleaned}.00`;
+  return { cents, whole };
 }
 
 /**
