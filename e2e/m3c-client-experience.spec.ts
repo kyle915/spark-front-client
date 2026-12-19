@@ -35,7 +35,7 @@ test.describe("M3c Client Experience (R7–R11)", () => {
 
     // R7 + R11 Sidebar assertions
     const sidebar = page.locator("aside[aria-label='Main navigation']");
-    await expect(sidebar.getByRole("link", { name: "New Request" })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Create Request" })).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "Brand Kit" })).toBeVisible();
     await expect(
       sidebar.getByRole("link", { name: "Workspace & Agencies" }),

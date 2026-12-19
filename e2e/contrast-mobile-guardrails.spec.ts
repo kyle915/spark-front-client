@@ -138,7 +138,9 @@ async function openSparkRoute(
   await installMockGraphql(page, { persona: opts.persona });
 
   await page.goto(opts.path, { waitUntil: "domcontentloaded" });
-  await expect(page.getByText(opts.readyText).first()).toBeVisible({
+  await expect(
+    page.getByText(opts.readyText).and(page.locator(":visible")).first(),
+  ).toBeVisible({
     timeout: 20_000,
   });
 

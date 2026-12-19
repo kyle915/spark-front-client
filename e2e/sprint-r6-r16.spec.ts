@@ -269,7 +269,7 @@ test.describe("F19: R7 Client sidebar declutter, + New Request CTA & tab consoli
 
     const sidebar = page.locator("aside[aria-label='Main navigation']");
     await expect(
-      sidebar.getByRole("link", { name: "New Request" }),
+      sidebar.getByRole("link", { name: "Create Request" }),
     ).toBeVisible();
     await expect(
       sidebar.getByRole("link", { name: "Workspace & Agencies" }),
@@ -287,9 +287,9 @@ test.describe("F19: R7 Client sidebar declutter, + New Request CTA & tab consoli
     });
     await collapseBtn.click();
     const requestDemosCta = sidebar.getByRole("link", {
-      name: "New Request",
+      name: "Create Request",
     });
-    await expect(requestDemosCta).toHaveAttribute("title", "New Request");
+    await expect(requestDemosCta).toHaveAttribute("title", "Create Request");
     await sidebar.getByRole("button", { name: /Expand sidebar/i }).click();
 
     // Dashboard tabs only contain Overview (merged with Performance) & Program Report
@@ -314,7 +314,7 @@ test.describe("F19: R7 Client sidebar declutter, + New Request CTA & tab consoli
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Open menu" }).click();
     const mobileRequestCta = sidebar.getByRole("link", {
-      name: "New Request",
+      name: "Create Request",
     });
     await expect(mobileRequestCta).toBeVisible();
     await mobileRequestCta.click();
