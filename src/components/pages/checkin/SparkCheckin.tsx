@@ -3949,13 +3949,29 @@ function CheckedInFlow({
             </h3>
             <p
               style={{
-                margin: "0 0 18px",
+                margin: "0 0 8px",
                 fontSize: 14,
                 lineHeight: 1.5,
                 color: "var(--spark-text-secondary, #44403c)",
               }}
             >
               {geofencePrompt.message}
+            </p>
+            <p
+              data-testid="geofence-confirm-reassurance"
+              style={{
+                margin: "0 0 18px",
+                fontSize: 13,
+                lineHeight: 1.45,
+                color: "var(--spark-text-meta, #57534e)",
+              }}
+            >
+              You&apos;re not blocked. At the right store? Tap{" "}
+              <strong style={{ color: "var(--spark-text, #14160f)" }}>
+                Confirm &amp; check in anyway
+              </strong>{" "}
+              below (GPS can lag briefly on arrival). Don&apos;t start a second
+              check-in.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <button

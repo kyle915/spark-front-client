@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   filterPendingAmbassadorRows,
   filterWalkupRows,
+  walkupGeofenceDisplay,
   walkupRecapHref,
 } from "./walkupQueueFilters";
 
@@ -108,5 +109,40 @@ describe("walkupQueueFilters", () => {
         nowMs: NOW,
       }).map((r) => r.user?.firstName),
     ).toEqual(["Elena"]);
+  });
+
+  it("distinguishes Not clocked in, No venue pin, No GPS, and distance in quick inspect", () => {
+    expect(
+      walkupGeofenceDisplay({
+        clockInAt: null,
+        distanceFromVenueMi: null,
+        hasClockInGps: false,
+        hasVenuePin: true,
+      }).label,
+    ).toBe("Not clocked in");
+    expect(
+      walkupGeofenceDisplay({
+        clockInAt: "2026-12-19T18:04:00Z",
+        distanceFromVenueMi: null,
+        hasClockInGps: true,
+        hasVenuePin: false,
+      }).label,
+    ).toBe("No venue pin");
+    expect(
+      walkupGeofenceDisplay({
+        clockInAt: "2026-12-19T18:04:00Z",
+        distanceFromVenueMi: null,
+        hasClockInGps: false,
+        hasVenuePin: true,
+      }).label,
+    ).toBe("No GPS");
+    expect(
+      walkupGeofenceDisplay({
+        clockInAt: "2026-12-19T18:04:00Z",
+        distanceFromVenueMi: 0.42,
+        hasClockInGps: true,
+        hasVenuePin: true,
+      }).label,
+    ).toBe("0.42 mi");
   });
 });

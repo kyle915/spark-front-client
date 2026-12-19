@@ -20,6 +20,8 @@ export const WalkupShiftsQuery = graphql`
       clockInAt
       clockOutAt
       distanceFromVenueMi
+      hasClockInGps
+      hasVenuePin
       hasRecap
       recapUuid
       recapKind

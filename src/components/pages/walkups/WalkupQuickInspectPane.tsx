@@ -9,7 +9,7 @@ import {
   storeChangeNote,
   storeChangeOverrideNote,
 } from "./walkupStoreChange";
-import { walkupRecapHref } from "./walkupQueueFilters";
+import { walkupGeofenceDisplay, walkupRecapHref } from "./walkupQueueFilters";
 
 export interface WalkupInspectRow {
   readonly ambassadorEventUuid: string;
@@ -25,6 +25,8 @@ export interface WalkupInspectRow {
   readonly clockInAt?: string | null;
   readonly clockOutAt?: string | null;
   readonly distanceFromVenueMi?: number | null;
+  readonly hasClockInGps?: boolean | null;
+  readonly hasVenuePin?: boolean | null;
   readonly hasRecap?: boolean | null;
   readonly recapUuid?: string | null;
   readonly recapKind?: string | null;
@@ -86,6 +88,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
   const programNote = programChangeNote(row);
   const farGeofence =
     row.distanceFromVenueMi != null && row.distanceFromVenueMi > 0.5;
+  const geofenceDisplay = walkupGeofenceDisplay(row);
 
   return (
     <aside
@@ -281,6 +284,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
             Geofence
           </dt>
           <dd
+            title={geofenceDisplay.title}
             className="m-0 mt-1 text-xs font-semibold tab-num inline-flex items-center gap-1"
             style={{
               color:
@@ -292,11 +296,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
             }}
           >
             <MapPin size={11} strokeWidth={2} aria-hidden />
-            <span>
-              {row.distanceFromVenueMi != null
-                ? `${row.distanceFromVenueMi.toFixed(2)} mi`
-                : "No GPS"}
-            </span>
+            <span>{geofenceDisplay.label}</span>
           </dd>
         </div>
         <div className="p-3">

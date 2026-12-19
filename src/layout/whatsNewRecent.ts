@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-19s87o",
+    date: "December 19, 2026",
+    title: "Clearer Geofence Prompt & Accurate Walk-Up GPS Labels",
+    staffOnly: true,
+    items: [
+      "Clearer check-in location prompt — Added a reassuring line inside the distance confirmation popup explaining that BAs are not blocked and should tap Confirm & check in anyway when at the right store instead of starting a second check-in.",
+      "Accurate Walk-ups Geofence status — Distinguished between Not clocked in, No venue pin (clock-in GPS captured but event lacks coordinates), and No GPS in the Walk-ups quick inspector so live punches are no longer mislabeled.",
+    ],
+  },
+  {
     id: "2026-12-19s86o",
     date: "December 19, 2026",
     title: "Micro-Type Floor, Theme-Token Parity & Zero Remaining Pulse Skeletons",
@@ -1001,6 +1011,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-19s87o",
   "2026-12-19s86o",
   "2026-12-19s86",
   "2026-12-19s85o",

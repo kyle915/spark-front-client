@@ -11,6 +11,34 @@ export function walkupRecapHref(row: {
     : `/recap/view-custom/${row.recapUuid}`;
 }
 
+export function walkupGeofenceDisplay(row: {
+  readonly clockInAt?: string | null;
+  readonly distanceFromVenueMi?: number | null;
+  readonly hasClockInGps?: boolean | null;
+  readonly hasVenuePin?: boolean | null;
+}): { label: string; title?: string } {
+  if (row.distanceFromVenueMi != null) {
+    return { label: `${row.distanceFromVenueMi.toFixed(2)} mi` };
+  }
+  if (!row.clockInAt) {
+    return { label: "Not clocked in" };
+  }
+  if (row.hasClockInGps && !row.hasVenuePin) {
+    return {
+      label: "No venue pin",
+      title:
+        "Clock-in GPS was captured, but this event has no venue coordinates to compare against.",
+    };
+  }
+  if (row.hasClockInGps && row.hasVenuePin) {
+    return { label: "Unavailable" };
+  }
+  return {
+    label: "No GPS",
+    title: "No GPS coordinates were captured on clock-in.",
+  };
+}
+
 export function matchesDateWindow(
   iso: string | null | undefined,
   window: DateWindowFilter,
