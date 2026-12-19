@@ -5,6 +5,7 @@ import {
   LEGAL_EFFECTIVE_DATE,
   LEGAL_EMAIL,
   LEGAL_PLATFORM,
+  LEGAL_PRIVACY_LAST_UPDATED,
 } from "./common";
 
 /**
@@ -32,7 +33,7 @@ export const privacyPolicy: LegalDocument = {
   company: LEGAL_COMPANY,
   platform: LEGAL_PLATFORM,
   effectiveDate: LEGAL_EFFECTIVE_DATE,
-  lastUpdated: LEGAL_EFFECTIVE_DATE,
+  lastUpdated: LEGAL_PRIVACY_LAST_UPDATED,
   intro: [
     'Ignite Productions LLC ("Ignite," "we," "us," or "our"), a Nevada limited liability company and Veteran-Owned Small Business, operates Spark by Ignite ("Spark" or the "Platform"), a field marketing operations and reporting platform. This Privacy Policy explains what personal information we collect through Spark, how we use and share it, and the choices and rights you have.',
     "It applies to the people who use Spark: users at brands and other businesses that run programs on Spark (\"Clients\"), brand ambassadors and other field personnel (\"Ambassadors\"), people who apply for work or check in through our public pages, and consumers whose information is captured at events. Capitalized terms not defined here have the meaning given in our [Terms of Service](/terms-of-service).",
@@ -71,9 +72,9 @@ export const privacyPolicy: LegalDocument = {
               list: [
                 "Identity and contact details: first and last name, phone number, email, mailing address, state, market, and profile photo.",
                 "Profile and availability: experience, languages, t-shirt size, availability, assignments accepted or declined, and training completed.",
-                "Work records: assignments, clock-in and clock-out times, recaps, photos and videos, receipts, product spend, mileage records, approvals, ratings, and notes from Ignite or Clients about performance.",
+                "Work records: assignments, check-in and check-out times, recaps, photos and videos, receipts, product spend, mileage records, approvals, ratings, and notes from Ignite or Clients about performance.",
                 "Precise location: described in Section 3.",
-                "Payment and tax information: Ignite records activation fees, approved hours, reimbursements, and payment status. Our payment provider, Wingspan, collects your bank account and tax identification details directly; Ignite does not store your full bank account number.",
+                "Payment and tax information: Ignite records activation fees, approved extensions, reimbursements, and payment status. Our payment provider, Wingspan, collects your bank account and tax identification details directly; Ignite does not store your full bank account number.",
                 "Background and credentialing information, only when an assignment requires it and with any notice and consent the law requires.",
                 "Communications: texts, emails, in-app messages, and support conversations with Ignite.",
                 "When you check in through a public check-in link without signing in, the name, phone number, and optional email you enter.",
@@ -99,13 +100,13 @@ export const privacyPolicy: LegalDocument = {
             "Precise geolocation is sensitive personal information under several state privacy laws. We collect it from Ambassadors only for the work-related purposes below, and only with location permission on your device:",
             {
               list: [
-                "Clock-in and clock-out: when you clock in or out, we record your location to verify you are at the assigned store or venue.",
-                "During a scheduled activation in the mobile app: after you clock in, the app records your location about every two minutes, or when you move a meaningful distance, until you clock out. If you forget to clock out, collection stops automatically fifteen (15) minutes after the scheduled end time.",
-                "Web check-in: the web check-in page records your location when you clock in and clock out, not in between.",
+                "Check-in and check-out: when you check in or out, we record your location to verify you are at the assigned store or venue.",
+                "During a scheduled activation in the mobile app: after you check in, the app records your location about every two minutes, or when you move a meaningful distance, until you check out. If you forget to check out, collection stops automatically fifteen (15) minutes after the scheduled end time.",
+                "Web check-in: the web check-in page records your location when you check in and check out, not in between.",
                 "Mileage tracking: only if a trip is eligible for reimbursement and you turn it on. While a trip is active, the mobile app records points along your route and the web page records your start and end points, which we use to calculate driving distance.",
               ],
             },
-            "We do not collect your location outside scheduled activations and active mileage trips. We use location to verify presence, prevent timekeeping fraud, calculate pay and mileage, show Ignite staff where active shifts are taking place, and resolve disputes. Clients may see whether and when you checked in at their program's location; we do not sell location data or use it for advertising. You can turn off location permission in your device settings at any time, but you will not be able to use clock-in or mileage features without it.",
+            "We do not collect your location outside scheduled activations and active mileage trips. We use location to verify presence, prevent check-in verification fraud, calculate pay and mileage, show Ignite staff where active shifts are taking place, and resolve disputes. Clients may see whether and when you checked in at their program's location; we do not sell location data or use it for advertising. You can turn off location permission in your device settings at any time, but you will not be able to use check-in or mileage features without it.",
           ],
         },
         {
@@ -115,7 +116,7 @@ export const privacyPolicy: LegalDocument = {
           body: [
             {
               list: [
-                "Provide the Platform: create and manage accounts, schedule and staff programs, run check-in and timekeeping, collect recaps, and produce dashboards and reports for Clients.",
+                "Provide the Platform: create and manage accounts, schedule and staff programs, run check-in and check-in verification, collect recaps, and produce dashboards and reports for Clients.",
                 "Pay Ambassadors: calculate activation fees, overage, and reimbursements, and send payment information to our payment provider.",
                 "Communicate: send shift reminders, recap reminders, approvals, account and security notices, and support replies.",
                 "Run AI Features, as described in Section 5.",
