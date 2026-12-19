@@ -1341,7 +1341,7 @@ const ReceiptQuickInspectCockpit: React.FC<{
                 fit="contain"
                 alt="Receipt photo"
                 onClick={cycleZoom}
-                className={`block transition-all duration-150 ${photoWidthClass}`}
+                className={`block transition-[width] duration-150 ${photoWidthClass}`}
               />
             ) : (
               <div className="h-44 grid place-items-center text-xs text-spark-meta">

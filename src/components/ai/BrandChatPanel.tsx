@@ -234,7 +234,7 @@ function CopyThreadButton({
       onClick={() => void handleCopy()}
       disabled={disabled || !transcript.trim()}
       title="Copy full Q&A thread transcript"
-      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
       style={{
         background: "transparent",
         color: "var(--spark-text-meta)",
@@ -271,7 +271,7 @@ function SourceChips({ turn, onNavigate }: { turn: Turn; onNavigate: () => void 
                 key={s.tool}
                 to={s.link}
                 onClick={onNavigate}
-                className="inline-flex items-center gap-1 max-w-full rounded-lg px-2.5 py-1 text-[11.5px] leading-snug no-underline transition hover:opacity-80"
+                className="inline-flex items-center gap-1 max-w-full rounded-md px-2.5 py-1 text-[11.5px] leading-snug no-underline transition hover:opacity-80"
                 style={chip}
                 title={`Open ${s.linkLabel}`}
               >
@@ -285,7 +285,7 @@ function SourceChips({ turn, onNavigate }: { turn: Turn; onNavigate: () => void 
                 key={l.url}
                 to={l.url}
                 onClick={onNavigate}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] no-underline transition hover:opacity-80"
+                className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] no-underline transition hover:opacity-80"
                 style={chip}
                 title={`Open ${l.label}`}
               >
@@ -298,10 +298,9 @@ function SourceChips({ turn, onNavigate }: { turn: Turn; onNavigate: () => void 
       </AskSparkEvidenceBar>
       {waveAction ? (
         <div
-          className="rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5"
+          className="pt-2.5 flex flex-wrap items-center justify-between gap-2.5"
           style={{
-            border: "1px solid var(--spark-border)",
-            background: "var(--spark-surface-2)",
+            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
           }}
         >
           <div className="min-w-0">
@@ -315,7 +314,7 @@ function SourceChips({ turn, onNavigate }: { turn: Turn; onNavigate: () => void 
           <Link
             to={waveAction.link}
             onClick={onNavigate}
-            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold shrink-0 no-underline transition hover:opacity-90 active:scale-[0.98]"
+            className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold shrink-0 no-underline transition hover:opacity-90 active:scale-[0.98]"
             style={askBtn}
           >
             {waveAction.label}
@@ -349,7 +348,7 @@ function AskSparkActionChipsRow({
 }) {
   if (chips.length === 0) return null;
   const chipClass =
-    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium no-underline transition bg-spark-surface border border-spark-border text-spark-text hover:bg-spark-surface-2 hover:border-[rgba(var(--spark-ink-rgb),0.3)] active:scale-[0.98]";
+    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium no-underline transition bg-spark-surface border border-spark-border text-spark-text hover:bg-spark-surface-2 hover:border-[rgba(var(--spark-ink-rgb),0.3)] active:scale-[0.98]";
   return (
     <div
       data-testid="ask-spark-action-chips"
@@ -442,10 +441,10 @@ function TurnView({
     <li className="space-y-2.5">
       <div className="flex justify-end">
         <p
-          className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed"
+          className="max-w-[86%] rounded-lg rounded-br-sm px-3.5 py-2 text-[13.5px] leading-relaxed"
           style={{
             background: "var(--spark-surface-2)",
-            border: "1px solid var(--spark-border-strong, var(--spark-border))",
+            border: "1px solid var(--spark-border)",
             color: "var(--spark-text)",
           }}
         >
@@ -453,7 +452,7 @@ function TurnView({
         </p>
       </div>
       <div
-        className="rounded-2xl rounded-tl-md px-3.5 py-3 text-[13.5px]"
+        className="rounded-lg rounded-tl-sm px-3.5 py-3 text-[13.5px]"
         style={{
           background: "rgba(var(--spark-ink-rgb),0.03)",
           border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -1045,7 +1044,7 @@ export default function BrandChatPanel({
                 aria-haspopup="menu"
                 aria-expanded={threadsOpen}
                 aria-busy={switchingThread || undefined}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
                 style={{
                   background: "var(--spark-surface-2)",
                   color: "var(--spark-text-secondary)",
@@ -1055,7 +1054,7 @@ export default function BrandChatPanel({
                 <History
                   size={11}
                   strokeWidth={1.9}
-                  className={switchingThread ? "animate-pulse" : undefined}
+                  className={switchingThread ? "opacity-60" : undefined}
                 />
                 {switchingThread ? (
                   <span
@@ -1077,6 +1076,7 @@ export default function BrandChatPanel({
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
+                    boxShadow: "var(--spark-elev-2)",
                   }}
                 >
                   {sessions.map((s) => {
@@ -1086,7 +1086,7 @@ export default function BrandChatPanel({
                     return (
                       <div
                         key={s.conversationId}
-                        className="w-full flex items-start gap-1 rounded-lg transition"
+                        className="w-full flex items-start gap-1 rounded-md transition"
                         style={{
                           background: active
                             ? "var(--spark-surface-2)"
@@ -1097,7 +1097,7 @@ export default function BrandChatPanel({
                           type="button"
                           role="menuitem"
                           onClick={() => loadConversation(s.conversationId)}
-                          className="flex-1 min-w-0 flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:opacity-90 cursor-pointer"
+                          className="flex-1 min-w-0 flex items-start justify-between gap-2 rounded-md px-2.5 py-2 text-left transition hover:opacity-90 cursor-pointer"
                           style={{
                             background: "transparent",
                             border: "none",
@@ -1167,7 +1167,7 @@ export default function BrandChatPanel({
                 type="button"
                 onClick={newChat}
                 disabled={Boolean(pending)}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
                 style={{
                   background: "transparent",
                   color: "var(--spark-text-meta)",
@@ -1208,7 +1208,7 @@ export default function BrandChatPanel({
               type="button"
               onClick={() => setConfirmClear(true)}
               disabled={Boolean(pending)}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-lg transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
               style={{
                 background: "transparent",
                 color: "var(--spark-text-meta)",
@@ -1243,7 +1243,7 @@ export default function BrandChatPanel({
         {loadError ? (
           <div
             role="alert"
-            className="rounded-xl p-3.5 space-y-2.5"
+            className="rounded-lg p-3.5 space-y-2.5"
             style={{
               background: "var(--spark-surface-2)",
               border: "1px solid var(--spark-border)",
@@ -1256,7 +1256,7 @@ export default function BrandChatPanel({
               type="button"
               data-testid="brand-chat-retry-btn"
               onClick={retryLoad}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer"
               style={askBtn}
             >
               <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
@@ -1276,7 +1276,7 @@ export default function BrandChatPanel({
                 </p>
                 <div className="space-y-1.5">
                   <p
-                    className="text-[11px] font-semibold uppercase tracking-wider"
+                    className="text-xs font-medium"
                     style={META}
                   >
                     Try asking on {pageLabel}
@@ -1287,7 +1287,7 @@ export default function BrandChatPanel({
                         key={s}
                         type="button"
                         onClick={() => ask(s)}
-                        className="group flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-left transition hover:opacity-90 active:scale-[0.99] cursor-pointer"
+                        className="group flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium text-left transition hover:opacity-90 active:scale-[0.99] cursor-pointer"
                         style={chip}
                       >
                         <span style={TEXT}>{s}</span>
@@ -1344,7 +1344,7 @@ export default function BrandChatPanel({
                               key={prompt}
                               type="button"
                               onClick={() => ask(prompt)}
-                              className="group inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-left transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
+                              className="group inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium text-left transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
                               style={chip}
                             >
                               <CornerDownRight
@@ -1365,10 +1365,10 @@ export default function BrandChatPanel({
                   <li className="space-y-2.5">
                     <div className="flex justify-end">
                       <p
-                        className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px]"
+                        className="max-w-[86%] rounded-lg rounded-br-sm px-3.5 py-2 text-[13.5px]"
                         style={{
                           background: "var(--spark-surface-2)",
-                          border: "1px solid var(--spark-border-strong, var(--spark-border))",
+                          border: "1px solid var(--spark-border)",
                           color: "var(--spark-text)",
                         }}
                       >
@@ -1377,7 +1377,7 @@ export default function BrandChatPanel({
                     </div>
                     {streamText ? (
                       <div
-                        className="rounded-2xl rounded-tl-md px-3.5 py-3 text-[13.5px] space-y-2"
+                        className="rounded-lg rounded-tl-sm px-3.5 py-3 text-[13.5px] space-y-2"
                         style={{
                           background: "rgba(var(--spark-ink-rgb),0.03)",
                           border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -1406,7 +1406,7 @@ export default function BrandChatPanel({
       {left === 0 && view ? (
         <div
           role="status"
-          className="mx-3.5 mb-2 flex items-start gap-2 rounded-xl px-3 py-2 text-[11.5px] leading-snug"
+          className="mx-3.5 mb-2 flex items-start gap-2 rounded-lg px-3 py-2 text-[11.5px] leading-snug"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",
@@ -1466,7 +1466,7 @@ export default function BrandChatPanel({
         }}
       >
         <div
-          className="flex items-end gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 border border-[var(--spark-border)] focus-within:border-[var(--spark-text)] transition"
+          className="flex items-end gap-1.5 rounded-lg pl-3 pr-1.5 py-1.5 border border-[var(--spark-border)] focus-within:border-[var(--spark-text)] transition"
           style={{
             background: "var(--spark-surface-2)",
           }}
@@ -1498,7 +1498,7 @@ export default function BrandChatPanel({
               type="button"
               data-testid="ask-spark-stop-btn"
               onClick={stopStreaming}
-              className="h-8 px-2.5 shrink-0 rounded-lg inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition hover:opacity-90 active:scale-95 cursor-pointer"
+              className="h-8 px-2.5 shrink-0 rounded-md inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition hover:opacity-90 active:scale-95 cursor-pointer"
               style={{
                 background: "var(--spark-surface)",
                 color: "var(--spark-text)",
@@ -1516,7 +1516,7 @@ export default function BrandChatPanel({
               iconOnly
               busy={false}
               disabled={!canAsk}
-              className="h-8 w-8 shrink-0 rounded-lg transition hover:opacity-90 active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="h-8 w-8 shrink-0 rounded-md transition hover:opacity-90 active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               style={askBtn}
               aria-label="Send question"
               title="Send (Enter)"

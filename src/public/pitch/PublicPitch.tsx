@@ -2358,8 +2358,7 @@ const PublicPitch: React.FC = () => {
                     <Suspense
                       fallback={
                         <div
-                          className="w-full aspect-[800/490] rounded-xl animate-pulse"
-                          style={{ background: "#f2f3ee" }}
+                          className="w-full aspect-[800/490] rounded-xl spark-skeleton-bar"
                           aria-hidden="true"
                         />
                       }
@@ -2623,7 +2622,7 @@ const PublicPitch: React.FC = () => {
                                   {w.avgUnits}
                                 </span>
                                 <div
-                                  className="w-full max-w-[68px] rounded-t-lg transition-all"
+                                  className="w-full max-w-[68px] rounded-t-lg transition-[height,background-color]"
                                   style={{
                                     height: pct,
                                     background: isDemoOrPost
@@ -4159,8 +4158,7 @@ const PublicPitch: React.FC = () => {
                           <Suspense
                             fallback={
                               <div
-                                className="w-full aspect-[800/490] rounded-xl animate-pulse"
-                                style={{ background: "#f2f3ee" }}
+                                className="w-full aspect-[800/490] rounded-xl spark-skeleton-bar"
                                 aria-hidden="true"
                               />
                             }

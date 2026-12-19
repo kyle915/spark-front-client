@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-19s86o",
+    date: "December 19, 2026",
+    title: "Micro-Type Floor, Theme-Token Parity & Zero Remaining Pulse Skeletons",
+    staffOnly: true,
+    items: [
+      "Readable micro-type & concentric field cards — Raised sub-12px labels across Training Hub, System Health, Store Prep, and Check-In while tightening outer check-in card radii to consistent 12px/8px steps.",
+      "Theme-safe provider submit & studio chrome — Replaced hardcoded light and dark surface colors on provider mobile submit and studio frames with theme-aware variables so both appearances stay balanced.",
+      "Zero remaining pulse skeletons or broad transitions — Converted every remaining pulsing skeleton to directional shimmer bars and narrowed all 21 broad hover transitions to explicit GPU-safe properties.",
+    ],
+  },
+  {
     id: "2026-12-19s85o",
     date: "December 19, 2026",
     title: "Editorial Polish Pass, Unified Elevation Tokens & Quieter Scheduling Queues",
@@ -990,6 +1001,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-19s86o",
+  "2026-12-19s86",
   "2026-12-19s85o",
   "2026-12-19s85",
   "2026-12-19s84o",

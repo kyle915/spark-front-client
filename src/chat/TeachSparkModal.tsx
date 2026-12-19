@@ -167,7 +167,7 @@ export const TeachSparkModal: React.FC<{
         </div>
 
         {loading ? (
-          <p className="text-sm py-8 text-center animate-pulse" style={{ color: "var(--spark-text-meta)" }}>
+          <p role="status" className="text-sm py-8 text-center" style={{ color: "var(--spark-text-meta)" }}>
             Distilling conversation &amp; removing personal details…
           </p>
         ) : (

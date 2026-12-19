@@ -23,7 +23,7 @@ export const ComplianceReadinessBadges: React.FC<{
       return (
         <span
           aria-live="polite"
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium animate-pulse"
+          className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",

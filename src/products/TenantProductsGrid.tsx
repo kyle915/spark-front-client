@@ -1362,7 +1362,7 @@ const TenantProductsGridInner = ({
             return (
               <div
                 key={product.id}
-                className="spark-card spark-stagger-card p-4 flex flex-col transition-all duration-150"
+                className="spark-card spark-stagger-card p-4 flex flex-col transition-opacity duration-150"
                 style={{
                   borderRadius: "var(--spark-radius-card, 12px)",
                   opacity: archived ? 0.78 : 1,

@@ -129,11 +129,8 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
       {!loaded && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 flex items-center justify-center animate-pulse"
-          style={{
-            background:
-              "linear-gradient(120deg, var(--spark-surface-2, rgba(20,22,15,0.05)) 25%, rgba(var(--spark-ink-rgb, 20,22,15), 0.08) 50%, var(--spark-surface-2, rgba(20,22,15,0.05)) 75%)",
-          }}
+          className="absolute inset-0 flex items-center justify-center spark-skeleton-bar"
+          style={{ position: "absolute" }}
         >
           <span
             className="text-[11px] font-medium"

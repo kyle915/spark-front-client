@@ -504,7 +504,7 @@ export default function NotificationBellPopover({
                 {revalidating ? (
                   <span
                     aria-hidden="true"
-                    className="inline-block h-1.5 w-1.5 rounded-full animate-pulse"
+                    className="inline-block h-1.5 w-1.5 rounded-full"
                     style={{ background: "var(--spark-text-meta)" }}
                   />
                 ) : null}

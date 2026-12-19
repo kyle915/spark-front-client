@@ -269,7 +269,7 @@ function CheckinCardSkeleton() {
       aria-busy="true"
       aria-label="Loading check-in step"
       style={{
-        borderRadius: 16,
+        borderRadius: 12,
         border: "1px solid rgba(28, 25, 23, 0.08)",
         padding: 16,
         display: "flex",
@@ -279,9 +279,9 @@ function CheckinCardSkeleton() {
       }}
     >
       <div className="skeleton-block" style={{ height: 12, width: "34%", borderRadius: 6 }} />
-      <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 10 }} />
-      <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 10 }} />
-      <div className="skeleton-block" style={{ height: 52, width: "100%", borderRadius: 12, marginTop: 4 }} />
+      <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 8 }} />
+      <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 8 }} />
+      <div className="skeleton-block" style={{ height: 52, width: "100%", borderRadius: 8, marginTop: 4 }} />
     </div>
   );
 }
@@ -742,7 +742,7 @@ export default function SparkCheckin() {
           </div>
           <div
             style={{
-              borderRadius: 16,
+              borderRadius: 12,
               border: "1px solid rgba(28, 25, 23, 0.08)",
               padding: 16,
               display: "flex",
@@ -752,9 +752,9 @@ export default function SparkCheckin() {
             }}
           >
             <div className="skeleton-block" style={{ height: 12, width: "34%", borderRadius: 6 }} />
-            <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 10 }} />
-            <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 10 }} />
-            <div className="skeleton-block" style={{ height: 52, width: "100%", borderRadius: 12, marginTop: 4 }} />
+            <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 8 }} />
+            <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 8 }} />
+            <div className="skeleton-block" style={{ height: 52, width: "100%", borderRadius: 8, marginTop: 4 }} />
           </div>
         </div>
       </Shell>
@@ -1278,7 +1278,7 @@ export function ShiftElapsedBadge({
           textAlign: "center",
           marginTop: 10,
           padding: "18px 14px 16px",
-          borderRadius: 14,
+          borderRadius: 12,
           background: "#faf7f1",
           border: "1px solid rgba(28, 25, 23, 0.08)",
         }}
@@ -3376,7 +3376,7 @@ function CheckedInFlow({
           >
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
                 color: "#78716c",
@@ -3889,7 +3889,7 @@ function CheckedInFlow({
             style={{
               width: "100%",
               maxWidth: 420,
-              borderRadius: 20,
+              borderRadius: 12,
               padding: "22px 20px",
               background: "var(--spark-surface, #ffffff)",
               border: "1px solid var(--spark-border, #dcddd5)",
@@ -3926,8 +3926,8 @@ function CheckedInFlow({
               <span
                 className="mono"
                 style={{
-                  fontSize: 10,
-                  letterSpacing: "0.14em",
+                  fontSize: 12,
+                  letterSpacing: "0.1em",
                   textTransform: "uppercase",
                   color: "var(--spark-warn-badge-ink)",
                   fontWeight: 700,
@@ -4113,7 +4113,7 @@ function Shell({
             style={{
               background: "#ffffff",
               border: "1px solid #e7e5e4",
-              borderRadius: 24,
+              borderRadius: 12,
               padding: "28px 24px",
               boxShadow: "0 1px 2px rgba(28, 25, 23, 0.04)",
             }}

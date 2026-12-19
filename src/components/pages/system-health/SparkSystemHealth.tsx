@@ -719,7 +719,7 @@ const Inner: React.FC = () => {
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm" style={{ minWidth: 800 }}>
                         <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                          <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                          <tr className="text-left mono" style={{ fontSize: 12, letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}>
                             <th className="px-4 py-3">SIGNATURE</th>
                             <th className="px-4 py-3">COUNT</th>
                             <th className="px-4 py-3">LAST SEEN</th>
@@ -777,7 +777,7 @@ const Inner: React.FC = () => {
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm" style={{ minWidth: 640 }}>
                         <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                          <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                          <tr className="text-left mono" style={{ fontSize: 12, letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}>
                             <th className="px-4 py-3">AUTOMATION</th>
                             <th className="px-4 py-3">STATUS</th>
                             <th className="px-4 py-3">LAST RUN</th>
@@ -895,8 +895,8 @@ const Inner: React.FC = () => {
                           <tr
                             className="text-left mono"
                             style={{
-                              fontSize: 10,
-                              letterSpacing: "0.14em",
+                              fontSize: 12,
+                              letterSpacing: "0.1em",
                               color: "var(--spark-text-meta)",
                             }}
                           >
@@ -916,7 +916,7 @@ const Inner: React.FC = () => {
                               <td className="px-4 py-3 mono text-xs font-medium">{row.email}</td>
                               <td className="px-4 py-3">
                                 <span
-                                  className="mono text-[10px] uppercase px-2 py-0.5 rounded-full"
+                                  className="mono text-[11px] uppercase px-2 py-0.5 rounded-full"
                                   style={{
                                     letterSpacing: "0.08em",
                                     background: "var(--spark-danger-bg)",
@@ -1002,7 +1002,7 @@ const Inner: React.FC = () => {
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm" style={{ minWidth: 820 }}>
                         <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                          <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                          <tr className="text-left mono" style={{ fontSize: 12, letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}>
                             <th className="px-4 py-3">WHEN</th>
                             <th className="px-4 py-3">ISSUE</th>
                             <th className="px-4 py-3">BRAND / CODE</th>
@@ -1182,7 +1182,7 @@ const Inner: React.FC = () => {
                             className="rounded-lg border border-spark-border bg-spark-surface-2 px-3 py-2 text-xs space-y-0.5"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono uppercase tracking-[0.06em] text-[10px] text-spark-meta">
+                              <span className="font-mono uppercase tracking-[0.06em] text-xs text-spark-meta">
                                 {probe.provider} · {probe.tier}
                               </span>
                               <span
@@ -1254,7 +1254,7 @@ const Inner: React.FC = () => {
                       style={{ background: "var(--spark-surface-2)" }}
                     >
                       <div
-                        className="h-full rounded-full transition-all"
+                        className="h-full rounded-full transition-[width,background-color]"
                         style={{
                           width: `${capPct}%`,
                           background: ai.capExceeded
@@ -1291,7 +1291,7 @@ const Inner: React.FC = () => {
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs" style={{ minWidth: 680 }}>
                           <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                            <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                            <tr className="text-left mono" style={{ fontSize: 12, letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}>
                               <th className="px-4 py-2.5">{aiTab.toUpperCase()}</th>
                               <th className="px-4 py-2.5 text-right">CALLS</th>
                               <th className="px-4 py-2.5 text-right">TOKENS (IN / OUT)</th>

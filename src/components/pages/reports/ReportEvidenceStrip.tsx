@@ -148,7 +148,7 @@ const VoiceCardPreloader: React.FC<Window> = ({ tenantId, startDate, endDate }) 
 const EvidenceShimmer: React.FC = () => (
   <div
     data-testid="report-evidence-shimmer"
-    className="min-h-[132px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+    className="min-h-[132px] spark-skeleton-bar rounded-[12px]"
     aria-hidden="true"
   />
 );

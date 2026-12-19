@@ -71,7 +71,7 @@ export const PublicRecapSignoffDock: React.FC<{
   <div
     role="region"
     aria-label="Recap review actions"
-    className="no-print print:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] inset-x-4 z-30 mx-auto max-w-md rounded-2xl sm:rounded-full px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5"
+    className="no-print print:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] inset-x-4 z-30 mx-auto max-w-md rounded-xl sm:rounded-full px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5"
     style={{
       background: "#ffffff",
       border: "1px solid #dcddd5",
@@ -582,7 +582,7 @@ const PublicRecap: React.FC = () => {
           {[0, 1, 2, 3].map((i) => (
             <div
               key={i}
-              className="rounded-2xl p-4 space-y-2"
+              className="rounded-xl p-4 space-y-2"
               style={{ border: "1px solid var(--recap-border, #e2e4d8)" }}
             >
               <div className="skeleton-block rounded" style={{ height: 11, width: 72 }} />
@@ -593,19 +593,19 @@ const PublicRecap: React.FC = () => {
         <div className="flex flex-col xl:flex-row gap-6 items-start">
           <div className="order-1 w-full xl:order-2 xl:w-[min(42%,32rem)] xl:shrink-0 space-y-3">
             <div
-              className="skeleton-block w-full rounded-2xl"
+              className="skeleton-block w-full rounded-xl"
               style={{ aspectRatio: "4 / 3", maxHeight: "min(50vh, 420px)" }}
             />
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="skeleton-block rounded-xl aspect-[4/3]" />
-              <div className="skeleton-block rounded-xl aspect-[4/3]" />
+              <div className="skeleton-block rounded-lg aspect-[4/3]" />
+              <div className="skeleton-block rounded-lg aspect-[4/3]" />
             </div>
           </div>
           <div className="order-2 flex-1 w-full xl:order-1 space-y-3">
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="rounded-2xl p-5 space-y-2.5"
+                className="rounded-xl p-5 space-y-2.5"
                 style={{ border: "1px solid var(--recap-border, #e2e4d8)" }}
               >
                 <div className="skeleton-block rounded" style={{ height: 12, width: "32%" }} />
@@ -846,7 +846,7 @@ const PublicRecap: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setLightboxIndex(0)}
-                        className="block w-full overflow-hidden rounded-2xl editorial-photo-frame text-left"
+                        className="block w-full overflow-hidden rounded-xl editorial-photo-frame text-left"
                         style={{
                           border: "1px solid var(--recap-border, #e2e4d8)",
                           background: "var(--recap-surface, #fff)",
@@ -877,7 +877,7 @@ const PublicRecap: React.FC = () => {
                             key={p.url}
                             type="button"
                             onClick={() => setLightboxIndex(i + 1)}
-                            className="block overflow-hidden rounded-xl editorial-photo-frame text-left"
+                            className="block overflow-hidden rounded-lg editorial-photo-frame text-left"
                             style={{
                               border: "1px solid var(--recap-border, #e2e4d8)",
                               padding: 0,
@@ -942,7 +942,7 @@ const PublicRecap: React.FC = () => {
                           key={p.url}
                           type="button"
                           onClick={() => setPlayingVideo({ url: p.url, name: p.name })}
-                          className="relative block aspect-[4/3] w-full overflow-hidden rounded-xl text-left"
+                          className="relative block aspect-[4/3] w-full overflow-hidden rounded-lg text-left"
                           style={{
                             border: "1px solid var(--recap-border, #e2e4d8)",
                             color: "var(--recap-heading, #3f5c12)",
@@ -994,7 +994,7 @@ const PublicRecap: React.FC = () => {
                   {signoffError ? (
                     <div
                       role="alert"
-                      className="mb-3 rounded-[10px] px-3.5 py-2.5 text-xs font-medium"
+                      className="mb-3 rounded-lg px-3.5 py-2.5 text-xs font-medium"
                       style={{
                         background: "rgba(239, 90, 42, 0.1)",
                         border: "1px solid rgba(239, 90, 42, 0.32)",
@@ -1128,7 +1128,7 @@ const PublicRecap: React.FC = () => {
                           label="Share"
                           copiedLabel="Copied"
                           iconSize={14}
-                          className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
+                          className="w-full !justify-start px-2.5 py-2 rounded-md text-xs font-medium text-left hover:bg-[#f6f6f2]"
                           style={{
                             background: "transparent",
                             border: "none",
@@ -1143,7 +1143,7 @@ const PublicRecap: React.FC = () => {
                           label="Copy Recap Brief"
                           copiedLabel="Brief copied"
                           iconSize={14}
-                          className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
+                          className="w-full !justify-start px-2.5 py-2 rounded-md text-xs font-medium text-left hover:bg-[#f6f6f2]"
                           style={{
                             background: "transparent",
                             border: "none",
@@ -1164,7 +1164,7 @@ const PublicRecap: React.FC = () => {
                           setMoreOpen(false);
                           handleExportRecapCsv();
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
                         style={{ color: "var(--recap-text, #14160f)" }}
                         title="Export recap metrics, SKUs, and field responses as CSV"
                       >
@@ -1180,7 +1180,7 @@ const PublicRecap: React.FC = () => {
                             setMoreOpen(false);
                             void handleDownloadPhotosZip();
                           }}
-                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-60"
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-60"
                           style={{ color: "var(--recap-text, #14160f)" }}
                           title="Download all recap photos as a single ZIP archive"
                         >
@@ -1197,7 +1197,7 @@ const PublicRecap: React.FC = () => {
                           setMoreOpen(false);
                           window.print();
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
                         style={{ color: "var(--recap-text, #14160f)" }}
                         title="Print a clean 1-page buyer summary"
                       >

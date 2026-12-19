@@ -508,7 +508,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
     return (
       <div
         className="min-h-[100dvh] flex items-center justify-center p-6"
-        style={{ background: "#0A0B0D", color: "#e2e8f0" }}
+        style={{ background: "var(--spark-bg)", color: "var(--spark-text)" }}
       >
         <p className="text-sm mono">Loading field assignment…</p>
       </div>
@@ -519,20 +519,20 @@ export const ProviderMobileSubmitPage: React.FC = () => {
     return (
       <div
         className="min-h-[100dvh] flex items-center justify-center p-6"
-        style={{ background: "#0A0B0D", color: "#e2e8f0" }}
+        style={{ background: "var(--spark-bg)", color: "var(--spark-text)" }}
       >
         <div
-          className="max-w-md w-full rounded-2xl p-6"
+          className="max-w-md w-full rounded-xl p-6"
           style={{
-            background: "#121418",
-            border: "1px solid rgba(239,90,42,0.4)",
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-danger-border)",
           }}
         >
-          <p className="text-xs uppercase tracking-wider mono mb-2" style={{ color: "#ef5a2a" }}>
+          <p className="text-xs uppercase tracking-wider mono mb-2" style={{ color: "var(--spark-orange)" }}>
             Assignment unavailable
           </p>
           <h1 className="text-lg font-bold mb-2">{loadError}</h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-spark-meta">
             Contact your agency coordinator or brand workspace admin for an active assignment link.
           </p>
         </div>
@@ -544,22 +544,22 @@ export const ProviderMobileSubmitPage: React.FC = () => {
     return (
       <div
         className="min-h-[100dvh] flex items-center justify-center p-6"
-        style={{ background: "#0A0B0D", color: "#e2e8f0" }}
+        style={{ background: "var(--spark-bg)", color: "var(--spark-text)" }}
       >
         <div
-          className="max-w-md w-full rounded-2xl p-6"
+          className="max-w-md w-full rounded-xl p-6"
           style={{
-            background: "#121418",
-            border: "1px solid rgba(52,211,153,0.42)",
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-ok-border)",
           }}
         >
-          <p className="text-xs uppercase tracking-wider mono mb-1" style={{ color: "#6ee7b7" }}>
+          <p className="text-xs uppercase tracking-wider mono mb-1" style={{ color: "var(--spark-ok-ink)" }}>
             Submitted for review
           </p>
           <h1 className="text-xl font-bold mb-2">
             {ctx.brand_name} recap received
           </h1>
-          <p className="text-sm text-slate-300 mb-4">
+          <p className="text-sm text-spark-secondary mb-4">
             Filed under {ctx.provider_name} ({photos.length} photo
             {photos.length === 1 ? "" : "s"}, {receipts.length} receipt
             {receipts.length === 1 ? "" : "s"}).
@@ -569,8 +569,8 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             onClick={() => {
               resetFormForShift(ctx.visit);
             }}
-            className="w-full py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
-            style={{ background: "#f2f3ee", color: "#0A0B0D" }}
+            className="w-full py-2.5 rounded-lg text-sm font-semibold cursor-pointer"
+            style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
           >
             Submit another shift on this assignment
           </button>
@@ -582,45 +582,45 @@ export const ProviderMobileSubmitPage: React.FC = () => {
   return (
     <div
       className="min-h-[100dvh] py-6 px-4"
-      style={{ background: "#0A0B0D", color: "#f8fafc" }}
+      style={{ background: "var(--spark-bg)", color: "var(--spark-text)" }}
     >
       <div className="max-w-lg mx-auto space-y-4">
         <header
-          className="rounded-2xl p-5"
+          className="rounded-xl p-5"
           style={{
-            background: "#121418",
-            border: "1px solid rgba(255,255,255,0.09)",
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
           }}
         >
           <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
             <span
               className="text-xs mono px-2 py-0.5 rounded-full"
               style={{
-                background: "#0d2e24",
-                color: "#6ee7b7",
+                background: "var(--spark-ok-bg)",
+                color: "var(--spark-ok-ink)",
               }}
             >
               {ctx.submission_code}
             </span>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400">{ctx.provider_name}</span>
+              <span className="text-xs text-spark-meta">{ctx.provider_name}</span>
               <FieldLangToggle dark />
             </div>
           </div>
           <h1 className="text-xl font-bold">{ctx.brand_name}</h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-spark-meta mt-1">
             {ctx.program_name ? `${ctx.program_name} · ` : ""}
             {ctx.visit
               ? `Assigned visit: ${ctx.visit.store_label}`
               : "Mobile field recap, photos & receipts"}
           </p>
-          <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+          <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap text-xs">
             <span
-              className="px-2 py-0.5 rounded-full font-semibold"
+              className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
               style={
                 isOnline
-                  ? { background: "rgba(16,185,129,0.16)", color: "#6ee7b7" }
-                  : { background: "rgba(245,158,11,0.18)", color: "#fcd34d" }
+                  ? { background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)" }
+                  : { background: "var(--spark-warn-bg)", color: "var(--spark-warn-badge-ink)" }
               }
             >
               {isOnline
@@ -633,7 +633,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => resetFormForShift(ctx.visit)}
-                className="underline text-slate-400 hover:text-white bg-transparent border-0 cursor-pointer text-[11px]"
+                className="underline text-spark-meta hover:text-spark-text bg-transparent border-0 cursor-pointer text-xs"
               >
                 {tf(lang, "Clear draft")}
               </button>
@@ -643,19 +643,19 @@ export const ProviderMobileSubmitPage: React.FC = () => {
 
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl p-5 space-y-4"
+          className="rounded-xl p-5 space-y-4"
           style={{
-            background: "#121418",
-            border: "1px solid rgba(255,255,255,0.09)",
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
           }}
         >
           {submitError && (
             <div
-              className="p-3 rounded-xl text-xs"
+              className="p-3 rounded-lg text-xs"
               style={{
-                background: "rgba(239,90,42,0.15)",
-                color: "#ef5a2a",
-                border: "1px solid rgba(239,90,42,0.35)",
+                background: "var(--spark-danger-bg)",
+                color: "var(--spark-danger-ink)",
+                border: "1px solid var(--spark-danger-border)",
               }}
             >
               {submitError}
@@ -664,58 +664,58 @@ export const ProviderMobileSubmitPage: React.FC = () => {
 
           {!ctx.visit && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label className="sm:col-span-2 block text-xs text-slate-300">
+              <label className="sm:col-span-2 block text-xs text-spark-secondary">
                 Store / Retailer Banner *
                 <input
                   required
                   value={storeBanner}
                   onChange={(e) => setStoreBanner(e.target.value)}
                   placeholder="e.g. FreshMart"
-                  className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm bg-black/50 border border-white/15"
+                  className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
                 />
               </label>
-              <label className="block text-xs text-slate-300">
+              <label className="block text-xs text-spark-secondary">
                 Store #
                 <input
                   value={storeNumber}
                   onChange={(e) => setStoreNumber(e.target.value)}
                   placeholder="102"
-                  className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm bg-black/50 border border-white/15"
+                  className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
                 />
               </label>
-              <label className="sm:col-span-3 block text-xs text-slate-300">
+              <label className="sm:col-span-3 block text-xs text-spark-secondary">
                 Street Address
                 <input
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="400 Congress Ave"
-                  className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm bg-black/50 border border-white/15"
+                  className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
                 />
               </label>
-              <label className="sm:col-span-2 block text-xs text-slate-300">
+              <label className="sm:col-span-2 block text-xs text-spark-secondary">
                 City
                 <input
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="Austin"
-                  className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm bg-black/50 border border-white/15"
+                  className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
                 />
               </label>
-              <label className="block text-xs text-slate-300">
+              <label className="block text-xs text-spark-secondary">
                 State
                 <input
                   value={stateCode}
                   maxLength={2}
                   onChange={(e) => setStateCode(e.target.value.toUpperCase())}
                   placeholder="TX"
-                  className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm bg-black/50 border border-white/15"
+                  className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
                 />
               </label>
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs text-slate-300">
+            <label className="block text-xs text-spark-secondary">
               Visit Date *
               <input
                 type="date"
@@ -723,15 +723,15 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                 value={visitDate}
                 disabled={Boolean(ctx.visit)}
                 onChange={(e) => setVisitDate(e.target.value)}
-                className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm bg-black/50 border border-white/15"
+                className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
               />
             </label>
-            <label className="block text-xs text-slate-300">
+            <label className="block text-xs text-spark-secondary">
               Shift Window
               <select
                 value={shiftKey}
                 onChange={(e) => setShiftKey(e.target.value)}
-                className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm bg-black/50 border border-white/15"
+                className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
               >
                 <option value="default">Standard shift</option>
                 <option value="morning">Morning shift</option>
@@ -741,19 +741,19 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             </label>
           </div>
 
-          <label className="block text-xs text-slate-300">
+          <label className="block text-xs text-spark-secondary">
             Field Representative Name *
             <input
               required
               value={repName}
               onChange={(e) => setRepName(e.target.value)}
               placeholder="Alex Rivera"
-              className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm bg-black/50 border border-white/15"
+              className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
             />
           </label>
 
           <div className="grid grid-cols-3 gap-2.5">
-            <label className="block text-xs text-slate-300">
+            <label className="block text-xs text-spark-secondary">
               Samples Out
               <input
                 type="number"
@@ -761,10 +761,10 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                 value={samplesDistributed}
                 onChange={(e) => setSamplesDistributed(e.target.value)}
                 placeholder="90"
-                className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm mono bg-black/50 border border-white/15"
+                className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm mono bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
               />
             </label>
-            <label className="block text-xs text-slate-300">
+            <label className="block text-xs text-spark-secondary">
               Sampled Ppl
               <input
                 type="number"
@@ -772,10 +772,10 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                 value={consumersSampled}
                 onChange={(e) => setConsumersSampled(e.target.value)}
                 placeholder="75"
-                className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm mono bg-black/50 border border-white/15"
+                className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm mono bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
               />
             </label>
-            <label className="block text-xs text-slate-300">
+            <label className="block text-xs text-spark-secondary">
               Units Sold
               <input
                 type="number"
@@ -783,13 +783,13 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                 value={repObservedUnits}
                 onChange={(e) => setRepObservedUnits(e.target.value)}
                 placeholder="24"
-                className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm mono bg-black/50 border border-white/15"
+                className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm mono bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
               />
             </label>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs text-slate-300">
+            <label className="block text-xs text-spark-secondary">
               Product Spend ($)
               <input
                 type="number"
@@ -798,10 +798,10 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                 value={productSpendAmount}
                 onChange={(e) => setProductSpendAmount(e.target.value)}
                 placeholder="0.00"
-                className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm mono bg-black/50 border border-white/15"
+                className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm mono bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
               />
             </label>
-            <label className="block text-xs text-slate-300">
+            <label className="block text-xs text-spark-secondary">
               Supplies Spend ($)
               <input
                 type="number"
@@ -810,14 +810,14 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                 value={supplySpendAmount}
                 onChange={(e) => setSupplySpendAmount(e.target.value)}
                 placeholder="0.00"
-                className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm mono bg-black/50 border border-white/15"
+                className="mt-1 w-full px-3 py-2.5 rounded-lg text-sm mono bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
               />
             </label>
           </div>
 
           {/* Multi-photo upload with HEIC conversion & compression */}
           <div className="space-y-2">
-            <label className="block text-xs font-medium text-slate-200">
+            <label className="block text-xs font-medium text-spark-secondary">
               Activation &amp; Shelf Photos (iPhone HEIC auto-converted &amp; compressed)
               <input
                 type="file"
@@ -827,18 +827,20 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                   void processSelectedFiles(e.target.files, "photos");
                   e.target.value = "";
                 }}
-                className="mt-1 block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white/10 file:text-white"
+                className="mt-1 block w-full text-xs text-spark-secondary file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-spark-border file:text-xs file:font-semibold file:bg-spark-surface-2 file:text-spark-text"
               />
             </label>
             {optimizing === "photos" ? (
-              <p className="text-xs mono text-amber-300">Optimizing photos for fast upload…</p>
+              <p className="text-xs mono" style={{ color: "var(--spark-warn-badge-ink)" }}>
+                Optimizing photos for fast upload…
+              </p>
             ) : null}
             {photos.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
                 {photos.map((p) => (
                   <div
                     key={p.id}
-                    className="relative rounded-xl overflow-hidden border border-white/15 bg-black/40"
+                    className="relative rounded-lg overflow-hidden border border-spark-border bg-spark-surface-2"
                   >
                     {p.thumbUrl ? (
                       <img
@@ -847,7 +849,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                         className="w-full h-20 object-cover"
                       />
                     ) : (
-                      <div className="w-full h-20 flex items-center justify-center text-[10px] text-slate-400 px-1 truncate">
+                      <div className="w-full h-20 flex items-center justify-center text-xs text-spark-meta px-1 truncate">
                         {p.file.name}
                       </div>
                     )}
@@ -855,7 +857,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                       type="button"
                       aria-label={`Remove ${p.file.name}`}
                       onClick={() => removePhoto(p.id)}
-                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 text-white text-xs leading-none flex items-center justify-center border-0 cursor-pointer"
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-[rgba(10,13,9,0.78)] text-[#f2f3ee] text-xs leading-none flex items-center justify-center border-0 cursor-pointer"
                     >
                       ×
                     </button>
@@ -867,7 +869,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
 
           {/* Multi-receipt upload (images compressed + PDF preserved) */}
           <div className="space-y-2">
-            <label className="block text-xs font-medium text-slate-200">
+            <label className="block text-xs font-medium text-spark-secondary">
               Expense Receipts (multiple photos or PDFs)
               <input
                 type="file"
@@ -877,11 +879,13 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                   void processSelectedFiles(e.target.files, "receipts");
                   e.target.value = "";
                 }}
-                className="mt-1 block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white/10 file:text-white"
+                className="mt-1 block w-full text-xs text-spark-secondary file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-spark-border file:text-xs file:font-semibold file:bg-spark-surface-2 file:text-spark-text"
               />
             </label>
             {optimizing === "receipts" ? (
-              <p className="text-xs mono text-amber-300">Optimizing receipts…</p>
+              <p className="text-xs mono" style={{ color: "var(--spark-warn-badge-ink)" }}>
+                Optimizing receipts…
+              </p>
             ) : null}
             {receipts.length > 0 && (
               <div className="space-y-2">
@@ -889,21 +893,21 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                   {receipts.map((r) => (
                     <span
                       key={r.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] bg-white/10 text-slate-200"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] bg-spark-surface-2 text-spark-text border border-spark-border"
                     >
                       <span className="truncate max-w-[160px]">{r.file.name}</span>
                       <button
                         type="button"
                         aria-label={`Remove ${r.file.name}`}
                         onClick={() => removeReceipt(r.id)}
-                        className="text-slate-400 hover:text-white bg-transparent border-0 cursor-pointer p-0"
+                        className="text-spark-meta hover:text-spark-text bg-transparent border-0 cursor-pointer p-0"
                       >
                         ×
                       </button>
                     </span>
                   ))}
                 </div>
-                <label className="inline-flex items-center gap-2 text-xs text-slate-300">
+                <label className="inline-flex items-center gap-2 text-xs text-spark-secondary">
                   <input
                     type="checkbox"
                     checked={isReceiptItemized}
@@ -915,24 +919,24 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             )}
           </div>
 
-          <label className="block text-xs text-slate-300">
+          <label className="block text-xs text-spark-secondary">
             Consumer &amp; Store Notes
             <textarea
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Shelf stock level, buyer feedback, top flavor…"
-              className="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-black/50 border border-white/15"
+              className="mt-1 w-full px-3 py-2 rounded-lg text-sm bg-[var(--spark-field-bg)] border border-spark-border text-spark-text"
             />
           </label>
 
           <button
             type="submit"
             disabled={submitting || optimizing !== null}
-            className="w-full py-3 rounded-xl text-sm font-bold transition cursor-pointer disabled:opacity-50"
+            className="w-full py-3 rounded-lg text-sm font-bold transition cursor-pointer disabled:opacity-50"
             style={{
-              background: "#f2f3ee",
-              color: "#0A0B0D",
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
             }}
           >
             {submitting

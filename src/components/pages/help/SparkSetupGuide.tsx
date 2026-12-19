@@ -541,7 +541,7 @@ export const SparkSetupGuide: React.FC = () => {
             aria-valuenow={progress.done}
           >
             <div
-              className="h-full rounded-full transition-all"
+              className="h-full rounded-full transition-[width]"
               style={{
                 width: `${progress.pct}%`,
                 background: "var(--spark-ok-ink)",

@@ -171,7 +171,7 @@ describe("RecapPhotoImg & recapPhotoLoader", () => {
     );
     expect(htmlWithPhoto).toContain('loading="eager"');
     expect(htmlWithPhoto).toContain('decoding="async"');
-    expect(htmlWithPhoto).toContain("animate-pulse");
+    expect(htmlWithPhoto).toContain("spark-skeleton-bar");
 
     const htmlMissing = renderToStaticMarkup(
       <RecapPhotoImg displayUrl="" rawUrl="" alt="Missing photo" />,

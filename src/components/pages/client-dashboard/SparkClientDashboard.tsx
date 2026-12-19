@@ -1157,7 +1157,7 @@ const ClientInner: React.FC = () => {
                       (counts.recapsDue > 0 || counts.alertsUnread > 0) ? (
                         <span
                           aria-hidden="true"
-                          className="h-3.5 w-px shrink-0 bg-spark-hairline"
+                          className="hidden sm:inline-block h-3.5 w-px shrink-0 bg-spark-hairline"
                         />
                       ) : null}
                       {/* recapsDue is server-side (missing_recap_events): past/wrapped
@@ -1186,7 +1186,7 @@ const ClientInner: React.FC = () => {
                       {counts.recapsDue > 0 && counts.alertsUnread > 0 ? (
                         <span
                           aria-hidden="true"
-                          className="h-3.5 w-px shrink-0 bg-spark-hairline"
+                          className="hidden sm:inline-block h-3.5 w-px shrink-0 bg-spark-hairline"
                         />
                       ) : null}
                       {counts.alertsUnread > 0 ? (

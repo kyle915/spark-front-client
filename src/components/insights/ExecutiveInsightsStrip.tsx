@@ -334,8 +334,8 @@ export const ExecutiveInsightsSkeleton: React.FC<{ chromeless?: boolean }> = ({
     aria-label="Loading program pulse"
     className={
       chromeless
-        ? "min-h-[84px] rounded-xl p-4 animate-pulse border border-spark-hairline bg-spark-surface-2"
-        : "spark-card spark-data-card rounded-xl min-h-[84px] animate-pulse"
+        ? "min-h-[84px] rounded-xl p-4 spark-skeleton-bar border border-spark-hairline"
+        : "spark-card spark-data-card rounded-xl min-h-[84px] spark-skeleton-bar"
     }
   >
     <div

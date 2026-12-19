@@ -329,7 +329,7 @@ export const BrandOnboardingWizard: React.FC = () => {
           aria-label="Brand onboarding completion"
         >
           <div
-            className="h-full rounded-full transition-all duration-300"
+            className="h-full rounded-full transition-[width] duration-300"
             style={{
               width: `${summary.pct}%`,
               background: "var(--spark-ok-ink)",

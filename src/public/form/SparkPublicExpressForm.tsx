@@ -2206,16 +2206,13 @@ function ExpressFormBody() {
                   }}
                 >
                   <div
-                    className="w-full aspect-square rounded-lg animate-pulse"
-                    style={{ background: "#ecece6" }}
+                    className="w-full aspect-square rounded-lg spark-skeleton-bar"
                   />
                   <div
-                    className="h-3 w-4/5 rounded animate-pulse"
-                    style={{ background: "#e4e4dc" }}
+                    className="h-3 w-4/5 rounded spark-skeleton-bar"
                   />
                   <div
-                    className="h-2.5 w-1/2 rounded animate-pulse"
-                    style={{ background: "#ecece6" }}
+                    className="h-2.5 w-1/2 rounded spark-skeleton-bar"
                   />
                 </div>
               ))}

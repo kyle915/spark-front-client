@@ -1442,7 +1442,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                                     aria-hidden
                                   >
                                     <div
-                                      className="h-full rounded-full transition-all"
+                                      className="h-full rounded-full transition-[width,background-color]"
                                       style={{
                                         width: `${meta.pct}%`,
                                         background: meta.fillCss,

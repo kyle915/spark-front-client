@@ -123,7 +123,7 @@ export function MarketTable({ data }: Props) {
   };
 
   return (
-    <div className="spark-card p-6 transition-all duration-300">
+    <div className="spark-card p-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">

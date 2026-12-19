@@ -1994,7 +1994,7 @@ export default function RequestForm({
                   key={product.id}
                   type="button"
                   aria-pressed={isSelected}
-                  className="spark-card hov p-4 flex flex-col items-center text-center cursor-pointer transition-all"
+                  className="spark-card hov p-4 flex flex-col items-center text-center cursor-pointer transition-[background-color,border-color,box-shadow]"
                   style={{
                     background: isSelected
                       ? "var(--spark-surface-2)"

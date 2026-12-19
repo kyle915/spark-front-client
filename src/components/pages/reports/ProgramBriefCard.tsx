@@ -323,13 +323,13 @@ const ProgramBriefCard: React.FC<{
 
         {aiLoading ? (
           <div
-            className="mt-4 space-y-2.5 animate-pulse"
+            className="mt-4 space-y-2.5"
             aria-busy="true"
             aria-label="Generating executive readout"
           >
-            <div className="skeleton-block h-4 w-2/3 rounded" />
-            <div className="skeleton-block h-3.5 w-full max-w-2xl rounded" />
-            <div className="skeleton-block h-3.5 w-5/6 max-w-xl rounded" />
+            <div className="spark-skeleton-bar h-4 w-2/3 rounded" />
+            <div className="spark-skeleton-bar h-3.5 w-full max-w-2xl rounded" />
+            <div className="spark-skeleton-bar h-3.5 w-5/6 max-w-xl rounded" />
           </div>
         ) : aiBrief ? (
           <>

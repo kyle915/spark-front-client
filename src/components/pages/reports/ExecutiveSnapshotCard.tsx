@@ -486,7 +486,7 @@ export const ExecutiveSnapshotCard: React.FC<{
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="md:col-span-2 block space-y-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider" style={META}>
+              <span className="text-xs font-medium" style={META}>
                 Stakeholder recipients (comma-separated)
               </span>
               <ChipInput
@@ -499,7 +499,7 @@ export const ExecutiveSnapshotCard: React.FC<{
               />
             </div>
             <label className="block space-y-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider" style={META}>
+              <span className="text-xs font-medium" style={META}>
                 Target MSRP ($) for price-drift callouts
               </span>
               <input
@@ -633,10 +633,10 @@ export const ExecutiveSnapshotCard: React.FC<{
             {/* Top 5 Converting Doors */}
             <div className="space-y-2.5">
               <h4
-                className="text-[11px] font-semibold uppercase tracking-wider"
+                className="text-xs font-semibold"
                 style={META}
               >
-                Top 5 Converting Doors · {snap.monthLabel}
+                Top 5 converting doors · {snap.monthLabel}
               </h4>
               {snap.topDoors.length > 0 ? (
                 <div
@@ -701,10 +701,10 @@ export const ExecutiveSnapshotCard: React.FC<{
             <div className="space-y-4">
               <div className="space-y-2">
                 <h4
-                  className="text-[11px] font-semibold uppercase tracking-wider"
+                  className="text-xs font-semibold"
                   style={META}
                 >
-                  Shelf OSA &amp; Price-Drift Callouts
+                  Shelf OSA &amp; price-drift callouts
                 </h4>
                 <div className="flex items-center gap-2 flex-wrap text-xs">
                   <span
@@ -778,10 +778,10 @@ export const ExecutiveSnapshotCard: React.FC<{
 
               <div className="space-y-2">
                 <h4
-                  className="text-[11px] font-semibold uppercase tracking-wider"
+                  className="text-xs font-semibold"
                   style={META}
                 >
-                  Top 3 Shopper Themes
+                  Top 3 shopper themes
                 </h4>
                 {snap.themes.length > 0 ? (
                   <ul className="space-y-1.5">
@@ -827,10 +827,10 @@ export const ExecutiveSnapshotCard: React.FC<{
           {snap.photos.length > 0 ? (
             <div className="space-y-2">
               <h4
-                className="text-[11px] font-semibold uppercase tracking-wider"
+                className="text-xs font-semibold"
                 style={META}
               >
-                Featured Field Photos ({snap.photos.length})
+                Featured field photos ({snap.photos.length})
               </h4>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {snap.photos.map((p) => (

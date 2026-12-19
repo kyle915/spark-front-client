@@ -12,7 +12,7 @@ export const SparkThinkingDots: React.FC<{ label: string }> = memo(
   function SparkThinkingDots({ label }) {
     return (
       <div
-        className="inline-flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs font-medium"
+        className="inline-flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-xs font-medium"
         style={{
           background: "var(--spark-surface-2)",
           color: "var(--spark-text-secondary)",
@@ -102,7 +102,7 @@ export default function AskSparkPopoverFrame({
           border: "1px solid var(--spark-border)",
           boxShadow: "var(--spark-elev-2)",
         }}
-        className={`${open ? "spark-ask-popover-enter flex" : "hidden"} fixed z-40 print:hidden left-3 right-3 bottom-[70px] h-[min(74dvh,580px)] md:left-auto md:right-6 md:bottom-6 ${widthClass} max-w-[calc(100vw-1.5rem)] md:max-w-[calc(100vw-2.5rem)] rounded-2xl overflow-hidden flex-col`}
+        className={`${open ? "spark-ask-popover-enter flex" : "hidden"} fixed z-40 print:hidden left-3 right-3 bottom-[70px] h-[min(74dvh,580px)] md:left-auto md:right-6 md:bottom-6 ${widthClass} max-w-[calc(100vw-1.5rem)] md:max-w-[calc(100vw-2.5rem)] rounded-xl overflow-hidden flex-col`}
       >
         {/* Mobile drag-handle cue */}
         <div
@@ -160,7 +160,7 @@ export default function AskSparkPopoverFrame({
                   ) : null}
                   {roleBadge ? (
                     <span
-                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider shrink-0"
+                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium shrink-0"
                       style={{
                         background: "rgba(var(--spark-ink-rgb),0.08)",
                         color: "var(--spark-text)",

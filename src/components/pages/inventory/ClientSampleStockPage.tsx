@@ -638,7 +638,7 @@ const SampleStockBody: React.FC<{
                             aria-hidden="true"
                           >
                             <div
-                              className="h-full rounded-full transition-all"
+                              className="h-full rounded-full transition-[width,background-color]"
                               style={{
                                 width: `${runway.pct}%`,
                                 background: runway.fillCss,

@@ -438,7 +438,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                   style={{ background: "var(--spark-surface-2)" }}
                 >
                   <div
-                    className="h-full rounded-full transition-all"
+                    className="h-full rounded-full transition-[width,background-color,opacity]"
                     style={{
                       width: `${step.pct}%`,
                       background: step.accent
@@ -1419,7 +1419,7 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
                   style={{ background: "var(--spark-surface-2)" }}
                 >
                   <div
-                    className="h-full rounded-full transition-all"
+                    className="h-full rounded-full transition-[width,background-color,opacity]"
                     style={{
                       width: `${widthPct}%`,
                       background: isSecondary
@@ -1603,7 +1603,7 @@ export const PriceElasticityPanel: React.FC<{
                 style={{ background: "var(--spark-surface-2)" }}
               >
                 <div
-                  className="h-full rounded-full transition-all"
+                  className="h-full rounded-full transition-[width,background-color,opacity]"
                   style={{
                     width: `${widthPct}%`,
                     background: isOptimal
@@ -1728,7 +1728,7 @@ export const PosHaloLiftPanel: React.FC<{
                 style={{ height: 92 }}
               >
                 <div
-                  className="w-full max-w-[38px] rounded-t-md transition-all"
+                  className="w-full max-w-[38px] rounded-t-md transition-[height,background-color]"
                   style={{
                     height: barHeight,
                     background: !hasData

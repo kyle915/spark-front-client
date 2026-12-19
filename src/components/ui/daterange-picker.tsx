@@ -107,7 +107,7 @@ function MonthGrid({
               aria-pressed={isDaySelected}
               aria-current={today ? "date" : undefined}
               className={[
-                "spark-focus-ring relative flex items-center justify-center h-9 w-full cursor-pointer text-sm select-none transition-all duration-100 border-0",
+                "spark-focus-ring relative flex items-center justify-center h-9 w-full cursor-pointer text-sm select-none transition-colors duration-100 border-0",
                 inRange && !isDaySelected
                   ? "bg-spark-surface-2 text-spark-text"
                   : "",

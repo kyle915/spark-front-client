@@ -2238,8 +2238,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                 <Suspense
                   fallback={
                     <div
-                      className="w-full h-full animate-pulse"
-                      style={{ background: "var(--spark-surface-2)" }}
+                      className="w-full h-full spark-skeleton-bar"
                     />
                   }
                 >

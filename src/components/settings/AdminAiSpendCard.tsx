@@ -492,7 +492,7 @@ const AdminAiSpendCard: React.FC = () => {
               style={{ background: "var(--spark-surface-2)" }}
             >
               <div
-                className="h-full rounded-full transition-all"
+                className="h-full rounded-full transition-[width,background-color]"
                 style={{
                   width: `${capPct}%`,
                   background: data.capExceeded

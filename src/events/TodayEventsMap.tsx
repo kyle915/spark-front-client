@@ -335,7 +335,7 @@ const TodayEventsMap = () => {
 
               <Suspense
                 fallback={
-                  <div className="absolute top-4 left-4 chip chip-sm chip-muted animate-pulse z-10">
+                  <div className="absolute top-4 left-4 chip chip-sm chip-muted z-10">
                     Loading events…
                   </div>
                 }

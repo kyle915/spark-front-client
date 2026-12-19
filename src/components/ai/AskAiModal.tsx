@@ -441,7 +441,7 @@ const limeBtn: React.CSSProperties = {
 
 const userBubbleStyle: React.CSSProperties = {
   background: "var(--spark-surface-2)",
-  border: "1px solid var(--spark-border-strong, var(--spark-border))",
+  border: "1px solid var(--spark-border)",
   color: "var(--spark-text)",
 };
 
@@ -637,7 +637,7 @@ function CopyThreadButton({
       onClick={() => void handleCopy()}
       disabled={disabled || !transcript.trim()}
       title="Copy full Q&A thread transcript"
-      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
       style={{
         background: "transparent",
         color: "var(--spark-text-meta)",
@@ -692,7 +692,7 @@ function SourceChips({
                 key={`${s.tool}:${s.link}`}
                 to={s.link}
                 onClick={onNavigate}
-                className="inline-flex items-center gap-1 max-w-full rounded-lg px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
+                className="inline-flex items-center gap-1 max-w-full rounded-md px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
                 style={chipStyle}
                 title={`Open ${s.linkLabel || s.label}`}
               >
@@ -706,7 +706,7 @@ function SourceChips({
                 key={l.url}
                 to={l.url}
                 onClick={onNavigate}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
                 style={chipStyle}
                 title={`Open ${l.label}`}
               >
@@ -723,10 +723,9 @@ function SourceChips({
       </AskSparkEvidenceBar>
       {waveAction ? (
         <div
-          className="rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5"
+          className="pt-2.5 flex flex-wrap items-center justify-between gap-2.5"
           style={{
-            border: "1px solid var(--spark-border)",
-            background: "var(--spark-surface-2)",
+            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
           }}
         >
           <div className="min-w-0">
@@ -741,7 +740,7 @@ function SourceChips({
           <Link
             to={waveAction.link}
             onClick={onNavigate}
-            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold shrink-0 no-underline transition hover:opacity-90 active:scale-[0.98]"
+            className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold shrink-0 no-underline transition hover:opacity-90 active:scale-[0.98]"
             style={limeBtn}
           >
             {waveAction.label}
@@ -775,7 +774,7 @@ function AskSparkActionChipsRow({
 }) {
   if (chips.length === 0) return null;
   const chipClass =
-    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium no-underline transition bg-spark-surface border border-spark-border text-spark-text hover:bg-spark-surface-2 hover:border-[rgba(var(--spark-ink-rgb),0.3)] active:scale-[0.98]";
+    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium no-underline transition bg-spark-surface border border-spark-border text-spark-text hover:bg-spark-surface-2 hover:border-[rgba(var(--spark-ink-rgb),0.3)] active:scale-[0.98]";
   return (
     <div
       data-testid="ask-spark-action-chips"
@@ -1610,7 +1609,7 @@ export const AskAiModal: React.FC<{
                 onClick={() => setThreadsOpen((v) => !v)}
                 aria-haspopup="menu"
                 aria-expanded={threadsOpen}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-85 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-85 cursor-pointer"
                 style={{
                   background: "var(--spark-surface-2)",
                   color: "var(--spark-text-secondary)",
@@ -1639,7 +1638,7 @@ export const AskAiModal: React.FC<{
                     return (
                       <div
                         key={s.conversationId}
-                        className="w-full flex items-start gap-1 rounded-lg transition"
+                        className="w-full flex items-start gap-1 rounded-md transition"
                         style={{
                           background: active
                             ? "var(--spark-surface-2)"
@@ -1650,7 +1649,7 @@ export const AskAiModal: React.FC<{
                           type="button"
                           role="menuitem"
                           onClick={() => loadSavedThread(s.conversationId)}
-                          className="flex-1 min-w-0 flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:opacity-90 cursor-pointer border-0 bg-transparent"
+                          className="flex-1 min-w-0 flex items-start justify-between gap-2 rounded-md px-2.5 py-2 text-left transition hover:opacity-90 cursor-pointer border-0 bg-transparent"
                           style={{
                             color: active
                               ? "var(--spark-text)"
@@ -1723,7 +1722,7 @@ export const AskAiModal: React.FC<{
                 setThreadsOpen(false);
               }}
               disabled={isBusy}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
               style={{
                 background: "transparent",
                 color: "var(--spark-text-meta)",
@@ -1793,7 +1792,7 @@ export const AskAiModal: React.FC<{
                 data-testid="ask-ai-clear-btn"
                 onClick={() => setConfirmClear(true)}
                 disabled={isBusy}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
                 style={{
                   background: "transparent",
                   color: "var(--spark-text-meta)",
@@ -1833,7 +1832,7 @@ export const AskAiModal: React.FC<{
             </p>
             <div className="space-y-1.5">
               <p
-                className="text-[11px] font-semibold uppercase tracking-wider"
+                className="text-xs font-medium"
                 style={META}
               >
                 Suggested for {pageLabel}
@@ -1844,7 +1843,7 @@ export const AskAiModal: React.FC<{
                     key={chipLabel}
                     type="button"
                     onClick={() => void ask(chipLabel)}
-                    className="group flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-left transition hover:opacity-90 active:scale-[0.99] cursor-pointer"
+                    className="group flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium text-left transition hover:opacity-90 active:scale-[0.99] cursor-pointer"
                     style={chipStyle}
                   >
                     <span style={TEXT}>{chipLabel}</span>
@@ -1927,14 +1926,14 @@ export const AskAiModal: React.FC<{
                   <li className="space-y-2.5">
                     <div className="flex justify-end">
                       <p
-                        className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed bg-spark-surface-2 border border-spark-border text-spark-text"
+                        className="max-w-[86%] rounded-lg rounded-br-sm px-3.5 py-2 text-[13.5px] leading-relaxed bg-spark-surface-2 text-spark-text"
                         style={userBubbleStyle}
                       >
                         {repairMojibakeText(dt.question)}
                       </p>
                     </div>
                     <div
-                      className="rounded-2xl rounded-tl-md px-3.5 py-3 text-[13.5px] space-y-2.5"
+                      className="rounded-lg rounded-tl-sm px-3.5 py-3 text-[13.5px] space-y-2.5"
                       style={{
                         background: "rgba(var(--spark-ink-rgb),0.03)",
                         border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -2058,7 +2057,7 @@ export const AskAiModal: React.FC<{
                               data-testid="ask-ai-retry-turn-btn"
                               disabled={isBusy}
                               onClick={() => void ask(dt.question)}
-                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
                               style={chipStyle}
                             >
                               <RotateCcw size={11} strokeWidth={2} aria-hidden="true" />
@@ -2069,7 +2068,7 @@ export const AskAiModal: React.FC<{
                               data-testid="ask-ai-edit-prompt-btn"
                               disabled={isBusy}
                               onClick={() => editPrompt(dt.question)}
-                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
                               style={{
                                 background: "transparent",
                                 color: "var(--spark-text-secondary)",
@@ -2094,7 +2093,7 @@ export const AskAiModal: React.FC<{
                           key={prompt}
                           type="button"
                           onClick={() => void ask(prompt)}
-                          className="group inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-left transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
+                          className="group inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium text-left transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
                           style={chipStyle}
                         >
                           <CornerDownRight
@@ -2115,7 +2114,7 @@ export const AskAiModal: React.FC<{
               <li className="space-y-2.5">
                 <div className="flex justify-end">
                   <p
-                    className="max-w-[86%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed bg-spark-surface-2 border border-spark-border text-spark-text"
+                    className="max-w-[86%] rounded-lg rounded-br-sm px-3.5 py-2 text-[13.5px] leading-relaxed bg-spark-surface-2 text-spark-text"
                     style={userBubbleStyle}
                   >
                     {pendingData}
@@ -2123,7 +2122,7 @@ export const AskAiModal: React.FC<{
                 </div>
                 {streamText ? (
                   <div
-                    className="rounded-2xl rounded-tl-md px-3.5 py-3 text-[13.5px] space-y-2"
+                    className="rounded-lg rounded-tl-sm px-3.5 py-3 text-[13.5px] space-y-2"
                     style={{
                       background: "rgba(var(--spark-ink-rgb),0.03)",
                       border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -2134,7 +2133,7 @@ export const AskAiModal: React.FC<{
                   </div>
                 ) : streamStatus ? (
                   <div
-                    className="rounded-2xl rounded-tl-md px-3.5 py-3 text-[13px]"
+                    className="rounded-lg rounded-tl-sm px-3.5 py-3 text-[13px]"
                     style={{
                       background: "rgba(var(--spark-ink-rgb),0.03)",
                       border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -2214,7 +2213,7 @@ export const AskAiModal: React.FC<{
         }}
       >
         <div
-          className="flex items-end gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 border border-[var(--spark-border)] focus-within:border-[var(--spark-text)] transition"
+          className="flex items-end gap-1.5 rounded-lg pl-3 pr-1.5 py-1.5 border border-[var(--spark-border)] focus-within:border-[var(--spark-text)] transition"
           style={{
             background: "var(--spark-surface-2)",
           }}
@@ -2241,7 +2240,7 @@ export const AskAiModal: React.FC<{
               type="button"
               data-testid="ask-spark-stop-btn"
               onClick={stopStreaming}
-              className="h-8 px-2.5 shrink-0 rounded-lg inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition hover:opacity-90 active:scale-95 cursor-pointer"
+              className="h-8 px-2.5 shrink-0 rounded-md inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition hover:opacity-90 active:scale-95 cursor-pointer"
               style={{
                 background: "var(--spark-surface)",
                 color: "var(--spark-text)",
@@ -2259,7 +2258,7 @@ export const AskAiModal: React.FC<{
               iconOnly
               busy={false}
               disabled={!canAsk}
-              className="h-8 w-8 shrink-0 rounded-lg transition hover:opacity-90 active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="h-8 w-8 shrink-0 rounded-md transition hover:opacity-90 active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               style={limeBtn}
               aria-label="Send question"
               title="Ask Spark"

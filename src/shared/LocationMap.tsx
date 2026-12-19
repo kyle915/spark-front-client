@@ -126,7 +126,7 @@ const LocationMap: FC<Props> = ({
 
   if (!hasValidCoordinates) {
     return (
-      <div className="rounded-2xl bg-base-300/60 border border-base-100/20 p-4 text-sm text-base-content/70">
+      <div className="rounded-xl bg-base-300/60 border border-base-100/20 p-4 text-sm text-base-content/70">
         There are not enough coordinates to display this map.
       </div>
     );
@@ -135,7 +135,7 @@ const LocationMap: FC<Props> = ({
   if (!resolvedApiKey || hasAuthFailure) {
     return (
       <div
-        className={`spark-map-print-hide relative w-full ${heightClassName} rounded-2xl overflow-hidden border border-base-100/20`}
+        className={`spark-map-print-hide relative w-full ${heightClassName} rounded-xl overflow-hidden border border-base-100/20`}
       >
         <SparkMapFallback
           label={activeLabel}
@@ -150,7 +150,7 @@ const LocationMap: FC<Props> = ({
 
   return (
     <div
-      className={`spark-map-print-hide relative w-full ${heightClassName} rounded-2xl overflow-hidden border border-base-100/20`}
+      className={`spark-map-print-hide relative w-full ${heightClassName} rounded-xl overflow-hidden border border-base-100/20`}
     >
       <SparkMapProvider apiKey={resolvedApiKey}>
         <GMap

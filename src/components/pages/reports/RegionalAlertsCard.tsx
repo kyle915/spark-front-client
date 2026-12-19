@@ -379,7 +379,7 @@ export const RegionalAlertsCard: React.FC<{
           style={{ background: "var(--spark-surface-2)", ...BORDER }}
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider" style={TEXT}>
+            <h3 className="text-xs font-semibold" style={TEXT}>
               {editingUuid ? "Edit regional alert rule" : "Create regional alert rule"}
             </h3>
             <button
@@ -396,7 +396,7 @@ export const RegionalAlertsCard: React.FC<{
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <label className="block space-y-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider" style={META}>
+              <span className="text-xs font-medium" style={META}>
                 Rule name
               </span>
               <input
@@ -411,7 +411,7 @@ export const RegionalAlertsCard: React.FC<{
             </label>
 
             <div className="block space-y-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider" style={META}>
+              <span className="text-xs font-medium" style={META}>
                 States (blank = all states)
               </span>
               <ChipInput
@@ -444,7 +444,7 @@ export const RegionalAlertsCard: React.FC<{
             </div>
 
             <div className="block space-y-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider" style={META}>
+              <span className="text-xs font-medium" style={META}>
                 Retail chains (blank = all chains)
               </span>
               <ChipInput
@@ -460,7 +460,7 @@ export const RegionalAlertsCard: React.FC<{
 
           {/* Conditions */}
           <div className="space-y-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider block" style={META}>
+            <span className="text-xs font-medium block" style={META}>
               Trigger conditions
             </span>
             <div className="flex flex-wrap items-center gap-4 text-xs" style={TEXT}>
@@ -736,7 +736,7 @@ export const RegionalAlertsCard: React.FC<{
                     borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
                   }}
                 >
-                  <span className="text-[10.5px] font-semibold uppercase tracking-wider" style={META}>
+                  <span className="text-xs font-medium" style={META}>
                     Recent alerts ({sub.triggerCount} total triggers)
                   </span>
                   {sub.recentDeliveries.slice(0, 3).map((d) => (

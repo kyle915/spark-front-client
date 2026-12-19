@@ -255,7 +255,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
                 className={`mt-1.5 display tab-num font-semibold leading-none ${
                   item.untracked
                     ? "text-sm font-normal"
-                    : "text-xl sm:text-2xl"
+                    : "text-xl sm:text-2xl min-h-[1.5em] flex items-center"
                 }`}
                 style={{
                   color: item.untracked

@@ -592,7 +592,7 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
     const evidenceStripSrc = readSrc(
       "src/components/pages/reports/ReportEvidenceStrip.tsx",
     );
-    expect(evidenceStripSrc).toContain("animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]");
+    expect(evidenceStripSrc).toContain("spark-skeleton-bar rounded-[12px]");
     expect(evidenceStripSrc).not.toContain("<Suspense fallback={null}>");
 
     // SampledQuestionNote is gated behind explicit toggle (no eager TenantRecapFieldTotalsQuery on mount)

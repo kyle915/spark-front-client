@@ -2619,7 +2619,7 @@ const UnbilledRevenueRollupCard: React.FC<{
             style={{ background: "var(--spark-border)" }}
           >
             <div
-              className="h-full rounded-full transition-all duration-200"
+              className="h-full rounded-full transition-[width] duration-200"
               style={{
                 width: `${Math.min(
                   100,

@@ -197,7 +197,7 @@ const StudioSpecimenPlate: React.FC<{
         border: "1px solid var(--spark-border)",
       }}
     >
-      <div className={`relative ${aspectClass} w-full overflow-hidden bg-black/5`}>
+      <div className={`relative ${aspectClass} w-full overflow-hidden bg-spark-surface-2`}>
         <img
           src={spec.src}
           width={spec.intrinsicWidth}
@@ -1296,7 +1296,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     <div className="space-y-1.5 pt-1">
                       <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--spark-surface)" }}>
                         <div
-                          className="h-full rounded-full transition-all"
+                          className="h-full rounded-full transition-[width,background-color]"
                           style={{
                             width: `${Math.round(
                               (batchItems.filter((b) => b.status === "done" || b.status === "error").length /
@@ -1383,7 +1383,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                 border: "1px solid var(--spark-border)",
               }}
             >
-              <div className="aspect-[4/3] w-full overflow-hidden editorial-photo-frame bg-black/5">
+              <div className="aspect-[4/3] w-full overflow-hidden editorial-photo-frame bg-spark-surface-2">
                 <RecapPhotoImg
                   displayUrl={currentIdealSetupUrl}
                   rawUrl={currentIdealSetupUrl}
@@ -1545,7 +1545,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     border: "1px solid var(--spark-border)",
                   }}
                 >
-                  <div className="aspect-[16/9] w-full overflow-hidden editorial-photo-frame bg-black/5">
+                  <div className="aspect-[16/9] w-full overflow-hidden editorial-photo-frame bg-spark-surface-2">
                     <RecapPhotoImg
                       displayUrl={currentPitchCoverUrl}
                       rawUrl={currentPitchCoverUrl}
@@ -1726,7 +1726,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     border: "1px solid var(--spark-border)",
                   }}
                 >
-                  <div className="aspect-[16/9] w-full overflow-hidden editorial-photo-frame bg-black/5">
+                  <div className="aspect-[16/9] w-full overflow-hidden editorial-photo-frame bg-spark-surface-2">
                     <RecapPhotoImg
                       displayUrl={currentShelfConceptUrl}
                       rawUrl={currentShelfConceptUrl}

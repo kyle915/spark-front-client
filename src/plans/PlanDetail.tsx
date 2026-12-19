@@ -1590,7 +1590,7 @@ const PlanScheduleSection: React.FC<{
         <Suspense
           fallback={
             <div
-              className="spark-card min-h-[360px] p-6 animate-pulse"
+              className="spark-card min-h-[360px] p-6 spark-skeleton-bar"
               aria-busy="true"
               aria-label="Loading calendar view"
             />
@@ -1609,7 +1609,7 @@ const PlanScheduleSection: React.FC<{
         <Suspense
           fallback={
             <div
-              className="spark-card min-h-[420px] p-6 animate-pulse"
+              className="spark-card min-h-[420px] p-6 spark-skeleton-bar"
               aria-busy="true"
               aria-label="Loading map view"
             />
@@ -2612,11 +2612,10 @@ const PlanScheduleSection: React.FC<{
                   <Suspense
                     fallback={
                       <div
-                        className="rounded-xl animate-pulse"
+                        className="rounded-xl spark-skeleton-bar"
                         style={{
                           width: 210,
                           height: 210,
-                          background: "var(--spark-surface-2)",
                         }}
                         aria-hidden="true"
                       />

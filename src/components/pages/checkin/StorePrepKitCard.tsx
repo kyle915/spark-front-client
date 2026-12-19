@@ -108,7 +108,7 @@ function StorePlaybookCheatSheet({
       >
         <span
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 800,
             letterSpacing: "0.08em",
             textTransform: "uppercase",
@@ -521,7 +521,7 @@ export function StorePrepKitCard({
               >
                 <span
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 800,
                     letterSpacing: "0.07em",
                     textTransform: "uppercase",
@@ -532,7 +532,7 @@ export function StorePrepKitCard({
                 </span>
                 <span
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 700,
                     color: "#44403c",
                     textDecoration: "underline",
@@ -750,7 +750,7 @@ export function StorePrepKitCard({
                 >
                   Shopper FAQs ({shopperFaqs.length})
                 </p>
-                <span style={{ fontSize: 11, color: "#57534e", fontWeight: 600 }}>
+                <span style={{ fontSize: 12, color: "#57534e", fontWeight: 600 }}>
                   Saved offline
                 </span>
               </div>

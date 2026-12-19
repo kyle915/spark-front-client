@@ -407,7 +407,7 @@ export function RecapClientSignoff({
             className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
             style={{
               background: "var(--recap-brand, var(--spark-lime))",
-              color: "var(--recap-brand-ink, #0a0d09)",
+              color: "var(--recap-brand-ink, var(--spark-on-accent))",
             }}
           >
             {busy ? "Sending…" : "Send feedback"}
@@ -580,7 +580,7 @@ export function RecapClientSignoff({
           className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
           style={{
             background: "var(--recap-brand, var(--spark-lime))",
-            color: "var(--recap-brand-ink, #0a0d09)",
+            color: "var(--recap-brand-ink, var(--spark-on-accent))",
           }}
         >
           {busy ? "Saving…" : "This is great"}

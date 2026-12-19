@@ -3679,8 +3679,7 @@ const RecapCustomViewInner = ({
                             <Suspense
                               fallback={
                                 <div
-                                  className="min-h-[140px] rounded-lg animate-pulse"
-                                  style={{ background: "var(--spark-surface-2)" }}
+                                  className="min-h-[140px] rounded-lg spark-skeleton-bar"
                                   aria-hidden="true"
                                 />
                               }
@@ -5270,7 +5269,7 @@ const RecapCustomViewInner = ({
             <Suspense
               fallback={
                 <div
-                  className="spark-card min-h-[120px] p-5 animate-pulse"
+                  className="spark-card min-h-[120px] p-5 spark-skeleton-bar"
                   aria-hidden="true"
                 />
               }
@@ -5322,7 +5321,7 @@ const RecapCustomViewInner = ({
             <Suspense
               fallback={
                 <div
-                  className="spark-card min-h-[120px] p-5 animate-pulse"
+                  className="spark-card min-h-[120px] p-5 spark-skeleton-bar"
                   aria-hidden="true"
                 />
               }
@@ -5949,7 +5948,7 @@ const RecapCustomViewInner = ({
                 <Suspense
                   fallback={
                     <div
-                      className="spark-card min-h-[120px] p-5 animate-pulse"
+                      className="spark-card min-h-[120px] p-5 spark-skeleton-bar"
                       aria-hidden="true"
                     />
                   }

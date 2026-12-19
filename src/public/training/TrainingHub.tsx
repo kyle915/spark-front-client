@@ -349,7 +349,7 @@ export function BaVerifiedCredentialCard({
             alignItems: "center",
             gap: 6,
             fontFamily: MONO,
-            fontSize: 10.5,
+            fontSize: 11,
             fontWeight: 700,
             letterSpacing: "0.14em",
             textTransform: "uppercase",
@@ -362,7 +362,7 @@ export function BaVerifiedCredentialCard({
         <span
           style={{
             fontFamily: MONO,
-            fontSize: 10.5,
+            fontSize: 11,
             fontWeight: 700,
             letterSpacing: "0.1em",
             textTransform: "uppercase",
@@ -387,8 +387,8 @@ export function BaVerifiedCredentialCard({
           <div
             style={{
               fontFamily: MONO,
-              fontSize: 10,
-              letterSpacing: "0.16em",
+              fontSize: 12,
+              letterSpacing: "0.1em",
               textTransform: "uppercase",
               color: theme.muted,
               marginBottom: 4,
@@ -426,7 +426,7 @@ export function BaVerifiedCredentialCard({
               flexWrap: "wrap",
               gap: "8px 16px",
               fontFamily: MONO,
-              fontSize: 11,
+              fontSize: 12,
               color: theme.muted,
             }}
           >
@@ -475,8 +475,8 @@ export function BaVerifiedCredentialCard({
           gap: 10,
           flexWrap: "wrap",
           fontFamily: MONO,
-          fontSize: 10,
-          letterSpacing: "0.14em",
+          fontSize: 12,
+          letterSpacing: "0.08em",
           textTransform: "uppercase",
           color: theme.muted,
         }}
@@ -531,8 +531,8 @@ function ResourceCard({
           <div
             style={{
               fontFamily: MONO,
-              fontSize: 10,
-              letterSpacing: "0.18em",
+              fontSize: 12,
+              letterSpacing: "0.12em",
               color: theme.muted,
               textTransform: "uppercase",
               marginBottom: 8,
@@ -1418,8 +1418,8 @@ export default function TrainingHub() {
             <div
               style={{
                 fontFamily: MONO,
-                fontSize: 10,
-                letterSpacing: "0.24em",
+                fontSize: 12,
+                letterSpacing: "0.16em",
                 textTransform: "uppercase",
                 color: theme.accent,
               }}
@@ -1530,9 +1530,9 @@ export default function TrainingHub() {
                   alignItems: "center",
                   gap: 6,
                   fontFamily: MONO,
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 700,
-                  letterSpacing: "0.06em",
+                  letterSpacing: "0.05em",
                   textTransform: "uppercase",
                   padding: "8px 12px",
                   minHeight: 40,
@@ -1555,7 +1555,7 @@ export default function TrainingHub() {
                       gap: 3,
                       padding: "2px 6px",
                       borderRadius: 999,
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: 700,
                       background: active
                         ? theme.isLiquidDeath
@@ -1578,7 +1578,7 @@ export default function TrainingHub() {
                   <span
                     className="tab-num"
                     style={{
-                      fontSize: 10.5,
+                      fontSize: 11,
                       padding: "1px 6px",
                       borderRadius: 999,
                       background: active
@@ -1853,9 +1853,9 @@ export default function TrainingHub() {
                     className="spark-press"
                     style={{
                       fontFamily: MONO,
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: 700,
-                      letterSpacing: "0.08em",
+                      letterSpacing: "0.06em",
                       textTransform: "uppercase",
                       padding: "8px 12px",
                       minHeight: 38,
@@ -1912,7 +1912,7 @@ export default function TrainingHub() {
                           <div
                             style={{
                               fontFamily: MONO,
-                              fontSize: 10.5,
+                              fontSize: 12,
                               color: theme.muted,
                               textTransform: "uppercase",
                               marginTop: 2,
@@ -2125,7 +2125,7 @@ export default function TrainingHub() {
                         }}
                         style={{
                           fontFamily: MONO,
-                          fontSize: 11.5,
+                          fontSize: 12,
                           letterSpacing: "0.08em",
                           textTransform: "uppercase",
                           background: "#b91c1c",
@@ -2158,7 +2158,7 @@ export default function TrainingHub() {
                           alignItems: "center",
                           gap: 6,
                           fontFamily: MONO,
-                          fontSize: 11.5,
+                          fontSize: 12,
                           letterSpacing: "0.08em",
                           textTransform: "uppercase",
                           color: theme.buttonColor,
@@ -2221,7 +2221,7 @@ export default function TrainingHub() {
                     {qaReply.answer}
                   </div>
                   {qaReply.source ? (
-                    <div style={{ fontFamily: MONO, fontSize: 10.5, color: theme.muted, marginTop: 6 }}>
+                    <div style={{ fontFamily: MONO, fontSize: 12, color: theme.muted, marginTop: 6 }}>
                       Source: {qaReply.source}
                     </div>
                   ) : null}
@@ -2245,7 +2245,7 @@ export default function TrainingHub() {
                 <h2 style={{ fontFamily: theme.displayFont, fontSize: 18, margin: 0 }}>
                   Shopper FAQ Guide ({faqs.length})
                 </h2>
-                <span style={{ fontFamily: MONO, fontSize: 11, color: theme.muted }}>
+                <span style={{ fontFamily: MONO, fontSize: 12, color: theme.muted }}>
                   Available offline
                 </span>
               </div>
@@ -2303,9 +2303,9 @@ export default function TrainingHub() {
                     className="spark-press"
                     style={{
                       fontFamily: MONO,
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: 700,
-                      letterSpacing: "0.08em",
+                      letterSpacing: "0.06em",
                       textTransform: "uppercase",
                       padding: "8px 12px",
                       minHeight: 38,
@@ -2402,7 +2402,7 @@ export default function TrainingHub() {
                 onClick={() => void checkBaStatus(baEmail, baPhone)}
                 style={{
                   fontFamily: MONO,
-                  fontSize: 11,
+                  fontSize: 12,
                   minHeight: 44,
                   padding: "8px 12px",
                   borderRadius: 8,
@@ -2746,7 +2746,7 @@ export default function TrainingHub() {
                       <strong>{doc.title}</strong> ({doc.docTypeLabel})
                       {doc.expiresOn ? ` · exp ${doc.expiresOn}` : ""}
                     </span>
-                    <span style={{ fontFamily: MONO, fontSize: 11, textTransform: "uppercase" }}>
+                    <span style={{ fontFamily: MONO, fontSize: 12, textTransform: "uppercase" }}>
                       {doc.verificationStatus}
                       {doc.expiryState !== "valid" ? ` · ${doc.expiryState.replace("_", " ")}` : ""}
                     </span>
@@ -2865,8 +2865,8 @@ export default function TrainingHub() {
           paddingTop: 22,
           borderTop: `1px solid ${theme.cardBorder}`,
           fontFamily: MONO,
-          fontSize: 11,
-          letterSpacing: "0.1em",
+          fontSize: 12,
+          letterSpacing: "0.08em",
           color: theme.muted,
           lineHeight: 1.8,
         }}

@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-19s86",
+    date: "December 19, 2026",
+    title: "Clearer Mobile Readability, Unified AI Chat Styling & Smoother Loading",
+    items: [
+      "More legible mobile labels — Raised tiny text across Training Hub and field prep screens so captions, headers, and status notes read comfortably on phones.",
+      "Cohesive Ask Spark & shared recaps — Aligned Ask Spark popovers, brand chat panels, shared recap frames, and report alert cards to the same quiet rounded hierarchy and sentence-case labels.",
+      "Smoother loading & transitions — Replaced the remaining pulsing skeleton boxes across custom recaps, plans, pitch decks, and forms with directional shimmers and tightened hover transitions.",
+      "Sharper alignment & button contrast — Locked KPI figures like Conversion % onto the same horizontal row as animated counters, removed stray mobile dividers above Home KPIs, and fixed button text contrast on the floating shared recap sign-off bar.",
+    ],
+  },
+  {
     id: "2026-12-19s85",
     date: "December 19, 2026",
     title: "Quieter Typography, Calmer Loading & Cleaner Shared Reports",
