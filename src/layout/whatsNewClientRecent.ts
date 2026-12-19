@@ -14,6 +14,14 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s80",
+    date: "December 18, 2026",
+    title: "Faster Cached Brand Logos Across Every Page",
+    items: [
+      "Instant repeat logo loads — Bundled brand marks now cache directly at the edge so logos appear immediately as you switch views and open shared reports.",
+    ],
+  },
+  {
     id: "2026-12-18s79",
     date: "December 18, 2026",
     title: "More Reliable Brand Logos, Cleaner Exports & Clear Preview Badges",

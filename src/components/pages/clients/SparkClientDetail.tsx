@@ -51,6 +51,9 @@ const DistributorAssignmentsPanel = lazy(
   () => import("./DistributorAssignmentsPanel"),
 );
 const BillingEntitiesPanel = lazy(() => import("./BillingEntitiesPanel"));
+const WorkspacePreviewAndMarketsPanel = lazy(
+  () => import("./WorkspacePreviewAndMarketsPanel"),
+);
 
 type ClientDetailTab = "overview" | "billing" | "insights";
 
@@ -447,6 +450,13 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
           <Suspense fallback={<CardFallback label="Loading Close CRM Sales Assist" />}>
             <CloseSalesAssistCard
+              tenantId={tenantId}
+              brandName={brandName || fallbackName || undefined}
+            />
+          </Suspense>
+
+          <Suspense fallback={<CardFallback label="Loading workspace controls" />}>
+            <WorkspacePreviewAndMarketsPanel
               tenantId={tenantId}
               brandName={brandName || fallbackName || undefined}
             />

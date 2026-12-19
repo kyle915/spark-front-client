@@ -12,6 +12,10 @@ import {
   type AdminAiTelemetrySnapshot,
   type AiTelemetryWindowHours,
 } from "@/components/settings/adminAiTelemetryClient";
+import {
+  fetchSystemOpsSummary,
+  type SystemOpsSummary,
+} from "@/components/pages/clients/adminOpsClient";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 
 /**
@@ -270,6 +274,7 @@ const Inner: React.FC = () => {
   const [aiDiag, setAiDiag] = useState<AdminAiDiagnosticResult | null>(null);
   const [aiDiagLoading, setAiDiagLoading] = useState(false);
   const [aiDiagError, setAiDiagError] = useState<string | null>(null);
+  const [opsSummary, setOpsSummary] = useState<SystemOpsSummary | null>(null);
 
   const rawTab = searchParams.get("tab");
   const activeTab: SystemHealthTab =
@@ -322,14 +327,16 @@ const Inner: React.FC = () => {
     setError(null);
     setEmailActionNote(null);
     try {
-      const [data, deliveryData] = await Promise.all([
+      const [data, deliveryData, opsData] = await Promise.all([
         postGql<{ systemHealth: Health | null }>(QUERY),
         postGql<{
           emailDeliveryConfigHealth: EmailDeliveryConfigHealth;
           suppressedEmails: SuppressedEmailRow[];
         }>(EMAIL_DELIVERY_QUERY).catch(() => null),
+        fetchSystemOpsSummary().catch(() => null),
       ]);
       setHealth(data.systemHealth);
+      setOpsSummary(opsData);
       if (deliveryData) {
         setEmailConfig(deliveryData.emailDeliveryConfigHealth);
         setSuppressed(deliveryData.suppressedEmails);
@@ -666,6 +673,48 @@ const Inner: React.FC = () => {
                       Open AI telemetry
                     </button>
                   </div>
+                  {opsSummary ? (
+                    <>
+                      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                        <div>
+                          <span className="font-medium">Vision photo tagging queue</span>
+                          <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                            {opsSummary.photoLibrary.tagged.toLocaleString()} tagged · {opsSummary.photoLibrary.excluded.toLocaleString()} excluded ·{" "}
+                            <span
+                              style={{
+                                color:
+                                  opsSummary.photoLibrary.unreadable > 0
+                                    ? "var(--spark-orange)"
+                                    : undefined,
+                              }}
+                            >
+                              {opsSummary.photoLibrary.unreadable.toLocaleString()} unreadable / quarantined
+                            </span>
+                          </p>
+                        </div>
+                        <Link
+                          to="/photos"
+                          className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                        >
+                          Open photos
+                        </Link>
+                      </div>
+                      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                        <div>
+                          <span className="font-medium">Cross-tenant ops queue</span>
+                          <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                            {opsSummary.opsQueue.brandsWithPending} brands waiting · {opsSummary.opsQueue.approvals} approvals ({opsSummary.opsQueue.overdueApprovals72h} overdue) · {opsSummary.opsQueue.recaps} recaps ({opsSummary.opsQueue.overdueRecaps24h} overdue) · {opsSummary.opsQueue.walkups} walk-ups · {opsSummary.opsQueue.receipts} receipts
+                          </p>
+                        </div>
+                        <Link
+                          to="/approvals"
+                          className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                        >
+                          Review queue
+                        </Link>
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               </div>
 

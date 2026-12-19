@@ -175,6 +175,11 @@ describe("Spark transparent editorial illustration pack", () => {
       );
       expect(rule, `${target} should cache /illustrations/**`).toBeTruthy();
       expect(rule?.headers[0]?.value).toContain("max-age=604800");
+      const brandsRule = site?.headers?.find(
+        (h) => h.source === "/brands/**",
+      );
+      expect(brandsRule, `${target} should cache /brands/**`).toBeTruthy();
+      expect(brandsRule?.headers[0]?.value).toContain("max-age=604800");
     }
   });
 });

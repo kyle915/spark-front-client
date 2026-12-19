@@ -12,6 +12,18 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s80o",
+    date: "December 18, 2026",
+    title: "In-App Preview Controls, Regional Market Editor & Unified Ops Health",
+    staffOnly: true,
+    items: [
+      "One-click preview data & regional roster controls — Each brand's Account & Billing tab now includes Seed and Clear preview data controls (with all alerts suppressed) plus an inline editor for regional markets and manager contacts.",
+      "System Health vision & queue snapshot — System Health now displays tagged, excluded, and unreadable photo counts alongside live cross-tenant approval, recap, walk-up, and receipt totals with quick links into each queue.",
+      "Cleaner logging & faster logo caching — Removed a stray debug log on event type creation, converted silent side-effect catch blocks to structured warning logs, and enabled week-long edge caching on bundled brand logos.",
+      "Modular automations & baseline checks — Split scheduled digest and reminder handlers into a dedicated module, added a unified manual ops dispatcher, upgraded remaining automation actions off Node 20, and added a type-check baseline.",
+    ],
+  },
+  {
     id: "2026-12-18s79o",
     date: "December 18, 2026",
     title: "Live AI Diagnostics, Reusable Preview Seeding & Platform Reliability Upgrades",
@@ -911,6 +923,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-18s80o",
+  "2026-12-18s80",
   "2026-12-18s79o",
   "2026-12-18s79",
   "2026-12-18s78o",

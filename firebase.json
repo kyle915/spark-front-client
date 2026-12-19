@@ -137,6 +137,15 @@
           ]
         },
         {
+          "source": "/brands/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=604800, stale-while-revalidate=2592000"
+            }
+          ]
+        },
+        {
           "source": "/sandbox-media/**",
           "headers": [
             {
@@ -355,6 +364,15 @@
         },
         {
           "source": "/illustrations/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=604800, stale-while-revalidate=2592000"
+            }
+          ]
+        },
+        {
+          "source": "/brands/**",
           "headers": [
             {
               "key": "Cache-Control",
