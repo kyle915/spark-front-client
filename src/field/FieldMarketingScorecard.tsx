@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useAuthStore } from "@/store/authStore";
 import FieldMarketingEventRecaps from "./FieldMarketingEventRecaps";
 import ScorecardKpiCard, { type ScorecardKpi } from "./ScorecardKpiCard";
-import { isStrictTorchTenant } from "./torch";
+import { isStrictTorchTenant, TORCH_FALLBACK_MANAGERS } from "./torch";
 
 /**
  * Monthly Field Marketing scorecard for the dashboard.
@@ -77,37 +77,6 @@ const EMPTY_KPIS: Kpi[] = [
     planned: null,
     logged: null,
     unit: "emails",
-  },
-];
-
-const FALLBACK_MANAGERS: Manager[] = [
-  {
-    market: "miami",
-    marketLabel: "Miami",
-    name: "Alec Aparicio",
-    email: "alec@torchdrinks.com",
-    phone: "786-348-9538",
-  },
-  {
-    market: "orlando",
-    marketLabel: "Orlando",
-    name: "Octavius Jefferson",
-    email: "octavius@torchdrinks.com",
-    phone: "772-646-2137",
-  },
-  {
-    market: "houston",
-    marketLabel: "Houston",
-    name: "Victoria Quintana",
-    email: "victoria@torchdrinks.com",
-    phone: "979-575-1622",
-  },
-  {
-    market: "austin-dallas",
-    marketLabel: "Austin / Dallas",
-    name: "Brittany Senglin",
-    email: "brittany@torchdrinks.com",
-    phone: "972-978-7253",
   },
 ];
 
@@ -213,7 +182,7 @@ export default function FieldMarketingScorecard() {
   const managers = board?.managers?.length
     ? board.managers
     : strictTorch
-      ? FALLBACK_MANAGERS
+      ? TORCH_FALLBACK_MANAGERS
       : [];
   const activeManager = marketFilter
     ? managers.find((m) => m.market === marketFilter)

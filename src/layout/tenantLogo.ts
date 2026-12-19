@@ -6,8 +6,10 @@
  * but disappears at 20×20 on the dark sidebar. Those fall through to an
  * official mark.
  *
- * Official fallbacks are hotlinked from the brand / Wikimedia / the
- * brand's own CDN. We do not invent trademarks. Initials are last resort.
+ * Official fallbacks are bundled under `public/brands/` (first-party static
+ * assets — zero third-party CDN hotlinks) so CDN changes or rate limits never
+ * break dashboards, PDFs, or pitch decks. We do not invent trademarks.
+ * Initials are last resort.
  */
 
 export type TenantLogoInput = {
@@ -38,98 +40,53 @@ type OfficialFallback = {
  * Sources are documented next to each URL.
  */
 const OFFICIAL_FALLBACKS: Record<string, OfficialFallback> = {
-  // Wikimedia Commons, official Liquid Death mark (skull, not the wordmark).
-  // https://commons.wikimedia.org/wiki/File:Liquid-Death-Logo.svg
-  liquiddeath: {
-    src: "https://upload.wikimedia.org/wikipedia/commons/9/94/Liquid-Death-Logo.svg",
-  },
-  ighnliquiddeath: {
-    src: "https://upload.wikimedia.org/wikipedia/commons/9/94/Liquid-Death-Logo.svg",
-  },
+  // Liquid Death official skull mark (mirrored from Wikimedia Commons).
+  liquiddeath: { src: "/brands/liquid-death-logo.svg" },
+  ighnliquiddeath: { src: "/brands/liquid-death-logo.svg" },
 
-  // Official Neutonic Shopify logo.
-  neutonic: {
-    src: "https://www.neutonic.com/cdn/shop/files/new-logo_51b5ec78-3216-4f70-af54-3e89f1c5bc53.png?v=1711439633&width=400",
-  },
+  // Official Neutonic mark (mirrored from neutonic.com).
+  neutonic: { src: "/brands/neutonic-logo.png" },
 
-  // Official Stone House Bread WordPress header logo.
-  stonehousebread: {
-    src: "https://stonehousebread.com/wp-content/uploads/2019/11/new-logo2.png",
-  },
+  // Official Stone House Bread mark (mirrored from stonehousebread.com).
+  stonehousebread: { src: "/brands/stonehouse-bread-logo.png" },
 
-  // Wikimedia Commons, sourced from Total Wireless.
-  // https://commons.wikimedia.org/wiki/File:Total_Wireless_logo.png
-  totalwireless: {
-    src: "https://upload.wikimedia.org/wikipedia/commons/0/04/Total_Wireless_logo.png",
-  },
+  // Total Wireless official mark (mirrored from Wikimedia Commons).
+  totalwireless: { src: "/brands/total-wireless-logo.png" },
 
-  // Official Torch Hemp storefront logo (matches keee-torch-thc).
-  torchthc: {
-    src: "https://torchhemp.com/cdn/shop/files/TorchLogoNEWprint-site_650x.png?v=1724781409",
-  },
-  keeetorchthc: {
-    src: "https://torchhemp.com/cdn/shop/files/TorchLogoNEWprint-site_650x.png?v=1724781409",
-  },
-  torch: {
-    src: "https://torchhemp.com/cdn/shop/files/TorchLogoNEWprint-site_650x.png?v=1724781409",
-  },
+  // Official Torch Hemp mark (mirrored from torchhemp.com).
+  torchthc: { src: "/brands/torch-logo.png" },
+  keeetorchthc: { src: "/brands/torch-logo.png" },
+  torch: { src: "/brands/torch-logo.png" },
 
-  // Official Sipli Squarespace header logo.
-  sipli: {
-    src: "https://images.squarespace-cdn.com/content/v1/67d9b1bea143a330e362fb5d/0b8289b0-e6d3-499b-8e89-c43326f1feaf/Sipli_logo.png?format=500w",
-  },
+  // Official Sipli mark (mirrored from sipli.com).
+  sipli: { src: "/brands/sipli-logo.png" },
 
-  // Wikimedia Commons, sourced from brewdrkombucha.com.
-  // https://commons.wikimedia.org/wiki/File:Brew_Dr._Kombucha_logo.png
-  brewdrkombucha: {
-    src: "https://upload.wikimedia.org/wikipedia/commons/4/47/Brew_Dr._Kombucha_logo.png",
-  },
-  brewdr: {
-    src: "https://upload.wikimedia.org/wikipedia/commons/4/47/Brew_Dr._Kombucha_logo.png",
-  },
+  // Brew Dr. Kombucha mark (mirrored from Wikimedia Commons).
+  brewdrkombucha: { src: "/brands/brew-dr-logo.png" },
+  brewdr: { src: "/brands/brew-dr-logo.png" },
 
   // Luckin Coffee USA mark — white deer + wordmark on black (bundled).
   // The CDN SVG is white-on-transparent and vanishes on our white plate.
   luckincoffee: { src: "/brands/luckin-coffee-logo.png", plate: "dark" },
   luckin: { src: "/brands/luckin-coffee-logo.png", plate: "dark" },
 
-  // Wikimedia Commons — current Grubhub orange wordmark (2025).
-  // https://commons.wikimedia.org/wiki/File:Grubhub_2025_logo.svg
-  grubhub: {
-    src: "https://upload.wikimedia.org/wikipedia/commons/8/87/Grubhub_2025_logo.svg",
-  },
-  grub: {
-    src: "https://upload.wikimedia.org/wikipedia/commons/8/87/Grubhub_2025_logo.svg",
-  },
+  // Grubhub 2025 orange wordmark (mirrored from Wikimedia Commons).
+  grubhub: { src: "/brands/grubhub-logo.svg" },
+  grub: { src: "/brands/grubhub-logo.svg" },
 
-  // Wikimedia Commons — Kalshi wordmark (sourced from kalshi.com).
-  // https://commons.wikimedia.org/wiki/File:Kalshi_logo.svg
+  // Kalshi official wordmark (mirrored from Wikimedia Commons).
   kalshi: { src: "/brands/kalshi-logo.svg" },
 
-  // Wikimedia Commons, sourced from dudeproducts.com.
-  // https://commons.wikimedia.org/wiki/File:Dude_Wipes_logo.svg
-  dudewipes: {
-    src: "https://upload.wikimedia.org/wikipedia/commons/e/e4/Dude_Wipes_logo.svg",
-  },
+  // Dude Wipes mark (mirrored from Wikimedia Commons).
+  dudewipes: { src: "/brands/dude-wipes-logo.svg" },
 
-  // English Wikipedia infobox — official Krispy Krunchy Chicken barn mark
-  // (red barn, yellow sun, "Freshly made. Perfectly Cajun.").
-  // https://en.wikipedia.org/wiki/File:Krispy_Krunchy_Chicken_logo.jpg
-  krispykrunchychicken: {
-    src: "https://upload.wikimedia.org/wikipedia/en/b/b3/Krispy_Krunchy_Chicken_logo.jpg",
-  },
-  kkc: {
-    src: "https://upload.wikimedia.org/wikipedia/en/b/b3/Krispy_Krunchy_Chicken_logo.jpg",
-  },
+  // Krispy Krunchy Chicken barn mark (mirrored from Wikipedia).
+  krispykrunchychicken: { src: "/brands/krispy-krunchy-logo.jpg" },
+  kkc: { src: "/brands/krispy-krunchy-logo.jpg" },
 
-  // Wikimedia Commons — Claude starburst symbol (Anthropic).
-  // https://commons.wikimedia.org/wiki/File:Claude_AI_symbol.svg
-  anthropic: {
-    src: "https://upload.wikimedia.org/wikipedia/commons/b/b0/Claude_AI_symbol.svg",
-  },
-  claude: {
-    src: "https://upload.wikimedia.org/wikipedia/commons/b/b0/Claude_AI_symbol.svg",
-  },
+  // Claude starburst symbol (Anthropic, mirrored from Wikimedia Commons).
+  anthropic: { src: "/brands/claude-ai-symbol.svg" },
+  claude: { src: "/brands/claude-ai-symbol.svg" },
 
   // Resort Beverage has no official public mark we can hotlink without
   // inventing a trademark. Initials until tenant.image / logoUrl is set.

@@ -34,14 +34,14 @@ describe("officialFallbackSrc", () => {
     const bySlug = officialFallbackSrc({
       requestUrlName: "ighn-liquid-death",
     });
-    expect(byName).toContain("Liquid-Death-Logo.svg");
+    expect(byName).toBe("/brands/liquid-death-logo.svg");
     expect(bySlug).toBe(byName);
   });
 
   it("maps Torch THC from the keee slug", () => {
     expect(
       officialFallbackSrc({ requestUrlName: "keee-torch-thc" }),
-    ).toContain("TorchLogo");
+    ).toBe("/brands/torch-logo.png");
   });
 
   it("maps Krispy Krunchy Chicken by name and slug", () => {
@@ -49,7 +49,7 @@ describe("officialFallbackSrc", () => {
     const bySlug = officialFallbackSrc({
       tenantSlug: "krispy-krunchy-chicken",
     });
-    expect(byName).toContain("Krispy_Krunchy_Chicken_logo.jpg");
+    expect(byName).toBe("/brands/krispy-krunchy-logo.jpg");
     expect(bySlug).toBe(byName);
   });
 
@@ -60,18 +60,18 @@ describe("officialFallbackSrc", () => {
     expect(officialFallbackSrc({ tenantSlug: "luckin-coffee" })).toBe(
       "/brands/luckin-coffee-logo.png",
     );
-    expect(officialFallbackSrc({ name: "Grub Hub" })).toContain(
-      "Grubhub_2025_logo.svg",
+    expect(officialFallbackSrc({ name: "Grub Hub" })).toBe(
+      "/brands/grubhub-logo.svg",
     );
-    expect(officialFallbackSrc({ tenantSlug: "grub-hub" })).toContain(
-      "Grubhub_2025_logo.svg",
+    expect(officialFallbackSrc({ tenantSlug: "grub-hub" })).toBe(
+      "/brands/grubhub-logo.svg",
     );
   });
 
   it("maps Anthropic by name and slug to the Claude symbol", () => {
     const byName = officialFallbackSrc({ name: "Anthropic" });
     const bySlug = officialFallbackSrc({ tenantSlug: "anthropic" });
-    expect(byName).toContain("Claude_AI_symbol.svg");
+    expect(byName).toBe("/brands/claude-ai-symbol.svg");
     expect(bySlug).toBe(byName);
   });
 
@@ -107,7 +107,7 @@ describe("tenantLogoCandidates", () => {
         "https://storage.googleapis.com/sparkio-production/tenants/1768336651834_logo.svg",
     });
     expect(candidates).toHaveLength(1);
-    expect(candidates[0]).toContain("Liquid-Death-Logo.svg");
+    expect(candidates[0]).toBe("/brands/liquid-death-logo.svg");
   });
 
   it("uses the official mark when the API image is empty", () => {
@@ -115,7 +115,7 @@ describe("tenantLogoCandidates", () => {
       name: "Neutonic",
       image: null,
     });
-    expect(candidates[0]).toContain("neutonic.com");
+    expect(candidates[0]).toBe("/brands/neutonic-logo.png");
   });
 
   it("gives the Torch spark-form slug a real mark without an API image", () => {
@@ -124,7 +124,7 @@ describe("tenantLogoCandidates", () => {
       requestUrlName: "keee-torch-thc",
       image: null,
     });
-    expect(candidates[0]).toContain("TorchLogo");
+    expect(candidates[0]).toBe("/brands/torch-logo.png");
   });
 
   it("gives Krispy Krunchy Chicken the official barn mark without an API image", () => {
@@ -133,7 +133,7 @@ describe("tenantLogoCandidates", () => {
       tenantSlug: "krispy-krunchy-chicken",
       image: null,
     });
-    expect(candidates[0]).toContain("Krispy_Krunchy_Chicken_logo.jpg");
+    expect(candidates[0]).toBe("/brands/krispy-krunchy-logo.jpg");
   });
 
   it("gives Luckin Coffee and Grub Hub official marks without an API image", () => {
@@ -142,7 +142,7 @@ describe("tenantLogoCandidates", () => {
     ).toBe("/brands/luckin-coffee-logo.png");
     expect(
       tenantLogoCandidates({ name: "Grub Hub", tenantSlug: "grub-hub" })[0],
-    ).toContain("Grubhub_2025_logo.svg");
+    ).toBe("/brands/grubhub-logo.svg");
   });
 
   it("gives Anthropic the Claude symbol without an API image", () => {
@@ -151,7 +151,7 @@ describe("tenantLogoCandidates", () => {
       tenantSlug: "anthropic",
       image: null,
     });
-    expect(candidates[0]).toContain("Claude_AI_symbol.svg");
+    expect(candidates[0]).toBe("/brands/claude-ai-symbol.svg");
   });
 
   it("gives Kalshi the bundled official wordmark without an API image", () => {
@@ -160,7 +160,7 @@ describe("tenantLogoCandidates", () => {
     ).toBe("/brands/kalshi-logo.svg");
   });
 
-  it("still prefers a tenant image/logoUrl over the KKC Wikipedia mark", () => {
+  it("still prefers a tenant image/logoUrl over the bundled KKC mark", () => {
     const api =
       "https://storage.googleapis.com/sparkio-production/tenants/images/kkc.png";
     expect(
@@ -169,7 +169,28 @@ describe("tenantLogoCandidates", () => {
         image: api,
         logoUrl: api,
       }),
-    ).toEqual([api, "https://upload.wikimedia.org/wikipedia/en/b/b3/Krispy_Krunchy_Chicken_logo.jpg"]);
+    ).toEqual([api, "/brands/krispy-krunchy-logo.jpg"]);
+  });
+
+  it("never hotlinks third-party external URLs in official fallbacks", () => {
+    for (const slug of [
+      "liquid-death",
+      "neutonic",
+      "stonehouse-bread",
+      "total-wireless",
+      "keee-torch-thc",
+      "sipli",
+      "brew-dr-kombucha",
+      "luckin-coffee",
+      "grubhub",
+      "kalshi",
+      "dude-wipes",
+      "krispy-krunchy-chicken",
+      "anthropic",
+    ]) {
+      const src = officialFallbackSrc({ tenantSlug: slug });
+      expect(src, `missing fallback for ${slug}`).toMatch(/^\/brands\/[a-z0-9.-]+$/);
+    }
   });
 });
 

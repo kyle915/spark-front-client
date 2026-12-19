@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  fieldMarketingCsvFilename,
   hasFieldMarketingProgram,
+  isPreviewRecord,
   isStrictTorchTenant,
   isTorchTenant,
+  TORCH_FALLBACK_MANAGERS,
 } from "./torch";
 
 describe("field marketing brand eligibility", () => {
@@ -26,5 +29,25 @@ describe("field marketing brand eligibility", () => {
       false,
     );
     expect(isStrictTorchTenant("liquid-death", null)).toBe(false);
+  });
+
+  it("exports tenant-scoped CSV filenames without leaking Torch", () => {
+    expect(fieldMarketingCsvFilename("real-american-beer", "2026-12")).toBe(
+      "real-american-beer-field-marketing-2026-12.csv",
+    );
+    expect(fieldMarketingCsvFilename("keee-torch-thc", "2026-Q4")).toBe(
+      "keee-torch-thc-field-marketing-2026-Q4.csv",
+    );
+    expect(fieldMarketingCsvFilename(null, "")).toBe(
+      "brand-field-marketing-all.csv",
+    );
+    expect(TORCH_FALLBACK_MANAGERS.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("detects outbound-suppressed preview tags cleanly", () => {
+    expect(isPreviewRecord("[spark-preview] Sample event")).toBe(true);
+    expect(isPreviewRecord("[rab-preview] Winter wave")).toBe(true);
+    expect(isPreviewRecord("Regular client recap")).toBe(false);
+    expect(isPreviewRecord(null)).toBe(false);
   });
 });

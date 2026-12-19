@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s79",
+    date: "December 18, 2026",
+    title: "More Reliable Brand Logos, Cleaner Exports & Clear Preview Badges",
+    items: [
+      "First-party brand logos — Brand logos across workspaces, pickers, and documents now load directly from Spark instead of third-party sites so icons stay fast and reliable.",
+      "Brand-scoped Field Marketing exports — Downloading a Field Marketing schedule now names the file after your brand instead of a generic placeholder.",
+      "Clear preview data labels — Sample events created during workspace reviews now display a quiet Preview data badge so they are easy to tell apart from live activations.",
+    ],
+  },
+  {
     id: "2026-12-18s78",
     date: "December 18, 2026",
     title: "Field Marketing Switch on Home & Expanded Program Tracking",

@@ -240,7 +240,7 @@ const ENTRIES: CommandEntry[] = [
   { id: "finance-queue", label: "Finance Queue", hint: "Exception queue for unmatched costs & proofs", to: "/finance-queue", Icon: ShieldCheck, keywords: "finance queue exceptions reconciliation costs audit", hideForAgency: true, multiAgencyOnly: true },
   { id: "demo-costs", label: "Demo Costs", hint: "Actual cost per activation & rate rollups", to: "/demo-costs", Icon: DollarSign, keywords: "demo costs economics spend rate card cost per sample", hideForAgency: true },
   { id: "pnl", label: "Event P&L", hint: "Labor & receipt margin breakdown per event", to: "/pnl", Icon: TrendingUp, keywords: "pnl profit loss margin labor economics cost", staffOnly: true },
-  { id: "field-marketing", label: "Field Marketing", hint: "Field plan board, tactics & Ignite booking", to: "/field-marketing", Icon: Megaphone, keywords: "field marketing plans torch rmm guerilla seeding" },
+  { id: "field-marketing", label: "Field Marketing", hint: "Field plan board, tactics & Ignite booking", to: "/field-marketing", Icon: Megaphone, keywords: "field marketing plans rmm guerilla seeding" },
   { id: "photos", label: "Photos", hint: "Field proof photo gallery across recaps", to: "/photos", Icon: Images, keywords: "photos gallery proof pictures images wall" },
   { id: "reports-rebates", label: "Rebates & Trial", hint: "Consumer receipt redemptions & QR signage", to: "/reports/rebates", Icon: Ticket, keywords: "rebates trial receipt redemptions qr coupon cash back", hideForAgency: true },
   { id: "shelf-voice", label: "Shelf & Voice", hint: "On-shelf OSA, MSRP drift & shopper feedback", to: "/shelf-voice", Icon: Store, keywords: "shelf voice osa oos msrp price tag drift shopper feedback" },

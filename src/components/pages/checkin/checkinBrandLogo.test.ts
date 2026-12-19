@@ -15,7 +15,7 @@ describe("check-in brand logo matches spark-form", () => {
       name: "Liquid Death",
       requestUrlName: "ighn-liquid-death",
     });
-    expect(walkup[0]).toContain("Liquid-Death-Logo.svg");
+    expect(walkup[0]).toBe("/brands/liquid-death-logo.svg");
     expect(walkup).toEqual(form);
   });
 
@@ -28,7 +28,7 @@ describe("check-in brand logo matches spark-form", () => {
       name: "Torch THC",
       requestUrlName: "keee-torch-thc",
     });
-    expect(walkup[0]).toContain("TorchLogo");
+    expect(walkup[0]).toBe("/brands/torch-logo.png");
     expect(walkup).toEqual(form);
   });
 
@@ -41,7 +41,7 @@ describe("check-in brand logo matches spark-form", () => {
       name: "Krispy Krunchy Chicken",
       tenantSlug: "krispy-krunchy-chicken",
     });
-    expect(walkup[0]).toContain("Krispy_Krunchy_Chicken_logo.jpg");
+    expect(walkup[0]).toBe("/brands/krispy-krunchy-logo.jpg");
     expect(walkup).toEqual(form);
   });
 
@@ -65,7 +65,7 @@ describe("check-in brand logo matches spark-form", () => {
       name: "Grub Hub",
       requestUrlName: "grub-hub",
     });
-    expect(grubWalkup[0]).toContain("Grubhub_2025_logo.svg");
+    expect(grubWalkup[0]).toBe("/brands/grubhub-logo.svg");
     expect(grubWalkup).toEqual(grubForm);
   });
 
@@ -91,7 +91,7 @@ describe("check-in brand logo matches spark-form", () => {
       name: "Anthropic",
       requestUrlName: "anthropic",
     });
-    expect(walkup[0]).toContain("Claude_AI_symbol.svg");
+    expect(walkup[0]).toBe("/brands/claude-ai-symbol.svg");
     expect(walkup).toEqual(form);
   });
 

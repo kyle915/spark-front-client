@@ -12,6 +12,18 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s79o",
+    date: "December 18, 2026",
+    title: "Live AI Diagnostics, Reusable Preview Seeding & Platform Reliability Upgrades",
+    staffOnly: true,
+    items: [
+      "Live AI provider test on System Health — Added a one-click Test live AI button on the AI telemetry tab to check OpenAI and Claude connectivity, resolved models, and latency right alongside spend and error metrics.",
+      "Multi-brand Field Marketing & reusable preview launcher — Centralized fallback regional rosters, supported tenant-configured market teams, and added a reusable outbound-suppressed preview seeder and purger that works for any brand.",
+      "Safer record cleanup & cleaner system checks — Added a shared foreign-key reassignment helper to prevent deletion conflicts during purges and offboarding, cleared deploy-check route warnings, and split brand setup job handlers into smaller modules.",
+      "Modernized automation & faster import safety — Upgraded GitHub runner actions off deprecated Node 20, added a blocking import check and workflow parity audit, and included a one-command local Postgres test runner.",
+    ],
+  },
+  {
     id: "2026-12-18s78o",
     date: "December 18, 2026",
     title: "Multi-Brand Field Marketing Program & Real American Beer Workspace Setup",
@@ -899,6 +911,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-18s79o",
+  "2026-12-18s79",
   "2026-12-18s78o",
   "2026-12-18s78",
   "2026-12-17s77o",

@@ -34,7 +34,13 @@ import { postGql } from "./fieldMarketingGql";
 import { resultsBadge } from "./planResultsFormat";
 import ProgramSwitch from "./ProgramSwitch";
 import ScorecardKpiCard from "./ScorecardKpiCard";
-import { isStrictTorchTenant } from "./torch";
+import PreviewDataBadge from "@/shared/PreviewDataBadge";
+import {
+  fieldMarketingCsvFilename,
+  isPreviewRecord,
+  isStrictTorchTenant,
+  TORCH_FALLBACK_MANAGERS,
+} from "./torch";
 import {
   downloadCsv,
   fieldMarketingCsv,
@@ -63,7 +69,7 @@ import {
   type FieldPlanSortDir,
   type FieldPlanSortKey,
 } from "./fieldMarketingBriefHelpers";
-import type { Board, FmEvent, Manager } from "./fieldMarketingTypes";
+import type { Board, FmEvent } from "./fieldMarketingTypes";
 
 const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 const LazyFieldMarketingCalendar = lazy(() => import("./FieldMarketingCalendar"));
@@ -192,37 +198,6 @@ const RESTORE = `
 `;
 
 const TACTICS = [{ id: "", label: "All tactics" }, ...PLAN_ACTIVITIES];
-
-const FALLBACK_MANAGERS: Manager[] = [
-  {
-    market: "miami",
-    marketLabel: "Miami",
-    name: "Alec Aparicio",
-    email: "alec@torchdrinks.com",
-    phone: "786-348-9538",
-  },
-  {
-    market: "orlando",
-    marketLabel: "Orlando",
-    name: "Octavius Jefferson",
-    email: "octavius@torchdrinks.com",
-    phone: "772-646-2137",
-  },
-  {
-    market: "houston",
-    marketLabel: "Houston",
-    name: "Victoria Quintana",
-    email: "victoria@torchdrinks.com",
-    phone: "979-575-1622",
-  },
-  {
-    market: "austin-dallas",
-    marketLabel: "Austin / Dallas",
-    name: "Brittany Senglin",
-    email: "brittany@torchdrinks.com",
-    phone: "972-978-7253",
-  },
-];
 
 const PLAN_VIEW_OPTIONS = [
   { key: "list" as const, label: "List" },
@@ -500,7 +475,7 @@ export default function FieldMarketing() {
   const managers = board?.managers?.length
     ? board.managers
     : strictTorch
-      ? FALLBACK_MANAGERS
+      ? TORCH_FALLBACK_MANAGERS
       : [];
   const events = useMemo(() => {
     const rows = board?.events ?? [];
@@ -937,7 +912,10 @@ export default function FieldMarketing() {
         ? sortFieldPlanRows(filteredRows, sortKey, sortDir)
         : filteredRows;
       const stamp = quarter || month || "all";
-      downloadCsv(`torch-field-marketing-${stamp}.csv`, fieldMarketingCsv(rows));
+      downloadCsv(
+        fieldMarketingCsvFilename(tenantSlug || tenantMeta?.requestUrlName, stamp),
+        fieldMarketingCsv(rows),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not export.");
     } finally {
@@ -1974,13 +1952,16 @@ export default function FieldMarketing() {
                         ) : null}
                       </td>
                       <td className="px-3 py-3 align-top min-w-[200px] max-w-[320px]">
-                        <span
-                          className="block text-[13px] font-semibold leading-snug"
-                          style={{ color: "var(--spark-text)" }}
-                          title={row.name}
-                        >
-                          {row.name}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="text-[13px] font-semibold leading-snug"
+                            style={{ color: "var(--spark-text)" }}
+                            title={row.name}
+                          >
+                            {row.name}
+                          </span>
+                          {isPreviewRecord(row.notes) ? <PreviewDataBadge /> : null}
+                        </div>
                         {row.address ? (
                           <span
                             className="block mt-0.5 text-[11px] truncate"
@@ -2396,9 +2377,12 @@ export default function FieldMarketing() {
                       </div>
 
                       <div>
-                        <p className="text-sm font-semibold leading-snug text-spark-text m-0">
-                          {row.name}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-sm font-semibold leading-snug text-spark-text m-0">
+                            {row.name}
+                          </p>
+                          {isPreviewRecord(row.notes) ? <PreviewDataBadge /> : null}
+                        </div>
                         {row.address ? (
                           <p className="text-xs text-spark-meta mt-0.5 m-0">
                             {row.address}

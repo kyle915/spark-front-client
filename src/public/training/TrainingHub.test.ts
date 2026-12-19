@@ -27,7 +27,7 @@ describe("training hub tenant skin", () => {
   });
 
   it("resolves a tenant logo through the shared candidates, null when unknown", () => {
-    expect(trainingHubLogoSrc("Torch THC")).toContain("TorchLogo");
+    expect(trainingHubLogoSrc("Torch THC")).toBe("/brands/torch-logo.png");
     expect(trainingHubLogoSrc("Some Unknown Brand")).toBeNull();
     expect(trainingHubTheme("")).toMatchObject({ isLiquidDeath: false });
   });

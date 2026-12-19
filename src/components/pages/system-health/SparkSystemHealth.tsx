@@ -7,6 +7,8 @@ import LeafTabs from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import {
   fetchAdminAiTelemetry,
+  runAdminAiDiagnostic,
+  type AdminAiDiagnosticResult,
   type AdminAiTelemetrySnapshot,
   type AiTelemetryWindowHours,
 } from "@/components/settings/adminAiTelemetryClient";
@@ -265,6 +267,9 @@ const Inner: React.FC = () => {
   const [aiWindowHours, setAiWindowHours] = useState<AiTelemetryWindowHours>(24);
   const [aiWindowData, setAiWindowData] = useState<AdminAiTelemetrySnapshot | null>(null);
   const [aiWindowLoading, setAiWindowLoading] = useState(false);
+  const [aiDiag, setAiDiag] = useState<AdminAiDiagnosticResult | null>(null);
+  const [aiDiagLoading, setAiDiagLoading] = useState(false);
+  const [aiDiagError, setAiDiagError] = useState<string | null>(null);
 
   const rawTab = searchParams.get("tab");
   const activeTab: SystemHealthTab =
@@ -296,6 +301,19 @@ const Inner: React.FC = () => {
       /* keep prior telemetry visible on transient error */
     } finally {
       setAiWindowLoading(false);
+    }
+  }, []);
+
+  const handleRunAiDiagnostic = useCallback(async () => {
+    setAiDiagLoading(true);
+    setAiDiagError(null);
+    try {
+      const result = await runAdminAiDiagnostic();
+      setAiDiag(result);
+    } catch (err) {
+      setAiDiagError(err instanceof Error ? err.message : "Live AI test failed.");
+    } finally {
+      setAiDiagLoading(false);
     }
   }, []);
 
@@ -1055,11 +1073,24 @@ const Inner: React.FC = () => {
                         AI Spend, Cache &amp; Reliability
                       </h2>
                       <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                        Rolling {ai.windowHours >= 168 ? `${Math.round(ai.windowHours / 24)}d` : `${ai.windowHours}h`} across all Spark OpenAI endpoints
+                        Rolling {ai.windowHours >= 168 ? `${Math.round(ai.windowHours / 24)}d` : `${ai.windowHours}h`} across all Spark OpenAI &amp; Claude endpoints
                         {aiWindowLoading ? " · Updating…" : ""}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      <SparkGhostButton
+                        data-testid="system-health-ai-ping-btn"
+                        onClick={() => void handleRunAiDiagnostic()}
+                        disabled={aiDiagLoading}
+                      >
+                        <RefreshCw
+                          size={13}
+                          strokeWidth={1.75}
+                          className={aiDiagLoading ? "animate-spin" : ""}
+                          aria-hidden="true"
+                        />
+                        {aiDiagLoading ? "Testing…" : "Test live AI"}
+                      </SparkGhostButton>
                       <LeafTabs<"24" | "168" | "720">
                         size="sm"
                         ariaLabel="System Health AI spend timeframe"
@@ -1082,6 +1113,67 @@ const Inner: React.FC = () => {
                       ) : null}
                     </div>
                   </div>
+
+                  {aiDiagError ? (
+                    <div
+                      role="alert"
+                      className="spark-card px-4 py-3 text-xs font-medium"
+                      style={{
+                        borderColor: "color-mix(in srgb, var(--spark-orange) 40%, var(--spark-border))",
+                        color: "var(--spark-flag-ink, #a8340f)",
+                      }}
+                    >
+                      {aiDiagError}
+                    </div>
+                  ) : null}
+
+                  {aiDiag ? (
+                    <div
+                      data-testid="system-health-ai-ping-results"
+                      className="spark-card p-4 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-spark-text">
+                          Live provider probe
+                        </span>
+                        <span
+                          className={`chip chip-sm ${
+                            aiDiag.allConfiguredHealthy ? "chip-lime" : "chip-orange"
+                          }`}
+                        >
+                          {aiDiag.allConfiguredHealthy ? "All configured healthy" : "Check provider status"}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                        {aiDiag.probes.map((probe) => (
+                          <div
+                            key={`${probe.provider}-${probe.tier}`}
+                            className="rounded-lg border border-spark-border bg-spark-surface-2 px-3 py-2 text-xs space-y-0.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono uppercase tracking-[0.06em] text-[10px] text-spark-meta">
+                                {probe.provider} · {probe.tier}
+                              </span>
+                              <span
+                                className={`font-medium ${
+                                  probe.ok ? "text-spark-ok-ink" : "text-spark-orange"
+                                }`}
+                              >
+                                {probe.status}
+                              </span>
+                            </div>
+                            <div className="font-medium text-spark-text truncate">
+                              {probe.resolvedModel || probe.requestedModel || "—"}
+                            </div>
+                            <div className="tab-num text-spark-meta">
+                              {probe.latencyMs > 0 ? `${probe.latencyMs}ms` : "—"}
+                              {probe.error ? ` · ${probe.error}` : ""}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
 
                   <div className="spark-kpi-band">
                     <div
