@@ -200,7 +200,7 @@ export function buildLiveShiftMapPoints<T extends FilterableLiveShift>(
       const onCount = statuses.filter((st) => st === "clocked_in").length;
       const summary =
         onCount > 0
-          ? `${onCount} on the clock`
+          ? `${onCount} checked in`
           : `${s.assigned.length} assigned`;
       out.push({
         id: `venue-${idx}-${venueTitle}`,

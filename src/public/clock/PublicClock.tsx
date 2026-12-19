@@ -798,8 +798,8 @@ export default function PublicClock() {
   if (view.kind === "missing") {
     return (
       <PublicDeadLink
-        eyebrow="Shift time clock"
-        title="Time clock link unavailable."
+        eyebrow="Shift check-in"
+        title="Check-in link unavailable."
         message={view.message}
       />
     );
@@ -828,7 +828,7 @@ export default function PublicClock() {
         <div
           style={card}
           aria-busy="true"
-          aria-label="Loading time clock"
+          aria-label="Loading check-in"
           data-testid="public-clock-skeleton"
         >
           <div className="skeleton-block rounded" style={{ height: 22, width: "48%" }} />
@@ -1401,7 +1401,7 @@ export function ClockedIn({
               flexShrink: 0,
             }}
           />
-          <span>{queued ? "ON THE CLOCK · QUEUED OFFLINE" : "ON THE CLOCK"}</span>
+          <span>{queued ? "CHECKED IN · QUEUED OFFLINE" : "CHECKED IN"}</span>
         </span>
       </div>
 

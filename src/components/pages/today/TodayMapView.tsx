@@ -298,7 +298,7 @@ export default function TodayMapView({
             />
           ) : ba ? (
             <div className="space-y-1.5">
-              <p className="m-0">On the clock at {ba.eventName}</p>
+              <p className="m-0">Checked in at {ba.eventName}</p>
               <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
                 {locationAgeWords(ba.ageMin)}
               </p>

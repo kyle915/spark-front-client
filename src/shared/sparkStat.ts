@@ -342,7 +342,7 @@ export function todayGroundKpis(input: {
   return [
     { label: "Events", value: input.events.toLocaleString(), count: input.events },
     {
-      label: "On the clock",
+      label: "Checked in",
       value: input.onClock.toLocaleString(),
       count: input.onClock,
     },

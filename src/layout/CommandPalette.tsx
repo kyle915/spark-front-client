@@ -193,7 +193,7 @@ const ENTRIES: CommandEntry[] = [
   { id: "dashboard", label: "Dashboard", clientLabel: "Home", hint: "Ops pulse · pace · program KPIs", clientHint: "Program overview · KPIs · next actions", to: "/", clientTo: "/client-dashboard", Icon: LayoutDashboard, keywords: "home overview work insights kpis analytics" },
   { id: "recaps-missing", label: "Missing recaps", hint: "Events with no recap filed", to: "/recaps/missing", Icon: AlertCircle, keywords: "missing due file recaps due", adminOnly: true },
   { id: "today", label: "Today", hint: "On the ground", to: "/today", Icon: Sun, keywords: "today map live field" },
-  { id: "clock", label: "On the clock", hint: "Who's working now", to: "/live-board", Icon: Clock, keywords: "clock timesheet live board", adminOnly: true },
+  { id: "clock", label: "Live Board", hint: "Who's working now", to: "/live-board", Icon: Clock, keywords: "clock timesheet live board", adminOnly: true },
   { id: "tracker", label: "Master Tracker", clientLabel: "My Requests", hint: "Active requests. All is one click", clientHint: "Your active & upcoming demo requests", to: "/requests/list", Icon: ListChecks, keywords: "events list table due active pending my requests" },
   { id: "calendar", label: "Calendar", hint: "Shifts board", to: "/calendar", Icon: Calendar, keywords: "schedule shifts" },
   { id: "map", label: "Account Map", hint: "Venues by status", to: "/account-map", Icon: MapPin, keywords: "map accounts retailers" },
@@ -1039,7 +1039,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         {
           id: "action-triage-live-shift-board",
           label: "Live shift board",
-          hint: "Triage · Ambassadors on the clock right now",
+          hint: "Triage · Ambassadors checked in right now",
           to: "/live-board",
           Icon: Clock,
           keywords: "live shift board clock working active shifts triage",

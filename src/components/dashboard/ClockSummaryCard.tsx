@@ -76,7 +76,7 @@ const ClockFrame: React.FC<{
       <div>
         <div className="flex items-center gap-2">
           <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-            Time clock
+            Check-in
           </p>
           <span
             className="text-[11px] tab-num"
@@ -88,7 +88,7 @@ const ClockFrame: React.FC<{
             type="button"
             onClick={onRefresh}
             title="Refresh live clock & timesheet"
-            aria-label="Refresh time clock"
+            aria-label="Refresh check-ins"
             className="p-1 rounded-md cursor-pointer transition hover:opacity-100 opacity-70"
             style={{
               background: "transparent",
@@ -109,7 +109,7 @@ const ClockFrame: React.FC<{
         </p>
       </div>
       <LeafTabs
-        ariaLabel="Time clock view"
+        ariaLabel="Check-in view"
         value={tab}
         onChange={setTab}
         options={CLOCK_TAB_OPTIONS}
@@ -122,7 +122,7 @@ const ClockFrame: React.FC<{
         className="text-xs font-medium no-underline hover:underline"
         style={{ color: "var(--spark-lime)" }}
       >
-        {tab === "today" ? "Open On the Clock →" : "Open Timesheet →"}
+        {tab === "today" ? "Open Live Board →" : "Open Timesheet →"}
       </Link>
     </div>
   </div>
@@ -183,7 +183,7 @@ const TodayView: React.FC<{
       onRefresh={onRefresh}
     >
       <p className="text-sm mt-3.5 mb-0" style={{ color: "var(--spark-text)" }}>
-        {onClock.length} on the clock · {fmtHours(totalToday)} logged ·{" "}
+        {onClock.length} checked in · {fmtHours(totalToday)} logged ·{" "}
         {notIn.length} not checked in
       </p>
       <Rows>
@@ -216,7 +216,7 @@ const TodayView: React.FC<{
         >
           +{rows.length - 8} more on{" "}
           <Link to="/live-board" className="underline underline-offset-2">
-            On the Clock
+            Checked in
           </Link>
         </p>
       ) : null}

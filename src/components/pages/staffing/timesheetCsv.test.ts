@@ -36,6 +36,6 @@ describe("timesheetCsv", () => {
   });
   it("marks a shift that's still open", () => {
     const csv = timesheetCsv([{ ambassadorName: "A", clockInAt: "2026-11-19T15:00:00Z", onTheClock: true }]);
-    expect(csv).toContain("Still on the clock");
+    expect(csv).toContain("Still checked in");
   });
 });

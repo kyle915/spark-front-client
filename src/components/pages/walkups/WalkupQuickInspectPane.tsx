@@ -333,7 +333,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
           }}
         >
           <p className="label-mini m-0" style={{ color: "var(--spark-text-meta)" }}>
-            Time clock override
+            Check-in override
           </p>
           <AdminPunchControls
             eventUuid={row.eventUuid}

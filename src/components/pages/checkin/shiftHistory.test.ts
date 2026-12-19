@@ -42,7 +42,7 @@ describe("shiftStatusView", () => {
   });
   it("puts a missing recap and an open clock first", () => {
     expect(shiftStatusView({ ...base, recapFiled: false, status: "confirmed" }).label).toBe("Recap needed");
-    expect(shiftStatusView({ ...base, onTheClock: true }).label).toBe("On the clock");
+    expect(shiftStatusView({ ...base, onTheClock: true }).label).toBe("Checked in");
   });
   it("does not ask for a recap staff dismissed as not owed", () => {
     const dismissed = { ...base, recapFiled: false, recapDismissed: true };

@@ -261,7 +261,7 @@ export const EventQuickPeekSheet: React.FC<{
             ) : assigned.some((a) => a.clockInAt && !a.clockOutAt) ? (
               <span className="chip chip-lime inline-flex items-center gap-1.5">
                 <span className="spark-live-clock-dot" aria-hidden />
-                On the clock
+                Checked in
               </span>
             ) : (
               <span className="chip chip-muted">{assigned.length} booked</span>

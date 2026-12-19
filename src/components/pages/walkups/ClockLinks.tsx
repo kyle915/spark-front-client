@@ -299,7 +299,7 @@ function SessionsTable({ linkId, refreshKey, onChanged }: { linkId: string; refr
               </td>
               <td className="py-2 pr-3 align-top whitespace-nowrap">{fmt(s.clockInAt, s.timezone)}</td>
               <td className="py-2 pr-3 align-top whitespace-nowrap">
-                {s.clockOutAt ? fmt(s.clockOutAt, s.timezone) : <Pill tone="lime">ON THE CLOCK</Pill>}
+                {s.clockOutAt ? fmt(s.clockOutAt, s.timezone) : <Pill tone="lime">CHECKED IN</Pill>}
               </td>
               <td className="py-2 pr-3 align-top mono">{duration(s.durationMinutes)}</td>
               <td className="py-2 pr-3 align-top whitespace-nowrap">
@@ -403,7 +403,7 @@ function LinkCard({ link, serviceAccountEmail, bump, refreshKey }: { link: Link;
             <span className="text-base font-semibold">{link.label}</span>
             {link.tenantName ? <Pill tone="muted">{link.tenantName.toUpperCase()}</Pill> : null}
             {link.isActive ? <Pill tone="lime">ACTIVE</Pill> : <Pill tone="orange">OFF</Pill>}
-            {link.openCount > 0 ? <Pill tone="lime">{link.openCount} ON THE CLOCK</Pill> : null}
+            {link.openCount > 0 ? <Pill tone="lime">{link.openCount} CHECKED IN</Pill> : null}
           </div>
           <p className="mono text-[11px] mt-1 break-all" style={{ color: "var(--spark-text-secondary)" }}>
             {link.url}

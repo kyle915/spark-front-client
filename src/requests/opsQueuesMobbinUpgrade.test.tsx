@@ -176,7 +176,7 @@ describe("Admin Operations Queues & Live Dispatch Mobbin Upgrade", () => {
     expect(tracker).not.toContain("<ActiveFilterStrip");
 
     // SparkLiveBoard removes duplicate summary pills & uses useAppearance()
-    expect(liveBoard).not.toContain("ON THE CLOCK</span>");
+    expect(liveBoard).not.toContain("CHECKED IN</span>");
     expect(liveBoard).not.toContain("AWAITING RECAP");
     expect(liveBoard).toContain("useAppearance()");
     expect(liveBoard).toContain("tone={appearance}");

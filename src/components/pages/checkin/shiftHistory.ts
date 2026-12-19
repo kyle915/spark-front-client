@@ -79,7 +79,7 @@ export type StatusView = { label: string; detail: string; tone: "wait" | "ok" | 
 
 export function shiftStatusView(shift: HistoryShift): StatusView {
   if (shift.onTheClock) {
-    return { label: "On the clock", detail: "Check out when you finish.", tone: "wait" };
+    return { label: "Checked in", detail: "Check out when you finish.", tone: "wait" };
   }
   if (!shift.recapFiled && !shift.recapDismissed) {
     return {

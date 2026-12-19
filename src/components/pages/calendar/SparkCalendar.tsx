@@ -557,7 +557,7 @@ const TimeGrid: React.FC<{
                       s.opsState === "unstaffed"
                         ? "Unstaffed"
                         : s.opsState === "live"
-                          ? "On the clock"
+                          ? "Checked in"
                           : s.opsState === "recap_filed"
                             ? "Recap filed"
                             : "",
@@ -2205,7 +2205,7 @@ export default function SparkCalendar() {
             <>
               <span className="inline-flex items-center gap-1.5">
                 <span className="spark-live-clock-dot" aria-hidden />
-                <span>On the clock</span>
+                <span>Checked in</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
