@@ -197,6 +197,8 @@ export async function requestJson<T>(
 export interface PostGqlOptions {
   /** Optional custom error mapper (e.g. plain-English domain errors). */
   mapError?: (raw: string) => string;
+  /** Optional AbortSignal forwarded to fetch; AbortError is rethrown unchanged. */
+  signal?: AbortSignal;
 }
 
 export async function postGql<T>(
@@ -215,16 +217,29 @@ export async function postGql<T>(
           "Content-Type": "application/json",
         },
         body: JSON.stringify(variables ? { query, variables } : { query }),
+        ...(options?.signal ? { signal: options.signal } : {}),
       },
       { retryOnAuth: true },
     );
-  } catch {
+  } catch (err) {
+    if (
+      options?.signal?.aborted ||
+      (err as { name?: string } | null)?.name === "AbortError"
+    ) {
+      throw err;
+    }
     throw new Error(mapError("network"));
   }
   let json: { data?: T; errors?: Array<{ message?: string }> };
   try {
     json = (await res.json()) as { data?: T; errors?: Array<{ message?: string }> };
-  } catch {
+  } catch (err) {
+    if (
+      options?.signal?.aborted ||
+      (err as { name?: string } | null)?.name === "AbortError"
+    ) {
+      throw err;
+    }
     throw new Error(`Spark didn't answer (${res.status}). Try again.`);
   }
   if (json.errors?.length) {
@@ -237,6 +252,9 @@ export async function postGql<T>(
       .filter(Boolean)
       .join("; ");
     throw new Error(mapError(joined || json.errors[0]?.message || ""));
+  }
+  if (res.ok === false) {
+    throw new Error(mapError(`Request failed with HTTP ${res.status}`));
   }
   return json.data as T;
 }

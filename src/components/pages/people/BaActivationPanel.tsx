@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { postGql } from "@/api/httpClient";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 
@@ -13,30 +14,8 @@ import { useAlertStore } from "@/store/alertStore";
  * buttons. Backed by the Spark schema (tenantBaActivation /
  * resendBaWelcome, both admin-gated server-side).
  *
- * Uses the raw postGql pattern (same as NotificationBell) — no Relay
- * codegen.
+ * Uses the shared postGql helper — no Relay codegen.
  */
-
-async function postGql<T>(
-  query: string,
-  variables: Record<string, unknown> = {},
-): Promise<T> {
-  const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  const json = await res.json();
-  if (json.errors?.length) {
-    throw new Error(
-      json.errors.map((e: { message: string }) => e.message).join("; "),
-    );
-  }
-  return json.data as T;
-}
 
 type ActivationRow = {
   ambassadorUuid: string;
@@ -88,7 +67,7 @@ const BaActivationPanel: React.FC = () => {
         ACTIVATION_Q,
         { tenantId },
       );
-      setRows(data.tenantBaActivation ?? []);
+      setRows(data?.tenantBaActivation ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setRows([]);
@@ -106,7 +85,7 @@ const BaActivationPanel: React.FC = () => {
       const data = await postGql<{
         resendBaWelcome: { success: boolean; message: string };
       }>(RESEND_M, { email: row.email });
-      const r = data.resendBaWelcome;
+      const r = data?.resendBaWelcome;
       showAlert(
         r?.message ||
           (r?.success ? `Welcome email re-sent to ${row.email}.` : "Failed."),

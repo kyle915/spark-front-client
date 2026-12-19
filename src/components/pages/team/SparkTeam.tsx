@@ -20,6 +20,7 @@ import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkConfirm from "@/shared/SparkConfirm";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { postGql } from "@/api/httpClient";
 import { useAuthStore } from "@/store/authStore";
 import { useProgressiveSlice } from "@/hooks/useProgressiveSlice";
 import { useAlertStore } from "@/store/alertStore";
@@ -534,32 +535,24 @@ const MemberCard: React.FC<{
 
   // Soft-remove: deleteUser deactivates the user + their tenant links (and the
   // BA profile, if any) server-side; history is preserved and they can be
-  // re-invited later. Raw POST mirrors the People page's remove flow.
+  // re-invited later. Uses shared `postGql` mirroring the People remove flow.
   const remove = async () => {
     setRemoveBusy(true);
     try {
-      const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-        },
-        body: JSON.stringify({
-          query: `
-            mutation DeleteUser($input: DeleteUserInput!) {
-              deleteUser(input: $input) { success message }
-            }
-          `,
-          variables: { input: { userId: user.id } },
-        }),
-      });
-      const json = await res.json();
-      const r = json?.data?.deleteUser;
-      if (json.errors?.length || !r?.success) {
+      const data = await postGql<{
+        deleteUser?: { success?: boolean; message?: string | null } | null;
+      }>(
+        `
+          mutation DeleteUser($input: DeleteUserInput!) {
+            deleteUser(input: $input) { success message }
+          }
+        `,
+        { input: { userId: user.id } },
+      );
+      const r = data?.deleteUser;
+      if (!r?.success) {
         showAlert(
-          `Couldn't remove ${displayName(user)}: ${
-            r?.message ?? json.errors?.[0]?.message ?? "unknown error"
-          }`,
+          `Couldn't remove ${displayName(user)}: ${r?.message ?? "unknown error"}`,
           "error",
         );
         return;
@@ -568,7 +561,10 @@ const MemberCard: React.FC<{
       setConfirming(false);
       onRemoved(user.id);
     } catch (e) {
-      showAlert(`Remove failed: ${(e as Error).message}`, "error");
+      showAlert(
+        `Couldn't remove ${displayName(user)}: ${(e as Error).message || "unknown error"}`,
+        "error",
+      );
     } finally {
       setRemoveBusy(false);
     }

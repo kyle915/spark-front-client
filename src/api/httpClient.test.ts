@@ -72,6 +72,30 @@ describe("httpClient", () => {
     ).rejects.toThrow("mapped:network");
   });
 
+  it("forwards AbortSignal, rethrows AbortError, and rejects non-OK JSON responses without errors", async () => {
+    const controller = new AbortController();
+    const abortErr = new DOMException("Aborted", "AbortError");
+    const mockFetch = vi
+      .fn()
+      .mockRejectedValueOnce(abortErr)
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Forbidden" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", mockFetch);
+
+    await expect(
+      postGql("{ slow }", undefined, { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(mockFetch.mock.calls[0][1].signal).toBe(controller.signal);
+
+    await expect(postGql("{ forbidden }")).rejects.toThrow(
+      "Request failed with HTTP 403",
+    );
+  });
+
   it("attaches X-Spark-Tenant and X-Spark-Membership and retries once on 401 when refreshToken exists", async () => {
     useAuthStore.setState({
       token: "expired-jwt",

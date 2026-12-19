@@ -1,5 +1,6 @@
 import React, { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
+import { postGql } from "@/api/httpClient";
 import SparkOverlay from "@/shared/SparkOverlay";
 import { useAlertStore } from "@/store/alertStore";
 import { TenantsQuery } from "@/api/queries/TenantsQuery";
@@ -224,24 +225,6 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
   const effectiveTenantId = lockedTenantId || pickedTenantId;
   const parsedRows = useMemo(() => parseBulkInviteRows(bulkText), [bulkText]);
 
-  const postGraphql = async (query: string, variables: unknown) => {
-    const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-      },
-      body: JSON.stringify({ query, variables }),
-    });
-    const json = await res.json();
-    if (json.errors?.length) {
-      throw new Error(
-        json.errors.map((e: { message: string }) => e.message).join("; "),
-      );
-    }
-    return json;
-  };
-
   const sendSingle = async () => {
     if (!email.trim()) {
       showAlert("Email required.", "warning");
@@ -255,7 +238,9 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
     const lastName = rest.join(" ");
     setSingleBusy(true);
     try {
-      const json = await postGraphql(
+      const data = await postGql<{
+        inviteUser?: { success?: boolean; message?: string };
+      }>(
         `mutation InviteUser($input: InviteUserInput!) {
            inviteUser(input: $input) { success message }
          }`,
@@ -274,11 +259,11 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
           },
         },
       );
-      const r = json?.data?.inviteUser;
+      const r = data?.inviteUser;
       if (!r?.success) {
         throw new Error(r?.message ?? "Invite failed.");
       }
-      showAlert(r.message, "success");
+      showAlert(r.message ?? "Invite sent.", "success");
       onInvited?.();
       onClose();
     } catch (e) {
@@ -299,7 +284,16 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
     }
     setBulkBusy(true);
     try {
-      const json = await postGraphql(
+      const data = await postGql<{
+        inviteClientUsers?: {
+          success?: boolean;
+          message?: string;
+          invited?: number;
+          existing?: number;
+          invalid?: number;
+          results?: { email: string; status: string; message: string }[];
+        };
+      }>(
         `mutation InviteClientUsers($input: InviteClientUsersInput!) {
            inviteClientUsers(input: $input) {
              success
@@ -324,7 +318,7 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
           },
         },
       );
-      const r = json?.data?.inviteClientUsers;
+      const r = data?.inviteClientUsers;
       if (!r) {
         throw new Error("Bulk invite failed.");
       }

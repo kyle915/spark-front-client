@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-19s84o",
+    date: "December 19, 2026",
+    title: "Unified API Transport, Complete Error Logging & Centralized Brand Policies",
+    staffOnly: true,
+    items: [
+      "Shared API transport across admin modals — Moved the last 12 authenticated raw request helpers in jobs, invites, talent readiness, team, goals, notifications, recent submissions, and request dialogs onto the shared client with cancel support and automatic session refresh.",
+      "Zero silent background catches — Replaced the remaining 46 silent catch blocks across server helpers with structured warning or debug logs (guarding against recursive error-monitor logging) and removed the last 3 stray startup print statements.",
+      "Clean workflow drift gate & brand policies — Explicitly allowlisted branch-only deployment workflows so the parity checker exits cleanly on all 80 shared files, and centralized five remaining brand policy checks into one shared module.",
+    ],
+  },
+  {
     id: "2026-12-18s84o",
     date: "December 18, 2026",
     title: "Check In & Check Out Wording Across Spark",
@@ -968,6 +979,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-19s84o",
+  "2026-12-19s84",
   "2026-12-18s84o",
   "2026-12-18s83o",
   "2026-12-18s83",

@@ -8,6 +8,7 @@ import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import type { RequestsQuery as RequestsQueryType } from "@api/queries/__generated__/RequestsQuery.graphql";
+import { postGql } from "@/api/httpClient";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -101,25 +102,18 @@ const Inner: React.FC = () => {
   // Inline request approval. Clients (and admins) can approve a PENDING
   // request straight from this list — the backend `approveRequest` enforces
   // tenant membership + blocks BAs, so it's safe to expose to clients
-  // (mirrors the client recap sign-off on /my-approvals). Raw authenticated
-  // fetch (same as the admin approvals queue) so no Relay artifact is needed.
+  // (mirrors the client recap sign-off on /my-approvals). Uses shared
+  // `postGql` so no Relay artifact is needed.
   const approveRequestRow = async (row: Row) => {
     setBusyId(row.uuid);
     try {
-      const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-        },
-        body: JSON.stringify({
-          query:
-            "mutation Approve($input: ApproveRequestInput!) { approveRequest(input: $input) { success message } }",
-          variables: { input: { id: row.id } },
-        }),
-      });
-      const json = await res.json();
-      const ok = !json.errors?.length && json?.data?.approveRequest?.success;
+      const data = await postGql<{
+        approveRequest?: { success?: boolean; message?: string | null } | null;
+      }>(
+        "mutation Approve($input: ApproveRequestInput!) { approveRequest(input: $input) { success message } }",
+        { input: { id: row.id } },
+      );
+      const ok = Boolean(data?.approveRequest?.success);
       if (ok) {
         setApprovedIds((prev) => new Set(prev).add(row.uuid));
         commitLocalUpdate(environment, (store) =>
@@ -136,16 +130,19 @@ const Inner: React.FC = () => {
         useAlertStore
           .getState()
           .showAlert(
-            json.errors?.[0]?.message ||
-              json?.data?.approveRequest?.message ||
+            data?.approveRequest?.message ||
               "Couldn't approve — please try again.",
             "error",
           );
       }
-    } catch {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.trim() : "";
       useAlertStore
         .getState()
-        .showAlert("Couldn't approve — please try again.", "error");
+        .showAlert(
+          msg && msg !== "network" ? msg : "Couldn't approve — please try again.",
+          "error",
+        );
     } finally {
       setBusyId(null);
     }

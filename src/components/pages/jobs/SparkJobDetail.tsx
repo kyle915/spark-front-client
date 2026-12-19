@@ -70,6 +70,7 @@ import {
   Clock,
   ShieldCheck,
 } from "lucide-react";
+import { authHeader, postGql } from "@/api/httpClient";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -237,53 +238,44 @@ async function callDeclineJobApplication(applicationId: string): Promise<{
   success: boolean;
   message: string;
 }> {
-  const endpoint = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  const token = useAuthStore.getState().token;
-  if (!endpoint || !token) {
+  if (!authHeader().Authorization) {
     return { supported: false, success: false, message: "" };
   }
   try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `JWT ${token}`,
-      },
-      body: JSON.stringify({
-        query: `
-          mutation DeclineJobApplication($input: DeclineJobApplicationInput!) {
-            declineJobApplication(input: $input) {
-              success
-              message
-            }
+    const data = await postGql<{
+      declineJobApplication?: { success?: boolean; message?: string };
+    }>(
+      `
+        mutation DeclineJobApplication($input: DeclineJobApplicationInput!) {
+          declineJobApplication(input: $input) {
+            success
+            message
           }
-        `,
-        variables: { input: { applicationId } },
-      }),
-    });
-    const json = (await res.json()) as {
-      errors?: Array<{ message?: string }>;
-      data?: {
-        declineJobApplication?: { success?: boolean; message?: string };
-      };
-    };
-    const errMsg = json.errors?.map((e) => e.message ?? "").join("; ") ?? "";
-    if (
-      /Cannot query field|Unknown type|DeclineJobApplicationInput/i.test(errMsg)
-    ) {
-      return { supported: false, success: false, message: errMsg };
-    }
-    if (json.errors?.length) {
-      return { supported: true, success: false, message: errMsg };
-    }
-    const payload = json.data?.declineJobApplication;
+        }
+      `,
+      { input: { applicationId } },
+    );
+    const payload = data?.declineJobApplication;
     return {
       supported: true,
       success: Boolean(payload?.success),
       message: payload?.message ?? "",
     };
-  } catch {
-    return { supported: false, success: false, message: "" };
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : "";
+    if (
+      /Cannot query field|Unknown type|DeclineJobApplicationInput/i.test(errMsg)
+    ) {
+      return { supported: false, success: false, message: errMsg };
+    }
+    if (
+      !errMsg ||
+      errMsg === "network" ||
+      errMsg.startsWith("Spark didn't answer")
+    ) {
+      return { supported: false, success: false, message: "" };
+    }
+    return { supported: true, success: false, message: errMsg };
   }
 }
 

@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { postGql } from "@/api/httpClient";
 import SparkOverlay from "@/shared/SparkOverlay";
 
 /**
  * Admin confirmation modal for removing a job posting from the Jobs board.
- * Calls the deployed `deleteJob` mutation via the raw GraphQL POST path (same
- * pattern as DeleteRequestModal) — no Relay codegen needed.
+ * Calls the deployed `deleteJob` mutation via shared `postGql` — no Relay
+ * codegen needed.
  *
  * `deleteJob` is a SOFT delete: it stamps Job.deleted_at so the posting drops
  * off the Jobs board (and the BA job board), but the row survives and the
@@ -12,27 +13,6 @@ import SparkOverlay from "@/shared/SparkOverlay";
  * ones with no backing request (bulk-imported / born-approved). To remove the
  * whole gig (incl. the tracker), use the Master Tracker's delete instead.
  */
-
-async function postGql<T>(
-  query: string,
-  variables: Record<string, unknown>,
-): Promise<T> {
-  const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  const json = await res.json();
-  if (json.errors?.length) {
-    throw new Error(
-      json.errors.map((e: { message: string }) => e.message).join("; "),
-    );
-  }
-  return json.data as T;
-}
 
 type Props = {
   /** Job Relay id (base64) to delete. */
@@ -79,7 +59,7 @@ export default function DeleteJobModal({
       const data = await postGql<DeleteJobResponse>(DELETE_JOB, {
         input: { id: jobId },
       });
-      const r = data.deleteJob;
+      const r = data?.deleteJob;
       if (r?.success) {
         onDeleted?.();
       } else {

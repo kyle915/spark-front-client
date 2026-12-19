@@ -5,6 +5,7 @@ import { Pencil, RefreshCw } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useMutation } from "react-relay/hooks";
 
+import { postGql } from "@/api/httpClient";
 import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -33,27 +34,24 @@ type GoalRow = {
   firstTimeBuyersGoal: number | null;
 };
 
-type GoalsListResponse = {
-  data?: {
-    goalsList?: Array<{
-      id: string;
-      uuid: string;
-      userId: string;
-      year: number;
-      eventTargetGoal?: number | null;
-      consumerSamplingGoal?: number | null;
-      brandAwarenessGoal?: number | null;
-      purchaseIntentGoal?: number | null;
-      femaleParticipationGoal?: number | null;
-      firstTimeBuyersGoal?: number | null;
-      user?: {
-        firstName?: string | null;
-        lastName?: string | null;
-        email?: string | null;
-      } | null;
-    }>;
-  };
-  errors?: Array<{ message?: string }>;
+type GoalsListData = {
+  goalsList?: Array<{
+    id: string;
+    uuid: string;
+    userId: string;
+    year: number;
+    eventTargetGoal?: number | null;
+    consumerSamplingGoal?: number | null;
+    brandAwarenessGoal?: number | null;
+    purchaseIntentGoal?: number | null;
+    femaleParticipationGoal?: number | null;
+    firstTimeBuyersGoal?: number | null;
+    user?: {
+      firstName?: string | null;
+      lastName?: string | null;
+      email?: string | null;
+    } | null;
+  }>;
 };
 
 const GOALS_LIST_QUERY = `
@@ -176,33 +174,14 @@ const GoalsList = () => {
   const fetchGoals = useCallback(async () => {
     if (!tenantId) return;
 
-    const token = localStorage.getItem("@token");
-
     setLoading(true);
     try {
-      const response = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `JWT ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          query: GOALS_LIST_QUERY,
-          variables: {
-            tenantId,
-          },
-        }),
+      const data = await postGql<GoalsListData>(GOALS_LIST_QUERY, {
+        tenantId,
       });
 
-      const result = (await response.json()) as GoalsListResponse;
-
-      if (result.errors?.length) {
-        showAlert(result.errors[0]?.message ?? "Error loading goals", "error");
-        return;
-      }
-
       const mappedRows =
-        result.data?.goalsList?.map((goal) => ({
+        data?.goalsList?.map((goal) => ({
           id: goal.id,
           uuid: goal.uuid,
           userId: goal.userId,

@@ -14,6 +14,14 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-19s84",
+    date: "December 19, 2026",
+    title: "More Reliable Account Actions & Automatic Session Refresh",
+    items: [
+      "Smoother session continuity — Goal lists, team removals, notifications, and request cancel or delete actions now share one reliable connection path that refreshes expired sessions automatically and keeps workspace context attached.",
+    ],
+  },
+  {
     id: "2026-12-18s83",
     date: "December 18, 2026",
     title: "AI Tool Usage Insights, On-Demand Finance Refresh & More Reliable Tracker Actions",

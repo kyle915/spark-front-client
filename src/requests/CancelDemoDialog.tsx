@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { postGql } from "@/api/httpClient";
 import SparkOverlay from "@/shared/SparkOverlay";
 import { useAlertStore } from "@/store/alertStore";
 import { HoldToConfirmButton } from "@/motion/ConfirmGestures";
@@ -49,25 +50,6 @@ const CANCEL = `
     }
   }
 `;
-
-async function postGql<T>(
-  query: string,
-  variables: Record<string, unknown>,
-): Promise<T> {
-  const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  const json = await res.json();
-  if (json.errors?.length) {
-    throw new Error(json.errors[0]?.message || "Request failed");
-  }
-  return json.data as T;
-}
 
 function reqCodeOf(id: string): string {
   return `REQ-${id.slice(-4).toUpperCase()}`;
@@ -183,7 +165,7 @@ export default function CancelDemoDialog({
           reason: why,
         },
       });
-      const result = data.cancelDemo;
+      const result = data?.cancelDemo;
       if (!result?.success) {
         setError(result?.message || "Could not cancel the event.");
         return;
@@ -193,7 +175,9 @@ export default function CancelDemoDialog({
       onClose();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not cancel the event.",
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not cancel the event.",
       );
     } finally {
       setBusy(false);

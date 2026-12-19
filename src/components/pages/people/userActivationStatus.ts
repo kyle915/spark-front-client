@@ -1,3 +1,5 @@
+import { postGql } from "@/api/httpClient";
+
 export type UserActivationState = "active" | "password_set" | "invited";
 
 export interface UserActivationBadge {
@@ -63,14 +65,11 @@ export async function resendUserInviteLink(email: string): Promise<string> {
   if (!cleanEmail) {
     throw new Error("User has no email address.");
   }
-  const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-    },
-    body: JSON.stringify({
-      query: `
+  try {
+    const data = await postGql<{
+      requestMagicLink?: { success?: boolean; message?: string | null } | null;
+    }>(
+      `
         mutation ResendUserInviteLink($input: RequestMagicLinkInput!) {
           requestMagicLink(input: $input) {
             success
@@ -78,17 +77,17 @@ export async function resendUserInviteLink(email: string): Promise<string> {
           }
         }
       `,
-      variables: { input: { email: cleanEmail } },
-    }),
-  });
-  const json = await res.json();
-  const payload = json?.data?.requestMagicLink;
-  if (json?.errors?.length || !payload?.success) {
-    throw new Error(
-      payload?.message ?? json?.errors?.[0]?.message ?? "Could not resend invite.",
+      { input: { email: cleanEmail } },
     );
+    const payload = data?.requestMagicLink;
+    if (!payload?.success) {
+      throw new Error(payload?.message ?? "Could not resend invite.");
+    }
+    return payload.message || `Invite sent to ${cleanEmail}.`;
+  } catch (err) {
+    const message = err instanceof Error ? err.message.trim() : "";
+    throw new Error(message || "Could not resend invite.");
   }
-  return payload.message || `Invite sent to ${cleanEmail}.`;
 }
 
 export function clientWelcomeStorageKey(

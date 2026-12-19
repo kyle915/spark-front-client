@@ -1,13 +1,13 @@
 import { useState } from "react";
+import { postGql } from "@/api/httpClient";
 import { HoldToConfirmButton } from "@/motion/ConfirmGestures";
 import { CodeShakeBox } from "@/motion/CopyMorphButton";
 import SparkOverlay from "@/shared/SparkOverlay";
 
 /**
  * Admin confirmation modal for deleting a gig/request from the Master
- * Tracker. Calls the already-deployed `deleteRequest` mutation via the raw
- * GraphQL POST path (same lightweight pattern as PostToBoardModal) — no Relay
- * codegen needed.
+ * Tracker. Calls the already-deployed `deleteRequest` mutation via shared
+ * `postGql` — no Relay codegen needed.
  *
  * The backend `deleteRequest` is a SOFT delete: it stamps `deleted_at` so the
  * request drops off the tracker, detail pages, and exports, but the row and
@@ -15,28 +15,6 @@ import SparkOverlay from "@/shared/SparkOverlay";
  * NULLing `deleted_at`). We surface that "recoverable" framing in the copy so
  * the action reads as reversible, not catastrophic.
  */
-
-// Copied verbatim from PostToBoardModal / SparkBulkUpload's postGql helper.
-async function postGql<T>(
-  query: string,
-  variables: Record<string, unknown>,
-): Promise<T> {
-  const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  const json = await res.json();
-  if (json.errors?.length) {
-    throw new Error(
-      json.errors.map((e: { message: string }) => e.message).join("; "),
-    );
-  }
-  return json.data as T;
-}
 
 type Props = {
   /** Request ID (Relay base64) to delete. */
@@ -83,7 +61,7 @@ export default function DeleteRequestModal({
       const data = await postGql<DeleteRequestResponse>(DELETE_REQUEST, {
         input: { id: requestId },
       });
-      const r = data.deleteRequest;
+      const r = data?.deleteRequest;
       if (r?.success) {
         onDeleted?.();
       } else {
