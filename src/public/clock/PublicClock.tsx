@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { useParams } from "react-router";
+import { apiOrigin } from "@/api/httpClient";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import LocationPermissionModal, {
@@ -106,16 +107,6 @@ export type View =
   | { kind: "conflict"; session: Session }
   | { kind: "out"; session: Session }
   | { kind: "byEmail" };
-
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
 
 function timeIn(iso: string, timezone: string): string {
   const d = new Date(iso);

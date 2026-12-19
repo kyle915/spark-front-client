@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s83",
+    date: "December 18, 2026",
+    title: "AI Tool Usage Insights, On-Demand Finance Refresh & More Reliable Tracker Actions",
+    items: [
+      "Per-tool AI usage breakdown — Your AI Connector page now shows 30-day call totals, error rates, and average response times for each connected tool so teams can track usage clearly.",
+      "On-demand finance queue refresh — Finance review queues now include a one-click Refresh queue button to re-evaluate open exceptions immediately after updates.",
+      "Smoother Request Tracker approvals — Approving single or pending requests in the tracker now keeps row statuses synced consistently across the page without stale views.",
+    ],
+  },
+  {
     id: "2026-12-18s82",
     date: "December 18, 2026",
     title: "Smoother Mobile Navigation, Faster Request & Recap Reviews & Cleaner Shared Reports",

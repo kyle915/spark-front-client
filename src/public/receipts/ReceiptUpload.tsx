@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { ChevronDown } from "lucide-react";
+import { apiOrigin } from "@/api/httpClient";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
@@ -34,21 +35,6 @@ type ApiError = {
   error: string;
   message: string;
 };
-
-// Derive the API base from the GraphQL endpoint env var (scheme + host).
-// Vite inlines import.meta.env at build time, so VITE_GRAPHQL_ENDPOINT
-// like https://host/api/vNNN/graphql/clients yields https://host here.
-// Mirrors src/public/approve/PublicApprove.tsx so we never wire a second
-// env var for one REST base.
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
 
 // Friendly copy for the documented backend error codes. Falls back to
 // the server message (or a generic line) for anything unmapped.

@@ -24,6 +24,11 @@ import type { MyAiConnectionsQuery as MyAiConnectionsQueryType } from "@api/quer
 import { RevokeAiConnectionMutation } from "@/api/mutations/RevokeAiConnectionMutation";
 import type { RevokeAiConnectionMutation as RevokeAiConnectionMutationType } from "@api/mutations/__generated__/RevokeAiConnectionMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  formatToolDisplayName,
+  formatToolLatency,
+  summarizeAiToolUsage,
+} from "./aiToolUsageHelpers";
 
 const meta = { color: "var(--spark-text-meta)" } as const;
 
@@ -91,6 +96,7 @@ function Connections() {
   const [revoke, revoking] = useMutation<RevokeAiConnectionMutationType>(RevokeAiConnectionMutation);
   const [pendingDisconnect, setPendingDisconnect] = useState<{ id: string; appName: string } | null>(null);
   const info = data.myAiConnections;
+  const toolUsage = summarizeAiToolUsage(info.toolUsageLast30Days ?? []);
 
   const confirmDisconnect = () => {
     if (!pendingDisconnect) return;
@@ -157,6 +163,125 @@ function Connections() {
         <p className="text-xs" style={meta}>
           Each brand can make {info.dailyCallLimit} AI requests a day across all connected apps.
         </p>
+      </section>
+
+      <section
+        data-testid="ai-tool-usage-section"
+        className="spark-card p-5 space-y-3"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold m-0">Tool usage (last 30 days)</h2>
+            <p className="text-xs mt-0.5 m-0" style={meta}>
+              Per-tool call volume, errors, and average response time across active connections.
+            </p>
+          </div>
+          {toolUsage.rows.length > 0 ? (
+            <div className="flex items-center gap-4 text-xs mono tab-num" style={meta}>
+              <span>
+                <strong style={{ color: "var(--spark-text)" }}>
+                  {toolUsage.totalCalls.toLocaleString()}
+                </strong>{" "}
+                call{toolUsage.totalCalls === 1 ? "" : "s"}
+              </span>
+              <span
+                style={
+                  toolUsage.totalErrors > 0
+                    ? { color: "var(--spark-flag-ink, #ef5a2a)" }
+                    : undefined
+                }
+              >
+                <strong>{toolUsage.totalErrors.toLocaleString()}</strong>{" "}
+                error{toolUsage.totalErrors === 1 ? "" : "s"}
+              </span>
+              {toolUsage.avgLatencyMs != null ? (
+                <span>avg {formatToolLatency(toolUsage.avgLatencyMs)}</span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        {toolUsage.rows.length === 0 ? (
+          <p className="text-sm m-0" style={meta}>
+            No tool calls recorded in the last 30 days.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr
+                  style={{
+                    color: "var(--spark-text-meta)",
+                    borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <th className="py-2 pr-3 font-semibold">Tool</th>
+                  <th className="py-2 px-3 font-semibold text-right">Calls</th>
+                  <th className="py-2 px-3 font-semibold text-right">Errors</th>
+                  <th className="py-2 pl-3 font-semibold text-right">Avg latency</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--spark-hairline,var(--spark-border))]">
+                {toolUsage.rows.map((row) => (
+                  <tr
+                    key={row.tool}
+                    data-testid={`ai-tool-usage-row-${row.tool}`}
+                  >
+                    <td className="py-2.5 pr-3 align-middle">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-baseline gap-2">
+                          <span className="font-semibold text-sm">
+                            {formatToolDisplayName(row.tool)}
+                          </span>
+                          <span className="mono text-[11px]" style={meta}>
+                            {row.tool}
+                          </span>
+                        </div>
+                        <div
+                          className="h-[2px] w-full overflow-hidden rounded-full"
+                          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+                          aria-hidden="true"
+                        >
+                          <div
+                            className="h-full origin-left rounded-full"
+                            style={{
+                              background:
+                                row.errorsLast30Days > 0 && row.errorRatePct >= 25
+                                  ? "var(--spark-flag-ink, #ef5a2a)"
+                                  : "var(--spark-lime)",
+                              transform: `scaleX(${Math.max(0.02, Math.min(1, row.callShareRatio))})`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right mono tab-num font-semibold align-middle">
+                      {row.callsLast30Days.toLocaleString()}
+                    </td>
+                    <td
+                      className="py-2.5 px-3 text-right mono tab-num align-middle"
+                      style={
+                        row.errorsLast30Days > 0
+                          ? { color: "var(--spark-flag-ink, #ef5a2a)", fontWeight: 600 }
+                          : meta
+                      }
+                    >
+                      {row.errorsLast30Days.toLocaleString()}
+                      {row.errorsLast30Days > 0 ? (
+                        <span className="ml-1 text-[10px]">
+                          ({row.errorRatePct}%)
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="py-2.5 pl-3 text-right mono tab-num align-middle" style={meta}>
+                      {formatToolLatency(row.avgLatencyMs)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
       {pendingDisconnect ? (
         <SparkConfirm

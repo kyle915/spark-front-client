@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   countCatalogCsv,
   deriveCodePrefix,
+  parseLaunchFieldMarkets,
   slugifyBrand,
   validateLabelSwaps,
   validateSlug,
@@ -30,5 +31,38 @@ describe("launch wizard validation", () => {
   it("derives a readable code prefix", () => {
     expect(deriveCodePrefix("drink-lyft", "Drink Lyft")).toBe("DL");
     expect(deriveCodePrefix("acme", "Acme")).toBe("AC");
+  });
+
+  it("parses newline-separated Field Marketing markets preserving commas and deduplicating", () => {
+    expect(
+      parseLaunchFieldMarkets("Denver, CO\n\nAustin, TX\ndenver, co\nLos Angeles, CA"),
+    ).toEqual([
+      {
+        key: "denver-co",
+        label: "Denver, CO",
+        managerName: "",
+        managerEmail: "",
+        managerPhone: "",
+      },
+      {
+        key: "austin-tx",
+        label: "Austin, TX",
+        managerName: "",
+        managerEmail: "",
+        managerPhone: "",
+      },
+      {
+        key: "los-angeles-ca",
+        label: "Los Angeles, CA",
+        managerName: "",
+        managerEmail: "",
+        managerPhone: "",
+      },
+    ]);
+  });
+
+  it("caps parsed launch markets at 50 entries", () => {
+    const text = Array.from({ length: 65 }, (_, i) => `Market ${i + 1}`).join("\n");
+    expect(parseLaunchFieldMarkets(text)).toHaveLength(50);
   });
 });

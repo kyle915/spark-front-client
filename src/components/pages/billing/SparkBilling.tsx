@@ -68,6 +68,7 @@ import type { UnbilledRevenueRollupQuery as UnbilledRevenueRollupQueryType } fro
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
+import { apiOrigin } from "@/api/httpClient";
 import { invoicePublicUrl } from "@/utils/publicHosts";
 import {
   ROLLUP_WINDOW_PRESETS,
@@ -116,16 +117,6 @@ type Invoice = InvoicesQuery$data["invoices"][number];
 type LineItem = Invoice["lineItems"][number];
 
 const invoiceShareUrl = (token: string): string => invoicePublicUrl(token);
-
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
 
 const invoicePdfUrl = (token: string): string =>
   `${apiOrigin()}/api/public/invoice/${encodeURIComponent(token)}/pdf`;

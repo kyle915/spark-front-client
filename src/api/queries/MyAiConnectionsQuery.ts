@@ -21,6 +21,12 @@ export const MyAiConnectionsQuery = graphql`
         lastUsedAt
         callsLast30Days
       }
+      toolUsageLast30Days {
+        tool
+        callsLast30Days
+        errorsLast30Days
+        avgLatencyMs
+      }
     }
   }
 `;

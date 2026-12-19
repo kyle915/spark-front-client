@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useMemo, useState } from "react";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
-import { Check, ChevronLeft, ChevronRight, Copy, Download, Search } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Download, RotateCw, Search } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { LeafTabs } from "@/motion/LeafTabs";
@@ -26,13 +26,16 @@ import {
   PilotMutationsAttachExceptionProofMutation,
   PilotMutationsClarifyExceptionMutation,
   PilotMutationsFixExceptionMatchMutation,
+  PilotMutationsRefreshFinanceQueueMutation,
   PilotMutationsResolveExceptionMutation,
 } from "@/api/mutations/PilotFinanceQueueMutations";
+import { resolveRefreshFinanceQueueBanner } from "./financeQueueRefresh";
 import type { PilotQueriesFinanceQueuePageQuery as FinanceQueryType } from "@/api/queries/__generated__/PilotQueriesFinanceQueuePageQuery.graphql";
 import type { PilotMutationsAssignExceptionMutation as AssignExcType } from "@/api/mutations/__generated__/PilotMutationsAssignExceptionMutation.graphql";
 import type { PilotMutationsAttachExceptionProofMutation as AttachProofType } from "@/api/mutations/__generated__/PilotMutationsAttachExceptionProofMutation.graphql";
 import type { PilotMutationsFixExceptionMatchMutation as FixMatchType } from "@/api/mutations/__generated__/PilotMutationsFixExceptionMatchMutation.graphql";
 import type { PilotMutationsClarifyExceptionMutation as ClarifyExcType } from "@/api/mutations/__generated__/PilotMutationsClarifyExceptionMutation.graphql";
+import type { PilotMutationsRefreshFinanceQueueMutation as RefreshQueueType } from "@/api/mutations/__generated__/PilotMutationsRefreshFinanceQueueMutation.graphql";
 import type { PilotMutationsResolveExceptionMutation as ResolveExcType } from "@/api/mutations/__generated__/PilotMutationsResolveExceptionMutation.graphql";
 
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -40,6 +43,11 @@ const OK_BANNER_STYLE = {
   background: "var(--spark-ok-bg)",
   color: "var(--spark-ok-ink)",
   border: "1px solid var(--spark-ok-border)",
+} as const;
+const ERR_BANNER_STYLE = {
+  background: "rgba(239,90,42,0.12)",
+  color: "var(--spark-flag-ink, #ef5a2a)",
+  border: "1px solid rgba(239,90,42,0.34)",
 } as const;
 
 const FINANCE_STATUS_TABS = [
@@ -62,6 +70,7 @@ function formatSeverityLabel(raw: string): string {
 }
 
 const FinanceBody: React.FC<{
+  tenantId: string | null;
   statusFilter: string;
   setStatusFilter: (v: string) => void;
   typeFilter: string;
@@ -70,6 +79,7 @@ const FinanceBody: React.FC<{
   refreshKey: number;
   bump: () => void;
 }> = ({
+  tenantId,
   statusFilter,
   setStatusFilter,
   typeFilter,
@@ -111,6 +121,9 @@ const FinanceBody: React.FC<{
   const [commitResolve] = useMutation<ResolveExcType>(
     PilotMutationsResolveExceptionMutation,
   );
+  const [commitRefreshQueue, refreshingQueue] = useMutation<RefreshQueueType>(
+    PilotMutationsRefreshFinanceQueueMutation,
+  );
 
   const [activeUuid, setActiveUuid] = useState<string | null>(null);
   const [reasonByUuid, setReasonByUuid] = useState<Record<string, string>>({});
@@ -133,7 +146,13 @@ const FinanceBody: React.FC<{
     >
   >({});
   const [polishingUuid, setPolishingUuid] = useState<string | null>(null);
-  const [banner, setBanner] = useState<string | null>(null);
+  const [bannerState, setBannerState] = useState<{
+    text: string;
+    tone: "ok" | "error";
+  } | null>(null);
+  const setBanner = (text: string | null, tone: "ok" | "error" = "ok") => {
+    setBannerState(text ? { text, tone } : null);
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [sortKey, setSortKey] =
     useState<FinanceExceptionSortKey>("affected_amount");
@@ -198,6 +217,41 @@ const FinanceBody: React.FC<{
     URL.revokeObjectURL(url);
   };
 
+  const handleRefreshQueue = () => {
+    if (refreshingQueue || q?.planGated) return;
+    setBanner(null);
+    commitRefreshQueue({
+      variables: {
+        tenantId: tenantId || null,
+        syncVisits: true,
+      },
+      onCompleted: (resp, errors) => {
+        if (errors?.length) {
+          setBanner(
+            errors[0]?.message ||
+              "Could not refresh the finance review queue right now.",
+            "error",
+          );
+          return;
+        }
+        const resolved = resolveRefreshFinanceQueueBanner(
+          resp?.refreshFinanceQueue,
+        );
+        setBanner(resolved.text, resolved.tone);
+        if (resolved.tone === "ok") {
+          bump();
+        }
+      },
+      onError: (err) => {
+        setBanner(
+          err?.message ||
+            "Could not refresh the finance review queue right now.",
+          "error",
+        );
+      },
+    });
+  };
+
   if (!ws || !q) {
     return <PanelSkeleton label="Loading finance exception queue" />;
   }
@@ -232,6 +286,21 @@ const FinanceBody: React.FC<{
         support="Approve field recaps without silently clearing missing proof, unitemized slips, duplicate charges, or unmatched expenses."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="finance-queue-refresh-btn"
+              disabled={refreshingQueue || Boolean(q.planGated)}
+              onClick={handleRefreshQueue}
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <RotateCw
+                size={13}
+                strokeWidth={1.75}
+                aria-hidden="true"
+                className={refreshingQueue ? "animate-spin" : undefined}
+              />
+              <span>{refreshingQueue ? "Refreshing…" : "Refresh queue"}</span>
+            </button>
             <button
               type="button"
               data-testid="finance-queue-copy-brief-btn"
@@ -281,12 +350,14 @@ const FinanceBody: React.FC<{
         />
       ) : null}
 
-      {banner && (
+      {bannerState && (
         <div
+          role={bannerState.tone === "error" ? "alert" : "status"}
+          data-testid="finance-queue-banner"
           className="p-3 rounded-xl text-xs"
-          style={OK_BANNER_STYLE}
+          style={bannerState.tone === "error" ? ERR_BANNER_STYLE : OK_BANNER_STYLE}
         >
-          {banner}
+          {bannerState.text}
         </div>
       )}
 
@@ -1177,6 +1248,7 @@ export const FinanceQueuePage: React.FC = () => {
     <Suspense fallback={<PanelSkeleton label="Loading finance exception queue" />}>
       <FinanceBody
         key={tenantId ?? "none"}
+        tenantId={tenantId ?? null}
         statusFilter={statusFilter}
         setStatusFilter={setStatusFilter}
         typeFilter={typeFilter}

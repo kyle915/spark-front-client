@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { ChevronDown } from "lucide-react";
+import { apiOrigin } from "@/api/httpClient";
 import useTenantPublic from "@/public/form/hooks/useTenantPublic";
 import { gqlRequest } from "@/public/api/graphqlClient";
 import { QUERY_PUBLIC_TENANT_THEME } from "@/public/api/queries/PublicThemeTenant.query";
@@ -97,20 +98,6 @@ type ApiError = {
 };
 
 // Derive the API base from the GraphQL endpoint env var (scheme + host).
-// Vite inlines import.meta.env at build time, so VITE_GRAPHQL_ENDPOINT
-// like https://host/api/vNNN/graphql/clients yields https://host here.
-// Mirrors ReceiptUpload.tsx so we never wire a second env var for one REST
-// base.
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
-
 // Friendly copy for the documented backend error codes. Falls back to the
 // server message (or a generic line) for anything unmapped.
 function errorCopy(code: string, serverMessage?: string): string {

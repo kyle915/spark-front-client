@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import CheckinQr from "@/components/pages/walkups/CheckinQr";
 import Layout from "@/layout/Layout";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
+import { runWorkspacePreview, saveFieldMarkets } from "./adminOpsClient";
 import {
   WIZARD_STEPS,
   countCatalogCsv,
   deriveCodePrefix,
   parseLabelSwaps,
+  parseLaunchFieldMarkets,
   slugifyBrand,
   stepLabel,
   validateLabelSwaps,
@@ -100,6 +102,9 @@ type Draft = {
   rmmEmail: string;
   notes: string;
   linkedSheetUrl: string;
+  seedPreview: boolean;
+  configureMarkets: boolean;
+  fieldMarketsText: string;
 };
 
 const inputStyle: React.CSSProperties = {
@@ -142,6 +147,9 @@ export default function SparkNewClient() {
     rmmEmail: "",
     notes: "",
     linkedSheetUrl: "",
+    seedPreview: false,
+    configureMarkets: false,
+    fieldMarketsText: "",
   });
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) =>
@@ -238,6 +246,10 @@ export default function SparkNewClient() {
   const catalogRows = useMemo(
     () => countCatalogCsv(draft.catalogCsv),
     [draft.catalogCsv],
+  );
+  const parsedFieldMarkets = useMemo(
+    () => parseLaunchFieldMarkets(draft.fieldMarketsText),
+    [draft.fieldMarketsText],
   );
   const stepIndex = WIZARD_STEPS.indexOf(step);
 
@@ -541,6 +553,38 @@ export default function SparkNewClient() {
         }
       }
 
+      // Optional: persist initial Field Marketing markets (best-effort, non-blocking).
+      if (draft.configureMarkets && parsedFieldMarkets.length > 0) {
+        try {
+          const savedMarkets = await saveFieldMarkets(tenantId, parsedFieldMarkets);
+          setupConfirmations.push(
+            `Configured ${savedMarkets.length || parsedFieldMarkets.length} Field Marketing market${(savedMarkets.length || parsedFieldMarkets.length) === 1 ? "" : "s"}.`,
+          );
+        } catch (err) {
+          setupWarnings.push(
+            `Default Field Marketing markets could not be saved: ${(err as Error).message} — finish in Account & Billing.`,
+          );
+        }
+      }
+
+      // Optional: seed outbound-suppressed preview data (best-effort, non-blocking).
+      if (draft.seedPreview) {
+        try {
+          await runWorkspacePreview({
+            tenantId,
+            mode: "seed",
+            apply: true,
+          });
+          setupConfirmations.push(
+            "Seeded outbound-suppressed preview data (zero emails or alerts sent).",
+          );
+        } catch (err) {
+          setupWarnings.push(
+            `Preview data could not be seeded: ${(err as Error).message} — retry from Account & Billing.`,
+          );
+        }
+      }
+
       const resolvedSlug =
         result.tenant.slug?.trim() || draft.slug.trim().toLowerCase();
       setLaunched({
@@ -706,6 +750,18 @@ export default function SparkNewClient() {
               >
                 Open Brand Workspace →
               </button>
+              <Link
+                to={`/clients/${launched.tenantId}?tab=billing`}
+                data-testid="launch-open-billing-link"
+                className="px-5 py-3 rounded-2xl text-sm font-semibold inline-flex items-center"
+                style={{
+                  background: "transparent",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                Account &amp; Billing / Markets →
+              </Link>
               <button
                 type="button"
                 onClick={() => navigate("/clients")}
@@ -996,6 +1052,66 @@ export default function SparkNewClient() {
                     ))}
                   </div>
                 )}
+                <div
+                  className="rounded-2xl p-4 space-y-3"
+                  style={{
+                    background: "var(--spark-surface-2, rgba(128,128,128,0.06))",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <p className="mono text-[10px] m-0" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                    OPTIONAL POST-LAUNCH SETUP (OPS)
+                  </p>
+                  <label className="flex items-start gap-2.5 text-sm cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid="launch-seed-preview-checkbox"
+                      checked={draft.seedPreview}
+                      onChange={(e) => set("seedPreview", e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <span className="font-semibold block">
+                        Seed outbound-suppressed preview data
+                      </span>
+                      <span className="text-xs block mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                        Populates sample workspace data right after launch for review. Zero outbound emails, SMS, or alerts are sent.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5 text-sm cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid="launch-configure-markets-checkbox"
+                      checked={draft.configureMarkets}
+                      onChange={(e) => set("configureMarkets", e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <span className="font-semibold block">
+                        Configure default Field Marketing markets
+                      </span>
+                      <span className="text-xs block mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                        Save initial regional markets now (one per line). Assign regional managers later in Account &amp; Billing.
+                      </span>
+                    </span>
+                  </label>
+                  {draft.configureMarkets ? (
+                    <div className="pl-6 space-y-1.5">
+                      <textarea
+                        data-testid="launch-field-markets-input"
+                        style={{ ...inputStyle, minHeight: 84, fontFamily: "JetBrains Mono, monospace", fontSize: "0.8rem" }}
+                        value={draft.fieldMarketsText}
+                        onChange={(e) => set("fieldMarketsText", e.target.value)}
+                        placeholder={"Denver, CO\nAustin, TX\nLos Angeles, CA"}
+                        aria-label="Default Field Marketing markets, one per line"
+                      />
+                      <p className="mono text-[10px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+                        {parsedFieldMarkets.length} MARKET{parsedFieldMarkets.length === 1 ? "" : "S"} READY (MAX 50). LEAVE BLANK TO CONFIGURE IN ACCOUNT &amp; BILLING AFTER LAUNCH.
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
                 <div className="flex gap-3 flex-wrap">
                   <button type="button" onClick={() => void runPreview()} disabled={previewing} className="px-5 py-3 rounded-2xl text-sm font-semibold" style={{ border: "1px solid var(--spark-border)", color: "var(--spark-text)", opacity: previewing ? 0.5 : 1 }}>
                     {previewing ? "Previewing…" : "Preview form"}

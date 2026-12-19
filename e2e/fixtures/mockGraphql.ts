@@ -1802,6 +1802,32 @@ function buildGraphqlData(
     };
   }
 
+  if (op === "PilotMutationsRefreshFinanceQueueMutation") {
+    return {
+      refreshFinanceQueue: {
+        ok: true,
+        error: null,
+        targetUuid: null,
+        status: "evaluated:1",
+      },
+    };
+  }
+
+  if (op === "ResolveNoShowCascadeMutation") {
+    return {
+      resolveNoShowCascade: {
+        success: true,
+        message: "Cascade alert marked covered.",
+        alert: {
+          uuid: "cascade-alert-1",
+          status: "covered",
+          notes: "",
+          resolvedAt: "2026-12-18T22:00:00Z",
+        },
+      },
+    };
+  }
+
   if (op === "PilotQueriesFinanceQueuePageQuery") {
     return {
       workspaceOverview: {

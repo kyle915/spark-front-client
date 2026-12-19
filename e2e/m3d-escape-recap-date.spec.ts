@@ -386,6 +386,7 @@ async function installM3dMocks(
           dailyCallLimit: 500,
           isAdminView: true,
           connections: [],
+          toolUsageLast30Days: [],
         },
       });
       return;

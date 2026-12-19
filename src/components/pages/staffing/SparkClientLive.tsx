@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
+import { apiOrigin } from "@/api/httpClient";
 import { useVisibilityInterval } from "@/hooks/useVisibilityInterval";
 import {
   inkOnAccent,
@@ -90,14 +91,6 @@ const fmtTime = (iso: string | null): string => {
   if (isNaN(d.getTime())) return "";
   return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).replace(":00", "");
 };
-
-function apiOrigin(): string {
-  try {
-    return new URL(import.meta.env.VITE_GRAPHQL_ENDPOINT as string).origin;
-  } catch {
-    return "";
-  }
-}
 
 export default function SparkClientLive() {
   const { token } = useParams<{ token: string }>();

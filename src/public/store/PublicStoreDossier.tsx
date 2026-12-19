@@ -14,6 +14,7 @@ import {
   Printer,
   Send,
 } from "lucide-react";
+import { apiOrigin } from "@/api/httpClient";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
@@ -139,16 +140,6 @@ const warnBg = "#fff1f2";
 const warnBorder = "rgba(159, 18, 57, 0.24)";
 
 const GALLERY_PREVIEW_CAP = 8;
-
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
 
 function deltaBadgeStyle(deltaPp: number | null | undefined): React.CSSProperties {
   if (deltaPp == null) {

@@ -1,3 +1,4 @@
+import { apiOrigin } from "@/api/httpClient";
 import { clearDraft } from "./recapDraft";
 import type { DraftPhoto } from "./photoDraft";
 import { coerceHeicFile, isHeicUpload } from "./heicUpload";
@@ -140,13 +141,7 @@ export function checkinResources(ctx: Context): CheckinResource[] {
   ];
 }
 
-export function apiOrigin(): string {
-  try {
-    return new URL(import.meta.env.VITE_GRAPHQL_ENDPOINT as string).origin;
-  } catch {
-    return "";
-  }
-}
+export { apiOrigin };
 
 export async function fetchWithTimeout(
   url: string,

@@ -7,6 +7,7 @@ import {
   MoreHorizontal,
   Printer,
 } from "lucide-react";
+import { apiOrigin } from "@/api/httpClient";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   RecapClientSignoff,
@@ -191,16 +192,6 @@ type PublicRecapPayload = {
   viewCount?: number | null;
   lastViewedAt?: string | null;
 };
-
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
 
 function errorCopy(status: number, code: string, serverMessage?: string): string {
   if (status === 410 || code === "expired" || code === "token_expired") {

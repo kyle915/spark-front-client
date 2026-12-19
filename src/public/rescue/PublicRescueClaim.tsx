@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   Zap,
 } from "lucide-react";
+import { apiOrigin } from "@/api/httpClient";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import PublicPaperAppearanceGuard from "@/public/PublicPaperAppearanceGuard";
 
@@ -30,16 +31,6 @@ export interface RescueShiftPayload {
   checkinUrl?: string;
   message?: string;
   error?: string;
-}
-
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
 }
 
 export const RescueClaimCardView: React.FC<{

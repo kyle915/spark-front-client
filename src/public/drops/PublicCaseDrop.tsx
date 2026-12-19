@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { apiOrigin } from "@/api/httpClient";
 import { toSafeExternalHref } from "@/utils/safeUrl";
 import {
   Camera,
@@ -60,16 +61,6 @@ const QUICK_NOTES = [
   "On display floor",
   "Stored in backroom cooler",
 ] as const;
-
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
 
 export const CaseDropCardView: React.FC<{
   info: CaseDropPayload;

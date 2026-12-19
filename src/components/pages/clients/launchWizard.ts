@@ -69,6 +69,43 @@ export function deriveCodePrefix(slug: string, name: string): string {
     .toUpperCase();
 }
 
+export interface LaunchFieldMarketRow {
+  key: string;
+  label: string;
+  managerName: string;
+  managerEmail: string;
+  managerPhone: string;
+}
+
+/**
+ * Parse newline-separated Field Marketing market labels entered during client launch.
+ * Splits on newlines only so labels like "Denver, CO" stay intact, deduplicates by
+ * slug key, and caps at 50 entries to match `/api/admin/ops/field-markets`.
+ */
+export function parseLaunchFieldMarkets(text: string): LaunchFieldMarketRow[] {
+  const seen = new Set<string>();
+  const rows: LaunchFieldMarketRow[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const label = rawLine.trim();
+    if (!label) continue;
+    const key = label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    rows.push({
+      key,
+      label,
+      managerName: "",
+      managerEmail: "",
+      managerPhone: "",
+    });
+    if (rows.length >= 50) break;
+  }
+  return rows;
+}
+
 export function stepLabel(step: WizardStep): string {
   switch (step) {
     case "basics":

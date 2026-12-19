@@ -4,16 +4,9 @@ import {
   prepareImageForUpload,
   snapshotFileToMemory,
 } from "@/utils/compressImageForUpload";
+import { apiOrigin } from "@/api/httpClient";
 import { card, helperText } from "./checkinStyles";
 import type { BrandReadinessState } from "./checkinTypes";
-
-function apiOrigin(): string {
-  try {
-    return new URL(import.meta.env.VITE_GRAPHQL_ENDPOINT as string).origin;
-  } catch {
-    return "";
-  }
-}
 
 const inputStyle: CSSProperties = {
   width: "100%",

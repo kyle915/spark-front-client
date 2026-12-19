@@ -12,6 +12,18 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s83o",
+    date: "December 18, 2026",
+    title: "Faster Client Launches, Live Cascade Closeouts & Cleaner Platform Internals",
+    staffOnly: true,
+    items: [
+      "Launch-time preview data & regional markets — New Client Launch now offers optional checkboxes to seed outbound-suppressed preview data and configure initial Field Marketing markets right after launch, plus a direct jump to Account & Billing.",
+      "No-show cascade closeouts on Live Board — Active cascade alerts on Live Board now include Mark covered and Dismiss controls with optional operator notes so open coverage issues close out cleanly.",
+      "Cleaner reliability & error visibility — Fixed clock-tick test flakes on recap email links, replaced silent catch blocks across sheet sync, ambassador, triage, job, and routing paths with structured warnings, and added Redis cache socket timeouts.",
+      "Smaller, shared code modules — Consolidated every remaining API origin helper into the shared client, centralized brand capability rules, split Recap List helpers out cleanly, and extracted 22 sheet and export cron handlers into their own module.",
+    ],
+  },
+  {
     id: "2026-12-18s82o",
     date: "December 18, 2026",
     title: "Faster Dashboards, Cursor-Paginated Approvals, Field Guides & Cross-Finance Links",
@@ -947,6 +959,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-18s83o",
+  "2026-12-18s83",
   "2026-12-18s82o",
   "2026-12-18s82",
   "2026-12-18s81o",

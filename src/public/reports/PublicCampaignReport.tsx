@@ -7,6 +7,7 @@ import {
   ImageDown,
   Printer,
 } from "lucide-react";
+import { apiOrigin } from "@/api/httpClient";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import CampaignReportView from "@/reports/CampaignReportView";
 import type { CampaignReportData } from "@/reports/CampaignReportView";
@@ -71,16 +72,6 @@ type ReportPayload = CampaignReportData & {
   brandPrimary?: string | null;
   cssVariables?: CssVariablesMap | null;
 };
-
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
 
 // Friendly copy for the documented backend error codes; falls back to the
 // server message (or a generic line) for anything unmapped.

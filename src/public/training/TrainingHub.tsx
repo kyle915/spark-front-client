@@ -23,6 +23,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { apiOrigin } from "@/api/httpClient";
 import { toSafeEmbedSrc, toSafeHref } from "@/utils/safeUrl";
 import { useParams, useSearchParams } from "react-router";
 import { ArrowLeft, CheckCircle2, Mic, Search, ShieldCheck, X } from "lucide-react";
@@ -168,14 +169,6 @@ function trainingInputStyle(
     ...(theme.isLiquidDeath ? { borderRadius: 4 } : null),
     ...extra,
   };
-}
-
-function apiOrigin(): string {
-  try {
-    return new URL(import.meta.env.VITE_GRAPHQL_ENDPOINT as string).origin;
-  } catch {
-    return "";
-  }
 }
 
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';

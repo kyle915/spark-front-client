@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { useParams, useSearchParams } from "react-router";
+import { apiOrigin } from "@/api/httpClient";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import PublicPaperAppearanceGuard from "@/public/PublicPaperAppearanceGuard";
@@ -233,16 +234,6 @@ export type ShiftReleasePayload = {
   spotReopened?: boolean;
   message?: string;
 };
-
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
 
 function formatPhone(raw: string): string {
   const digits = raw.replace(/\D/g, "").replace(/^1(?=\d{10})/, "").slice(0, 10);

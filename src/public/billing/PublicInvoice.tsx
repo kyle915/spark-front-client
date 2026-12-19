@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { Check, ChevronDown, Copy, Download, Link2, Printer } from "lucide-react";
+import { apiOrigin } from "@/api/httpClient";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
@@ -46,16 +47,6 @@ type ApiError = { error: string; message: string };
 const INK = "var(--recap-text, #14160f)";
 const MUTED = "var(--recap-muted, #5c6154)";
 const BORDER = "var(--recap-border, #e2e4d8)";
-
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
 
 function errorCopy(status: number, code: string, serverMessage?: string): string {
   if (status === 410 || code === "expired" || code === "revoked" || code === "void") {

@@ -13,6 +13,8 @@ import { UpcomingLowStockShiftsQuery } from "@/api/queries/UpcomingLowStockShift
 import type { UpcomingLowStockShiftsQuery as UpcomingLowStockShiftsQueryType } from "@api/queries/__generated__/UpcomingLowStockShiftsQuery.graphql";
 import { TriggerNoShowCascadeMutation } from "@/api/mutations/TriggerNoShowCascadeMutation";
 import type { TriggerNoShowCascadeMutation as TriggerNoShowCascadeMutationType } from "@api/mutations/__generated__/TriggerNoShowCascadeMutation.graphql";
+import { ResolveNoShowCascadeMutation } from "@/api/mutations/ResolveNoShowCascadeMutation";
+import type { ResolveNoShowCascadeMutation as ResolveNoShowCascadeMutationType } from "@api/mutations/__generated__/ResolveNoShowCascadeMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -46,6 +48,14 @@ import {
   filterLiveBoardShifts,
   type LiveBoardFilterKey,
 } from "./liveBoardFilters";
+import {
+  filterActiveCascadeAlerts,
+  formatCascadeStatusLabel,
+  formatCascadeTriggerReason,
+  isActiveCascadeAlert,
+  summarizeCascadeAlert,
+  type CascadeCloseStatus,
+} from "./noShowCascadeHelpers";
 
 const LazyLiveShiftMapPanel = lazy(() => import("./LiveShiftMapPanel"));
 const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
@@ -186,8 +196,6 @@ const clockLabel = (
   if (inAt) return `in at ${inAt}`;
   return "";
 };
-
-const ACTIVE_CASCADE = new Set(["open", "dispatched"]);
 
 const TriggerBackupAlertButton: React.FC<{
   eventUuid: string;
@@ -546,6 +554,235 @@ type CascadeAlertRow = NonNullable<
   NoShowCascadeAlertsQueryType["response"]["noShowCascadeAlerts"][number]
 >;
 
+const NoShowCascadeAlertsPanel: React.FC<{
+  alerts: ReadonlyArray<CascadeAlertRow | null | undefined>;
+  onResolved: () => void;
+}> = ({ alerts, onResolved }) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [commitResolve] = useMutation<ResolveNoShowCascadeMutationType>(
+    ResolveNoShowCascadeMutation,
+  );
+  const [busyUuid, setBusyUuid] = useState<string | null>(null);
+  const [noteOpenUuid, setNoteOpenUuid] = useState<string | null>(null);
+  const [noteByUuid, setNoteByUuid] = useState<Record<string, string>>({});
+
+  const activeAlerts = useMemo(
+    () => filterActiveCascadeAlerts(alerts),
+    [alerts],
+  );
+
+  if (activeAlerts.length === 0) return null;
+
+  const resolveAlert = (alert: CascadeAlertRow, status: CascadeCloseStatus) => {
+    if (busyUuid) return;
+    const note = (noteByUuid[alert.uuid] ?? "").trim();
+    setBusyUuid(alert.uuid);
+    commitResolve({
+      variables: {
+        input: {
+          alertUuid: alert.uuid,
+          status,
+          notes: note || null,
+        },
+      },
+      onCompleted: (resp, errors) => {
+        setBusyUuid(null);
+        if (errors?.length) {
+          showAlert(
+            errors[0]?.message ?? "Could not update backup cascade alert.",
+            "error",
+          );
+          return;
+        }
+        const r = resp.resolveNoShowCascade;
+        if (!r?.success) {
+          showAlert(
+            r?.message ?? "Could not update backup cascade alert.",
+            "error",
+          );
+          return;
+        }
+        setNoteOpenUuid((prev) => (prev === alert.uuid ? null : prev));
+        setNoteByUuid((prev) => {
+          if (!(alert.uuid in prev)) return prev;
+          const next = { ...prev };
+          delete next[alert.uuid];
+          return next;
+        });
+        showAlert(
+          r.message || `Cascade alert marked ${status}.`,
+          "success",
+        );
+        onResolved();
+      },
+      onError: (err) => {
+        setBusyUuid(null);
+        showAlert(
+          err?.message || "Could not update backup cascade alert.",
+          "error",
+        );
+      },
+    });
+  };
+
+  return (
+    <section
+      data-testid="live-board-cascade-alerts"
+      aria-label="Active backup cascade alerts"
+      className="spark-card p-4 space-y-3 mb-4"
+      style={{
+        borderColor: "rgba(239,90,42,0.38)",
+        boxShadow: "inset 3px 0 0 var(--spark-orange)",
+      }}
+    >
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2">
+          <span className="chip chip-sm chip-orange whitespace-nowrap">
+            {activeAlerts.length} active cascade
+            {activeAlerts.length === 1 ? "" : "s"}
+          </span>
+          <h2 className="text-sm font-semibold m-0">
+            No-show backup alerts
+          </h2>
+        </div>
+        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+          Mark covered once a replacement is confirmed, or dismiss if resolved offline.
+        </p>
+      </div>
+
+      <div className="divide-y divide-[var(--spark-hairline,var(--spark-border))]">
+        {activeAlerts.map((alert) => {
+          const summary = summarizeCascadeAlert(alert);
+          const isBusy = busyUuid === alert.uuid;
+          const noteOpen = noteOpenUuid === alert.uuid;
+          const noteVal = noteByUuid[alert.uuid] ?? "";
+          return (
+            <article
+              key={alert.uuid}
+              data-testid={`cascade-alert-card-${alert.uuid}`}
+              className="py-3 first:pt-1 last:pb-0 flex flex-col gap-2"
+            >
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {alert.eventUuid ? (
+                      <Link
+                        to={`/event/view/${alert.eventUuid}`}
+                        className="text-sm font-semibold hover:underline truncate"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {alert.eventName || "Shift backup alert"}
+                      </Link>
+                    ) : (
+                      <span
+                        className="text-sm font-semibold truncate"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {alert.eventName || "Shift backup alert"}
+                      </span>
+                    )}
+                    <span
+                      className="mono text-[10px] uppercase px-2 py-0.5 rounded-md"
+                      style={{
+                        letterSpacing: "0.08em",
+                        background: "var(--spark-surface-2)",
+                        color: "var(--spark-text-meta)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      {formatCascadeStatusLabel(alert.status)}
+                    </span>
+                    {summary.claimedByName ? (
+                      <span className="chip chip-sm chip-lime whitespace-nowrap">
+                        Claimed by {summary.claimedByName}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p
+                    className="text-xs tab-num m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {alert.tenantName ? `${alert.tenantName} · ` : ""}
+                    {formatCascadeTriggerReason(alert.triggerReason)}
+                    {typeof alert.minutesPastStart === "number"
+                      ? ` · ${alert.minutesPastStart}m past start`
+                      : ""}
+                    {summary.rescueCount > 0
+                      ? ` · ${summary.rescueCount} rescue link${summary.rescueCount === 1 ? "" : "s"} sent`
+                      : summary.notifiedCount > 0
+                        ? ` · ${summary.notifiedCount} backup${summary.notifiedCount === 1 ? "" : "s"} notified`
+                        : ""}
+                  </p>
+                  {alert.notes ? (
+                    <p
+                      className="text-xs m-0"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {alert.notes}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() =>
+                      setNoteOpenUuid((prev) =>
+                        prev === alert.uuid ? null : alert.uuid,
+                      )
+                    }
+                    className="spark-btn-ghost !py-1 !px-2.5 !text-xs cursor-pointer disabled:opacity-45"
+                  >
+                    {noteOpen ? "Hide note" : "Add note"}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid={`cascade-dismiss-btn-${alert.uuid}`}
+                    disabled={isBusy}
+                    onClick={() => resolveAlert(alert, "dismissed")}
+                    className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-semibold cursor-pointer disabled:opacity-45"
+                  >
+                    {isBusy ? "Saving…" : "Dismiss"}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid={`cascade-covered-btn-${alert.uuid}`}
+                    disabled={isBusy}
+                    onClick={() => resolveAlert(alert, "covered")}
+                    className="spark-btn-primary !py-1 !px-3 !text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-45"
+                  >
+                    <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{isBusy ? "Saving…" : "Mark covered"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {noteOpen ? (
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={noteVal}
+                    onChange={(e) =>
+                      setNoteByUuid((prev) => ({
+                        ...prev,
+                        [alert.uuid]: e.target.value,
+                      }))
+                    }
+                    placeholder="Optional closeout note (e.g. replacement BA confirmed by phone)…"
+                    aria-label={`Closeout note for ${alert.eventName || "cascade alert"}`}
+                    className="spark-input flex-1 px-3 py-1.5 rounded-lg text-xs"
+                  />
+                </div>
+              ) : null}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
 const LiveBoardCascadeSlot: React.FC<{
   tenantId: string | null;
   refreshKey: number;
@@ -613,23 +850,16 @@ const Inner: React.FC<{
         ? String(a.eventUuid)
         : (a.eventName ?? "").trim().toLowerCase();
       if (!key) continue;
-      if (ACTIVE_CASCADE.has(a.status)) {
+      if (isActiveCascadeAlert(a)) {
         keys.add(key);
       }
-      const notified = Array.isArray(a.notifiedBackupBas)
-        ? (a.notifiedBackupBas as Array<Record<string, unknown>>)
-        : [];
-      const rescueCount = notified.filter((row) => Boolean(row?.rescueUrl)).length;
-      const audit =
-        a.deliveryAudit && typeof a.deliveryAudit === "object"
-          ? (a.deliveryAudit as Record<string, unknown>)
-          : null;
-      const claimedByName =
-        typeof audit?.claimedByName === "string" && audit.claimedByName.trim()
-          ? audit.claimedByName.trim()
-          : null;
-      if (ACTIVE_CASCADE.has(a.status) || claimedByName) {
-        summary.set(key, { status: a.status, rescueCount, claimedByName });
+      const summarized = summarizeCascadeAlert(a);
+      if (isActiveCascadeAlert(a) || summarized.claimedByName) {
+        summary.set(key, {
+          status: summarized.status,
+          rescueCount: summarized.rescueCount,
+          claimedByName: summarized.claimedByName,
+        });
       }
     }
     return { cascadeEventKeys: keys, cascadeSummaryByEvent: summary };
@@ -729,6 +959,9 @@ const Inner: React.FC<{
         scope={scope}
         onResetToNational={() => setTerritoryMode("national")}
       />
+      {staffTools ? (
+        <NoShowCascadeAlertsPanel alerts={cascadeAlerts} onResolved={bump} />
+      ) : null}
       {shifts.length > 0 ? (
         <div className="space-y-3 mb-4">
           <div className="flex items-center justify-between gap-3 flex-wrap">

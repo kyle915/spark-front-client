@@ -14,7 +14,9 @@ import type { TrackerViewSnapshot } from "./TrackerSavedViews";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { DeclineRequestMutation } from "@/api/mutations/DeclineRequestMutation";
 import type { DeclineRequestMutation as DeclineRequestMutationType } from "@api/mutations/__generated__/DeclineRequestMutation.graphql";
-import { commitLocalUpdate, fetchQuery } from "relay-runtime";
+import { ApproveRequestMutation } from "@/api/mutations/ApproveRequestMutation";
+import type { ApproveRequestMutation as ApproveRequestMutationType } from "@api/mutations/__generated__/ApproveRequestMutation.graphql";
+import { commitLocalUpdate, commitMutation, fetchQuery, type IEnvironment } from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -86,6 +88,39 @@ import {
   type AnchorRectLike,
 } from "./trackerKeyboardNav";
 import "./masterTrackerNav.css";
+
+function commitApproveRequest(
+  environment: IEnvironment,
+  id: string,
+): Promise<{ success: boolean; message: string }> {
+  return new Promise((resolve) => {
+    commitMutation<ApproveRequestMutationType>(environment, {
+      mutation: ApproveRequestMutation,
+      variables: { input: { id } },
+      onCompleted: (res, errors) => {
+        if (errors?.length) {
+          resolve({
+            success: false,
+            message:
+              errors[0]?.message || "Couldn't approve — please try again.",
+          });
+          return;
+        }
+        const payload = res?.approveRequest;
+        resolve({
+          success: Boolean(payload?.success),
+          message: payload?.message || "",
+        });
+      },
+      onError: (err) => {
+        resolve({
+          success: false,
+          message: err?.message || "Couldn't approve — please try again.",
+        });
+      },
+    });
+  });
+}
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
 import {
@@ -1022,25 +1057,13 @@ const TrackerTable: React.FC<{
 
   // Inline request approval from the Tracker (clients + admins). Backend
   // `approveRequest` enforces tenant membership + blocks BAs (same as the
-  // emailed link), so it's safe for clients. Raw authenticated fetch (same
-  // pattern as the approvals queue / request view) — no Relay artifact.
+  // emailed link), so it's safe for clients. Uses typed Relay mutation so
+  // the normalized store stays consistent across views.
   const approveRow = async (row: Row) => {
     setApprovingId(row.uuid);
     try {
-      const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-        },
-        body: JSON.stringify({
-          query:
-            "mutation Approve($input: ApproveRequestInput!) { approveRequest(input: $input) { success message } }",
-          variables: { input: { id: row.id } },
-        }),
-      });
-      const json = await res.json();
-      if (!json.errors?.length && json?.data?.approveRequest?.success) {
+      const outcome = await commitApproveRequest(environment, row.id);
+      if (outcome.success) {
         setApprovedIds((prev) => new Set(prev).add(row.uuid));
         commitLocalUpdate(environment, (store) =>
           applyRequestDecisionToStore(store, [row.id], "approved"),
@@ -1056,16 +1079,10 @@ const TrackerTable: React.FC<{
         useAlertStore
           .getState()
           .showAlert(
-            json.errors?.[0]?.message ||
-              json?.data?.approveRequest?.message ||
-              "Couldn't approve — please try again.",
+            outcome.message || "Couldn't approve — please try again.",
             "error",
           );
       }
-    } catch {
-      useAlertStore
-        .getState()
-        .showAlert("Couldn't approve — please try again.", "error");
     } finally {
       setApprovingId(null);
     }
@@ -3857,27 +3874,11 @@ export default function MasterTracker() {
         const chunk = pendingRowsInView.slice(i, i + BATCH_SIZE);
         const results = await Promise.all(
           chunk.map(async (row) => {
-            try {
-              const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-                },
-                body: JSON.stringify({
-                  query:
-                    "mutation Approve($input: ApproveRequestInput!) { approveRequest(input: $input) { success message } }",
-                  variables: { input: { id: row.id } },
-                }),
-              });
-              const json = await res.json();
-              if (!json.errors?.length && json?.data?.approveRequest?.success) {
-                return { ok: true as const, id: row.id, uuid: row.uuid };
-              }
-              return { ok: false as const };
-            } catch {
-              return { ok: false as const };
+            const outcome = await commitApproveRequest(environment, row.id);
+            if (outcome.success) {
+              return { ok: true as const, id: row.id, uuid: row.uuid };
             }
+            return { ok: false as const };
           }),
         );
         for (const r of results) {

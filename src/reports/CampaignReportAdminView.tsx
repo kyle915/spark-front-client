@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
+import { apiOrigin } from "@/api/httpClient";
 import Layout from "@/layout/Layout";
 import environment from "@/api/relay/environment";
 import { useAlertStore } from "@/store/alertStore";
@@ -38,19 +39,6 @@ const LazyAiChartView = lazy(() => import("@/components/ai/AiChartView"));
  * non-public route). The public twin at /report/:token renders the same
  * view from the REST endpoint instead.
  */
-
-// Derive the REST API origin from the GraphQL endpoint env var (scheme +
-// host), exactly like CampaignUpload.tsx / ReceiptUpload.tsx — so the PDF
-// link and the public REST surface share one base without a second env var.
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
-}
 
 const ghostBtn: React.CSSProperties = {
   background: "transparent",

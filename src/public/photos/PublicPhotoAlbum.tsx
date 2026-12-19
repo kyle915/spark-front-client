@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { Download } from "lucide-react";
+import { apiOrigin } from "@/api/httpClient";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
@@ -148,16 +149,6 @@ export function PublicPhotoAlbumHeroSpread({
       </div>
     </section>
   );
-}
-
-function apiOrigin(): string {
-  const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
-  if (!graphql) return "";
-  try {
-    return new URL(graphql).origin;
-  } catch {
-    return "";
-  }
 }
 
 export const PublicPhotoAlbum: React.FC = () => {
