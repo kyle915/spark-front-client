@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-19s85o",
+    date: "December 19, 2026",
+    title: "Editorial Polish Pass, Unified Elevation Tokens & Quieter Scheduling Queues",
+    staffOnly: true,
+    items: [
+      "Calmer scheduling & staffing boards — Routine staffed, confirmed, live, and booked states now display as plain text with a quiet status dot on the BA calendar, staffing board, and Field Marketing tracker so conflicts and unstaffed shifts jump out immediately.",
+      "Consistent elevation & shimmer tokens — Added shared elevation levels and reduced-motion-safe shimmer loading bars, clearing 20 pulsing skeleton blocks, 21 sticky footer shadow literals, and 3 unnecessary blur effects on flat controls.",
+      "Cleaner operational copy — Shortened header subtitles and removed filler phrasing and prose em-dashes across pending signups, brands, people, billing, missing recaps, setup guide, request creation, and custom recap views.",
+    ],
+  },
+  {
     id: "2026-12-19s84o",
     date: "December 19, 2026",
     title: "Unified API Transport, Complete Error Logging & Centralized Brand Policies",
@@ -979,6 +990,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-19s85o",
+  "2026-12-19s85",
   "2026-12-19s84o",
   "2026-12-19s84",
   "2026-12-18s84o",

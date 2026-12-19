@@ -497,7 +497,7 @@ const Inner: React.FC<{
         if (out?.success) {
           refresh();
           showAlert(
-            `Attached ${orphanLabel} to the Tracker request — DUE cleared.`,
+            `Attached ${orphanLabel} to the Tracker request. DUE cleared.`,
             "success",
           );
         } else {
@@ -576,7 +576,7 @@ const Inner: React.FC<{
         setCopiedChaseId((prev) => (prev === ambassadorEventUuid ? null : prev));
       }, 2000);
     } catch {
-      showAlert("Couldn't reach the clipboard — copy manually.", "warning");
+      showAlert("Couldn't reach the clipboard. Copy it manually.", "warning");
     }
   };
 
@@ -621,7 +621,7 @@ const Inner: React.FC<{
       );
       window.setTimeout(() => setCopiedAllChase(false), 2000);
     } catch {
-      showAlert("Couldn't reach the clipboard — copy manually.", "warning");
+      showAlert("Couldn't reach the clipboard. Copy it manually.", "warning");
     }
   };
 
@@ -953,7 +953,7 @@ const Inner: React.FC<{
             style={{ letterSpacing: "0.14em", color: "var(--spark-lime)" }}
           >
             {safeAttachRows.length} safe walk-up match
-            {safeAttachRows.length === 1 ? "" : "es"} — filed orphan already
+            {safeAttachRows.length === 1 ? "" : "es"}: filed orphan already
             covers the Tracker row
           </span>
           <button
@@ -1123,7 +1123,7 @@ const Inner: React.FC<{
                     padding: "3px 8px",
                     borderRadius: 999,
                   }}
-                  title="Unique same-day place match — same rules as nightly auto-link"
+                  title="Unique same-day place match using nightly auto-link rules"
                 >
                   Walk-up match
                 </span>
@@ -1179,7 +1179,7 @@ const Inner: React.FC<{
                   color: "var(--spark-text-secondary)",
                 }}
               >
-                No BA assigned — file the recap manually or assign someone to the
+                No BA assigned. File the recap manually or assign someone to the
                 shift first.
                 <button
                   type="button"
@@ -1378,7 +1378,7 @@ export default function SparkRecapsMissing() {
         <SparkPageHeader
           eyebrow="Recaps · Missing"
           title="Shifts still owing a recap"
-          support={`Events that already wrapped but don't have a recap on file. Nudge the BA via push, or file the recap on their behalf.${isAdmin ? " Dismiss a row when no recap is owed; it can be restored." : ""}`}
+          support={`Finished events missing a recap.${isAdmin ? " Nudge, file, or dismiss." : " Nudge or file one."}`}
           action={
             <div className="flex items-center gap-2 flex-wrap">
               <Suspense fallback={null}>

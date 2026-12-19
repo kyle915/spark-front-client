@@ -263,7 +263,7 @@ const PlansAndBillingBody: React.FC<{
 
   const handleCopyPlanBrief = async () => {
     const lines = [
-      `Plan & Usage Brief — ${ov.planDisplayName} (${statusBadge.label})`,
+      `Plan & Usage Brief: ${ov.planDisplayName} (${statusBadge.label})`,
       `Billing Period: ${usage.monthKey} (${usage.businessTimezone})`,
       `Visit Meter: ${meter.summaryLabel} (${meter.remainingLabel})`,
       `Breakdown: ${usage.completedVisitsUsed} completed · ${usage.inProgressOrPendingCount} in-progress · ${usage.historicalExcludedCount} historical excluded · ${usage.coBrandedVisitCount} co-branded`,
@@ -430,7 +430,7 @@ const PlansAndBillingBody: React.FC<{
       onCompleted: (res) => {
         const out = res.scheduleStandaloneVisit;
         if (!out.ok) {
-          setError(out.error || "Visit limit reached — upgrade plan to book new visits.");
+          setError(out.error || "Visit limit reached. Upgrade to book new visits.");
           return;
         }
         const link = out.status ? providerSubmitUrl(out.status) : null;
@@ -480,7 +480,7 @@ const PlansAndBillingBody: React.FC<{
           setError(res.reverseCanonicalVisit.error || "Could not reverse visit.");
           return;
         }
-        setBanner("Visit marked cancelled — monthly completed visit meter adjusted.");
+        setBanner("Visit cancelled. Monthly visit meter updated.");
         bump();
       },
       onError: (err) => setError(err.message),
@@ -565,7 +565,7 @@ const PlansAndBillingBody: React.FC<{
       <SparkPageHeader
         eyebrow={`${ov.planDisplayName} · ${statusBadge.label} · Stripe ${ov.stripeMode.toUpperCase()} Mode`}
         title="Plans, Visit Allowance & Recurring Billing"
-        support={`${ov.billingSeparationNotice} Field contributors and read-only viewers are always free.`}
+        support={`${ov.billingSeparationNotice} Contributor and viewer seats are free.`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -624,10 +624,10 @@ const PlansAndBillingBody: React.FC<{
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p
-                className="text-xs font-bold uppercase tracking-wider mono"
+                className="text-xs font-semibold"
                 style={{ color: "var(--spark-text-secondary)" }}
               >
-                Admin Billing Readiness & Test Mode
+                Admin billing readiness &amp; test mode
               </p>
               <p className="text-sm mt-1 max-w-3xl" style={META}>
                 Client-facing Plans & Billing stays hidden
@@ -780,8 +780,8 @@ const PlansAndBillingBody: React.FC<{
           }}
         >
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider mono" style={{ color: "var(--pilot-ok-fg)" }}>
-              Active $1,500 · 60-Day Pro Pilot Entitlement
+            <p className="text-xs font-semibold" style={{ color: "var(--pilot-ok-fg)" }}>
+              Active $1,500 · 60-day Pro pilot
             </p>
             <p className="text-sm font-medium mt-0.5">
               {formatPilotCountdown(ov.pilotEndsAt)} · Includes 100 completed visits/month & full Pro cost, finance, POS, and store action workflows.
@@ -801,8 +801,8 @@ const PlansAndBillingBody: React.FC<{
             border: "1px solid var(--pilot-danger-border)",
           }}
         >
-          <p className="text-xs font-bold uppercase tracking-wider mono" style={{ color: "var(--pilot-danger-fg)" }}>
-            Renewal Payment Action Required
+          <p className="text-xs font-semibold" style={{ color: "var(--pilot-danger-fg)" }}>
+            Renewal payment action required
           </p>
           <p className="text-sm font-medium">
             {ov.paymentFailureMessage || "Your latest subscription renewal payment failed."}
@@ -821,8 +821,8 @@ const PlansAndBillingBody: React.FC<{
             border: "1px solid var(--pilot-warn-border)",
           }}
         >
-          <p className="text-xs font-bold uppercase tracking-wider mono" style={{ color: "var(--pilot-warn-fg)" }}>
-            Scheduled Cancellation · Paid-Through Access Preserved
+          <p className="text-xs font-semibold" style={{ color: "var(--pilot-warn-fg)" }}>
+            Scheduled cancellation · access preserved
           </p>
           <p className="text-sm mt-0.5">
             Your workspace retains full <strong>{ov.planDisplayName}</strong> features through{" "}
@@ -841,8 +841,8 @@ const PlansAndBillingBody: React.FC<{
           }}
         >
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider mono" style={{ color: "var(--pilot-info-fg)" }}>
-              Stripe Test Mode Hosted Checkout Ready ({pendingTestSessionId})
+            <p className="text-xs font-semibold" style={{ color: "var(--pilot-info-fg)" }}>
+              Stripe test checkout ready (<span className="mono">{pendingTestSessionId}</span>)
             </p>
             <p className="text-sm mt-1">
               {activeOpenCheckout?.effectiveSummary ||
@@ -890,8 +890,8 @@ const PlansAndBillingBody: React.FC<{
       <section className="spark-card p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-wider mono m-0" style={META}>
-              Monthly Visit Meter · Billing Period {usage.monthKey} ({usage.businessTimezone})
+            <p className="text-xs font-medium m-0" style={META}>
+              Monthly visit meter · {usage.monthKey} ({usage.businessTimezone})
             </p>
             <h2 className="display text-xl font-bold mt-1 mb-0">
               {meter.summaryLabel}
@@ -1139,8 +1139,8 @@ const PlansAndBillingBody: React.FC<{
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-wider mono" style={META}>
-              Transparent Monthly Tiers · Configurable Catalog & Volume Bands
+            <p className="text-xs font-medium" style={META}>
+              Monthly tiers · configurable volume bands
             </p>
             <h2 className="display text-xl font-bold mt-1">
               Compare Spark Software Plans
@@ -1513,8 +1513,8 @@ const PlansAndBillingBody: React.FC<{
                     {ov.isManagedSow
                       ? "Managed SOW workspaces preserve contracted Ignite SOW entitlements."
                       : ov.cancelAtPeriodEnd
-                        ? `Cancellation scheduled — paid access continues through ${ov.paidThroughAt?.slice(0, 10) || "period end"}.`
-                        : "You are on the $0 Free plan — no recurring charges active."}
+                        ? `Cancellation scheduled. Paid access continues through ${ov.paidThroughAt?.slice(0, 10) || "period end"}.`
+                        : "You are on the $0 Free plan. No recurring charges."}
                   </p>
                 )}
 
@@ -1597,10 +1597,10 @@ const PlansAndBillingBody: React.FC<{
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <p
-                className="text-xs uppercase tracking-wider mono font-semibold"
+                className="text-xs font-semibold"
                 style={{ color: "var(--pilot-ok-fg)" }}
               >
-                Confirm Plan & Billing Terms
+                Confirm plan &amp; billing terms
               </p>
               <button
                 type="button"

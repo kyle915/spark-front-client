@@ -462,7 +462,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                 {funnel.brandSpend != null ? (
                   <>
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                      <p className="text-xs font-medium m-0" style={metaStyle}>
                         Program spend
                       </p>
                       <p className="text-sm font-bold m-0 mt-0.5">
@@ -470,7 +470,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                      <p className="text-xs font-medium m-0" style={metaStyle}>
                         Cost / trial
                       </p>
                       <p className="text-sm font-bold m-0 mt-0.5">
@@ -478,7 +478,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                      <p className="text-xs font-medium m-0" style={metaStyle}>
                         Cost / unit
                       </p>
                       <p className="text-sm font-bold m-0 mt-0.5">
@@ -490,7 +490,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                 {funnel.ntbSharePct != null ? (
                   <>
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                      <p className="text-xs font-medium m-0" style={metaStyle}>
                         % New-to-Brand
                       </p>
                       <p
@@ -507,8 +507,8 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                     </div>
                     {funnel.costPerNtbTrier != null ? (
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
-                          Cost / NTB Trier
+                        <p className="text-xs font-medium m-0" style={metaStyle}>
+                          Cost / NTB trier
                         </p>
                         <p className="text-sm font-bold m-0 mt-0.5">
                           {fmtMoney(funnel.costPerNtbTrier)}
@@ -649,19 +649,18 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
       {((funnel.topNtbRetailers?.length ?? 0) > 0 ||
         skuItems.some((s) => s.firstTimePct != null)) ? (
         <div
-          className="mt-4 rounded-xl p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3"
+          className="mt-4 rounded-lg p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3"
           style={{
             background: "var(--spark-surface-2)",
-            border: "1px solid var(--spark-border)",
           }}
         >
           {(funnel.topNtbRetailers?.length ?? 0) > 0 ? (
             <div className="space-y-1.5">
               <p
-                className="text-[11px] font-semibold uppercase tracking-wider m-0"
+                className="text-xs font-semibold m-0"
                 style={metaStyle}
               >
-                Top New-to-Brand Recruiting Retailers
+                Top new-to-brand retailers
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {(funnel.topNtbRetailers ?? []).slice(0, 4).map((r) =>
@@ -709,10 +708,10 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
           {skuItems.some((s) => s.firstTimePct != null) ? (
             <div className="space-y-1.5">
               <p
-                className="text-[11px] font-semibold uppercase tracking-wider m-0"
+                className="text-xs font-semibold m-0"
                 style={metaStyle}
               >
-                Top New-to-Brand Recruiting SKUs
+                Top new-to-brand SKUs
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {[...skuItems]
@@ -1888,7 +1887,7 @@ export const VisionTelemetryPanel: React.FC<{
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider m-0 flex items-center gap-1.5" style={metaStyle}>
+          <p className="text-xs font-semibold m-0 flex items-center gap-1.5" style={metaStyle}>
             <Camera size={12} aria-hidden />
             Field photo vision intelligence
           </p>
@@ -1919,13 +1918,13 @@ export const VisionTelemetryPanel: React.FC<{
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {settings.length > 0 ? (
           <div
-            className="rounded-xl p-3.5 space-y-2.5"
+            className="rounded-lg p-3.5 space-y-2.5"
             style={{
               border: "1px solid var(--spark-hairline, var(--spark-border))",
               background: "var(--spark-surface)",
             }}
           >
-            <p className="text-[11px] font-semibold uppercase tracking-wider m-0" style={metaStyle}>
+            <p className="text-xs font-semibold m-0" style={metaStyle}>
               Velocity by display setting
             </p>
             <div className="space-y-2">
@@ -1958,13 +1957,13 @@ export const VisionTelemetryPanel: React.FC<{
 
         {crowds.length > 0 ? (
           <div
-            className="rounded-xl p-3.5 space-y-2.5"
+            className="rounded-lg p-3.5 space-y-2.5"
             style={{
               border: "1px solid var(--spark-hairline, var(--spark-border))",
               background: "var(--spark-surface)",
             }}
           >
-            <p className="text-[11px] font-semibold uppercase tracking-wider m-0" style={metaStyle}>
+            <p className="text-xs font-semibold m-0" style={metaStyle}>
               Crowd energy vs conversion
             </p>
             <div className="space-y-2">

@@ -587,9 +587,7 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
     expect(evidenceIdx).toBeGreaterThan(0);
     const evidenceWindow = reportsSrc.slice(evidenceIdx - 420, evidenceIdx + 120);
     expect(evidenceWindow).toContain("<DeferredReportBand");
-    expect(evidenceWindow).toContain(
-      "animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]",
-    );
+    expect(evidenceWindow).toContain("spark-skeleton-bar rounded-[12px]");
 
     const evidenceStripSrc = readSrc(
       "src/components/pages/reports/ReportEvidenceStrip.tsx",

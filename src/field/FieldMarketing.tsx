@@ -2,7 +2,6 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useS
 import { Link, useSearchParams } from "react-router";
 import {
   AlertTriangle,
-  CheckCircle2,
   Copy,
   Download,
   ExternalLink,
@@ -280,14 +279,14 @@ function BookingReadinessBadge({ row }: { row: FmEvent }) {
     return (
       <span
         data-testid="field-plan-readiness-badge"
-        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium"
-        style={{
-          color: "var(--spark-ok-ink)",
-          background: "var(--spark-ok-bg)",
-          border: "1px solid var(--spark-ok-border)",
-        }}
+        className="inline-flex items-center gap-1.5 text-xs font-medium"
+        style={{ color: "var(--spark-ok-ink)" }}
       >
-        <CheckCircle2 size={11} strokeWidth={1.75} aria-hidden="true" />
+        <span
+          className="w-1.5 h-1.5 rounded-full shrink-0"
+          style={{ background: "var(--spark-ok-ink)" }}
+          aria-hidden="true"
+        />
         Ready to book
       </span>
     );
@@ -967,12 +966,17 @@ export default function FieldMarketing() {
 
   const renderListEmptyState = () =>
     events.length > 0 && hasLocalFilter ? (
-      <SparkEmptyState
-        illustration={activeChannelIllustration}
-        illustrationSize="sm"
-        title="No matching plan rows"
-        body="No plan rows match that search or status filter."
-        action={
+      <div className="py-10 px-4 text-center space-y-2" role="status">
+        <p
+          className="text-sm font-semibold m-0"
+          style={{ color: "var(--spark-text)" }}
+        >
+          No matching plan rows
+        </p>
+        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+          Clear your search or status filter to see all plans.
+        </p>
+        <div className="pt-1.5">
           <button
             type="button"
             className="spark-btn-ghost !px-3 !py-1.5 !text-xs"
@@ -983,8 +987,8 @@ export default function FieldMarketing() {
           >
             Reset filters
           </button>
-        }
-      />
+        </div>
+      </div>
     ) : (
       <SparkEmptyState
         illustration="channel-field"
@@ -1019,72 +1023,88 @@ export default function FieldMarketing() {
       {booked && row.requestUuid ? (
         <Link
           to={`/request/view/${row.requestUuid}`}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors no-underline hover:underline underline-offset-2"
-          style={{
-            color: "var(--spark-ok-ink)",
-            background: "var(--spark-ok-bg)",
-            border: "1px solid var(--spark-ok-border)",
-          }}
+          className="inline-flex items-center gap-1.5 text-xs font-medium transition-colors no-underline hover:underline underline-offset-2"
+          style={{ color: "var(--spark-ok-ink)" }}
           title="Open the request"
         >
+          <span
+            className="w-1.5 h-1.5 rounded-full shrink-0"
+            style={{ background: "var(--spark-ok-ink)" }}
+            aria-hidden="true"
+          />
           {rowStatus(row)} ↗
         </Link>
-      ) : (
+      ) : row.requestCancelled ? (
         <span
           className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold"
-          style={
-            row.requestCancelled
-              ? {
-                  color: "var(--spark-danger-ink, var(--spark-flag-ink))",
-                  background: "var(--spark-danger-bg, rgba(210, 72, 27, 0.14))",
-                  border:
-                    "1px solid var(--spark-danger-border, rgba(210, 72, 27, 0.4))",
-                }
-              : row.status === "submitted"
-                ? {
-                    color: "var(--spark-info-ink)",
-                    background: "var(--spark-info-bg)",
-                    border:
-                      "1px solid color-mix(in srgb, var(--spark-info-ink) 34%, transparent)",
-                  }
-                : hasLogged(row)
-                  ? {
-                      color: "var(--spark-text)",
-                      background:
-                        "var(--spark-selected-bg, rgba(var(--spark-ink-rgb), 0.12))",
-                      border:
-                        "1px solid var(--spark-border-strong, rgba(var(--spark-ink-rgb), 0.28))",
-                    }
-                  : {
-                      color: "var(--spark-warn-badge-ink)",
-                      background: "var(--spark-warn-badge-bg)",
-                      border:
-                        "1px solid var(--spark-warn-border, rgba(180, 83, 9, 0.34))",
-                    }
-          }
+          style={{
+            color: "var(--spark-danger-ink, var(--spark-flag-ink))",
+            background: "var(--spark-danger-bg, rgba(210, 72, 27, 0.14))",
+            border:
+              "1px solid var(--spark-danger-border, rgba(210, 72, 27, 0.4))",
+          }}
         >
+          {rowStatus(row)}
+        </span>
+      ) : (
+        <span
+          className="inline-flex items-center gap-1.5 text-xs font-medium"
+          style={{
+            color:
+              row.status === "submitted"
+                ? "var(--spark-info-ink)"
+                : hasLogged(row)
+                  ? "var(--spark-text)"
+                  : "var(--spark-text-secondary)",
+          }}
+        >
+          <span
+            className="w-1.5 h-1.5 rounded-full shrink-0"
+            style={{
+              background:
+                row.status === "submitted"
+                  ? "var(--spark-info-ink)"
+                  : hasLogged(row)
+                    ? "var(--spark-ok-ink)"
+                    : "var(--spark-warn-ink)",
+            }}
+            aria-hidden="true"
+          />
           {rowStatus(row)}
         </span>
       )}
       {badgeText ? (
-        <button
-          type="button"
-          className="inline-flex items-center mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full cursor-pointer transition-opacity hover:opacity-85"
-          style={{
-            letterSpacing: "0.02em",
-            color: row.resultsCounted ? "var(--spark-ok-ink)" : DANGER_INK,
-            background: row.resultsCounted
-              ? "var(--spark-ok-bg)"
-              : "rgba(210, 72, 27, 0.12)",
-            border: row.resultsCounted
-              ? "1px solid var(--spark-ok-border)"
-              : "1px solid rgba(210, 72, 27, 0.38)",
-          }}
-          onClick={() => setResultsFor(row)}
-          title="Planned vs actual from the recaps pushed to this plan"
-        >
-          {badgeText}
-        </button>
+        row.resultsCounted ? (
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer transition-opacity hover:opacity-80 bg-transparent border-0 p-0"
+            style={{ color: "var(--spark-ok-ink)" }}
+            onClick={() => setResultsFor(row)}
+            title="Planned vs actual from the recaps pushed to this plan"
+          >
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ background: "var(--spark-ok-ink)" }}
+              aria-hidden="true"
+            />
+            {badgeText}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="inline-flex items-center mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full cursor-pointer transition-opacity hover:opacity-85"
+            style={{
+              letterSpacing: "0.02em",
+              color: DANGER_INK,
+              background: "rgba(210, 72, 27, 0.12)",
+              border: "1px solid rgba(210, 72, 27, 0.38)",
+            }}
+            onClick={() => setResultsFor(row)}
+            title="Planned vs actual from the recaps pushed to this plan"
+          >
+            {badgeText}
+          </button>
+        )
       ) : null}
     </div>
   );
@@ -1666,7 +1686,7 @@ export default function FieldMarketing() {
                     ? " One tactic isn't scored against the whole monthly target."
                     : " All months isn't scored against one month's targets (1,152 cans / 3,456 pours / …)."}{" "}
                 Planned is the plan forecast (blank = not forecast). Full cans and
-                4oz pours come from each recap's own counts — cans are never
+                4oz pours come from each recap's own counts. Cans are never
                 converted into pours. Setup / load-in plans aren't event days.
                 Deleted plans never count.
               </p>
@@ -2594,7 +2614,7 @@ export default function FieldMarketing() {
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Restoring brings the plan back. A request the delete cancelled stays
-                  cancelled — book the plan again if it's back on.
+                  cancelled. Book the plan again if it's back on.
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-sm">

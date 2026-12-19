@@ -182,7 +182,7 @@ const UnauthenticatedSignupStep: React.FC<{
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <form
         onSubmit={handleSubmit}
-        className="lg:col-span-7 rounded-2xl p-6 md:p-8 space-y-5"
+        className="lg:col-span-7 rounded-xl p-6 md:p-8 space-y-5"
         style={{
           background: "var(--spark-surface)",
           border: "1px solid var(--spark-border)",
@@ -371,24 +371,23 @@ const UnauthenticatedSignupStep: React.FC<{
       </form>
 
       <aside
-        className="lg:col-span-5 rounded-2xl p-6 space-y-4"
+        className="lg:col-span-5 rounded-xl p-6 space-y-4"
         style={{
           background: "var(--spark-surface)",
           border: "1px solid var(--spark-border)",
           color: "var(--spark-text)",
         }}
       >
-        <p className="text-xs uppercase tracking-wider mono" style={{ color: "var(--spark-text-meta)" }}>
-          Included CPG Starter Templates
+        <p className="text-xs font-semibold" style={{ color: "var(--spark-text-meta)" }}>
+          Included starter templates
         </p>
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {catalog.starters.map((s) => (
             <div
               key={s.key}
-              className="rounded-xl p-3.5 space-y-1"
+              className="rounded-lg p-3.5 space-y-1"
               style={{
                 background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
               }}
             >
               <p className="text-sm font-semibold">{s.name}</p>
@@ -500,7 +499,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
           setError(out.error || "Could not send invite.");
           return;
         }
-        setBanner(`Invited ${inviteEmail.trim()} (${out.status}) — repeat-safe & free seat.`);
+        setBanner(`Invited ${inviteEmail.trim()} (${out.status}). Free seat, repeat-safe.`);
         setInviteEmail("");
         bump();
       },
@@ -599,7 +598,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
   return (
     <div className="space-y-6">
       <div
-        className="rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4"
+        className="rounded-xl p-6 flex flex-wrap items-center justify-between gap-4"
         style={{
           background: "var(--spark-surface)",
           border: "1px solid var(--spark-border)",
@@ -744,7 +743,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
         {/* Step 2: Starter Program */}
         <form
           onSubmit={handleSaveStarter}
-          className="rounded-2xl p-6 space-y-4"
+          className="rounded-xl p-6 space-y-4"
           style={{
             background: "var(--spark-surface)",
             border: "1px solid var(--spark-border)",
@@ -752,8 +751,8 @@ const AuthenticatedOnboardingWizard: React.FC<{
           }}
         >
           <div>
-            <p className="text-xs uppercase tracking-wider mono font-semibold" style={{ color: "var(--pilot-ok-fg)" }}>
-              Step 2 · Starter Program & Recap Template
+            <p className="text-xs font-semibold" style={{ color: "var(--pilot-ok-fg)" }}>
+              Step 2 · Starter program &amp; recap template
             </p>
             <h3 className="display text-lg font-bold mt-1">
               Choose your field activation format
@@ -812,7 +811,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
         {/* Step 3: Invite Field Rep / Agency */}
         <form
           onSubmit={handleInvite}
-          className="rounded-2xl p-6 space-y-4"
+          className="rounded-xl p-6 space-y-4"
           style={{
             background: "var(--spark-surface)",
             border: "1px solid var(--spark-border)",
@@ -820,8 +819,8 @@ const AuthenticatedOnboardingWizard: React.FC<{
           }}
         >
           <div>
-            <p className="text-xs uppercase tracking-wider mono font-semibold" style={{ color: "var(--pilot-ok-fg)" }}>
-              Step 3 · Optional Team or Agency Invite
+            <p className="text-xs font-semibold" style={{ color: "var(--pilot-ok-fg)" }}>
+              Step 3 · Optional team or agency invite
             </p>
             <h3 className="display text-lg font-bold mt-1">
               Invite a field contributor or viewer (Free seat)
@@ -879,7 +878,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
 
       {/* Step 4 & 5: Mobile Recap Link + First Visit Approval & Share Link */}
       <section
-        className="rounded-2xl p-6 space-y-5"
+        className="rounded-xl p-6 space-y-5"
         style={{
           background: "var(--spark-surface)",
           border: "1px solid var(--spark-border)",
@@ -888,8 +887,8 @@ const AuthenticatedOnboardingWizard: React.FC<{
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-wider mono font-semibold" style={{ color: "var(--pilot-ok-fg)" }}>
-              Steps 4 & 5 · Mobile Field Recap & Self-Service Approval
+            <p className="text-xs font-semibold" style={{ color: "var(--pilot-ok-fg)" }}>
+              Steps 4 &amp; 5 · Mobile recap &amp; self-approval
             </p>
             <h3 className="display text-lg font-bold mt-1">
               Complete your first visit & shareable recap without Ignite staffing
@@ -1059,16 +1058,15 @@ const AuthenticatedOnboardingWizard: React.FC<{
 
         {st.recentVisits.length > 0 ? (
           <div className="space-y-2 pt-2">
-            <p className="text-xs uppercase tracking-wider mono" style={{ color: "var(--spark-text-meta)" }}>
-              Submitted & Completed Workspace Visits
+            <p className="text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
+              Submitted &amp; completed visits
             </p>
             {st.recentVisits.map((v) => (
               <div
                 key={v.uuid}
-                className="rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                className="rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3"
                 style={{
                   background: "var(--spark-surface-2)",
-                  border: "1px solid var(--spark-border)",
                 }}
               >
                 <div>
@@ -1115,15 +1113,15 @@ const AuthenticatedOnboardingWizard: React.FC<{
 
         {sharedUrl ? (
           <div
-            className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+            className="rounded-lg p-4 flex flex-wrap items-center justify-between gap-3"
             style={{
               background: "var(--pilot-ok-bg)",
               border: "1px solid var(--pilot-ok-border)",
             }}
           >
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mono" style={{ color: "var(--pilot-ok-fg)" }}>
-                Shareable Recap Ready
+              <p className="text-xs font-semibold" style={{ color: "var(--pilot-ok-fg)" }}>
+                Shareable recap ready
               </p>
               <p className="text-xs mt-0.5" style={{ color: "var(--spark-text)" }}>{sharedUrl}</p>
             </div>

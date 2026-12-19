@@ -497,12 +497,12 @@ function StoreBuyerNextStepCard({
       style={{
         background: "#ffffff",
         border: `1px solid ${border}`,
-        boxShadow: "0 1px 3px rgba(20, 22, 15, 0.04)",
+        boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))",
       }}
     >
       <div className="space-y-1">
           <p
-            className="text-xs font-semibold uppercase tracking-[0.08em] m-0"
+            className="text-xs font-medium m-0"
             style={{ color: muted }}
           >
             Next step for retail buyers
@@ -514,7 +514,7 @@ function StoreBuyerNextStepCard({
             Follow up on {brandName} at {store.name}
           </h2>
           <p className="text-xs sm:text-sm m-0" style={{ color: muted }}>
-            Send a direct request to the {brandName} team with this store&apos;s verified performance attached — replies go straight to your inbox.
+            Send a direct request to the {brandName} team with this store&apos;s verified performance attached. Replies go straight to your inbox.
           </p>
         </div>
 
@@ -783,7 +783,7 @@ export function StoreProofTriptych({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
         <span
-          className="mono text-xs font-semibold uppercase tracking-[0.12em]"
+          className="text-xs font-medium"
           style={{ color: muted }}
         >
           In-store proof · {storeName}
@@ -972,7 +972,7 @@ export const PublicStoreDossier: React.FC = () => {
               {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="rounded-2xl p-4 space-y-2"
+                  className="rounded-xl p-4 space-y-2"
                   style={{ background: "#ffffff", border: `1px solid ${border}` }}
                 >
                   <div className="skeleton-block rounded" style={{ height: 11, width: 78 }} />
@@ -981,7 +981,7 @@ export const PublicStoreDossier: React.FC = () => {
               ))}
             </div>
             <div
-              className="rounded-2xl p-5 space-y-3"
+              className="rounded-xl p-5 space-y-3"
               style={{ background: "#ffffff", border: `1px solid ${border}` }}
             >
               <div className="skeleton-block rounded" style={{ height: 16, width: 160 }} />
@@ -1038,7 +1038,7 @@ export const PublicStoreDossier: React.FC = () => {
   const paperCardStyle: React.CSSProperties = {
     background: "#ffffff",
     border: `1px solid ${border}`,
-    boxShadow: "0 1px 3px rgba(20, 22, 15, 0.04)",
+    boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))",
   };
 
   const handleCopyLink = async () => {
@@ -1205,7 +1205,7 @@ export const PublicStoreDossier: React.FC = () => {
                   style={{
                     background: "#ffffff",
                     border: `1px solid ${border}`,
-                    boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
+                    boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(20, 22, 15, 0.1))",
                   }}
                 >
                   <button
@@ -1377,7 +1377,7 @@ export const PublicStoreDossier: React.FC = () => {
             store.benchmark.chainAvgConversion != null) ? (
             <section
               aria-label="Store conversion benchmarks"
-              className="rounded-2xl p-4 flex flex-wrap items-center gap-2 text-xs tab-num spark-print-keep-together"
+              className="rounded-xl p-4 flex flex-wrap items-center gap-2 text-xs tab-num spark-print-keep-together"
               style={paperCardStyle}
             >
               {store.benchmark.chainName &&
@@ -1407,14 +1407,14 @@ export const PublicStoreDossier: React.FC = () => {
           ) : null}
 
           {store.fieldSignals?.hasSignals ? (
-            <section className="rounded-2xl p-5" style={paperCardStyle}>
+            <section className="rounded-xl p-5" style={paperCardStyle}>
               <StoreFieldSignalsStrip signals={store.fieldSignals} />
             </section>
           ) : null}
 
           {store.shelfBeforeAfter?.beforePhotoUrl &&
           store.shelfBeforeAfter?.afterPhotoUrl ? (
-            <section className="rounded-2xl p-5 space-y-3 spark-print-keep-together" style={paperCardStyle}>
+            <section className="rounded-xl p-5 space-y-3 spark-print-keep-together" style={paperCardStyle}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
                   Before / After Shelf Progression
@@ -1440,7 +1440,7 @@ export const PublicStoreDossier: React.FC = () => {
           ) : null}
 
           {store.shelfAudit && store.shelfAudit.auditedVisits > 0 ? (
-            <section className="rounded-2xl p-5 space-y-3 spark-print-keep-together" style={paperCardStyle}>
+            <section className="rounded-xl p-5 space-y-3 spark-print-keep-together" style={paperCardStyle}>
               <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
                 Shelf Audit &amp; Pricing
               </h2>
@@ -1476,7 +1476,7 @@ export const PublicStoreDossier: React.FC = () => {
           ) : null}
 
           {store.posHalo?.available && (store.posHalo.weeks?.length ?? 0) > 0 ? (
-            <section className="rounded-2xl p-5 space-y-3 spark-print-keep-together" style={paperCardStyle}>
+            <section className="rounded-xl p-5 space-y-3 spark-print-keep-together" style={paperCardStyle}>
               <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
                 2–4 Week POS Halo
               </h2>
@@ -1493,8 +1493,8 @@ export const PublicStoreDossier: React.FC = () => {
                 {store.posHalo.weeks?.map((w) => (
                   <div
                     key={w.label}
-                    className="rounded-xl p-2.5"
-                    style={{ background: "#fafaf6", border: `1px solid ${border}` }}
+                    className="rounded-lg p-2.5"
+                    style={{ background: "#f6f6f2" }}
                   >
                     <div style={{ color: muted }}>{w.label}</div>
                     <div className="font-bold text-sm mt-0.5" style={{ color: ink }}>
@@ -1520,7 +1520,7 @@ export const PublicStoreDossier: React.FC = () => {
             <section
               aria-label="Consumer rebate redemptions"
               data-testid="store-dossier-rebates"
-              className="rounded-2xl p-5 space-y-3 spark-print-keep-together"
+              className="rounded-xl p-5 space-y-3 spark-print-keep-together"
               style={paperCardStyle}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1571,7 +1571,7 @@ export const PublicStoreDossier: React.FC = () => {
           {store.products && store.products.length > 0 ? (
             <section
               aria-label="Product breakdown"
-              className="rounded-2xl p-5 space-y-3"
+              className="rounded-xl p-5 space-y-3"
               style={paperCardStyle}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1736,7 +1736,7 @@ export const PublicStoreDossier: React.FC = () => {
           {allPhotos.length > 0 ? (
             <section
               aria-label="In-store proof photos"
-              className="rounded-2xl p-5 space-y-3 spark-print-keep-together"
+              className="rounded-xl p-5 space-y-3 spark-print-keep-together"
               style={paperCardStyle}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1818,7 +1818,7 @@ export const PublicStoreDossier: React.FC = () => {
           ) : null}
 
           {store.visits.length > 0 ? (
-            <section className="rounded-2xl p-5 space-y-3" style={paperCardStyle}>
+            <section className="rounded-xl p-5 space-y-3" style={paperCardStyle}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
                   Visit History ({store.visits.length})
@@ -1986,7 +1986,7 @@ export const PublicStoreDossier: React.FC = () => {
           ) : null}
 
           {store.comments.length > 0 ? (
-            <section className="rounded-2xl p-5 space-y-3" style={paperCardStyle}>
+            <section className="rounded-xl p-5 space-y-3" style={paperCardStyle}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
                   Shopper Quotes ({store.comments.length})

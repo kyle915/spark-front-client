@@ -353,6 +353,7 @@ code, kbd, samp, pre, .mono-code {
   --spark-radius-card: 12px;
   --spark-radius-panel: 12px;
   --spark-radius-sheet: 14px;
+  --spark-elev-0: none;
   --spark-elev-1: 0 8px 24px rgba(0, 0, 0, 0.28);
   --spark-elev-2: 0 18px 36px rgba(0, 0, 0, 0.35);
   --spark-elev-3: 0 24px 48px rgba(0, 0, 0, 0.4);
@@ -464,6 +465,7 @@ code, kbd, samp, pre, .mono-code {
   --spark-faint: rgba(20, 22, 15, 0.52);
   --spark-muted: rgba(20, 22, 15, 0.66);
   --spark-hairline: rgba(20, 22, 15, 0.1);
+  --spark-elev-0: none;
   --spark-elev-1: 0 8px 24px rgba(20, 22, 15, 0.08);
   --spark-elev-2: 0 18px 36px rgba(20, 22, 15, 0.1);
   --spark-elev-3: 0 24px 48px rgba(20, 22, 15, 0.12);
@@ -3288,6 +3290,44 @@ body { background: var(--spark-bg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton-block, .spark-skeleton { animation: none; }
+}
+
+/* Directional horizontal shimmer bar (GPU-composited transform, calm surface tone). */
+.spark-skeleton-bar {
+  position: relative;
+  overflow: hidden;
+  background: var(--spark-surface-2);
+}
+.spark-skeleton-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(var(--spark-ink-rgb), 0.07) 50%,
+    transparent 100%
+  );
+  animation: spark-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+@keyframes spark-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark-skeleton-bar::after {
+    content: none;
+    animation: none;
+  }
+}
+
+/* Sticky table footer cell — keeps 1px top divider intact under border-collapse scroll. */
+.spark-sticky-tfoot-cell {
+  background: var(--spark-surface-2, var(--spark-surface));
+  box-shadow: inset 0 1px 0 var(--spark-border);
 }
 
 /* === Soft X a11y / composition polish (Untitled-inspired, Spark tokens) ===

@@ -100,18 +100,9 @@ export const StudioKpiSkeleton: React.FC<{
         aria-busy="true"
         aria-label={label ? `Loading ${label}` : "Loading metric"}
       >
-        <div
-          className="h-3.5 w-28 rounded animate-pulse"
-          style={{ background: "var(--spark-surface-2)" }}
-        />
-        <div
-          className="h-8 w-24 rounded-md animate-pulse"
-          style={{ background: "var(--spark-surface-2)" }}
-        />
-        <div
-          className="h-4 w-32 rounded-full animate-pulse"
-          style={{ background: "var(--spark-surface-2)" }}
-        />
+        <div className="h-3.5 w-28 rounded spark-skeleton-bar" />
+        <div className="h-8 w-24 rounded-md spark-skeleton-bar" />
+        <div className="h-4 w-32 rounded-full spark-skeleton-bar" />
       </div>
     );
   }
@@ -121,18 +112,9 @@ export const StudioKpiSkeleton: React.FC<{
       aria-busy="true"
       aria-label={label ? `Loading ${label}` : "Loading metric card"}
     >
-      <div
-        className="h-3.5 w-32 rounded animate-pulse"
-        style={{ background: "var(--spark-surface-2)" }}
-      />
-      <div
-        className="h-8 w-24 rounded-md animate-pulse"
-        style={{ background: "var(--spark-surface-2)" }}
-      />
-      <div
-        className="h-4 w-28 rounded-full animate-pulse"
-        style={{ background: "var(--spark-surface-2)" }}
-      />
+      <div className="h-3.5 w-32 rounded spark-skeleton-bar" />
+      <div className="h-8 w-24 rounded-md spark-skeleton-bar" />
+      <div className="h-4 w-28 rounded-full spark-skeleton-bar" />
     </div>
   );
 };

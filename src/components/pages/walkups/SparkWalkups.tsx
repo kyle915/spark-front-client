@@ -1295,10 +1295,10 @@ export default function SparkWalkups() {
         title="Walk-ups"
         support={
           tab === "codes"
-            ? "Standing Check-In Studio — programs, photo buckets, BA PDFs. Live codes never remint."
+            ? "Programs and PDFs. Live codes never remint."
             : tab === "queue"
-              ? "Self-serve check-ins from a check-in link or event code. Walk-ups auto-approve so hours count immediately; reject any mistaken punch."
-              : "Generic check in/out pages for any crew. Punches save GPS and land in a Sheet."
+              ? "Walk-ups auto-approve so hours count immediately; reject any mistaken punch."
+              : "Crew check-in pages. Punches save GPS to Sheets."
         }
       />
 

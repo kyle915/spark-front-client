@@ -1040,16 +1040,21 @@ const RecapsListFetched: React.FC<
             </p>
           </div>
         ) : (
-          <div className="text-center max-w-lg mx-auto">
-            <SparkIllustration kind="photos" size="sm" className="mx-auto mb-3" />
-            <p className="display text-2xl font-bold" style={{ color: "var(--spark-text)" }}>
-              Nothing in this view.
+          <div className="text-center max-w-lg mx-auto py-3 space-y-1.5">
+            <p
+              className="text-sm font-semibold m-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              No recaps match these filters
             </p>
-            <p className="mt-2">
-              These filters emptied the list. Clear one, or clear all.
+            <p
+              className="text-xs m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Clear a filter to see matching recaps.
             </p>
             {filterChips.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-4">
+              <div className="flex flex-wrap justify-center gap-2 pt-3">
                 {filterChips.map((chip) => (
                   <span
                     key={chip.key}
@@ -1067,7 +1072,7 @@ const RecapsListFetched: React.FC<
                 <button
                   type="button"
                   onClick={onClearFilters}
-                  className="mono text-[10px] px-2.5 py-1.5 rounded-full font-semibold"
+                  className="mono text-[10px] px-2.5 py-1.5 rounded-full font-semibold cursor-pointer"
                   style={{
                     letterSpacing: "0.12em",
                     color: "var(--spark-on-accent)",
@@ -1075,7 +1080,7 @@ const RecapsListFetched: React.FC<
                     border: "none",
                   }}
                 >
-                  Clear all
+                  Clear filters
                 </button>
               </div>
             )}

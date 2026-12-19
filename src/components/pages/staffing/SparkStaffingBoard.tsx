@@ -572,21 +572,32 @@ const Inner: React.FC<{
   return (
     <>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <span
-          className="label-mini"
-          style={{
-            color: unstaffed > 0 ? "var(--spark-orange)" : "var(--spark-ok-ink)",
-            background:
-              unstaffed > 0 ? "rgba(239,90,42,0.12)" : "rgba(var(--spark-accent-rgb),0.1)",
-            border: `1px solid ${unstaffed > 0 ? "rgba(239,90,42,0.35)" : "rgba(var(--spark-accent-rgb),0.3)"}`,
-            padding: "3px 10px",
-            borderRadius: 999,
-          }}
-        >
-          {unstaffed > 0
-            ? `${unstaffed} shift${unstaffed === 1 ? "" : "s"} unstaffed`
-            : "All shifts staffed"}
-        </span>
+        {unstaffed > 0 ? (
+          <span
+            className="label-mini"
+            style={{
+              color: "var(--spark-orange)",
+              background: "rgba(239,90,42,0.12)",
+              border: "1px solid rgba(239,90,42,0.35)",
+              padding: "3px 10px",
+              borderRadius: 999,
+            }}
+          >
+            {`${unstaffed} shift${unstaffed === 1 ? "" : "s"} unstaffed`}
+          </span>
+        ) : (
+          <span
+            className="inline-flex items-center gap-1.5 text-xs font-medium"
+            style={{ color: "var(--spark-ok-ink)" }}
+          >
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ background: "var(--spark-ok-ink)" }}
+              aria-hidden
+            />
+            All shifts staffed
+          </span>
+        )}
         <span
           className="text-xs font-medium tab-num"
           style={{ color: "var(--spark-text-meta)" }}
@@ -755,7 +766,7 @@ const Inner: React.FC<{
                 background: "var(--spark-warn-bg)",
                 border: "1px solid var(--spark-warn-border)",
               }}
-              title="Shifts starting within 24h with unconfirmed BAs — open Event Confirmations"
+              title="Shifts starting within 24h with unconfirmed BAs. Open Event Confirmations."
             >
               <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
               <span>{risk24hUnconfirmed} &lt;24h unconfirmed</span>
@@ -771,7 +782,7 @@ const Inner: React.FC<{
                 background: "var(--spark-danger-bg)",
                 border: "1px solid var(--spark-danger-border)",
               }}
-              title="Unstaffed shifts starting within 24h — open Live Board"
+              title="Unstaffed shifts starting within 24h. Open Live Board."
             >
               <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
               <span>{risk24hUnstaffed} &lt;24h unstaffed</span>
@@ -971,7 +982,7 @@ const Inner: React.FC<{
                                 background: isSel
                                   ? "rgba(var(--spark-accent-rgb),0.18)"
                                   : s.isStaffed
-                                    ? "rgba(var(--spark-accent-rgb),0.06)"
+                                    ? "var(--spark-surface)"
                                     : "rgba(239,90,42,0.06)",
                                 border: `1px solid ${
                                   isSel
@@ -979,7 +990,7 @@ const Inner: React.FC<{
                                     : hasShiftOverlap
                                       ? "var(--spark-danger-border)"
                                       : s.isStaffed
-                                        ? "rgba(var(--spark-accent-rgb),0.2)"
+                                        ? "var(--spark-border)"
                                         : "rgba(239,90,42,0.25)"
                                 }`,
                                 borderLeft: hasShiftOverlap
@@ -1050,27 +1061,38 @@ const Inner: React.FC<{
                               ) : null}
                               {s.assigned.length > 0 ? (
                                 <div className="flex flex-wrap gap-1.5">
-                                  {s.assigned.map((a) => (
-                                    <span
-                                      key={a.ambassadorUuid}
-                                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold max-w-full"
-                                      style={{
-                                        background: a.isApproved
-                                          ? "var(--spark-lime)"
-                                          : "rgba(255,196,0,0.2)",
-                                        color: a.isApproved
-                                          ? "var(--spark-on-accent)"
-                                          : "var(--spark-gold)",
-                                        border: a.isApproved
-                                          ? "none"
-                                          : "1px solid var(--spark-gold)",
-                                      }}
-                                    >
-                                      <span className="truncate">
-                                        {shortBaLabel(a.name)}
+                                  {s.assigned.map((a) =>
+                                    a.isApproved ? (
+                                      <span
+                                        key={a.ambassadorUuid}
+                                        className="inline-flex items-center gap-1.5 text-xs font-medium max-w-full"
+                                        style={{ color: "var(--spark-text)" }}
+                                      >
+                                        <span
+                                          aria-hidden="true"
+                                          className="w-1.5 h-1.5 rounded-full shrink-0"
+                                          style={{ background: "var(--spark-ok-ink)" }}
+                                        />
+                                        <span className="truncate">
+                                          {shortBaLabel(a.name)}
+                                        </span>
                                       </span>
-                                    </span>
-                                  ))}
+                                    ) : (
+                                      <span
+                                        key={a.ambassadorUuid}
+                                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold max-w-full"
+                                        style={{
+                                          background: "rgba(255,196,0,0.2)",
+                                          color: "var(--spark-gold)",
+                                          border: "1px solid var(--spark-gold)",
+                                        }}
+                                      >
+                                        <span className="truncate">
+                                          {shortBaLabel(a.name)}
+                                        </span>
+                                      </span>
+                                    ),
+                                  )}
                                 </div>
                               ) : (
                                 <p className="text-xs m-0" style={{ color: "var(--spark-orange)" }}>
@@ -1224,9 +1246,9 @@ const Inner: React.FC<{
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium truncate">{row.label}</p>
                     <p
-                      className="mono text-[9px] truncate"
+                      className="mono text-[10px] truncate"
                       style={{
-                        letterSpacing: "0.1em",
+                        letterSpacing: "0.08em",
                         color: "var(--spark-text-meta)",
                       }}
                     >
@@ -1273,7 +1295,7 @@ const Inner: React.FC<{
                               background: isSel
                                 ? "rgba(var(--spark-accent-rgb),0.18)"
                                 : s.isStaffed
-                                  ? "rgba(var(--spark-accent-rgb),0.06)"
+                                  ? "var(--spark-surface)"
                                   : "rgba(239,90,42,0.06)",
                               border: `1px solid ${
                                 isSel
@@ -1281,7 +1303,7 @@ const Inner: React.FC<{
                                   : hasShiftOverlap
                                     ? "var(--spark-danger-border)"
                                     : s.isStaffed
-                                      ? "rgba(var(--spark-accent-rgb),0.2)"
+                                      ? "var(--spark-border)"
                                       : "rgba(239,90,42,0.25)"
                               }`,
                               borderLeft: hasShiftOverlap
@@ -1294,7 +1316,7 @@ const Inner: React.FC<{
                             <div className="flex items-center justify-between gap-1 mb-1">
                               {s.startTime ? (
                                 <p
-                                  className="mono text-[9px] m-0 truncate"
+                                  className="mono text-[10px] m-0 truncate"
                                   style={{ color: "var(--spark-text-meta)" }}
                                 >
                                   {shiftTime(s.startLocal ?? s.startTime)}
@@ -1319,7 +1341,7 @@ const Inner: React.FC<{
                                   <span
                                     data-testid="staffing-shift-conflict-badge"
                                     title={shiftConflictMessages.join(" · ")}
-                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold"
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[10px] font-semibold"
                                     style={{
                                       background: "var(--spark-badge-alert-bg)",
                                       color: "var(--spark-badge-alert-ink)",
@@ -1333,7 +1355,7 @@ const Inner: React.FC<{
                                   <span
                                     data-testid="staffing-shift-tight-gap-badge"
                                     title={shiftConflictMessages.join(" · ")}
-                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold"
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[10px] font-semibold"
                                     style={{
                                       background: "var(--spark-warn-bg)",
                                       color: "var(--spark-warn-badge-ink)",
@@ -1347,7 +1369,7 @@ const Inner: React.FC<{
                                   <span
                                     data-testid="staffing-shift-ot-badge"
                                     title={`40h+ OT this week: ${shiftOvertimeBas.join(", ")}`}
-                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold tab-num"
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[10px] font-semibold tab-num"
                                     style={{
                                       background: "var(--spark-warn-bg)",
                                       color: "var(--spark-warn-badge-ink)",
@@ -1369,21 +1391,46 @@ const Inner: React.FC<{
                                       : a.certStatus === "uncertified"
                                         ? " · Not brand certified yet"
                                         : "";
-                                return (
+                                return a.isApproved ? (
                                   <span
                                     key={a.ambassadorUuid}
-                                    title={`${a.name}${a.isApproved ? "" : " (pending)"}${certTitle}`}
+                                    title={`${a.name}${certTitle}`}
+                                    className="inline-flex items-center gap-1.5 text-xs font-medium max-w-full"
+                                    style={{ color: "var(--spark-text)" }}
+                                  >
+                                    {a.certStatus === "needs_recert" ? (
+                                      <RotateCw
+                                        size={9}
+                                        strokeWidth={2.4}
+                                        aria-hidden="true"
+                                        className="shrink-0"
+                                        style={{ color: "var(--spark-warn-ink)" }}
+                                      />
+                                    ) : (
+                                      <span
+                                        aria-hidden="true"
+                                        className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                                        style={{
+                                          background:
+                                            a.certStatus === "uncertified"
+                                              ? "var(--spark-orange)"
+                                              : "var(--spark-ok-ink)",
+                                        }}
+                                      />
+                                    )}
+                                    <span className="truncate">
+                                      {shortBaLabel(a.name)}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span
+                                    key={a.ambassadorUuid}
+                                    title={`${a.name} (pending)${certTitle}`}
                                     className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold max-w-full"
                                     style={{
-                                      background: a.isApproved
-                                        ? "var(--spark-lime)"
-                                        : "rgba(255,196,0,0.2)",
-                                      color: a.isApproved
-                                        ? "var(--spark-on-accent)"
-                                        : "var(--spark-gold)",
-                                      border: a.isApproved
-                                        ? "none"
-                                        : "1px solid var(--spark-gold)",
+                                      background: "rgba(255,196,0,0.2)",
+                                      color: "var(--spark-gold)",
+                                      border: "1px solid var(--spark-gold)",
                                     }}
                                   >
                                     <span className="truncate">
@@ -1392,12 +1439,8 @@ const Inner: React.FC<{
                                     {a.certStatus === "certified" ? (
                                       <span
                                         aria-hidden="true"
-                                        className="inline-block w-[5px] h-[5px] rounded-full shrink-0"
-                                        style={{
-                                          background: a.isApproved
-                                            ? "var(--spark-on-accent)"
-                                            : "var(--spark-ok-ink)",
-                                        }}
+                                        className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                                        style={{ background: "var(--spark-ok-ink)" }}
                                       />
                                     ) : a.certStatus === "needs_recert" ? (
                                       <RotateCw
@@ -1409,10 +1452,8 @@ const Inner: React.FC<{
                                     ) : a.certStatus === "uncertified" ? (
                                       <span
                                         aria-hidden="true"
-                                        className="inline-block w-[5px] h-[5px] rounded-full shrink-0"
-                                        style={{
-                                          background: "var(--spark-orange)",
-                                        }}
+                                        className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                                        style={{ background: "var(--spark-orange)" }}
                                       />
                                     ) : null}
                                   </span>
@@ -1426,7 +1467,7 @@ const Inner: React.FC<{
                                   ? toggleSelect(s.eventId)
                                   : openAssign(s)
                               }
-                              className={`mono text-[9px] w-full rounded cursor-pointer transition-opacity ${
+                              className={`mono text-[10px] w-full rounded cursor-pointer transition-opacity ${
                                 !bulkMode && s.isStaffed
                                   ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                                   : ""
@@ -1470,7 +1511,7 @@ const Inner: React.FC<{
                                 type="button"
                                 onClick={() => runRebook(s.eventId)}
                                 disabled={isRebooking}
-                                className={`mono text-[9px] w-full rounded mt-1 cursor-pointer transition-opacity ${
+                                className={`mono text-[10px] w-full rounded mt-1 cursor-pointer transition-opacity ${
                                   s.isStaffed
                                     ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                                     : ""

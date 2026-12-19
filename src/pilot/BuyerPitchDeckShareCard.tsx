@@ -210,7 +210,7 @@ const DecksList: React.FC<
           hasPasscode: Boolean(out.deck.hasPasscode),
         });
         setBanner(
-          "QBR deck ready — open the live interactive slides, copy the link, or export .pptx.",
+          "QBR deck ready. Open live slides, copy the link, or export .pptx.",
         );
         bump();
       },
@@ -241,14 +241,14 @@ const DecksList: React.FC<
       setLastDeck({ token, url, hasPasscode: hasCode });
     } catch {
       setLastDeck({ token, url, hasPasscode: hasCode });
-      setBanner("Copy failed — link shown below.");
+      setBanner("Copy failed. Link shown below.");
     }
   };
 
   const handleExportPptx = async (token: string, hasCode: boolean) => {
     if (hasCode) {
       setBanner(
-        "This deck is passcode-protected — open the live deck link, unlock it, and click Download .pptx there.",
+        "Deck is passcode-protected. Open the live link, unlock, and download .pptx.",
       );
       return;
     }
@@ -258,7 +258,7 @@ const DecksList: React.FC<
       const { status, payload } = await fetchPublicPitchPayload(token);
       if (status < 200 || status >= 300 || !payload || payload.locked) {
         setBanner(
-          "Could not export .pptx directly — open the live deck link to export.",
+          "Could not export .pptx directly. Open the live deck link instead.",
         );
         return;
       }
@@ -502,7 +502,7 @@ const DecksList: React.FC<
           </div>
         ) : (
           <p className="text-[11px]" style={META}>
-            No photos pinned yet — pin shelf & demo shots on the Photo Wall to
+            No photos pinned yet. Pin shelf and demo shots on the Photo Wall to
             include visual proof slides automatically.
           </p>
         )}
@@ -589,7 +589,7 @@ const DecksList: React.FC<
         className="space-y-2 pt-3 border-t"
         style={{ borderColor: "var(--spark-border)" }}
       >
-        <p className="text-[11px] uppercase tracking-wider font-semibold" style={META}>
+        <p className="text-xs font-semibold" style={META}>
           Recent buyer decks
         </p>
         {(data.buyerPitchDecks ?? []).length === 0 && (

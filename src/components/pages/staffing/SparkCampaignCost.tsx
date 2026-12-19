@@ -1526,91 +1526,35 @@ const Inner: React.FC<{
           {sortedRows.length > 0 ? (
             <tfoot>
               <tr className="font-bold tab-num">
-                <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
-                >
+                <td className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5">
                   Total
                 </td>
-                <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
-                >
+                <td className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right">
                   {visibleStats.events}
                 </td>
-                <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
-                >
+                <td className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right">
                   {visibleStats.hours.toFixed(1)}
                 </td>
-                <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
-                >
+                <td className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right">
                   {money(visibleStats.labor)}
                 </td>
-                <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
-                >
+                <td className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right">
                   {money(visibleStats.spend)}
                 </td>
-                <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
-                >
+                <td className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right">
                   {money(visibleStats.totalCost)}
                 </td>
-                <td
-                  className="sticky bottom-0 z-10"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
-                />
-                <td
-                  className="sticky bottom-0 z-10"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
-                />
-                <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
-                >
+                <td className="sticky bottom-0 z-10 spark-sticky-tfoot-cell" />
+                <td className="sticky bottom-0 z-10 spark-sticky-tfoot-cell" />
+                <td className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right">
                   {visibleStats.revenue != null
                     ? money(visibleStats.revenue)
                     : "—"}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right whitespace-nowrap"
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right whitespace-nowrap"
                   style={{
                     color: totalMarginColor,
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
                   }}
                 >
                   {visibleStats.margin != null ? (
@@ -1627,14 +1571,12 @@ const Inner: React.FC<{
                   )}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right whitespace-nowrap"
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right whitespace-nowrap"
                   style={{
                     color:
                       visibleStats.unbilledEventsCount > 0
                         ? "var(--spark-orange)"
                         : "var(--spark-text-meta)",
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
                   }}
                 >
                   {visibleStats.unbilledEventsCount > 0 ? (

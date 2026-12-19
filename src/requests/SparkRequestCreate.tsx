@@ -1581,14 +1581,14 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
         id: "request-field-address",
         label: "Address",
         message:
-          "Address is required — include the street, city, state, and zip.",
+          "Address is required. Include street, city, state, and ZIP.",
       });
     } else if (!/\b\d{5}\b/.test(address)) {
       items.push({
         id: "request-field-address",
         label: "Full address (with ZIP)",
         message:
-          "Enter the full address — street, city, state, and ZIP. Start typing and pick a Google suggestion.",
+          "Enter the full street, city, state, and ZIP using a Google suggestion.",
       });
     }
     if (multiDateEvent) {
@@ -1635,7 +1635,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
         id: "request-field-scheduling",
         label: "Scheduling status",
         message:
-          "Pick a scheduling status — already scheduled, or needs scheduling.",
+          "Pick a scheduling status: already scheduled or needs scheduling.",
       });
     }
     if (isTorch && !torchActivationOk) {
@@ -1663,7 +1663,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       items.push({
         id: "request-field-torch-nonactive",
         label: "Non-active product",
-        message: "Pick whether non-active product is required — Yes or No.",
+        message: "Pick whether non-active product is required: Yes or No.",
       });
     }
     return items;
@@ -2281,7 +2281,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       // string to pull a state code, so an empty address would silently
       // produce an unroutable request.
       showAlert(
-        "Address is required — include the street, city, state, and zip.",
+        "Address is required. Include street, city, state, and ZIP.",
         "warning",
       );
       return;
@@ -2293,7 +2293,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       // fills street/city/state/ZIP. The 5-digit ZIP is the completeness
       // signal (same gate as the public form).
       showAlert(
-        "Enter the full address — street, city, state, and ZIP. Start typing and pick a Google suggestion.",
+        "Enter the full street, city, state, and ZIP using a Google suggestion.",
         "warning",
       );
       return;
@@ -2302,13 +2302,13 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
     // but never blocks submit. Tenants like Borjomi don't track it.
     if (!schedulingStatus) {
       showAlert(
-        "Pick a scheduling status — already scheduled, or needs scheduling.",
+        "Pick a scheduling status: already scheduled or needs scheduling.",
         "warning",
       );
       return;
     }
     if (isTorch && showTorchNonActiveFields && !nonActiveProductRequired) {
-      showAlert("Pick whether non-active product is required — Yes or No.", "warning");
+      showAlert("Pick whether non-active product is required: Yes or No.", "warning");
       return;
     }
     if (coBrandSiblings.length > 0 && coBrandBlocker(multiBrand, coBrandSelection)) {
@@ -2367,7 +2367,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
         ? torchActivationNoteLines(selectedRequestTypeName, torchActivationValues)
         : []),
       submitSlots.length > 1
-        ? `Bulk submission — ${submitSlots.length} visits at this venue.`
+        ? `Bulk submission: ${submitSlots.length} visits at this venue.`
         : null,
     ]
       .filter(Boolean)
@@ -2589,7 +2589,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       const why = failureReasons.length
         ? failureReasons.join(" · ")
         : "Try again.";
-      showAlert(`All submissions failed — ${why}`, "error");
+      showAlert(`All submissions failed: ${why}`, "error");
     }
   };
 
@@ -2632,8 +2632,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             className="text-sm mt-1.5"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            Auto-routed to your Ignite regional manager for approval, staffing,
-            and scheduling.
+            Routed to your regional manager for approval.
           </p>
           {activationPlanId ? (
             <p
@@ -2902,7 +2901,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                   selectVenueSuggestion(venueMatches[activeVenueIdx]);
                 }
               }}
-              placeholder="Search store, city, or address — Account Map & repeat doors appear"
+              placeholder="Search store, city, or address"
               required
               autoComplete="off"
               role="combobox"
@@ -3054,15 +3053,15 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                   if (match) setTimezoneId(String(match.id));
                 }
               }}
-              placeholder="Start typing — Google suggestions appear"
+              placeholder="Start typing for Google suggestions"
               style={inputStyle}
             />
             <p
               className="text-xs mt-1.5"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              Full street, city, state, zip — used to route to the
-              right territory manager and to set the venue timezone.
+              Full street, city, state, and ZIP for manager routing and venue
+              timezone.
             </p>
           </div>
 
@@ -3153,8 +3152,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 className="text-xs mt-1.5"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                Auto-fills from the address — venue local time, not your
-                browser.
+                Auto-fills from the address in venue local time.
               </p>
             </div>
             <div id="request-field-type">
@@ -3309,7 +3307,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                       placeholder={
                         picked
                           ? picked.name
-                          : "— Optional — type to search or add"
+                          : "Optional. Type to search or add"
                       }
                       onFocus={() => {
                         setDistributorOpen(true);
@@ -3464,8 +3462,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 className="text-xs mt-1"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                Optional — the retailer's store number helps the BA find
-                the right location.
+                Optional. Helps the BA find the right location.
               </p>
             </div>
           )}
@@ -3488,8 +3485,8 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                     className="text-xs mt-0.5 m-0"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
-                    Optional — schedule a recurring weekly or biweekly series at
-                    this venue with DST-safe times.
+                    Optional. Schedule a weekly or biweekly series at this
+                    venue with DST-safe times.
                   </p>
                 </div>
               </div>
@@ -4069,7 +4066,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 </div>
               ) : (
                 <p className="mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
-                  Optional — select featured SKUs
+                  Optional. Select featured SKUs.
                 </p>
               )}
             </div>

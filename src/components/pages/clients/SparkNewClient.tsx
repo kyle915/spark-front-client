@@ -305,7 +305,7 @@ export default function SparkNewClient() {
         throw new Error(result.message || "Preview failed.");
       }
       setPreview(result.preview);
-      showAlert("Preview ready — nothing was written yet.", "success");
+      showAlert("Preview ready. Nothing written yet.", "success");
     } catch (err) {
       showAlert(`Preview failed: ${(err as Error).message}`, "error");
     } finally {
@@ -383,12 +383,12 @@ export default function SparkNewClient() {
             inviteNote = ` Invite sent to ${cleanPrimaryEmail}.`;
             setupConfirmations.push(`Primary contact invited: ${cleanPrimaryEmail}.`);
           } else {
-            const msg = `Invite did not send to ${cleanPrimaryEmail}: ${invite.inviteUser.message} — invite manually from People.`;
+            const msg = `Invite did not send to ${cleanPrimaryEmail}: ${invite.inviteUser.message}. Invite manually from People.`;
             inviteNote = ` ${msg}`;
             setupWarnings.push(msg);
           }
         } catch (err) {
-          const msg = `Invite did not send to ${cleanPrimaryEmail}: ${(err as Error).message} — invite manually from People.`;
+          const msg = `Invite did not send to ${cleanPrimaryEmail}: ${(err as Error).message}. Invite manually from People.`;
           inviteNote = ` ${msg}`;
           setupWarnings.push(msg);
         }
@@ -412,7 +412,7 @@ export default function SparkNewClient() {
           setupConfirmations.push("Brand Kit summary, talking points & notes saved.");
         } catch (err) {
           setupWarnings.push(
-            `Brand Kit notes could not be saved: ${(err as Error).message} — update in Brand Kit.`,
+            `Brand Kit notes could not be saved: ${(err as Error).message}. Update in Brand Kit.`,
           );
         }
       }
@@ -500,17 +500,17 @@ export default function SparkNewClient() {
               );
             } else {
               setupWarnings.push(
-                `Could not assign ${cleanRmmEmail} as default RMM: ${rmmAssign.setDefaultExternalRmm?.message || "unknown error"} — finish in People → Notifications & Routing.`,
+                `Could not assign ${cleanRmmEmail} as default RMM: ${rmmAssign.setDefaultExternalRmm?.message || "unknown error"}. Finish in People → Notifications & Routing.`,
               );
             }
           } else if (rmmInvited) {
             setupConfirmations.push(
-              `Default RMM invite sent to ${cleanRmmEmail} — finish routing assignment in People → Notifications & Routing.`,
+              `Default RMM invite sent to ${cleanRmmEmail}. Finish routing assignment in People → Notifications & Routing.`,
             );
           }
         } catch (err) {
           setupWarnings.push(
-            `Default RMM setup for ${cleanRmmEmail} did not complete: ${(err as Error).message} — finish in People → Notifications & Routing.`,
+            `Default RMM setup for ${cleanRmmEmail} did not complete: ${(err as Error).message}. Finish in People → Notifications & Routing.`,
           );
         }
       }
@@ -535,12 +535,12 @@ export default function SparkNewClient() {
             setupConfirmations.push("Linked Google Sheet saved to workspace.");
           } else {
             setupWarnings.push(
-              `Linked Google Sheet did not save to backend: ${sheetResp.setLinkedSheet?.message || "unknown error"} — update in Settings.`,
+              `Linked Google Sheet did not save to backend: ${sheetResp.setLinkedSheet?.message || "unknown error"}. Update in Settings.`,
             );
           }
         } catch (err) {
           setupWarnings.push(
-            `Linked Google Sheet did not save to backend: ${(err as Error).message} — update in Settings.`,
+            `Linked Google Sheet did not save to backend: ${(err as Error).message}. Update in Settings.`,
           );
         }
         try {
@@ -562,7 +562,7 @@ export default function SparkNewClient() {
           );
         } catch (err) {
           setupWarnings.push(
-            `Default Field Marketing markets could not be saved: ${(err as Error).message} — finish in Account & Billing.`,
+            `Default Field Marketing markets could not be saved: ${(err as Error).message}. Finish in Account & Billing.`,
           );
         }
       }
@@ -580,7 +580,7 @@ export default function SparkNewClient() {
           );
         } catch (err) {
           setupWarnings.push(
-            `Preview data could not be seeded: ${(err as Error).message} — retry from Account & Billing.`,
+            `Preview data could not be seeded: ${(err as Error).message}. Retry from Account & Billing.`,
           );
         }
       }
@@ -659,15 +659,15 @@ export default function SparkNewClient() {
     <Layout>
       <div className="space-y-6 max-w-3xl" style={{ paddingBottom: "6rem" }}>
         <div>
-          <p className="mono text-[10px]" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}>
-            ONBOARDING · NEW BRAND
+          <p className="text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
+            Onboarding · New brand
           </p>
           <h1 className="display text-4xl font-bold mt-2" style={{ letterSpacing: "-0.04em" }}>
             Launch a client
           </h1>
           <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
             Launch a new client workspace with defaults, recap template, and
-            brand kit. Preview everything before it goes live — requests stay
+            brand kit. Preview everything before launch. Requests stay
             Pending and recaps still need admin approval.
           </p>
         </div>
@@ -678,26 +678,25 @@ export default function SparkNewClient() {
               key={s}
               type="button"
               onClick={() => i < stepIndex && setStep(s)}
-              className="mono text-[10px] px-3 py-2 rounded-full"
+              className="text-xs font-medium px-3 py-1.5 rounded-full"
               style={{
-                letterSpacing: "0.12em",
                 background: s === step ? "var(--spark-lime)" : "var(--spark-card)",
                 color: s === step ? "var(--spark-on-accent)" : "rgba(var(--spark-ink-rgb),0.6)",
                 border: "1px solid var(--spark-border)",
               }}
             >
-              {i + 1} · {stepLabel(s).toUpperCase()}
+              {i + 1} · {stepLabel(s)}
             </button>
           ))}
         </div>
 
         {launched ? (
           <div className="spark-card p-6 space-y-4">
-            <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}>
-              LIVE · {launched.tenantName.toUpperCase()}
+            <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>
+              Live · {launched.tenantName}
             </p>
             <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
-              Standing walk-up code <strong>{launched.checkinCode}</strong> — minted
+              Standing walk-up code <strong>{launched.checkinCode}</strong>, minted
               once and never rotated. Share the link or QR with the field team.
             </p>
             <CheckinQr url={launched.checkinUrl} downloadName={`${launched.checkinCode}-checkin-qr.png`} />
@@ -707,13 +706,12 @@ export default function SparkNewClient() {
             </div>
             {launched.setupConfirmations.length > 0 ? (
               <div
-                className="rounded-xl p-3.5 space-y-1 text-xs"
+                className="rounded-lg p-3.5 space-y-1 text-xs"
                 style={{
                   background: "var(--spark-surface-2, rgba(128,128,128,0.06))",
-                  border: "1px solid var(--spark-border)",
                 }}
               >
-                <p className="label-mini m-0">POST-LAUNCH SETUP</p>
+                <p className="label-mini m-0">Post-launch setup</p>
                 <ul className="m-0 pl-4 space-y-0.5" style={{ color: "var(--spark-text-secondary)" }}>
                   {launched.setupConfirmations.map((line) => (
                     <li key={line}>{line}</li>
@@ -745,7 +743,7 @@ export default function SparkNewClient() {
                     );
                   navigate("/");
                 }}
-                className="px-5 py-3 rounded-2xl text-sm font-semibold cursor-pointer"
+                className="px-5 py-3 rounded-lg text-sm font-semibold cursor-pointer"
                 style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
               >
                 Open Brand Workspace →
@@ -753,7 +751,7 @@ export default function SparkNewClient() {
               <Link
                 to={`/clients/${launched.tenantId}?tab=billing`}
                 data-testid="launch-open-billing-link"
-                className="px-5 py-3 rounded-2xl text-sm font-semibold inline-flex items-center"
+                className="px-5 py-3 rounded-lg text-sm font-semibold inline-flex items-center"
                 style={{
                   background: "transparent",
                   border: "1px solid var(--spark-border)",
@@ -765,7 +763,7 @@ export default function SparkNewClient() {
               <button
                 type="button"
                 onClick={() => navigate("/clients")}
-                className="px-5 py-3 rounded-2xl text-sm font-semibold cursor-pointer"
+                className="px-5 py-3 rounded-lg text-sm font-semibold cursor-pointer"
                 style={{
                   background: "transparent",
                   border: "1px solid var(--spark-border)",
@@ -780,16 +778,15 @@ export default function SparkNewClient() {
           <>
             {step === "basics" && (
               <div className="spark-card p-6 space-y-5">
-                <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}>01 · BRAND BASICS</p>
+                <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>01 · Brand basics</p>
                 <div
-                  className="rounded-2xl p-4 space-y-2.5"
+                  className="rounded-lg p-4 space-y-2.5"
                   style={{
                     background: "var(--spark-surface-2, rgba(128,128,128,0.06))",
-                    border: "1px solid var(--spark-border)",
                   }}
                 >
-                  <p className="mono text-[10px] m-0" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-                    1-CLICK AI BRAND ONBOARDING
+                  <p className="text-xs font-semibold m-0" style={{ color: "var(--spark-text-meta)" }}>
+                    1-click AI brand onboarding
                   </p>
                   <p className="text-xs m-0" style={{ color: "var(--spark-text-secondary)" }}>
                     Paste the brand&apos;s website URL to auto-draft its name, starter SKU catalog, target MSRP, talking points, and shelf competitors.
@@ -830,7 +827,7 @@ export default function SparkNewClient() {
                     <label className="label-mini block mb-1.5">Exact slug *</label>
                     <input style={inputStyle} value={draft.slug} onChange={(e) => set("slug", e.target.value)} placeholder="acme-beverage" />
                     {slugError && <p className="text-xs mt-1" style={{ color: "var(--spark-orange)" }}>{slugError}</p>}
-                    <p className="mono text-[10px] mt-1" style={{ color: "var(--spark-text-meta)" }}>RESOLVED EXACTLY — NEVER A SUBSTRING MATCH.</p>
+                    <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>Matched exactly, never by substring.</p>
                   </div>
                   <div>
                     <label className="label-mini block mb-1.5">Logo URL (optional)</label>
@@ -849,10 +846,10 @@ export default function SparkNewClient() {
 
             {step === "template" && (
               <div className="spark-card p-6 space-y-5">
-                <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}>02 · CLONE RECAP TEMPLATE</p>
+                <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>02 · Clone recap template</p>
                 <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
                   Pick a donor tenant&apos;s recap form. Fields, photo buckets, and
-                  location mode are cloned onto the new tenant — the donor is
+                  location mode are cloned onto the new tenant. The donor is
                   never changed. Products Sampled (and any other product picker)
                   is filled from the new catalog, never the donor&apos;s products.
                   Label swaps also apply to choice options.
@@ -860,7 +857,7 @@ export default function SparkNewClient() {
                 <div>
                   <label className="label-mini block mb-1.5">Donor template</label>
                   <select style={inputStyle} value={draft.donorTemplateId} onChange={(e) => set("donorTemplateId", e.target.value)}>
-                    <option value="">No donor — start blank</option>
+                    <option value="">No donor (start blank)</option>
                     {donors.map((d) => (
                       <option key={d.templateId} value={String(d.templateId)}>
                         {d.tenantName} · {d.templateName} ({d.eventType}, {d.fieldCount} fields)
@@ -882,10 +879,10 @@ export default function SparkNewClient() {
 
             {step === "catalog" && (
               <div className="spark-card p-6 space-y-5">
-                <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}>03 · PRODUCT CATALOG</p>
+                <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>03 · Product catalog</p>
                 <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
                   Paste a CSV (name, sku, image_url) or a Shopify collection
-                  JSON. Imports are idempotent by SKU — re-running adds
+                  JSON. Imports are idempotent by SKU. Re-running adds
                   nothing. Only paste SKUs that really exist.
                 </p>
                 <div>
@@ -927,7 +924,7 @@ export default function SparkNewClient() {
 
             {step === "walkup" && (
               <div className="spark-card p-6 space-y-5">
-                <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}>04 · STANDING WALK-UP CODE</p>
+                <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>04 · Standing walk-up code</p>
                 <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
                   One durable code, minted once at launch and never rotated.
                   If this slug already has a code, launch keeps it.
@@ -936,8 +933,8 @@ export default function SparkNewClient() {
                   <label className="label-mini block mb-1.5">Code prefix (1–4 characters)</label>
                   <input style={inputStyle} value={draft.codePrefix} onChange={(e) => set("codePrefix", e.target.value.toUpperCase())} placeholder={deriveCodePrefix(draft.slug, draft.name)} maxLength={4} />
                 </div>
-                <p className="mono text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
-                  WILL SERVE https://client.igniteproductions.co/checkin/{(draft.codePrefix || deriveCodePrefix(draft.slug, draft.name) || "SP")}-XXXXXX
+                <p className="mono text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                  Serves https://client.igniteproductions.co/checkin/{(draft.codePrefix || deriveCodePrefix(draft.slug, draft.name) || "SP")}-XXXXXX
                 </p>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
@@ -962,7 +959,7 @@ export default function SparkNewClient() {
 
             {step === "review" && (
               <div className="spark-card p-6 space-y-5">
-                <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}>05 · PREVIEW & LAUNCH</p>
+                <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>05 · Preview &amp; launch</p>
                 {!preview ? (
                   <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
                     Render the check-in/recap form for {draft.name || "the new tenant"} before
@@ -972,7 +969,7 @@ export default function SparkNewClient() {
                   <div className="space-y-4 text-sm">
                     {preview.existingTenant && (
                       <p style={{ color: "var(--spark-orange)" }}>
-                        Slug already belongs to {preview.existingTenant.name} — launch
+                        Slug already belongs to {preview.existingTenant.name}. Launch
                         resumes that tenant{preview.existingCheckinCode ? ` and keeps code ${preview.existingCheckinCode}` : ""}.
                       </p>
                     )}
@@ -997,7 +994,7 @@ export default function SparkNewClient() {
                       </ul>
                     )}
                     {preview.productFields.map((pf) => (
-                      <div key={pf.name} className="rounded-xl p-4" style={{ border: "1px solid var(--spark-border)" }}>
+                      <div key={pf.name} className="pt-3" style={{ borderTop: "1px solid var(--spark-border)" }}>
                         <p className="font-semibold">
                           {pf.name}: {pf.options.length} option{pf.options.length === 1 ? "" : "s"} from the new catalog
                         </p>
@@ -1020,7 +1017,7 @@ export default function SparkNewClient() {
                       </div>
                     ))}
                     {preview.swapChanges.length > 0 && (
-                      <div className="rounded-xl p-4" style={{ border: "1px solid var(--spark-border)" }}>
+                      <div className="pt-3" style={{ borderTop: "1px solid var(--spark-border)" }}>
                         <p className="font-semibold">Label swaps</p>
                         <ul className="mt-2 space-y-1" style={{ color: "var(--spark-text-secondary)" }}>
                           {preview.swapChanges.map((c) => (
@@ -1033,7 +1030,7 @@ export default function SparkNewClient() {
                       </div>
                     )}
                     {preview.sections.map((section) => (
-                      <div key={section.name} className="rounded-xl p-4" style={{ border: "1px solid var(--spark-border)" }}>
+                      <div key={section.name} className="pt-3" style={{ borderTop: "1px solid var(--spark-border)" }}>
                         <p className="font-semibold">{section.name}</p>
                         <ul className="mt-2 space-y-1" style={{ color: "var(--spark-text-secondary)" }}>
                           {section.fields.map((f) => (
@@ -1053,14 +1050,13 @@ export default function SparkNewClient() {
                   </div>
                 )}
                 <div
-                  className="rounded-2xl p-4 space-y-3"
+                  className="rounded-lg p-4 space-y-3"
                   style={{
                     background: "var(--spark-surface-2, rgba(128,128,128,0.06))",
-                    border: "1px solid var(--spark-border)",
                   }}
                 >
-                  <p className="mono text-[10px] m-0" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-                    OPTIONAL POST-LAUNCH SETUP (OPS)
+                  <p className="text-xs font-semibold m-0" style={{ color: "var(--spark-text-meta)" }}>
+                    Optional post-launch setup
                   </p>
                   <label className="flex items-start gap-2.5 text-sm cursor-pointer">
                     <input
@@ -1106,17 +1102,17 @@ export default function SparkNewClient() {
                         placeholder={"Denver, CO\nAustin, TX\nLos Angeles, CA"}
                         aria-label="Default Field Marketing markets, one per line"
                       />
-                      <p className="mono text-[10px] m-0" style={{ color: "var(--spark-text-meta)" }}>
-                        {parsedFieldMarkets.length} MARKET{parsedFieldMarkets.length === 1 ? "" : "S"} READY (MAX 50). LEAVE BLANK TO CONFIGURE IN ACCOUNT &amp; BILLING AFTER LAUNCH.
+                      <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+                        {parsedFieldMarkets.length} market{parsedFieldMarkets.length === 1 ? "" : "s"} ready (max 50). Leave blank to configure later.
                       </p>
                     </div>
                   ) : null}
                 </div>
                 <div className="flex gap-3 flex-wrap">
-                  <button type="button" onClick={() => void runPreview()} disabled={previewing} className="px-5 py-3 rounded-2xl text-sm font-semibold" style={{ border: "1px solid var(--spark-border)", color: "var(--spark-text)", opacity: previewing ? 0.5 : 1 }}>
+                  <button type="button" onClick={() => void runPreview()} disabled={previewing} className="px-5 py-3 rounded-lg text-sm font-semibold" style={{ border: "1px solid var(--spark-border)", color: "var(--spark-text)", opacity: previewing ? 0.5 : 1 }}>
                     {previewing ? "Previewing…" : "Preview form"}
                   </button>
-                  <button type="button" onClick={() => void onLaunch()} disabled={launching || !preview} className="px-6 py-3 rounded-2xl text-sm font-semibold" style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)", opacity: launching || !preview ? 0.5 : 1 }}>
+                  <button type="button" onClick={() => void onLaunch()} disabled={launching || !preview} className="px-6 py-3 rounded-lg text-sm font-semibold" style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)", opacity: launching || !preview ? 0.5 : 1 }}>
                     {launching ? "Launching…" : "Launch tenant →"}
                   </button>
                 </div>
@@ -1124,11 +1120,11 @@ export default function SparkNewClient() {
             )}
 
             <div className="flex items-center justify-between">
-              <button type="button" onClick={stepIndex === 0 ? () => navigate("/clients") : back} className="mono text-[10px]" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-                ← BACK
+              <button type="button" onClick={stepIndex === 0 ? () => navigate("/clients") : back} className="text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
+                ← Back
               </button>
               {step !== "review" && (
-                <button type="button" onClick={next} className="px-6 py-3 rounded-2xl text-sm font-semibold" style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}>
+                <button type="button" onClick={next} className="px-6 py-3 rounded-lg text-sm font-semibold" style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}>
                   Continue →
                 </button>
               )}

@@ -813,7 +813,7 @@ const ProductSamplesEditor = ({
   if (products.length === 0) {
     return (
       <p className="text-sm" style={muted}>
-        No products are set up for this client yet — add SKUs under Products
+        No products are set up for this client yet. Add SKUs under Products
         to track units sampled.
       </p>
     );
@@ -941,7 +941,7 @@ const ProductSamplesEditor = ({
                 onChange={(e) => onChange(id, e.target.value)}
                 inputMode="numeric"
                 placeholder="0"
-                aria-label={`Units sampled — ${p.name}`}
+                aria-label={`Units sampled for ${p.name}`}
                 className="spark-input w-20 text-right shrink-0 text-sm"
               />
             </div>
@@ -1707,7 +1707,7 @@ const RecapCustomViewInner = ({
             });
             void refreshSidebarCounts(environment, tenantId);
             showAlert(
-              "Recap approved — the requestor and mapped RMM have been emailed.",
+              "Recap approved. Requestor and mapped RMM emailed.",
               "success",
             );
             setApprovePhase("success");
@@ -1810,7 +1810,7 @@ const RecapCustomViewInner = ({
           markRecapReviewedInQueue(uuid, { archived: true });
           void refreshSidebarCounts(environment, tenantId);
           showAlert(
-            "Recap archived — kept as proof, hidden from client.",
+            "Recap archived. Kept as proof and hidden from client.",
             "success",
           );
           onRefresh();
@@ -2943,7 +2943,7 @@ const RecapCustomViewInner = ({
                           setHistoryOpen(true);
                         }}
                         className="chip recap-edited-chip"
-                        title="Admin only — see every staff correction and the BA's original values"
+                        title="Admin only. See staff corrections and original BA values."
                         data-no-print=""
                       >
                         {lastEditedNote} · History
@@ -3921,7 +3921,7 @@ const RecapCustomViewInner = ({
                                 }
                                 className="spark-input w-full text-sm md:text-base"
                               >
-                                <option value="">— Select —</option>
+                                <option value="">Select…</option>
                                 {staleSingle ? (
                                   <option value={staleSingle}>
                                     {staleSingle} (not in template)
@@ -3955,7 +3955,7 @@ const RecapCustomViewInner = ({
                                         }}
                                       >
                                         Selected outside this template (
-                                        {unlistedSelected.length}) — click to
+                                        {unlistedSelected.length}). Click to
                                         unmark
                                       </span>
                                       <button
@@ -4155,10 +4155,9 @@ const RecapCustomViewInner = ({
                     No photos came through from the PDF
                   </p>
                   <p className="text-xs mt-0.5" style={muted}>
-                    The imported Connecteam PDF didn't include any usable event
-                    photos. Upload them here before approving — use the{" "}
-                    <b>Upload</b> button on the right (pick the right section
-                    first — any of this brand's photo sections).
+                    The imported Connecteam PDF didn&apos;t include usable event
+                    photos. Upload them before approving using the{" "}
+                    <b>Upload</b> button on the right.
                   </p>
                 </div>
                 <button
@@ -5455,7 +5454,7 @@ const RecapCustomViewInner = ({
                   label: isArchiving ? "Archiving…" : "Archive",
                   onClick: handleArchive,
                   disabled: isArchiving,
-                  title: "Park this recap — keep proof, hide from client",
+                  title: "Park this recap (keep proof, hide from client)",
                 },
             {
               key: "delete",

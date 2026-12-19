@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-19s85",
+    date: "December 19, 2026",
+    title: "Quieter Typography, Calmer Loading & Cleaner Shared Reports",
+    items: [
+      "Calmer report & pitch styling — Replaced loud all-caps labels and nested rounded boxes across shared buyer decks, store dossiers, plans, and onboarding pages with quieter sentence-case headings, consistent corner radii, and simple divider lines.",
+      "Smoother loading & clearer empty states — Replaced pulsing loading boxes on Reports and KPI cards with subtle directional shimmers, and switched filtered empty views on Recaps and Field Marketing to concise two-line messages with clear reset buttons.",
+      "Crisper copy & fewer competing pills — Shortened page subtitles, trimmed unnecessary punctuation, and switched routine status labels to quiet dots so real exceptions stand out immediately.",
+    ],
+  },
+  {
     id: "2026-12-19s84",
     date: "December 19, 2026",
     title: "More Reliable Account Actions & Automatic Session Refresh",

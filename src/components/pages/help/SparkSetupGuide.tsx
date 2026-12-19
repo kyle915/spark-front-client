@@ -467,11 +467,7 @@ export const SparkSetupGuide: React.FC = () => {
         <SparkPageHeader
           eyebrow="Workspace Playbook · Interactive Setup Guide"
           title="Set up your Spark stack"
-          support={
-            isAdmin
-              ? "Complete your live brand onboarding steps, then explore walkthroughs for Shelf & Voice, Buyer QBR Decks, Friday Saved-View Digests, Outbound Webhooks, Spark MCP, and the admin Sandbox preview."
-              : "Complete your live brand onboarding steps, then explore walkthroughs for Shelf & Voice, Buyer QBR Decks, Friday Saved-View Digests, Outbound Webhooks, and Spark MCP."
-          }
+          support="Onboarding steps and workspace setup walkthroughs."
           action={
             <div className="flex flex-wrap items-center gap-2">
               {isAdmin ? (

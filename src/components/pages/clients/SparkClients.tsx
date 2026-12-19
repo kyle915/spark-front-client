@@ -369,9 +369,8 @@ const Inner: React.FC = () => {
               }}
               role="status"
             >
-              Showing the first {clients.length} of {totalClients} clients — this
-              list is capped, so search only applies to the loaded{" "}
-              {clients.length}. Clients beyond the cap are not shown.
+              Showing the first {clients.length} of {totalClients} clients. This
+              list is capped, so search only covers the loaded {clients.length}.
             </p>
           )}
 
@@ -382,7 +381,10 @@ const Inner: React.FC = () => {
                 body="Use + New client to add one."
               />
             ) : (
-              <SparkEmptyState title="No matches." />
+              <SparkEmptyState
+                title="No matching brands"
+                body="Adjust your search or status filter."
+              />
             )
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">

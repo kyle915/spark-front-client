@@ -231,7 +231,7 @@ const Inner: React.FC = () => {
       );
     } else if (succeeded.length > 0) {
       showAlert(
-        `Approved ${succeeded.length}, failed ${failed.length} — try the rest again.`,
+        `Approved ${succeeded.length}, failed ${failed.length}. Try the rest again.`,
         "warning",
       );
     } else {
@@ -266,7 +266,7 @@ const Inner: React.FC = () => {
       );
     } else if (succeeded.length > 0) {
       showAlert(
-        `Disabled ${succeeded.length}, failed ${failed.length} — try the rest again.`,
+        `Disabled ${succeeded.length}, failed ${failed.length}. Try the rest again.`,
         "warning",
       );
     } else {
@@ -680,7 +680,7 @@ const Inner: React.FC = () => {
                             background: "var(--spark-lime)",
                             color: "var(--spark-on-accent)",
                           }}
-                          title="Approve — BA can now be invited to shifts"
+                          title="Approve so this BA can be invited to shifts"
                         >
                           {pendingId === ambassadorId ? "Working…" : "Approve →"}
                         </button>
@@ -805,7 +805,7 @@ export default function SparkPendingAmbassadors() {
             </span>
           }
           title="Waiting on you"
-          support="Brand ambassadors who created an account but haven't been approved for shifts yet. Approve to unlock — disable if the signup looks bogus."
+          support="Pending ambassador signups awaiting review."
           action={
             <Link to="/people" className="spark-btn-ghost !py-1.5 !px-3 !text-xs no-underline">
               Back to People

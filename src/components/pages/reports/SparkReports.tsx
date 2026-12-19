@@ -253,7 +253,7 @@ const RankedBars: React.FC<{
   <Suspense
     fallback={
       <div
-        className="h-full w-full min-h-[160px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+        className="h-full w-full min-h-[160px] spark-skeleton-bar rounded-[12px]"
         aria-hidden="true"
       />
     }
@@ -408,7 +408,7 @@ const EventsPerWeekChart: React.FC<{
     <Suspense
       fallback={
         <div
-          className="h-full w-full min-h-[200px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+          className="h-full w-full min-h-[200px] spark-skeleton-bar rounded-[12px]"
           aria-hidden="true"
         />
       }
@@ -764,7 +764,7 @@ const FieldPhotos: React.FC<{
       <Suspense
         fallback={
           <div
-            className="min-h-[220px] rounded-lg animate-pulse bg-spark-surface-2"
+            className="min-h-[220px] rounded-lg spark-skeleton-bar"
             aria-hidden="true"
           />
         }
@@ -1791,7 +1791,7 @@ const ShareReadinessGuardrail: React.FC<{
         }}
       >
         <CheckCircle2 size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
-        <span>Ready to share — metrics and photos verified for this window.</span>
+        <span>Ready to share. Metrics and photos verified.</span>
       </div>
     );
   }
@@ -2945,7 +2945,7 @@ function ProgramReportBodyInner({
                         <div className="space-y-3">
                           <div className="space-y-1">
                             <p
-                              className="text-xs font-semibold uppercase tracking-[0.08em] px-2 m-0 text-spark-meta"
+                              className="text-xs font-medium px-2 m-0 text-spark-meta"
                             >
                               Period
                             </p>
@@ -3024,7 +3024,7 @@ function ProgramReportBodyInner({
                             <Suspense
                               fallback={
                                 <div
-                                  className="spark-card min-h-[268px] sm:min-w-[460px] w-full animate-pulse"
+                                  className="spark-card min-h-[268px] sm:min-w-[460px] w-full spark-skeleton-bar"
                                   aria-busy="true"
                                   aria-label="Loading date picker"
                                 />
@@ -3136,7 +3136,7 @@ function ProgramReportBodyInner({
                               <p
                                 className="text-xs m-0 text-spark-meta"
                               >
-                                Pick both dates — showing 90 days until then.
+                                Pick both dates. Showing 90 days.
                               </p>
                             ) : null}
                           </div>
@@ -3230,8 +3230,13 @@ function ProgramReportBodyInner({
                               />
                             ) : hiddenByLens && sec.band ? (
                               <span
-                                className="text-xs font-medium px-1.5 py-0.5 rounded shrink-0 bg-spark-surface-2 text-spark-meta"
+                                className="inline-flex items-center gap-1.5 text-xs font-medium shrink-0 text-spark-meta"
                               >
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                                  style={{ background: "rgba(var(--spark-ink-rgb), 0.35)" }}
+                                  aria-hidden="true"
+                                />
                                 {LENS_LABEL_BY_BAND[sec.band]}
                               </span>
                             ) : null}
@@ -3669,7 +3674,7 @@ function ProgramReportBodyInner({
                     <Suspense
                       fallback={
                         <div
-                          className="min-h-[48px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+                          className="min-h-[48px] spark-skeleton-bar rounded-[12px]"
                           aria-hidden="true"
                         />
                       }
@@ -3828,7 +3833,7 @@ function ProgramReportBodyInner({
                     <Suspense
                       fallback={
                         <div
-                          className="min-h-[240px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+                          className="min-h-[240px] spark-skeleton-bar rounded-[12px]"
                           aria-hidden="true"
                         />
                       }
@@ -3850,7 +3855,7 @@ function ProgramReportBodyInner({
                     <Suspense
                       fallback={
                         <div
-                          className="min-h-[248px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+                          className="min-h-[248px] spark-skeleton-bar rounded-[12px]"
                           aria-hidden="true"
                         />
                       }
@@ -3965,7 +3970,7 @@ function ProgramReportBodyInner({
               <Suspense
                 fallback={
                   <div
-                    className="min-h-[84px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+                    className="min-h-[84px] spark-skeleton-bar rounded-[12px]"
                     aria-hidden="true"
                   />
                 }
@@ -3998,7 +4003,7 @@ function ProgramReportBodyInner({
               <Suspense
                 fallback={
                   <div
-                    className="min-h-[132px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+                    className="min-h-[132px] spark-skeleton-bar rounded-[12px]"
                     aria-hidden="true"
                   />
                 }
@@ -4071,7 +4076,7 @@ function ProgramReportBodyInner({
                   <Suspense
                     fallback={
                       <div
-                        className="min-h-[240px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+                        className="min-h-[240px] spark-skeleton-bar rounded-[12px]"
                         aria-hidden="true"
                       />
                     }
@@ -4146,7 +4151,7 @@ function ProgramReportBodyInner({
                     <Suspense
                       fallback={
                         <div
-                          className="min-h-[240px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+                          className="min-h-[240px] spark-skeleton-bar rounded-[12px]"
                           aria-hidden="true"
                         />
                       }
@@ -4165,7 +4170,7 @@ function ProgramReportBodyInner({
                       <Suspense
                         fallback={
                           <div
-                            className="min-h-[240px] rounded-lg animate-pulse bg-spark-surface-2"
+                            className="min-h-[240px] rounded-lg spark-skeleton-bar"
                             aria-hidden="true"
                           />
                         }
@@ -4294,7 +4299,7 @@ function ProgramReportBodyInner({
                 <Suspense
                   fallback={
                     <div
-                      className="min-h-[180px] animate-pulse rounded-[12px] bg-[var(--spark-surface-2)]"
+                      className="min-h-[180px] spark-skeleton-bar rounded-[12px]"
                       aria-hidden="true"
                     />
                   }
@@ -4307,7 +4312,7 @@ function ProgramReportBodyInner({
                   <Suspense
                     fallback={
                       <div
-                        className="min-h-[220px] rounded-lg animate-pulse bg-spark-surface-2"
+                        className="min-h-[220px] rounded-lg spark-skeleton-bar"
                         aria-hidden="true"
                       />
                     }
@@ -4442,7 +4447,7 @@ function ProgramReportBodyInner({
                     Live Google Sheets sync &amp; Excel Data Pack
                   </p>
                   <p className="text-xs m-0 text-spark-meta">
-                    Push all 8 client-safe tables straight to Google Sheets, download a formatted .xlsx workbook, or connect Looker Studio / Power BI via CSV feeds.
+                    Sync to Google Sheets, Excel, or BI feeds.
                   </p>
                   <Link
                     to="/ai-connector#data-sync"

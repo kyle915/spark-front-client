@@ -1485,8 +1485,8 @@ const Inner: React.FC<{
                 className="text-xs mt-3"
                 style={{ color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))", lineHeight: 1.5 }}
               >
-                Add at least one recap recipient above first — the report has
-                nowhere to send otherwise.
+                Add at least one recap recipient above before turning on the
+                monthly report.
               </p>
             )}
 
@@ -1527,10 +1527,9 @@ const Inner: React.FC<{
                   className="text-xs mt-1"
                   style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))", lineHeight: 1.5 }}
                 >
-                  When on, this client gets a Monday email rollup — this week at
-                  a glance, what's coming up, and anything awaiting their
-                  approval — sent to the recap recipients above. Quiet weeks are
-                  skipped automatically.
+                  When on, this client gets a Monday email rollup with this
+                  week&apos;s recap, upcoming shifts, and pending approvals.
+                  Quiet weeks are skipped.
                 </p>
               </div>
               <InkSwitch
@@ -1546,8 +1545,8 @@ const Inner: React.FC<{
                 className="text-xs mt-3"
                 style={{ color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))", lineHeight: 1.5 }}
               >
-                Add at least one recap recipient above first — the digest has
-                nowhere to send otherwise.
+                Add at least one recap recipient above before turning on the
+                weekly digest.
               </p>
             )}
           </div>
@@ -1615,7 +1614,7 @@ const Inner: React.FC<{
               2. Their historical recaps, requests, and events stay attached
               for audit.
               <br />
-              3. You can re-invite them later with the same email — they'll
+              3. You can re-invite them later with the same email, and they&apos;ll
               keep their history.
             </div>
             <div className="flex justify-end gap-2 mt-5">

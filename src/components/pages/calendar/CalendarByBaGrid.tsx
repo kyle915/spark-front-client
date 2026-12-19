@@ -175,11 +175,8 @@ export const BaShiftCard: React.FC<{
         </span>
         {shift.isLiveNow ? (
           <span
-            className="inline-flex items-center gap-1 px-1 py-0.5 rounded mono text-[10px] font-semibold shrink-0"
-            style={{
-              background: "var(--spark-ok-bg)",
-              color: "var(--spark-ok-ink)",
-            }}
+            className="inline-flex items-center gap-1.5 text-[10px] font-semibold shrink-0"
+            style={{ color: "var(--spark-ok-ink)" }}
           >
             <span className="spark-live-clock-dot" aria-hidden />
             LIVE
@@ -496,24 +493,30 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
           <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
             ·
           </span>
-          <span
-            className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
-            style={
-              summary.openCount > 0
-                ? {
-                    background: "var(--spark-warn-bg)",
-                    color: "var(--spark-warn-badge-ink)",
-                    border: "1px solid var(--spark-warn-border)",
-                  }
-                : {
-                    background: "var(--spark-surface)",
-                    color: "var(--spark-text-meta)",
-                    border: "1px solid var(--spark-border)",
-                  }
-            }
-          >
-            {summary.openCount} open
-          </span>
+          {summary.openCount > 0 ? (
+            <span
+              className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
+              style={{
+                background: "var(--spark-warn-bg)",
+                color: "var(--spark-warn-badge-ink)",
+                border: "1px solid var(--spark-warn-border)",
+              }}
+            >
+              {summary.openCount} open
+            </span>
+          ) : (
+            <span
+              className="inline-flex items-center gap-1.5 text-xs font-medium"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ background: "var(--spark-ok-ink)" }}
+                aria-hidden
+              />
+              {summary.openCount} open
+            </span>
+          )}
           {conflictCount > 0 ? (
             <button
               type="button"
@@ -538,7 +541,7 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
               }
               title={
                 effectiveConflictsOnly
-                  ? "Showing conflicted BAs only — click to show all"
+                  ? "Showing conflicted BAs only. Click to show all."
                   : "Isolate BAs with double-bookings or tight turnarounds"
               }
             >
@@ -848,14 +851,40 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  <SparkIllustration
-                    kind="calendar"
-                    size="sm"
-                    className="mx-auto mb-2.5"
-                  />
-                  {anyFiltersActive
-                    ? "No team members match the current filter for this week."
-                    : "No ambassadors scheduled for this week yet. Click an open shift above to assign a BA."}
+                  {anyFiltersActive ? (
+                    <div className="space-y-1.5 py-2">
+                      <p
+                        className="text-sm font-semibold m-0"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        No team members match these filters
+                      </p>
+                      <p className="text-xs m-0">
+                        Reset the search or status tab to see the full week.
+                      </p>
+                      {hasLocalFilter ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBaFilter("all");
+                            setSearchQuery("");
+                          }}
+                          className="spark-btn-ghost !py-1.5 !px-3 !text-xs mt-2 cursor-pointer"
+                        >
+                          Clear filters
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <>
+                      <SparkIllustration
+                        kind="calendar"
+                        size="sm"
+                        className="mx-auto mb-2.5"
+                      />
+                      No ambassadors scheduled for this week yet. Click an open shift above to assign a BA.
+                    </>
+                  )}
                 </td>
               </tr>
             ) : (
@@ -880,9 +909,9 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                       const conflictInfo = rowConflicts.get(row.ambassadorUuid);
                       const otTooltip =
                         conflictInfo && conflictInfo.crossBrandWeeklyHours > 0
-                          ? `${formatStaffingHours(conflictInfo.totalCombinedWeeklyHours)} total this week (${formatStaffingHours(conflictInfo.visibleWeeklyHours)} here + ${formatStaffingHours(conflictInfo.crossBrandWeeklyHours)} other brands) — 40h+ OT`
+                          ? `${formatStaffingHours(conflictInfo.totalCombinedWeeklyHours)} total this week (${formatStaffingHours(conflictInfo.visibleWeeklyHours)} here + ${formatStaffingHours(conflictInfo.crossBrandWeeklyHours)} other brands). 40h+ OT.`
                           : conflictInfo
-                            ? `${formatStaffingHours(conflictInfo.totalCombinedWeeklyHours)} scheduled this week — 40h+ OT`
+                            ? `${formatStaffingHours(conflictInfo.totalCombinedWeeklyHours)} scheduled this week. 40h+ OT.`
                             : undefined;
                       return (
                     <th
@@ -1197,12 +1226,14 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                   </span>
                   {isToday ? (
                     <span
-                      className="mono text-[10px] font-semibold px-1.5 py-0.5 rounded"
-                      style={{
-                        background: "var(--spark-ok-bg)",
-                        color: "var(--spark-ok-ink)",
-                      }}
+                      className="inline-flex items-center gap-1.5 text-[10px] font-semibold"
+                      style={{ color: "var(--spark-ok-ink)" }}
                     >
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{ background: "var(--spark-ok-ink)" }}
+                        aria-hidden
+                      />
                       TODAY
                     </span>
                   ) : null}

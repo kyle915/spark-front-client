@@ -1204,85 +1204,53 @@ export const EventPnlView: React.FC<{
                 }}
               >
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-left text-xs font-semibold"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-left text-xs font-semibold"
                 >
                   TOTAL
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-left text-xs font-medium"
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-left text-xs font-medium"
                   style={{
                     color: "var(--spark-text-meta)",
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
                   }}
                 >
                   {sortedRows.length}{" "}
                   {sortedRows.length === 1 ? "event" : "events"}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right"
                 >
                   {totals.baCount}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right"
                 >
                   {totals.hours.toFixed(1)}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right"
                 >
                   {money(totals.labor)}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right"
                 >
                   {money(totals.spend)}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right"
                 >
                   {money(totals.total)}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right"
-                  style={{
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
-                  }}
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right"
                 >
                   {totals.hasRevenue ? money(totals.billableRevenue) : "—"}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-right whitespace-nowrap"
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-right whitespace-nowrap"
                   style={{
                     color: marginToneColor,
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
                   }}
                 >
                   {totals.grossMargin != null ? (
@@ -1299,14 +1267,12 @@ export const EventPnlView: React.FC<{
                   )}
                 </td>
                 <td
-                  className="sticky bottom-0 z-10 px-3 py-2.5 text-left mono text-xs font-medium"
+                  className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-left mono text-xs font-medium"
                   style={{
                     color:
                       totals.unbilledCount > 0
                         ? "var(--spark-orange)"
                         : "var(--spark-text-meta)",
-                    background: "var(--spark-surface-2, var(--spark-surface))",
-                    boxShadow: "inset 0 1px 0 var(--spark-border)",
                   }}
                 >
                   {totals.unbilledCount > 0

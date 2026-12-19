@@ -342,7 +342,7 @@ const LineItemEditor: React.FC<{
                 type="text"
                 value={l.description}
                 onChange={(e) => update(l.key, { description: e.target.value })}
-                placeholder="e.g. Field activation — 4 events"
+                placeholder="e.g. Field activation, 4 events"
                 aria-label="Line item description"
                 className="w-full px-3.5 py-2.5 rounded-xl text-sm"
                 style={inputStyle}
@@ -675,7 +675,7 @@ const InvoiceFormModal: React.FC<{
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
-              placeholder="Payment terms, PO number, thank-you note — shown on the invoice."
+              placeholder="Payment terms, PO number, or note shown on the invoice."
               className="w-full px-3.5 py-2.5 rounded-xl text-sm"
               style={inputStyle}
             />
@@ -775,7 +775,7 @@ const InvoiceRow: React.FC<{
       showAlert("Invoice link copied.", "success");
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      showAlert("Couldn't reach the clipboard — copy the link manually.", "warning");
+      showAlert("Couldn't reach the clipboard. Copy the link manually.", "warning");
     }
   };
 
@@ -801,7 +801,7 @@ const InvoiceRow: React.FC<{
         "success",
       );
     } catch {
-      showAlert("Couldn't reach the clipboard — copy manually.", "warning");
+      showAlert("Couldn't reach the clipboard. Copy it manually.", "warning");
     }
   };
 
@@ -1795,7 +1795,7 @@ const BillingLedgerBody: React.FC<{
               ),
               note:
                 kpis.overdueCount > 0
-                  ? `${kpis.overdueCount} past due — follow up`
+                  ? `${kpis.overdueCount} past due`
                   : "Zero overdue invoices",
               title: "Filter to overdue invoices",
             },
@@ -3311,15 +3311,10 @@ export default function SparkBilling() {
           title="Invoices"
           support={
             readOnly ? (
-              <>
-                View issued invoices for your brand&apos;s campaigns &amp;
-                activations, inspect line items, and download PDF copies.
-              </>
+              "Issued invoices, line items, and PDFs."
             ) : (
               <>
-                Bill clients for campaigns &amp; activations, track open and
-                overdue balances, and share invoice links. Vendor payouts to BAs
-                live in{" "}
+                Client invoices and balances. Payouts live in{" "}
                 <Link
                   to="/payments"
                   className="font-medium underline underline-offset-2"

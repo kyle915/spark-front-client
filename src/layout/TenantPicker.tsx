@@ -50,11 +50,11 @@ import {
  */
 
 const sectionLabel =
-  "sticky top-0 z-[1] px-2.5 py-1.5 text-[11px] font-medium backdrop-blur-sm";
+  "sticky top-0 z-[1] px-2.5 py-1.5 text-[11px] font-medium";
 
 const sectionLabelStyle: React.CSSProperties = {
   color: "var(--spark-text-meta)",
-  background: "color-mix(in srgb, var(--spark-surface) 94%, transparent)",
+  background: "var(--spark-surface)",
 };
 
 export interface WorkspaceSwitcherViewProps {
@@ -614,10 +614,9 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
           }}
         >
           <div
-            className="sticky top-0 z-[2] p-1 mb-1 backdrop-blur-sm"
+            className="sticky top-0 z-[2] p-1 mb-1"
             style={{
-              background:
-                "color-mix(in srgb, var(--spark-surface) 96%, transparent)",
+              background: "var(--spark-surface)",
             }}
           >
             <input

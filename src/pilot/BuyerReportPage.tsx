@@ -1899,7 +1899,7 @@ const BuyerReportBody: React.FC<{
                   Recipients
                 </span>
                 <p className="text-xs m-0" style={META}>
-                  Optional override — leave blank to send to brand admins and
+                  Optional override. Leave blank to send to brand admins and
                   finance reviewers.
                 </p>
                 <input
@@ -2806,7 +2806,7 @@ export const BuyerReportPage: React.FC = () => {
       <SparkPageHeader
         eyebrow={`Weekly buyer & budget view · ${tenantName}`}
         title="Store performance, recommendations & actions"
-        support="Store-level velocity, POS lift, and actionable field recommendations for retail buyers."
+        support="Store velocity, POS lift, and next-step notes."
         action={
           <div className="flex items-center gap-2 flex-wrap">
             <PresentModeControl />
