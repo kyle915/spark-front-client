@@ -111,19 +111,27 @@ export function useAllEventPages(
     (async () => {
       let cursor: string | null = info.endCursor ?? null;
       let more = info.hasNextPage;
+      const seenCursors = new Set<string>();
       const pages: EventNode[][] = [];
       for (let page = 1; more && cursor && page < EVENTS_MAX_PAGES; page += 1) {
-        const res = await fetchQuery<EventsQueryType>(
-          environment,
-          EventsQuery,
-          { first: pageSize, after: cursor, filters },
-          { fetchPolicy: "network-only" },
-        ).toPromise();
+        if (seenCursors.has(cursor)) break;
+        seenCursors.add(cursor);
+        const res: EventsQueryType["response"] | undefined =
+          await fetchQuery<EventsQueryType>(
+            environment,
+            EventsQuery,
+            { first: pageSize, after: cursor, filters },
+            { fetchPolicy: "network-only" },
+          ).toPromise();
         if (cancelled) return;
         if (!res) break;
-        pages.push(nodesOf(res.events));
+        const pageNodes = nodesOf(res.events);
+        if (pageNodes.length === 0) break;
+        pages.push(pageNodes);
         setRest([...pages]);
-        cursor = res.events.pageInfo.endCursor ?? null;
+        const nextCursor = res.events.pageInfo.endCursor ?? null;
+        if (!nextCursor || nextCursor === cursor) break;
+        cursor = nextCursor;
         more = res.events.pageInfo.hasNextPage;
       }
       if (!cancelled) setLoadingMore(false);

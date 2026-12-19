@@ -8,7 +8,7 @@
 
 import React, { Suspense, useMemo } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ExternalLink } from "lucide-react";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -83,15 +83,23 @@ const Inner: React.FC = () => {
         title="Ambassador payroll"
         support="Brand Ambassador payouts run through Wingspan. Spark reflects recent pay cycles — open Payments for individual disbursements."
         action={
-          <a
-            href="https://app.wingspan.app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="spark-btn-ghost inline-flex items-center gap-1.5"
-          >
-            <span>Open Wingspan</span>
-            <ExternalLink size={13} strokeWidth={1.9} aria-hidden="true" />
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/pnl"
+              className="spark-btn-ghost inline-flex items-center gap-1.5"
+            >
+              <span>Review Event P&amp;L →</span>
+            </Link>
+            <a
+              href="https://app.wingspan.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="spark-btn-ghost inline-flex items-center gap-1.5"
+            >
+              <span>Open Wingspan</span>
+              <ExternalLink size={13} strokeWidth={1.9} aria-hidden="true" />
+            </a>
+          </div>
         }
       />
 

@@ -14,7 +14,9 @@ import {
   useState,
 } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { fetchQuery } from "relay-runtime";
+import { fetchQuery, graphql } from "relay-runtime";
+import type { SparkPeopleDeleteUserMutation as DeleteUserMutationType } from "./__generated__/SparkPeopleDeleteUserMutation.graphql";
+import type { SparkPeopleRequestMagicLinkMutation as RequestMagicLinkMutationType } from "./__generated__/SparkPeopleRequestMagicLinkMutation.graphql";
 import environment from "@/api/relay/environment";
 import { Link, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
@@ -50,6 +52,24 @@ import {
   DefaultRmmSelector,
   PeopleTabsSwitcher,
 } from "./peopleRoutingControls";
+
+const SparkPeopleDeleteUserMutation = graphql`
+  mutation SparkPeopleDeleteUserMutation($input: DeleteUserInput!) {
+    deleteUser(input: $input) {
+      success
+      message
+    }
+  }
+`;
+
+const SparkPeopleRequestMagicLinkMutation = graphql`
+  mutation SparkPeopleRequestMagicLinkMutation($input: RequestMagicLinkInput!) {
+    requestMagicLink(input: $input) {
+      success
+      message
+    }
+  }
+`;
 
 const SparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 const ComplianceQueuePanel = lazy(() =>
@@ -676,51 +696,44 @@ const Inner: React.FC<{
     });
   };
 
-  const confirmRemove = async () => {
+  const [commitDeleteUser] = useMutation<DeleteUserMutationType>(
+    SparkPeopleDeleteUserMutation,
+  );
+  const [commitRequestMagicLink] = useMutation<RequestMagicLinkMutationType>(
+    SparkPeopleRequestMagicLinkMutation,
+  );
+
+  const confirmRemove = () => {
     if (!removing) return;
+    const target = removing;
     setRemoveBusy(true);
-    try {
-      const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `JWT ${useAuthStore.getState().token ?? localStorage.getItem("@token") ?? ""}`,
-        },
-        body: JSON.stringify({
-          query: `
-            mutation DeleteUser($input: DeleteUserInput!) {
-              deleteUser(input: $input) {
-                success
-                message
-              }
-            }
-          `,
-          variables: { input: { userId: removing.id } },
-        }),
-      });
-      const json = await res.json();
-      const r = json?.data?.deleteUser;
-      if (json.errors?.length || !r?.success) {
-        showAlert(
-          `Couldn't remove ${removing.name}: ${
-            r?.message ?? json.errors?.[0]?.message ?? "unknown error"
-          }`,
-          "error",
-        );
-        return;
-      }
-      setRemovedIds((prev) => {
-        const next = new Set(prev);
-        next.add(removing.id);
-        return next;
-      });
-      showAlert(`${removing.name} removed.`, "success");
-      setRemoving(null);
-    } catch (e) {
-      showAlert(`Remove failed: ${(e as Error).message}`, "error");
-    } finally {
-      setRemoveBusy(false);
-    }
+    commitDeleteUser({
+      variables: { input: { userId: target.id } },
+      onCompleted: (res, errors) => {
+        setRemoveBusy(false);
+        const r = res?.deleteUser;
+        if (errors?.length || !r?.success) {
+          showAlert(
+            `Couldn't remove ${target.name}: ${
+              r?.message ?? errors?.[0]?.message ?? "unknown error"
+            }`,
+            "error",
+          );
+          return;
+        }
+        setRemovedIds((prev) => {
+          const next = new Set(prev);
+          next.add(target.id);
+          return next;
+        });
+        showAlert(`${target.name} removed.`, "success");
+        setRemoving(null);
+      },
+      onError: (err) => {
+        setRemoveBusy(false);
+        showAlert(`Remove failed: ${err.message}`, "error");
+      },
+    });
   };
 
   const selectedDefaultRmm = useMemo(
@@ -739,44 +752,32 @@ const Inner: React.FC<{
     recapRecipientCount === 1 ? "" : "s"
   } · ${activeDigestCount} digest${activeDigestCount === 1 ? "" : "s"} active`;
 
-  const handleResendMagicLink = async (email: string) => {
-    try {
-      const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `JWT ${useAuthStore.getState().token ?? localStorage.getItem("@token") ?? ""}`,
+  const handleResendMagicLink = (email: string) => {
+    commitRequestMagicLink({
+      variables: {
+        input: {
+          email,
+          // Admin-frontend magic-link entry.
+          redirect: "/",
         },
-        body: JSON.stringify({
-          query: `
-            mutation RequestMagicLink($input: RequestMagicLinkInput!) {
-              requestMagicLink(input: $input) { success message }
-            }
-          `,
-          variables: {
-            input: {
-              email,
-              // Admin-frontend magic-link entry.
-              redirect: "/",
-            },
-          },
-        }),
-      });
-      const json = await res.json();
-      const r = json?.data?.requestMagicLink;
-      if (json.errors?.length || !r?.success) {
-        showAlert(
-          `Couldn't resend: ${
-            r?.message ?? json.errors?.[0]?.message ?? "unknown error"
-          }`,
-          "error",
-        );
-        return;
-      }
-      showAlert(`Sign-in link sent to ${email}.`, "success");
-    } catch (e) {
-      showAlert(`Resend failed: ${(e as Error).message}`, "error");
-    }
+      },
+      onCompleted: (res, errors) => {
+        const r = res?.requestMagicLink;
+        if (errors?.length || !r?.success) {
+          showAlert(
+            `Couldn't resend: ${
+              r?.message ?? errors?.[0]?.message ?? "unknown error"
+            }`,
+            "error",
+          );
+          return;
+        }
+        showAlert(`Sign-in link sent to ${email}.`, "success");
+      },
+      onError: (err) => {
+        showAlert(`Resend failed: ${err.message}`, "error");
+      },
+    });
   };
 
   return (

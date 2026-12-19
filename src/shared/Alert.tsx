@@ -2,7 +2,10 @@ import type { CSSProperties } from "react";
 import { useAlertStore, type Alert } from "@store/alertStore";
 
 const TONE: Record<Alert["type"], { border: string; accent: string }> = {
-  success: { border: "rgba(var(--spark-accent-rgb),0.35)", accent: "var(--spark-toast-ink, var(--spark-lime))" },
+  success: {
+    border: "rgba(var(--spark-accent-rgb),0.35)",
+    accent: "var(--spark-toast-ink, var(--spark-ivory, #f2f3ee))",
+  },
   error: {
     border: "rgba(239,90,42,0.45)",
     accent: "var(--spark-toast-warn, var(--spark-orange, #ef5a2a))",

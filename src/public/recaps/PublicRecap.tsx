@@ -24,6 +24,7 @@ import { RecapShareFieldSections } from "@/recap/RecapFieldRows";
 import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import {
   SharedPhotoGallerySheet,
   type SharedPhotoGalleryItem,
@@ -1083,20 +1084,15 @@ const PublicRecap: React.FC = () => {
                     <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
                     <span>Book Repeat Demo</span>
                   </a>
-                ) : (
-                  <CopyMorphButton
-                    text={shareUrl}
-                    label="Share"
-                    copiedLabel="Copied"
-                    iconSize={14}
-                    className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap"
-                    style={{
-                      background: "#ffffff",
-                      border: "1px solid var(--recap-border, #e2e4d8)",
-                      color: "var(--recap-text, #14160f)",
-                    }}
-                  />
-                )}
+                ) : null}
+                <PublicShareHeader
+                  embedded
+                  ariaLabel="Recap share and print actions"
+                  shareUrl={shareUrl}
+                  showCopyLink={!repeatHref}
+                  showPrint
+                  className={repeatHref ? "hidden sm:inline-flex" : ""}
+                />
                 <DownloadRingButton
                   busy={pdfBusy}
                   idleLabel="Download PDF"

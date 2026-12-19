@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { StaffingBoardQuery } from "@/api/queries/StaffingBoardQuery";
 import type { StaffingBoardQuery as StaffingBoardQueryType } from "@api/queries/__generated__/StaffingBoardQuery.graphql";
@@ -518,13 +518,17 @@ const Inner: React.FC<{
 
   // Group into rows by venue (store || event name), keep the brand for the
   // row label, and index each shift by its day so cell lookup is O(1).
-  const { rows, byRowDay, unstaffed } = useMemo(() => {
+  const { rows, byRowDay, unstaffed, risk24hUnconfirmed, risk24hUnstaffed } = useMemo(() => {
     const rowMap = new Map<
       string,
       { key: string; label: string; brand: string }
     >();
     const cell = new Map<string, Shift[]>(); // `${rowKey}|${dayKey}` → shifts
     let unstaffedCount = 0;
+    let unconfirmed24h = 0;
+    let unstaffed24h = 0;
+    const nowMs = Date.now();
+    const horizonMs = nowMs + 24 * 60 * 60 * 1000;
     for (const s of shifts) {
       const label = venueLabel(s.store, s.eventName);
       const rowKey = `${s.brandName}::${label}`;
@@ -538,11 +542,23 @@ const Inner: React.FC<{
         cell.set(k, arr);
       }
       if (!s.isStaffed) unstaffedCount += 1;
+      const startIso = s.startTime || (dayKey ? `${dayKey}T23:59:59` : null);
+      const startMs = startIso ? new Date(startIso).getTime() : NaN;
+      if (Number.isFinite(startMs) && startMs >= nowMs - 2 * 60 * 60 * 1000 && startMs <= horizonMs) {
+        if (!s.isStaffed) unstaffed24h += 1;
+        else if (s.assigned.some((ba) => !ba.isApproved)) unconfirmed24h += 1;
+      }
     }
     const rowList = [...rowMap.values()].sort((a, b) =>
       (a.brand + a.label).localeCompare(b.brand + b.label),
     );
-    return { rows: rowList, byRowDay: cell, unstaffed: unstaffedCount };
+    return {
+      rows: rowList,
+      byRowDay: cell,
+      unstaffed: unstaffedCount,
+      risk24hUnconfirmed: unconfirmed24h,
+      risk24hUnstaffed: unstaffed24h,
+    };
   }, [shifts]);
 
   const openAssign = (s: Shift) =>
@@ -729,6 +745,38 @@ const Inner: React.FC<{
               </button>
             );
           })}
+          {risk24hUnconfirmed > 0 ? (
+            <Link
+              to="/event-confirmation"
+              data-testid="staffing-risk-24h-unconfirmed"
+              className="text-xs rounded-full px-3 py-1.5 font-semibold tab-num inline-flex items-center gap-1.5 no-underline transition hover:opacity-85"
+              style={{
+                color: "var(--spark-warn-badge-ink)",
+                background: "var(--spark-warn-bg)",
+                border: "1px solid var(--spark-warn-border)",
+              }}
+              title="Shifts starting within 24h with unconfirmed BAs — open Event Confirmations"
+            >
+              <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
+              <span>{risk24hUnconfirmed} &lt;24h unconfirmed</span>
+            </Link>
+          ) : null}
+          {risk24hUnstaffed > 0 ? (
+            <Link
+              to="/live-board"
+              data-testid="staffing-risk-24h-unstaffed"
+              className="text-xs rounded-full px-3 py-1.5 font-semibold tab-num inline-flex items-center gap-1.5 no-underline transition hover:opacity-85"
+              style={{
+                color: "var(--spark-danger-ink)",
+                background: "var(--spark-danger-bg)",
+                border: "1px solid var(--spark-danger-border)",
+              }}
+              title="Unstaffed shifts starting within 24h — open Live Board"
+            >
+              <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
+              <span>{risk24hUnstaffed} &lt;24h unstaffed</span>
+            </Link>
+          ) : null}
           {boardConflicts.totalConflictCount > 0 ? (
             <button
               type="button"

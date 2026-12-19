@@ -11,6 +11,9 @@ import { fetchQuery } from "relay-runtime";
 import { ArrowRight } from "lucide-react";
 import { ClientLiveActivationsQuery } from "@/api/queries/ClientLiveActivationsQuery";
 import type { ClientLiveActivationsQuery as ClientLiveActivationsQueryType } from "@api/queries/__generated__/ClientLiveActivationsQuery.graphql";
+import { ClientTodayCompletionQuery } from "@/api/queries/ClientTodayCompletionQuery";
+import type { ClientTodayCompletionQuery as ClientTodayCompletionQueryType } from "@api/queries/__generated__/ClientTodayCompletionQuery.graphql";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { useVisibilityInterval } from "@/hooks/useVisibilityInterval";
 import {
   territoryFilterArgs,
@@ -26,6 +29,39 @@ import type { LowStockShiftItem } from "@/components/pages/today/lowStockGuardra
 
 const loadHappeningTodaySheet = () => import("./HappeningTodaySheet");
 const HappeningTodaySheet = lazy(loadHappeningTodaySheet);
+
+const TodayCompletionChip: React.FC<{
+  tenantId: string;
+  states: readonly string[];
+  chains: readonly string[];
+}> = ({ tenantId, states, chains }) => {
+  const data = useLazyLoadQuery<ClientTodayCompletionQueryType>(
+    ClientTodayCompletionQuery,
+    {
+      tenantId,
+      lookbackDays: 30,
+      states: states.length > 0 ? [...states] : null,
+      chains: chains.length > 0 ? [...chains] : null,
+    },
+    { fetchPolicy: "store-or-network" },
+  );
+  const comp = data?.clientTodayCompletion;
+  if (!comp || comp.scheduled <= 0) return null;
+  return (
+    <span
+      data-testid="client-today-completion-chip"
+      className="text-xs font-medium tab-num px-2 py-0.5 rounded-full"
+      style={{
+        background: "var(--spark-surface-2)",
+        color: "var(--spark-text-secondary)",
+        border: "1px solid var(--spark-border)",
+      }}
+      title={`Recaps filed over the last ${comp.lookbackDays} days (${comp.startDate} to ${comp.endDate})`}
+    >
+      {comp.filed}/{comp.scheduled} recaps filed ({comp.lookbackDays}d)
+    </span>
+  );
+};
 
 export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
   tenantId,
@@ -147,6 +183,15 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
               <span className="text-sm font-semibold tab-num text-spark-text">
                 {breakdown.headline}
               </span>
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <TodayCompletionChip
+                    tenantId={tenantId}
+                    states={scope.states}
+                    chains={scope.chains}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </div>
             {breakdown.detail ? (
               <p className="text-xs tab-num m-0 mt-0.5 text-spark-secondary">

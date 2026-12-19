@@ -323,6 +323,12 @@ const SECTIONS: NavSection[] = [
         clientLabel: "Finance Queue",
       },
       {
+        label: "Demo Costs",
+        Icon: DollarSign,
+        to: "/demo-costs",
+        clientLabel: "Demo Costs",
+      },
+      {
         label: "Setup Guide",
         Icon: BookOpen,
         to: "/setup-guide",
@@ -656,7 +662,7 @@ const RailMoreFlyout: React.FC<{
                 role="menu"
                 data-testid="spark-rail-more-flyout"
                 aria-label="Secondary navigation"
-                className="spark-dark-surface spark-rail-flyout spark-scroll-thin fixed left-[78px] z-[85] w-[252px] max-h-[min(72vh,460px)] overflow-y-auto rounded-xl p-1.5"
+                className="spark-dark-surface spark-rail-flyout spark-scale spark-scroll-thin fixed left-[78px] z-[85] w-[252px] max-h-[min(72vh,460px)] overflow-y-auto rounded-xl p-1.5"
                 style={{
                   top: panelTop,
                   background: "var(--spark-obsidian-elev, #131519)",
@@ -1345,7 +1351,9 @@ export const SparkSidebar: React.FC = () => {
     );
     if (!showMultiAgencyLinks) {
       items = items.filter(
-        (it) => !it.to || !MULTI_AGENCY_SIDEBAR_PATHS.has(it.to),
+        (it) =>
+          !it.to ||
+          (!MULTI_AGENCY_SIDEBAR_PATHS.has(it.to) && it.to !== "/demo-costs"),
       );
     }
     if (s.title === "Recaps") {
@@ -1452,7 +1460,7 @@ export const SparkSidebar: React.FC = () => {
     </nav>
   );
 
-  const ctaLabel = isClient ? "New Request" : "Create Request";
+  const ctaLabel = "Create Request";
   const userName = user?.firstName ?? user?.email ?? "User";
   const userFullName =
     [user?.firstName, user?.lastName].filter(Boolean).join(" ") || userName;
@@ -1571,8 +1579,13 @@ export const SparkSidebar: React.FC = () => {
           )}
           <button
             type="button"
-            className="md:hidden btn btn-ghost btn-sm btn-square"
-            style={{ minWidth: "var(--spark-hit, 44px)", minHeight: "var(--spark-hit, 44px)" }}
+            className="md:hidden inline-flex items-center justify-center rounded-lg hover:bg-white/10 text-[#f2f3ee] transition-colors shrink-0 cursor-pointer"
+            style={{
+              minWidth: "var(--spark-hit, 44px)",
+              minHeight: "var(--spark-hit, 44px)",
+              background: "transparent",
+              border: "none",
+            }}
             aria-label="Close menu"
             onClick={() => setOpen(false)}
           >

@@ -1,7 +1,8 @@
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { fetchQuery, useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
-import { commitLocalUpdate, type IEnvironment } from "relay-runtime";
+import { commitLocalUpdate, graphql, type IEnvironment } from "relay-runtime";
+import type { SparkApprovalsPageQuery as SparkApprovalsPageQueryType } from "./__generated__/SparkApprovalsPageQuery.graphql";
 import { useLocation, useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -32,6 +33,9 @@ import {
 } from "@/requests/requestApprovalSync";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import StatusChip from "@/shared/StatusChip";
+import KeyboardShortcutsSheet, { type ShortcutLegendItem } from "@/shared/KeyboardShortcutsSheet";
+import { useOpsQueueKeyboard } from "@/shared/useOpsQueueKeyboard";
 import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
 import {
   AlertTriangle,
@@ -177,23 +181,11 @@ const ApprovalRow: React.FC<{
     else if (h < 24) label = `${h}h OLD`;
     else if (h < 72) label = `${Math.floor(h / 24)}d OLD`;
     else label = `${Math.floor(h / 24)}d OLD · SLA BREACH`;
-    const tone =
-      h >= 72
-        ? { bg: "rgba(239,90,42,0.16)", border: "rgba(239,90,42,0.45)", fg: "var(--spark-orange)" }
-        : h >= 24
-          ? { bg: "rgba(214,196,95,0.14)", border: "rgba(214,196,95,0.4)", fg: "var(--spark-gold)" }
-          : { bg: "rgba(var(--spark-ink-rgb),0.04)", border: "var(--spark-hairline, rgba(var(--spark-ink-rgb),0.08))", fg: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" };
+    const tone = h >= 72 ? "attention" : h >= 24 ? "progress" : "neutral";
     return (
-      <span
-        className="label-mini px-2 py-0.5 rounded-md"
-        style={{
-          background: tone.bg,
-          border: `1px solid ${tone.border}`,
-          color: tone.fg,
-        }}
-      >
+      <StatusChip tone={tone} small>
         {label}
-      </span>
+      </StatusChip>
     );
   })();
   const rowPad = "0.4rem 0.75rem";
@@ -334,18 +326,106 @@ const AWAITING_SLUGS = ["pending", "queue"];
 const isAwaiting = (status: { slug?: string | null; name?: string | null } | null | undefined): boolean =>
   AWAITING_SLUGS.includes((status?.slug ?? status?.name ?? "").toLowerCase());
 
+const APPROVALS_SHORTCUTS: ReadonlyArray<ShortcutLegendItem> = [
+  ["j / ↓", "Next request"],
+  ["k / ↑", "Previous request"],
+  ["a", "Approve focused (instant, 6s undo)"],
+  ["d", "Decline focused (1–5 quick reasons)"],
+  ["z", "Undo last approval"],
+  ["space", "Quick peek focused"],
+  ["x", "Toggle bulk-select"],
+  ["enter", "Open full view"],
+  ["/", "Focus search"],
+  ["esc", "Clear selection / drop focus"],
+  ["?", "This help"],
+];
+
+const SparkApprovalsPageQuery = graphql`
+  query SparkApprovalsPageQuery(
+    $first: Int
+    $after: String
+    $filters: RequestFiltersInput
+  ) {
+    requests(first: $first, after: $after, filters: $filters) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          id
+          uuid
+          tenantId
+          name
+          address
+          coordinates
+          date
+          startTime
+          endTime
+          productNames
+          createdAt
+          updatedAt
+          status {
+            id
+            name
+            slug
+          }
+          market
+          location {
+            id
+            name
+          }
+          state {
+            id
+            code
+          }
+          retailer {
+            id
+            name
+            location {
+              id
+              name
+              state {
+                id
+                code
+              }
+            }
+          }
+          client {
+            id
+            name
+          }
+          distributor {
+            id
+            name
+          }
+          requestType {
+            id
+            name
+          }
+        }
+      }
+    }
+  }
+`;
+
+const APPROVALS_PAGE_SIZE = 300;
+const APPROVALS_NEXT_PAGE_SIZE = 200;
+
 /**
  * The queue gets its own fetch: sharing one capped, furthest-date-first page
  * with approved/declined rows let a long upcoming schedule push pending
  * requests off the end.
  */
 const queueVariables = (tenantId: string | null | undefined): ApprovalsListQuery$variables => ({
-  first: 300,
+  first: APPROVALS_PAGE_SIZE,
   filters: tenantId ? { tenantId, statusSlugs: AWAITING_SLUGS } : { statusSlugs: AWAITING_SLUGS },
 });
 
 const decidedVariables = (tenantId: string | null | undefined): ApprovalsListQuery$variables => ({
-  first: 300,
+  first: APPROVALS_PAGE_SIZE,
   filters: tenantId
     ? { tenantId, statusSlugs: ["approved", "declined"] }
     : { statusSlugs: ["approved", "declined"] },
@@ -462,32 +542,140 @@ const ApprovalsInner: React.FC<{
   const { isAdmin } = useSparkRole();
   const environment = useRelayEnvironment();
   const [refreshKey, setRefreshKey] = useState(0);
-  const queueData = useLazyLoadQuery<ApprovalsListQueryType>(
-    ApprovalsListQuery,
+  type ApprovalPageNode = NonNullable<
+    NonNullable<
+      NonNullable<SparkApprovalsPageQueryType["response"]["requests"]>["edges"][number]
+    >["node"]
+  >;
+  type PaginationExtraState = {
+    key: string;
+    nodes: ApprovalPageNode[];
+    hasNextPage: boolean;
+    endCursor: string | null;
+    totalCount: number | null;
+  };
+  const queueFetchKey = `approvals-queue:${tenantId ?? ""}:${refreshKey}`;
+  const decidedFetchKey = `approvals-decided:${tenantId ?? ""}:${refreshKey}`;
+
+  const queueData = useLazyLoadQuery<SparkApprovalsPageQueryType>(
+    SparkApprovalsPageQuery,
     queueVariables(tenantId),
     {
       fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
-      fetchKey: `approvals-queue:${tenantId ?? ""}:${refreshKey}`,
+      fetchKey: queueFetchKey,
     },
   );
-  const decidedData = useLazyLoadQuery<ApprovalsListQueryType>(
-    ApprovalsListQuery,
+  const decidedData = useLazyLoadQuery<SparkApprovalsPageQueryType>(
+    SparkApprovalsPageQuery,
     decidedVariables(tenantId),
     {
       fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
-      fetchKey: `approvals-decided:${tenantId ?? ""}:${refreshKey}`,
+      fetchKey: decidedFetchKey,
     },
   );
 
+  const [queueExtra, setQueueExtra] = useState<PaginationExtraState | null>(null);
+  const [decidedExtra, setDecidedExtra] = useState<PaginationExtraState | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const activeQueueExtra = queueExtra?.key === queueFetchKey ? queueExtra : null;
+  const activeDecidedExtra = decidedExtra?.key === decidedFetchKey ? decidedExtra : null;
+
+  const queueHasNextPage = activeQueueExtra
+    ? activeQueueExtra.hasNextPage
+    : Boolean(queueData?.requests?.pageInfo?.hasNextPage);
+  const queueEndCursor = activeQueueExtra
+    ? activeQueueExtra.endCursor
+    : (queueData?.requests?.pageInfo?.endCursor ?? null);
+  const queueTotalCount =
+    activeQueueExtra?.totalCount ?? queueData?.requests?.totalCount ?? null;
+
+  const decidedHasNextPage = activeDecidedExtra
+    ? activeDecidedExtra.hasNextPage
+    : Boolean(decidedData?.requests?.pageInfo?.hasNextPage);
+  const decidedEndCursor = activeDecidedExtra
+    ? activeDecidedExtra.endCursor
+    : (decidedData?.requests?.pageInfo?.endCursor ?? null);
+  const decidedTotalCount =
+    activeDecidedExtra?.totalCount ?? decidedData?.requests?.totalCount ?? null;
+
+  const fetchNextApprovalsPage = async (
+    bucket: "queue" | "decided",
+    loadAll: boolean,
+  ) => {
+    const fetchKey = bucket === "queue" ? queueFetchKey : decidedFetchKey;
+    const filters =
+      bucket === "queue"
+        ? queueVariables(tenantId).filters
+        : decidedVariables(tenantId).filters;
+    const currentExtra = bucket === "queue" ? activeQueueExtra : activeDecidedExtra;
+    const baseData = bucket === "queue" ? queueData : decidedData;
+    const setter = bucket === "queue" ? setQueueExtra : setDecidedExtra;
+
+    let cursor = currentExtra
+      ? currentExtra.endCursor
+      : (baseData?.requests?.pageInfo?.endCursor ?? null);
+    let hasNext = currentExtra
+      ? currentExtra.hasNextPage
+      : Boolean(baseData?.requests?.pageInfo?.hasNextPage);
+    let totalCount =
+      currentExtra?.totalCount ?? baseData?.requests?.totalCount ?? null;
+    const accumulated: ApprovalPageNode[] = currentExtra
+      ? [...currentExtra.nodes]
+      : [];
+
+    if (!hasNext || !cursor) return;
+    setLoadingMore(true);
+    try {
+      const maxPages = loadAll ? 25 : 1;
+      for (let i = 0; i < maxPages && hasNext && cursor; i += 1) {
+        const page: SparkApprovalsPageQueryType["response"] | undefined =
+          await fetchQuery<SparkApprovalsPageQueryType>(
+            environment,
+            SparkApprovalsPageQuery,
+            {
+              first: APPROVALS_NEXT_PAGE_SIZE,
+              after: cursor,
+              filters,
+            },
+            { fetchPolicy: "network-only" },
+          ).toPromise();
+        const conn: SparkApprovalsPageQueryType["response"]["requests"] | undefined =
+          page?.requests;
+        if (!conn) break;
+        for (const edge of conn.edges ?? []) {
+          if (edge?.node) accumulated.push(edge.node);
+        }
+        hasNext = Boolean(conn.pageInfo?.hasNextPage);
+        cursor = conn.pageInfo?.endCursor ?? null;
+        if (typeof conn.totalCount === "number") {
+          totalCount = conn.totalCount;
+        }
+        setter({
+          key: fetchKey,
+          nodes: [...accumulated],
+          hasNextPage: hasNext,
+          endCursor: cursor,
+          totalCount,
+        });
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   const { pendingRows, recentlyDecided, stats } = useMemo(() => {
     const seen = new Set<string>();
-    const allNodes = [...(queueData?.requests?.edges ?? []), ...(decidedData?.requests?.edges ?? [])]
-      .map((e) => e?.node)
-      .filter((n): n is NonNullable<typeof n> => {
-        if (!n || seen.has(n.id)) return false;
-        seen.add(n.id);
-        return true;
-      });
+    const allNodes = [
+      ...(queueData?.requests?.edges ?? []).map((e) => e?.node),
+      ...(activeQueueExtra?.nodes ?? []),
+      ...(decidedData?.requests?.edges ?? []).map((e) => e?.node),
+      ...(activeDecidedExtra?.nodes ?? []),
+    ].filter((n): n is NonNullable<typeof n> => {
+      if (!n || seen.has(n.id)) return false;
+      seen.add(n.id);
+      return true;
+    });
 
     const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
     const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -609,7 +797,7 @@ const ApprovalsInner: React.FC<{
         slaPct,
       },
     };
-  }, [queueData, decidedData]);
+  }, [queueData, decidedData, activeQueueExtra, activeDecidedExtra]);
 
   // Quick-filter the pending queue by venue / requester / req-id.
   const [search, setSearch] = useState("");
@@ -623,8 +811,12 @@ const ApprovalsInner: React.FC<{
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
   // Index of the keyboard-focused row (j/k navigation). -1 = no focus.
   const [focusedIdx, setFocusedIdx] = useState<number>(-1);
-  const queueHitCap = (queueData?.requests?.edges?.length ?? 0) >= 300;
-  const decidedHitCap = (decidedData?.requests?.edges?.length ?? 0) >= 300;
+  const queueLoadedCount =
+    (queueData?.requests?.edges?.length ?? 0) + (activeQueueExtra?.nodes.length ?? 0);
+  const decidedLoadedCount =
+    (decidedData?.requests?.edges?.length ?? 0) + (activeDecidedExtra?.nodes.length ?? 0);
+  const queueHitCap = queueHasNextPage && Boolean(queueEndCursor);
+  const decidedHitCap = decidedHasNextPage && Boolean(decidedEndCursor);
   const hitQueryCap = queueHitCap || decidedHitCap;
   const [peekOpen, setPeekOpen] = useState(false);
   const [splitInspect, setSplitInspect] = useState(false);
@@ -1184,136 +1376,79 @@ const ApprovalsInner: React.FC<{
   // into an input/textarea (so 'a' in the decline reason field doesn't
   // approve the row).
   useEffect(() => {
-    const isTypingTarget = (el: EventTarget | null) => {
-      if (!(el instanceof HTMLElement)) return false;
-      const tag = el.tagName.toLowerCase();
-      return (
-        tag === "input" ||
-        tag === "textarea" ||
-        tag === "select" ||
-        el.isContentEditable
-      );
-    };
-    const onKey = (e: KeyboardEvent) => {
-      // Modal-open guards (Escape dismissal is handled by SparkOverlay LIFO)
+    const onEscSearch = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const el = e.target as HTMLElement | null;
+      const tag = (el?.tagName ?? "").toLowerCase();
       if (
-        declining ||
-        bulkConfirm ||
-        bulkDeclineOpen ||
-        showHelp
+        (tag === "input" || tag === "textarea" || tag === "select" || el?.isContentEditable) &&
+        document.activeElement instanceof HTMLElement
       ) {
-        return;
-      }
-      // "/" focuses search — Gmail/Linear convention
-      if (e.key === "/" && !isTypingTarget(e.target)) {
-        e.preventDefault();
-        searchRef.current?.focus();
-        return;
-      }
-      if (e.key === "?" && !isTypingTarget(e.target)) {
-        e.preventDefault();
-        setShowHelp(true);
-        return;
-      }
-      if (isTypingTarget(e.target)) {
-        // Allow Esc to drop focus from search
-        if (e.key === "Escape" && document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-        }
-        return;
-      }
-      if ((e.key === "z" || e.key === "Z") && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        if (undoLastPendingApproval()) {
-          e.preventDefault();
-        }
-        return;
-      }
-      if (rows.length === 0) return;
-      const focused = activeTriageIdx >= 0 ? rows[activeTriageIdx] : null;
-      switch (e.key) {
-        case "j":
-        case "ArrowDown": {
-          e.preventDefault();
-          const nextIdx = Math.min(rows.length - 1, (focusedIdx < 0 ? 0 : focusedIdx) + 1);
-          setFocusedIdx(nextIdx);
-          const rowEl = rowRefs.current[nextIdx];
-          rowEl?.scrollIntoView({ block: "nearest" });
-          break;
-        }
-        case "k":
-        case "ArrowUp": {
-          e.preventDefault();
-          const nextIdx = Math.max(0, (focusedIdx < 0 ? 0 : focusedIdx) - 1);
-          setFocusedIdx(nextIdx);
-          const rowEl = rowRefs.current[nextIdx];
-          rowEl?.scrollIntoView({ block: "nearest" });
-          break;
-        }
-        case "a":
-        case "A":
-          if (focused) {
-            e.preventDefault();
-            approveRowOptimistic(focused);
-          }
-          break;
-        case "d":
-        case "D":
-          if (focused) {
-            e.preventDefault();
-            setDeclineReason("");
-            setDeclining(focused);
-          }
-          break;
-        case " ":
-          if (focused && !isInteractiveSpaceTarget(e.target)) {
-            e.preventDefault();
-            if (typeof window !== "undefined" && window.innerWidth >= 1024) {
-              setSplitInspect((v) => !v);
-            } else {
-              setPeekOpen((v) => !v);
-            }
-          }
-          break;
-        case "x":
-          if (focused) {
-            e.preventDefault();
-            toggleSelected(focused.id);
-          }
-          break;
-        case "Enter":
-          if (focused) {
-            e.preventDefault();
-            navigate(`/request/view/${focused.uuid}`);
-          }
-          break;
-        case "Escape":
-          if (peekOpen) {
-            e.preventDefault();
-            setPeekOpen(false);
-          } else if (selectedIds.size > 0) {
-            e.preventDefault();
-            clearSelection();
-          } else if (focusedIdx !== -1) {
-            e.preventDefault();
-            setFocusedIdx(-1);
-          }
-          break;
+        document.activeElement.blur();
       }
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    rows,
-    focusedIdx,
-    activeTriageIdx,
-    peekOpen,
-    declining,
-    bulkConfirm,
-    bulkDeclineOpen,
-    showHelp,
-    selectedIds,
-  ]);
+    document.addEventListener("keydown", onEscSearch);
+    return () => document.removeEventListener("keydown", onEscSearch);
+  }, []);
+
+  useOpsQueueKeyboard({
+    itemCount: rows.length,
+    focusedIndex: focusedIdx,
+    enabled: !declining && !bulkConfirm && !bulkDeclineOpen && !showHelp,
+    onFocusIndex: (nextIdx) => {
+      setFocusedIdx(nextIdx);
+      rowRefs.current[nextIdx]?.scrollIntoView({ block: "nearest" });
+    },
+    onFocusSearch: () => searchRef.current?.focus(),
+    onToggleHelp: () => setShowHelp(true),
+    onEnter: (_idx, e) => {
+      const focused = activeTriageIdx >= 0 ? rows[activeTriageIdx] : null;
+      if (focused) {
+        e.preventDefault();
+        navigate(`/request/view/${focused.uuid}`);
+      }
+    },
+    onSpace: (_idx, e) => {
+      const focused = activeTriageIdx >= 0 ? rows[activeTriageIdx] : null;
+      if (focused && !isInteractiveSpaceTarget(e.target)) {
+        if (typeof window !== "undefined" && window.innerWidth >= 1024) {
+          setSplitInspect((v) => !v);
+        } else {
+          setPeekOpen((v) => !v);
+        }
+      }
+    },
+    onToggleSelect: () => {
+      const focused = activeTriageIdx >= 0 ? rows[activeTriageIdx] : null;
+      if (focused) toggleSelected(focused.id);
+    },
+    onEscape: () => {
+      if (peekOpen) {
+        setPeekOpen(false);
+      } else if (selectedIds.size > 0) {
+        clearSelection();
+      } else if (focusedIdx !== -1) {
+        setFocusedIdx(-1);
+      }
+    },
+    onAction: (lower) => {
+      if (lower === "z") {
+        return undoLastPendingApproval();
+      }
+      const focused = activeTriageIdx >= 0 ? rows[activeTriageIdx] : null;
+      if (!focused) return false;
+      if (lower === "a") {
+        approveRowOptimistic(focused);
+        return true;
+      }
+      if (lower === "d") {
+        setDeclineReason("");
+        setDeclining(focused);
+        return true;
+      }
+      return false;
+    },
+  });
 
   const StatsGrid = (
     <div className="spark-kpi-band">
@@ -1635,30 +1770,57 @@ const ApprovalsInner: React.FC<{
           aria-hidden="true"
         />
         <p className="m-0 leading-relaxed" style={{ color: "var(--spark-text-secondary)" }}>
-          <strong className="font-semibold text-spark-text">
-            Showing the first 300{" "}
-            {queueHitCap && decidedHitCap
-              ? "pending and recently decided requests"
-              : queueHitCap
-                ? "pending requests"
-                : "recently decided requests"}
-            .
+          <strong className="font-semibold text-spark-text tab-num">
+            {queueHitCap
+              ? `Loaded ${queueLoadedCount}${queueTotalCount ? ` of ${queueTotalCount}` : ""} pending requests.`
+              : `Loaded ${decidedLoadedCount}${decidedTotalCount ? ` of ${decidedTotalCount}` : ""} recently decided requests.`}
           </strong>{" "}
-          Additional items beyond the 300-row query cap may not appear in counts or exports — narrow by workspace or open Requests to review everything.
+          Load the next page or pull remaining records so counts and exports cover everything.
         </p>
       </div>
-      <button
-        type="button"
-        onClick={() => navigate("/requests/list")}
-        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer transition hover:opacity-85"
-        style={{
-          background: "var(--spark-surface)",
-          color: "var(--spark-text)",
-          border: "1px solid var(--spark-border)",
-        }}
-      >
-        Open all requests
-      </button>
+      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        <button
+          type="button"
+          disabled={loadingMore}
+          onClick={() => {
+            if (queueHitCap) void fetchNextApprovalsPage("queue", false);
+            else if (decidedHitCap) void fetchNextApprovalsPage("decided", false);
+          }}
+          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85 disabled:opacity-50"
+          style={{
+            background: "var(--spark-surface)",
+            color: "var(--spark-text)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          {loadingMore ? "Loading…" : "Load more"}
+        </button>
+        <button
+          type="button"
+          disabled={loadingMore}
+          onClick={() => {
+            void (async () => {
+              if (queueHitCap) await fetchNextApprovalsPage("queue", true);
+              if (decidedHitCap) await fetchNextApprovalsPage("decided", true);
+            })();
+          }}
+          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85 disabled:opacity-50"
+          style={{
+            background: "var(--spark-text)",
+            color: "var(--spark-bg)",
+            border: "1px solid transparent",
+          }}
+        >
+          {loadingMore ? "Loading…" : "Load remaining"}
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate("/requests/list")}
+          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs cursor-pointer"
+        >
+          Open all requests
+        </button>
+      </div>
     </div>
   );
 
@@ -2012,81 +2174,11 @@ const ApprovalsInner: React.FC<{
       {/* Keyboard shortcuts help — appears on '?' key or '?' button click.
           Lifted from the Gmail/Linear playbook: power users want these,
           mouse users never see them. */}
-      {showHelp ? (
-        <Suspense fallback={null}>
-          <SparkOverlay
-            open={showHelp}
-            onClose={() => setShowHelp(false)}
-            priority={LAYER_PRIORITY.SHEET}
-            size="md"
-            label="Keyboard shortcuts"
-          >
-        <p
-          className="label-mini mb-1"
-          style={{
-            color: "var(--spark-sky)",
-          }}
-        >
-          KEYBOARD SHORTCUTS
-        </p>
-        <h2
-          className="display text-2xl font-bold mb-4"
-          style={{ letterSpacing: "-0.03em" }}
-        >
-          Fly through the queue.
-        </h2>
-        <div className="space-y-2 text-sm">
-          {[
-            ["j / ↓", "Next request"],
-            ["k / ↑", "Previous request"],
-            ["a", "Approve focused (instant, 6s undo)"],
-            ["d", "Decline focused (1–5 quick reasons)"],
-            ["z", "Undo last approval"],
-            ["space", "Quick peek focused"],
-            ["x", "Toggle bulk-select"],
-            ["enter", "Open full view"],
-            ["/", "Focus search"],
-            ["esc", "Clear selection / drop focus"],
-            ["?", "This help"],
-          ].map(([key, desc]) => (
-            <div
-              key={key}
-              className="flex items-center justify-between gap-3"
-            >
-              <span
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                {desc}
-              </span>
-              <kbd
-                className="mono px-2 py-0.5 rounded-md text-[11px]"
-                style={{
-                  letterSpacing: "0.04em",
-                  background: "rgba(var(--spark-ink-rgb),0.05)",
-                  border: "1px solid rgba(var(--spark-ink-rgb),0.15)",
-                  color: "var(--spark-text)",
-                }}
-              >
-                {key}
-              </kbd>
-            </div>
-          ))}
-        </div>
-        <div className="flex justify-end mt-5">
-          <button
-            type="button"
-            onClick={() => setShowHelp(false)}
-            className="label-mini px-3 cursor-pointer"
-            style={{
-              color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-            }}
-          >
-            ESC
-          </button>
-        </div>
-          </SparkOverlay>
-        </Suspense>
-      ) : null}
+      <KeyboardShortcutsSheet
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        items={APPROVALS_SHORTCUTS}
+      />
 
       {/* Bulk approve confirmation. Selected rows get approved sequentially
           so backend errors don't blast all at once and the user gets a

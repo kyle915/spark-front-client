@@ -34,7 +34,14 @@ import {
 } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { useAdoptRecordTenant } from "@/hooks/useAdoptRecordTenant";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { DeclineRequestMutation } from "@/api/mutations/DeclineRequestMutation";
+import type { DeclineRequestMutation as DeclineRequestMutationType } from "@api/mutations/__generated__/DeclineRequestMutation.graphql";
+import { UpsertRequestReviewedMutation } from "@/api/mutations/UpsertRequestReviewedMutation";
+import type { UpsertRequestReviewedMutation as UpsertRequestReviewedMutationType } from "@api/mutations/__generated__/UpsertRequestReviewedMutation.graphql";
+import { UpdateRequestStoreManagerMutation } from "@/api/mutations/UpdateRequestStoreManagerMutation";
+import type { UpdateRequestStoreManagerMutation as UpdateRequestStoreManagerMutationType } from "@api/mutations/__generated__/UpdateRequestStoreManagerMutation.graphql";
+import { REQUEST_DECLINE_QUICK_REASONS } from "@/components/pages/approvals/clientApprovalTriage";
 import { commitLocalUpdate, fetchQuery } from "relay-runtime";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import Layout from "@/layout/Layout";
@@ -775,8 +782,16 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
   useAdoptRecordTenant(data.request?.tenant, "request");
 
   const [busy, setBusy] = useState(false);
+  const [commitDecline] = useMutation<DeclineRequestMutationType>(DeclineRequestMutation);
+  const [commitReviewed, isSavingReviewed] =
+    useMutation<UpsertRequestReviewedMutationType>(UpsertRequestReviewedMutation);
+  const [commitStoreManager, isSavingStoreManager] =
+    useMutation<UpdateRequestStoreManagerMutationType>(UpdateRequestStoreManagerMutation);
   const [decliningOpen, setDecliningOpen] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
+  const [editingStoreManager, setEditingStoreManager] = useState(false);
+  const [smNameDraft, setSmNameDraft] = useState("");
+  const [smPhoneDraft, setSmPhoneDraft] = useState("");
   const [approveOpen, setApproveOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -1025,7 +1040,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
     );
 
   const canApprove = slug === "pending";
-  const canDecline = !role.isClient && slug === "pending";
+  const canDecline = slug === "pending";
   const isCancelledOrDeclined = [
     "declined",
     "cancelled",
@@ -1419,7 +1434,70 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
     }
   };
 
-  const submitDecline = async () => {
+  const toggleReviewed = () => {
+    const nextReviewed = !request.reviewed;
+    commitReviewed({
+      variables: { input: { id: request.id, reviewed: nextReviewed } },
+      onCompleted: (resp, errors) => {
+        if (errors?.length || !resp.upsertRequestReviewed?.success) {
+          showAlert(
+            errors?.[0]?.message ||
+              resp.upsertRequestReviewed?.message ||
+              "Could not update review status.",
+            "error",
+          );
+          return;
+        }
+        showAlert(
+          nextReviewed ? "Marked request as reviewed." : "Marked request unreviewed.",
+          "success",
+        );
+      },
+      onError: () => {
+        showAlert("Could not update review status.", "error");
+      },
+    });
+  };
+
+  const saveStoreManager = () => {
+    if (!firstStoreManager?.id) return;
+    const trimmedName = smNameDraft.trim();
+    const trimmedPhone = smPhoneDraft.trim();
+    if (!trimmedName && !trimmedPhone) {
+      showAlert("Enter a store manager name or phone number.", "warning");
+      return;
+    }
+    commitStoreManager({
+      variables: {
+        input: {
+          id: firstStoreManager.id,
+          name: trimmedName,
+          phone: trimmedPhone,
+          requestId: request.id,
+          tenantId: request.tenantId ?? tenantId ?? null,
+        },
+      },
+      onCompleted: (resp, errors) => {
+        if (errors?.length || !resp.updateRequestStoreManager?.success) {
+          showAlert(
+            errors?.[0]?.message ||
+              resp.updateRequestStoreManager?.message ||
+              "Could not update store manager.",
+            "error",
+          );
+          return;
+        }
+        setEditingStoreManager(false);
+        showAlert("Store manager updated.", "success");
+        load();
+      },
+      onError: () => {
+        showAlert("Could not update store manager.", "error");
+      },
+    });
+  };
+
+  const submitDecline = () => {
     if (declineReason.trim().length < 8) {
       showAlert(
         "Tell the requestor at least a sentence about why.",
@@ -1428,33 +1506,41 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
       return;
     }
     setBusy(true);
-    try {
-      const reason = declineReason.trim();
-      const result = await callApprovalMutation("declineRequest", {
-        input: { id: request.id, declineReason: reason },
-      });
-      if (!result.success) throw new Error(result.message || "Decline failed.");
-      commitLocalUpdate(environment, (store) =>
-        applyRequestDecisionToStore(store, [request.id], "declined", {
-          declineReason: reason,
-        }),
-      );
-      notifyRequestApprovalChanged({
-        ids: [request.id],
-        uuids: uuid ? [uuid] : [],
-        decision: "declined",
-        source: "request-detail",
-      });
-      void refreshSidebarCounts(environment, tenantId);
-      showAlert(`Declined ${reqId} — requestor notified.`, "success");
-      setDecliningOpen(false);
-      setDeclineReason("");
-      load();
-    } catch (e) {
-      showAlert(`Couldn't decline: ${(e as Error).message}`, "error");
-    } finally {
-      setBusy(false);
-    }
+    const reason = declineReason.trim();
+    commitDecline({
+      variables: { input: { id: request.id, declineReason: reason } },
+      onCompleted: (resp, errors) => {
+        setBusy(false);
+        const payload = resp?.declineRequest;
+        if (errors?.length || !payload?.success) {
+          showAlert(
+            `Couldn't decline: ${errors?.[0]?.message || payload?.message || "Decline failed."}`,
+            "error",
+          );
+          return;
+        }
+        commitLocalUpdate(environment, (store) =>
+          applyRequestDecisionToStore(store, [request.id], "declined", {
+            declineReason: reason,
+          }),
+        );
+        notifyRequestApprovalChanged({
+          ids: [request.id],
+          uuids: uuid ? [uuid] : [],
+          decision: "declined",
+          source: "request-detail",
+        });
+        void refreshSidebarCounts(environment, tenantId);
+        showAlert(`Declined ${reqId} — requestor notified.`, "success");
+        setDecliningOpen(false);
+        setDeclineReason("");
+        load();
+      },
+      onError: (err) => {
+        setBusy(false);
+        showAlert(`Couldn't decline: ${err.message}`, "error");
+      },
+    });
   };
 
   const fieldReportsBlock = (
@@ -1523,6 +1609,22 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                 <Clock size={11.5} strokeWidth={1.9} aria-hidden="true" />
                 <span>Needs scheduling</span>
               </span>
+            ) : null}
+            {!role.isClient ? (
+              <button
+                type="button"
+                disabled={isSavingReviewed}
+                onClick={toggleReviewed}
+                className={
+                  request.reviewed
+                    ? "chip chip-lime inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    : "chip chip-muted inline-flex items-center gap-1 cursor-pointer hover:opacity-80 disabled:opacity-50"
+                }
+                title="Toggle internal ops review flag"
+              >
+                <Check size={11.5} strokeWidth={2} aria-hidden="true" />
+                <span>{request.reviewed ? "Reviewed" : "Mark reviewed"}</span>
+              </button>
             ) : null}
           </div>
 
@@ -2193,26 +2295,83 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
               >
                 {contactLines.map((line) => (
                   <li key={line.key} className="py-2 last:pb-0 space-y-0.5">
-                    <p
-                      className="text-xs font-medium m-0"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      {line.role}
-                    </p>
-                    <p
-                      className="text-sm font-medium m-0 truncate"
-                      style={{ color: "var(--spark-text)" }}
-                    >
-                      {line.name}
-                    </p>
-                    {line.detail ? (
+                    <div className="flex items-center justify-between gap-2">
                       <p
-                        className="text-xs m-0 truncate"
-                        style={{ color: "var(--spark-text-secondary)" }}
+                        className="text-xs font-medium m-0"
+                        style={{ color: "var(--spark-text-meta)" }}
                       >
-                        {line.detail}
+                        {line.role}
                       </p>
-                    ) : null}
+                      {line.key === "store-manager" && !role.isClient && firstStoreManager?.id ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSmNameDraft(storeManagerName ?? "");
+                            setSmPhoneDraft(storeManagerPhone ?? "");
+                            setEditingStoreManager((prev) => !prev);
+                          }}
+                          className="text-xs font-medium underline bg-transparent border-0 p-0 cursor-pointer"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          {editingStoreManager ? "Cancel" : "Edit"}
+                        </button>
+                      ) : null}
+                    </div>
+                    {line.key === "store-manager" && editingStoreManager ? (
+                      <div className="pt-1 space-y-1.5">
+                        <input
+                          type="text"
+                          value={smNameDraft}
+                          onChange={(e) => setSmNameDraft(e.target.value)}
+                          placeholder="Manager name"
+                          aria-label="Store manager name"
+                          className="w-full rounded-lg px-2.5 py-1.5 text-xs spark-input"
+                          style={{
+                            background: "var(--spark-bg)",
+                            border: "1px solid var(--spark-border)",
+                            color: "var(--spark-text)",
+                          }}
+                        />
+                        <input
+                          type="tel"
+                          value={smPhoneDraft}
+                          onChange={(e) => setSmPhoneDraft(e.target.value)}
+                          placeholder="Manager phone"
+                          aria-label="Store manager phone"
+                          className="w-full rounded-lg px-2.5 py-1.5 text-xs spark-input"
+                          style={{
+                            background: "var(--spark-bg)",
+                            border: "1px solid var(--spark-border)",
+                            color: "var(--spark-text)",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          disabled={isSavingStoreManager}
+                          onClick={saveStoreManager}
+                          className="spark-btn-primary !py-1.5 !px-3 !text-xs disabled:opacity-50"
+                        >
+                          {isSavingStoreManager ? "Saving…" : "Save contact"}
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <p
+                          className="text-sm font-medium m-0 truncate"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {line.name}
+                        </p>
+                        {line.detail ? (
+                          <p
+                            className="text-xs m-0 truncate"
+                            style={{ color: "var(--spark-text-secondary)" }}
+                          >
+                            {line.detail}
+                          </p>
+                        ) : null}
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -2397,13 +2556,43 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
               This goes to <strong>{requestorName}</strong> in the decline
               email so they can revise.
             </p>
+            <div
+              className="flex flex-wrap gap-1.5 mt-4"
+              role="group"
+              aria-label="Quick decline reasons"
+            >
+              {REQUEST_DECLINE_QUICK_REASONS.map((preset) => {
+                const active = declineReason.trim() === preset.text;
+                return (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    onClick={() => setDeclineReason(preset.text)}
+                    className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition"
+                    style={{
+                      background: active
+                        ? "rgba(239, 90, 42, 0.16)"
+                        : "var(--spark-surface-2)",
+                      color: active
+                        ? "var(--spark-flag-ink, var(--spark-orange))"
+                        : "var(--spark-text-secondary)",
+                      border: active
+                        ? "1px solid rgba(239, 90, 42, 0.45)"
+                        : "1px solid var(--spark-border)",
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
             <textarea
               autoFocus
               value={declineReason}
               onChange={(e) => setDeclineReason(e.target.value)}
               rows={4}
               placeholder="e.g., We don't have inventory in this market until Q3."
-              className="w-full mt-4 rounded-xl px-3 py-2 text-sm spark-input"
+              className="w-full mt-3 rounded-xl px-3 py-2 text-sm spark-input"
               style={{
                 background: "var(--spark-bg)",
                 border: "1px solid var(--spark-border)",

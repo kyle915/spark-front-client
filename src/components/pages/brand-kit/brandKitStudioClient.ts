@@ -78,62 +78,17 @@ export interface ShelfConceptResult {
   estimatedCostUsd: number;
 }
 
-function apiOrigin(): string {
-  try {
-    return new URL(import.meta.env.VITE_GRAPHQL_ENDPOINT as string).origin;
-  } catch {
-    return "";
-  }
-}
-
-function authHeader(): Record<string, string> {
-  let token: string | null = null;
-  try {
-    token =
-      typeof localStorage !== "undefined"
-        ? localStorage.getItem("@token")
-        : null;
-  } catch {
-    token = null;
-  }
-  return token ? { Authorization: `JWT ${token}` } : {};
-}
-
-async function parseErrorMessage(
-  resp: Response,
-  fallback: string,
-): Promise<string> {
-  try {
-    const data = (await resp.json()) as { message?: string; error?: string };
-    if (typeof data?.message === "string" && data.message.trim()) {
-      return data.message.trim();
-    }
-    if (typeof data?.error === "string" && data.error.trim()) {
-      return data.error.trim();
-    }
-  } catch {
-    /* non-JSON response */
-  }
-  return `${fallback} (${resp.status})`;
-}
+import { apiOrigin, requestJson } from "@/api/httpClient";
 
 export async function fetchBrandKitStudioStatus(
   tenantId: string,
 ): Promise<BrandKitStudioStatus> {
   const url = `${apiOrigin()}/api/brand-kit/studio/status?tenantId=${encodeURIComponent(tenantId)}`;
-  const resp = await fetch(url, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-      ...authHeader(),
-    },
-  });
-  if (!resp.ok) {
-    throw new Error(
-      await parseErrorMessage(resp, "Could not check Visual Studio status"),
-    );
-  }
-  return (await resp.json()) as BrandKitStudioStatus;
+  return requestJson<BrandKitStudioStatus>(
+    url,
+    { method: "GET" },
+    { fallbackError: "Could not check Visual Studio status" },
+  );
 }
 
 export async function generateSkuStudioPackshot(args: {
@@ -143,7 +98,6 @@ export async function generateSkuStudioPackshot(args: {
   styleNotes?: string;
 }): Promise<SkuPackshotResult> {
   const url = `${apiOrigin()}/api/brand-kit/studio/sku-packshot`;
-  let resp: Response;
   if (args.file) {
     const form = new FormData();
     form.append("tenantId", args.tenantId);
@@ -152,35 +106,24 @@ export async function generateSkuStudioPackshot(args: {
       form.append("styleNotes", args.styleNotes.trim());
     }
     form.append("file", args.file);
-    resp = await fetch(url, {
+    return requestJson<SkuPackshotResult>(
+      url,
+      { method: "POST", body: form },
+      { fallbackError: "Studio packshot generation failed" },
+    );
+  }
+  return requestJson<SkuPackshotResult>(
+    url,
+    {
       method: "POST",
-      headers: {
-        Accept: "application/json",
-        ...authHeader(),
-      },
-      body: form,
-    });
-  } else {
-    resp = await fetch(url, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        ...authHeader(),
-      },
       body: JSON.stringify({
         tenantId: args.tenantId,
         productId: args.productId,
         styleNotes: args.styleNotes?.trim() || "",
       }),
-    });
-  }
-  if (!resp.ok) {
-    throw new Error(
-      await parseErrorMessage(resp, "Studio packshot generation failed"),
-    );
-  }
-  return (await resp.json()) as SkuPackshotResult;
+    },
+    { fallbackError: "Studio packshot generation failed" },
+  );
 }
 
 export async function revertSkuStudioPackshot(args: {
@@ -189,25 +132,18 @@ export async function revertSkuStudioPackshot(args: {
   previousBlobName?: string | null;
 }): Promise<RevertSkuPackshotResult> {
   const url = `${apiOrigin()}/api/brand-kit/studio/sku-packshot/revert`;
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...authHeader(),
+  return requestJson<RevertSkuPackshotResult>(
+    url,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        tenantId: args.tenantId,
+        productId: args.productId,
+        ...(args.previousBlobName ? { previousBlobName: args.previousBlobName } : {}),
+      }),
     },
-    body: JSON.stringify({
-      tenantId: args.tenantId,
-      productId: args.productId,
-      ...(args.previousBlobName ? { previousBlobName: args.previousBlobName } : {}),
-    }),
-  });
-  if (!resp.ok) {
-    throw new Error(
-      await parseErrorMessage(resp, "Could not revert previous SKU photo"),
-    );
-  }
-  return (await resp.json()) as RevertSkuPackshotResult;
+    { fallbackError: "Could not revert previous SKU photo" },
+  );
 }
 
 export async function generateIdealTastingSetup(args: {
@@ -216,28 +152,18 @@ export async function generateIdealTastingSetup(args: {
   tableStyle?: string;
 }): Promise<IdealTastingSetupResult> {
   const url = `${apiOrigin()}/api/brand-kit/studio/ideal-setup`;
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...authHeader(),
+  return requestJson<IdealTastingSetupResult>(
+    url,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        tenantId: args.tenantId,
+        setupNotes: args.setupNotes?.trim() || "",
+        tableStyle: args.tableStyle?.trim() || "",
+      }),
     },
-    body: JSON.stringify({
-      tenantId: args.tenantId,
-      setupNotes: args.setupNotes?.trim() || "",
-      tableStyle: args.tableStyle?.trim() || "",
-    }),
-  });
-  if (!resp.ok) {
-    throw new Error(
-      await parseErrorMessage(
-        resp,
-        "Ideal Tasting Table Setup generation failed",
-      ),
-    );
-  }
-  return (await resp.json()) as IdealTastingSetupResult;
+    { fallbackError: "Ideal Tasting Table Setup generation failed" },
+  );
 }
 
 export async function generatePitchCoverBanner(args: {
@@ -246,25 +172,18 @@ export async function generatePitchCoverBanner(args: {
   coverNotes?: string;
 }): Promise<PitchCoverResult> {
   const url = `${apiOrigin()}/api/brand-kit/studio/pitch-cover`;
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...authHeader(),
+  return requestJson<PitchCoverResult>(
+    url,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        tenantId: args.tenantId,
+        coverStyle: args.coverStyle?.trim() || "",
+        coverNotes: args.coverNotes?.trim() || "",
+      }),
     },
-    body: JSON.stringify({
-      tenantId: args.tenantId,
-      coverStyle: args.coverStyle?.trim() || "",
-      coverNotes: args.coverNotes?.trim() || "",
-    }),
-  });
-  if (!resp.ok) {
-    throw new Error(
-      await parseErrorMessage(resp, "Buyer Proof Pack cover generation failed"),
-    );
-  }
-  return (await resp.json()) as PitchCoverResult;
+    { fallbackError: "Buyer Proof Pack cover generation failed" },
+  );
 }
 
 export async function generateRetailShelfConcept(args: {
@@ -274,27 +193,17 @@ export async function generateRetailShelfConcept(args: {
   conceptNotes?: string;
 }): Promise<ShelfConceptResult> {
   const url = `${apiOrigin()}/api/brand-kit/studio/shelf-concept`;
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...authHeader(),
+  return requestJson<ShelfConceptResult>(
+    url,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        tenantId: args.tenantId,
+        retailFormat: args.retailFormat?.trim() || "",
+        targetRetailer: args.targetRetailer?.trim() || "",
+        conceptNotes: args.conceptNotes?.trim() || "",
+      }),
     },
-    body: JSON.stringify({
-      tenantId: args.tenantId,
-      retailFormat: args.retailFormat?.trim() || "",
-      targetRetailer: args.targetRetailer?.trim() || "",
-      conceptNotes: args.conceptNotes?.trim() || "",
-    }),
-  });
-  if (!resp.ok) {
-    throw new Error(
-      await parseErrorMessage(
-        resp,
-        "Retailer shelf placement concept generation failed",
-      ),
-    );
-  }
-  return (await resp.json()) as ShelfConceptResult;
+    { fallbackError: "Retailer shelf placement concept generation failed" },
+  );
 }

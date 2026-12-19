@@ -1,5 +1,8 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { ActivityLogsQuery } from "@/api/queries/ActivityLogsQuery";
+import type { ActivityLogsQuery as ActivityLogsQueryType } from "@api/queries/__generated__/ActivityLogsQuery.graphql";
 import { Check, Copy, ExternalLink, Link2, Trash2 } from "lucide-react";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { useAuthStore } from "@/store/authStore";
@@ -48,6 +51,107 @@ const DANGER_GHOST_STYLE = {
 } as const;
 
 type WorkspaceSectionFilter = "all" | "agencies" | "team";
+
+const ACTIVITY_LOG_KIND_OPTIONS = [
+  { key: "", label: "All activity" },
+  { key: "approval", label: "Approvals" },
+  { key: "decline", label: "Declines" },
+  { key: "update", label: "Updates" },
+] as const;
+
+const ActivityComplianceFeed: React.FC = () => {
+  const [kindFilter, setKindFilter] = useState<string>("");
+  const [search, setSearch] = useState<string>("");
+  const data = useLazyLoadQuery<ActivityLogsQueryType>(
+    ActivityLogsQuery,
+    { first: 200, kind: kindFilter || null },
+    { fetchPolicy: "store-or-network" },
+  );
+  const logs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (data?.activityLogs ?? []).filter((entry) => {
+      if (!q) return true;
+      return (
+        entry.summary.toLowerCase().includes(q) ||
+        entry.kind.toLowerCase().includes(q) ||
+        (entry.actorEmail ?? "").toLowerCase().includes(q) ||
+        (entry.actorName ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [data?.activityLogs, search]);
+
+  return (
+    <section
+      className="spark-card p-5 space-y-3"
+      aria-label="Audit and compliance activity feed"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="display text-base font-bold m-0">
+            Audit &amp; Compliance Feed
+          </h2>
+          <p className="text-xs m-0 mt-0.5" style={META}>
+            Filterable request &amp; program event log (up to 200 recent entries).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter activity kind">
+            {ACTIVITY_LOG_KIND_OPTIONS.map((opt) => {
+              const active = kindFilter === opt.key;
+              return (
+                <button
+                  key={opt.key || "all"}
+                  type="button"
+                  onClick={() => setKindFilter(opt.key)}
+                  className={`chip chip-sm cursor-pointer ${active ? "chip-lime" : "chip-muted"}`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter logs…"
+            aria-label="Filter audit logs"
+            className="spark-input rounded-lg px-2.5 py-1 text-xs w-44"
+          />
+        </div>
+      </div>
+      {logs.length === 0 ? (
+        <p className="text-xs m-0 py-3" style={META}>
+          No activity entries matched this filter.
+        </p>
+      ) : (
+        <ul className="space-y-1.5 text-xs m-0 p-0 list-none max-h-80 overflow-y-auto spark-scroll-thin">
+          {logs.map((log) => (
+            <li
+              key={log.uuid}
+              className="flex flex-wrap items-baseline justify-between gap-2 py-1.5"
+              style={{ borderTop: "1px solid var(--spark-border)" }}
+            >
+              <span>
+                <strong
+                  className="mono text-xs mr-2"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                >
+                  {log.kind}
+                </strong>
+                {log.summary}
+              </span>
+              <span className="mono text-xs" style={META}>
+                {log.actorName || log.actorEmail || "system"} ·{" "}
+                {log.createdAt.slice(0, 19).replace("T", " ")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+};
 
 interface MintedWorkspaceSharedLink {
   token: string;
@@ -1858,6 +1962,13 @@ const WorkspaceBody: React.FC<{
             ))}
           </ul>
         </section>
+      )}
+      {sectionFilter === "all" && (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <ActivityComplianceFeed />
+          </Suspense>
+        </ErrorBoundary>
       )}
       {pendingRevoke ? (
         <Suspense fallback={null}>

@@ -104,7 +104,14 @@ const EventsMapLayer = ({
   if (events.length === 0) {
     return (
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-        <div className="bg-base-200 p-4 rounded-xl text-sm border border-base-300/60">
+        <div
+          className="px-4 py-3 rounded-xl text-sm"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
           No events found in this area
         </div>
       </div>
@@ -200,47 +207,63 @@ const TodayEventsMap = () => {
   return (
     <Layout>
       <div className="flex flex-col gap-2 mb-4">
-        <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-          <div className="p-2 rounded-xl bg-primary/10 text-primary">
-            <MapPin className="w-8 h-8" />
+        <div className="flex items-center gap-2.5 text-3xl font-bold" style={{ color: "var(--spark-text)" }}>
+          <div
+            className="p-2 rounded-xl"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <MapPin className="w-6 h-6" strokeWidth={1.75} />
           </div>
-          <h1>Nearby Events</h1>
+          <h1 className="display m-0">Nearby Events</h1>
         </div>
 
-        <p className="text-sm text-base-content/60">
+        <p className="text-sm m-0" style={{ color: "var(--spark-text-meta)" }}>
           Showing events around the selected location
         </p>
       </div>
 
-      <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
-        <div className="p-8 md:p-10 space-y-8">
-          <div className="flex flex-col h-[calc(100vh-100px)] gap-4">
+      <div className="spark-card w-full">
+        <div className="p-6 md:p-8 space-y-6">
+          <div className="flex flex-col h-[calc(100dvh-140px)] gap-4">
             {/* =========================
                 CONTROL PANEL
             ========================= */}
-            <div className="flex justify-end gap-6 bg-base-200 rounded-2xl">
+            <div className="flex justify-end gap-6 rounded-xl">
               <div className="flex flex-wrap items-center gap-5">
                 {/* LOCATION ACTIONS */}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    className="btn btn-sm btn-outline flex items-center gap-2"
+                    className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-2 cursor-pointer"
                     onClick={locateUser}
                   >
-                    <LocateFixed className="w-4 h-4" />
+                    <LocateFixed className="w-4 h-4" strokeWidth={1.75} />
                     My location
                   </button>
                 </div>
 
                 {/* DIVIDER */}
-                <div className="hidden md:block h-6 w-px bg-base-300" />
+                <div
+                  className="hidden md:block h-6 w-px"
+                  style={{ background: "var(--spark-border)" }}
+                />
 
-                <div className="flex flex-col gap-2 ">
+                <div className="flex flex-col gap-2">
                   {/* RANGE */}
                   <div className="w-56 space-y-1">
-                    <div className="flex justify-between items-center text-xs text-base-content/60">
+                    <div
+                      className="flex justify-between items-center text-xs"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
                       <span>Radius</span>
-                      <span className="font-medium text-base-content">
+                      <span
+                        className="font-medium tab-num"
+                        style={{ color: "var(--spark-text)" }}
+                      >
                         {range} miles
                       </span>
                     </div>
@@ -250,7 +273,8 @@ const TodayEventsMap = () => {
                       max={75}
                       value={range}
                       onChange={(e) => setRange(Number(e.target.value))}
-                      className="range range-primary range-sm"
+                      aria-label="Search radius in miles"
+                      className="w-full cursor-pointer accent-[var(--spark-accent-lime)]"
                     />
                   </div>
                 </div>
@@ -311,7 +335,7 @@ const TodayEventsMap = () => {
 
               <Suspense
                 fallback={
-                  <div className="absolute top-4 left-4 badge badge-ghost animate-pulse z-10">
+                  <div className="absolute top-4 left-4 chip chip-sm chip-muted animate-pulse z-10">
                     Loading events…
                   </div>
                 }

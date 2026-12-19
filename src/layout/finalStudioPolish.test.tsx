@@ -104,7 +104,7 @@ describe("final 5-part studio & UX finishing touches", () => {
     expect(activeMobileDockKey("/field-sampling-report")).toBe("reports");
     expect(activeMobileDockKey("/roi-pacing")).toBe("reports");
     expect(activeMobileDockKey("/demo-costs")).toBe("reports");
-    expect(activeMobileDockKey("/account-map")).toBeNull();
+    expect(activeMobileDockKey("/account-map")).toBe("schedule");
   });
 
   it("renders SparkMobileDock with all 5 mobile actions and print/desktop hiding", () => {

@@ -8,7 +8,7 @@ import {
   useTransition,
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Link, useInRouterContext } from "react-router";
+import { Link, useInRouterContext, useSearchParams } from "react-router";
 import {
   AlertTriangle,
   ArrowDown,
@@ -218,9 +218,9 @@ function billingBadgeMeta(row: PnlRow): {
       label,
       title: "Linked to a non-void client invoice",
       style: {
-        background: "var(--spark-ok-bg, rgba(197, 245, 70, 0.14))",
-        color: "var(--spark-ok-ink, var(--spark-lime))",
-        border: "1px solid var(--spark-ok-border, rgba(197, 245, 70, 0.35))",
+        background: "var(--spark-ok-bg)",
+        color: "var(--spark-ok-ink)",
+        border: "1px solid var(--spark-ok-border)",
       },
     };
   }
@@ -1162,13 +1162,25 @@ export const EventPnlView: React.FC<{
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
                       {badge ? (
-                        <span
-                          title={badge.title}
-                          className="mono text-xs font-semibold px-2 py-0.5 rounded-full inline-block"
-                          style={badge.style}
-                        >
-                          {badge.label}
-                        </span>
+                        <div className="inline-flex items-center gap-1.5">
+                          <span
+                            title={badge.title}
+                            className="mono text-xs font-semibold px-2 py-0.5 rounded-full inline-block"
+                            style={badge.style}
+                          >
+                            {badge.label}
+                          </span>
+                          {badge.label === "Unbilled" && inRouter ? (
+                            <Link
+                              to="/billing?filter=unbilled"
+                              className="text-xs font-medium underline underline-offset-2"
+                              style={{ color: "var(--spark-link)" }}
+                              title="Open unbilled shifts in Billing to draft an invoice"
+                            >
+                              Draft invoice →
+                            </Link>
+                          ) : null}
+                        </div>
                       ) : (
                         <span
                           className="text-xs"
@@ -1310,22 +1322,35 @@ export const EventPnlView: React.FC<{
   );
 };
 
-const Table: React.FC<{ tenantId: string; start: string; end: string }> = ({
-  tenantId,
-  start,
-  end,
-}) => {
+const Table: React.FC<{
+  tenantId: string;
+  start: string;
+  end: string;
+  initialUnbilledOnly?: boolean;
+  initialSearch?: string;
+}> = ({ tenantId, start, end, initialUnbilledOnly, initialSearch }) => {
   const data = useLazyLoadQuery<EventPnlQueryType>(
     EventPnlQuery,
     { tenantId, startDate: start, endDate: end },
     { fetchPolicy: "store-and-network" },
   );
   const rows = useMemo(() => data.eventPnl ?? [], [data.eventPnl]);
-  return <EventPnlView rows={rows} start={start} end={end} />;
+  return (
+    <EventPnlView
+      rows={rows}
+      start={start}
+      end={end}
+      initialUnbilledOnly={initialUnbilledOnly}
+      initialSearch={initialSearch}
+    />
+  );
 };
 
 const SparkPnl: React.FC = () => {
   const { tenantId } = useAuthStore();
+  const [searchParams] = useSearchParams();
+  const urlUnbilledOnly = searchParams.get("filter") === "unbilled";
+  const urlSearch = searchParams.get("client") ?? "";
   const sharedPeriod = useReportingPeriodStore((s) => s.period);
   const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
   const prevSharedPeriodRef = useRef<SharedReportingPeriod | null>(sharedPeriod);
@@ -1453,7 +1478,13 @@ const SparkPnl: React.FC = () => {
                 </div>
               }
             >
-              <Table tenantId={tenantId} start={start} end={end} />
+              <Table
+                tenantId={tenantId}
+                start={start}
+                end={end}
+                initialUnbilledOnly={urlUnbilledOnly}
+                initialSearch={urlSearch}
+              />
             </Suspense>
           </div>
         ) : (

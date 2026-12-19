@@ -762,7 +762,11 @@ const RequestsLinks = {
     },
     {
       path: "/requests/bulk-upload",
-      component: <SparkBulkUpload />,
+      component: (
+        <AdminOnly>
+          <SparkBulkUpload />
+        </AdminOnly>
+      ),
       isPublic: false,
     },
     {

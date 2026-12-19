@@ -103,7 +103,7 @@ export const OpenShiftPill: React.FC<{
         <span className="mono text-[10px] font-semibold tab-num truncate">
           {formatShiftTimeWindow(shift)}
         </span>
-        <span className="mono text-[9.5px] font-semibold uppercase shrink-0">
+        <span className="mono text-[10px] font-semibold uppercase shrink-0">
           {spotsLeft > 1 ? `${spotsLeft} open` : "Assign"}
         </span>
       </div>
@@ -175,7 +175,7 @@ export const BaShiftCard: React.FC<{
         </span>
         {shift.isLiveNow ? (
           <span
-            className="inline-flex items-center gap-1 px-1 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+            className="inline-flex items-center gap-1 px-1 py-0.5 rounded mono text-[10px] font-semibold shrink-0"
             style={{
               background: "var(--spark-ok-bg)",
               color: "var(--spark-ok-ink)",
@@ -186,7 +186,7 @@ export const BaShiftCard: React.FC<{
           </span>
         ) : statusTag ? (
           <span
-            className="inline-flex items-center px-1 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+            className="inline-flex items-center px-1 py-0.5 rounded mono text-[10px] font-semibold shrink-0"
             style={{
               background: statusTag.bg,
               color: statusTag.ink,
@@ -220,7 +220,7 @@ export const BaShiftCard: React.FC<{
                 conflictSummary ||
                 "Double-booked schedule conflict"
               }
-              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[10px] font-semibold shrink-0"
               style={{
                 background: "var(--spark-badge-alert-bg)",
                 color: "var(--spark-badge-alert-ink)",
@@ -237,7 +237,7 @@ export const BaShiftCard: React.FC<{
                 tightDetails.map((d) => d.summary).join(" · ") ||
                 "Tight turnaround (<30m)"
               }
-              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[10px] font-semibold shrink-0"
               style={{
                 background: "var(--spark-warn-bg)",
                 color: "var(--spark-warn-badge-ink)",
@@ -734,7 +734,7 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                       <span
                         className="mono block mt-0.5"
                         style={{
-                          fontSize: 9,
+                          fontSize: 10,
                           letterSpacing: "0.16em",
                           color: "var(--spark-ok-ink)",
                         }}
@@ -938,7 +938,7 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                               <span
                                 data-testid="ba-overtime-badge"
                                 title={otTooltip}
-                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold tab-num shrink-0"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold tab-num shrink-0"
                                 style={{
                                   background: "var(--spark-warn-bg)",
                                   color: "var(--spark-warn-badge-ink)",
@@ -1197,7 +1197,7 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                   </span>
                   {isToday ? (
                     <span
-                      className="mono text-[9.5px] font-semibold px-1.5 py-0.5 rounded"
+                      className="mono text-[10px] font-semibold px-1.5 py-0.5 rounded"
                       style={{
                         background: "var(--spark-ok-bg)",
                         color: "var(--spark-ok-ink)",
@@ -1303,7 +1303,7 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                               </span>
                               {!row.isComplianceReady ? (
                                 <span
-                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] font-semibold"
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold"
                                   style={{
                                     background: "var(--spark-danger-bg)",
                                     color: "var(--spark-danger-ink)",

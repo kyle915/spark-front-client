@@ -18,9 +18,10 @@ const ROOT = path.resolve(__dirname, "..");
 const readRepo = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 describe("Wave 28 — All 22 P0 + P1 + P2 Clean-Tech Design, UX, Visual Integrity, Mobile Safety & Polish Upgrades", () => {
-  it("P0-1: retires residual #c5f546 dark-mode lime, scopes dark focus rings, portals SparkInfoTip & upgrades ui/ primitives", () => {
+  it("P0-1: keeps quiet ivory --spark-lime chrome separate from chromatic --spark-accent-lime, scopes dark focus rings, portals SparkInfoTip & upgrades ui/ primitives", () => {
     const css = readRepo("src/index.css");
-    expect(css).not.toContain("#c5f546");
+    expect(css).toContain("--spark-lime: #f2f3ee;");
+    expect(css).toContain("--spark-accent-lime: #c5f546;");
     expect(css).not.toContain("#C2DF4D");
     expect(css).toContain("--spark-ok-ink: #6ee7b7");
     expect(css).toContain(".spark-dark-surface");

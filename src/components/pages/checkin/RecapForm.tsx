@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, Mic, ScanLine } from "lucide-react";
 import { reportFieldIssue } from "./fieldIssues";
+import { tf, useFieldLocale } from "./fieldLocale";
 import { numberHint, wantsDecimalKeypad } from "./numberSanity";
 import {
   coachModeForBucket,
@@ -366,6 +367,7 @@ export default function RecapForm({
   /** Compact sync/offline-queue status pill docked inside recap-sticky-top. */
   syncIndicator?: ReactNode;
 }) {
+  const [lang] = useFieldLocale();
   const isPhotosOnly = Boolean(photosOnly);
   // Prefill the brand into an "Event Name" field. Spark already knows the
   // brand, and every Total Wireless recap wants the same answer — making the
@@ -2396,13 +2398,13 @@ export default function RecapForm({
   );
   const sectionNavItems: Array<{ label: string; target: string }> = [
     ...visibleTemplateSections.map((s) => ({
-      label: s.name.trim() || "Details",
+      label: s.name.trim() || tf(lang, "Details"),
       target: `section-${s.id}`,
     })),
     ...(hasSamples
       ? [
           {
-            label: hasProductSamplesGrid ? "Samples" : "Sales",
+            label: hasProductSamplesGrid ? tf(lang, "Samples") : tf(lang, "Sales"),
             target: "section-samples",
           },
         ]
@@ -2410,13 +2412,13 @@ export default function RecapForm({
     ...(hasPhotosSection
       ? [
           {
-            label: "Photos",
+            label: tf(lang, "Photos"),
             target: buckets.length > 0 ? "section-photos" : "photos",
           },
         ]
       : []),
     ...(hasMileageSection
-      ? [{ label: "Mileage", target: "section-mileage" }]
+      ? [{ label: tf(lang, "Mileage"), target: "section-mileage" }]
       : []),
   ];
   const showSectionJumpBar =
@@ -2477,7 +2479,7 @@ export default function RecapForm({
             }}
           >
             <span aria-hidden="true">←</span>
-            <span>Back</span>
+            <span>{tf(lang, "Back")}</span>
           </button>
           <div style={{ flex: 1, minWidth: 0, textAlign: "center" }}>
             <div
@@ -2491,7 +2493,7 @@ export default function RecapForm({
                 whiteSpace: "nowrap",
               }}
             >
-              {isPhotosOnly ? "Add photos" : template.name || "Event recap"}
+              {isPhotosOnly ? tf(lang, "Add photos") : template.name || tf(lang, "Event recap")}
             </div>
             {eventDate || (!isPhotosOnly && savedAt) ? (
               <div
@@ -2576,7 +2578,7 @@ export default function RecapForm({
         ) : null}
         {showSectionJumpBar ? (
           <nav
-            aria-label="Recap sections"
+            aria-label={tf(lang, "Recap sections")}
             data-testid="recap-section-jump-bar"
             style={{
               display: "flex",
@@ -2629,7 +2631,7 @@ export default function RecapForm({
           <div
             data-testid="recap-progress-track"
             role="progressbar"
-            aria-label="Recap completion"
+            aria-label={tf(lang, "Recap completion")}
             aria-valuemin={0}
             aria-valuemax={completionSummary.total}
             aria-valuenow={completionSummary.completed}
@@ -2673,7 +2675,7 @@ export default function RecapForm({
         >
           {activeStoreLabel ? (
             <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-              <span style={{ color: "#78716c", fontWeight: 600 }}>Store: </span>
+              <span style={{ color: "#78716c", fontWeight: 600 }}>{tf(lang, "Store")}: </span>
               <strong style={{ color: "#1c1917" }}>{activeStoreLabel}</strong>
             </div>
           ) : null}
@@ -2713,7 +2715,7 @@ export default function RecapForm({
         >
           {isOffline && failedCount === 0 && (
             <span style={{ fontSize: 13, flex: 1, color: "#9a3412", fontWeight: 600 }}>
-              Offline — your answers & photos stay saved on this device until signal returns.
+              {tf(lang, "Offline — your answers & photos stay saved on this device until signal returns.")}
             </span>
           )}
           {!isOffline && uploadingCount > 0 && failedCount === 0 && (
@@ -2747,7 +2749,7 @@ export default function RecapForm({
                     whiteSpace: "nowrap",
                   }}
                 >
-                  Retry
+                  {tf(lang, "Retry")}
                 </button>
               )}
             </>
@@ -2814,7 +2816,7 @@ export default function RecapForm({
                 });
               }}
             >
-              {adopting ? "Restoring…" : "Restore my answers"}
+              {adopting ? "Restoring…" : tf(lang, "Restore my answers")}
             </button>
             <button
               type="button"
@@ -2822,7 +2824,7 @@ export default function RecapForm({
               style={{ ...secondaryBtn, minHeight: 44, padding: "10px 12px", fontSize: 14 }}
               onClick={() => setOtherDraft(null)}
             >
-              Start fresh
+              {tf(lang, "Start fresh")}
             </button>
           </div>
         </div>
@@ -2846,9 +2848,9 @@ export default function RecapForm({
       ) : null}
       {!isPhotosOnly && storeIdentity ? (
         <div style={{ ...card, scrollMarginTop: 108 }} data-completeness-target="store">
-          <h2 style={h2}>Store</h2>
+          <h2 style={h2}>{tf(lang, "Store")}</h2>
           <label htmlFor="recap-store-name" style={label}>
-            Store name <span style={{ color: "#EF5A2A" }}>*</span>
+            {tf(lang, "Store name")} <span style={{ color: "#EF5A2A" }}>*</span>
           </label>
           <input
             id="recap-store-name"
@@ -2859,7 +2861,7 @@ export default function RecapForm({
             onChange={(e) => setStore((s) => ({ ...s, name: e.target.value }))}
           />
           <label htmlFor="recap-store-number" style={{ ...label, marginTop: 10 }}>
-            Store # <span style={{ color: "#EF5A2A" }}>*</span>
+            {tf(lang, "Store #")} <span style={{ color: "#EF5A2A" }}>*</span>
           </label>
           <input
             id="recap-store-number"
@@ -2876,7 +2878,7 @@ export default function RecapForm({
               checked={store.noNumber}
               onChange={(e) => setStore((s) => ({ ...s, noNumber: e.target.checked }))}
             />
-            No store number (independent store)
+            {tf(lang, "No store number (independent store)")}
           </label>
         </div>
       ) : null}
@@ -2947,7 +2949,7 @@ export default function RecapForm({
                     whiteSpace: "nowrap",
                   }}
                 >
-                  Voice recap
+                  {tf(lang, "Voice recap")}
                 </span>
                 <ChevronDown
                   size={14}
@@ -2996,7 +2998,7 @@ export default function RecapForm({
                     whiteSpace: "nowrap",
                   }}
                 >
-                  Scan tally sheet
+                  {tf(lang, "Scan tally sheet")}
                 </span>
                 {tallyPending > 0 ? (
                   <span
@@ -3043,7 +3045,7 @@ export default function RecapForm({
             >
               <Suspense
                 fallback={
-                  <p style={{ ...helperText, margin: 0 }}>Loading voice recap…</p>
+                  <p style={{ ...helperText, margin: 0 }}>{tf(lang, "Loading voice recap…")}</p>
                 }
               >
                 <VoiceRecapCard
@@ -3120,7 +3122,7 @@ export default function RecapForm({
           <h2 style={h2}>{labelBrand ? `${brandName} · ${section.name}` : section.name}</h2>
           {fields.some((f) => isSignatureType(f.type)) ? (
             <p style={{ ...helperText, margin: "6px 0 0" }}>
-              The store clerk types a first name and last initial, then signs.
+              {tf(lang, "The store clerk types a first name and last initial, then signs.")}
             </p>
           ) : null}
           <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 4 }}>
@@ -3252,7 +3254,7 @@ export default function RecapForm({
       !hasProductsSampledMultiselect &&
       !hasDropOffLocations ? (
         <div style={{ ...card, scrollMarginTop: 108 }} data-completeness-target="section-samples">
-          <h2 style={h2}>Products sampled</h2>
+          <h2 style={h2}>{tf(lang, "Products sampled")}</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
             {template.products.map((p) => (
               <div key={p.id}>
@@ -3355,7 +3357,7 @@ export default function RecapForm({
             }
           >
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-              <h2 style={h2}>Units sold by product</h2>
+              <h2 style={h2}>{tf(lang, "Units sold by product")}</h2>
               {totalSoldEntered > 0 ? (
                 <span style={{ fontSize: 12, fontWeight: 600, color: "#15803d" }}>
                   Total: {totalSoldEntered.toLocaleString("en-US")} sold
@@ -3364,8 +3366,8 @@ export default function RecapForm({
             </div>
             <p style={{ ...helperText, marginTop: 2, marginBottom: 10 }}>
               {pickedIds.size > 0
-                ? "Enter units sold for each flavor sampled during this event."
-                : "Select sampled flavors above or enter units sold per product below."}
+                ? tf(lang, "Enter units sold for each flavor sampled during this event.")
+                : tf(lang, "Select sampled flavors above or enter units sold per product below.")}
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {activeProducts.map((p) => (
@@ -3421,7 +3423,7 @@ export default function RecapForm({
         {!isPhotosOnly && !hideEngagementsInput ? (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <label htmlFor="recap-total-engagements" style={{ ...label, margin: 0 }}>Total engagements</label>
+              <label htmlFor="recap-total-engagements" style={{ ...label, margin: 0 }}>{tf(lang, "Total engagements")}</label>
               <QuickCountSteppers
                 compact
                 showReadout={false}
@@ -3436,7 +3438,7 @@ export default function RecapForm({
         {buckets.length === 0 && !hasPhotoField ? (
           <>
             <label style={{ ...label, marginTop: isPhotosOnly || hideEngagementsInput ? 0 : 10 }}>
-              Photos <span style={{ color: "#EF5A2A" }}>*</span>
+              {tf(lang, "Photos")} <span style={{ color: "#EF5A2A" }}>*</span>
             </label>
             <div data-completeness-target="photos" style={{ scrollMarginTop: 108 }}>
               <PhotoGrid
@@ -3462,6 +3464,7 @@ export default function RecapForm({
                 }}
                 accent={accent}
                 blockedPhotoIds={blockedReceiptPhotoIds}
+                lang={lang}
               />
             </div>
             <PhotoFileInputs
@@ -3486,11 +3489,11 @@ export default function RecapForm({
 
       {buckets.length > 0 ? (
         <div style={{ ...card, scrollMarginTop: 108 }} data-completeness-target="section-photos">
-          <h2 style={h2}>Photos</h2>
+          <h2 style={h2}>{tf(lang, "Photos")}</h2>
           <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "6px 0 0" }}>
             {isPhotosOnly
-              ? "Take photos now or choose multiple from your library."
-              : "Put each shot in its own group so they land in the right place on the client report. You can pick multiple from your library."}
+              ? tf(lang, "Take photos now or choose multiple from your library.")
+              : tf(lang, "Put each shot in its own group so they land in the right place on the client report. You can pick multiple from your library.")}
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 14 }}>
             {!isPhotosOnly &&
@@ -3577,7 +3580,7 @@ export default function RecapForm({
         if (mileageFields.length === 0) return null;
         return (
           <div style={{ ...card, scrollMarginTop: 108 }} data-completeness-target="section-mileage">
-            <h2 style={h2}>Mileage</h2>
+            <h2 style={h2}>{tf(lang, "Mileage")}</h2>
             <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 4 }}>
               {mileageFields.map((f) =>
                 payableMiles != null && Number.isFinite(payableMiles) ? (
@@ -3684,11 +3687,11 @@ export default function RecapForm({
           <div style={{ display: "flex", gap: 8 }}>
             {photos.some((p) => p.state === "failed" && !p.unrecoverable) ? (
               <button style={{ ...secondaryBtn, flex: 1, padding: "8px 14px", margin: 0 }} onClick={retryFailed}>
-                Retry
+                {tf(lang, "Retry")}
               </button>
             ) : null}
             <button style={{ ...secondaryBtn, flex: 1, padding: "8px 14px", margin: 0 }} onClick={removeFailed}>
-              Remove failed
+              {tf(lang, "Remove failed")}
             </button>
           </div>
         </div>
@@ -3762,14 +3765,14 @@ export default function RecapForm({
                 offlineQueuedCount === 0)
             }
             phase={submitPhase}
-            pendingLabel="Saving…"
-            successLabel="Saved"
+            pendingLabel={tf(lang, "Saving…")}
+            successLabel={tf(lang, "Saved")}
           >
             {allFailedOffline || (isOffline && (offlineQueuedCount > 0 || doneCount > 0))
-              ? "Save & send when back online"
+              ? tf(lang, "Save & send when back online")
               : failedCount + uploadingCount > 0 && doneCount > 0
                 ? `Save without ${failedCount + uploadingCount} photo${failedCount + uploadingCount === 1 ? "" : "s"}`
-                : "Save photos"}
+                : tf(lang, "Save photos")}
           </ActionMorphButton>
         ) : (
           <div
@@ -3812,7 +3815,7 @@ export default function RecapForm({
                 transition: "background-color 150ms ease, color 150ms ease, border-color 150ms ease",
               }}
             >
-              {draftSavedFlash ? "Saved ✓" : "Save draft"}
+              {draftSavedFlash ? tf(lang, "Saved ✓") : tf(lang, "Save draft")}
             </button>
             <ActionMorphButton
               style={{
@@ -3836,14 +3839,14 @@ export default function RecapForm({
                   offlineQueuedCount === 0)
               }
               phase={submitPhase}
-              pendingLabel={checking ? "Checking…" : "Submitting…"}
-              successLabel="Submitted"
+              pendingLabel={checking ? tf(lang, "Checking…") : tf(lang, "Submitting…")}
+              successLabel={tf(lang, "Submitted")}
             >
               {allFailedOffline || (isOffline && (offlineQueuedCount > 0 || doneCount > 0))
-                ? "Save & send when back online"
+                ? tf(lang, "Save & send when back online")
                 : failedCount + uploadingCount > 0 && doneCount > 0
                   ? `Submit without ${failedCount + uploadingCount} photo${failedCount + uploadingCount === 1 ? "" : "s"}`
-                  : "Submit recap"}
+                  : tf(lang, "Submit recap")}
             </ActionMorphButton>
           </div>
         )}
@@ -3879,6 +3882,7 @@ function MultiselectFieldInput({
   qtyLabel?: string | null;
   qtyTotalLabel?: string | null;
 }) {
+  const [lang] = useFieldLocale();
   const [skuFilter, setSkuFilter] = useState("");
   const arr = useMemo(() => (Array.isArray(value) ? value : []), [value]);
   const qtyMode =
@@ -3944,7 +3948,7 @@ function MultiselectFieldInput({
       {searchable ? (
         <>
         <label htmlFor={`checkin-sku-search-${field.id}`} style={{ ...labelStyle, marginTop: 8 }}>
-          Search SKUs or brand line
+          {tf(lang, "Search SKUs or brand line")}
         </label>
         <input
           id={`checkin-sku-search-${field.id}`}
@@ -3952,8 +3956,8 @@ function MultiselectFieldInput({
           type="search"
           value={skuFilter}
           onChange={(e) => setSkuFilter(e.target.value)}
-          placeholder="Search SKUs or brand line…"
-          aria-label="Search SKUs or brand line"
+          placeholder={tf(lang, "Search SKUs or brand line…")}
+          aria-label={tf(lang, "Search SKUs or brand line")}
           enterKeyHint="search"
           autoComplete="off"
         />
@@ -4119,6 +4123,7 @@ function FieldInput({
   registerCameraTrigger?: (key: string, trigger: (() => void) | null) => void;
   cameraTriggerKey?: string;
 }) {
+  const [lang] = useFieldLocale();
   const libraryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
@@ -4185,7 +4190,7 @@ function FieldInput({
           value={shown}
           onChange={(e) => onChange(letterValue(e.target.value))}
         />
-        <p style={{ ...helperText, margin: "6px 0 0" }}>One letter.</p>
+        <p style={{ ...helperText, margin: "6px 0 0" }}>{tf(lang, "One letter.")}</p>
       </div>
     );
   }
@@ -4214,6 +4219,7 @@ function FieldInput({
           }}
           accent={accent}
           blockedPhotoIds={blockedPhotoIds}
+          lang={lang}
         />
         <PhotoFileInputs
           libraryRef={libraryRef}
@@ -4233,7 +4239,7 @@ function FieldInput({
           {req}
         </label>
         <select id={controlId} style={input} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Choose…</option>
+          <option value="">{tf(lang, "Choose…")}</option>
           {field.options.map((o) => (
             <option key={o} value={o}>
               {o}

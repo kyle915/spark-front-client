@@ -115,6 +115,128 @@ export const FIELD_ES: Record<string, string> = {
   "Uploading recap & proof…": "Subiendo reporte y comprobantes…",
   "Draft saved on this device": "Borrador guardado en este dispositivo",
   "Clear draft": "Borrar borrador",
+  // RecapCompletionBar & RecapCompletenessChecklist & PhotoQualityWarnings
+  "Recap completion progress": "Progreso del reporte",
+  "Next needed": "Siguiente pendiente",
+  "Before you submit": "Antes de enviar",
+  "Everything's filled in — ready to submit.":
+    "Todo está completo — listo para enviar.",
+  "Tap one to jump to it. You can still submit with photos missing.":
+    "Toca uno para ir directo. Aún puedes enviar si faltan fotos.",
+  "Check these photos while you're still here":
+    "Revisa estas fotos mientras sigues aquí",
+  "Photo": "Foto",
+  "Retake": "Volver a tomar",
+  "Keep": "Conservar",
+  "Replace": "Reemplazar",
+  "Remove": "Eliminar",
+  "Retry": "Reintentar",
+  // PhotoBucketZone & PhotoGrid & framing guides
+  "Upload photos": "Subir fotos",
+  "+ Upload photo": "+ Subir foto",
+  "+ Upload media": "+ Subir multimedia",
+  "Take photo": "Tomar foto",
+  "Take photo/video": "Tomar foto/video",
+  "Add from library": "Agregar de galería",
+  "Add media from library": "Agregar de galería",
+  "Mandatory": "Obligatoria",
+  "Required": "Requerida",
+  "Suggested": "Sugerida",
+  "See example": "Ver ejemplo",
+  "Hide example": "Ocultar ejemplo",
+  "Good framing example": "Ejemplo de buen encuadre",
+  "Table setup": "Mesa montada",
+  "Before & after shelf": "Anaquel antes y después",
+  "Clear receipt": "Recibo legible",
+  "Consumer sampling": "Degustación",
+  "Frame the full table, signage, and product display straight-on.":
+    "Encuadra la mesa completa, el cartel y los productos de frente.",
+  "Shoot eye-level straight-on so facings and stock levels are clear.":
+    "Toma de frente a la altura de los ojos para ver el frente y el inventario.",
+  "Lay one flat receipt on a dark surface with all four corners and the total visible.":
+    "Coloca un recibo plano con las cuatro esquinas y el total visibles.",
+  "Capture shoppers holding the product with good lighting and visible branding.":
+    "Muestra a los compradores sosteniendo el producto con buena luz y marca visible.",
+  "Hide photos": "Ocultar fotos",
+  "View or edit photos": "Ver o editar fotos",
+  "Move": "Mover",
+  "Move photo to another group": "Mover foto a otro grupo",
+  "Switches right away — no re-upload needed.":
+    "Cambia al instante — sin volver a subir.",
+  "Current": "Actual",
+  "Move here →": "Mover aquí →",
+  "Uploaded": "Subida",
+  "Video uploaded": "Video subido",
+  "Queued offline": "En cola sin conexión",
+  "Upload failed": "Error al subir",
+  "Uploading": "Subiendo",
+  "Failed": "Falló",
+  "Queued offline — uploads when back online":
+    "En cola sin conexión — se sube al volver la señal",
+  "Upload failed — tap Retry": "Error al subir — toca Reintentar",
+  "Remove photo": "Eliminar foto",
+  "1 receipt per photo": "1 recibo por foto",
+  "Remove this shot and upload a separate photo for each receipt.":
+    "Elimina esta foto y sube una foto separada para cada recibo.",
+  "Retake 1 receipt": "Tomar 1 recibo",
+  "One receipt per photo. Add a separate photo for each receipt.":
+    "Un recibo por foto. Agrega una foto separada para cada recibo.",
+  "You can select many from your library. iPhone photos are fine.":
+    "Puedes seleccionar varias de tu galería. Fotos de iPhone funcionan bien.",
+  "You can select many photos or videos from your library.":
+    "Puedes seleccionar varias fotos o videos de tu galería.",
+  "Suggested demo photo slots": "Fotos sugeridas de la demo",
+  // RecapForm headings, sections, and controls
+  "Back": "Atrás",
+  "Event recap": "Reporte del evento",
+  "Add photos": "Agregar fotos",
+  "Store": "Tienda",
+  "Store name": "Nombre de la tienda",
+  "Store #": "Núm. de tienda",
+  "No store number (independent store)": "Sin número de tienda (independiente)",
+  "Products sampled": "Productos degustados",
+  "Units sold by product": "Unidades vendidas por producto",
+  "Total engagements": "Interacciones totales",
+  "Photos": "Fotos",
+  "Mileage": "Millaje",
+  "Details": "Detalles",
+  "Samples": "Muestras",
+  "Sales": "Ventas",
+  "Recap sections": "Secciones del reporte",
+  "Recap completion": "Avance del reporte",
+  "Voice recap": "Reporte por voz",
+  "Scan tally sheet": "Escanear hoja de conteo",
+  "Saved ✓": "Guardado ✓",
+  "Save photos": "Guardar fotos",
+  "Save & send when back online": "Guardar y enviar al volver la señal",
+  "Saving…": "Guardando…",
+  "Saved": "Guardado",
+  "Checking…": "Revisando…",
+  "Submitting…": "Enviando…",
+  "Submitted": "Enviado",
+  "Corporate Card Used": "¿Usaste tarjeta corporativa?",
+  "Yes": "Sí",
+  "No": "No",
+  "Choose…": "Elegir…",
+  "One letter.": "Una letra.",
+  "Search SKUs or brand line": "Buscar productos o línea",
+  "Search SKUs or brand line…": "Buscar productos o línea…",
+  "Put each shot in its own group so they land in the right place on the client report. You can pick multiple from your library.":
+    "Pon cada foto en su grupo para que aparezca en el lugar correcto del reporte. Puedes elegir varias de tu galería.",
+  "Take photos now or choose multiple from your library.":
+    "Toma fotos ahora o elige varias de tu galería.",
+  "Offline — your answers & photos stay saved on this device until signal returns.":
+    "Sin conexión — tus respuestas y fotos se guardan en este dispositivo hasta que vuelva la señal.",
+  "Remove failed": "Quitar fallidas",
+  "Restore my answers": "Restaurar mis respuestas",
+  "Start fresh": "Empezar de nuevo",
+  "Loading voice recap…": "Cargando reporte por voz…",
+  "The store clerk types a first name and last initial, then signs.":
+    "El encargado escribe nombre y primera inicial del apellido, luego firma.",
+  "Enter units sold for each flavor sampled during this event.":
+    "Ingresa las unidades vendidas de cada sabor degustado en este evento.",
+  "Select sampled flavors above or enter units sold per product below.":
+    "Selecciona sabores arriba o ingresa las unidades vendidas por producto abajo.",
 };
 
 /** Translate a field-app label; English default is always returned verbatim. */

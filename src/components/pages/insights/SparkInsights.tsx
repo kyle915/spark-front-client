@@ -119,7 +119,7 @@ const FieldEfficiencySection = lazy(
 );
 
 const BUCKET_COLORS: Record<string, string> = {
-  retail: "var(--spark-lime)",
+  retail: "var(--spark-accent-lime)",
   onprem: "var(--spark-orange)",
   event: "var(--spark-sky)",
   other: "rgba(var(--spark-ink-rgb),0.45)",

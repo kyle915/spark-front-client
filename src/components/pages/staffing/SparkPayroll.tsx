@@ -1,6 +1,6 @@
 import StatusChip from "@/shared/StatusChip";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, Copy, Download, RefreshCw, Search, X } from "lucide-react";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -387,6 +387,15 @@ const WingspanReconcileModal: React.FC<{
                   No new paid Wingspan disbursements matched unpaid approvals in this range.
                 </div>
               )}
+              <div className="pt-1 flex justify-end">
+                <Link
+                  to="/pnl"
+                  className="text-xs font-medium underline underline-offset-2"
+                  style={{ color: "var(--spark-link)" }}
+                >
+                  Compare variances in Event P&amp;L →
+                </Link>
+              </div>
             </>
           ) : null}
         </div>

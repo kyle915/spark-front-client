@@ -27,7 +27,7 @@ describe("Wave 22 — All 8 Front-End Design System & Visual Craft Upgrades", ()
     const mapSrc = readSrc("components/pages/map/SparkAccountMap.tsx");
     expect(mapSrc).toContain("ESTIMATED_RAIL_ROW_HEIGHT = 76");
     expect(mapSrc).toContain('aria-label="Store details"');
-    expect(mapSrc).toContain('accentColor: "var(--spark-lime)"');
+    expect(mapSrc).not.toContain("checkbox checkbox-xs");
 
     const signalsSrc = readSrc("components/pages/map/StoreSignalsCard.tsx");
     expect(signalsSrc).not.toContain("bg-[var(--spark-lime)]");

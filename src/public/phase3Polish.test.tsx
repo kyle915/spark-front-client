@@ -91,7 +91,7 @@ describe("Phase 3 Polish — Showcase Craft, Scroll Performance & UI Hygiene", (
     expect(activeMobileDockKey("/approvals")).toBe("home");
     expect(activeMobileDockKey("/plans")).toBe("schedule");
     expect(activeMobileDockKey("/field-marketing")).toBe("schedule");
-    expect(activeMobileDockKey("/billing")).toBe("reports");
+    expect(activeMobileDockKey("/billing")).toBeNull();
 
     const layout = read("src/layout/Layout.tsx");
     expect(layout).toContain("env(safe-area-inset-bottom");

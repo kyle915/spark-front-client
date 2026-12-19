@@ -14,6 +14,7 @@ import {
 import { useLocation, useNavigate } from "react-router";
 import {
   Check,
+  ChevronDown,
   HelpCircle,
   Keyboard,
   Link2,
@@ -249,23 +250,38 @@ export const SparkTopbar: React.FC = () => {
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <button
           type="button"
-          className="md:hidden btn btn-ghost btn-sm btn-square shrink-0"
-          style={{ minWidth: "var(--spark-hit, 44px)", minHeight: "var(--spark-hit, 44px)" }}
+          className="md:hidden inline-flex items-center justify-center rounded-lg hover:bg-[var(--spark-surface-2)] text-spark-text transition-colors shrink-0 cursor-pointer"
+          style={{
+            minWidth: "var(--spark-hit, 44px)",
+            minHeight: "var(--spark-hit, 44px)",
+            background: "transparent",
+            border: "none",
+          }}
           aria-label="Open menu"
           onClick={toggleNav}
         >
           <Menu size={19} strokeWidth={1.85} />
         </button>
         {isClient ? (
-          <div className="md:hidden min-w-0 max-w-[132px] sm:max-w-none overflow-hidden">
-            <TenantLogo
-              variant="header"
-              tone={appearance === "dark" ? "dark" : "light"}
-              name={clientName || tenantMeta?.requestUrlName}
-              requestUrlName={tenantMeta?.requestUrlName}
-              tenantSlug={tenantSlug}
-              image={tenantMeta?.logo}
-            />
+          <div className="md:hidden flex items-center gap-2 min-w-0 max-w-[180px] sm:max-w-[260px] overflow-hidden">
+            <div className="shrink-0 max-w-[100px] sm:max-w-[132px] overflow-hidden">
+              <TenantLogo
+                variant="header"
+                tone={appearance === "dark" ? "dark" : "light"}
+                name={clientName || tenantMeta?.requestUrlName}
+                requestUrlName={tenantMeta?.requestUrlName}
+                tenantSlug={tenantSlug}
+                image={tenantMeta?.logo}
+              />
+            </div>
+            <span
+              className="text-xs font-medium truncate"
+              data-testid="topbar-mobile-route-title"
+              style={{ color: "var(--spark-text-secondary)" }}
+              title={crumb.current}
+            >
+              {crumb.current}
+            </span>
           </div>
         ) : null}
         {/* On phones staff see the client chip instead of the crumb: the
@@ -295,17 +311,23 @@ export const SparkTopbar: React.FC = () => {
         </nav>
         </div>
 
-        {!isClient && clientName ? (
-          <span
-            className="inline-flex md:hidden items-center px-2 py-1 rounded-[6px] text-xs font-medium truncate max-w-[120px] sm:max-w-[160px]"
+        {(!isClient || canToggleRole) && clientName ? (
+          <button
+            type="button"
+            data-testid="topbar-mobile-tenant-pill"
+            onClick={toggleNav}
+            className="inline-flex md:hidden items-center gap-1 px-2 py-1 rounded-[6px] text-xs font-medium truncate max-w-[120px] sm:max-w-[160px] cursor-pointer hover:bg-[var(--spark-surface-2)] transition-colors"
             style={{
               color: "var(--spark-text)",
               border: "1px solid var(--spark-border)",
+              background: "var(--spark-surface)",
             }}
-            title={`Working in ${clientName}. Switch workspaces from the sidebar.`}
+            aria-label={`Workspace: ${clientName}. Open switcher`}
+            title={`Working in ${clientName}. Tap to switch workspaces.`}
           >
-            {clientName}
-          </span>
+            <span className="truncate">{clientName}</span>
+            <ChevronDown size={11} strokeWidth={2} className="shrink-0 opacity-70" aria-hidden="true" />
+          </button>
         ) : null}
 
         {isClient ? <TerritoryControl /> : null}
@@ -535,7 +557,7 @@ export const SparkTopbar: React.FC = () => {
                     style={{ color: "var(--spark-text)" }}
                     aria-hidden="true"
                   />
-                  <span>Create request</span>
+                  <span>Create Request</span>
                 </button>
                 <button
                   type="button"

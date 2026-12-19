@@ -9,6 +9,9 @@ import { Link, useNavigate } from "react-router";
 import { Check, Search, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkFilterBar from "@/shared/SparkFilterBar";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { useAlertStore } from "@/store/alertStore";
 import { PendingAmbassadorsQuery } from "@/api/queries/PendingAmbassadorsQuery";
 import type { PendingAmbassadorsQuery as PendingAmbassadorsQueryType } from "@api/queries/__generated__/PendingAmbassadorsQuery.graphql";
@@ -313,79 +316,68 @@ const Inner: React.FC = () => {
     <div
       className={`space-y-4 ${selectedVisibleIds.length > 0 ? "pb-28 md:pb-20" : ""}`}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          className="flex items-center gap-2 rounded-xl px-3 py-2 flex-1 min-w-[220px]"
-          style={{
-            background: "var(--spark-surface)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          <Search size={14} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email, phone, or BA code…"
-            aria-label="Search pending ambassadors"
-            className="w-full bg-transparent text-xs outline-none"
-            style={{ color: "var(--spark-text)" }}
-          />
-          {search ? (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-              className="cursor-pointer"
-              style={{
-                background: "transparent",
-                border: 0,
-                padding: 0,
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              <X size={13} />
-            </button>
-          ) : null}
-        </div>
-
-        <div className="inline-flex items-center gap-1" role="group" aria-label="Filter signups by date">
-          {(
-            [
-              ["all", "All dates"],
-              ["today", "Today"],
-              ["7d", "7d"],
-              ["30d", "30d"],
-            ] as const
-          ).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => setDateWindow(val)}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition"
-              style={{
-                background:
-                  dateWindow === val ? "var(--spark-selected-bg)" : "var(--spark-surface)",
-                color:
-                  dateWindow === val ? "var(--spark-selected-ink)" : "var(--spark-text-secondary)",
-                border:
-                  dateWindow === val ? "1px solid transparent" : "1px solid var(--spark-border)",
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <span
-          className="text-xs tab-num ml-auto"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          {hasActiveFilters
-            ? `${rows.length} of ${allRows.length} shown`
-            : `${allRows.length}${totalCount > allRows.length ? ` of ${totalCount}` : ""} pending`}
-        </span>
-      </div>
+      <SparkFilterBar
+        label="Pending"
+        search={
+          <div
+            className="flex items-center gap-2 rounded-xl px-3 py-2 flex-1 min-w-[220px]"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <Search size={14} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, email, phone, or BA code…"
+              aria-label="Search pending ambassadors"
+              className="w-full bg-transparent text-xs outline-none"
+              style={{ color: "var(--spark-text)" }}
+            />
+            {search ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="cursor-pointer"
+                style={{
+                  background: "transparent",
+                  border: 0,
+                  padding: 0,
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                <X size={13} />
+              </button>
+            ) : null}
+          </div>
+        }
+        trailing={
+          <span
+            className="text-xs tab-num"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {hasActiveFilters
+              ? `${rows.length} of ${allRows.length} shown`
+              : `${allRows.length}${totalCount > allRows.length ? ` of ${totalCount}` : ""} pending`}
+          </span>
+        }
+      >
+        <LeafTabs<DateWindowFilter>
+          size="sm"
+          ariaLabel="Filter signups by date"
+          value={dateWindow}
+          onChange={setDateWindow}
+          options={[
+            { key: "all", label: "All dates" },
+            { key: "today", label: "Today" },
+            { key: "7d", label: "7d" },
+            { key: "30d", label: "30d" },
+          ]}
+        />
+      </SparkFilterBar>
 
       {rows.length === 0 ? (
         <div
@@ -803,33 +795,23 @@ export default function SparkPendingAmbassadors() {
   return (
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px]">
-        <div className="flex items-end justify-between flex-wrap gap-4">
-          <div>
-            <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              <Link to="/people" style={{ color: "var(--spark-lime)" }}>
-                ← PEOPLE
+        <SparkPageHeader
+          eyebrow={
+            <span>
+              <Link to="/people" style={{ color: "var(--spark-text)" }} className="hover:underline">
+                ← People
               </Link>{" "}
-              · PENDING APPROVAL
-            </p>
-            <h1
-              className="display text-4xl font-bold mt-2"
-              style={{ letterSpacing: "-0.04em" }}
-            >
-              Waiting on you
-            </h1>
-            <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-              Brand ambassadors who created an account but haven&apos;t been
-              approved for shifts yet. Approve to unlock — disable if the
-              signup looks bogus.
-            </p>
-          </div>
-        </div>
+              · Pending approval
+            </span>
+          }
+          title="Waiting on you"
+          support="Brand ambassadors who created an account but haven't been approved for shifts yet. Approve to unlock — disable if the signup looks bogus."
+          action={
+            <Link to="/people" className="spark-btn-ghost !py-1.5 !px-3 !text-xs no-underline">
+              Back to People
+            </Link>
+          }
+        />
 
         <Suspense
           fallback={

@@ -35,43 +35,64 @@ export default memo(function RegionalMarketPerformance({
       fixedHeight
     >
       {!hasData ? (
-        <div className="rounded-xl border border-dashed border-base-300 bg-base-200/50 p-6 text-center text-base-content/70">
+        <div
+          className="rounded-xl p-6 text-center text-sm"
+          style={{
+            border: "1px dashed var(--spark-border)",
+            background: "var(--spark-surface-2)",
+            color: "var(--spark-text-meta)",
+          }}
+        >
           No data available.
         </div>
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="table w-full text-base-content">
-              <thead>
-                <tr className="border-b border-base-300 text-sm font-semibold">
-                  <th>RM</th>
-                  <th>Events</th>
-                  <th>Consumers</th>
-                  <th>Engaged Consumers</th>
-                  <th>Willing to Purchase</th>
-                  <th>Intent</th>
+            <table className="w-full text-sm border-collapse" style={{ color: "var(--spark-text)" }}>
+              <thead className="spark-sticky-thead">
+                <tr
+                  className="text-xs font-semibold text-left"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    borderBottom: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  <th className="px-3 py-2.5">RM</th>
+                  <th className="px-3 py-2.5">Events</th>
+                  <th className="px-3 py-2.5">Consumers</th>
+                  <th className="px-3 py-2.5">Engaged Consumers</th>
+                  <th className="px-3 py-2.5">Willing to Purchase</th>
+                  <th className="px-3 py-2.5">Intent</th>
                 </tr>
               </thead>
 
               <tbody>
-                {pageRows.map((r) => (
-                  <tr key={r.rm} className="hover:bg-base-200/40 transition-colors">
-                    <td>{r.rm}</td>
-                    <td>{r.events}</td>
-                    <td>{r.consumers.toLocaleString()}</td>
-                    <td>{r.engaged.toLocaleString()}</td>
-                    <td>{r.willing.toLocaleString()}</td>
-                    <td>
+                {pageRows.map((r, idx) => (
+                  <tr
+                    key={r.rm}
+                    className="spark-row-hover transition-colors"
+                    style={{
+                      borderBottom:
+                        idx < pageRows.length - 1
+                          ? "1px solid var(--spark-hairline, var(--spark-border))"
+                          : undefined,
+                    }}
+                  >
+                    <td className="px-3 py-2.5">{r.rm}</td>
+                    <td className="px-3 py-2.5 tab-num">{r.events}</td>
+                    <td className="px-3 py-2.5 tab-num">{r.consumers.toLocaleString()}</td>
+                    <td className="px-3 py-2.5 tab-num">{r.engaged.toLocaleString()}</td>
+                    <td className="px-3 py-2.5 tab-num">{r.willing.toLocaleString()}</td>
+                    <td className="px-3 py-2.5 tab-num">
                       <span
-                        className="px-3 py-1 rounded-full text-white text-sm font-semibold"
-                        style={{
-                          backgroundColor:
-                            r.intent >= 75
-                              ? "#16a34a" // green-600
-                              : r.intent >= 65
-                                ? "#22c55e" // green-500
-                                : "#84cc16", // lime-500
-                        }}
+                        className={`chip chip-sm ${
+                          r.intent >= 75
+                            ? "chip-lime"
+                            : r.intent >= 65
+                              ? "chip-sky"
+                              : "chip-gold"
+                        }`}
                       >
                         {r.intent}%
                       </span>
@@ -83,21 +104,26 @@ export default memo(function RegionalMarketPerformance({
           </div>
 
           {/* Pagination */}
-          <div className="mt-4 flex items-center justify-between text-sm text-base-content/70">
+          <div
+            className="mt-4 flex items-center justify-between text-xs"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
             <button
-              className="btn btn-sm btn-outline"
+              type="button"
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               disabled={page === 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
               Previous
             </button>
 
-            <span>
-              Page <strong>{page}</strong> of {totalPages}
+            <span className="tab-num">
+              Page <strong style={{ color: "var(--spark-text)" }}>{page}</strong> of {totalPages}
             </span>
 
             <button
-              className="btn btn-sm btn-outline"
+              type="button"
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               disabled={page === totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             >

@@ -201,9 +201,11 @@ export function ClientFieldProofStrip({
   const [localPins, setLocalPins] = useState<Set<string>>(() =>
     loadLocalPinnedUrls(tenantId),
   );
+  const [hasLocalOnlyPin, setHasLocalOnlyPin] = useState(false);
 
   useEffect(() => {
     setLocalPins(loadLocalPinnedUrls(tenantId));
+    setHasLocalOnlyPin(false);
   }, [tenantId]);
 
   useEffect(() => {
@@ -268,6 +270,7 @@ export function ClientFieldProofStrip({
       });
 
       const serverMatch = wallMap[frame.original] ?? wallMap[frame.uuid];
+      let savedOnDeviceOnly = false;
       if (serverMatch?.photoId) {
         setWallMap((prev) => ({
           ...prev,
@@ -281,13 +284,21 @@ export function ClientFieldProofStrip({
             { operationKind: "mutation" },
           );
         } catch {
-          /* keep local pin state gracefully */
+          savedOnDeviceOnly = true;
         }
+      } else {
+        savedOnDeviceOnly = true;
+      }
+
+      if (savedOnDeviceOnly && nextPinned) {
+        setHasLocalOnlyPin(true);
       }
 
       showAlert(
         nextPinned
-          ? "Pinned to Buyer Pitch Deck."
+          ? savedOnDeviceOnly
+            ? "Pinned — saved on this device."
+            : "Pinned to Buyer Pitch Deck."
           : "Removed from pitch-deck pins.",
         "success",
       );
@@ -398,12 +409,26 @@ export function ClientFieldProofStrip({
         aria-label="Recent field proof"
       >
         <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3.5">
-          <h2
-            className="text-base font-semibold m-0"
-            style={{ color: "var(--spark-text)", letterSpacing: "-0.015em" }}
-          >
-            Recent field proof
-          </h2>
+          <div className="flex items-baseline gap-2.5 flex-wrap">
+            <h2
+              className="text-base font-semibold m-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.015em" }}
+            >
+              Recent field proof
+            </h2>
+            {hasLocalOnlyPin ? (
+              <span
+                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  color: "var(--spark-text-meta)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                Saved on this device
+              </span>
+            ) : null}
+          </div>
           <div className="flex items-center gap-3.5 text-xs font-medium">
             <Link
               to="/photos"

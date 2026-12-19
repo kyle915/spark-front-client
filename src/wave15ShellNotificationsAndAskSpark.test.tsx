@@ -439,7 +439,7 @@ describe("Wave 15 Track F1 — Item #4A: Command Palette (⌘K) Scroll, Routes, 
     expect(clientHtml).toContain("Setup Guide");
     expect(clientHtml).toContain("Retailer POS &amp; ROI");
     expect(clientHtml).toContain("Budget Pacing &amp; ROI");
-    expect(clientHtml).toContain("Portfolio");
+    expect(clientHtml).not.toContain("Portfolio");
     expect(clientHtml).toContain("AI Connector");
     expect(clientHtml).not.toContain("Weekly Summaries");
     expect(clientHtml).not.toContain("Announcements");

@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s82",
+    date: "December 18, 2026",
+    title: "Smoother Mobile Navigation, Faster Request & Recap Reviews & Cleaner Shared Reports",
+    items: [
+      "Full approval & decline parity — Brand users can now decline pending requests directly from the request detail page using the same quick reason picks as My Approvals, and the Request Tracker only shows brand-relevant actions.",
+      "Unified shared reports & quick handoffs — Shared recaps, campaign reports, program decks, invoices, pitches, and photo albums now share a clean Copy link and Print or Save PDF header, and recommended actions and low-stock views open prefilled request forms.",
+      "Sharper mobile header & live badges — Mobile views now show the active page title, a one-tap brand switcher, and live recap badge counts on the bottom dock, while fixed workspace invite and report links remove broken redirects.",
+      "Direct Brand Hub, audit trail & client recap review — Brand Kit now links straight to your live Training Hub, Workspace shows a searchable activity feed, and approved-report settings and download buttons are easier to reach from recap galleries.",
+    ],
+  },
+  {
     id: "2026-12-18s81",
     date: "December 18, 2026",
     title: "Clearer Preview Labels Across Dashboards & Smoother Mobile Demo Views",

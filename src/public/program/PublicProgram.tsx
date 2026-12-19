@@ -4,6 +4,7 @@ import { Check, ChevronDown, Copy, Download, Link2, Printer } from "lucide-react
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import {
   buildProgramSummaryCsv,
@@ -419,70 +420,48 @@ const PublicProgram: React.FC = () => {
             className="no-print print:hidden flex items-center gap-2 shrink-0"
           >
             <div className="hidden sm:inline-flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                data-testid="public-program-copy-link-btn"
-                onClick={() => void handleCopyLink()}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-                style={{
-                  background: "#ffffff",
-                  color: text,
-                  border: `1px solid ${border}`,
-                }}
-                title="Copy link to this field program page"
-              >
-                {copiedLink ? (
-                  <Check size={13} strokeWidth={2.1} aria-hidden="true" />
-                ) : (
-                  <Link2 size={13} strokeWidth={1.9} aria-hidden="true" />
-                )}
-                <span>{copiedLink ? "Link copied" : "Copy link"}</span>
-              </button>
-              <button
-                type="button"
-                data-testid="public-program-copy-brief-btn"
-                onClick={() => void handleCopyBrief()}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-                style={{
-                  background: "#ffffff",
-                  color: text,
-                  border: `1px solid ${border}`,
-                }}
-                title="Copy a plain-text executive summary of this program"
-              >
-                {copiedBrief ? (
-                  <Check size={13} strokeWidth={2.1} aria-hidden="true" />
-                ) : (
-                  <Copy size={13} strokeWidth={1.9} aria-hidden="true" />
-                )}
-                <span>{copiedBrief ? "Brief copied" : "Copy brief"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadCsv}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-                style={{
-                  background: "#ffffff",
-                  color: text,
-                  border: `1px solid ${border}`,
-                }}
-              >
-                <Download size={13} strokeWidth={1.9} aria-hidden="true" />
-                <span>Download CSV</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-                style={{
-                  background: "#14160f",
-                  color: "#ffffff",
-                  border: "1px solid #14160f",
-                }}
-              >
-                <Printer size={13} strokeWidth={1.9} aria-hidden="true" />
-                <span>Print / Save PDF</span>
-              </button>
+              <PublicShareHeader
+                embedded
+                ariaLabel="Field program share actions"
+                copyButtonTestId="public-program-copy-link-btn"
+                onCopyLink={handleCopyLink}
+                extraActions={
+                  <>
+                    <button
+                      type="button"
+                      data-testid="public-program-copy-brief-btn"
+                      onClick={() => void handleCopyBrief()}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                      style={{
+                        background: "#ffffff",
+                        color: text,
+                        border: `1px solid ${border}`,
+                      }}
+                      title="Copy a plain-text executive summary of this program"
+                    >
+                      {copiedBrief ? (
+                        <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      <span>{copiedBrief ? "Brief copied" : "Copy brief"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadCsv}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                      style={{
+                        background: "#ffffff",
+                        color: text,
+                        border: `1px solid ${border}`,
+                      }}
+                    >
+                      <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Download CSV</span>
+                    </button>
+                  </>
+                }
+              />
             </div>
 
             <div ref={mobileExportRef} className="relative sm:hidden">

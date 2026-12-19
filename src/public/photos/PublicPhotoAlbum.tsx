@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
-import { Check, Copy, Download, Printer } from "lucide-react";
+import { Download } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
 import {
@@ -171,18 +172,10 @@ export const PublicPhotoAlbum: React.FC = () => {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [marketFilter, setMarketFilter] = useState<string>("all");
-  const [copiedLink, setCopiedLink] = useState(false);
   const [zipProgress, setZipProgress] = useState<{
     done: number;
     total: number;
   } | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -276,9 +269,6 @@ export const PublicPhotoAlbum: React.FC = () => {
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      setCopiedLink(true);
-      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopiedLink(false), 1800);
     } catch {
       // Clipboard unavailable in restricted embeds
     }
@@ -394,58 +384,33 @@ export const PublicPhotoAlbum: React.FC = () => {
           brandLogoUrl={data.brandLogoUrl}
           status={`${data.photoCount} ${data.photoCount === 1 ? "PHOTO" : "PHOTOS"}`}
       actions={
-        <div className="no-print print:hidden flex items-center gap-2 flex-wrap shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleCopyLink()}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-            style={{
-              background: "#ffffff",
-              color: INK,
-              border: `1px solid ${BORDER}`,
-            }}
-          >
-            {copiedLink ? (
-              <Check size={13} strokeWidth={2.1} aria-hidden="true" />
-            ) : (
-              <Copy size={13} strokeWidth={1.9} aria-hidden="true" />
-            )}
-            <span>{copiedLink ? "Copied" : "Copy link"}</span>
-          </button>
-          {visiblePhotos.length > 0 ? (
-            <button
-              type="button"
-              disabled={Boolean(zipProgress)}
-              onClick={() => void handleDownloadZip()}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 active:scale-[0.98] cursor-pointer disabled:opacity-60 whitespace-nowrap"
-              style={{
-                background: "#ffffff",
-                color: INK,
-                border: `1px solid ${BORDER}`,
-              }}
-            >
-              <Download size={13} strokeWidth={1.9} aria-hidden="true" />
-              <span className="tab-num">
-                {zipProgress
-                  ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
-                  : `Photos .zip (${visiblePhotos.length})`}
-              </span>
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-            style={{
-              background: "#14160f",
-              color: "#ffffff",
-              border: "1px solid #14160f",
-            }}
-          >
-            <Printer size={13} strokeWidth={1.9} aria-hidden="true" />
-            <span>Print / Save PDF</span>
-          </button>
-        </div>
+        <PublicShareHeader
+          embedded
+          ariaLabel="Photo album actions"
+          onCopyLink={handleCopyLink}
+          extraActions={
+            visiblePhotos.length > 0 ? (
+              <button
+                type="button"
+                disabled={Boolean(zipProgress)}
+                onClick={() => void handleDownloadZip()}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 active:scale-[0.98] cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                style={{
+                  background: "#ffffff",
+                  color: INK,
+                  border: `1px solid ${BORDER}`,
+                }}
+              >
+                <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span className="tab-num">
+                  {zipProgress
+                    ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
+                    : `Photos .zip (${visiblePhotos.length})`}
+                </span>
+              </button>
+            ) : null
+          }
+        />
       }
     >
       <main className="recap-doc-body space-y-6">

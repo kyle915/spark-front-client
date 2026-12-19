@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Calendar, Check, Copy, Download, PanelRight, X } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { formatEventDate } from "@/utils/eventLabel";
@@ -202,7 +202,8 @@ const isInteractiveSpaceTarget = (el: EventTarget | null): boolean => {
 const ApprovalsKeyboardTriageFooter: React.FC<{
   activeIndex: number;
   total: number;
-}> = ({ activeIndex, total }) => {
+  mode: "requests" | "recaps";
+}> = ({ activeIndex, total, mode }) => {
   if (total <= 0) return null;
   return (
     <div
@@ -233,9 +234,9 @@ const ApprovalsKeyboardTriageFooter: React.FC<{
         <span className="text-spark-meta" aria-hidden="true">·</span>
         <span className="inline-flex items-center gap-1.5">
           <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
-            D
+            {mode === "recaps" ? "F / D" : "D"}
           </kbd>
-          <span>decline</span>
+          <span>{mode === "recaps" ? "request changes" : "decline"}</span>
         </span>
       </div>
       <span className="tab-num text-spark-meta shrink-0">
@@ -1577,6 +1578,7 @@ const ClientApprovalsMerged: React.FC<{
         </div>
       )}
       <ApprovalsKeyboardTriageFooter
+        mode="recaps"
         activeIndex={safeFocusedIdx}
         total={filteredRows.length}
       />
@@ -3045,6 +3047,7 @@ const ClientRequestApprovalsInner: React.FC<{
         </div>
       )}
       <ApprovalsKeyboardTriageFooter
+        mode="requests"
         activeIndex={safeFocusedReqIdx}
         total={filteredRequests.length}
       />
@@ -3394,10 +3397,37 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
   embedded = false,
 }) => {
   const { tenantId } = useAuthStore();
+  const [searchParams, setSearchParams] = useSearchParams();
   const scope = useActiveTerritoryScope();
   const scopeKey = `${tenantId ?? ""}|${scope.mode}|${scope.states.join(",")}|${scope.chains.join(",")}`;
-  const [tab, setTab] = useState<"requests" | "recaps">("requests");
-  const [userPickedTab, setUserPickedTab] = useState(false);
+  const rawTabParam = (searchParams.get("tab") ?? "").toLowerCase();
+  const urlTab: "requests" | "recaps" | null =
+    rawTabParam === "requests" || rawTabParam === "recaps" ? rawTabParam : null;
+  const [tab, setTab] = useState<"requests" | "recaps">(urlTab ?? "requests");
+  const [userPickedTab, setUserPickedTab] = useState(urlTab !== null);
+
+  useEffect(() => {
+    if (urlTab && urlTab !== tab) {
+      setTab(urlTab);
+      setUserPickedTab(true);
+    }
+  }, [urlTab, tab]);
+
+  const updateTab = useCallback(
+    (next: "requests" | "recaps", userInitiated: boolean) => {
+      if (userInitiated) setUserPickedTab(true);
+      setTab(next);
+      setSearchParams(
+        (prev) => {
+          const updated = new URLSearchParams(prev);
+          updated.set("tab", next);
+          return updated;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
   const [requestsCountState, setRequestsCountState] = useState<{
     key: string;
     count: number;
@@ -3533,10 +3563,7 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
         <LeafTabs
           ariaLabel="Approval sections"
           value={tab}
-          onChange={(next) => {
-            setUserPickedTab(true);
-            setTab(next);
-          }}
+          onChange={(next) => updateTab(next, true)}
           options={stageTabOptions}
         />
       </div>

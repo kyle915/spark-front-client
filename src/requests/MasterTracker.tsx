@@ -11,7 +11,9 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import type { TrackerViewSnapshot } from "./TrackerSavedViews";
-import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
+import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
+import { DeclineRequestMutation } from "@/api/mutations/DeclineRequestMutation";
+import type { DeclineRequestMutation as DeclineRequestMutationType } from "@api/mutations/__generated__/DeclineRequestMutation.graphql";
 import { commitLocalUpdate, fetchQuery } from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
@@ -971,6 +973,7 @@ const TrackerTable: React.FC<{
   const { isClient } = useSparkRole();
   const { tenantId } = useAuthStore();
   const environment = useRelayEnvironment();
+  const [commitDecline] = useMutation<DeclineRequestMutationType>(DeclineRequestMutation);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [approvedIds, setApprovedIds] = useState<Set<string>>(new Set());
   const [approvingId, setApprovingId] = useState<string | null>(null);
@@ -1068,58 +1071,50 @@ const TrackerTable: React.FC<{
     }
   };
 
-  const submitDeclineRow = async (row: Row, rawReason: string) => {
+  const submitDeclineRow = (row: Row, rawReason: string) => {
     const declineReason = rawReason.trim() || "Declined from My requests";
     setDecliningId(row.uuid);
-    try {
-      const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-        },
-        body: JSON.stringify({
-          query:
-            "mutation Decline($input: DeclineRequestInput!) { declineRequest(input: $input) { success message } }",
-          variables: { input: { id: row.id, declineReason } },
-        }),
-      });
-      const json = await res.json();
-      if (!json.errors?.length && json?.data?.declineRequest?.success) {
-        setDeclinedIds((prev) => new Set(prev).add(row.uuid));
-        setDeclineTarget(null);
-        commitLocalUpdate(environment, (store) =>
-          applyRequestDecisionToStore(store, [row.id], "declined", {
-            declineReason,
-          }),
-        );
-        notifyRequestApprovalChanged({
-          ids: [row.id],
-          uuids: row.uuid ? [row.uuid] : [],
-          decision: "declined",
-          source: "tracker-inline",
-        });
-        void refreshSidebarCounts(environment, tenantId);
-        useAlertStore
-          .getState()
-          .showAlert(`Declined ${row.venue || "request"}.`, "success");
-      } else {
-        useAlertStore
-          .getState()
-          .showAlert(
-            json.errors?.[0]?.message ||
-              json?.data?.declineRequest?.message ||
-              "Couldn't decline — please try again.",
-            "error",
+    commitDecline({
+      variables: { input: { id: row.id, declineReason } },
+      onCompleted: (response, errors) => {
+        setDecliningId(null);
+        const payload = response?.declineRequest;
+        if (!errors?.length && payload?.success) {
+          setDeclinedIds((prev) => new Set(prev).add(row.uuid));
+          setDeclineTarget(null);
+          commitLocalUpdate(environment, (store) =>
+            applyRequestDecisionToStore(store, [row.id], "declined", {
+              declineReason,
+            }),
           );
-      }
-    } catch {
-      useAlertStore
-        .getState()
-        .showAlert("Couldn't decline — please try again.", "error");
-    } finally {
-      setDecliningId(null);
-    }
+          notifyRequestApprovalChanged({
+            ids: [row.id],
+            uuids: row.uuid ? [row.uuid] : [],
+            decision: "declined",
+            source: "tracker-inline",
+          });
+          void refreshSidebarCounts(environment, tenantId);
+          useAlertStore
+            .getState()
+            .showAlert(`Declined ${row.venue || "request"}.`, "success");
+        } else {
+          useAlertStore
+            .getState()
+            .showAlert(
+              errors?.[0]?.message ||
+                payload?.message ||
+                "Couldn't decline — please try again.",
+              "error",
+            );
+        }
+      },
+      onError: () => {
+        setDecliningId(null);
+        useAlertStore
+          .getState()
+          .showAlert("Couldn't decline — please try again.", "error");
+      },
+    });
   };
   // Progressive row rendering — large tenants can hit 1,000+ tracker rows
   // and mounting them all at once janks the tab for seconds. Render the
@@ -4057,24 +4052,28 @@ export default function MasterTracker() {
                       ? "Approving pending…"
                       : `Approve all pending (${pendingRowsInView.length})`}
                   </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover cursor-pointer"
-                    style={{ color: "var(--spark-flag-ink)", background: "transparent" }}
-                    onClick={() => {
-                      setSheetMenuOpen(false);
-                      setCancelDemoOpen(true);
-                    }}
-                  >
-                    Cancel event
-                  </button>
+                  {!isClient ? (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover cursor-pointer"
+                        style={{ color: "var(--spark-flag-ink)", background: "transparent" }}
+                        onClick={() => {
+                          setSheetMenuOpen(false);
+                          setCancelDemoOpen(true);
+                        }}
+                      >
+                        Cancel event
+                      </button>
 
-                  <div
-                    role="separator"
-                    className="my-1"
-                    style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
-                  />
+                      <div
+                        role="separator"
+                        className="my-1"
+                        style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+                      />
+                    </>
+                  ) : null}
 
                   {linkedSheetUrl ? (
                     <a
@@ -4090,32 +4089,36 @@ export default function MasterTracker() {
                       Linked sheet
                     </a>
                   ) : null}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover cursor-pointer"
-                    style={{ color: "var(--spark-text)", background: "transparent" }}
-                    title="Link this brand to a Google Sheet for tracking"
-                    onClick={() => {
-                      setSheetDraft(linkedSheetUrl);
-                      setEditingSheet(true);
-                      setSheetMenuOpen(false);
-                    }}
-                  >
-                    {linkedSheetUrl ? "Edit sheet link" : "Link sheet"}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover cursor-pointer"
-                    style={{ color: "var(--spark-text)", background: "transparent" }}
-                    onClick={() => {
-                      setSheetMenuOpen(false);
-                      navigate("/requests/bulk-upload");
-                    }}
-                  >
-                    Bulk upload
-                  </button>
+                  {!isClient ? (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover cursor-pointer"
+                        style={{ color: "var(--spark-text)", background: "transparent" }}
+                        title="Link this brand to a Google Sheet for tracking"
+                        onClick={() => {
+                          setSheetDraft(linkedSheetUrl);
+                          setEditingSheet(true);
+                          setSheetMenuOpen(false);
+                        }}
+                      >
+                        {linkedSheetUrl ? "Edit sheet link" : "Link sheet"}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover cursor-pointer"
+                        style={{ color: "var(--spark-text)", background: "transparent" }}
+                        onClick={() => {
+                          setSheetMenuOpen(false);
+                          navigate("/requests/bulk-upload");
+                        }}
+                      >
+                        Bulk upload
+                      </button>
+                    </>
+                  ) : null}
 
                   <div
                     role="separator"

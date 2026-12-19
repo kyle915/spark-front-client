@@ -1286,6 +1286,46 @@ export async function installSprintR2Mocks(
       return;
     }
 
+    if (operationName === "SparkApprovalsPageQuery") {
+      await fulfill({
+        requests: {
+          totalCount: 0,
+          pageInfo: { hasNextPage: false, endCursor: null },
+          edges: [],
+        },
+      });
+      return;
+    }
+
+    if (operationName === "ClientTodayCompletionQuery") {
+      await fulfill({
+        clientTodayCompletion: {
+          scheduled: 0,
+          filed: 0,
+          startDate: "2026-11-18",
+          endDate: "2026-12-18",
+          lookbackDays: 30,
+        },
+      });
+      return;
+    }
+
+    if (operationName === "ActivityLogsQuery") {
+      await fulfill({
+        activityLogs: [],
+      });
+      return;
+    }
+
+    if (operationName === "BaProductQaSummaryQuery") {
+      await fulfill({
+        baProductQa: {
+          questions: [],
+        },
+      });
+      return;
+    }
+
     if (operationName === "JobDetailOverviewQuery") {
       await fulfill({
         ...(variables.includeJobs
@@ -2546,6 +2586,7 @@ export async function installSprintR2Mocks(
           onsitePoc: null,
           additionalTeamDetails: null,
           storeNumber: "104",
+          reviewed: false,
           clientName: TENANT_A.name,
           clientEmail: "brand@sparkdemo.example",
           distributorName: "UNFI",

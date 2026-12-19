@@ -31,6 +31,9 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { BrandKitQuery } from "@/api/queries/BrandKitQuery";
 import type { BrandKitQuery as BrandKitQueryType } from "@api/queries/__generated__/BrandKitQuery.graphql";
+import { BaProductQaSummaryQuery } from "@/api/queries/BaProductQaSummaryQuery";
+import type { BaProductQaSummaryQuery as BaProductQaSummaryQueryType } from "@api/queries/__generated__/BaProductQaSummaryQuery.graphql";
+import ErrorBoundary from "@/components/ErrorBoundary";
 const ProposeBrandKitSheet = lazy(() => import("./ProposeBrandKitSheet"));
 const BrandKitReviewQueue = lazy(() => import("./BrandKitReviewQueue"));
 const TrainingStudioTab = lazy(() => import("./TrainingStudioTab"));
@@ -96,6 +99,63 @@ function PrepKindIcon({ kind }: { kind: string }) {
   if (k === "image") return <ImageIcon size={15} strokeWidth={1.85} />;
   return <Link2 size={15} strokeWidth={1.85} />;
 }
+
+const PendingFieldQaPanel: React.FC<{
+  tenantId: string;
+  onOpenQaTab: () => void;
+}> = ({ tenantId, onOpenQaTab }) => {
+  const data = useLazyLoadQuery<BaProductQaSummaryQueryType>(
+    BaProductQaSummaryQuery,
+    { tenantId },
+    { fetchPolicy: "store-or-network" },
+  );
+  const unanswered = (data?.baProductQa?.questions ?? []).filter(
+    (q) => q.outcome !== "answered",
+  );
+  if (unanswered.length === 0) return null;
+  return (
+    <section
+      aria-label="Pending field Q&A and FAQ drafts"
+      className="spark-card p-5 space-y-3"
+      style={{ border: "1px solid var(--spark-warn-border, var(--spark-border))" }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <HelpCircle
+            size={17}
+            strokeWidth={1.85}
+            style={{ color: "var(--spark-warn-ink, var(--spark-orange))" }}
+          />
+          <h2 className="text-base font-semibold m-0">
+            Pending Field Q&amp;A &amp; FAQ Drafts ({unanswered.length})
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenQaTab}
+          className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold cursor-pointer"
+        >
+          Review &amp; promote →
+        </button>
+      </div>
+      <ul className="space-y-1.5 m-0 p-0 list-none text-xs">
+        {unanswered.slice(0, 3).map((q, idx) => (
+          <li
+            key={`${q.question}-${idx}`}
+            className="rounded-lg px-3 py-2"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            {q.question}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
 
 type BrandKitTab = "kit" | "studio" | "training" | "qa" | "roster";
 
@@ -225,6 +285,17 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         support="One source of truth for talking points, shopper FAQs, training media, readiness checks, and BA certification status."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {kit.trainingUrl && toSafeHref(kit.trainingUrl) ? (
+              <a
+                href={toSafeHref(kit.trainingUrl) ?? undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="spark-btn-ghost px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 no-underline"
+              >
+                <ExternalLink size={14} strokeWidth={1.9} />
+                Preview in Training Hub
+              </a>
+            ) : null}
             <button
               type="button"
               onClick={() => void handleCopyBaPrepBrief()}
@@ -348,6 +419,15 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           <span className="chip chip-sm chip-gold">Pending Ignite review</span>
         </div>
       ) : null}
+
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <PendingFieldQaPanel
+            tenantId={tenantId}
+            onOpenQaTab={() => setTab("qa")}
+          />
+        </Suspense>
+      </ErrorBoundary>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Primary Column */}

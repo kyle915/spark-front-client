@@ -138,10 +138,10 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => navigate("/dashboard")}
+                onClick={() => navigate("/")}
                 className="spark-btn-ghost cursor-pointer"
               >
-                Go to Dashboard
+                Go to Home
               </button>
             </div>
           </div>
@@ -212,7 +212,7 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
                   {accepting ? "Activating membership…" : "Accept Workspace Invitation"}
                 </span>
               </button>
-              <Link to="/dashboard" className="spark-btn-ghost no-underline">
+              <Link to="/" className="spark-btn-ghost no-underline">
                 Cancel
               </Link>
             </div>

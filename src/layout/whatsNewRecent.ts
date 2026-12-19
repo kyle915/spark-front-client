@@ -12,6 +12,18 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s82o",
+    date: "December 18, 2026",
+    title: "Faster Dashboards, Cursor-Paginated Approvals, Field Guides & Cross-Finance Links",
+    staffOnly: true,
+    items: [
+      "Full queue paging & unified shortcuts — Approvals now loads past 300 rows with cursor paging, Walk-ups adopts standard filter controls with one-tap GPS-verified bulk confirm, and shared keyboard shortcuts run across queues and notifications.",
+      "Complete Spanish check-in & public booking polish — Check-in photo steps add Spanish labels and framing example guides, express forms auto-save session drafts, public clock adds phone location recovery tips, and job boards add sticky shift continuation.",
+      "Faster reports, cleaner caching & safer media URLs — Scoped all report cache checks to narrow domains, moved shared sidebar and search caches to Django cache, removed write-on-read work from finance and visit queries, and fixed durable media preview links.",
+      "Cross-linked finance & cleaner platform code — Linked Event P&L, Campaign Cost, Billing, Payroll, and Receipt Checks with filtered URLs, unified shared template studio and HTTP transport helpers, and added no-show closeout and per-tool AI usage APIs.",
+    ],
+  },
+  {
     id: "2026-12-18s81o",
     date: "December 18, 2026",
     title: "Safer Preview Cleanup, Market Validation & Tighter Type/CI Guardrails",
@@ -935,6 +947,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-18s82o",
+  "2026-12-18s82",
   "2026-12-18s81o",
   "2026-12-18s81",
   "2026-12-18s80o",

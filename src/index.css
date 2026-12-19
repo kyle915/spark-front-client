@@ -23,6 +23,8 @@
   --color-spark-border: var(--spark-border);
   --color-spark-hairline: var(--spark-hairline);
   --color-spark-lime: var(--spark-lime);
+  --color-spark-accent-lime: var(--spark-accent-lime);
+  --color-spark-ivory: var(--spark-ivory);
   --color-spark-orange: var(--spark-orange);
 }
 
@@ -294,9 +296,15 @@ code, kbd, samp, pre, .mono-code {
 :root,
 [data-theme="spark-v2"] {
   /* --spark-lime kept as the quiet accent token name for existing callers;
-     value is off-white. Chromatic brand mark is orange. */
+     value is off-white. Chromatic brand mark is orange; explicit chromatic
+     lime token lives at --spark-accent-lime, neutral ivory at --spark-ivory. */
+  --spark-ivory: #f2f3ee;
   --spark-lime: #f2f3ee;
   --spark-lime-dim: #c8c9c4;
+  --spark-accent-lime: #c5f546;
+  --spark-accent-lime-ink: #c5f546;
+  --spark-accent-lime-bg: rgba(197, 245, 70, 0.14);
+  --spark-accent-lime-border: rgba(197, 245, 70, 0.34);
   --spark-orange: #ef5a2a;
   /* White digits on alert/unread badges — keep brand --spark-orange untouched. */
   --spark-badge-alert-bg: #c2410c;
@@ -353,6 +361,13 @@ code, kbd, samp, pre, .mono-code {
   --spark-selected-row: rgba(242, 243, 238, 0.08);
   --spark-selected-row-hover: rgba(242, 243, 238, 0.12);
   --spark-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.28);
+  --spark-toast-bg: rgba(20, 20, 22, 0.94);
+  --spark-toast-ink: #f2f3ee;
+  --spark-toast-ink-soft: rgba(242, 243, 238, 0.72);
+  --spark-toast-warn: #ff8a5c;
+  --spark-sticky-bg: #141416;
+  --spark-sticky-hover: #1a1a1d;
+  --spark-sticky-shadow: 4px 0 12px rgba(0, 0, 0, 0.24);
   --spark-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --spark-spring-duration: 0.35s;
   --spark-hit: 44px;
@@ -425,9 +440,14 @@ code, kbd, samp, pre, .mono-code {
   --spark-link: #0c5888;
   --spark-gold: #b3261e;
   --spark-on-accent: #ffffff;
+  --spark-ivory: #f2f3ee;
   --spark-lime: #14160f;
   --spark-accent: var(--spark-lime);
   --spark-lime-dim: #3a3d33;
+  --spark-accent-lime: #4d7c0f;
+  --spark-accent-lime-ink: #365314;
+  --spark-accent-lime-bg: rgba(77, 124, 15, 0.12);
+  --spark-accent-lime-border: rgba(77, 124, 15, 0.32);
   --spark-orange: #b3350d;
   --spark-badge-alert-bg: #c2410c;
   --spark-badge-alert-ink: #ffffff;
@@ -4459,7 +4479,48 @@ main table th {
   transition: visibility 0s linear 0s;
 }
 
+/* LeafTabs underline variant (sliding bottom rule) */
+.spark-leaf-tabs--underline {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--spark-border);
+}
+.spark-leaf-indicator--underline {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--spark-text);
+  pointer-events: none;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease;
+  will-change: transform, width;
+}
+.spark-leaf-tab-btn--underline {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: 0;
+  color: var(--spark-text-meta);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+.spark-leaf-tab-btn--underline:hover {
+  color: var(--spark-text-secondary);
+}
+.spark-leaf-tab-btn--underline.on {
+  color: var(--spark-text);
+  font-weight: 600;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .spark-leaf-indicator--underline,
   .spark-disclosure-grid,
   .spark-disclosure-grid > .spark-disclosure-inner {
     transition: none !important;

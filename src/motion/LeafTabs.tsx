@@ -9,8 +9,8 @@ export interface LeafTabOption<T extends string> {
 }
 
 /**
- * Leaf Tabs — segmented Studio pill bar with a smooth sliding active-pill
- * indicator (measured via offsetLeft/offsetWidth + ResizeObserver).
+ * Leaf Tabs — segmented Studio pill bar (default) or bottom-underline tab bar
+ * with a smooth sliding indicator (measured via offsetLeft/offsetWidth + ResizeObserver).
  * Preserves `.pill-group` and `.pill-btn` visual tokens across light & dark mode.
  */
 export function LeafTabs<T extends string>({
@@ -19,6 +19,7 @@ export function LeafTabs<T extends string>({
   onChange,
   ariaLabel,
   size = "md",
+  variant = "pill",
   className = "",
 }: {
   options: readonly LeafTabOption<T>[];
@@ -26,6 +27,7 @@ export function LeafTabs<T extends string>({
   onChange: (next: T) => void;
   ariaLabel?: string;
   size?: "sm" | "md";
+  variant?: "pill" | "underline";
   className?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -51,7 +53,7 @@ export function LeafTabs<T extends string>({
 
   useLayoutEffect(() => {
     measure();
-  }, [measure, options]);
+  }, [measure, options, variant, size]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -76,18 +78,33 @@ export function LeafTabs<T extends string>({
     }
   };
 
-  const sizeBtnClass = size === "sm" ? "!px-2.5 !py-1 !text-xs" : "";
+  const isUnderline = variant === "underline";
+  const sizeBtnClass = isUnderline
+    ? size === "sm"
+      ? "px-1 py-1.5 text-xs"
+      : "px-1 py-2 text-sm"
+    : size === "sm"
+      ? "!px-2.5 !py-1 !text-xs"
+      : "";
+
+  const containerClass = isUnderline
+    ? `spark-leaf-tabs spark-leaf-tabs--underline ${className}`.trim()
+    : `pill-group spark-leaf-tabs ${className}`.trim();
+
+  const indicatorClass = isUnderline
+    ? "spark-leaf-indicator--underline"
+    : "spark-leaf-indicator";
 
   return (
     <div
       ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`pill-group spark-leaf-tabs ${className}`.trim()}
+      className={containerClass}
     >
       <span
         aria-hidden="true"
-        className="spark-leaf-indicator"
+        className={indicatorClass}
         style={{
           width: indicator.width,
           transform: `translateX(${indicator.left}px)`,
@@ -97,6 +114,9 @@ export function LeafTabs<T extends string>({
       {options.map((opt, idx) => {
         const active = opt.key === value;
         const showCount = typeof opt.count === "number" && Number.isFinite(opt.count);
+        const btnClass = isUnderline
+          ? `spark-leaf-tab-btn spark-leaf-tab-btn--underline whitespace-nowrap inline-flex items-center gap-1.5 ${sizeBtnClass} ${active ? "on" : ""}`.trim()
+          : `pill-btn spark-leaf-tab-btn whitespace-nowrap inline-flex items-center gap-1.5 ${sizeBtnClass} ${active ? "on" : ""}`.trim();
         return (
           <button
             key={opt.key}
@@ -110,7 +130,7 @@ export function LeafTabs<T extends string>({
             title={opt.title}
             onClick={() => onChange(opt.key)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
-            className={`pill-btn spark-leaf-tab-btn whitespace-nowrap inline-flex items-center gap-1.5 ${sizeBtnClass} ${active ? "on" : ""}`.trim()}
+            className={btnClass}
           >
             <span>{opt.label}</span>
             {showCount ? (

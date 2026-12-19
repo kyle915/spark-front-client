@@ -115,7 +115,7 @@ const CustomRecapsTableContent = ({
                 if (returnAfter) params.set("fromAfter", returnAfter);
                 return `/recap/view-custom/${row.uuid}?${params.toString()}`;
               })()}
-              className="btn btn-xs btn-outline"
+              className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 no-underline"
             >
               <Eye className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
               View
@@ -418,10 +418,10 @@ const RecapCustomList = () => {
             <div className="flex gap-2">
                <button
                 type="button"
-                className="btn btn-outline btn-sm"
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 onClick={() => refreshRef.current?.()}
               >
-                <RefreshCw className="w-4 h-4 text-primary" strokeWidth={1.85} aria-hidden="true" />
+                <RefreshCw className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                 Refresh
               </button>
 
@@ -432,7 +432,8 @@ const RecapCustomList = () => {
                 selectedRmmId) && (
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm text-error"
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer"
+                  style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
                   onClick={() => {
                     setValue("eventId", null);
                     setValue("stateId", null);

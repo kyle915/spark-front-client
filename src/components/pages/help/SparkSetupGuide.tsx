@@ -229,9 +229,10 @@ const TrackCard: React.FC<{
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-semibold inline-flex items-center gap-1"
                   style={OK_PILL}
+                  title="Verified automatically from server workspace configuration"
                 >
                   <CheckCircle2 size={10} />
-                  {liveBadge}
+                  Live check · {liveBadge}
                 </span>
               ) : null}
             </div>
@@ -353,7 +354,18 @@ const TrackCard: React.FC<{
             </div>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <span
+              className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+              style={{
+                background: "var(--spark-surface-2)",
+                color: "var(--spark-text-meta)",
+                ...BORDER,
+              }}
+              title="Manual progress toggles are stored only in this browser and do not change server readiness."
+            >
+              Saved on this device
+            </span>
             <button
               type="button"
               onClick={onToggleDone}

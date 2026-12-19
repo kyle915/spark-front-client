@@ -24,8 +24,8 @@ import {
   type ReactNode,
 } from "react";
 import { toSafeEmbedSrc, toSafeHref } from "@/utils/safeUrl";
-import { useParams } from "react-router";
-import { CheckCircle2, Mic, Search, ShieldCheck, X } from "lucide-react";
+import { useParams, useSearchParams } from "react-router";
+import { ArrowLeft, CheckCircle2, Mic, Search, ShieldCheck, X } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
@@ -665,14 +665,71 @@ function ResourceCard({
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
+export function resolveInitialTrainingTab(tabParam: string | null | undefined): {
+  tab: HubTab;
+  section: HubSection;
+} {
+  const normalized = (tabParam ?? "").trim().toLowerCase();
+  if (
+    normalized === "readiness" ||
+    normalized === "check" ||
+    normalized === "quiz" ||
+    normalized === "credentials"
+  ) {
+    return { tab: "check", section: "quiz" };
+  }
+  if (normalized === "faqs" || normalized === "faq" || normalized === "qa") {
+    return { tab: "faqs", section: "faqs" };
+  }
+  if (normalized === "resources") {
+    return { tab: "guide", section: "resources" };
+  }
+  return { tab: "guide", section: "guide" };
+}
+
+function returnToOpenShifts(): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.close();
+      return;
+    }
+  } catch {
+    /* cross-origin opener guard */
+  }
+  try {
+    if (
+      typeof document !== "undefined" &&
+      document.referrer &&
+      new URL(document.referrer).origin === window.location.origin &&
+      new URL(document.referrer).pathname.startsWith("/jobs/")
+    ) {
+      window.location.href = document.referrer;
+      return;
+    }
+  } catch {
+    /* malformed referrer */
+  }
+  if (window.history.length > 1) {
+    window.history.back();
+  } else {
+    window.close();
+  }
+}
+
 export default function TrainingHub() {
   const { code = "" } = useParams<{ code: string }>();
+  const [searchParams] = useSearchParams();
+  const initialRouteState = resolveInitialTrainingTab(searchParams.get("tab"));
+  const returnToJobs = (searchParams.get("returnTo") ?? "").trim().toLowerCase() === "jobs";
+  const didAutoScrollTabRef = useRef(false);
   const [hub, setHub] = useState<Hub | null>(() => readCachedTrainingHub(code));
   const [fromOfflineCache, setFromOfflineCache] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => !readCachedTrainingHub(code));
-  const [activeTab, setActiveTab] = useState<HubTab>("guide");
-  const [activeSection, setActiveSection] = useState<HubSection>("guide");
+  const [activeTab, setActiveTab] = useState<HubTab>(initialRouteState.tab);
+  const [activeSection, setActiveSection] = useState<HubSection>(initialRouteState.section);
 
   // Searchable SKUs, FAQs & pre-shift AI Brand Coach state
   const [skuQuery, setSkuQuery] = useState("");
@@ -817,6 +874,30 @@ export default function TrainingHub() {
   );
 
   const resourceCount = hub?.resources?.length ?? 0;
+  const hasReadinessContent = Boolean(
+    hub?.quiz &&
+      (hub.quiz.questions.length > 0 ||
+        hub.quiz.attestationText ||
+        hub.quiz.requiredCredentials.length > 0),
+  );
+  useEffect(() => {
+    if (
+      didAutoScrollTabRef.current ||
+      !hub ||
+      initialRouteState.section !== "quiz" ||
+      !hasReadinessContent
+    ) {
+      return;
+    }
+    didAutoScrollTabRef.current = true;
+    setActiveTab("check");
+    setActiveSection("quiz");
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() =>
+        scrollToSectionAnchor("training-section-quiz"),
+      );
+    }
+  }, [hub, hasReadinessContent, initialRouteState.section, scrollToSectionAnchor]);
   useEffect(() => {
     if (
       activeTab !== "guide" ||
@@ -1284,7 +1365,34 @@ export default function TrainingHub() {
         </div>
       ) : null}
 
-      <header style={{ padding: "44px 0 24px" }}>
+      <header style={{ padding: returnToJobs ? "20px 0 24px" : "44px 0 24px" }}>
+        {returnToJobs ? (
+          <div style={{ marginBottom: 16 }}>
+            <button
+              type="button"
+              data-testid="training-hub-return-jobs-btn"
+              onClick={returnToOpenShifts}
+              className="spark-press"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                minHeight: 40,
+                padding: "8px 14px",
+                borderRadius: theme.isLiquidDeath ? 0 : 999,
+                border: `1px solid ${theme.cardBorder}`,
+                background: theme.cardBg,
+                color: theme.text,
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>{lang === "es" ? "Volver a turnos abiertos" : "Return to open shifts"}</span>
+            </button>
+          </div>
+        ) : null}
         <div
           style={{
             display: "flex",

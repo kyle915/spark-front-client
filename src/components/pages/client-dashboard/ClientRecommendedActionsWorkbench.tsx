@@ -545,6 +545,18 @@ const WorkbenchRecommendationRow: React.FC<{
   const primaryStoreLabel =
     item.eligibleStores?.[0]?.storeLabel?.trim() || item.subject;
   const waveHref = buildSingleDoorWaveHref(primaryStoreKey, primaryStoreLabel);
+  const newRequestParams = new URLSearchParams();
+  if (!nonStore && primaryStoreLabel) {
+    newRequestParams.set("venue", primaryStoreLabel);
+  }
+  const requestNotes = [insightLabel(item.code), item.text]
+    .filter(Boolean)
+    .join(" — ")
+    .slice(0, 400);
+  if (requestNotes) {
+    newRequestParams.set("notes", requestNotes);
+  }
+  const newRequestHref = `/requests/create?${newRequestParams.toString()}`;
   const mailtoHref = buildRmmActionMailto({
     brandName,
     storeLabel: nonStore ? null : primaryStoreLabel,
@@ -605,12 +617,19 @@ const WorkbenchRecommendationRow: React.FC<{
             </Link>
           ) : (
             <>
+              <Link
+                to={newRequestHref}
+                data-testid="action-row-new-request-link"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-[8px] text-xs font-semibold transition active:scale-[0.98] no-underline bg-spark-lime text-[var(--spark-on-accent)] border border-spark-lime"
+              >
+                <span>Open in New Request →</span>
+              </Link>
               {!nonStore ? (
                 <>
                   <button
                     type="button"
                     onClick={() => setOpenAction("rebook")}
-                    className="px-3 py-1 rounded-[8px] text-xs font-semibold transition active:scale-[0.98] cursor-pointer bg-spark-lime text-[var(--spark-on-accent)] border border-spark-lime"
+                    className="px-2.5 py-1 rounded-[8px] text-xs font-semibold transition hover:bg-spark-surface-2 active:scale-[0.98] cursor-pointer bg-spark-surface text-spark-text border border-spark-border"
                   >
                     Rebook
                   </button>

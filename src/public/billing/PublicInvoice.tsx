@@ -4,6 +4,7 @@ import { Check, ChevronDown, Copy, Download, Link2, Printer } from "lucide-react
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import { RecapDocument } from "@/recap/RecapDocument";
 import {
   buildSingleInvoiceLineItemsCsv,
@@ -369,72 +370,50 @@ const PublicInvoice: React.FC = () => {
               className="no-print print:hidden spark-leavebehind-toolbar flex items-center gap-2 flex-wrap"
             >
               <div className="hidden sm:inline-flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  data-testid="public-invoice-copy-link-btn"
-                  onClick={() => void handleCopyLink()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-                  style={{
-                    background: "#ffffff",
-                    color: INK,
-                    border: `1px solid ${BORDER}`,
-                  }}
-                  title="Copy this invoice URL"
-                >
-                  {copiedLink ? (
-                    <Check size={13} strokeWidth={1.75} aria-hidden="true" />
-                  ) : (
-                    <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
-                  )}
-                  <span>{copiedLink ? "Link copied" : "Copy link"}</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="public-invoice-copy-ap-btn"
-                  onClick={() => void handleCopyApSummary()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-                  style={{
-                    background: "#ffffff",
-                    color: INK,
-                    border: `1px solid ${BORDER}`,
-                  }}
-                  title="Copy an AP remittance summary with line items, dates, and total"
-                >
-                  {copiedAp ? (
-                    <Check size={13} strokeWidth={1.75} aria-hidden="true" />
-                  ) : (
-                    <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
-                  )}
-                  <span>{copiedAp ? "AP summary copied" : "Copy AP summary"}</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="public-invoice-csv-btn"
-                  onClick={handleDownloadLineItemsCsv}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-                  style={{
-                    background: "#ffffff",
-                    color: INK,
-                    border: `1px solid ${BORDER}`,
-                  }}
-                  title="Download line items as CSV for QuickBooks, Bill.com, or NetSuite"
-                >
-                  <Download size={13} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Line items CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-                  style={{
-                    background: "#ffffff",
-                    color: INK,
-                    border: `1px solid ${BORDER}`,
-                  }}
-                >
-                  <Printer size={13} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Print</span>
-                </button>
+                <PublicShareHeader
+                  embedded
+                  ariaLabel="Invoice share and print actions"
+                  copyButtonTestId="public-invoice-copy-link-btn"
+                  onCopyLink={handleCopyLink}
+                  extraActions={
+                    <>
+                      <button
+                        type="button"
+                        data-testid="public-invoice-copy-ap-btn"
+                        onClick={() => void handleCopyApSummary()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                        style={{
+                          background: "#ffffff",
+                          color: INK,
+                          border: `1px solid ${BORDER}`,
+                        }}
+                        title="Copy an AP remittance summary with line items, dates, and total"
+                      >
+                        {copiedAp ? (
+                          <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                        ) : (
+                          <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                        )}
+                        <span>{copiedAp ? "AP summary copied" : "Copy AP summary"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="public-invoice-csv-btn"
+                        onClick={handleDownloadLineItemsCsv}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                        style={{
+                          background: "#ffffff",
+                          color: INK,
+                          border: `1px solid ${BORDER}`,
+                        }}
+                        title="Download line items as CSV for QuickBooks, Bill.com, or NetSuite"
+                      >
+                        <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Line items CSV</span>
+                      </button>
+                    </>
+                  }
+                />
               </div>
 
               <div ref={mobileExportRef} className="relative sm:hidden">

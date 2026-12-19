@@ -38,6 +38,7 @@ import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
 import type { TenantSkuScorecardQuery as TenantSkuScorecardQueryType } from "@api/queries/__generated__/TenantSkuScorecardQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { togglePinnedProofInsight } from "./pinnedProofInsights";
 import { useBuyerPackStore } from "@/store/buyerPackStore";
 import {
   normalizeSharedPeriod,
@@ -2368,6 +2369,31 @@ export default function SkuScorecardPage() {
                     <Bookmark size={13.5} strokeWidth={1.85} aria-hidden="true" />
                     <span>Saved views</span>
                   </button>
+                  <SparkGhostButton
+                    data-testid="sku-scorecard-pin-proof-btn"
+                    onClick={() => {
+                      if (!tenantId) return;
+                      const res = togglePinnedProofInsight(tenantId, {
+                        id: `sku_scorecard:${headerRange.label}`,
+                        source: "sku_scorecard",
+                        title: `Flavor & SKU Scorecard (${headerRange.label})`,
+                        summary: scope.active
+                          ? `Scoped to ${scope.summaryLabel}`
+                          : "Full brand portfolio view",
+                        windowLabel: headerRange.label,
+                      });
+                      useAlertStore
+                        .getState()
+                        .showAlert(
+                          res.pinned
+                            ? "Insight pinned to Buyer Proof Pack (saved on this device)."
+                            : "Removed insight pin.",
+                          "success",
+                        );
+                    }}
+                  >
+                    Pin insight to Buyer Proof Pack
+                  </SparkGhostButton>
                   <SparkGhostButton
                     data-testid="sku-scorecard-ask-spark-btn"
                     onClick={() => {

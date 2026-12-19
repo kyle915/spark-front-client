@@ -28,9 +28,10 @@ import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkOverlay from "@/shared/SparkOverlay";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
-import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
 import { ComplianceDocumentsQueueQuery } from "@/api/queries/ComplianceDocumentsQueries";
 import type { ComplianceDocumentsQueriesQueueQuery as QueueQueryType } from "@api/queries/__generated__/ComplianceDocumentsQueriesQueueQuery.graphql";
 import {
@@ -171,11 +172,6 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
     setRejectNote(doc.rejectionReason || "");
   }, [doc.id, doc.rejectionReason]);
 
-  useEscapeClose(true, onClose, {
-    priority: LAYER_PRIORITY.SHEET,
-    saving: busy || scanning,
-  });
-
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (busy || scanning) return;
@@ -228,28 +224,17 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
         : "chip chip-sm chip-gold";
 
   return (
-    <div
-      className="spark-overlay-scrim spark-overlay-scrim-enter"
-      style={{ alignItems: "center", padding: "3vh 1rem 2rem" }}
-      onClick={() => {
-        if (!busy && !scanning) onClose();
-      }}
+    <SparkOverlay
+      open
+      onClose={onClose}
+      priority={LAYER_PRIORITY.SHEET}
+      size="lg"
+      saving={busy || scanning}
+      label={`Triage ${title}`}
     >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Triage ${title}`}
         data-testid="compliance-preview-studio"
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-        className="spark-overlay-panel spark-overlay-panel-enter"
-        style={{
-          width: "100%",
-          maxWidth: "min(1120px, 95vw)",
-          maxHeight: "90vh",
-          overflowY: "auto",
-          padding: "1.25rem",
-        }}
+        style={{ maxHeight: "82vh", overflowY: "auto" }}
       >
         {/* Top stepper & metadata header */}
         <div
@@ -692,7 +677,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
           <span>Esc to close</span>
         </div>
       </div>
-    </div>
+    </SparkOverlay>
   );
 };
 

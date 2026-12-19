@@ -123,8 +123,9 @@ describe("Wave 3 All-Six Spark Upgrades", () => {
     expect(sharePage).toContain("skeleton-block");
     expect(sharePage).toContain("editorial-serif");
     expect(sharePage).toContain("formatEventDate");
-    expect(sharePage).toContain("Print / Save PDF");
-    expect(sharePage).toContain("Copy link");
+    expect(sharePage).toContain("PublicShareHeader");
+    expect(read("src/public/shared/PublicShareHeader.tsx")).toContain("Print / Save PDF");
+    expect(read("src/public/shared/PublicShareHeader.tsx")).toContain("Copy link");
     expect(sharePage).not.toContain("#faf7f1");
     expect(sharePage).not.toContain("#ecfdf5");
 

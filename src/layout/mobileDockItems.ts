@@ -51,6 +51,7 @@ const SCHEDULE_PATHS = new Set([
   "/event-confirmation",
   "/plans",
   "/field-marketing",
+  "/account-map",
 ]);
 
 const REPORT_PATHS = new Set([
@@ -65,7 +66,7 @@ const REPORT_PATHS = new Set([
   "/campaign-cost",
   "/finance-queue",
   "/imports",
-  "/billing",
+  "/sample-stock",
 ]);
 
 export function activeMobileDockKey(pathname: string): MobileDockKey | null {
@@ -76,7 +77,16 @@ export function activeMobileDockKey(pathname: string): MobileDockKey | null {
     clean === "/client-dashboard" ||
     clean === "/inbox" ||
     clean === "/my-approvals" ||
-    clean === "/approvals"
+    clean === "/approvals" ||
+    clean === "/requests" ||
+    clean.startsWith("/requests/") ||
+    clean.startsWith("/request/") ||
+    clean === "/brand-kit" ||
+    clean.startsWith("/brand-kit/") ||
+    clean === "/help" ||
+    clean.startsWith("/help/") ||
+    clean === "/setup-guide" ||
+    clean.startsWith("/setup-guide/")
   ) {
     return "home";
   }

@@ -88,6 +88,10 @@ describe("Wave 33 — All 8 Shared Primitives, Mobile Analytics, Workflow & Bund
     expect(list).toContain('data-testid="recap-template-duplicate-btn"');
     expect(list).toContain("/recaps/templates/new?clone=");
 
+    const studioSrc = readRepo(
+      "src/components/pages/recap-templates/RecapTemplateStudio.tsx",
+    );
+    expect(studioSrc).toContain('data-testid="template-builder-live-preview"');
     for (const rel of [
       "src/components/pages/recap-templates/SparkRecapTemplateCreate.tsx",
       "src/components/pages/recap-templates/SparkRecapTemplateEdit.tsx",
@@ -96,8 +100,8 @@ describe("Wave 33 — All 8 Shared Primitives, Mobile Analytics, Workflow & Bund
       expect(src, `${rel} should use SparkPageHeader`).toContain("SparkPageHeader");
       expect(src, `${rel} should use PanelSkeleton`).toContain("PanelSkeleton");
       expect(src, `${rel} should use InkSwitch`).toContain("InkSwitch");
-      expect(src, `${rel} should render live phone preview`).toContain(
-        'data-testid="template-builder-live-preview"',
+      expect(src, `${rel} should use shared RecapTemplateStudio`).toContain(
+        "RecapTemplateStudio",
       );
       expect(src, `${rel} should drop inline inputStyle`).not.toContain(
         "const inputStyle",

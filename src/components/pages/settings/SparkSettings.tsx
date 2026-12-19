@@ -512,6 +512,37 @@ export default function SparkSettings() {
           support="Manage workspace identity, time zone, currency, and automated sheet/digest behavior."
         />
 
+        <nav
+          aria-label="Settings sections"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <Link
+            to="/settings"
+            aria-current="page"
+            className="chip chip-sm chip-lime no-underline"
+          >
+            Workspace
+          </Link>
+          <Link
+            to="/settings/calendar"
+            className="chip chip-sm chip-muted no-underline hover:opacity-85"
+          >
+            Calendar sync
+          </Link>
+          <Link
+            to="/customize-theme"
+            className="chip chip-sm chip-muted no-underline hover:opacity-85"
+          >
+            Brand theme
+          </Link>
+          <Link
+            to="/legal-acceptances"
+            className="chip chip-sm chip-muted no-underline hover:opacity-85"
+          >
+            Legal acceptances
+          </Link>
+        </nav>
+
         <ErrorBoundary
           fallback={
             <div

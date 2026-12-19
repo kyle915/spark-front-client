@@ -273,9 +273,9 @@ const StageBadge: React.FC<{ stage: string; sentAt: string | null }> = ({
   <span
     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px]"
     style={{
-      background: sentAt ? "rgba(190,242,100,0.12)" : "rgba(var(--spark-ink-rgb),0.05)",
-      border: `1px solid ${sentAt ? "rgba(190,242,100,0.4)" : "var(--spark-border)"}`,
-      color: sentAt ? "var(--spark-lime)" : "rgba(var(--spark-ink-rgb),0.5)",
+      background: sentAt ? "var(--spark-accent-lime-bg)" : "rgba(var(--spark-ink-rgb),0.05)",
+      border: `1px solid ${sentAt ? "var(--spark-accent-lime-border)" : "var(--spark-border)"}`,
+      color: sentAt ? "var(--spark-accent-lime-ink)" : "var(--spark-text-meta)",
     }}
   >
     {STAGE_LABEL[stage] ?? stage} {sentAt ? "✓" : "·"}

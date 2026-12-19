@@ -139,6 +139,8 @@ import {
 } from "@/recap/recapPhotosZip";
 import { RecapClientSignoffMutation } from "@/api/mutations/RecapClientSignoffMutation";
 import type { RecapClientSignoffMutation as RecapClientSignoffMutationType } from "@/api/mutations/__generated__/RecapClientSignoffMutation.graphql";
+import { RecapFileDownloadUrlMutation } from "@/api/mutations/RecapFileDownloadUrlMutation";
+import type { RecapFileDownloadUrlMutation as RecapFileDownloadUrlMutationType } from "@api/mutations/__generated__/RecapFileDownloadUrlMutation.graphql";
 import { ResolveRecapClientFeedbackMutation } from "@/api/mutations/ResolveRecapClientFeedbackMutation";
 import type { ResolveRecapClientFeedbackMutation as ResolveRecapClientFeedbackMutationType } from "@/api/mutations/__generated__/ResolveRecapClientFeedbackMutation.graphql";
 import { PitchDeckMutationsTogglePinMutation } from "@/api/mutations/PitchDeckMutations";
@@ -617,6 +619,35 @@ const SparkRecapInner: React.FC<{
   );
   const [commitAlbumShare, sharingAlbum] = useMutation<CreateAlbumType>(
     CreatePhotoAlbumShareLinkMutation,
+  );
+  const [commitDownloadUrl] =
+    useMutation<RecapFileDownloadUrlMutationType>(RecapFileDownloadUrlMutation);
+  const [downloadingUuid, setDownloadingUuid] = useState<string | null>(null);
+  const handleDownloadOriginal = useCallback(
+    (fileUuid: string) => {
+      setDownloadingUuid(fileUuid);
+      commitDownloadUrl({
+        variables: { input: { uuid: fileUuid } },
+        onCompleted: (res) => {
+          setDownloadingUuid(null);
+          const out = res.recapFileDownloadUrl;
+          const safe = out?.fileUrl ? toSafeHref(out.fileUrl) : null;
+          if (!out?.success || !safe) {
+            showAlert(
+              out?.message || "Could not prepare download link.",
+              "error",
+            );
+            return;
+          }
+          window.open(safe, "_blank", "noopener,noreferrer");
+        },
+        onError: () => {
+          setDownloadingUuid(null);
+          showAlert("Could not prepare download link.", "error");
+        },
+      });
+    },
+    [commitDownloadUrl, showAlert],
   );
   const { isAdmin, isClient } = useSparkRole();
   // Brand clients see "First L." — never an ambassador's full name.
@@ -3590,6 +3621,27 @@ const SparkRecapInner: React.FC<{
                         ) : null}
 
                         <div className="absolute top-1 right-1 z-10 flex items-center gap-1">
+                          {p?.uuid ? (
+                            <button
+                              type="button"
+                              disabled={downloadingUuid === String(p.uuid)}
+                              aria-label={`Download original ${fileLabel}`}
+                              title="Download original file"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleDownloadOriginal(String(p.uuid));
+                              }}
+                              className="w-6 h-6 rounded-full grid place-items-center transition opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 cursor-pointer disabled:opacity-60"
+                              style={{
+                                background: "rgba(15, 19, 16, 0.78)",
+                                color: "#f6f6f2",
+                                border: "1px solid rgba(255, 255, 255, 0.24)",
+                              }}
+                            >
+                              <Download size={11.5} strokeWidth={2} aria-hidden />
+                            </button>
+                          ) : null}
                           {isPhoto && fileId ? (
                             <LikeBurst active={isPinned} className="rounded-full">
                               <button
@@ -4279,6 +4331,66 @@ const SparkRecapInner: React.FC<{
           onConfirm={executeRemoveFile}
           onCancel={() => setPendingRemoveFile(null)}
         />
+      ) : null}
+      {isClient && !recap.clientSignoffStatus ? (
+        <div
+          data-no-print=""
+          role="region"
+          aria-label="Client recap review actions"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full px-3 py-2 max-w-[calc(100vw-2rem)]"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(0,0,0,0.35))",
+          }}
+        >
+          <span
+            className="text-xs font-medium pl-1.5 pr-1 whitespace-nowrap"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            Reviewing recap
+          </span>
+          <button
+            type="button"
+            disabled={isSigningOff}
+            onClick={() => {
+              commitSignoff({
+                variables: {
+                  input: { recapId: recap.id, status: "approved", comment: null },
+                },
+                onCompleted: (res) => {
+                  if (res.submitRecapClientSignoff?.success) {
+                    showAlert("Marked as approved!", "success");
+                    onRefresh();
+                  } else {
+                    showAlert(
+                      res.submitRecapClientSignoff?.message ?? "Couldn't save sign-off.",
+                      "error",
+                    );
+                  }
+                },
+                onError: (err) => showAlert(err.message, "error"),
+              });
+            }}
+            className="spark-btn-primary !py-1.5 !px-3.5 !text-xs whitespace-nowrap disabled:opacity-50"
+          >
+            {isSigningOff ? "Saving…" : "Approve"}
+          </button>
+          <button
+            type="button"
+            disabled={isSigningOff}
+            onClick={() => {
+              setDetailTab("overview");
+              const el = document.querySelector("[data-testid='recap-client-signoff']");
+              if (el && "scrollIntoView" in el) {
+                el.scrollIntoView({ behavior: "smooth", block: "center" });
+              }
+            }}
+            className="spark-btn-ghost !py-1.5 !px-3 !text-xs whitespace-nowrap"
+          >
+            Request changes
+          </button>
+        </div>
       ) : null}
     </div>
   );

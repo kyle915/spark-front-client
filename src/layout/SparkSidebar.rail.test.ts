@@ -56,9 +56,9 @@ describe("collapsible 64px sidebar rail and hub consolidation", () => {
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
   });
 
-  it("pins + New Request CTA, adds Brand Kit in Workspace, and gates multi-agency links for standard clients", () => {
+  it("pins + Create Request CTA, adds Brand Kit in Workspace, and gates multi-agency links for standard clients", () => {
     expect(sidebar).toContain('to="/requests/create"');
-    expect(sidebar).toContain("New Request");
+    expect(sidebar).toContain("Create Request");
     expect(sidebar).toContain("spark-sidebar-cta");
     expect(sidebar).toContain("spark-sidebar-label");
     expect(sidebar).toContain('to: "/brand-kit"');

@@ -1851,7 +1851,7 @@ const ShareReadinessGuardrail: React.FC<{
             </span>{" "}
             <span className="inline-flex items-center gap-2 ml-1">
               <Link
-                to="/recaps?tab=triage"
+                to="/recaps/list?status=needs_review"
                 onClick={onNavigateAway}
                 className="font-semibold underline text-spark-text"
               >

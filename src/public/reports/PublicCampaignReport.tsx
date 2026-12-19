@@ -22,6 +22,7 @@ import {
 import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
 import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
@@ -573,71 +574,71 @@ const PublicCampaignReport: React.FC = () => {
             ? renderJumpPills("hidden xl:inline-flex mr-1")
             : null}
           <div className="hidden sm:inline-flex items-center gap-2 flex-wrap">
-            <CopyMorphButton
-              text={shareUrl}
-              label="Copy link"
-              copiedLabel="Copied"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-              style={{
-                border: "1px solid var(--recap-border, #e2e4d8)",
-                background: "transparent",
-                color: "var(--recap-text, #14160f)",
-              }}
+            <PublicShareHeader
+              embedded
+              ariaLabel="Campaign report share and print actions"
+              shareUrl={shareUrl}
+              showCopyLink
+              showPrint
+              extraActions={
+                <>
+                  <span data-testid="public-report-copy-brief-btn" className="inline-flex">
+                    <CopyMorphButton
+                      text={executiveBriefText}
+                      label="Copy brief"
+                      copiedLabel="Brief copied"
+                      title="Copy a plain-text executive summary of KPIs, rebates, and highlights"
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                      style={{
+                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        background: "transparent",
+                        color: "var(--recap-text, #14160f)",
+                      }}
+                    />
+                  </span>
+                  {report.events.length > 0 ? (
+                    <button
+                      type="button"
+                      data-testid="public-report-activations-csv-btn"
+                      onClick={handleDownloadActivationsCsv}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer"
+                      style={{
+                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        background: "transparent",
+                        color: "var(--recap-text, #14160f)",
+                        transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
+                      }}
+                      title="Download activations table as CSV"
+                    >
+                      <Download size={13} strokeWidth={1.6} aria-hidden />
+                      <span>Activations CSV</span>
+                    </button>
+                  ) : null}
+                  {report.photos.length > 0 ? (
+                    <button
+                      type="button"
+                      disabled={Boolean(zipProgress)}
+                      onClick={() => void handleDownloadPhotosZip()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-60"
+                      style={{
+                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        background: "transparent",
+                        color: "var(--recap-text, #14160f)",
+                        transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
+                      }}
+                      title="Download field photos in this report as a .zip archive"
+                    >
+                      <ImageDown size={13} strokeWidth={1.6} aria-hidden />
+                      <span>
+                        {zipProgress
+                          ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
+                          : `Photos .zip (${report.photos.length})`}
+                      </span>
+                    </button>
+                  ) : null}
+                </>
+              }
             />
-            <span data-testid="public-report-copy-brief-btn" className="inline-flex">
-              <CopyMorphButton
-                text={executiveBriefText}
-                label="Copy brief"
-                copiedLabel="Brief copied"
-                title="Copy a plain-text executive summary of KPIs, rebates, and highlights"
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-                style={{
-                  border: "1px solid var(--recap-border, #e2e4d8)",
-                  background: "transparent",
-                  color: "var(--recap-text, #14160f)",
-                }}
-              />
-            </span>
-            {report.events.length > 0 ? (
-              <button
-                type="button"
-                data-testid="public-report-activations-csv-btn"
-                onClick={handleDownloadActivationsCsv}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer"
-                style={{
-                  border: "1px solid var(--recap-border, #e2e4d8)",
-                  background: "transparent",
-                  color: "var(--recap-text, #14160f)",
-                  transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
-                }}
-                title="Download activations table as CSV"
-              >
-                <Download size={13} strokeWidth={1.6} aria-hidden />
-                <span>Activations CSV</span>
-              </button>
-            ) : null}
-            {report.photos.length > 0 ? (
-              <button
-                type="button"
-                disabled={Boolean(zipProgress)}
-                onClick={() => void handleDownloadPhotosZip()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-60"
-                style={{
-                  border: "1px solid var(--recap-border, #e2e4d8)",
-                  background: "transparent",
-                  color: "var(--recap-text, #14160f)",
-                  transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
-                }}
-                title="Download field photos in this report as a .zip archive"
-              >
-                <ImageDown size={13} strokeWidth={1.6} aria-hidden />
-                <span>
-                  {zipProgress
-                    ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
-                    : `Photos .zip (${report.photos.length})`}
-                </span>
-              </button>
-            ) : null}
           </div>
 
           <div ref={mobileExportRef} className="relative sm:hidden">

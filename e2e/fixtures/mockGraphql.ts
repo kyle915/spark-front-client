@@ -1205,6 +1205,42 @@ function buildGraphqlData(
     };
   }
 
+  if (op === "SparkApprovalsPageQuery") {
+    return {
+      requests: {
+        totalCount: 0,
+        pageInfo: { hasNextPage: false, endCursor: null },
+        edges: [],
+      },
+    };
+  }
+
+  if (op === "ClientTodayCompletionQuery") {
+    return {
+      clientTodayCompletion: {
+        scheduled: 0,
+        filed: 0,
+        startDate: "2026-11-18",
+        endDate: "2026-12-18",
+        lookbackDays: 30,
+      },
+    };
+  }
+
+  if (op === "ActivityLogsQuery") {
+    return {
+      activityLogs: [],
+    };
+  }
+
+  if (op === "BaProductQaSummaryQuery") {
+    return {
+      baProductQa: {
+        questions: [],
+      },
+    };
+  }
+
   if (op === "JobDetailOverviewQuery") {
     return {
       ...(variables.includeJobs

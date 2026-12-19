@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router";
-import { Check, Copy, Printer } from "lucide-react";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import { formatEventDate } from "@/utils/eventLabel";
 
 interface SharedVisitPayload {
@@ -57,7 +57,6 @@ export const WorkspaceSharePublicPage: React.FC = () => {
   const { token = "" } = useParams<{ token: string }>();
   const [data, setData] = useState<SharedVisitPayload | null>(null);
   const [loading, setLoading] = useState(true);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,16 +82,6 @@ export const WorkspaceSharePublicPage: React.FC = () => {
       cancelled = true;
     };
   }, [token]);
-
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* ignore clipboard error on restricted origins */
-    }
-  };
 
   if (loading) {
     return (
@@ -158,33 +147,10 @@ export const WorkspaceSharePublicPage: React.FC = () => {
           status="APPROVED"
           brandName={data.brandName}
           actions={
-            <div className="flex items-center gap-1.5 print:hidden">
-              <button
-                type="button"
-                onClick={() => void handleCopyLink()}
-                className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                {copied ? (
-                  <>
-                    <Check size={12} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Copied link</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Copy link</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Printer size={12} strokeWidth={1.75} aria-hidden="true" />
-                <span>Print / Save PDF</span>
-              </button>
-            </div>
+            <PublicShareHeader
+              embedded
+              ariaLabel="Shared recap actions"
+            />
           }
         >
           <div

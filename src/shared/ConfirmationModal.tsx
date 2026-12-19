@@ -26,7 +26,7 @@ const ConfirmationModal = ({
   message,
   confirmText = "Confirm",
   cancelText = "Cancel",
-  confirmButtonClass = "btn-primary",
+  confirmButtonClass = "spark-btn-primary",
   busy = false,
   children,
 }: ConfirmationModalProps) => {

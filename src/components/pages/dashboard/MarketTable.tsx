@@ -123,12 +123,12 @@ export function MarketTable({ data }: Props) {
   };
 
   return (
-    <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-lg p-6 transition-all duration-300">
+    <div className="spark-card p-6 transition-all duration-300">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
-          <BadgeDollarSign className="text-green-600" size={28} />
-          <h2 className="text-xl md:text-2xl font-bold">
+          <BadgeDollarSign style={{ color: "var(--spark-ok-ink)" }} size={24} strokeWidth={1.75} aria-hidden="true" />
+          <h2 className="display text-xl md:text-2xl font-bold m-0" style={{ color: "var(--spark-text)" }}>
             Market Performance Analysis
           </h2>
         </div>
@@ -147,7 +147,7 @@ export function MarketTable({ data }: Props) {
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between mb-6">
         <select
           aria-label="Filter markets"
-          className="select select-bordered w-full sm:w-1/3"
+          className="spark-input w-full sm:w-1/3 rounded-lg px-3 py-2 text-sm cursor-pointer"
           value={filterType}
           onChange={(e) => setFilterType(e.target.value)}
         >
@@ -163,15 +163,20 @@ export function MarketTable({ data }: Props) {
           placeholder="Search markets… (/)"
           value={globalFilter}
           onChange={(e) => setGlobalFilter(e.target.value)}
-          className="input input-bordered w-full sm:w-1/3"
+          className="spark-input w-full sm:w-1/3 rounded-lg px-3 py-2 text-sm"
         />
       </div>
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="table w-full text-sm">
-          <thead>
-            <tr className="bg-gray-100 dark:bg-gray-700">
+        <table className="w-full text-sm border-collapse">
+          <thead className="spark-sticky-thead">
+            <tr
+              style={{
+                background: "var(--spark-surface-2)",
+                borderBottom: "1px solid var(--spark-border)",
+              }}
+            >
               {(
                 [
                   ["market", "Market"],
@@ -191,12 +196,13 @@ export function MarketTable({ data }: Props) {
                         : "descending"
                       : "none"
                   }
-                  className="font-semibold text-gray-700 dark:text-gray-200"
+                  className="px-3 py-2.5 text-left text-xs font-semibold whitespace-nowrap"
+                  style={{ color: "var(--spark-text-meta)" }}
                 >
                   <button
                     type="button"
                     onClick={() => toggleSort(key)}
-                    className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold text-inherit"
+                    className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold text-inherit hover:text-[var(--spark-text)] transition-colors"
                   >
                     {label} {sortIcon(key)}
                   </button>
@@ -205,35 +211,49 @@ export function MarketTable({ data }: Props) {
             </tr>
           </thead>
           <tbody>
-            {filteredData.map((row) => (
+            {filteredData.map((row, idx) => (
               <tr
                 key={row.market}
-                className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                className="spark-row-hover transition-colors"
+                style={{
+                  borderBottom:
+                    idx < filteredData.length - 1
+                      ? "1px solid var(--spark-hairline, var(--spark-border))"
+                      : undefined,
+                  color: "var(--spark-text)",
+                }}
               >
-                <td className="py-2 px-3">{row.market}</td>
-                <td className="py-2 px-3 tab-num">{row.consumers.toLocaleString("en-US")}</td>
-                <td className="py-2 px-3 tab-num">{row.purchases.toLocaleString("en-US")}</td>
-                <td className="py-2 px-3 tab-num">
+                <td className="py-2.5 px-3">{row.market}</td>
+                <td className="py-2.5 px-3 tab-num">{row.consumers.toLocaleString("en-US")}</td>
+                <td className="py-2.5 px-3 tab-num">{row.purchases.toLocaleString("en-US")}</td>
+                <td className="py-2.5 px-3 tab-num">
                   <span
-                    className={`badge ${
+                    className={`chip chip-sm ${
                       row.conversion >= 25
-                        ? "badge-success"
+                        ? "chip-lime"
                         : row.conversion >= 20
-                          ? "badge-info"
-                          : "badge-ghost"
-                    } font-semibold`}
+                          ? "chip-sky"
+                          : "chip-muted"
+                    }`}
                   >
                     {row.conversion}%
                   </span>
                 </td>
-                <td className="py-2 px-3 tab-num">{row.demos.toLocaleString("en-US")}</td>
-                <td className="py-2 px-3 tab-num">{row.efficiency}%</td>
+                <td className="py-2.5 px-3 tab-num">{row.demos.toLocaleString("en-US")}</td>
+                <td className="py-2.5 px-3 tab-num">{row.efficiency}%</td>
               </tr>
             ))}
           </tbody>
           {filteredData.length > 0 ? (
             <tfoot>
-              <tr className="font-semibold bg-gray-50 dark:bg-gray-700/60 border-t">
+              <tr
+                className="font-semibold"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  borderTop: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
                 <td className="py-2.5 px-3">Total ({filteredData.length} markets)</td>
                 <td className="py-2.5 px-3 tab-num">{totals.consumers.toLocaleString("en-US")}</td>
                 <td className="py-2.5 px-3 tab-num">{totals.purchases.toLocaleString("en-US")}</td>

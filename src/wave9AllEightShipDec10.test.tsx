@@ -137,7 +137,9 @@ describe("Wave 9 — All 8 Upgrades Regression Guards (Dec 10)", () => {
 
     const people = read("components/pages/people/SparkPeople.tsx");
     expect(people).toContain("COPY PHONE");
-    expect(people).toContain('useAuthStore.getState().token ?? localStorage.getItem("@token")');
+    expect(people).toContain("SparkPeopleDeleteUserMutation");
+    expect(people).toContain("SparkPeopleRequestMagicLinkMutation");
+    expect(people).not.toContain("VITE_GRAPHQL_ENDPOINT");
     expect(people).toContain("Export People CSV");
     expect(people).toContain("aria-sort");
 

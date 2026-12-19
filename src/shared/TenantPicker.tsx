@@ -29,12 +29,15 @@ const TenantPicker = ({
     };
 
     return (
-        <div className={`form-control w-full sm:w-72 ${className ?? ""}`}>
-            <label className="label pb-1">
-                <span className="label-text">{label}</span>
+        <div className={`flex flex-col gap-1 w-full sm:w-72 ${className ?? ""}`}>
+            <label
+                className="text-xs font-medium"
+                style={{ color: "var(--spark-text-secondary)" }}
+            >
+                {label}
             </label>
             <select
-                className="select select-bordered w-full rounded-full"
+                className="spark-input w-full rounded-full px-3.5 py-2 text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 value={value}
                 onChange={handleChange}
                 disabled={disabled || options.length === 0}
@@ -46,7 +49,14 @@ const TenantPicker = ({
                     </option>
                 ))}
             </select>
-            {helperText ? <span className="text-xs text-base-content/70 mt-1">{helperText}</span> : null}
+            {helperText ? (
+                <span
+                    className="text-xs mt-0.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                >
+                    {helperText}
+                </span>
+            ) : null}
         </div>
     );
 };

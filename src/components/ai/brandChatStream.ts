@@ -1,4 +1,4 @@
-import { useAuthStore } from "@/store/authStore";
+import { requestStream } from "@/api/httpClient";
 
 export type StreamBrandChatSource = {
   readonly tool: string;
@@ -142,22 +142,6 @@ function isAbortError(err: unknown, signal?: AbortSignal): boolean {
   return (err as { name?: string }).name === "AbortError";
 }
 
-function readStorage(key: string): string | null {
-  if (typeof localStorage === "undefined") return null;
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function cleanToken(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const t = raw.trim();
-  if (!t || t === "null" || t === "undefined") return null;
-  return t;
-}
-
 /**
  * Derive `/api/brand-chat/stream` from the configured GraphQL endpoint URL
  * (supporting both full origins like `https://api.igniteproductions.co/api/...`
@@ -211,21 +195,6 @@ export function parseSseChunk(buffer: string): {
   }
 
   return { events, rest };
-}
-
-function buildAuthHeaders(): Record<string, string> {
-  const { token, tenantUuid, membershipUuid } = useAuthStore.getState();
-  const resolvedToken = cleanToken(token) ?? cleanToken(readStorage("@token"));
-  const resolvedTenant = tenantUuid ?? readStorage("@tenantUuid");
-  const resolvedMembership = membershipUuid ?? readStorage("@membershipUuid");
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    Accept: "text/event-stream",
-  };
-  if (resolvedToken) headers.Authorization = `JWT ${resolvedToken}`;
-  if (resolvedTenant) headers["X-Spark-Tenant"] = resolvedTenant;
-  if (resolvedMembership) headers["X-Spark-Membership"] = resolvedMembership;
-  return headers;
 }
 
 /**
@@ -289,9 +258,12 @@ export async function streamBrandChat(
     if (params.endDate) {
       bodyPayload.endDate = params.endDate;
     }
-    response = await fetch(url, {
+    response = await requestStream(url, {
       method: "POST",
-      headers: buildAuthHeaders(),
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+      },
       body: JSON.stringify(bodyPayload),
       signal: params.signal,
     });

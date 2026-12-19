@@ -1188,31 +1188,41 @@ export const SelfServeOnboardingPage: React.FC = () => {
               Standalone Brand Workspace Onboarding
             </span>
           </div>
-          {isAuthenticated && showBillingLinks ? (
+          <div className="flex flex-wrap items-center gap-4">
             <Link
-              to="/plans-billing"
-              className="text-xs font-semibold mono hover:underline"
-              style={{ color: "var(--pilot-ok-fg)" }}
-            >
-              Plans, Usage Meter & Billing →
-            </Link>
-          ) : !isAuthenticated ? (
-            <Link
-              to="/login"
+              to="/sandbox"
+              data-testid="onboarding-sandbox-link"
               className="text-xs font-semibold hover:underline"
               style={{ color: "var(--spark-text-secondary)" }}
             >
-              Sign in to existing account →
+              Preview live sample workspace →
             </Link>
-          ) : (
-            <Link
-              to="/workspace"
-              className="text-xs font-semibold hover:underline"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              Open Workspace →
-            </Link>
-          )}
+            {isAuthenticated && showBillingLinks ? (
+              <Link
+                to="/plans-billing"
+                className="text-xs font-semibold mono hover:underline"
+                style={{ color: "var(--pilot-ok-fg)" }}
+              >
+                Plans, Usage Meter & Billing →
+              </Link>
+            ) : !isAuthenticated ? (
+              <Link
+                to="/login"
+                className="text-xs font-semibold hover:underline"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Sign in to existing account →
+              </Link>
+            ) : (
+              <Link
+                to="/workspace"
+                className="text-xs font-semibold hover:underline"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Open Workspace →
+              </Link>
+            )}
+          </div>
         </header>
 
         <Suspense

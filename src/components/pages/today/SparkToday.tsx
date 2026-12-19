@@ -8,11 +8,9 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  usePreloadedQuery,
-  useQueryLoader,
-  type PreloadedQuery,
-} from "react-relay/hooks";
+import { useLazyLoadQuery, usePreloadedQuery, useQueryLoader, type PreloadedQuery } from "react-relay/hooks";
+import { ClientTodayCompletionQuery } from "@/api/queries/ClientTodayCompletionQuery";
+import type { ClientTodayCompletionQuery as ClientTodayCompletionQueryType } from "@api/queries/__generated__/ClientTodayCompletionQuery.graphql";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Check, Copy, Download } from "lucide-react";
 import Layout from "@/layout/Layout";
@@ -85,10 +83,35 @@ const MOBILE_VIEW_OPTIONS = [
   { key: "list" as const, label: "List" },
 ] as const;
 
+const StaffTodayCompletionPill: React.FC<{ tenantId: string }> = ({
+  tenantId,
+}) => {
+  const data = useLazyLoadQuery<ClientTodayCompletionQueryType>(
+    ClientTodayCompletionQuery,
+    { tenantId, lookbackDays: 30 },
+    { fetchPolicy: "store-or-network" },
+  );
+  const comp = data?.clientTodayCompletion;
+  if (!comp || comp.scheduled <= 0) return null;
+  return (
+    <Link
+      to="/recaps/list"
+      data-testid="today-completion-pill"
+      className="inline-flex items-center gap-1.5 rounded-lg border border-spark-hairline bg-spark-surface px-2.5 py-1 text-xs font-medium text-spark-secondary hover:bg-spark-surface-2 hover:text-spark-text no-underline transition-colors tab-num"
+      title={`Recaps filed over the last ${comp.lookbackDays} days (${comp.startDate} to ${comp.endDate})`}
+    >
+      <span className="font-semibold text-spark-text">
+        {comp.filed}/{comp.scheduled}
+      </span>
+      <span>recaps filed ({comp.lookbackDays}d)</span>
+    </Link>
+  );
+};
+
 /** Live ops triage queue pills surfaced in the Today header for staff. */
-function TodayOpsQueuePillBar() {
+function TodayOpsQueuePillBar({ unconfirmedCount = 0 }: { unconfirmedCount?: number }) {
   const counts = useSidebarCounts();
-  const { tenantSlug, tenantMeta } = useAuthStore();
+  const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const missingOn = showsMissingRecaps(tenantSlug, tenantMeta?.requestUrlName);
   const parts: { to: string; count: number; label: string }[] = [
     {
@@ -112,6 +135,16 @@ function TodayOpsQueuePillBar() {
     count: counts.approvals,
     label: counts.approvals === 1 ? "approval" : "approvals",
   });
+  if (unconfirmedCount > 0) {
+    parts.push({
+      to: "/event-confirmation",
+      count: unconfirmedCount,
+      label:
+        unconfirmedCount === 1
+          ? "<24h unconfirmed"
+          : "<24h unconfirmed",
+    });
+  }
   return (
     <div
       data-testid="today-ops-queue-pills"
@@ -146,6 +179,25 @@ function TodayOpsQueuePillBar() {
           </Link>
         );
       })}
+      <Link
+        to="/event-confirmation"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-spark-hairline bg-spark-surface px-2.5 py-1 text-xs font-medium text-spark-secondary hover:bg-spark-surface-2 hover:text-spark-text no-underline transition-colors"
+      >
+        Confirmations →
+      </Link>
+      <Link
+        to="/live-board"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-spark-hairline bg-spark-surface px-2.5 py-1 text-xs font-medium text-spark-secondary hover:bg-spark-surface-2 hover:text-spark-text no-underline transition-colors"
+      >
+        Live board →
+      </Link>
+      {tenantId ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <StaffTodayCompletionPill tenantId={tenantId} />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
     </div>
   );
 }

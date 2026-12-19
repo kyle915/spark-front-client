@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   AlertCircle,
@@ -3246,12 +3246,33 @@ export default function SparkBilling() {
   const { tenantId } = useAuthStore();
   const { isClient } = useSparkRole();
   const readOnly = isClient;
+  const [searchParams] = useSearchParams();
+  const urlFilter = searchParams.get("filter");
+  const urlClient = searchParams.get("client");
+  const urlBrand = searchParams.get("brand");
+  const urlStatus = searchParams.get("status") as StatusFilter | null;
   const [refreshKey, setRefreshKey] = useState(0);
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [status, setStatus] = useState<StatusFilter>(() =>
+    urlStatus && ["all", "draft", "sent", "paid", "overdue", "void"].includes(urlStatus)
+      ? urlStatus
+      : "all",
+  );
+  const [searchQuery, setSearchQuery] = useState(() => urlBrand ?? "");
 
   const [modalOpen, setModalOpen] = useState(false);
   const [generateTarget, setGenerateTarget] = useState<GenerateTarget | null>(null);
+  const openedFromUrlRef = useRef(false);
+  useEffect(() => {
+    if (openedFromUrlRef.current || readOnly) return;
+    if (urlFilter !== "unbilled") return;
+    const targetTenantId = urlClient || tenantId;
+    if (!targetTenantId) return;
+    openedFromUrlRef.current = true;
+    setGenerateTarget({
+      tenantId: targetTenantId,
+      tenantName: urlBrand || undefined,
+    });
+  }, [urlFilter, urlClient, urlBrand, tenantId, readOnly]);
   const [rollupWindow, setRollupWindow] = useState<RollupWindowPreset>("90d");
   const [batchSummary, setBatchSummary] = useState<BatchDraftSummary | null>(
     null,

@@ -377,6 +377,7 @@ describe("Wave 16 Track F2 — Repeat Booking, Mobile Map, Admin Ops Cockpit & T
     const topbarSrc = read("src/layout/SparkTopbar.tsx");
     expect(topbarSrc).toContain("hidden sm:flex md:hidden items-center gap-1.5");
     expect(topbarSrc).toContain('data-testid="topbar-mobile-create-request"');
-    expect(topbarSrc).toContain("max-w-[132px] sm:max-w-none");
+    expect(topbarSrc).toContain('data-testid="topbar-mobile-route-title"');
+    expect(topbarSrc).toContain('data-testid="topbar-mobile-tenant-pill"');
   });
 });

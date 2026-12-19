@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type RefObject } from "react";
+import { Frame } from "lucide-react";
 import { PHOTO_CAP } from "./photoCap";
 import {
   bucketCountHint,
   isExpenseReceiptBucket,
+  isShelfPhotoBucket,
+  isSetupPhotoBucket,
   RECEIPT_PHOTO_TIP,
 } from "./photoBuckets";
+import { readFieldLang, tf, useFieldLocale, type FieldLang } from "./fieldLocale";
 import {
   helperText,
   inkAccentOnLight,
@@ -15,6 +19,161 @@ import {
 } from "./checkinStyles";
 import type { Photo, PhotoBucket } from "./checkinTypes";
 import { DEFAULT_QUICK_PHOTO_SLOTS, slotActionLabel } from "./oneHandedCheckin";
+
+export type PhotoExampleKind = "receipt" | "shelf" | "setup" | "sampling";
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function classifyPhotoExampleKind(bucketName: string): PhotoExampleKind {
+  if (isExpenseReceiptBucket(bucketName)) return "receipt";
+  if (isShelfPhotoBucket(bucketName)) return "shelf";
+  if (isSetupPhotoBucket(bucketName)) return "setup";
+  return "sampling";
+}
+
+function localizedBucketHint(
+  lang: FieldLang,
+  hint: { text: string; met: boolean } | null,
+  done: number,
+  min: number,
+): string | null {
+  if (!hint) return null;
+  if (lang === "en") return hint.text;
+  if (min > 0) {
+    return done >= min
+      ? `${done} ✓`
+      : `${done} de ${min} sugeridas`;
+  }
+  return hint.text;
+}
+
+/**
+ * Clean, zero-external-asset schematic framing guide showing BAs how to frame
+ * a receipt, before/after shelf, demo table setup, or consumer sampling shot.
+ */
+export function PhotoFramingGuideCard({
+  kind,
+  lang,
+}: {
+  kind: PhotoExampleKind;
+  lang: FieldLang;
+}) {
+  const titleMap: Record<PhotoExampleKind, string> = {
+    setup: "Table setup",
+    shelf: "Before & after shelf",
+    receipt: "Clear receipt",
+    sampling: "Consumer sampling",
+  };
+  const tipMap: Record<PhotoExampleKind, string> = {
+    setup: "Frame the full table, signage, and product display straight-on.",
+    shelf: "Shoot eye-level straight-on so facings and stock levels are clear.",
+    receipt: "Lay one flat receipt on a dark surface with all four corners and the total visible.",
+    sampling: "Capture shoppers holding the product with good lighting and visible branding.",
+  };
+
+  return (
+    <div
+      role="region"
+      aria-label={`${tf(lang, "Good framing example")}: ${tf(lang, titleMap[kind])}`}
+      data-testid="photo-example-guide"
+      data-example-kind={kind}
+      style={{
+        marginTop: 8,
+        padding: "10px 12px",
+        borderRadius: 12,
+        background: "#ffffff",
+        border: "1px solid rgba(28, 25, 23, 0.14)",
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+      }}
+    >
+      <svg
+        width="88"
+        height="64"
+        viewBox="0 0 88 64"
+        fill="none"
+        aria-hidden="true"
+        style={{
+          flexShrink: 0,
+          borderRadius: 8,
+          border: "1px solid rgba(28, 25, 23, 0.12)",
+          background: "#faf7f1",
+        }}
+      >
+        {/* Corner framing reticles */}
+        <path d="M8 16V8h8M72 8h8v8M80 48v8h-8M16 56H8v-8" stroke="#166534" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        {kind === "setup" ? (
+          <>
+            <rect x="26" y="14" width="36" height="14" rx="2" fill="#e7e5e4" stroke="#1c1917" strokeWidth="1.4" />
+            <line x1="32" y1="21" x2="56" y2="21" stroke="#44403c" strokeWidth="1.5" strokeLinecap="round" />
+            <rect x="18" y="34" width="52" height="16" rx="2" fill="#1c1917" fillOpacity="0.12" stroke="#1c1917" strokeWidth="1.4" />
+            <rect x="24" y="28" width="6" height="6" rx="1" fill="#166534" fillOpacity="0.25" stroke="#166534" strokeWidth="1.2" />
+            <rect x="33" y="28" width="6" height="6" rx="1" fill="#166534" fillOpacity="0.25" stroke="#166534" strokeWidth="1.2" />
+            <rect x="49" y="28" width="6" height="6" rx="1" fill="#166534" fillOpacity="0.25" stroke="#166534" strokeWidth="1.2" />
+            <rect x="58" y="28" width="6" height="6" rx="1" fill="#166534" fillOpacity="0.25" stroke="#166534" strokeWidth="1.2" />
+          </>
+        ) : kind === "shelf" ? (
+          <>
+            <line x1="16" y1="24" x2="72" y2="24" stroke="#1c1917" strokeWidth="1.5" />
+            <line x1="16" y1="40" x2="72" y2="40" stroke="#1c1917" strokeWidth="1.5" />
+            <line x1="44" y1="12" x2="44" y2="52" stroke="#166534" strokeWidth="1.3" strokeDasharray="3 3" />
+            {/* Left: sparse before */}
+            <rect x="20" y="15" width="7" height="9" rx="1" fill="#d6d3d1" stroke="#57534e" strokeWidth="1.1" />
+            <rect x="29" y="31" width="7" height="9" rx="1" fill="#d6d3d1" stroke="#57534e" strokeWidth="1.1" />
+            {/* Right: faced after */}
+            <rect x="48" y="15" width="6" height="9" rx="1" fill="#166534" fillOpacity="0.28" stroke="#166534" strokeWidth="1.1" />
+            <rect x="56" y="15" width="6" height="9" rx="1" fill="#166534" fillOpacity="0.28" stroke="#166534" strokeWidth="1.1" />
+            <rect x="64" y="15" width="6" height="9" rx="1" fill="#166534" fillOpacity="0.28" stroke="#166534" strokeWidth="1.1" />
+            <rect x="48" y="31" width="6" height="9" rx="1" fill="#166534" fillOpacity="0.28" stroke="#166534" strokeWidth="1.1" />
+            <rect x="56" y="31" width="6" height="9" rx="1" fill="#166534" fillOpacity="0.28" stroke="#166534" strokeWidth="1.1" />
+            <rect x="64" y="31" width="6" height="9" rx="1" fill="#166534" fillOpacity="0.28" stroke="#166534" strokeWidth="1.1" />
+          </>
+        ) : kind === "receipt" ? (
+          <>
+            <rect x="29" y="12" width="30" height="40" rx="2" fill="#ffffff" stroke="#1c1917" strokeWidth="1.5" />
+            <line x1="34" y1="19" x2="54" y2="19" stroke="#1c1917" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="34" y1="26" x2="50" y2="26" stroke="#78716c" strokeWidth="1.2" strokeLinecap="round" />
+            <line x1="34" y1="31" x2="52" y2="31" stroke="#78716c" strokeWidth="1.2" strokeLinecap="round" />
+            <line x1="34" y1="36" x2="48" y2="36" stroke="#78716c" strokeWidth="1.2" strokeLinecap="round" />
+            <line x1="34" y1="42" x2="54" y2="42" stroke="#1c1917" strokeWidth="1.2" />
+            <rect x="43" y="45" width="11" height="4" rx="1" fill="#166534" fillOpacity="0.3" />
+          </>
+        ) : (
+          <>
+            <circle cx="31" cy="24" r="7" fill="#e7e5e4" stroke="#1c1917" strokeWidth="1.4" />
+            <path d="M19 50c1-9 6-14 12-14s11 5 12 14" stroke="#1c1917" strokeWidth="1.4" strokeLinecap="round" />
+            <circle cx="57" cy="25" r="6.5" fill="#e7e5e4" stroke="#1c1917" strokeWidth="1.4" />
+            <path d="M46 50c1-8 5-13 11-13s10 5 11 13" stroke="#1c1917" strokeWidth="1.4" strokeLinecap="round" />
+            <rect x="39" y="31" width="10" height="14" rx="2" fill="#166534" fillOpacity="0.28" stroke="#166534" strokeWidth="1.4" />
+          </>
+        )}
+      </svg>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <p
+          style={{
+            margin: 0,
+            fontSize: 12,
+            fontWeight: 700,
+            color: "#14532d",
+            lineHeight: 1.25,
+          }}
+        >
+          {tf(lang, "Good framing example")} · {tf(lang, titleMap[kind])}
+        </p>
+        <p
+          style={{
+            margin: "3px 0 0",
+            fontSize: 12,
+            color: "#44403c",
+            lineHeight: 1.35,
+          }}
+        >
+          {tf(lang, tipMap[kind])}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 // Photo step components extracted from SparkCheckin.tsx in the step split.
 
@@ -37,6 +196,7 @@ export function CorpoCardYesNo({
   accent: string;
   onChange: (next: boolean) => void;
 }) {
+  const [lang] = useFieldLocale();
   const btnBg = safeButtonAccent(accent);
   const btnInk = inkOnAccent(btnBg);
   const choice = (yes: boolean) => {
@@ -55,14 +215,14 @@ export function CorpoCardYesNo({
   return (
     <div data-completeness-target="corpo-card" style={{ scrollMarginTop: 108 }}>
       <label style={label}>
-        Corporate Card Used <span style={{ color: "#EF5A2A" }}>*</span>
+        {tf(lang, "Corporate Card Used")} <span style={{ color: "#EF5A2A" }}>*</span>
       </label>
       <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
         <button type="button" style={choice(true)} onClick={() => onChange(true)}>
-          Yes
+          {tf(lang, "Yes")}
         </button>
         <button type="button" style={choice(false)} onClick={() => onChange(false)}>
-          No
+          {tf(lang, "No")}
         </button>
       </div>
     </div>
@@ -104,10 +264,13 @@ export function PhotoBucketZone({
   /** Optional registry hook so summary-level Retake buttons reopen this bucket's camera input. */
   registerCameraTrigger?: (bucketId: string, trigger: (() => void) | null) => void;
 }) {
+  const [lang] = useFieldLocale();
   const libraryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const [expanded, setExpanded] = useState<boolean | null>(null);
+  const [showExample, setShowExample] = useState(false);
   const [movingPhotoId, setMovingPhotoId] = useState<string | null>(initialMovingPhotoId);
+  const exampleKind = classifyPhotoExampleKind(bucket.name);
   const canMoveBetweenBuckets = Boolean(
     onMovePhoto && allBuckets && allBuckets.length >= 2,
   );
@@ -133,6 +296,7 @@ export function PhotoBucketZone({
   // they're done when they aren't.
   const done = photos.filter((p) => p.state === "done").length;
   const hint = bucketCountHint(done, bucket.min);
+  const hintText = localizedBucketHint(lang, hint, done, bucket.min);
   const slotMet = bucket.min > 0 ? done >= bucket.min : done >= 1;
   const hasBlocked = photos.some((p) => Boolean(blockedPhotoIds?.has(p.id)));
   const hasAttention =
@@ -212,7 +376,7 @@ export function PhotoBucketZone({
                 whiteSpace: "nowrap",
               }}
             >
-              {hint ? hint.text : `${done} added`}
+              {hintText ? hintText : lang === "es" ? `${done} agregadas` : `${done} added`}
             </span>
           </div>
           {bucket.helper ? (
@@ -239,7 +403,7 @@ export function PhotoBucketZone({
                 touchAction: "manipulation",
               }}
             >
-              View or edit photos ({photos.length})
+              {tf(lang, "View or edit photos")} ({photos.length})
             </button>
           </div>
         </div>
@@ -266,7 +430,7 @@ export function PhotoBucketZone({
               >
                 {slotMet && !hasBlocked ? `✓ ${bucket.name}` : bucket.name}
               </label>
-              {hint ? (
+              {hintText && hint ? (
                 <p
                   style={{
                     margin: "3px 0 0",
@@ -276,7 +440,7 @@ export function PhotoBucketZone({
                     color: hint.met ? "#166534" : "#57534e",
                   }}
                 >
-                  {hint.text}
+                  {hintText}
                 </p>
               ) : slotMet ? (
                 <p
@@ -288,38 +452,65 @@ export function PhotoBucketZone({
                     color: "#166534",
                   }}
                 >
-                  {done} added
+                  {lang === "es" ? `${done} agregadas` : `${done} added`}
                 </p>
               ) : null}
               {bucket.helper ? (
                 <p style={{ ...helperText, fontSize: 12, margin: "4px 0 0" }}>{bucket.helper}</p>
               ) : null}
               {isExpenseReceiptBucket(bucket.name) ? (
-                <p style={{ ...helperText, fontSize: 12, margin: "4px 0 0" }}>{RECEIPT_PHOTO_TIP}</p>
+                <p style={{ ...helperText, fontSize: 12, margin: "4px 0 0" }}>
+                  {tf(lang, RECEIPT_PHOTO_TIP)}
+                </p>
               ) : null}
-              {canCollapse ? (
+              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, marginTop: 4 }}>
                 <button
                   type="button"
-                  aria-expanded={true}
-                  onClick={() => setExpanded(false)}
+                  data-testid="photo-example-toggle"
+                  aria-expanded={showExample}
+                  onClick={() => setShowExample((prev) => !prev)}
                   style={{
-                    marginTop: 6,
                     display: "inline-flex",
                     alignItems: "center",
-                    minHeight: 44,
-                    padding: "0 2px",
-                    border: "none",
-                    background: "transparent",
-                    color: "#14532d",
-                    fontSize: 12.5,
-                    fontWeight: 700,
-                    textDecoration: "underline",
+                    gap: 5,
+                    minHeight: 36,
+                    padding: "4px 8px",
+                    borderRadius: 8,
+                    border: "1px solid rgba(28, 25, 23, 0.14)",
+                    background: showExample ? "#1c1917" : "#ffffff",
+                    color: showExample ? "#ffffff" : "#44403c",
+                    fontSize: 12,
+                    fontWeight: 600,
                     cursor: "pointer",
+                    touchAction: "manipulation",
                   }}
                 >
-                  Hide photos ({photos.length})
+                  <Frame size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{tf(lang, showExample ? "Hide example" : "See example")}</span>
                 </button>
-              ) : null}
+                {canCollapse ? (
+                  <button
+                    type="button"
+                    aria-expanded={true}
+                    onClick={() => setExpanded(false)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      minHeight: 44,
+                      padding: "0 2px",
+                      border: "none",
+                      background: "transparent",
+                      color: "#14532d",
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      textDecoration: "underline",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {tf(lang, "Hide photos")} ({photos.length})
+                  </button>
+                ) : null}
+              </div>
             </div>
 
             {!atCap ? (
@@ -357,12 +548,16 @@ export function PhotoBucketZone({
                     boxShadow: "0 1px 2px rgba(28, 25, 23, 0.04)",
                   }}
                 >
-                  {allowVideo ? "+ Upload media" : "+ Upload photo"}
+                  {tf(lang, allowVideo ? "+ Upload media" : "+ Upload photo")}
                 </button>
                 <button
                   type="button"
                   onClick={triggerCamera}
-                  aria-label={`Take photo for ${bucket.name}`}
+                  aria-label={
+                    lang === "es"
+                      ? `Tomar foto para ${bucket.name}`
+                      : `Take photo for ${bucket.name}`
+                  }
                   style={{
                     width: "100%",
                     minHeight: 44,
@@ -382,7 +577,7 @@ export function PhotoBucketZone({
                     justifyContent: "center",
                   }}
                 >
-                  Take photo
+                  {tf(lang, "Take photo")}
                 </button>
               </div>
             ) : (
@@ -396,14 +591,19 @@ export function PhotoBucketZone({
                   textAlign: "right",
                 }}
               >
-                Limit {PHOTO_CAP} {mediaWord}.
+                {lang === "es"
+                  ? `Límite ${PHOTO_CAP} ${allowVideo ? "fotos/videos" : "fotos"}.`
+                  : `Limit ${PHOTO_CAP} ${mediaWord}.`}
               </p>
             )}
           </div>
 
+          {showExample ? <PhotoFramingGuideCard kind={exampleKind} lang={lang} /> : null}
+
           {photos.length > 0 ? (
             renderPhotoThumbnails({
               photos,
+              lang,
               onRemove,
               onRetry,
               onKeep,
@@ -577,6 +777,7 @@ function photoStatusChip(
 
 function renderPhotoThumbnails({
   photos,
+  lang = "en",
   onRemove,
   onRetry,
   onKeep,
@@ -592,6 +793,7 @@ function renderPhotoThumbnails({
   onCancelMove,
 }: {
   photos: Photo[];
+  lang?: FieldLang;
   onRemove: (id: string) => void;
   onRetry?: (id: string) => void;
   onKeep?: (id: string) => void;
@@ -648,8 +850,8 @@ function renderPhotoThumbnails({
             p.state === "failed"
               ? p.failReason?.trim() ||
                 (isOfflineQueued
-                  ? "Queued offline — uploads when back online"
-                  : "Upload failed — tap Retry")
+                  ? tf(lang, "Queued offline — uploads when back online")
+                  : tf(lang, "Upload failed — tap Retry"))
               : null;
           return (
             <div
@@ -719,15 +921,15 @@ function renderPhotoThumbnails({
                       ? "2+ receipts"
                       : p.state === "done"
                         ? isVideo
-                          ? "Video uploaded"
-                          : "Uploaded"
+                          ? tf(lang, "Video uploaded")
+                          : tf(lang, "Uploaded")
                         : isOfflineQueued
-                          ? "Queued offline"
+                          ? tf(lang, "Queued offline")
                           : p.state === "failed"
-                            ? "Upload failed"
-                            : "Uploading"
+                            ? tf(lang, "Upload failed")
+                            : tf(lang, "Uploading")
                   }
-                  title={isCompactCheck ? "Uploaded" : tileReason ?? undefined}
+                  title={isCompactCheck ? tf(lang, "Uploaded") : tileReason ?? undefined}
                   style={
                     isBlocked
                       ? { ...photoStatusChip(p.state), background: "#b91c1c" }
@@ -744,10 +946,10 @@ function renderPhotoThumbnails({
                         ? "✓ Video"
                         : "✓"
                       : isOfflineQueued
-                        ? "Queued offline"
+                        ? tf(lang, "Queued offline")
                         : p.state === "failed"
-                          ? "Failed"
-                          : "Uploading"}
+                          ? tf(lang, "Failed")
+                          : tf(lang, "Uploading")}
                 </span>
                 {canMove ? (
                   <button
@@ -755,7 +957,7 @@ function renderPhotoThumbnails({
                     data-testid="photo-move-bucket-btn"
                     aria-haspopup="menu"
                     aria-expanded={movingPhotoId === p.id}
-                    aria-label="Move photo to another group"
+                    aria-label={tf(lang, "Move photo to another group")}
                     onClick={() => onToggleMove?.(p.id)}
                     style={{
                       position: "absolute",
@@ -786,7 +988,7 @@ function renderPhotoThumbnails({
                       boxShadow: "0 1px 3px rgba(0, 0, 0, 0.3)",
                     }}
                   >
-                    Move
+                    {tf(lang, "Move")}
                   </button>
                 ) : null}
                 <button
@@ -794,7 +996,7 @@ function renderPhotoThumbnails({
                   onClick={() => onRemove(p.id)}
                   className="spark-checkin-photo-remove"
                   style={photoRemove}
-                  aria-label="Remove photo"
+                  aria-label={tf(lang, "Remove photo")}
                 >
                   ×
                 </button>
@@ -844,7 +1046,7 @@ function renderPhotoThumbnails({
                         touchAction: "manipulation",
                       }}
                     >
-                      Retry
+                      {tf(lang, "Retry")}
                     </button>
                   ) : null}
                 </div>
@@ -889,10 +1091,10 @@ function renderPhotoThumbnails({
               ) : null}
               <div style={{ minWidth: 0 }}>
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#1c1917", lineHeight: 1.25 }}>
-                  Move photo to another group
+                  {tf(lang, "Move photo to another group")}
                 </p>
                 <p style={{ margin: "2px 0 0", fontSize: 11.5, color: "#57534e", lineHeight: 1.25 }}>
-                  Switches right away — no re-upload needed.
+                  {tf(lang, "Switches right away — no re-upload needed.")}
                 </p>
               </div>
             </div>
@@ -913,7 +1115,7 @@ function renderPhotoThumbnails({
                 flexShrink: 0,
               }}
             >
-              Cancel
+              {tf(lang, "Cancel")}
             </button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -963,7 +1165,7 @@ function renderPhotoThumbnails({
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {isCurrent ? "Current" : "Move here →"}
+                    {isCurrent ? tf(lang, "Current") : tf(lang, "Move here →")}
                   </span>
                 </button>
               );
@@ -1019,10 +1221,10 @@ function renderPhotoThumbnails({
                       ) : null}
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <p style={{ fontSize: 13, fontWeight: 700, margin: 0, lineHeight: 1.3 }}>
-                          {photoRefLabel ? `${photoRefLabel} · ` : ""}1 receipt per photo
+                          {photoRefLabel ? `${photoRefLabel} · ` : ""}{tf(lang, "1 receipt per photo")}
                         </p>
                         <p style={{ fontSize: 12, margin: "2px 0 0", lineHeight: 1.35, color: "#7f1d1d" }}>
-                          Remove this shot and upload a separate photo for each receipt.
+                          {tf(lang, "Remove this shot and upload a separate photo for each receipt.")}
                         </p>
                       </div>
                     </div>
@@ -1048,7 +1250,7 @@ function renderPhotoThumbnails({
                             boxShadow: "0 1px 3px rgba(220, 38, 38, 0.25)",
                           }}
                         >
-                          Retake 1 receipt
+                          {tf(lang, "Retake 1 receipt")}
                         </button>
                       ) : null}
                       {onReplace ? (
@@ -1070,7 +1272,7 @@ function renderPhotoThumbnails({
                             cursor: "pointer",
                           }}
                         >
-                          Replace
+                          {tf(lang, "Replace")}
                         </button>
                       ) : null}
                       <button
@@ -1091,7 +1293,7 @@ function renderPhotoThumbnails({
                           cursor: "pointer",
                         }}
                       >
-                        Remove
+                        {tf(lang, "Remove")}
                       </button>
                     </div>
                   </div>
@@ -1155,7 +1357,7 @@ function renderPhotoThumbnails({
                               cursor: "pointer",
                             }}
                           >
-                            Retake
+                            {tf(lang, "Retake")}
                           </button>
                         ) : null}
                         {p.check.kind === "warn" && onReplace ? (
@@ -1177,7 +1379,7 @@ function renderPhotoThumbnails({
                               cursor: "pointer",
                             }}
                           >
-                            Replace
+                            {tf(lang, "Replace")}
                           </button>
                         ) : null}
                         {onKeep ? (
@@ -1199,7 +1401,7 @@ function renderPhotoThumbnails({
                               cursor: "pointer",
                             }}
                           >
-                            Keep
+                            {tf(lang, "Keep")}
                           </button>
                         ) : null}
                       </div>
@@ -1222,7 +1424,7 @@ function renderPhotoThumbnails({
                           cursor: "pointer",
                         }}
                       >
-                        Dismiss
+                        {tf(lang, "Dismiss")}
                       </button>
                     ) : null}
                   </div>
@@ -1251,6 +1453,7 @@ export function PhotoGrid({
   showQuickSlots = false,
   hideCounter = false,
   blockedPhotoIds,
+  lang,
 }: {
   photos: Photo[];
   onAdd: () => void;
@@ -1266,7 +1469,10 @@ export function PhotoGrid({
   showQuickSlots?: boolean;
   hideCounter?: boolean;
   blockedPhotoIds?: ReadonlySet<string>;
+  /** Optional explicit locale so direct callers stay reactive without forcing a hook call. */
+  lang?: FieldLang;
 }) {
+  const activeLang: FieldLang = lang ?? readFieldLang();
   const tile: CSSProperties = {
     flex: "1 1 132px",
     minWidth: 120,
@@ -1291,7 +1497,7 @@ export function PhotoGrid({
       {showQuickSlots ? (
         <div
           role="group"
-          aria-label="Suggested demo photo slots"
+          aria-label={tf(activeLang, "Suggested demo photo slots")}
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
@@ -1362,6 +1568,7 @@ export function PhotoGrid({
       ) : null}
       {renderPhotoThumbnails({
         photos,
+        lang: activeLang,
         onRemove,
         onRetry,
         onKeep,
@@ -1383,7 +1590,7 @@ export function PhotoGrid({
               boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
             }}
           >
-            {slotLabel ? `${slotLabel} (Library)` : allowVideo ? "Add media from library" : "Add from library"}
+            {slotLabel ? `${slotLabel} (Library)` : tf(activeLang, allowVideo ? "Add media from library" : "Add from library")}
           </button>
           <button
             type="button"
@@ -1397,16 +1604,21 @@ export function PhotoGrid({
               opacity: 1,
             }}
           >
-            {slotLabel ? `${slotLabel} (Camera)` : allowVideo ? "Take photo/video" : "Take photo"}
+            {slotLabel ? `${slotLabel} (Camera)` : tf(activeLang, allowVideo ? "Take photo/video" : "Take photo")}
           </button>
         </div>
       ) : null}
       <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "6px 0 0" }}>
         {atCap
-          ? `Limit ${PHOTO_CAP} ${mediaWord}. Remove one to add another.`
-          : allowVideo
-            ? "You can select many photos or videos from your library."
-            : "You can select many from your library. iPhone photos are fine."}
+          ? activeLang === "es"
+            ? `Límite ${PHOTO_CAP} ${allowVideo ? "fotos/videos" : "fotos"}. Elimina una para agregar otra.`
+            : `Limit ${PHOTO_CAP} ${mediaWord}. Remove one to add another.`
+          : tf(
+              activeLang,
+              allowVideo
+                ? "You can select many photos or videos from your library."
+                : "You can select many from your library. iPhone photos are fine.",
+            )}
       </p>
     </div>
   );

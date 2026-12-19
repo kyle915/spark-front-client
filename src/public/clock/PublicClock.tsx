@@ -1227,6 +1227,7 @@ function ClockInForm({
       {locationBlocked ? (
         <div
           role="status"
+          data-testid="public-clock-location-blocked"
           style={{
             marginTop: 14,
             fontSize: 13,
@@ -1242,11 +1243,12 @@ function ClockInForm({
             Location is currently blocked for this site. Turn it on before
             clocking in so your punch includes GPS.
           </div>
+          <InlineLocationRecoverySteps />
           <button
             type="button"
             onClick={onOpenLocationGuide}
             style={{
-              marginTop: 8,
+              marginTop: 10,
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
@@ -1504,6 +1506,33 @@ function ClockOutByEmail({
   );
 }
 
+function InlineLocationRecoverySteps() {
+  return (
+    <ul
+      data-testid="public-clock-location-recovery-steps"
+      style={{
+        margin: "8px 0 0",
+        padding: "8px 10px 8px 24px",
+        borderRadius: 8,
+        background: "rgba(255,255,255,0.72)",
+        border: "1px solid rgba(154,52,18,0.18)",
+        fontSize: 12.5,
+        lineHeight: 1.45,
+        color: "#7c2d12",
+      }}
+    >
+      <li>
+        <strong>iPhone / Safari:</strong> Settings → Safari → Location → Allow
+        (or tap <strong>aA</strong> in the address bar → Website Settings).
+      </li>
+      <li>
+        <strong>Chrome:</strong> Tap the <strong>lock / tune icon</strong> in
+        the address bar → Site settings → Location → Allow, then reload.
+      </li>
+    </ul>
+  );
+}
+
 export function GpsNotice({
   status,
   onOpenGuide,
@@ -1569,6 +1598,7 @@ export function GpsNotice({
       }}
     >
       <p style={{ margin: 0 }}>{note}</p>
+      {status === "denied" ? <InlineLocationRecoverySteps /> : null}
       {onAttachGps || (status === "denied" && onOpenGuide) ? (
         <div
           style={{

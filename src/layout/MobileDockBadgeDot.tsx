@@ -13,7 +13,9 @@ export const MobileDockBadgeDot: React.FC<{
       ? counts.approvals + counts.alertsUnread
       : counts.approvals + counts.pendingWalkups + counts.alertsUnread;
   } else if (dockKey === "recaps") {
-    count = isClient ? 0 : counts.recapsNeedsReview + counts.recapsDue;
+    count = isClient
+      ? counts.recapsDue
+      : counts.recapsNeedsReview + counts.recapsDue;
   }
   if (count <= 0) return null;
   return (

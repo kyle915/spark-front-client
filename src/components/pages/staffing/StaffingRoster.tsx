@@ -105,7 +105,7 @@ export function StaffingRoster<T extends RosterShiftLike>({
                       <span
                         data-testid="roster-overtime-badge"
                         title={`${baConflict.totalCombinedWeeklyHours.toFixed(1)}h scheduled this week (40h+ OT)`}
-                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold tab-num"
+                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold tab-num"
                         style={{
                           background: "var(--spark-warn-bg)",
                           color: "var(--spark-warn-badge-ink)",
@@ -217,7 +217,7 @@ export function StaffingRoster<T extends RosterShiftLike>({
                                 {hasOverlap ? (
                                   <span
                                     data-testid="roster-shift-conflict-badge"
-                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold"
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[10px] font-semibold"
                                     style={{
                                       background: "var(--spark-badge-alert-bg)",
                                       color: "var(--spark-badge-alert-ink)",
@@ -230,7 +230,7 @@ export function StaffingRoster<T extends RosterShiftLike>({
                                 {hasTightGap ? (
                                   <span
                                     data-testid="roster-shift-tight-gap-badge"
-                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[8.5px] font-semibold"
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[10px] font-semibold"
                                     style={{
                                       background: "var(--spark-warn-bg)",
                                       color: "var(--spark-warn-badge-ink)",

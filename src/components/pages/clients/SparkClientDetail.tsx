@@ -10,18 +10,22 @@
 
 import React, { lazy, Suspense, useMemo, useState } from "react";
 import { graphql } from "react-relay";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import StatusChip from "@/shared/StatusChip";
 import { LeafTabs } from "@/motion/LeafTabs";
 import AskAiButton from "@/components/ai/AskAiButton";
 import { askAiSubjectName } from "@/components/ai/askAiSubjectName";
 import { UsersQuery } from "@/api/queries/UsersQuery";
 import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
+import { SetTenantRecapSkipEmailsMutation } from "@/api/mutations/SetTenantRecapSkipEmailsMutation";
+import type { SetTenantRecapSkipEmailsMutation as SetTenantRecapSkipEmailsMutationType } from "@api/mutations/__generated__/SetTenantRecapSkipEmailsMutation.graphql";
 import {
   describeUserActivation,
   resendUserInviteLink,
@@ -72,6 +76,7 @@ const TenantDetailQuery = graphql`
       name
       slug
       requestUrlName
+      recapSkipEmails
     }
   }
 `;
@@ -129,35 +134,37 @@ const ResolvedBrandHeader: React.FC<{
     }
   }, [data?.tenant?.name, onResolvedName]);
 
+  const costHref = `/campaign-cost?client=${encodeURIComponent(resolvedName)}`;
+  const pnlHref = `/pnl?client=${encodeURIComponent(resolvedName)}`;
+  const billingHref = `/billing?client=${encodeURIComponent(tenantId)}&brand=${encodeURIComponent(resolvedName)}`;
+
   return (
-    <div className="flex items-end justify-between flex-wrap gap-3">
-      <div className="min-w-0">
-        <p
-          className="mono text-[10px]"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-text-meta)",
-          }}
-        >
-          CLIENT WORKSPACE
-        </p>
-        <h1
-          className="display text-4xl font-bold mt-2 truncate"
-          style={{ letterSpacing: "-0.04em" }}
-        >
-          {resolvedName}
-        </h1>
-        <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-          {clientEmail
-            ? `${clientEmail} · stakeholders, program performance & field team.`
-            : "Stakeholders, program performance, insights & field team."}
-        </p>
-      </div>
-      <AskAiButton
-        tenantId={tenantId}
-        tenantName={askAiSubjectName(resolvedName)}
-      />
-    </div>
+    <SparkPageHeader
+      eyebrow="Client Workspace"
+      title={resolvedName}
+      support={
+        clientEmail
+          ? `${clientEmail} · stakeholders, program performance & field team.`
+          : "Stakeholders, program performance, insights & field team."
+      }
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={billingHref} className="spark-btn-ghost !py-1.5 !px-3 !text-xs">
+            Billing
+          </Link>
+          <Link to={pnlHref} className="spark-btn-ghost !py-1.5 !px-3 !text-xs">
+            Event P&amp;L
+          </Link>
+          <Link to={costHref} className="spark-btn-ghost !py-1.5 !px-3 !text-xs">
+            Campaign cost
+          </Link>
+          <AskAiButton
+            tenantId={tenantId}
+            tenantName={askAiSubjectName(resolvedName)}
+          />
+        </div>
+      }
+    />
   );
 };
 
@@ -251,14 +258,10 @@ const ClientStakeholdersBody: React.FC<{
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className="display font-bold shrink-0"
+                    className="spark-avatar shrink-0"
                     style={{
                       width: 36,
                       height: 36,
-                      borderRadius: "50%",
-                      background: "rgba(var(--spark-ink-rgb),0.08)",
-                      display: "grid",
-                      placeItems: "center",
                       fontSize: 13,
                     }}
                   >
@@ -281,18 +284,18 @@ const ClientStakeholdersBody: React.FC<{
                 </div>
 
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span
-                    className="mono text-[10px]"
-                    style={{
-                      letterSpacing: "0.12em",
-                      color: activation.tone,
-                      border: `1px solid ${activation.tone}`,
-                      padding: "2px 8px",
-                      borderRadius: 999,
-                    }}
+                  <StatusChip
+                    small
+                    tone={
+                      activation.state === "active"
+                        ? "done"
+                        : activation.state === "password_set"
+                          ? "progress"
+                          : "attention"
+                    }
                   >
-                    {activation.label.toUpperCase()}
-                  </span>
+                    {activation.label}
+                  </StatusChip>
 
                   {u.email ? (
                     <button
@@ -339,6 +342,81 @@ const ClientStakeholdersBody: React.FC<{
   );
 };
 
+const RecapSkipEmailsCard: React.FC<{ tenantId: string }> = ({ tenantId }) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const data = useLazyLoadQuery<TenantDetailQueryType>(
+    TenantDetailQuery,
+    { id: tenantId },
+    { fetchPolicy: "store-or-network" },
+  );
+  const serverEmails = data?.tenant?.recapSkipEmails ?? "";
+  const [draft, setDraft] = useState(serverEmails);
+  const [syncedFrom, setSyncedFrom] = useState(serverEmails);
+  if (serverEmails !== syncedFrom) {
+    setSyncedFrom(serverEmails);
+    setDraft(serverEmails);
+  }
+  const [commitSkipEmails, saving] =
+    useMutation<SetTenantRecapSkipEmailsMutationType>(
+      SetTenantRecapSkipEmailsMutation,
+    );
+
+  const handleSave = () => {
+    commitSkipEmails({
+      variables: { tenantId, emails: draft.trim() },
+      onCompleted: (resp, errors) => {
+        if (errors?.length || !resp.setTenantRecapSkipEmails) {
+          showAlert(
+            errors?.[0]?.message || "Could not update recap skip-email list.",
+            "error",
+          );
+          return;
+        }
+        showAlert("Recap email suppression list saved.", "success");
+      },
+      onError: () => {
+        showAlert("Could not update recap skip-email list.", "error");
+      },
+    });
+  };
+
+  return (
+    <section
+      className="spark-card p-5 space-y-3"
+      aria-label="Recap email suppression list"
+    >
+      <div>
+        <p className="spark-eyebrow">Notifications</p>
+        <h2 className="display text-lg font-semibold mt-0.5">
+          Recap skip-email list
+        </h2>
+        <p
+          className="text-xs mt-1"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          Comma-separated email addresses excluded from automatic recap-approved emails for this brand.
+        </p>
+      </div>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="ops-skip@brand.com, test@brand.com"
+          aria-label="Recap skip email addresses"
+          className="spark-input flex-1 rounded-lg px-3 py-2 text-sm"
+        />
+        <SparkPrimaryButton
+          onClick={handleSave}
+          disabled={saving || draft.trim() === serverEmails.trim()}
+        >
+          {saving ? "Saving…" : "Save list"}
+        </SparkPrimaryButton>
+      </div>
+    </section>
+  );
+};
+
 const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -373,25 +451,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
       <Suspense
         fallback={
-          <div className="flex items-end justify-between flex-wrap gap-3">
-            <div className="min-w-0">
-              <p
-                className="mono text-[10px]"
-                style={{
-                  letterSpacing: "0.18em",
-                  color: "var(--spark-text-meta)",
-                }}
-              >
-                CLIENT WORKSPACE
-              </p>
-              <h1
-                className="display text-4xl font-bold mt-2 truncate"
-                style={{ letterSpacing: "-0.04em" }}
-              >
-                {fallbackName || "Client workspace"}
-              </h1>
-            </div>
-          </div>
+          <SparkPageHeader
+            eyebrow="Client Workspace"
+            title={fallbackName || "Client workspace"}
+          />
         }
       >
         <ResolvedBrandHeader
@@ -453,6 +516,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               tenantId={tenantId}
               brandName={brandName || fallbackName || undefined}
             />
+          </Suspense>
+
+          <Suspense fallback={<CardFallback label="Loading recap notification controls" />}>
+            <RecapSkipEmailsCard tenantId={tenantId} />
           </Suspense>
 
           <Suspense fallback={<CardFallback label="Loading workspace controls" />}>

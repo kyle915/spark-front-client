@@ -655,14 +655,25 @@ const SampleStockBody: React.FC<{
                   <td className="py-2.5 pl-2 text-right whitespace-nowrap">
                     <div className="inline-flex items-center justify-end gap-1.5 flex-nowrap">
                       {item.isLowStock ? (
-                        <Link
-                          to={upcomingHref}
-                          className="inline-flex items-center gap-0.5 text-xs font-semibold underline underline-offset-2 whitespace-nowrap"
-                          style={{ color: "var(--spark-flag-ink, #a8340f)" }}
-                        >
-                          <span>View upcoming shifts</span>
-                          <ArrowUpRight size={11} aria-hidden="true" />
-                        </Link>
+                        <>
+                          <Link
+                            to={upcomingHref}
+                            className="inline-flex items-center gap-0.5 text-xs font-semibold underline underline-offset-2 whitespace-nowrap"
+                            style={{ color: "var(--spark-flag-ink, #a8340f)" }}
+                          >
+                            <span>View upcoming shifts</span>
+                            <ArrowUpRight size={11} aria-hidden="true" />
+                          </Link>
+                          <Link
+                            to={`/requests/create?notes=${encodeURIComponent(
+                              `Sample replenishment needed: ${item.skuLabel || item.productName} in ${item.market || "market"} (${item.quantityOnHand} ${item.unitType} on hand).`,
+                            )}`}
+                            className="inline-flex items-center gap-0.5 text-xs font-medium underline underline-offset-2 whitespace-nowrap"
+                            style={{ color: "var(--spark-link)" }}
+                          >
+                            <span>Request replenishment</span>
+                          </Link>
+                        </>
                       ) : null}
                       <button
                         type="button"

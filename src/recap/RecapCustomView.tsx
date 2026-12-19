@@ -2912,15 +2912,15 @@ const RecapCustomViewInner = ({
           <div className="spark-card p-6">
             <div className="flex items-start justify-between flex-wrap gap-4">
               <div>
-                {(recap.customRecapTemplate?.name ||
+                {((!isClient && recap.customRecapTemplate?.name) ||
                   recap.late ||
                   recap.incomplete ||
                   recap.isThirdParty ||
-                  recap.sourceLabel ||
+                  (!isClient && recap.sourceLabel) ||
                   recap.coActivation?.brandNames?.length ||
                   (!isClient && lastEditedNote)) ? (
                   <div className="flex items-center gap-2 flex-wrap mb-2">
-                    {recap.customRecapTemplate?.name && (
+                    {!isClient && recap.customRecapTemplate?.name && (
                       <span
                         className="chip recap-program-chip is-selected"
                         aria-current="true"
@@ -2933,7 +2933,7 @@ const RecapCustomViewInner = ({
                       <span className="chip chip-orange">INCOMPLETE</span>
                     )}
                     {recap.isThirdParty ? <ThirdPartyRecapBadge notInTotals={recap.excludeFromAggregates} /> : null}
-                    <RecapSourceBadge label={recap.sourceLabel} />
+                    {!isClient ? <RecapSourceBadge label={recap.sourceLabel} /> : null}
                     <RecapSourceBadge label={coActivationLabel(recap.coActivation?.brandNames)} />
                     {!isClient && lastEditedNote ? (
                       <button

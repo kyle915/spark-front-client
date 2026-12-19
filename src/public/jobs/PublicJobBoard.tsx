@@ -1245,6 +1245,28 @@ export function ShiftReleaseCard({
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildTrainingHubDeepLink(
+  rawUrl: string,
+  enforcementMode?: string | null,
+): string {
+  const trimmed = (rawUrl || "").trim();
+  if (!trimmed || enforcementMode !== "required_claim") return trimmed;
+  try {
+    const isAbsolute = /^https?:\/\//i.test(trimmed);
+    const base = isAbsolute ? undefined : "https://client.igniteproductions.co";
+    const parsed = new URL(trimmed, base);
+    parsed.searchParams.set("tab", "readiness");
+    parsed.searchParams.set("returnTo", "jobs");
+    return isAbsolute
+      ? parsed.toString()
+      : `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    const sep = trimmed.includes("?") ? "&" : "?";
+    return `${trimmed}${sep}tab=readiness&returnTo=jobs`;
+  }
+}
+
 export default function PublicJobBoard() {
   const { token = "", releaseToken: routeReleaseToken = "" } = useParams<{
     token?: string;
@@ -1355,6 +1377,30 @@ export default function PublicJobBoard() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Silently refresh board state (open spots + readiness requirements) when the
+  // BA returns from the Brand Training Hub tab.
+  useEffect(() => {
+    if (!effectiveBoardToken || typeof document === "undefined") return;
+    const refreshOnVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      void fetch(`${origin}/api/public/jobs/${encodeURIComponent(effectiveBoardToken)}`)
+        .then(async (res) => {
+          if (!res.ok) return;
+          const data = (await res.json()) as BoardPayload;
+          setBoard(data);
+          setSelected(
+            (prev) =>
+              new Set([...prev].filter((id) => data.gigs.some((g) => g.id === id && !g.full))),
+          );
+        })
+        .catch(() => {
+          /* silent background refresh — keep existing board visible */
+        });
+    };
+    document.addEventListener("visibilitychange", refreshOnVisible);
+    return () => document.removeEventListener("visibilitychange", refreshOnVisible);
+  }, [effectiveBoardToken, origin]);
 
   useEffect(() => {
     if (!activeReleaseToken) {
@@ -1939,7 +1985,7 @@ export default function PublicJobBoard() {
                             <>
                               {" "}
                               <a
-                                href={r.trainingUrl}
+                                href={buildTrainingHubDeepLink(r.trainingUrl, "required_claim")}
                                 target="_blank"
                                 rel="noreferrer"
                                 style={{
@@ -2055,7 +2101,10 @@ export default function PublicJobBoard() {
                     {board.trainingHub.requiredCredentials.map((c) => c.label).join(", ")}
                   </span>
                   <a
-                    href={board.trainingHub.url}
+                    href={buildTrainingHubDeepLink(
+                      board.trainingHub.url,
+                      board.trainingHub.enforcementMode,
+                    )}
                     target="_blank"
                     rel="noreferrer"
                     style={{
@@ -2386,7 +2435,7 @@ export default function PublicJobBoard() {
                     }}
                     onClick={() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
                   >
-                    Add your info
+                    Continue ↓
                   </button>
                 </div>
               </div>

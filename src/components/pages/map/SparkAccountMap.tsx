@@ -437,8 +437,8 @@ export const StoreRow = memo(function StoreRow({
             checked={checkedForWave}
             onChange={() => onToggleWave(store)}
             aria-label={`Select ${store.name}`}
-            className="checkbox checkbox-xs cursor-pointer"
-            style={{ accentColor: "var(--spark-lime)" }}
+            className="w-3.5 h-3.5 rounded-[4px] cursor-pointer"
+            style={{ accentColor: "var(--spark-text)" }}
           />
         </label>
         <div className="flex-1 min-w-0">
@@ -3306,16 +3306,17 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   setActiveRoute(null);
                   setSelectedWaveMap(new Map());
                 }}
-                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs cursor-pointer"
+                className="spark-floating-bulk-clear cursor-pointer"
               >
                 Clear ({selectedWaveList.length.toLocaleString("en-US")})
               </button>
+              <span className="spark-floating-bulk-divider" aria-hidden="true" />
               {plottableWaveStores.length >= 2 ? (
                 <button
                   type="button"
                   disabled={routingBusy}
                   onClick={() => void handlePlanBlitzRoute()}
-                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="spark-floating-bulk-secondary inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RouteIcon size={13} aria-hidden="true" />
                   {routingBusy ? "Optimizing…" : "Plan blitz route"}
@@ -3330,12 +3331,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   void loadWaveScheduleSheet().catch(() => {});
                 }}
                 onClick={() => setWaveSheetOpen(true)}
-                className="px-4 py-1.5 rounded-full font-semibold cursor-pointer transition hover:opacity-90"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                  border: "1px solid var(--spark-lime)",
-                }}
+                className="spark-floating-bulk-primary cursor-pointer"
               >
                 Launch Wave Schedule →
               </button>

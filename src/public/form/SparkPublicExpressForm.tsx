@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import { useParams, useSearchParams } from "react-router";
 import SparkFormLayout from "./layout/FormLayout";
 import SparkOverlay from "@/shared/SparkOverlay";
@@ -439,12 +440,181 @@ function ExpressFormBody() {
     submittedSetup: SubmittedSetupSnapshot;
   } | null>(null);
 
-  // On-device draft (localStorage, keyed by tenant slug). A saved draft is
-  // offered, never silently applied; autosave only starts once the visitor
-  // has resumed/discarded it or there was none to offer.
+  // On-device draft (localStorage, keyed by tenant slug) + same-tab reload
+  // recovery (sessionStorage, auto-restored with a "Draft restored · Clear"
+  // banner). Neither ever stores files or submits on its own.
+  const sessionDraftKey = (s: string) =>
+    `@spark.public-form.session-draft/${encodeURIComponent(s.trim())}`;
+  type SessionExpressDraft = PublicFormDraft & { requestorPhone?: string };
+  const readSessionDraft = (s: string): SessionExpressDraft | null => {
+    if (!s.trim() || typeof window === "undefined") return null;
+    try {
+      const raw = window.sessionStorage.getItem(sessionDraftKey(s));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Partial<SessionExpressDraft>;
+      if (!parsed || parsed.v !== 1 || parsed.slug !== s) return null;
+      const restored: SessionExpressDraft = {
+        v: 1,
+        slug: s,
+        savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : Date.now(),
+        venue: parsed.venue ?? "",
+        address: parsed.address ?? "",
+        latitude: typeof parsed.latitude === "number" ? parsed.latitude : null,
+        longitude: typeof parsed.longitude === "number" ? parsed.longitude : null,
+        storeQ: parsed.storeQ ?? "",
+        pickedStore:
+          parsed.pickedStore && typeof parsed.pickedStore.id === "string"
+            ? { id: parsed.pickedStore.id, address: parsed.pickedStore.address ?? "" }
+            : null,
+        date: parsed.date ?? "",
+        extraDates: Array.isArray(parsed.extraDates) ? parsed.extraDates : [],
+        visitSlots:
+          Array.isArray(parsed.visitSlots) && parsed.visitSlots.length > 0
+            ? parsed.visitSlots
+            : [{ date: "", startTime: "12:00", endTime: "16:00" }],
+        startTime: parsed.startTime ?? "12:00",
+        endTime: parsed.endTime ?? "16:00",
+        timezoneId: parsed.timezoneId ?? "",
+        requestTypeId: parsed.requestTypeId ?? "",
+        productIds: Array.isArray(parsed.productIds) ? parsed.productIds : [],
+        productNameById:
+          parsed.productNameById && typeof parsed.productNameById === "object"
+            ? parsed.productNameById
+            : {},
+        selectedProductTypeId:
+          typeof parsed.selectedProductTypeId === "string"
+            ? parsed.selectedProductTypeId
+            : null,
+        requestorEmail: parsed.requestorEmail ?? "",
+        requestorName: parsed.requestorName ?? "",
+        requestorPhone:
+          typeof parsed.requestorPhone === "string" ? parsed.requestorPhone : "",
+        storeContact: parsed.storeContact ?? "",
+        storeManagerName: parsed.storeManagerName ?? "",
+        storeManagerPhone: parsed.storeManagerPhone ?? "",
+        baCount:
+          typeof parsed.baCount === "number" && Number.isFinite(parsed.baCount)
+            ? parsed.baCount
+            : 1,
+        distributorQ: parsed.distributorQ ?? "",
+        distributorId: parsed.distributorId ?? "",
+        distributorName: parsed.distributorName ?? "",
+        notes: parsed.notes ?? "",
+        schedulingStatus: parsed.schedulingStatus ?? "",
+        nonActiveProductRequired: parsed.nonActiveProductRequired ?? "",
+        casesToBeShipped: parsed.casesToBeShipped ?? "",
+        accountSpendAmount: parsed.accountSpendAmount ?? "",
+        eventAssetsNeeded: parsed.eventAssetsNeeded ?? "",
+        loadInTime: parsed.loadInTime ?? "",
+        onsitePoc: parsed.onsitePoc ?? "",
+        additionalTeamDetails: parsed.additionalTeamDetails ?? "",
+        multiBrand: typeof parsed.multiBrand === "boolean" ? parsed.multiBrand : null,
+        coBrandSelection:
+          parsed.coBrandSelection && typeof parsed.coBrandSelection === "object"
+            ? parsed.coBrandSelection
+            : {},
+      };
+      const hasAny =
+        hasPublicFormDraftContent(restored) ||
+        Boolean((restored.requestorPhone ?? "").trim());
+      return hasAny ? restored : null;
+    } catch {
+      return null;
+    }
+  };
+  const writeSessionDraft = (
+    s: string,
+    snap: Omit<PublicFormDraft, "v" | "slug" | "savedAt"> & {
+      requestorPhone?: string;
+    },
+  ) => {
+    if (!s.trim() || typeof window === "undefined") return;
+    try {
+      const payload: SessionExpressDraft = {
+        v: 1,
+        slug: s,
+        savedAt: Date.now(),
+        ...snap,
+      };
+      window.sessionStorage.setItem(sessionDraftKey(s), JSON.stringify(payload));
+    } catch {
+      /* ignore private-mode / quota errors */
+    }
+  };
+  const clearSessionDraft = (s: string) => {
+    if (!s.trim() || typeof window === "undefined") return;
+    try {
+      window.sessionStorage.removeItem(sessionDraftKey(s));
+    } catch {
+      /* disposable */
+    }
+  };
+
+  const applyDraftFields = (d: SessionExpressDraft) => {
+    setVenue(d.venue);
+    setAddress(d.address);
+    setLatitude(d.latitude);
+    setLongitude(d.longitude);
+    setStoreQ(d.storeQ);
+    pickedStoreRef.current = d.pickedStore?.id ?? null;
+    setPickedStore(d.pickedStore);
+    setDate(d.date);
+    setExtraDates(d.extraDates);
+    setVisitSlots(d.visitSlots);
+    setStartTime(d.startTime);
+    setEndTime(d.endTime);
+    setTimezoneId(d.timezoneId);
+    setRequestTypeId(d.requestTypeId);
+    setProductIds(d.productIds);
+    setProductNameById(d.productNameById);
+    setSelectedProductTypeId(d.selectedProductTypeId);
+    setRequestorEmail(d.requestorEmail);
+    setRequestorName(d.requestorName);
+    if (typeof d.requestorPhone === "string" && d.requestorPhone) {
+      setRequestorPhone(d.requestorPhone);
+    }
+    setStoreContact(d.storeContact);
+    setStoreManagerName(d.storeManagerName);
+    setStoreManagerPhone(d.storeManagerPhone);
+    setBaCount(d.baCount);
+    setDistributorQ(d.distributorQ);
+    setDistributorId(d.distributorId);
+    setDistributorName(d.distributorName);
+    setNotes(d.notes);
+    setSchedulingStatus(d.schedulingStatus);
+    setNonActiveProductRequired(d.nonActiveProductRequired);
+    setCasesToBeShipped(d.casesToBeShipped);
+    setAccountSpendAmount(d.accountSpendAmount);
+    setEventAssetsNeeded(d.eventAssetsNeeded);
+    setLoadInTime(d.loadInTime);
+    setOnsitePoc(d.onsitePoc);
+    setAdditionalTeamDetails(d.additionalTeamDetails);
+    setMultiBrand(d.multiBrand);
+    setCoBrandSelection(d.coBrandSelection);
+    if (
+      d.storeContact.trim() ||
+      d.storeManagerName.trim() ||
+      d.storeManagerPhone.trim() ||
+      d.notes.trim()
+    ) {
+      setOptionalOpen(true);
+    }
+  };
+
   const [pendingDraft, setPendingDraft] = useState<PublicFormDraft | null>(null);
+  const [sessionDraftRestored, setSessionDraftRestored] = useState(false);
+  const [optionalOpen, setOptionalOpen] = useState(() =>
+    Boolean((searchParams.get("notes") ?? "").trim()),
+  );
   const [draftGateOpen, setDraftGateOpen] = useState(false);
   useEffect(() => {
+    const sessionSaved = slug ? readSessionDraft(slug) : null;
+    if (sessionSaved) {
+      applyDraftFields(sessionSaved);
+      setSessionDraftRestored(true);
+      setDraftGateOpen(true);
+      return;
+    }
     const saved = slug ? readPublicFormDraft(slug) : null;
     if (saved) setPendingDraft(saved);
     else setDraftGateOpen(true);
@@ -494,9 +664,13 @@ function ExpressFormBody() {
     if (!slug || !draftGateOpen) return;
     const timer = window.setTimeout(() => {
       const snapshot = draftSnapshot();
+      const hasContent =
+        hasPublicFormDraftContent(snapshot) || Boolean(requestorPhone.trim());
       if (hasPublicFormDraftContent(snapshot)) writePublicFormDraft(slug, snapshot);
       else clearPublicFormDraft(slug);
-    }, 400);
+      if (hasContent) writeSessionDraft(slug, { ...snapshot, requestorPhone });
+      else clearSessionDraft(slug);
+    }, 350);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -520,6 +694,7 @@ function ExpressFormBody() {
     selectedProductTypeId,
     requestorEmail,
     requestorName,
+    requestorPhone,
     storeContact,
     storeManagerName,
     storeManagerPhone,
@@ -542,52 +717,65 @@ function ExpressFormBody() {
 
   const resumeDraft = () => {
     if (!pendingDraft) return;
-    const d = pendingDraft;
-    setVenue(d.venue);
-    setAddress(d.address);
-    setLatitude(d.latitude);
-    setLongitude(d.longitude);
-    setStoreQ(d.storeQ);
-    pickedStoreRef.current = d.pickedStore?.id ?? null;
-    setPickedStore(d.pickedStore);
-    setDate(d.date);
-    setExtraDates(d.extraDates);
-    setVisitSlots(d.visitSlots);
-    setStartTime(d.startTime);
-    setEndTime(d.endTime);
-    setTimezoneId(d.timezoneId);
-    setRequestTypeId(d.requestTypeId);
-    setProductIds(d.productIds);
-    setProductNameById(d.productNameById);
-    setSelectedProductTypeId(d.selectedProductTypeId);
-    setRequestorEmail(d.requestorEmail);
-    setRequestorName(d.requestorName);
-    setStoreContact(d.storeContact);
-    setStoreManagerName(d.storeManagerName);
-    setStoreManagerPhone(d.storeManagerPhone);
-    setBaCount(d.baCount);
-    setDistributorQ(d.distributorQ);
-    setDistributorId(d.distributorId);
-    setDistributorName(d.distributorName);
-    setNotes(d.notes);
-    setSchedulingStatus(d.schedulingStatus);
-    setNonActiveProductRequired(d.nonActiveProductRequired);
-    setCasesToBeShipped(d.casesToBeShipped);
-    setAccountSpendAmount(d.accountSpendAmount);
-    setEventAssetsNeeded(d.eventAssetsNeeded);
-    setLoadInTime(d.loadInTime);
-    setOnsitePoc(d.onsitePoc);
-    setAdditionalTeamDetails(d.additionalTeamDetails);
-    setMultiBrand(d.multiBrand);
-    setCoBrandSelection(d.coBrandSelection);
+    applyDraftFields(pendingDraft);
     setPendingDraft(null);
     setDraftGateOpen(true);
   };
 
   const discardDraft = () => {
-    if (slug) clearPublicFormDraft(slug);
+    if (slug) {
+      clearPublicFormDraft(slug);
+      clearSessionDraft(slug);
+    }
     setPendingDraft(null);
+    setSessionDraftRestored(false);
     setDraftGateOpen(true);
+  };
+
+  const clearRestoredSessionDraft = () => {
+    if (slug) {
+      clearPublicFormDraft(slug);
+      clearSessionDraft(slug);
+    }
+    setVenue("");
+    setAddress("");
+    clearStoreAccount();
+    setLatitude(null);
+    setLongitude(null);
+    setDate("");
+    setExtraDates([]);
+    setRepeatCadence("none");
+    setVisitSlots([{ date: "", startTime: "12:00", endTime: "16:00" }]);
+    setStartTime("12:00");
+    setEndTime("16:00");
+    setTimezoneId("");
+    setRequestTypeId("");
+    setProductIds([]);
+    setProductNameById({});
+    setSelectedProductTypeId(null);
+    setRequestorEmail("");
+    setRequestorName("");
+    setRequestorPhone("");
+    setStoreContact("");
+    setStoreManagerName("");
+    setStoreManagerPhone("");
+    setBaCount(1);
+    setDistributorQ("");
+    setDistributorId("");
+    setDistributorName("");
+    setNotes("");
+    setSchedulingStatus("");
+    setNonActiveProductRequired("");
+    setCasesToBeShipped("");
+    setAccountSpendAmount("");
+    setEventAssetsNeeded("");
+    setLoadInTime("");
+    setOnsitePoc("");
+    setAdditionalTeamDetails("");
+    setMultiBrand(null);
+    setCoBrandSelection({});
+    setOptionalOpen(false);
+    setSessionDraftRestored(false);
   };
 
   const pickStoreAccount = (store: { id: string; name: string; address?: string | null }) => {
@@ -1026,7 +1214,11 @@ function ExpressFormBody() {
     if (failures.length === 0) {
       // Filed — the on-device draft has served its purpose. Close the gate
       // so the partial reset below doesn't immediately re-save one.
-      if (slug) clearPublicFormDraft(slug);
+      if (slug) {
+        clearPublicFormDraft(slug);
+        clearSessionDraft(slug);
+      }
+      setSessionDraftRestored(false);
       setDraftGateOpen(false);
       if (rememberContact) {
         writeRememberedExpressContact({
@@ -1175,6 +1367,125 @@ function ExpressFormBody() {
               : `Submissions are routed to the applicable ${brandName} RMM for approval.`}
           </p>
         </div>
+
+        {sessionDraftRestored && (
+          <div
+            data-testid="express-session-draft-banner"
+            role="status"
+            className="rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+            style={{
+              background: "#ffffff",
+              border: "1px solid var(--spark-border, #dcddd5)",
+              color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.8))",
+            }}
+          >
+            <span className="font-medium">
+              Draft restored from this session.
+            </span>
+            <button
+              type="button"
+              onClick={clearRestoredSessionDraft}
+              className="font-semibold underline underline-offset-2 cursor-pointer bg-transparent border-0 px-1 py-0.5 shrink-0"
+              style={{ color: "var(--spark-text, #14160f)" }}
+            >
+              Clear
+            </button>
+          </div>
+        )}
+
+        {/* Compact section progress indicator */}
+        {(() => {
+          const steps = [
+            {
+              label: "Venue",
+              target: "express-field-venue",
+              done: Boolean(venue.trim() && addressComplete),
+            },
+            {
+              label: "Date & time",
+              target: "express-section-dates",
+              done: multiDateEvent
+                ? listedVisits > 0
+                : Boolean(date && startTime && endTime),
+            },
+            {
+              label: "Products",
+              target: "express-section-products",
+              done: productIds.length > 0,
+            },
+            {
+              label: "Your info",
+              target: "express-section-your-info",
+              done: Boolean(
+                requestorName.trim() && requestorEmail.trim().includes("@"),
+              ),
+            },
+          ];
+          const doneCount = steps.filter((s) => s.done).length;
+          return (
+            <nav
+              aria-label="Request form progress"
+              data-testid="express-section-progress"
+              className="rounded-xl p-2.5 space-y-2"
+              style={{
+                background: "#ffffff",
+                border: "1px solid var(--spark-border, #dcddd5)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 overflow-x-auto">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {steps.map((step, idx) => (
+                    <button
+                      key={step.target}
+                      type="button"
+                      onClick={() => focusExpressTarget(step.target)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition"
+                      style={{
+                        background: step.done
+                          ? "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))"
+                          : "var(--spark-surface-2, #f1f1ec)",
+                        color: step.done
+                          ? "var(--spark-ok-ink, #2b4c08)"
+                          : "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
+                        border: step.done
+                          ? "1px solid var(--spark-ok-border, rgba(63, 92, 18, 0.28))"
+                          : "1px solid var(--spark-border, #dcddd5)",
+                      }}
+                    >
+                      {step.done ? (
+                        <Check size={11} strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <span className="tab-num">{idx + 1}.</span>
+                      )}
+                      <span>{step.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <span
+                  className="mono text-[10px] font-semibold tab-num whitespace-nowrap shrink-0"
+                  style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))" }}
+                >
+                  {doneCount}/4
+                </span>
+              </div>
+              <div
+                className="h-[2px] w-full rounded-full overflow-hidden"
+                style={{ background: "rgba(20, 22, 15, 0.08)" }}
+              >
+                <div
+                  className="h-full w-full origin-left transition-transform duration-200"
+                  style={{
+                    background:
+                      doneCount === 4
+                        ? "var(--spark-ok-ink, #2b4c08)"
+                        : "var(--spark-text, #14160f)",
+                    transform: `scaleX(${doneCount / 4})`,
+                  }}
+                />
+              </div>
+            </nav>
+          );
+        })()}
 
         {pendingDraft && (
           <div
@@ -1359,17 +1670,6 @@ function ExpressFormBody() {
             </p>
           )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Store Contact (optional)">
-              <input value={storeContact} onChange={(e) => setStoreContact(e.target.value)} className={inputCls} />
-            </Field>
-            <Field label="Store Manager (optional)">
-              <input value={storeManagerName} onChange={(e) => setStoreManagerName(e.target.value)} className={inputCls} />
-            </Field>
-          </div>
-          <Field label="Store Manager Phone (optional)">
-            <input value={storeManagerPhone} onChange={(e) => setStoreManagerPhone(e.target.value)} className={inputCls} />
-          </Field>
         </Card>
 
         {/* Dates */}
@@ -2015,7 +2315,7 @@ function ExpressFormBody() {
         )}
 
         {/* Requestor */}
-        <Card title="Your info">
+        <Card id="express-section-your-info" title="Your info">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div id="express-field-requestor-name" className="scroll-mt-24">
             <Field label="Your Name *">
@@ -2169,10 +2469,100 @@ function ExpressFormBody() {
               </button>
             ) : null}
           </div>
-          <Field label="Notes">
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} rows={3} placeholder="Anything our team should know?" />
-          </Field>
         </Card>
+
+        {/* Collapsible optional store contacts & notes */}
+        {(() => {
+          const filledOptionalCount = [
+            storeContact,
+            storeManagerName,
+            storeManagerPhone,
+            notes,
+          ].filter((v) => v.trim().length > 0).length;
+          return (
+            <div
+              className="rounded-xl overflow-hidden"
+              style={{
+                background: "var(--spark-surface, #ffffff)",
+                border: "1px solid var(--spark-border, #dcddd5)",
+              }}
+            >
+              <button
+                type="button"
+                data-testid="express-optional-section-toggle"
+                aria-expanded={optionalOpen}
+                onClick={() => setOptionalOpen((prev) => !prev)}
+                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer bg-transparent border-0"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="text-xs font-medium"
+                    style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.68))" }}
+                  >
+                    Optional logistics, store contacts &amp; notes
+                  </span>
+                  {filledOptionalCount > 0 ? (
+                    <span
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                      style={{
+                        background: "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))",
+                        color: "var(--spark-ok-ink, #2b4c08)",
+                      }}
+                    >
+                      {filledOptionalCount} added
+                    </span>
+                  ) : null}
+                </span>
+                <ChevronDown
+                  size={15}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                  className={`shrink-0 transition-transform duration-150 ${optionalOpen ? "rotate-180" : ""}`}
+                  style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.6))" }}
+                />
+              </button>
+              {optionalOpen ? (
+                <div
+                  className="px-4 pb-4 pt-2 space-y-2.5"
+                  style={{ borderTop: "1px solid var(--spark-hairline, rgba(20, 22, 15, 0.08))" }}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Field label="Store Contact (optional)">
+                      <input
+                        value={storeContact}
+                        onChange={(e) => setStoreContact(e.target.value)}
+                        className={inputCls}
+                      />
+                    </Field>
+                    <Field label="Store Manager (optional)">
+                      <input
+                        value={storeManagerName}
+                        onChange={(e) => setStoreManagerName(e.target.value)}
+                        className={inputCls}
+                      />
+                    </Field>
+                  </div>
+                  <Field label="Store Manager Phone (optional)">
+                    <input
+                      value={storeManagerPhone}
+                      onChange={(e) => setStoreManagerPhone(e.target.value)}
+                      className={inputCls}
+                    />
+                  </Field>
+                  <Field label="Notes (optional)">
+                    <textarea
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      className={inputCls}
+                      rows={3}
+                      placeholder="Anything our team should know? (PO #, parking, dock access)"
+                    />
+                  </Field>
+                </div>
+              ) : null}
+            </div>
+          );
+        })()}
 
         {error && (
           <div

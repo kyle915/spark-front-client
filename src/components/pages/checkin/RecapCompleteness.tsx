@@ -3,6 +3,7 @@ import {
   type CompletenessItem,
 } from "./checkinCompleteness";
 import { computeCompletionSummary } from "./oneHandedCheckin";
+import { tf, useFieldLocale } from "./fieldLocale";
 import { StrokeCheckBadge } from "@/motion/ProgressMoments";
 
 export function RecapCompletionBar({
@@ -15,6 +16,7 @@ export function RecapCompletionBar({
   /** When false, renders inline without creating a nested sticky header. */
   sticky?: boolean;
 }) {
+  const [lang] = useFieldLocale();
   const summary = computeCompletionSummary({
     totalCheckpoints,
     remainingItems: items.length,
@@ -25,7 +27,7 @@ export function RecapCompletionBar({
   return (
     <div
       role="region"
-      aria-label="Recap completion progress"
+      aria-label={tf(lang, "Recap completion progress")}
       data-testid="recap-completion-bar"
       style={{
         ...(sticky
@@ -70,7 +72,9 @@ export function RecapCompletionBar({
         >
           {done ? <StrokeCheckBadge done accent="#2b4c08" size={16} /> : null}
           <span>
-            {summary.completed} of {summary.total} ready
+            {lang === "es"
+              ? `${summary.completed} de ${summary.total} listos`
+              : `${summary.completed} of ${summary.total} ready`}
           </span>
         </span>
         {nextItem ? (
@@ -95,7 +99,7 @@ export function RecapCompletionBar({
               whiteSpace: "nowrap",
             }}
           >
-            Next needed
+            {tf(lang, "Next needed")}
           </button>
         ) : null}
       </div>
@@ -130,6 +134,7 @@ export function RecapCompletionBar({
  * existing rules.
  */
 export function RecapCompletenessChecklist({ items }: { items: CompletenessItem[] }) {
+  const [lang] = useFieldLocale();
   if (items.length === 0) {
     return (
       <p
@@ -149,13 +154,13 @@ export function RecapCompletenessChecklist({ items }: { items: CompletenessItem[
         }}
       >
         <StrokeCheckBadge done accent="#166534" size={20} />
-        <span>Everything&apos;s filled in — ready to submit.</span>
+        <span>{tf(lang, "Everything's filled in — ready to submit.")}</span>
       </p>
     );
   }
   return (
     <div
-      aria-label="Before you submit"
+      aria-label={tf(lang, "Before you submit")}
       style={{
         border: "1px solid rgba(0,0,0,0.14)",
         borderRadius: 14,
@@ -164,10 +169,12 @@ export function RecapCompletenessChecklist({ items }: { items: CompletenessItem[
       }}
     >
       <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#1c1917" }}>
-        Before you submit — {items.length} thing{items.length === 1 ? "" : "s"} to check
+        {lang === "es"
+          ? `Antes de enviar — ${items.length} ${items.length === 1 ? "punto" : "puntos"} por revisar`
+          : `Before you submit — ${items.length} thing${items.length === 1 ? "" : "s"} to check`}
       </p>
       <p style={{ margin: "4px 0 0", fontSize: 13, color: "#44403c" }}>
-        Tap one to jump to it. You can still submit with photos missing.
+        {tf(lang, "Tap one to jump to it. You can still submit with photos missing.")}
       </p>
       <div
         style={{
@@ -219,6 +226,7 @@ export function PhotoQualityWarnings({
   onKeep: (photoId: string) => void;
   onRetake: (photoId: string) => void;
 }) {
+  const [lang] = useFieldLocale();
   if (!warnings.length) return null;
   return (
     <div
@@ -232,11 +240,13 @@ export function PhotoQualityWarnings({
         gap: 10,
       }}
     >
-      <p style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Check these photos while you&apos;re still here</p>
+      <p style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+        {tf(lang, "Check these photos while you're still here")}
+      </p>
       {warnings.map((w) => (
         <div key={w.photoId} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <p style={{ margin: 0, fontSize: 14 }}>
-            <strong>{w.name || "Photo"}</strong> — {w.message}
+            <strong>{w.name || tf(lang, "Photo")}</strong> — {w.message}
           </p>
           <div style={{ display: "flex", gap: 8 }}>
             <button
@@ -253,7 +263,7 @@ export function PhotoQualityWarnings({
                 cursor: "pointer",
               }}
             >
-              Retake
+              {tf(lang, "Retake")}
             </button>
             <button
               type="button"
@@ -270,7 +280,7 @@ export function PhotoQualityWarnings({
                 cursor: "pointer",
               }}
             >
-              Keep
+              {tf(lang, "Keep")}
             </button>
           </div>
         </div>

@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { togglePinnedProofInsight } from "./pinnedProofInsights";
 import { useBuyerPackStore } from "@/store/buyerPackStore";
 import {
   territoryFilterArgs,
@@ -2444,6 +2445,42 @@ export const ShelfVoicePage: React.FC = () => {
                   onCustomEndChange={handleCustomEndChange}
                   ariaLabel="Shelf and voice date window"
                 />
+                <button
+                  type="button"
+                  data-testid="shelf-voice-pin-proof-btn"
+                  onClick={() => {
+                    if (!tenantId) return;
+                    const windowLabel =
+                      displayStart && displayEnd
+                        ? `${displayStart} → ${displayEnd}`
+                        : "All time";
+                    const res = togglePinnedProofInsight(tenantId, {
+                      id: `shelf_voice:${windowLabel}`,
+                      source: "shelf_voice",
+                      title: `Shelf & Voice Intelligence (${windowLabel})`,
+                      summary: headerSnap
+                        ? `${headerSnap.auditedVisits} audited shelf visits`
+                        : "Shelf compliance & shopper voice snapshot",
+                      windowLabel,
+                    });
+                    useAlertStore
+                      .getState()
+                      .showAlert(
+                        res.pinned
+                          ? "Insight pinned to Buyer Proof Pack (saved on this device)."
+                          : "Removed insight pin.",
+                        "success",
+                      );
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition whitespace-nowrap"
+                  style={{
+                    background: "var(--spark-surface)",
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  Pin insight to Buyer Proof Pack
+                </button>
                 <button
                   type="button"
                   data-testid="toggle-saved-views-btn"

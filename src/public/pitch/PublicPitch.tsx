@@ -29,6 +29,7 @@ import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMat
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   SharedPhotoGallerySheet,
@@ -3694,10 +3695,17 @@ const PublicPitch: React.FC = () => {
             page
             brandName={brandDisplayName}
             actions={
-              <div
-                data-no-print="true"
-                className="no-print print:hidden spark-leavebehind-toolbar flex items-center gap-2 shrink-0 bg-recap-surface text-recap-text border border-recap-border"
-              >
+              <PublicShareHeader
+                embedded
+                ariaLabel="Buyer deck share and print actions"
+                onCopyLink={handleCopyLink}
+                showCopyLink
+                showPrint
+                copiedLabel="Copied"
+                printLabel="Save PDF"
+                className="shrink-0 spark-leavebehind-toolbar bg-recap-surface text-recap-text border border-recap-border"
+                extraActions={
+                  <>
               <button
                 type="button"
                 aria-label="Switch presentation layout"
@@ -3751,6 +3759,9 @@ const PublicPitch: React.FC = () => {
                 <Download size={13.5} strokeWidth={1.75} aria-hidden />
                 <span>{exportingPptx ? "Building .pptx…" : "Download .pptx"}</span>
               </button>
+                  </>
+                }
+                trailingActions={
               <div ref={moreContainerRef} className="relative">
                 <button
                   type="button"
@@ -3906,7 +3917,8 @@ const PublicPitch: React.FC = () => {
               </div>
             ) : null}
           </div>
-        </div>
+                }
+              />
       }
     >
       <main className="recap-doc-body space-y-5">

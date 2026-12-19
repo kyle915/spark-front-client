@@ -2,6 +2,9 @@ import { useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 import type { Column } from "@/types/columnsTypes";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -79,6 +82,18 @@ type DataTableRelayProps<T> = {
   onRefresh?: () => void;
 
   isPageReachable?: (page: number) => boolean;
+
+  /** Optional sort state & handler (enables header sort indicators). */
+  sortKey?: string | null;
+  sortDir?: "asc" | "desc";
+  onSort?: (key: string) => void;
+
+  /** Optional multi-select state & callbacks. */
+  selectedRowKeys?: ReadonlySet<string | number>;
+  onToggleRow?: (rowKey: string | number, row: T) => void;
+  onToggleAll?: (checked: boolean, rows: ReadonlyArray<{ key: string | number; row: T }>) => void;
+  rowKeyOf?: (row: T, index: number) => string | number;
+  selectAriaLabel?: (row: T, index: number) => string;
 };
 
 const PAGE_WINDOW = 3;
@@ -169,6 +184,16 @@ export default function DataTableRelay<T>({
   onRefresh,
 
   isPageReachable,
+
+  sortKey = null,
+  sortDir = "asc",
+  onSort,
+
+  selectedRowKeys,
+  onToggleRow,
+  onToggleAll,
+  rowKeyOf,
+  selectAriaLabel,
 }: DataTableRelayProps<T>) {
   const connectionMeta = useMemo(() => {
     if (!connection) return null;
@@ -191,7 +216,10 @@ export default function DataTableRelay<T>({
     };
   }, [connection]);
 
-  const resolvedEdges: RelayEdge<T>[] = edges ?? connectionMeta?.edges ?? [];
+  const resolvedEdges: RelayEdge<T>[] = useMemo(
+    () => edges ?? connectionMeta?.edges ?? [],
+    [edges, connectionMeta?.edges],
+  );
   const resolvedTotalCount = totalCount ?? connectionMeta?.totalCount ?? 0;
 
   const resolvedPageInfo = useMemo(
@@ -232,6 +260,27 @@ export default function DataTableRelay<T>({
     safeCurrentPage,
   ]);
 
+  const hasSelection = Boolean(selectedRowKeys && (onToggleRow || onToggleAll));
+  const rowEntries = useMemo(
+    () =>
+      resolvedEdges.map(({ node }, index) => ({
+        key: rowKeyOf
+          ? rowKeyOf(node, index)
+          : ((node as { id?: string | number } | undefined)?.id ?? index),
+        row: node,
+        index,
+      })),
+    [resolvedEdges, rowKeyOf],
+  );
+  const allRowsSelected =
+    hasSelection &&
+    rowEntries.length > 0 &&
+    rowEntries.every((entry) => selectedRowKeys?.has(entry.key));
+  const someRowsSelected =
+    hasSelection &&
+    !allRowsSelected &&
+    rowEntries.some((entry) => selectedRowKeys?.has(entry.key));
+
   if (!resolvedEdges.length && emptyState) return <>{emptyState}</>;
 
   return (
@@ -269,7 +318,7 @@ export default function DataTableRelay<T>({
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-collapse">
-          <thead>
+          <thead className="spark-sticky-thead">
             <tr
               style={{
                 background: "var(--spark-surface-2)",
@@ -277,15 +326,76 @@ export default function DataTableRelay<T>({
                   "1px solid var(--spark-hairline, var(--spark-border))",
               }}
             >
-              {columns.map((col) => (
-                <th
-                  key={String(col.key)}
-                  className="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {col.label}
+              {hasSelection ? (
+                <th className="w-10 px-4 py-2.5 text-left" aria-label="Select rows">
+                  {onToggleAll ? (
+                    <input
+                      type="checkbox"
+                      checked={allRowsSelected}
+                      ref={(node) => {
+                        if (node) node.indeterminate = someRowsSelected;
+                      }}
+                      onChange={(e) =>
+                        onToggleAll(
+                          e.target.checked,
+                          rowEntries.map(({ key, row }) => ({ key, row })),
+                        )
+                      }
+                      aria-label={allRowsSelected ? "Deselect all visible rows" : "Select all visible rows"}
+                      className="w-4 h-4 cursor-pointer accent-[var(--spark-accent-lime)]"
+                    />
+                  ) : null}
                 </th>
-              ))}
+              ) : null}
+              {columns.map((col) => {
+                const colKey = String(col.key);
+                const colSortable =
+                  Boolean(onSort) &&
+                  (col as { sortable?: boolean }).sortable !== false;
+                const isSorted = sortKey === colKey;
+                return (
+                  <th
+                    key={colKey}
+                    aria-sort={
+                      colSortable
+                        ? isSorted
+                          ? sortDir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                        : undefined
+                    }
+                    className="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {colSortable ? (
+                      <button
+                        type="button"
+                        onClick={() => onSort?.(colKey)}
+                        className="inline-flex items-center gap-1 bg-transparent border-0 p-0 font-semibold text-inherit cursor-pointer hover:text-[var(--spark-text)] transition-colors"
+                      >
+                        <span>{col.label}</span>
+                        {isSorted ? (
+                          sortDir === "asc" ? (
+                            <ArrowUp size={12} strokeWidth={2} aria-hidden="true" />
+                          ) : (
+                            <ArrowDown size={12} strokeWidth={2} aria-hidden="true" />
+                          )
+                        ) : (
+                          <ArrowUpDown
+                            size={11}
+                            strokeWidth={1.75}
+                            className="opacity-45"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    ) : (
+                      col.label
+                    )}
+                  </th>
+                );
+              })}
               {customActions ? (
                 <th
                   className="px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap"
@@ -298,14 +408,17 @@ export default function DataTableRelay<T>({
           </thead>
 
           <tbody>
-            {resolvedEdges.map(({ node }, index) => {
-              const rowKey =
-                (node as { id?: string | number } | undefined)?.id ?? index;
+            {rowEntries.map(({ key: rowKey, row: node, index }) => {
+              const isSelected = Boolean(selectedRowKeys?.has(rowKey));
 
               return (
                 <tr
                   key={rowKey}
-                  className="spark-row-hover transition-colors"
+                  className={
+                    isSelected
+                      ? "spark-row-selected transition-colors"
+                      : "spark-row-hover transition-colors"
+                  }
                   style={{
                     borderBottom:
                       index < resolvedEdges.length - 1
@@ -314,6 +427,22 @@ export default function DataTableRelay<T>({
                     color: "var(--spark-text)",
                   }}
                 >
+                  {hasSelection ? (
+                    <td className="w-10 px-4 py-3 align-middle">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        disabled={!onToggleRow}
+                        onChange={() => onToggleRow?.(rowKey, node)}
+                        aria-label={
+                          selectAriaLabel
+                            ? selectAriaLabel(node, index)
+                            : `Select row ${index + 1}`
+                        }
+                        className="w-4 h-4 cursor-pointer accent-[var(--spark-accent-lime)] disabled:cursor-default"
+                      />
+                    </td>
+                  ) : null}
                   {columns.map((col) => {
                     const key = col.key;
                     const value =

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { ArrowUpRight, CheckCheck, Clock, X } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { LeafTabs } from "@/motion/LeafTabs";
+import { useOpsQueueKeyboard } from "@/shared/useOpsQueueKeyboard";
 import {
   isActionNeededNotification,
   postNotificationGql,
@@ -158,6 +159,7 @@ export default function NotificationBellPopover({
     { uuid: string; decision: "approve" | "decline" } | null
   >(null);
   const [reasonText, setReasonText] = useState("");
+  const [focusedIdx, setFocusedIdx] = useState(-1);
 
   useEffect(() => {
     onBusyChange(Boolean(busy) || markingAllRead);
@@ -248,6 +250,25 @@ export default function NotificationBellPopover({
     if (filter === "action") return actionFeed;
     return feed;
   }, [feed, filter, actionFeed]);
+
+  useEffect(() => {
+    setFocusedIdx((prev) =>
+      visibleFeed.length === 0 ? -1 : Math.min(prev, visibleFeed.length - 1),
+    );
+  }, [visibleFeed.length, filter]);
+
+  useOpsQueueKeyboard({
+    itemCount: visibleFeed.length,
+    focusedIndex: focusedIdx,
+    onFocusIndex: setFocusedIdx,
+    enabled: confirm === null,
+    onEnter: (idx) => {
+      const target = visibleFeed[idx];
+      if (target) {
+        void handleNotificationClick(target);
+      }
+    },
+  });
 
   const showPending = isAdmin && pending.length > 0 && filter !== "unread";
   const showAnnouncements = announcements.length > 0 && filter === "all";
@@ -405,7 +426,7 @@ export default function NotificationBellPopover({
         role="dialog"
         aria-label="Notifications"
         data-testid="notification-bell-drawer"
-        className="spark-popover fixed inset-x-0 bottom-0 sm:inset-auto sm:absolute sm:right-0 sm:top-auto sm:mt-2 w-full sm:w-[396px] sm:max-w-[calc(100vw-2rem)] rounded-t-2xl sm:rounded-xl overflow-hidden z-50 pb-[env(safe-area-inset-bottom)] sm:pb-0 flex flex-col max-h-[82dvh] sm:max-h-none"
+        className="spark-popover spark-scale fixed inset-x-0 bottom-0 sm:inset-auto sm:absolute sm:right-0 sm:top-auto sm:mt-2 w-full sm:w-[396px] sm:max-w-[calc(100vw-2rem)] rounded-t-2xl sm:rounded-xl overflow-hidden z-50 pb-[env(safe-area-inset-bottom)] sm:pb-0 flex flex-col max-h-[82dvh] sm:max-h-none"
         style={{
           background: "var(--spark-surface)",
           border: "1px solid var(--spark-border)",
@@ -837,22 +858,28 @@ export default function NotificationBellPopover({
               </p>
             ) : (
               <div className="space-y-1">
-                {visibleFeed.map((n) => {
+                {visibleFeed.map((n, idx) => {
                   const href = resolveNotificationHref(n, { isAdmin });
                   const isUnread = !n.read;
+                  const isFocused = idx === focusedIdx;
                   return (
                     <div
                       key={n.uuid}
                       data-testid={`notif-row-${n.uuid}`}
                       data-unread={isUnread ? "true" : "false"}
+                      data-focused={isFocused ? "true" : undefined}
                       className="group flex items-start gap-1.5 rounded-xl transition-colors"
                       style={{
-                        background: isUnread
-                          ? "var(--spark-surface-2)"
-                          : "transparent",
-                        border: isUnread
-                          ? "1px solid var(--spark-border)"
-                          : "1px solid transparent",
+                        background: isFocused
+                          ? "var(--spark-selected-row, var(--spark-surface-2))"
+                          : isUnread
+                            ? "var(--spark-surface-2)"
+                            : "transparent",
+                        border: isFocused
+                          ? "1px solid var(--spark-text)"
+                          : isUnread
+                            ? "1px solid var(--spark-border)"
+                            : "1px solid transparent",
                       }}
                     >
                       <button

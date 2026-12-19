@@ -215,7 +215,7 @@ describe("Interactive Sample Brand Sandbox, Saved Views & Webhooks", () => {
       resolve(__dirname, "../../pilot/SelfServeOnboardingPage.tsx"),
       "utf8",
     );
-    expect(onboarding).not.toContain('to="/sandbox"');
+    expect(onboarding).toContain('to="/sandbox"');
 
     const buyerReport = readFileSync(
       resolve(__dirname, "../../pilot/BuyerReportPage.tsx"),

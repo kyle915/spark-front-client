@@ -8,6 +8,7 @@ import {
   useTransition,
 } from "react";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
+import { Link, useSearchParams } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import {
   ArrowDown,
@@ -242,10 +243,12 @@ const SortGlyph: React.FC<{
   );
 };
 
-const Inner: React.FC<{ startDate: string; endDate: string }> = ({
-  startDate,
-  endDate,
-}) => {
+const Inner: React.FC<{
+  startDate: string;
+  endDate: string;
+  initialFilter?: CostMarginTriage;
+  initialSearch?: string;
+}> = ({ startDate, endDate, initialFilter, initialSearch = "" }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const data = useLazyLoadQuery<CampaignCostQueryType>(
     CampaignCostQuery,
@@ -262,8 +265,10 @@ const Inner: React.FC<{ startDate: string; endDate: string }> = ({
   const [revenueOverrides, setRevenueOverrides] = useState<
     Record<string, string>
   >({});
-  const [marginTriage, setMarginTriage] = useState<CostMarginTriage>("all");
-  const [search, setSearch] = useState("");
+  const [marginTriage, setMarginTriage] = useState<CostMarginTriage>(
+    initialFilter ?? "all",
+  );
+  const [search, setSearch] = useState(initialSearch);
   const [sort, setSort] = useState<{ key: CostSortKey; dir: SortDir }>({
     key: "totalCost",
     dir: "desc",
@@ -1177,6 +1182,13 @@ const Inner: React.FC<{ startDate: string; endDate: string }> = ({
                             ? `${money(r.unbilledEstimatedRevenue)} est.`
                             : "No rate card"}
                         </p>
+                        <Link
+                          to={`/billing?filter=unbilled&client=${encodeURIComponent(r.tenantId)}&brand=${encodeURIComponent(r.tenantName)}`}
+                          className="text-xs font-medium underline underline-offset-2 mt-0.5 inline-block"
+                          style={{ color: "var(--spark-link)" }}
+                        >
+                          Draft invoice →
+                        </Link>
                       </>
                     ) : (
                       <p
@@ -1489,6 +1501,13 @@ const Inner: React.FC<{ startDate: string; endDate: string }> = ({
                               ? `${money(r.unbilledEstimatedRevenue)} est.`
                               : "No rate card"}
                           </div>
+                          <Link
+                            to={`/billing?filter=unbilled&client=${encodeURIComponent(r.tenantId)}&brand=${encodeURIComponent(r.tenantName)}`}
+                            className="text-xs font-medium underline underline-offset-2 mt-0.5 inline-block"
+                            style={{ color: "var(--spark-link)" }}
+                          >
+                            Draft invoice →
+                          </Link>
                         </div>
                       ) : (
                         <span
@@ -1652,6 +1671,9 @@ const Inner: React.FC<{ startDate: string; endDate: string }> = ({
 };
 
 export default function SparkCampaignCost() {
+  const [searchParams] = useSearchParams();
+  const urlUnbilled = searchParams.get("filter") === "unbilled";
+  const urlClient = searchParams.get("client") ?? "";
   const sharedPeriod = useReportingPeriodStore((s) => s.period);
   const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
   const prevSharedPeriodRef = useRef<SharedReportingPeriod | null>(sharedPeriod);
@@ -1782,7 +1804,12 @@ export default function SparkCampaignCost() {
               </div>
             }
           >
-            <Inner startDate={start} endDate={end} />
+            <Inner
+              startDate={start}
+              endDate={end}
+              initialFilter={urlUnbilled ? "unbilled" : undefined}
+              initialSearch={urlClient}
+            />
           </Suspense>
         </div>
       </div>

@@ -2,11 +2,13 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Download } from "lucide-react";
+import { Link } from "react-router";
 import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import LeafTabs from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkSheet from "@/shared/SparkSheet";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   downloadCsvFile,
@@ -71,6 +73,7 @@ const BrandSummary: React.FC<{
   const [problem, setProblem] = useState<string | null>(null);
   const [sendOpen, setSendOpen] = useState(false);
   const [confirmRewrite, setConfirmRewrite] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const [generate, writing] = useMutation<WeeklyClientSummaryMutationsGenerateMutation>(
     GenerateWeeklyClientSummaryMutation,
@@ -256,6 +259,15 @@ const BrandSummary: React.FC<{
             <button type="button" className="spark-btn-ghost" onClick={write} disabled={busy}>
               {writing ? "Writing" : "Write again"}
             </button>
+            {row.approvedRecaps > 0 ? (
+              <button
+                type="button"
+                className="spark-btn-ghost"
+                onClick={() => setPreviewOpen(true)}
+              >
+                Preview recaps ({row.approvedRecaps})
+              </button>
+            ) : null}
           </div>
         </>
       ) : (
@@ -304,6 +316,45 @@ const BrandSummary: React.FC<{
           onCancel={() => setConfirmRewrite(false)}
         />
       ) : null}
+
+      <SparkSheet
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        side="right"
+        eyebrow={`${periodLabel} · ${row.approvedRecaps} approved${row.pendingRecaps > 0 ? ` · ${row.pendingRecaps} awaiting review` : ""}`}
+        title={`${row.tenantName} · Approved recaps`}
+      >
+        <div className="space-y-4 text-sm">
+          <div
+            className="rounded-xl p-4 whitespace-pre-wrap leading-relaxed"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            {text.trim() || "No draft text written yet for this period."}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/recaps/list?status=approved"
+              className="spark-btn-primary no-underline"
+              onClick={() => setPreviewOpen(false)}
+            >
+              Open approved recaps →
+            </Link>
+            {row.pendingRecaps > 0 ? (
+              <Link
+                to="/recaps/list?status=needs_review"
+                className="spark-btn-ghost no-underline"
+                onClick={() => setPreviewOpen(false)}
+              >
+                Review pending ({row.pendingRecaps})
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      </SparkSheet>
     </li>
   );
 };

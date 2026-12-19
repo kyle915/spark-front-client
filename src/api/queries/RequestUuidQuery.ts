@@ -8,6 +8,7 @@ export const RequestUuidQuery = graphql`
       uuid
       name
       notes
+      reviewed
       baCount
       date
       startTime

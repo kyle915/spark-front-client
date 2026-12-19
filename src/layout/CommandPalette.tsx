@@ -16,6 +16,7 @@ import { SavedReportViewsQuery } from "@/api/queries/SavedViewsWebhooksQueries";
 import type { SavedViewsWebhooksQueriesSavedReportViewsQuery as SavedReportViewsQueryType } from "@api/queries/__generated__/SavedViewsWebhooksQueriesSavedReportViewsQuery.graphql";
 import { SidebarWorkspaceCapabilitiesQuery } from "@/api/queries/SidebarWorkspaceCapabilitiesQuery";
 import type { SidebarWorkspaceCapabilitiesQuery as SidebarWorkspaceCapabilitiesQueryType } from "@api/queries/__generated__/SidebarWorkspaceCapabilitiesQuery.graphql";
+import { LeafTabs } from "@/motion/LeafTabs";
 import {
   shouldShowMultiAgencySidebarLinks,
   type WorkspaceCapabilitySnapshot,
@@ -209,21 +210,24 @@ const ENTRIES: CommandEntry[] = [
   { id: "roi-pacing", label: "Budget Pacing & ROI", hint: "Spend pacing, budget utilization & ROI forecast", to: "/roi-pacing", Icon: BarChart3, keywords: "roi pacing budget spend forecast utilization burn", hideForAgency: true },
   { id: "campaign-cost", label: "Campaign Cost", hint: "Per-brand labor, spend & campaign margin", to: "/campaign-cost", Icon: DollarSign, keywords: "campaign cost margin spend labor economics", adminOnly: true },
   { id: "weekly-summaries", label: "Weekly Summaries", hint: "Client weekly digest & written narration", to: "/weekly-summaries", Icon: FileText, keywords: "weekly summaries digest narration client email report", adminOnly: true },
-  { id: "portfolio", label: "Portfolio", hint: "Multi-brand portfolio rollup & comparison", to: "/portfolio", Icon: Layers, keywords: "portfolio multi-brand group compare rollup", hideForAgency: true },
+  { id: "portfolio", label: "Portfolio", hint: "Multi-brand portfolio rollup & comparison", to: "/portfolio", Icon: Layers, keywords: "portfolio multi-brand group compare rollup", adminOnly: true, multiAgencyOnly: true, hideForAgency: true },
   { id: "sku-scorecard", label: "SKU Scorecard", hint: "Flavor launch conversion & shopper feedback", to: "/reports/sku-scorecard", Icon: BarChart3, keywords: "sku scorecard flavor launch conversion taste" },
   { id: "brand-kit", label: "Brand Kit", hint: "Live SKUs, target MSRP, talking points & BA prep", to: "/brand-kit", Icon: BookOpen, keywords: "brand kit talking points msrp faqs prep pdf" },
   { id: "inbox", label: "Inbox & Activity", hint: "Needs you, recent activity & client feedback", to: "/inbox", Icon: Bell, keywords: "inbox activity alerts notifications feedback messages" },
   { id: "announcements", label: "Announcements", hint: "Broadcast workspace updates & notices", to: "/announcements", Icon: Megaphone, keywords: "announcements broadcast notices updates release", adminOnly: true },
   { id: "ai-connector", label: "AI Connector", hint: "Connect Claude, ChatGPT & Google Sheets data sync", to: "/ai-connector", Icon: Plug, keywords: "ai connector mcp claude chatgpt google sheets sync bi feeds" },
   { id: "setup-guide", label: "Setup Guide", hint: "Onboarding checklist & workspace setup", to: "/setup-guide", Icon: BookOpen, keywords: "setup guide onboarding checklist getting started help" },
-  { id: "settings", label: "Settings", hint: "Workspace + integrations", to: "/settings", Icon: Settings, keywords: "preferences workspace" },
+  { id: "email-preferences", label: "Email Preferences", hint: "Digest cadence, recap alerts & notification emails", to: "/email-preferences", Icon: Mail, keywords: "email preferences notifications digest unsubscribe alerts" },
+  { id: "settings", label: "Settings", hint: "Workspace + integrations", to: "/settings", Icon: Settings, keywords: "preferences workspace", adminOnly: true },
   { id: "customize-theme", label: "Brand Theme", hint: "Customize brand colors, logo & portal look", to: "/customize-theme", Icon: Palette, keywords: "customize theme brand colors styling logo portal", adminOnly: true },
-  { id: "cal-sync", label: "Calendar Sync", hint: "Google Calendar integration", to: "/settings/calendar", Icon: CalendarClock, keywords: "google sync" },
+  { id: "legal-acceptances", label: "Legal Acceptances", hint: "Audit trail of terms & privacy acceptances", to: "/legal-acceptances", Icon: ShieldCheck, keywords: "legal acceptances terms privacy compliance audit", adminOnly: true },
+  { id: "cal-sync", label: "Calendar Sync", hint: "Google Calendar integration", to: "/settings/calendar", Icon: CalendarClock, keywords: "google sync", adminOnly: true },
   { id: "upcoming", label: "Upcoming", hint: "Next 7 days of events", to: "/upcoming", Icon: Calendar, keywords: "upcoming next week schedule events" },
   { id: "staffing", label: "Staffing Board", hint: "Who's on which shift this week", to: "/schedule", Icon: Users, keywords: "staffing board schedule assign shifts unstaffed", adminOnly: true },
   { id: "timesheet", label: "Timesheet", hint: "Approve hours · mark paid", to: "/timesheet", Icon: Clock, keywords: "timesheet payroll hours approve pay period", adminOnly: true },
   { id: "payroll", label: "Payroll · Hours", hint: "Wingspan pay cycles", to: "/payroll", Icon: Clock, keywords: "payroll wingspan pay cycles", adminOnly: true },
   { id: "receipts", label: "Receipts", hint: "Product spend + receipts", to: "/receipts", Icon: FileText, keywords: "receipts spend expenses reimbursements", adminOnly: true },
+  { id: "receipt-checks", label: "Receipt Checks", hint: "Verify receipt OCR readings & anomalies", to: "/receipt-checks", Icon: ShieldCheck, keywords: "receipt checks ocr audit verify anomalies", adminOnly: true },
   { id: "walkups", label: "Walk-ups", hint: "Walk-up clock-ins to confirm", to: "/walkups", Icon: CheckCircle2, keywords: "walk-ups walkups check-in links confirm", adminOnly: true },
   { id: "people", label: "People", hint: "Admins, clients, ambassadors", to: "/people", Icon: Users, keywords: "people team users invite", adminOnly: true },
   { id: "chat", label: "Chat", hint: "Team chat", to: "/chat", Icon: Mail, keywords: "chat messages", adminOnly: true },
@@ -2035,45 +2039,25 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         ) : null}
         <div
           data-testid="cmd-palette-scopes"
-          role="tablist"
-          aria-label="Filter command palette scope"
-          className="flex items-center gap-1 px-3.5 pb-2.5 overflow-x-auto hide-scroll"
+          className="px-3.5 pb-1 overflow-x-auto hide-scroll"
           style={{ scrollbarWidth: "none" }}
         >
-          {PALETTE_SCOPES.map((tab) => {
-            const isSelected = scope === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                tabIndex={-1}
-                onClick={() => {
-                  keyboardNavRef.current = false;
-                  setScope(tab.id);
-                  setActive(0);
-                  inputRef.current?.focus();
-                }}
-                className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                style={
-                  isSelected
-                    ? {
-                        background: "var(--spark-selected-row)",
-                        color: "var(--spark-text)",
-                        border: "1px solid var(--spark-border)",
-                      }
-                    : {
-                        background: "transparent",
-                        color: "var(--spark-text-meta)",
-                        border: "1px solid transparent",
-                      }
-                }
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+          <LeafTabs<PaletteScope>
+            variant="underline"
+            size="sm"
+            ariaLabel="Filter command palette scope"
+            value={scope}
+            onChange={(next) => {
+              keyboardNavRef.current = false;
+              setScope(next);
+              setActive(0);
+              inputRef.current?.focus();
+            }}
+            options={PALETTE_SCOPES.map((tab) => ({
+              key: tab.id,
+              label: tab.label,
+            }))}
+          />
         </div>
         <div
           style={{

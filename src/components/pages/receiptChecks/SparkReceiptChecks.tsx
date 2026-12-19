@@ -393,14 +393,22 @@ export default function SparkReceiptChecks() {
         title="Receipt checks"
         support="What Spark read off recap receipts: spend for billing, and recaps that need a second look."
         action={
-          <button
-            type="button"
-            onClick={exportCsv}
-            disabled={exporting}
-            className="spark-btn-primary"
-          >
-            {exporting ? "Exporting…" : "Export CSV"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/billing?filter=unbilled"
+              className="spark-btn-ghost inline-flex items-center"
+            >
+              Billing →
+            </Link>
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={exporting}
+              className="spark-btn-primary"
+            >
+              {exporting ? "Exporting…" : "Export CSV"}
+            </button>
+          </div>
         }
       />
 

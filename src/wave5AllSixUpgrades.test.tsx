@@ -219,7 +219,7 @@ describe("Wave 5 — All 6 Upgrades (Field Plans, Billing AP, Public Reports, Mi
 
     const publicInvoiceSrc = read("src/public/billing/PublicInvoice.tsx");
     expect(publicInvoiceSrc).toContain("skeleton-block");
-    expect(publicInvoiceSrc).toContain('data-testid="public-invoice-copy-link-btn"');
+    expect(publicInvoiceSrc).toContain('copyButtonTestId="public-invoice-copy-link-btn"');
     expect(publicInvoiceSrc).toContain('data-testid="public-invoice-copy-ap-btn"');
     expect(publicInvoiceSrc).toContain('data-testid="public-invoice-csv-btn"');
 
@@ -312,7 +312,7 @@ describe("Wave 5 — All 6 Upgrades (Field Plans, Billing AP, Public Reports, Mi
     expect(csv).toContain("2026-12-05,Central Market,Austin,TX,1");
 
     const pubProgramSrc = read("src/public/program/PublicProgram.tsx");
-    expect(pubProgramSrc).toContain('data-testid="public-program-copy-link-btn"');
+    expect(pubProgramSrc).toContain('copyButtonTestId="public-program-copy-link-btn"');
     expect(pubProgramSrc).toContain('data-testid="public-program-copy-brief-btn"');
     expect(pubProgramSrc).toContain('data-testid="public-program-market-pills"');
 

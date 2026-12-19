@@ -2074,7 +2074,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       </span>{" "}
                       <span className="inline-flex items-center gap-2 ml-1">
                         <Link
-                          to="/recaps?tab=triage"
+                          to="/recaps/list?status=needs_review"
                           onClick={() => onOpenChange(false)}
                           className="font-semibold underline"
                           style={{ color: "var(--spark-text)" }}

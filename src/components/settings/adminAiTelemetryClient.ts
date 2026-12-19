@@ -3,7 +3,7 @@
  * (`GET /api/admin/ai-telemetry?hours=24|168|720`).
  */
 
-import { apiOrigin, authHeader } from "@/api/httpClient";
+import { apiOrigin, requestJson } from "@/api/httpClient";
 
 export type AiTelemetryWindowHours = 24 | 168 | 720;
 
@@ -61,27 +61,14 @@ export async function fetchAdminAiTelemetry(
   hours: AiTelemetryWindowHours,
 ): Promise<AdminAiTelemetrySnapshot> {
   const url = `${apiOrigin()}/api/admin/ai-telemetry?hours=${encodeURIComponent(String(hours))}`;
-  const resp = await fetch(url, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-      ...authHeader(),
-    },
-  });
-  if (!resp.ok) {
-    let msg = `Could not load AI spend telemetry (${resp.status})`;
-    try {
-      const data = (await resp.json()) as { message?: string; error?: string };
-      if (data?.message) msg = data.message;
-    } catch {
-      /* ignore */
-    }
-    throw new Error(msg);
-  }
-  const body = (await resp.json()) as {
+  const body = await requestJson<{
     ok?: boolean;
     telemetry?: AdminAiTelemetrySnapshot;
-  };
+  }>(
+    url,
+    { method: "GET" },
+    { fallbackError: "Could not load AI spend telemetry" },
+  );
   if (!body?.telemetry) {
     throw new Error("Malformed AI telemetry response.");
   }
@@ -111,27 +98,14 @@ export interface AdminAiDiagnosticResult {
 
 export async function runAdminAiDiagnostic(): Promise<AdminAiDiagnosticResult> {
   const url = `${apiOrigin()}/api/admin/ai-telemetry/ping`;
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      ...authHeader(),
-    },
-  });
-  if (!resp.ok) {
-    let msg = `Live AI test failed (${resp.status})`;
-    try {
-      const data = (await resp.json()) as { message?: string; error?: string };
-      if (data?.message) msg = data.message;
-    } catch {
-      /* ignore */
-    }
-    throw new Error(msg);
-  }
-  const body = (await resp.json()) as {
+  const body = await requestJson<{
     ok?: boolean;
     diagnostic?: AdminAiDiagnosticResult;
-  };
+  }>(
+    url,
+    { method: "POST" },
+    { fallbackError: "Live AI test failed" },
+  );
   if (!body?.diagnostic) {
     throw new Error("Malformed AI diagnostic response.");
   }
