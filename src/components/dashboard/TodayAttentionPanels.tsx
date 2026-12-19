@@ -618,7 +618,7 @@ const StaffPanels: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
             }}
           >
             <CheckCircle2 size={13} strokeWidth={1.75} />
-            Recaps &amp; clock-ins clear
+            Recaps &amp; check-ins clear
           </div>
           <StartsToday
             rows={starts}

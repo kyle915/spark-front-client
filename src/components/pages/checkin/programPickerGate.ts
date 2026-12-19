@@ -30,12 +30,12 @@ export function programPickerPrompt(
   eventTypes: ReadonlyArray<Pick<ProgramOption, "name" | "label">>,
   opts: { recapOnly?: boolean } = {},
 ): string {
-  const action = opts.recapOnly ? "file your recap" : "clock in";
+  const action = opts.recapOnly ? "file your recap" : "check in";
   return `Choose ${programChoiceList(eventTypes)} to ${action}`;
 }
 
 export function programRequiredHint(opts: { recapOnly?: boolean } = {}): string {
-  return opts.recapOnly ? "Required to file your recap." : "Required to clock in.";
+  return opts.recapOnly ? "Required to file your recap." : "Required to check in.";
 }
 
 /** Label for the identify step's primary button. */

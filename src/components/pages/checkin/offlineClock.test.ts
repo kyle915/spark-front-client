@@ -54,7 +54,7 @@ describe("parseClientClockedInAt", () => {
     expect(got.ok).toBe(true);
   });
 
-  it("rejects a future clock-in (beyond 2 minutes of skew)", () => {
+  it("rejects a future check-in (beyond 2 minutes of skew)", () => {
     const got = parseClientClockedInAt(
       new Date(THREE_PM_MS + 10 * 60 * 1000).toISOString(),
       THREE_PM_MS,
@@ -117,7 +117,7 @@ describe("isOfflineClockFailure", () => {
   });
 });
 
-describe("pending clock-in queue", () => {
+describe("pending check-in queue", () => {
   it("saves the tap time and an idempotency key", () => {
     const storage = new MemoryStorage();
     const pending = enqueueClockIn(
@@ -255,8 +255,8 @@ describe("pending clock-in queue", () => {
   });
 });
 
-describe("pending clock-out queue", () => {
-  it("saves the clock-out tap the same way clock-in does", () => {
+describe("pending check-out queue", () => {
+  it("saves the check-out tap the same way check-in does", () => {
     const storage = new MemoryStorage();
     const pending = enqueueClockOut(
       {
@@ -272,7 +272,7 @@ describe("pending clock-out queue", () => {
     expect(offlineClockOutBanner(pending.clockedOutAt)).toContain("Time saved:");
   });
 
-  it("flushes kind out with the saved tap time and does not touch a queued clock-in", async () => {
+  it("flushes kind out with the saved tap time and does not touch a queued check-in", async () => {
     const storage = new MemoryStorage();
     enqueueClockIn(
       { code: "FF-YMMK3Q", token: "sess-1", clockedInAt: THREE_PM, nowMs: THREE_PM_MS },
@@ -309,7 +309,7 @@ describe("pending clock-out queue", () => {
     );
   });
 
-  it("keeps the clock-out row when the flush is still offline", async () => {
+  it("keeps the check-out row when the flush is still offline", async () => {
     const storage = new MemoryStorage();
     enqueueClockOut(
       { code: "LD-1", token: "t", clockedOutAt: THREE_PM, nowMs: THREE_PM_MS },

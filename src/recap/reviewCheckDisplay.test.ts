@@ -12,7 +12,7 @@ import {
 
 const checks = [
   { code: "engagements_rate", label: "Engagements fit", status: "pass", detail: "100 in 2h" },
-  { code: "gps_distance", label: "Clock-in 3mi away", status: "flag", detail: "3.0 mi" },
+  { code: "gps_distance", label: "Check-in 3mi away", status: "flag", detail: "3.0 mi" },
   { code: "photo_buckets", label: "Missing: Table Set Up", status: "flag", detail: "" },
   { code: "duplicate_photos", label: "No duplicates", status: "pass", detail: null },
   { code: "spend_without_receipt", label: "Spend receipt", status: "na", detail: "" },
@@ -57,7 +57,7 @@ describe("reviewFlagBadges", () => {
     expect(
       reviewFlagBadges([
         { code: "duplicate_photos", label: "2 identical photos" },
-        { code: "gps_distance", label: "Clock-in 3mi away" },
+        { code: "gps_distance", label: "Check-in 3mi away" },
         { code: "photo_buckets", label: "Missing: Table Set Up" },
       ]).map((b) => b.badge),
     ).toEqual(["GPS", "Photos", "Dupes"]);
@@ -116,7 +116,7 @@ describe("BA submit checks", () => {
 describe("staff-only BA submit checks", () => {
   it("are dropped for anyone who is not Ignite staff", () => {
     const flags = [
-      { code: "gps_distance", label: "Clock-in 3 mi from venue" },
+      { code: "gps_distance", label: "Check-in 3 mi from venue" },
       { code: "ba_check_sold_total_zero", label: "BA confirmed: 5 sold, 0 total" },
     ];
     expect(withoutStaffOnlyChecks(flags, false).map((f) => f.code)).toEqual([

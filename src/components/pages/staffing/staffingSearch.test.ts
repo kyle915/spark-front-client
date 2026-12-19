@@ -110,8 +110,8 @@ describe("match reasons", () => {
 
   it("says what they worked and when they last worked", () => {
     expect(matchReasons(base)).toEqual([
-      "Clocked in to 2 shifts · Total Wine & More · Houston",
-      "Last clocked in Fri 6 Nov",
+      "Checked in to 2 shifts · Total Wine & More · Houston",
+      "Last checked in Fri 6 Nov",
     ]);
     expect(freeLabel(base)).toBe("Free");
   });
@@ -142,8 +142,8 @@ describe("match reasons", () => {
       ],
     });
     expect(lines).toEqual([
-      "Clocked in to 1 shift · Total Wine & More · Houston",
-      "Last clocked in Fri 6 Nov",
+      "Checked in to 1 shift · Total Wine & More · Houston",
+      "Last checked in Fri 6 Nov",
       "Booked Sat 21 Nov 4:00 PM: Kroger, Feel Free",
       "Invited, not confirmed Sat 21 Nov: Pop-up",
       "Has not listed that day as available",

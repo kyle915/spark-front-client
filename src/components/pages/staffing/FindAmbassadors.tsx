@@ -229,7 +229,7 @@ export default function FindAmbassadors() {
           <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label htmlFor="find-ba-store" className={labelClass}>
-                Store they have clocked in at
+                Store they have checked in at
               </label>
               <input
                 id="find-ba-store"
@@ -313,7 +313,7 @@ export default function FindAmbassadors() {
             </div>
             <div>
               <label htmlFor="find-ba-min" className={labelClass}>
-                Shifts clocked in to, at least
+                Shifts checked in to, at least
               </label>
               <input
                 id="find-ba-min"

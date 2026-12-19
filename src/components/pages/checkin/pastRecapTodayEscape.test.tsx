@@ -71,7 +71,7 @@ describe("walk-up past-recap escape and same-day no-clock recap", () => {
     expect(html).toContain('data-testid="checkin-exit-past-recap"');
     expect(html).toContain("Back to today&#x27;s check-in");
     expect(html).toContain('data-testid="checkin-switch-to-today"');
-    expect(html).toContain("Clocking in for today&#x27;s shift? Back to check-in");
+    expect(html).toContain("Checking in for today&#x27;s shift? Back to check-in");
     expect(html).toContain(`max="${todayISO()}"`);
     expect(html).not.toContain("(not today)");
   });
@@ -86,7 +86,7 @@ describe("walk-up past-recap escape and same-day no-clock recap", () => {
 
   it("allows today on the no-clock recap path while still refusing future dates and writing skipClockSession", () => {
     const src = readFileSync(resolve(__dirname, "IdentifyStep.tsx"), "utf8");
-    expect(src).not.toContain("Pick a day before today — this path skips clock-in.");
+    expect(src).not.toContain("Pick a day before today — this path skips check-in.");
     expect(src).toContain("if (pickedCal > today)");
     expect(src).toContain("That date hasn't happened yet — pick today or an earlier day.");
     expect(src).toContain("opts?.shiftIsToday || (pastRecap && date === today)");
@@ -102,6 +102,6 @@ describe("walk-up past-recap escape and same-day no-clock recap", () => {
     expect(src).toContain("const bootPastRecap = !ts && (pastDay || skipClockToday) && !hasRecap && !leftover;");
     expect(src).toContain("if (token) clearSkipClockSession(code, token);");
     expect(src).toContain('data-testid="checkin-skip-clock-file-recap"');
-    expect(src).toContain("Shift already ended and forgot to clock in? File recap");
+    expect(src).toContain("Shift already ended and forgot to check in? File recap");
   });
 });

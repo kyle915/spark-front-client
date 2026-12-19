@@ -56,7 +56,7 @@ describe("labels and copy", () => {
 
   it("asks plainly before switching", () => {
     expect(switchConfirmCopy({ name: "Retail Sampling" })).toBe(
-      "Switch to Retail Sampling? You'll answer the Retail Sampling recap instead. Your clock-in stays.",
+      "Switch to Retail Sampling? You'll answer the Retail Sampling recap instead. Your check-in stays.",
     );
   });
 

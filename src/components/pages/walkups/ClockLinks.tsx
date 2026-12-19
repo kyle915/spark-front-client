@@ -160,7 +160,7 @@ function CreateClockLink({ serviceAccountEmail, onCreated }: { serviceAccountEma
     <div className="spark-card p-4 mb-5" style={{ borderRadius: 16 }}>
       <Kicker>NEW CLOCK LINK</Kicker>
       <p className="text-xs mb-3" style={{ color: muted }}>
-        A public clock in/out page for any crew — workers enter name, email, market, and work address; each punch saves
+        A public check in/out page for any crew — workers enter name, email, market, and work address; each punch saves
         one GPS fix and lands in a Google Sheet.
       </p>
       <div className="grid gap-3 md:grid-cols-2">

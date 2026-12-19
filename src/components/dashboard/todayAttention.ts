@@ -127,8 +127,8 @@ const isNoShow = (status: string): boolean =>
   status === "no_show" || status === "missed";
 
 const STATE_WORDS: Record<string, string> = {
-  clocked_in: "clocked in",
-  clocked_out: "clocked out",
+  clocked_in: "checked in",
+  clocked_out: "checked out",
   no_show: "no-show",
   missed: "no-show",
   awaiting: "not in yet",
@@ -145,7 +145,7 @@ function assigneeLine(assigned: ReadonlyArray<BoardAssignee>): string {
   const on = assigned.filter((a) => a.status === "clocked_in").length;
   const missing = assigned.filter((a) => isNoShow(a.status)).length;
   const parts = [`${assigned.length} ambassadors`];
-  if (on > 0) parts.push(`${on} clocked in`);
+  if (on > 0) parts.push(`${on} checked in`);
   if (missing > 0) parts.push(`${missing} no-show${missing === 1 ? "" : "s"}`);
   return parts.join(" · ");
 }
@@ -216,8 +216,8 @@ export function attentionRows(input: {
           subject: named(a),
           context: place(s),
           reason: at
-            ? `No clock-out · in ${at} yesterday`
-            : "No clock-out yesterday",
+            ? `No check-out · in ${at} yesterday`
+            : "No check-out yesterday",
           to: "/timesheet",
         });
       }
@@ -246,8 +246,8 @@ export function attentionRows(input: {
         subject: named(a),
         context: place(s),
         reason: pressed
-          ? `Pressed Clock in at ${pressed}, nothing saved`
-          : `Registered ${registered}, not clocked in`,
+          ? `Pressed Check in at ${pressed}, nothing saved`
+          : `Registered ${registered}, not checked in`,
         to: "/live-board",
       });
     }

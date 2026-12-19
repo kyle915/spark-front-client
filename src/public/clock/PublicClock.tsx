@@ -898,18 +898,18 @@ export default function PublicClock() {
       ) : null}
       {view.kind === "conflict" ? (
         <div style={card}>
-          <h1 style={h1}>You're already clocked in</h1>
+          <h1 style={h1}>You're already checked in</h1>
           <p style={{ ...muted, marginTop: 8 }}>
-            {view.session.firstName}, you clocked in{" "}
+            {view.session.firstName}, you checked in{" "}
             {timeIn(view.session.clockInAt, view.session.timezone)} at{" "}
-            {view.session.address}. Clock out of that shift before starting a new one.
+            {view.session.address}. Check out of that shift before starting a new one.
           </p>
           <PrimaryButton
             accent={accent}
             busy={busy}
             onClick={() => void clockOut({ email: view.session.email })}
           >
-            Clock out now
+            Check out now
           </PrimaryButton>
           <ErrorText error={error} />
           <button
@@ -937,7 +937,7 @@ export default function PublicClock() {
       {view.kind === "out" ? (
         <div style={card}>
           <p style={kicker}>
-            {queuedOut ? "CLOCK-OUT SAVED ON THIS PHONE" : "CLOCKED OUT"}
+            {queuedOut ? "CHECK-OUT SAVED ON THIS PHONE" : "CHECKED OUT"}
           </p>
           <h1 style={h1}>
             Thanks, {view.session.firstName}.{" "}
@@ -970,7 +970,7 @@ export default function PublicClock() {
                 setView({ kind: "form" });
               }}
             >
-              Clock in for another shift
+              Check in for another shift
             </PrimaryButton>
           ) : null}
         </div>
@@ -981,9 +981,9 @@ export default function PublicClock() {
         accentColor={accent}
         contextNote={
           view.kind === "in"
-            ? "Your clock-in is already saved without GPS. Follow the steps below, then tap Test location now to attach GPS to this shift."
+            ? "Your check-in is already saved without GPS. Follow the steps below, then tap Test location now to attach GPS to this shift."
             : view.kind === "out"
-              ? "Your clock-out is already saved. Allow location below so your next shift records GPS automatically."
+              ? "Your check-out is already saved. Allow location below so your next shift records GPS automatically."
               : "Allow location in 3 quick steps so your shift punch includes GPS."
         }
         onGranted={(coords) => {
@@ -1146,7 +1146,7 @@ function ClockInForm({
   });
   return (
     <form style={card} onSubmit={onSubmit}>
-      <h1 style={h1}>Clock in</h1>
+      <h1 style={h1}>Check in</h1>
       <p style={{ ...muted, marginTop: 6 }}>
         Fill this in once — your phone remembers it for next time.
       </p>
@@ -1232,7 +1232,7 @@ function ClockInForm({
         >
           <div>
             Location is currently blocked for this site. Turn it on before
-            clocking in so your punch includes GPS.
+            checking in so your punch includes GPS.
           </div>
           <InlineLocationRecoverySteps />
           <button
@@ -1259,9 +1259,9 @@ function ClockInForm({
         </div>
       ) : null}
       <p style={{ ...hint, marginTop: 14 }}>
-        When you tap Clock in, your phone will ask to share your location. Spark
-        saves it once when you clock in and once when you clock out — never in
-        between. If you say no, you can still clock in.{" "}
+        When you tap Check in, your phone will ask to share your location. Spark
+        saves it once when you check in and once when you check out — never in
+        between. If you say no, you can still check in.{" "}
         <a
           href="/privacy-policy#location"
           target="_blank"
@@ -1272,7 +1272,7 @@ function ClockInForm({
         </a>
       </p>
       <PrimaryButton accent={accent} busy={busy} type="submit">
-        Clock in
+        Check in
       </PrimaryButton>
       <ErrorText error={error} />
       <button
@@ -1281,7 +1281,7 @@ function ClockInForm({
         onClick={onLostPhone}
         disabled={Boolean(busy)}
       >
-        Already clocked in on another phone? Clock out with your email
+        Already checked in on another phone? Check out with your email
       </button>
     </form>
   );
@@ -1338,7 +1338,7 @@ export function ClockedIn({
           color: "#1c1917",
         }}
       >
-        {session.firstName}, you&apos;re clocked in
+        {session.firstName}, you&apos;re checked in
       </h1>
 
       <div
@@ -1422,14 +1422,14 @@ export function ClockedIn({
       />
 
       <p style={{ ...hint, marginTop: 14, textAlign: "center" }}>
-        Keep this page handy. Slide to clock out when your shift ends.
+        Keep this page handy. Slide to check out when your shift ends.
       </p>
 
       <div data-testid="public-clock-out-swipe" style={{ marginTop: 14 }}>
         <SwipeToConfirm
-          label="Clock out"
-          busyLabel={busy || "Clocking out…"}
-          doneLabel="Clocked out"
+          label="Check out"
+          busyLabel={busy || "Checking out…"}
+          doneLabel="Checked out"
           accent={trackAccent}
           textColor={trackInk}
           busy={Boolean(busy)}
@@ -1466,8 +1466,8 @@ function ClockOutByEmail({
         onSubmit(email.trim());
       }}
     >
-      <h1 style={h1}>Clock out with your email</h1>
-      <p style={{ ...muted, marginTop: 6 }}>Use the email you clocked in with.</p>
+      <h1 style={h1}>Check out with your email</h1>
+      <p style={{ ...muted, marginTop: 6 }}>Use the email you checked in with.</p>
       <label style={{ ...labelStyle, marginTop: 12 }}>
         Email
         <input
@@ -1482,7 +1482,7 @@ function ClockOutByEmail({
         />
       </label>
       <PrimaryButton accent={accent} busy={busy} type="submit">
-        Clock out
+        Check out
       </PrimaryButton>
       <ErrorText error={error} />
       <button
@@ -1491,7 +1491,7 @@ function ClockOutByEmail({
         onClick={onBack}
         disabled={Boolean(busy)}
       >
-        Back to clock in
+        Back to check in
       </button>
     </form>
   );

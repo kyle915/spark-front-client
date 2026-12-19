@@ -402,7 +402,7 @@ export default function SparkLoginCreative(_props: Props) {
                   maxWidth: 440,
                 }}
               >
-                Live dashboards. GPS clock-ins. Auto-generated recaps. One
+                Live dashboards. GPS check-ins. Auto-generated recaps. One
                 platform, every program.
               </p>
             </div>

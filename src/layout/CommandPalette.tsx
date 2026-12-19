@@ -228,7 +228,7 @@ const ENTRIES: CommandEntry[] = [
   { id: "payroll", label: "Payroll · Hours", hint: "Wingspan pay cycles", to: "/payroll", Icon: Clock, keywords: "payroll wingspan pay cycles", adminOnly: true },
   { id: "receipts", label: "Receipts", hint: "Product spend + receipts", to: "/receipts", Icon: FileText, keywords: "receipts spend expenses reimbursements", adminOnly: true },
   { id: "receipt-checks", label: "Receipt Checks", hint: "Verify receipt OCR readings & anomalies", to: "/receipt-checks", Icon: ShieldCheck, keywords: "receipt checks ocr audit verify anomalies", adminOnly: true },
-  { id: "walkups", label: "Walk-ups", hint: "Walk-up clock-ins to confirm", to: "/walkups", Icon: CheckCircle2, keywords: "walk-ups walkups check-in links confirm", adminOnly: true },
+  { id: "walkups", label: "Walk-ups", hint: "Walk-up check-ins to confirm", to: "/walkups", Icon: CheckCircle2, keywords: "walk-ups walkups check-in links confirm", adminOnly: true },
   { id: "people", label: "People", hint: "Admins, clients, ambassadors", to: "/people", Icon: Users, keywords: "people team users invite", adminOnly: true },
   { id: "chat", label: "Chat", hint: "Team chat", to: "/chat", Icon: Mail, keywords: "chat messages", adminOnly: true },
   { id: "clients", label: "Clients", hint: "Brand workspaces", to: "/clients", Icon: Building2, keywords: "clients brands tenants workspaces", adminOnly: true },

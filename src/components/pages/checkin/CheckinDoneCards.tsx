@@ -295,7 +295,7 @@ export function ShiftCompleteCard({
                   color: "#78350f",
                 }}
               >
-                No clock-in was recorded for this shift. Send your shift hours so your lead can log them:
+                No check-in was recorded for this shift. Send your shift hours so your lead can log them:
               </p>
               <div
                 style={{
@@ -547,7 +547,7 @@ export function ShiftCompleteCard({
                 disabled={busy !== ""}
                 style={{ ...primaryBtn(accent), marginTop: 18, width: "100%" }}
               >
-                {busy === "in" ? "Clocking in…" : "Clock in"}
+                {busy === "in" ? "Checking in…" : "Check in"}
               </button>
             ) : null}
             <button
@@ -599,7 +599,7 @@ export function ShiftCompleteCard({
                     disabled={busy !== ""}
                     style={{ ...primaryBtn(accent), width: "100%", marginBottom: 8 }}
                   >
-                    {busy === "in" ? "Clocking in…" : "Yes — start second shift"}
+                    {busy === "in" ? "Checking in…" : "Yes — start second shift"}
                   </button>
                 ) : null}
                 <button
@@ -623,7 +623,7 @@ export function ShiftCompleteCard({
                     disabled={busy !== ""}
                     style={{ ...primaryBtn(accent), marginTop: 18, width: "100%" }}
                   >
-                    {busy === "in" ? "Clocking in…" : "Clock in"}
+                    {busy === "in" ? "Checking in…" : "Check in"}
                   </button>
                 ) : null}
                 <button

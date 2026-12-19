@@ -75,7 +75,7 @@ function makeSkuTemplate(count: number): Template {
   };
 }
 
-describe("PublicClock focal shift timer, GPS verified chip & safe clock-out", () => {
+describe("PublicClock focal shift timer, GPS verified chip & safe check-out", () => {
   it("folds link label into a quiet header subtitle instead of stacking uppercase eyebrows", () => {
     const html = renderToStaticMarkup(
       <PublicClockShell brand={null} label="Generic clock — template">
@@ -109,7 +109,7 @@ describe("PublicClock focal shift timer, GPS verified chip & safe clock-out", ()
     expect(html).toContain("Space Grotesk");
     expect(html).toContain('data-testid="public-clock-status-pill"');
     expect(html).toContain("ON THE CLOCK");
-    expect(html).toContain("Dana, you&#x27;re clocked in");
+    expect(html).toContain("Dana, you&#x27;re checked in");
     expect(html).toContain("Since");
     expect(html).toContain("Where");
     expect(html).toContain("Market");
@@ -118,7 +118,7 @@ describe("PublicClock focal shift timer, GPS verified chip & safe clock-out", ()
     expect(html).toContain("GPS verified");
   });
 
-  it("guards Clock out behind SparkCheckin's SwipeToConfirm slide track", () => {
+  it("guards Check out behind SparkCheckin's SwipeToConfirm slide track", () => {
     const idleHtml = renderToStaticMarkup(
       <ClockedIn
         session={SAMPLE_SESSION}
@@ -133,14 +133,14 @@ describe("PublicClock focal shift timer, GPS verified chip & safe clock-out", ()
     );
     expect(idleHtml).toContain('data-testid="public-clock-out-swipe"');
     expect(idleHtml).toContain("spark-swipe-track");
-    expect(idleHtml).toContain('aria-label="Clock out"');
-    expect(idleHtml).toContain("Slide to clock out");
+    expect(idleHtml).toContain('aria-label="Check out"');
+    expect(idleHtml).toContain("Slide to check out");
 
     const busyHtml = renderToStaticMarkup(
       <ClockedIn
         session={SAMPLE_SESSION}
         accent="#C4D82E"
-        busy="Clocking out…"
+        busy="Checking out…"
         error={null}
         gps="ok"
         nowMs={Date.parse("2026-12-05T16:15:00.000Z")}
@@ -148,7 +148,7 @@ describe("PublicClock focal shift timer, GPS verified chip & safe clock-out", ()
         onOpenLocationGuide={() => {}}
       />,
     );
-    expect(busyHtml).toContain("Clocking out…");
+    expect(busyHtml).toContain("Checking out…");
     expect(busyHtml).toContain('aria-disabled="true"');
   });
 

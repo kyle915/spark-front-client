@@ -54,16 +54,16 @@ describe("unsentWorkMessage", () => {
     expect(hasUnsentWork(NONE)).toBe(false);
   });
 
-  it("names a single queued clock-in", () => {
+  it("names a single queued check-in", () => {
     expect(unsentWorkMessage({ ...NONE, clockIn: true })).toBe(
-      "You have a clock-in that has not been sent yet. " +
+      "You have a check-in that has not been sent yet. " +
         "Keep this page open until it sends, then switch stores.",
     );
   });
 
   it("names two items", () => {
     expect(unsentWorkMessage({ ...NONE, clockOut: true, recap: true })).toBe(
-      "You have a clock-out and a recap that have not been sent yet. " +
+      "You have a check-out and a recap that have not been sent yet. " +
         "Keep this page open until they send, then switch stores.",
     );
   });
@@ -75,7 +75,7 @@ describe("unsentWorkMessage", () => {
         "try again",
       ),
     ).toBe(
-      "You have a clock-in, a clock-out, a mileage claim and a recap that have not been sent yet. " +
+      "You have a check-in, a check-out, a mileage claim and a recap that have not been sent yet. " +
         "Keep this page open until they send, then try again.",
     );
   });
@@ -92,7 +92,7 @@ describe("readUnsentWork", () => {
     expect(readUnsentWork("TW-1", new MemoryStorage())).toEqual(NONE);
   });
 
-  it("sees a queued clock-in, clock-out and recap for this link only", () => {
+  it("sees a queued check-in, check-out and recap for this link only", () => {
     const storage = new MemoryStorage();
     enqueueClockIn({ code: "TW-1", token: "tok" }, storage);
     enqueueClockOut({ code: "TW-1", token: "tok" }, storage);

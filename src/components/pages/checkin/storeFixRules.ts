@@ -163,13 +163,13 @@ export function moveConfirmCopy(opts: {
   const place = [opts.addressOnly ? "" : opts.storeName.trim(), opts.address.trim()]
     .filter(Boolean)
     .join(" · ");
-  return `Move this shift to ${place}? Your clock-in time stays.`;
+  return `Move this shift to ${place}? Your check-in time stays.`;
 }
 
 /** One line after a move. */
 export function moveResultCopy(result: StoreChangeResult, addressOnly = false): string {
   const place = [addressOnly ? "" : result.toStore, result.toAddress].filter(Boolean).join(" · ");
-  return `Moved to ${place}. Your clock-in time didn't change.`;
+  return `Moved to ${place}. Your check-in time didn't change.`;
 }
 
 /** A store name the BA must still type before Continue works. */

@@ -106,7 +106,7 @@ describe("unbranded photosOnly check-in mode", () => {
     expect(scrubPhotosOnlyEventName("Kalshi")).toBe("Shift");
   });
 
-  it("renders Your info -> Clock in -> Photos -> Clock out in step bar", () => {
+  it("renders Your info -> Check in -> Photos -> Check out in step bar", () => {
     const steps = checkinSteps({
       identified: true,
       clockState: "clocked_in",
@@ -115,9 +115,9 @@ describe("unbranded photosOnly check-in mode", () => {
     });
     expect(steps.map((s) => `${s.label}:${s.state}`)).toEqual([
       "Your info:done",
-      "Clock in:done",
+      "Check in:done",
       "Photos:current",
-      "Clock out:todo",
+      "Check out:todo",
     ]);
   });
 

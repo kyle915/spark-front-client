@@ -63,7 +63,7 @@ describe("leftoverCheckin", () => {
   });
 
   it("uses outcome-first CTA copy (not clear/delete language)", () => {
-    expect(clockInForTodayLabel("2026-10-16")).toBe("Clock in for Friday, Oct 16");
+    expect(clockInForTodayLabel("2026-10-16")).toBe("Check in for Friday, Oct 16");
     expect(finishPriorRecapLabel("2026-10-15T12:00:00Z")).toBe(
       "Finish Thursday's recap",
     );
@@ -75,7 +75,7 @@ describe("leftoverCheckin", () => {
     expect(CHECK_IN_SOMEWHERE_ELSE.toLowerCase()).not.toContain("log another");
   });
 
-  it("names the clocked-out escape as another gig with plain helper copy", () => {
+  it("names the checked-out escape as another gig with plain helper copy", () => {
     expect(CHECK_IN_SOMEWHERE_ELSE).toBe("Check-in for another gig");
     expect(CHECK_IN_SOMEWHERE_ELSE.toLowerCase()).not.toContain("somewhere else");
     expect(CHECK_IN_ANOTHER_GIG_HINT).toBe("Starting a different store or event?");
@@ -198,11 +198,11 @@ describe("picked past shift date", () => {
         chosen,
       }),
     ).toBe(false);
-    expect(clockInForTodayLabel(today)).toBe("Clock in for Sunday, Oct 18");
+    expect(clockInForTodayLabel(today)).toBe("Check in for Sunday, Oct 18");
     clearChosenShiftDate("TH-2HRV3D", store);
   });
 
-  it("still leads with Clock in for today when a saved prior-day shift was not picked this visit", () => {
+  it("still leads with Check in for today when a saved prior-day shift was not picked this visit", () => {
     expect(
       showNewDayGate({
         eventDate: "2026-10-16T12:00:00Z",
@@ -251,7 +251,7 @@ describe("isPastDayWalkupSession", () => {
     expect(isPastDayWalkupSession("2026-10-03T12:00:00Z", null, lateEast)).toBe(false);
   });
 
-  it("a shift that started last night can still clock in", () => {
+  it("a shift that started last night can still check in", () => {
     expect(
       isPastDayWalkupSession("2026-10-02T12:00:00Z", "2026-10-03T03:00:00Z", saturday),
     ).toBe(false);
@@ -286,10 +286,10 @@ describe("forgotten past-day recap CTA", () => {
     };
   };
 
-  it("names a large discoverability CTA that skips clock-in", () => {
+  it("names a large discoverability CTA that skips check-in", () => {
     expect(FORGOT_PAST_RECAP_CTA.toLowerCase()).toContain("past");
     expect(FORGOT_PAST_RECAP_CTA.toLowerCase()).toContain("click here");
-    expect(FORGOT_PAST_RECAP_HINT.toLowerCase()).toContain("no clock");
+    expect(FORGOT_PAST_RECAP_HINT.toLowerCase()).toContain("no check-in");
   });
 
   it("remembers past-recap intent for this visit then clears it", () => {

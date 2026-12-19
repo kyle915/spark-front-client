@@ -107,7 +107,7 @@ export default function SparkRecapPreview() {
           <section style={{ marginTop: 24 }}>
             <h2 style={{ ...h2, fontSize: 15 }}>On the day of your shift</h2>
             <p style={{ fontSize: 13, color: "#44403c", margin: "4px 0 10px", lineHeight: 1.45 }}>
-              Check in from the same link to clock in, clock out, and file this recap.
+              Use the same link to check in, check out, and file this recap.
             </p>
             <a
               href={`/checkin/${encodeURIComponent(code)}`}

@@ -176,8 +176,8 @@ export default function TimesheetIdentify({
       <h2 style={h2}>Who's working?</h2>
       <p style={{ ...helperText, margin: "4px 0 14px" }}>
         {photosOnly
-          ? "Enter your name and mobile number to clock in, clock out, or add photos. Already clocked in today? Use the same number to pick up your shift."
-          : "Your name and mobile number go on the time sheet. Already clocked in today? Use the same number to pick up your shift."}
+          ? "Enter your name and mobile number to check in, check out, or add photos. Already checked in today? Use the same number to pick up your shift."
+          : "Your name and mobile number go on the time sheet. Already checked in today? Use the same number to pick up your shift."}
       </p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 140px", minWidth: 0 }}>

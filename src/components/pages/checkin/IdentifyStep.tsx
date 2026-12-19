@@ -1314,7 +1314,7 @@ export default function IdentifyStep({
           ? FORGOT_PAST_RECAP_HINT
           : recapOnly
             ? "Your name on this recap. Phone is optional."
-            : "Tell us who you are so your lead can confirm your hours. Already clocked in? Use the same phone number to pick up your shift."}
+            : "Tell us who you are so your lead can confirm your hours. Already checked in? Use the same phone number to pick up your shift."}
       </p>
       {onPreviewRecap && !hasPrograms && !activeOpenShift && !pastRecap ? (
         <div style={{ margin: "0 0 14px" }}>
@@ -1408,8 +1408,8 @@ export default function IdentifyStep({
           </p>
           <p style={{ fontSize: 17, fontWeight: 800, margin: "0 0 2px", color: "#1c1917" }}>
             {activeOpenShift.clockInAt
-              ? `Clocked in at ${fmtTime(activeOpenShift.clockInAt)}`
-              : "Clocked in today"}
+              ? `Checked in at ${fmtTime(activeOpenShift.clockInAt)}`
+              : "Checked in today"}
           </p>
           {activeOpenShift.address || activeOpenShift.name ? (
             <p style={{ fontSize: 13, margin: "0 0 12px", color: "#57534e" }}>
@@ -1449,7 +1449,7 @@ export default function IdentifyStep({
             Working a second or different store? Start new store check-in
           </button>
           <p style={{ fontSize: 12, margin: "8px 0 0", color: "#78716c" }}>
-            Your hours are saved. No need to clock in again.
+            Your hours are saved. No need to check in again.
           </p>
         </div>
       ) : null}
@@ -1913,7 +1913,7 @@ export default function IdentifyStep({
                 >
                   {fmtDay(s.eventDate)}
                   {s.address ? ` · ${s.address}` : s.name ? ` · ${s.name}` : ""}
-                  {s.clockOutAt ? " · clocked out" : ""}
+                  {s.clockOutAt ? " · checked out" : ""}
                 </button>
               ))}
             </div>
@@ -2094,7 +2094,7 @@ export default function IdentifyStep({
           disabled={busy}
           onClick={exitPastRecap}
         >
-          Clocking in for today's shift? Back to check-in
+          Checking in for today's shift? Back to check-in
         </button>
       ) : null}
       {showLocationGuide ? (

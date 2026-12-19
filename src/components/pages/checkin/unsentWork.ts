@@ -45,8 +45,8 @@ export function readUnsentWork(code: string, storage?: StorageLike): UnsentWork 
  *  the old store. It is kept on the device instead (see SparkCheckin). */
 export function unsentItems(work: UnsentWork): string[] {
   const items: string[] = [];
-  if (work.clockIn) items.push("a clock-in");
-  if (work.clockOut) items.push("a clock-out");
+  if (work.clockIn) items.push("a check-in");
+  if (work.clockOut) items.push("a check-out");
   if (work.mileage) items.push("a mileage claim");
   if (work.roaming) items.push("drive or stop logs");
   if (work.recap) items.push("a recap");

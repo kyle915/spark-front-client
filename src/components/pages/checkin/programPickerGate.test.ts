@@ -27,13 +27,13 @@ describe("program picker prompt", () => {
   it("lists the link's own options, brand labels first", () => {
     expect(programChoiceList(torch)).toBe("Event, Guerilla, Seeding or Retail");
     expect(programPickerPrompt(torch)).toBe(
-      "Choose Event, Guerilla, Seeding or Retail to clock in",
+      "Choose Event, Guerilla, Seeding or Retail to check in",
     );
   });
 
   it("falls back to event type names when a brand has no labels", () => {
     expect(programPickerPrompt(liquidDeath)).toBe(
-      "Choose Retail Sampling, Event Activation or Product Seeding to clock in",
+      "Choose Retail Sampling, Event Activation or Product Seeding to check in",
     );
   });
 
@@ -43,7 +43,7 @@ describe("program picker prompt", () => {
       "Choose Event or Guerilla to file your recap",
     );
     expect(programRequiredHint({ recapOnly: true })).toBe("Required to file your recap.");
-    expect(programRequiredHint()).toBe("Required to clock in.");
+    expect(programRequiredHint()).toBe("Required to check in.");
   });
 });
 

@@ -71,7 +71,7 @@ export function currentProgramLabel(
 /** The plain confirmation the BA reads before switching. */
 export function switchConfirmCopy(target: Pick<ProgramOption, "name" | "label">): string {
   const name = programLabel(target);
-  return `Switch to ${name}? You'll answer the ${name} recap instead. Your clock-in stays.`;
+  return `Switch to ${name}? You'll answer the ${name} recap instead. Your check-in stays.`;
 }
 
 /** One line after a switch: what moved and what didn't. */

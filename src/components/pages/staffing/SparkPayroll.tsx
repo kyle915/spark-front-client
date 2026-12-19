@@ -1045,7 +1045,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                     void downloadTimesheet();
                   }}
                   className="spark-row-overflow-item disabled:opacity-50"
-                  title="One line per shift: name, phone, date, location, clock in, clock out, hours, mileage, extensions"
+                  title="One line per shift: name, phone, date, location, check in, check out, hours, mileage, extensions"
                 >
                   <Download size={13} strokeWidth={1.9} aria-hidden />
                   <span>{exporting ? "Building…" : "Time sheet (per shift)"}</span>
@@ -1220,7 +1220,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                       {r.hours}
                       {r.estimatedShifts > 0 ? (
                         <span
-                          title={`${r.estimatedShifts} shift(s) used scheduled length (no clock pair)`}
+                          title={`${r.estimatedShifts} shift(s) used scheduled length (no check-in/out pair)`}
                           style={{ color: "var(--spark-gold)" }}
                         >
                           {" "}~
@@ -1422,8 +1422,8 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
       </div>
 
       <p className="text-[11px] mt-4" style={{ color: "var(--spark-text-meta)" }}>
-        Hours are real clock in→out; a <span style={{ color: "var(--spark-gold)" }}>~</span> means a
-        shift fell back to its scheduled length (no clock pair). Total payout sums base pay
+        Hours run from real check-in to check-out; a <span style={{ color: "var(--spark-gold)" }}>~</span> means a
+        shift fell back to its scheduled length (no check-in/out pair). Total payout sums base pay
         (hours × booked rate) plus mileage reimbursement, shift extensions, approved out-of-pocket
         expenses, and qualified referral bonuses.
       </p>

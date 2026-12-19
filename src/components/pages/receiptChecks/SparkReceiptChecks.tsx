@@ -137,7 +137,7 @@ const SHORT_FLAG_LABELS: Record<string, string> = {
   "": "All kinds",
   duplicate_receipt: "Duplicate receipt",
   store_mismatch: "Wrong store",
-  short_clock: "Short clock-in",
+  short_clock: "Short check-in",
   late_staff_filing: "Late filing",
   duplicate_photo: "Duplicate photo",
   receipt_math: "Math mismatch",
