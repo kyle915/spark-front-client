@@ -77,9 +77,9 @@ describe("Wave 12 — Mobile BA Check-In & Recap Form Design Polish", () => {
         accent="#C4D82E"
         steps={[
           { key: "info", label: "Your info", state: "done" },
-          { key: "in", label: "Clock in", state: "current" },
+          { key: "in", label: "Check in", state: "current" },
           { key: "recap", label: "Recap", state: "todo" },
-          { key: "out", label: "Clock out", state: "todo" },
+          { key: "out", label: "Check out", state: "todo" },
         ]}
       />,
     );
@@ -95,7 +95,7 @@ describe("Wave 12 — Mobile BA Check-In & Recap Form Design Polish", () => {
         accent="#ffffff"
         steps={[
           { key: "info", label: "Your info", state: "done" },
-          { key: "in", label: "Clock in", state: "current" },
+          { key: "in", label: "Check in", state: "current" },
         ]}
       />,
     );

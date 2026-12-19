@@ -81,8 +81,8 @@ export const FIELD_ES: Record<string, string> = {
   "Store Prep Kit": "Kit de preparación de tienda",
   "Store Cheat Sheet": "Guía rápida de la tienda",
   // Check-In core nav/buttons
-  "Clock in": "Marcar entrada",
-  "Clock out": "Marcar salida",
+  "Check in": "Registrar llegada",
+  "Check out": "Registrar salida",
   "Save draft": "Guardar borrador",
   "Submit recap": "Enviar reporte",
   "Log a shopper quote": "Guardar comentario de comprador",

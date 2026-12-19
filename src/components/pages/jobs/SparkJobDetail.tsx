@@ -139,14 +139,14 @@ const resolveShiftRequirements = (parts: ReadonlyArray<string | null | undefined
       "21+ with required state alcohol server certification (e.g., TABC / TIPS)",
       "On-site demo shift · check-in required",
       "Review pre-shift briefing and brand talking points before arrival",
-      "Submit shift recap and required photos before clocking out",
+      "Submit shift recap and required photos before checking out",
     ];
   }
   return [
     "On-site demo shift · check-in required",
     "Review pre-shift briefing and brand talking points before arrival",
     "Arrive 15 minutes early in clean brand-appropriate attire",
-    "Submit shift recap and required photos before clocking out",
+    "Submit shift recap and required photos before checking out",
   ];
 };
 
@@ -1274,7 +1274,7 @@ const BABriefingCard: React.FC<{
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={8}
-              placeholder="What the BA needs to know before clocking in — arrival, contact, dress code, talking points, what to bring."
+              placeholder="What the BA needs to know before checking in — arrival, contact, dress code, talking points, what to bring."
               className="w-full rounded-xl bg-spark-bg border border-spark-border px-3.5 py-2.5 text-sm text-spark-text outline-none resize-y min-h-[180px] leading-relaxed"
             />
           </div>

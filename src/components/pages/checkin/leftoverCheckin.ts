@@ -28,7 +28,7 @@
 export const LEFTOVER_PRIMARY_BUSY = "Starting…";
 
 /** Same-day wrong-store / new-shift start-over (not leftover). */
-export const START_OVER_LINK = "Clocking in for a new shift? Tap here";
+export const START_OVER_LINK = "Checking in for a new shift? Tap here";
 
 /**
  * Clocked-out escape when the BA needs a different place/day — avoid
@@ -54,7 +54,7 @@ export const FORGOT_PAST_RECAP_CTA =
 
 /** Helper under the CTA / above the date field once that path is chosen. */
 export const FORGOT_PAST_RECAP_HINT =
-  "No clock-in needed. Pick the day you worked, then file that recap — your lead adds the hours.";
+  "No check-in needed. Pick the day you worked, then file that recap — your lead adds the hours.";
 
 export const PAST_RECAP_INTENT_KEY = (code: string) =>
   `@spark.checkin.pastRecapIntent/${code}`;
@@ -342,7 +342,7 @@ export function walkupDayLabel(iso: string | null | undefined): string | null {
 /** Primary new-day gate. Example: "Clock in for Friday, Oct 16". */
 export function clockInForTodayLabel(today: string): string {
   const day = walkupDayLabel(today);
-  return day ? `Clock in for ${day}` : "Clock in for today";
+  return day ? `Check in for ${day}` : "Check in for today";
 }
 
 /** Recap-only standing links have no punch. Same date, different verb. */

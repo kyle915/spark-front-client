@@ -98,7 +98,7 @@ describe("eventStatus", () => {
     expect(status([ba()], { now: at(9) + 10 * MIN + 1 })).toBe("late");
   });
 
-  it("is late only when someone is booked and nobody has clocked in", () => {
+  it("is late only when someone is booked and nobody has checked in", () => {
     expect(status([ba({ status: "awaiting" })])).toBe("late");
     expect(status([])).toBe("unstaffed");
     expect(
@@ -106,7 +106,7 @@ describe("eventStatus", () => {
     ).toBe("on_clock");
   });
 
-  it("does not call an event late once someone clocked in and out again", () => {
+  it("does not call an event late once someone checked in and out again", () => {
     expect(
       status([
         ba({ status: "clocked_out", clockInAt: "x", clockOutAt: "y" }),
@@ -119,11 +119,11 @@ describe("eventStatus", () => {
     expect(status([ba({ status: "awaiting" })], { startAt: null })).toBe("not_started");
   });
 
-  it("is on the clock when anyone is clocked in", () => {
+  it("is on the clock when anyone is checked in", () => {
     expect(status([ba({ status: "clocked_in", clockInAt: "x" })])).toBe("on_clock");
   });
 
-  it("is done when everyone booked has clocked out", () => {
+  it("is done when everyone booked has checked out", () => {
     expect(
       status([
         ba({ status: "clocked_out" }),
@@ -132,7 +132,7 @@ describe("eventStatus", () => {
     ).toBe("done");
   });
 
-  it("is done after the end time with at least one clock-out", () => {
+  it("is done after the end time with at least one check-out", () => {
     const crew = [
       ba({ status: "clocked_out", clockInAt: "x", clockOutAt: "y" }),
       ba({ ambassadorUuid: "b", status: "awaiting" }),
@@ -620,19 +620,19 @@ describe("cards", () => {
 
   it("says who is booked and where each stands, in words", () => {
     expect(peopleLines(event, full)).toEqual([
-      "Alicia Gomez · clocked in",
+      "Alicia Gomez · checked in",
       "Jordan Lee · not in yet",
       "checkin-5551234567@walkup.spark · booked",
-      "Ambassador · clocked out",
+      "Ambassador · checked out",
     ]);
   });
 
   it("gives brand clients first name and initial, never an email", () => {
     expect(peopleLines(event, clientSafeBaName)).toEqual([
-      "Alicia G. · clocked in",
+      "Alicia G. · checked in",
       "Jordan L. · not in yet",
       "Ambassador · booked",
-      "Ambassador · clocked out",
+      "Ambassador · checked out",
     ]);
   });
 

@@ -427,7 +427,7 @@ export const EventQuickPeekSheet: React.FC<{
                       const outTime = punchTime(a.clockOutAt);
                       const stateLabel =
                         a.clockInAt && !a.clockOutAt
-                          ? `Clocked in ${inTime}`
+                          ? `Checked in ${inTime}`
                           : a.clockOutAt
                             ? `${inTime}–${outTime}`
                             : a.status === "no_show" || a.status === "missed"

@@ -198,7 +198,7 @@ describe("Section 3.1: Cross-Tenant BA Double-Booking & Drive-Time Conflict Help
   });
 });
 
-describe("Section 3.2: Clock-In GPS Geofence Prompt & Out-of-Bounds Ops Badges", () => {
+describe("Section 3.2: Check-In GPS Geofence Prompt & Out-of-Bounds Ops Badges", () => {
   it("classifies out-of-range severity thresholds accurately", () => {
     expect(classifyGeofenceMismatch(null).show).toBe(false);
     expect(classifyGeofenceMismatch(0).show).toBe(false);
@@ -232,14 +232,14 @@ describe("Section 3.2: Clock-In GPS Geofence Prompt & Out-of-Bounds Ops Badges",
           code: "geofence_mismatch",
           geofenceMismatchMiles: 3.16,
           message:
-            "You appear to be 3.2 mi from Total Wine. Confirm you are at the venue to clock in.",
+            "You appear to be 3.2 mi from Total Wine. Confirm you are at the venue to check in.",
         },
         "Total Wine",
       ),
     ).toEqual({
       mismatchMiles: 3.16,
       message:
-        "You appear to be 3.2 mi from Total Wine. Confirm you are at the venue to clock in.",
+        "You appear to be 3.2 mi from Total Wine. Confirm you are at the venue to check in.",
     });
 
     const fallback = parseClockInGeofencePrompt(
@@ -271,7 +271,7 @@ describe("Section 3.2: Clock-In GPS Geofence Prompt & Out-of-Bounds Ops Badges",
   it("wires geofence prompt in SparkCheckin and out-of-range flags across ops views", () => {
     const checkin = readSrc("src/components/pages/checkin/SparkCheckin.tsx");
     expect(checkin).toContain("Confirm your location");
-    expect(checkin).toContain("Confirm &amp; Clock In Anyway".replace("&amp;", "&"));
+    expect(checkin).toContain("Confirm &amp; check in anyway".replace("&amp;", "&"));
     expect(checkin).toContain("confirmFar: true");
 
     expect(readSrc("src/api/queries/LiveShiftBoardQuery.ts")).toContain(

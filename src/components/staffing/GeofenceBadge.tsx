@@ -43,7 +43,7 @@ export const GeofenceBadge: React.FC<GeofenceBadgeProps> = ({
       style={style}
       title={
         title ??
-        `Clock-in GPS recorded ${info.miles?.toFixed(1)} miles from the scheduled venue.`
+        `Check-in GPS recorded ${info.miles?.toFixed(1)} miles from the scheduled venue.`
       }
       data-geofence-severity={info.severity}
     >

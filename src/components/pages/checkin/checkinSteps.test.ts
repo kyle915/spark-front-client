@@ -9,7 +9,7 @@ describe("checkinSteps", () => {
       "current,todo,todo,todo",
     );
   });
-  it("moves to Clock in once identified", () => {
+  it("moves to Check in once identified", () => {
     expect(states(checkinSteps({ identified: true, clockState: "not_started", hasRecap: false }))).toBe(
       "done,current,todo,todo",
     );
@@ -19,7 +19,7 @@ describe("checkinSteps", () => {
       "done,done,current,todo",
     );
   });
-  it("points at Clock out once the recap is filed", () => {
+  it("points at Check out once the recap is filed", () => {
     expect(states(checkinSteps({ identified: true, clockState: "clocked_in", hasRecap: true }))).toBe(
       "done,done,done,current",
     );
@@ -41,7 +41,7 @@ describe("checkinSteps", () => {
   });
   it("time-sheet-only links have no recap step", () => {
     const s = checkinSteps({ identified: true, clockState: "clocked_in", hasRecap: false, timesheetOnly: true });
-    expect(s.map((x) => x.label)).toEqual(["Your info", "Clock in", "Clock out"]);
+    expect(s.map((x) => x.label)).toEqual(["Your info", "Check in", "Check out"]);
     expect(states(s)).toBe("done,done,current");
     expect(
       states(checkinSteps({ identified: true, clockState: "clocked_out", hasRecap: false, timesheetOnly: true })),

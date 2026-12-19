@@ -184,7 +184,7 @@ const TodayView: React.FC<{
     >
       <p className="text-sm mt-3.5 mb-0" style={{ color: "var(--spark-text)" }}>
         {onClock.length} on the clock · {fmtHours(totalToday)} logged ·{" "}
-        {notIn.length} not clocked in
+        {notIn.length} not checked in
       </p>
       <Rows>
         {[...onClock, ...done, ...notIn].slice(0, 8).map((r) => {
@@ -194,7 +194,7 @@ const TodayView: React.FC<{
             ? `${elapsed ? `${elapsed} · ` : ""}in ${fmtClock(r.clockInAt)}`
             : r.clockOutAt
               ? `${fmtClock(r.clockInAt)}–${fmtClock(r.clockOutAt)} · ${fmtHours(r.hours)}`
-              : "not clocked in";
+              : "not checked in";
           return (
             <Row
               key={r.key}

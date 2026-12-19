@@ -578,7 +578,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                     color: "var(--spark-accent-lime-ink)",
                     border: "1px solid var(--spark-accent-lime-border)",
                   }}
-                  title="Bulk confirm all pending walk-ups clocked in less than 0.5 mi from the venue"
+                  title="Bulk confirm all pending walk-ups checked in less than 0.5 mi from the venue"
                 >
                   <Check size={13} strokeWidth={2} aria-hidden="true" />
                   <span className="tab-num">
@@ -689,7 +689,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                       onClick={() => {
                         setToolsOpen(false);
                         const csvRows: unknown[][] = [
-                          ["Ambassador", "Brand", "Event", "Status", "Clock In", "Clock Out", "Distance (mi)", "Has Recap", "Store Changed", "Email", "Phone"],
+                          ["Ambassador", "Brand", "Event", "Status", "Check In", "Check Out", "Distance (mi)", "Has Recap", "Store Changed", "Email", "Phone"],
                           ...rows.map((r) => [
                             r.ambassadorName ?? "",
                             r.brandName ?? "",
@@ -1199,8 +1199,8 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
             }
             body={
               rejectPrompt.kind === "bulk"
-                ? "This removes their clock-ins."
-                : `This removes the clock-in for ${rejectPrompt.row.eventName}.`
+                ? "This removes their check-ins."
+                : `This removes the check-in for ${rejectPrompt.row.eventName}.`
             }
             confirmLabel="Reject"
             busy={busy}
@@ -1297,8 +1297,8 @@ export default function SparkWalkups() {
           tab === "codes"
             ? "Standing Check-In Studio — programs, photo buckets, BA PDFs. Live codes never remint."
             : tab === "queue"
-              ? "Self-serve clock-ins from a check-in link or event code. Walk-ups auto-approve so hours count immediately; reject any mistaken punch."
-              : "Generic clock in/out pages for any crew. Punches save GPS and land in a Sheet."
+              ? "Self-serve check-ins from a check-in link or event code. Walk-ups auto-approve so hours count immediately; reject any mistaken punch."
+              : "Generic check in/out pages for any crew. Punches save GPS and land in a Sheet."
         }
       />
 

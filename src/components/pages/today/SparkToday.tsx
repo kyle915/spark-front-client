@@ -885,7 +885,7 @@ const Inner: React.FC<{
                 </span>
               </h3>
               <p className="text-xs mt-1 tab-num text-spark-meta">
-                {counts.onClock} clocked in · {clockSummary.clockedOut} clocked out ·{" "}
+                {counts.onClock} checked in · {clockSummary.clockedOut} checked out ·{" "}
                 <span
                   className={
                     clockSummary.noShows > 0 ? "text-spark-orange" : undefined

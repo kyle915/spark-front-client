@@ -53,7 +53,7 @@ const Cell: React.FC<{
           rel="noopener noreferrer"
           className="ml-1.5"
           style={{ color: "var(--spark-sky, #5fb8ef)", fontSize: 10 }}
-          title="View clock-in/out location"
+          title="View check-in/out location"
         >
           ⌖ map
         </a>
@@ -94,8 +94,8 @@ const Inner: React.FC<{ eventUuid: string; refreshKey: number; bump: () => void 
             >
               <th className="text-left py-2 pr-3 font-normal">Ambassador</th>
               <th className="text-left py-2 pr-3 font-normal">Arrived</th>
-              <th className="text-left py-2 pr-3 font-normal">Clock in</th>
-              <th className="text-left py-2 pr-3 font-normal">Clock out</th>
+              <th className="text-left py-2 pr-3 font-normal">Check in</th>
+              <th className="text-left py-2 pr-3 font-normal">Check out</th>
               <th className="text-right py-2 pr-3 font-normal">Hrs</th>
               <th className="text-left py-2 font-normal">Fix</th>
             </tr>

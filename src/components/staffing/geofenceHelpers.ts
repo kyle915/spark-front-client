@@ -88,8 +88,8 @@ export function parseClockInGeofencePrompt(
   const venue = (fallbackVenue ?? "").trim() || "the venue";
   const fallbackMessage =
     rawMiles !== null
-      ? `You appear to be ${rawMiles.toFixed(1)} mi from ${venue}. Make sure you're at the right store before clocking in.`
-      : `Your GPS appears to be away from ${venue}. Make sure you're at the right store before clocking in.`;
+      ? `You appear to be ${rawMiles.toFixed(1)} mi from ${venue}. Make sure you're at the right store before checking in.`
+      : `Your GPS appears to be away from ${venue}. Make sure you're at the right store before checking in.`;
 
   return {
     mismatchMiles: rawMiles,

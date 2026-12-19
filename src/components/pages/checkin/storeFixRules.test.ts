@@ -33,7 +33,7 @@ const base = {
 };
 
 describe("showStoreFix", () => {
-  it("shows before clock-in and while clocked in or out before the recap", () => {
+  it("shows before check-in and while checked in or out before the recap", () => {
     expect(showStoreFix({ ...base, clockState: "not_started" })).toBe(true);
     expect(showStoreFix(base)).toBe(true);
     expect(showStoreFix({ ...base, clockState: "clocked_out" })).toBe(true);
@@ -74,10 +74,10 @@ describe("copy", () => {
   it("asks and confirms in plain words", () => {
     expect(hereQuestion("1 Main St ")).toBe("You're at 1 Main St. Is this where you're working?");
     expect(moveConfirmCopy({ storeName: "HEB", address: "1 Main St" })).toBe(
-      "Move this shift to HEB · 1 Main St? Your clock-in time stays.",
+      "Move this shift to HEB · 1 Main St? Your check-in time stays.",
     );
     expect(moveConfirmCopy({ storeName: "HEB", address: "1 Main St", addressOnly: true })).toBe(
-      "Move this shift to 1 Main St? Your clock-in time stays.",
+      "Move this shift to 1 Main St? Your check-in time stays.",
     );
     expect(farWarningCopy(3)).toContain("about 1.9 miles");
     expect(
@@ -90,7 +90,7 @@ describe("copy", () => {
         farOverride: false,
         createdStore: false,
       }),
-    ).toBe("Moved to HEB · 1 Main St. Your clock-in time didn't change.");
+    ).toBe("Moved to HEB · 1 Main St. Your check-in time didn't change.");
   });
 });
 

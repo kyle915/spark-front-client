@@ -725,7 +725,7 @@ export const RecapCard: React.FC<{
           className="text-[12px] mt-1"
           style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
         >
-          BA clocked out — recap not filed
+          BA checked out — recap not filed
         </p>
       ) : null}
       {showSla && !emptyShell && recap.date ? <SlaHours since={recap.date} /> : null}

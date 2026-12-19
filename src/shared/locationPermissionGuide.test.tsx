@@ -85,12 +85,12 @@ describe("locationPermissionGuide & LocationPermissionModal", () => {
       <LocationPermissionModal
         open={true}
         onClose={() => {}}
-        contextNote="Your clock-in is already saved without GPS."
+        contextNote="Your check-in is already saved without GPS."
       />,
     );
     expect(html).toContain('role="dialog"');
     expect(html).toContain("Location blocked");
-    expect(html).toContain("Your clock-in is already saved without GPS.");
+    expect(html).toContain("Your check-in is already saved without GPS.");
     expect(html).toContain("Test location now");
     expect(html).toContain("Continue without GPS");
     expect(html).toContain("iPhone Safari");

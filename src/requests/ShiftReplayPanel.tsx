@@ -292,7 +292,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
                 svg={startSvg}
                 size={18}
                 zIndex={20}
-                title="Clock-in"
+                title="Check-in"
                 onClick={() => setOpenIdx(0)}
               />
               {points.length > 1 && (
@@ -305,7 +305,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
                   svg={endSvg}
                   size={18}
                   zIndex={25}
-                  title="Clock-out"
+                  title="Check-out"
                   onClick={() => setOpenIdx(points.length - 1)}
                 />
               )}
@@ -350,9 +350,9 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
                 openIdx == null
                   ? ""
                   : openIdx === 0
-                    ? "Clock-in"
+                    ? "Check-in"
                     : openIdx === points.length - 1
-                      ? "Clock-out"
+                      ? "Check-out"
                       : `Ping ${openIdx + 1} / ${points.length}`
               }
               testId="shift-replay-pin-card"

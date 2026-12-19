@@ -172,12 +172,12 @@ function clockLabel(local: string | null | undefined): string {
 export function matchReasons(m: MatchLike): string[] {
   const lines: string[] = [];
   // Counted from clock-ins: a booking the person never clocked in to is not here.
-  const worked = [`Clocked in to ${m.shiftsWorked} ${m.shiftsWorked === 1 ? "shift" : "shifts"}`];
+  const worked = [`Checked in to ${m.shiftsWorked} ${m.shiftsWorked === 1 ? "shift" : "shifts"}`];
   if (m.stores.length) worked.push(m.stores.join(", "));
   if (m.cities.length) worked.push(m.cities.join(", "));
   lines.push(worked.join(" · "));
   const last = dayLabel(m.lastShiftDate);
-  if (last) lines.push(`Last clocked in ${last}`);
+  if (last) lines.push(`Last checked in ${last}`);
   for (const c of m.conflicts) {
     const what = [c.store || c.eventName, c.brandName].filter(Boolean).join(", ");
     const when = [dayLabel(c.date), clockLabel(c.startLocal)].filter(Boolean).join(" ");

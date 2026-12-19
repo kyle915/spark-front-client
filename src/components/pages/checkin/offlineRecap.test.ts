@@ -50,7 +50,7 @@ describe("offlineRecapBanner", () => {
 });
 
 describe("pending recap queue", () => {
-  it("saves the form + an idempotency key next to the clock-in queue", async () => {
+  it("saves the form + an idempotency key next to the check-in queue", async () => {
     const storage = new MemoryStorage();
     const photos = memoryPhotoStore();
     const pending = await enqueueRecap(

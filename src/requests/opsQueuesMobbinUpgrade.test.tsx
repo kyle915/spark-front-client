@@ -90,7 +90,7 @@ describe("Admin Operations Queues & Live Dispatch Mobbin Upgrade", () => {
         lat: 30.2672,
         lng: -97.7431,
         title: "Alex · Whole Foods",
-        subtitle: "BA GPS · clocked in",
+        subtitle: "BA GPS · checked in",
         tone: "on_clock" as const,
         kind: "ba_gps" as const,
       },

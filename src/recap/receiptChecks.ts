@@ -10,7 +10,7 @@ export const FLAG_KIND_OPTIONS: { value: string; label: string }[] = [
   { value: "", label: "All kinds" },
   { value: "duplicate_receipt", label: "Duplicate receipt" },
   { value: "store_mismatch", label: "Receipt from another store" },
-  { value: "short_clock", label: "Very short clock-in" },
+  { value: "short_clock", label: "Very short check-in" },
   { value: "late_staff_filing", label: "Filed late by staff" },
   { value: "duplicate_photo", label: "Duplicate photo" },
   { value: "receipt_math", label: "Receipt doesn't add up" },

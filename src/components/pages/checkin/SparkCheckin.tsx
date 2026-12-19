@@ -1169,7 +1169,7 @@ function Header({ ctx }: { ctx: Context }) {
             ? TIMESHEET_INTRO
             : ctx.photosOnly
               ? PHOTOS_ONLY_INTRO
-              : "Clock in, work, then file your recap — all from this page."}
+              : "Check in, work, then file your recap — all from this page."}
         </div>
       </div>
     );
@@ -2244,7 +2244,7 @@ function CheckedInFlow({
     queueInspectorItems.push({
       id: `clock-in-${queuedClock.id}`,
       kind: "clock",
-      title: "Clock in",
+      title: "Check in",
       detail: `Saved at ${formatSavedClockTime(queuedClock.clockedInAt)}`,
     });
   }
@@ -2252,7 +2252,7 @@ function CheckedInFlow({
     queueInspectorItems.push({
       id: `clock-out-${queuedClockOut.id}`,
       kind: "clock",
-      title: "Clock out",
+      title: "Check out",
       detail: `Saved at ${formatSavedClockTime(queuedClockOut.clockedOutAt)}`,
     });
   }
@@ -2810,16 +2810,16 @@ function CheckedInFlow({
                 disabled={busy !== ""}
                 onClick={() => clock("in")}
                 phase={inPhase}
-                pendingLabel="Clocking in…"
-                successLabel="Clocked in"
+                pendingLabel="Checking in…"
+                successLabel="Checked in"
               >
-                Clock in
+                Check in
               </ActionMorphButton>
             ) : (
               <SwipeToConfirm
-                label="Clock in"
-                busyLabel="Clocking in…"
-                doneLabel="Clocked in"
+                label="Check in"
+                busyLabel="Checking in…"
+                doneLabel="Checked in"
                 accent={swipeAccent}
                 textColor={swipeInk}
                 busy={busy === "in"}
@@ -2838,13 +2838,13 @@ function CheckedInFlow({
                 disabled={busy !== ""}
                 onClick={() => clock("out")}
               >
-                {busy === "out" ? "Clocking out…" : "Clock out"}
+                {busy === "out" ? "Checking out…" : "Check out"}
               </button>
             ) : (
               <SwipeToConfirm
-                label="Clock out"
-                busyLabel="Clocking out…"
-                doneLabel="Clocked out"
+                label="Check out"
+                busyLabel="Checking out…"
+                doneLabel="Checked out"
                 accent={swipeAccent}
                 textColor={swipeInk}
                 busy={busy === "out"}
@@ -2877,16 +2877,16 @@ function CheckedInFlow({
                 disabled={busy !== ""}
                 onClick={() => clock("in")}
                 phase={inPhase}
-                pendingLabel="Clocking in…"
-                successLabel="Clocked in"
+                pendingLabel="Checking in…"
+                successLabel="Checked in"
               >
-                Clock in
+                Check in
               </ActionMorphButton>
             ) : (
               <SwipeToConfirm
-                label="Clock in"
-                busyLabel="Clocking in…"
-                doneLabel="Clocked in"
+                label="Check in"
+                busyLabel="Checking in…"
+                doneLabel="Checked in"
                 accent={swipeAccent}
                 textColor={swipeInk}
                 busy={busy === "in"}
@@ -2913,7 +2913,7 @@ function CheckedInFlow({
                 disabled={busy !== ""}
                 onClick={() => clock("out")}
               >
-                {busy === "out" ? "Clocking out…" : "Clock out"}
+                {busy === "out" ? "Checking out…" : "Check out"}
               </button>
             </>
           ) : null}
@@ -2927,13 +2927,13 @@ function CheckedInFlow({
                   disabled={busy !== ""}
                   onClick={() => clock("out")}
                 >
-                  {busy === "out" ? "Clocking out…" : "Clock out"}
+                  {busy === "out" ? "Checking out…" : "Check out"}
                 </button>
               ) : (
                 <SwipeToConfirm
-                  label="Clock out"
-                  busyLabel="Clocking out…"
-                  doneLabel="Clocked out"
+                  label="Check out"
+                  busyLabel="Checking out…"
+                  doneLabel="Checked out"
                   accent={swipeAccent}
                   textColor={swipeInk}
                   busy={busy === "out"}
@@ -2969,7 +2969,7 @@ function CheckedInFlow({
                   disabled={busy !== ""}
                   onClick={() => clock("in")}
                 >
-                  {busy === "in" ? "Clocking in…" : "Clock in"}
+                  {busy === "in" ? "Checking in…" : "Check in"}
                 </button>
               ) : null}
             </>
@@ -3001,7 +3001,7 @@ function CheckedInFlow({
                   disabled={busy !== ""}
                   onClick={() => clock("in")}
                 >
-                  {busy === "in" ? "Clocking in…" : "Clock in"}
+                  {busy === "in" ? "Checking in…" : "Check in"}
                 </button>
               ) : null}
             </>
@@ -3014,16 +3014,16 @@ function CheckedInFlow({
                 disabled={busy !== ""}
                 onClick={() => clock("in")}
                 phase={inPhase}
-                pendingLabel="Clocking in…"
-                successLabel="Clocked in"
+                pendingLabel="Checking in…"
+                successLabel="Checked in"
               >
-                Clock in
+                Check in
               </ActionMorphButton>
             ) : (
               <SwipeToConfirm
-                label="Clock in"
-                busyLabel="Clocking in…"
-                doneLabel="Clocked in"
+                label="Check in"
+                busyLabel="Checking in…"
+                doneLabel="Checked in"
                 accent={swipeAccent}
                 textColor={swipeInk}
                 busy={busy === "in"}
@@ -3061,7 +3061,7 @@ function CheckedInFlow({
                 disabled={busy !== ""}
                 onClick={() => clock("out")}
               >
-                {busy === "out" ? "Clocking out…" : "Clock out"}
+                {busy === "out" ? "Checking out…" : "Check out"}
               </button>
             </>
           ) : null}
@@ -3076,13 +3076,13 @@ function CheckedInFlow({
                   disabled={busy !== ""}
                   onClick={() => clock("out")}
                 >
-                  {busy === "out" ? "Clocking out…" : "Clock out"}
+                  {busy === "out" ? "Checking out…" : "Check out"}
                 </button>
               ) : (
                 <SwipeToConfirm
-                  label="Clock out"
-                  busyLabel="Clocking out…"
-                  doneLabel="Clocked out"
+                  label="Check out"
+                  busyLabel="Checking out…"
+                  doneLabel="Checked out"
                   accent={swipeAccent}
                   textColor={swipeInk}
                   busy={busy === "out"}
@@ -3135,7 +3135,7 @@ function CheckedInFlow({
                   disabled={busy !== ""}
                   onClick={() => clock("in")}
                 >
-                  {busy === "in" ? "Clocking in…" : "Clock in"}
+                  {busy === "in" ? "Checking in…" : "Check in"}
                 </button>
               ) : null}
               <button
@@ -3248,7 +3248,7 @@ function CheckedInFlow({
                       ? PHOTOS_ONLY_SAVED_CLOCKED_IN_HINT
                       : PHOTOS_ONLY_CLOCKED_IN_HINT
                     : hasRecap
-                      ? "Your hours are running. Clock out when you finish."
+                      ? "Your hours are running. Check out when you finish."
                       : "Your hours are running. Your recap is still open."}
             </div>
           </div>
@@ -3280,14 +3280,14 @@ function CheckedInFlow({
                 }}
               >
                 {effectiveClock === "clocked_in"
-                  ? "Clocked in"
+                  ? "Checked in"
                   : effectiveClock === "clocked_out"
-                    ? "Clocked out"
+                    ? "Checked out"
                     : pastDay
                       ? "Not started"
                       : skipClockToday
-                        ? "No clock-in recorded"
-                        : "You are not clocked in yet"}
+                        ? "No check-in recorded"
+                        : "You are not checked in yet"}
               </div>
             </div>
             {effectiveClock === "clocked_in" ? (
@@ -3301,15 +3301,15 @@ function CheckedInFlow({
                         ? PHOTOS_ONLY_SAVED_CLOCKED_IN_HINT
                         : PHOTOS_ONLY_CLOCKED_IN_HINT
                       : hasRecap
-                      ? "Your hours are running. Clock out when you finish."
+                      ? "Your hours are running. Check out when you finish."
                       : "Your hours are running. Your recap is still open."}
               </div>
             ) : null}
             {effectiveClock === "not_started" && !pastDay ? (
               <div className={CHECKIN_CLASSES.helper} style={{ marginTop: 2 }}>
                 {skipClockToday
-                  ? "File your recap below — your lead adds the hours, or tap Clock in if your shift is starting now."
-                  : "Tap Clock in when you arrive. Your hours start then."}
+                  ? "File your recap below — your lead adds the hours, or tap Check in if your shift is starting now."
+                  : "Tap Check in when you arrive. Your hours start then."}
               </div>
             ) : null}
             {ctx.event?.date || ctx.event?.address ? (
@@ -3445,7 +3445,7 @@ function CheckedInFlow({
                 cursor: "pointer",
               }}
             >
-              Shift already ended and forgot to clock in? File recap
+              Shift already ended and forgot to check in? File recap
             </button>
           </div>
         ) : null}
@@ -3819,21 +3819,21 @@ function CheckedInFlow({
 
       {effectiveClock === "not_started" ? (
         <p className={CHECKIN_CLASSES.helper} style={{ textAlign: "center" }}>
-          {pastDay ? PAST_DAY_NO_CLOCK : "Clock in when you arrive to start your shift."}
+          {pastDay ? PAST_DAY_NO_CLOCK : "Check in when you arrive to start your shift."}
         </p>
       ) : null}
       {effectiveClock === "clocked_in" && !hasRecap && !ts ? (
         <p className={CHECKIN_CLASSES.helper} style={{ textAlign: "center" }}>
           {photosOnly
-            ? "Add your shift photos before or right after clocking out."
+            ? "Add your shift photos before or right after checking out."
             : draftWaiting
               ? "Next: continue your recap. Answers stay on this phone — reopen this check-in link if you leave."
-              : "Next: file your recap while you're still on site. If it won't go through, clock out anyway — you can come back and file it after."}
+              : "Next: file your recap while you're still on site. If it won't go through, check out anyway — you can come back and file it after."}
         </p>
       ) : null}
       {effectiveClock === "clocked_in" && hasRecap ? (
         <p className={CHECKIN_CLASSES.helper} style={{ textAlign: "center" }}>
-          Next: clock out to finish your shift.
+          Next: check out to finish your shift.
         </p>
       ) : null}
       {shiftActionsAway ? (
@@ -3974,7 +3974,7 @@ function CheckedInFlow({
                   minHeight: 46,
                 }}
               >
-                {busy === "in" ? "Clocking in…" : "Confirm & Clock In Anyway"}
+                {busy === "in" ? "Checking in…" : "Confirm & check in anyway"}
               </button>
               {ctx.mode === "tenant" && !ctx.recapOnly ? (
                 <button

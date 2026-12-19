@@ -109,7 +109,7 @@ export default function WalkupCodePanel({ eventUuid }: { eventUuid: string }) {
         </p>
       </div>
       <p className="text-sm mb-3" style={{ color: "var(--spark-text-meta)" }}>
-        Give this to anyone working the event so they can clock in + file a recap
+        Give this to anyone working the event so they can check in + file a recap
         without being assigned. They can enter the code in the app under “Clock in
         with a code,” or open the check-in link below to do it all in a browser —
         no app needed. You review each walk-up in Walk-ups.

@@ -1216,7 +1216,7 @@ const FinanceBody: React.FC<{
               Advisory operational field notices (separate from financial close)
             </h2>
             <p className="text-xs m-0" style={META}>
-              Short clock-ins and duplicate activation photos stay visible for ops coaching without blocking financial reconciliation.
+              Short check-ins and duplicate activation photos stay visible for ops coaching without blocking financial reconciliation.
             </p>
           </div>
           {q.operationalNotices.map((n) => (

@@ -801,7 +801,7 @@ export const EventPnlView: React.FC<{
                             background: "var(--spark-warn-bg)",
                             color: "var(--spark-warn-ink)",
                           }}
-                          title="No clock pair for at least one BA — review clock-ins on Timesheet"
+                          title="No check-in/out pair for at least one BA — review check-ins on Timesheet"
                         >
                           Est.
                         </Link>
@@ -813,7 +813,7 @@ export const EventPnlView: React.FC<{
                             background: "var(--spark-warn-bg)",
                             color: "var(--spark-warn-ink)",
                           }}
-                          title="No clock pair for at least one BA — review clock-ins on Timesheet"
+                          title="No check-in/out pair for at least one BA — review check-ins on Timesheet"
                         >
                           Est.
                         </a>
@@ -1032,7 +1032,7 @@ export const EventPnlView: React.FC<{
                               background: "var(--spark-warn-bg)",
                               color: "var(--spark-warn-ink)",
                             }}
-                            title="No clock pair for at least one BA — review clock-ins on Timesheet"
+                            title="No check-in/out pair for at least one BA — review check-ins on Timesheet"
                           >
                             Est.
                           </Link>
@@ -1045,7 +1045,7 @@ export const EventPnlView: React.FC<{
                               background: "var(--spark-warn-bg)",
                               color: "var(--spark-warn-ink)",
                             }}
-                            title="No clock pair for at least one BA — review clock-ins on Timesheet"
+                            title="No check-in/out pair for at least one BA — review check-ins on Timesheet"
                           >
                             Est.
                           </a>
@@ -1419,7 +1419,7 @@ const SparkPnl: React.FC = () => {
         <SparkPageHeader
           eyebrow="Budget & P&L · Internal"
           title="Event P&L"
-          support="Labor (clock-in to clock-out × booked rate), expense-receipt spend, billable revenue, and live agency gross margin per event."
+          support="Labor (check-in to check-out × booked rate), expense-receipt spend, billable revenue, and live agency gross margin per event."
           action={
             <div className="flex flex-wrap items-center gap-2 max-w-full">
               <div className="overflow-x-auto max-w-full">

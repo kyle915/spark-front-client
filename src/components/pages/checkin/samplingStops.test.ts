@@ -40,7 +40,7 @@ describe("isFeelFreeWalkupBrand", () => {
 });
 
 describe("shouldShowSamplingStopCard", () => {
-  it("shows for Feel Free once clocked in on a market shift", () => {
+  it("shows for Feel Free once checked in on a market shift", () => {
     expect(
       shouldShowSamplingStopCard({
         clockState: "clocked_in",
@@ -50,7 +50,7 @@ describe("shouldShowSamplingStopCard", () => {
     ).toBe(true);
   });
 
-  it("shows for Feel Free even when clocked-in context omits locationMode", () => {
+  it("shows for Feel Free even when checked-in context omits locationMode", () => {
     expect(
       shouldShowSamplingStopCard({
         clockState: "clocked_in",
@@ -67,7 +67,7 @@ describe("shouldShowSamplingStopCard", () => {
     ).toBe(true);
   });
 
-  it("hides for Torch even if clocked in", () => {
+  it("hides for Torch even if checked in", () => {
     expect(
       shouldShowSamplingStopCard({
         clockState: "clocked_in",
@@ -84,7 +84,7 @@ describe("shouldShowSamplingStopCard", () => {
     ).toBe(false);
   });
 
-  it("hides before clock-in and for store-address tenants", () => {
+  it("hides before check-in and for store-address tenants", () => {
     expect(
       shouldShowSamplingStopCard({
         clockState: "not_started",

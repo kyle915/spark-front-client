@@ -2169,7 +2169,7 @@ export const StoreProfileContent: React.FC<{
           </h3>
           {store.staff.people.length === 0 ? (
             <p className="text-sm text-spark-meta">
-              No clock-ins or recaps with a name yet.
+              No check-ins or recaps with a name yet.
             </p>
           ) : (
             <ul className="m-0 p-0 list-none">

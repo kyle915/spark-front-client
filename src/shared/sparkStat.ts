@@ -347,7 +347,7 @@ export function todayGroundKpis(input: {
       count: input.onClock,
     },
     {
-      label: "Not clocked in yet",
+      label: "Not checked in yet",
       value: input.notClockedIn.toLocaleString(),
       count: input.notClockedIn,
       tone: input.notClockedIn > 0 ? "orange" : "default",

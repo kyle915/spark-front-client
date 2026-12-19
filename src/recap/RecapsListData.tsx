@@ -1025,7 +1025,7 @@ const RecapsListFetched: React.FC<
             </p>
             <p className="mt-2">
               No filed recaps need review in the last 30 days. Empty
-              clock-out stubs stay under{" "}
+              check-out stubs stay under{" "}
               <span className="font-semibold">Submitted</span>.
             </p>
           </>
