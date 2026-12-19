@@ -2321,7 +2321,7 @@ export default function PublicJobBoard() {
                     placeholder="you@email.com"
                     required
                   />
-                  <span style={hint}>Your booking email (address, times, clock-in link, BA materials) goes here.</span>
+                  <span style={hint}>Your booking email (address, times, check-in link, BA materials) goes here.</span>
                 </label>
                 <label style={fieldLabel}>
                   Note <span style={{ fontWeight: 400, color: "#78716c" }}>(optional)</span>

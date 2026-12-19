@@ -319,12 +319,12 @@ const AdminPunchControls: React.FC<Props> = ({
   if (mode) {
     const title =
       mode === "in"
-        ? "Clock in"
+        ? "Check in"
         : mode === "out"
-          ? "Clock out"
+          ? "Check out"
           : mode === "edit_in"
-            ? "Edit clock-in"
-            : "Edit clock-out";
+            ? "Edit check-in"
+            : "Edit check-out";
     return (
       <div
         className="flex flex-col gap-1.5 mt-1"
@@ -396,12 +396,12 @@ const AdminPunchControls: React.FC<Props> = ({
     <div className="flex items-center gap-1 flex-wrap">
       {showClockIn && (
         <button type="button" style={btnStyle} onClick={() => open("in")}>
-          Clock in
+          Check in
         </button>
       )}
       {showClockOut && (
         <button type="button" style={btnStyle} onClick={() => open("out")}>
-          Clock out
+          Check out
         </button>
       )}
       {showEditIn && (

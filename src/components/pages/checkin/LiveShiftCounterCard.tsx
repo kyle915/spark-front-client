@@ -842,7 +842,7 @@ export default function LiveShiftCounterCard({
           </div>
 
           <p style={{ ...helperText, fontSize: 12, margin: 0 }}>
-            Auto-fills your recap when you file or clock out — everything stays editable before submitting.
+            Auto-fills your recap when you file or check out — everything stays editable before submitting.
           </p>
         </div>
       ) : null}

@@ -12,6 +12,15 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18s84o",
+    date: "December 18, 2026",
+    title: "Check In & Check Out Wording Across Spark",
+    staffOnly: true,
+    items: [
+      "Check in / Check out labels — Buttons, headings, and status labels on BA check-in, the public check-in page, Today, Walk-ups, Live Board, Timesheet, Payroll, and P&L now say \"Check in\" / \"Check out\" (and \"Checked in\" / \"Checked out\") instead of clock in / clock out, matching the updated ambassador terms.",
+    ],
+  },
+  {
     id: "2026-12-18s83o",
     date: "December 18, 2026",
     title: "Faster Client Launches, Live Cascade Closeouts & Cleaner Platform Internals",
@@ -959,6 +968,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-18s84o",
   "2026-12-18s83o",
   "2026-12-18s83",
   "2026-12-18s82o",

@@ -28,8 +28,8 @@ export function checkinSteps(input: {
     return (
       [
         ["info", "Your info"],
-        ["in", "Clock in"],
-        ["out", "Clock out"],
+        ["in", "Check in"],
+        ["out", "Check out"],
       ] as [string, string][]
     ).map(([key, label]) => {
       if (doneTs[key]) return { key, label, state: "done" as const };
@@ -51,9 +51,9 @@ export function checkinSteps(input: {
     return (
       [
         ["info", "Your info"],
-        ["in", "Clock in"],
+        ["in", "Check in"],
         ["photos", "Photos"],
-        ["out", "Clock out"],
+        ["out", "Check out"],
       ] as [string, string][]
     ).map(([key, label]) => {
       if (donePhotos[key]) return { key, label, state: "done" as const };
@@ -79,9 +79,9 @@ export function checkinSteps(input: {
       ]
     : [
         ["info", "Your info"],
-        ["in", "Clock in"],
+        ["in", "Check in"],
         ["recap", "Recap"],
-        ["out", "Clock out"],
+        ["out", "Check out"],
       ];
   let currentTaken = false;
   return order.map(([key, label]) => {

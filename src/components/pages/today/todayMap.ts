@@ -507,8 +507,8 @@ export function mapCoverage(
 }
 
 const PERSON_WORDS: Record<string, string> = {
-  clocked_in: "clocked in",
-  clocked_out: "clocked out",
+  clocked_in: "checked in",
+  clocked_out: "checked out",
   no_show: "no-show",
   missed: "no-show",
   awaiting: "not in yet",

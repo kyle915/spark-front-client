@@ -98,7 +98,7 @@ export const IDENTITY_ASK_HINT =
 /** Under the past-day date picker: a BA who clocked in earlier today should
  *  switch back to today's check-in with the same phone number to resume. */
 export const TODAY_RECAP_ELSEWHERE =
-  'Already clocked in earlier today? Tap "Back to today\'s check-in" above and enter the same phone number — your shift and saved answers will come back.';
+  'Already checked in earlier today? Tap "Back to today\'s check-in" above and enter the same phone number — your shift and saved answers will come back.';
 
 export function hasLookupPhone(phone: string | null | undefined): boolean {
   return (phone || "").replace(/\D/g, "").length >= 10;

@@ -8,8 +8,8 @@ describe("timesheetCsv", () => {
       "Phone",
       "Date",
       "Location",
-      "Clock in",
-      "Clock out",
+      "Check in",
+      "Check out",
       "Hours",
     ]);
     expect(TIMESHEET_CSV_HEADER.join(" ").toLowerCase()).not.toContain("store");

@@ -8,14 +8,14 @@
  */
 
 export const TIMESHEET_INTRO =
-  "Clock in when you arrive and clock out when you leave. That's it.";
+  "Check in when you arrive and check out when you leave. That's it.";
 export const TIMESHEET_LOCATING = "Finding where you are…";
 export const TIMESHEET_LOCATION_OFF =
   "Location is off for this page, so type the address where you're working.";
 export const TIMESHEET_LOCATION_UNNAMED =
   "We couldn't name this spot. Type the address where you're working.";
-export const TIMESHEET_CLOCKED_IN_HINT = "Your hours are running. Clock out when you finish.";
-export const TIMESHEET_DONE_TITLE = "You're clocked out — thanks";
+export const TIMESHEET_CLOCKED_IN_HINT = "Your hours are running. Check out when you finish.";
+export const TIMESHEET_DONE_TITLE = "You're checked out — thanks";
 export const TIMESHEET_DONE_BODY = "Your hours are saved. Your lead will confirm them.";
 
 export type TimesheetIdentifyInput = {

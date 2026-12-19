@@ -38,7 +38,7 @@ const PROFILE = {
 };
 
 describe("public /clock/:token offline punch queue", () => {
-  it("queues clock-in offline and flushes with exact clientClockedInAt & idempotencyKey", async () => {
+  it("queues check-in offline and flushes with exact clientClockedInAt & idempotencyKey", async () => {
     const storage = memStorage();
     const nowMs = Date.UTC(2026, 10, 22, 16, 0, 0);
     const inIso = new Date(nowMs).toISOString();
@@ -106,7 +106,7 @@ describe("public /clock/:token offline punch queue", () => {
     });
   });
 
-  it("holds clock-out behind an unsent clock-in and flushes both in order with exact duration", async () => {
+  it("holds check-out behind an unsent check-in and flushes both in order with exact duration", async () => {
     const storage = memStorage();
     const inMs = Date.UTC(2026, 10, 22, 14, 0, 0);
     const outMs = Date.UTC(2026, 10, 22, 16, 30, 0);
@@ -314,7 +314,7 @@ describe("public /clock/:token offline punch queue", () => {
     expect(readPendingPublicClockIn(TOKEN, quotaBrokenStorage)).toBeNull();
   });
 
-  it("restores the open-shift view when a queued clock-out is rejected", () => {
+  it("restores the open-shift view when a queued check-out is rejected", () => {
     const openSession = {
       id: "sess-1",
       firstName: "Jordan",

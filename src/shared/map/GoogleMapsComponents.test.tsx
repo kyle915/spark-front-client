@@ -593,8 +593,8 @@ describe("Google Maps components with mocked @vis.gl/react-google-maps", () => {
     // 3 trail points => Clock-in, Clock-out, and 1 intermediate ping via SvgMarker -> Marker
     expect(captured.markerCalls).toHaveLength(3);
     const titles = captured.markerCalls.map((m) => m.title);
-    expect(titles).toContain("Clock-in");
-    expect(titles).toContain("Clock-out");
+    expect(titles).toContain("Check-in");
+    expect(titles).toContain("Check-out");
     for (const marker of captured.markerCalls) {
       const icon = marker.icon as { url?: string } | undefined;
       expect(icon?.url).toContain("data:image/svg+xml");

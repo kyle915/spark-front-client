@@ -927,7 +927,7 @@ const Inner: React.FC<{
       return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
     };
     const rows: string[] = [
-      ["Brand", "Store / Shift", "Address", "BA", "Status", "Clock In", "Clock Out", "Worked Hours"].join(","),
+      ["Brand", "Store / Shift", "Address", "BA", "Status", "Check In", "Check Out", "Worked Hours"].join(","),
     ];
     for (const s of visibleShifts) {
       const venueOffset = resolveVenueUtcOffsetMinutes(s.startLocal, s.startTime);

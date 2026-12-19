@@ -172,7 +172,7 @@ describe("Wave 11 — Check-in No-Clock Hours, Promoted ProgramSwitch/StoreFix, 
 
     expect(noClockHtml).toContain('data-testid="checkin-report-hours-card"');
     expect(noClockHtml).toContain(
-      "No clock-in was recorded for this shift. Send your shift hours so your lead can log them:",
+      "No check-in was recorded for this shift. Send your shift hours so your lead can log them:",
     );
     expect(noClockHtml).toContain('type="time"');
     expect(noClockHtml).toContain("Send hours to lead");

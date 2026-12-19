@@ -256,7 +256,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
           }}
         >
           <dt className="label-mini" style={{ color: "var(--spark-text-meta)" }}>
-            Clock IN
+            Check in
           </dt>
           <dd className="m-0 mt-1 text-xs font-semibold tab-num">
             {fmtTimestamp(row.clockInAt)}
@@ -267,7 +267,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <dt className="label-mini" style={{ color: "var(--spark-text-meta)" }}>
-            Clock OUT
+            Check out
           </dt>
           <dd className="m-0 mt-1 text-xs font-semibold tab-num">
             {fmtTimestamp(row.clockOutAt)}

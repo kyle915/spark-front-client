@@ -22,7 +22,7 @@ export const SHIFT_TODAY_HINT =
 
 export const SHIFT_LATER_TITLE = "Come back when your shift starts";
 export const SHIFT_LATER_BODY =
-  "Open this link again on the day you're working, when your shift starts. Nothing was saved and you're not clocked in.";
+  "Open this link again on the day you're working, when your shift starts. Nothing was saved and you're not checked in.";
 export const SHIFT_LATER_BACK = "Go back";
 
 /** The identify response is the API asking "Is your shift today?". */

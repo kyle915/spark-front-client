@@ -1052,7 +1052,7 @@ const ReportBody: React.FC<{
         >
           <AlertTriangle size={14} strokeWidth={1.75} className="shrink-0" />
           <span>
-            At least one shift in this window has no real clock-in/out pair —
+            At least one shift in this window has no real check-in/out pair —
             scheduled duration was used for hours.
           </span>
         </p>

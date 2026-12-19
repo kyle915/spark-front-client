@@ -1232,7 +1232,7 @@ export function RecapQuickPeekSheet({
                 color: "var(--spark-text-meta)",
               }}
             >
-              Ambassador clocked out without filing recap metrics or photos yet.
+              Ambassador checked out without filing recap metrics or photos yet.
             </div>
           ) : (
             <div

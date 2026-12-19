@@ -1,11 +1,11 @@
 import type { Context } from "./checkinTypes";
 
 export const PHOTOS_ONLY_INTRO =
-  "Clock in, clock out, and add your photos.";
+  "Check in, check out, and add your photos.";
 export const PHOTOS_ONLY_CLOCKED_IN_HINT =
-  "Your hours are running. Add photos anytime or clock out when you finish.";
+  "Your hours are running. Add photos anytime or check out when you finish.";
 export const PHOTOS_ONLY_SAVED_CLOCKED_IN_HINT =
-  "Photos saved. Clock out when you finish.";
+  "Photos saved. Check out when you finish.";
 export const PHOTOS_ONLY_DONE_BODY =
   "Your hours and photos are saved. Thanks!";
 

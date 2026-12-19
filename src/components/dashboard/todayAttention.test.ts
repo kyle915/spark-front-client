@@ -77,7 +77,7 @@ describe("startsTodayRows", () => {
     expect(rows.map((r) => r.key)).toEqual(["early", "late"]);
     expect(rows[0]).toMatchObject({
       title: "Hollywood Bowl",
-      detail: "Dana R · clocked in",
+      detail: "Dana R · checked in",
       time: "9 AM",
       flagged: false,
       to: "/event/view/early",
@@ -105,7 +105,7 @@ describe("startsTodayRows", () => {
       flagged: true,
     });
     expect(rows[1]).toMatchObject({
-      detail: "Mark Anthony Brands · 2 ambassadors · 1 clocked in · 1 no-show",
+      detail: "Mark Anthony Brands · 2 ambassadors · 1 checked in · 1 no-show",
       flagged: true,
     });
   });
@@ -161,7 +161,7 @@ describe("attentionRows", () => {
       "stale-requests",
       "unscheduled-requests",
     ]);
-    expect(rows[0].reason).toMatch(/^No clock-out · in .+ yesterday$/);
+    expect(rows[0].reason).toMatch(/^No check-out · in .+ yesterday$/);
     expect(rows[0].to).toBe("/timesheet");
     expect(rows[1]).toMatchObject({ subject: "Dana R", reason: "No-show · due 4 PM" });
     expect(rows[2]).toMatchObject({
@@ -181,7 +181,7 @@ describe("attentionRows", () => {
   });
 });
 
-describe("registered, not clocked in", () => {
+describe("registered, not checked in", () => {
   const NOW = new Date("2026-11-14T17:32:00Z");
   const base = { yesterday: [], staleRequests: 0, unscheduledRequests: 0, now: NOW };
   const registered = (minutesAgo: number, over: Partial<BoardAssignee> = {}) =>
@@ -190,18 +190,18 @@ describe("registered, not clocked in", () => {
       ...over,
     });
 
-  it("flags someone who registered over ten minutes ago with no clock-in", () => {
+  it("flags someone who registered over ten minutes ago with no check-in", () => {
     const rows = attentionRows({
       ...base,
       today: [shift({ eventUuid: "cw", startTime: "", assigned: [registered(30)] })],
     });
     expect(rows).toHaveLength(1);
     expect(rows[0].key).toBe("notin:cw:ba-1");
-    expect(rows[0].reason).toMatch(/^Registered .+, not clocked in$/);
+    expect(rows[0].reason).toMatch(/^Registered .+, not checked in$/);
     expect(rows[0].to).toBe("/live-board");
   });
 
-  it("says so when Clock in was pressed and nothing was saved", () => {
+  it("says so when Check in was pressed and nothing was saved", () => {
     const rows = attentionRows({
       ...base,
       today: [
@@ -212,10 +212,10 @@ describe("registered, not clocked in", () => {
         }),
       ],
     });
-    expect(rows[0].reason).toMatch(/^Pressed Clock in at .+, nothing saved$/);
+    expect(rows[0].reason).toMatch(/^Pressed Check in at .+, nothing saved$/);
   });
 
-  it("stays quiet inside the grace, once clocked in, for old bookings and before the start", () => {
+  it("stays quiet inside the grace, once checked in, for old bookings and before the start", () => {
     const quiet = (today: BoardShift[]) => attentionRows({ ...base, today });
     expect(quiet([shift({ startTime: "", assigned: [registered(5)] })])).toEqual([]);
     expect(

@@ -134,7 +134,7 @@ export const RescueClaimCardView: React.FC<{
                 </div>
                 <p className="text-xs m-0 leading-relaxed">
                   {info.message ||
-                    "Ignite Ops has been notified and you are officially booked. Use the button below when you arrive to clock in and file your recap."}
+                    "Ignite Ops has been notified and you are officially booked. Use the button below when you arrive to check in and file your recap."}
                 </p>
                 {info.checkinUrl ? (
                   <a

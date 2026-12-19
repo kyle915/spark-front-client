@@ -150,7 +150,7 @@ export function buildShiftCalendarDescription(shift: BookedShiftCalendarData): s
   if (checkin || training || release) {
     lines.push("");
     if (checkin) {
-      lines.push(`Clock in & file recap: ${checkin}`);
+      lines.push(`Check in & file recap: ${checkin}`);
     }
     if (training) {
       lines.push(`BA training & prep guide: ${training}`);

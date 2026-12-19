@@ -465,7 +465,7 @@ const Body: React.FC<Props> = ({
                 {typeof s.hours === "number" ? s.hours.toFixed(2) : "—"}
                 {s.estimated ? (
                   <span
-                    title="No clock-in/out pair — using the scheduled length"
+                    title="No check-in/out pair — using the scheduled length"
                     style={{ color: "var(--spark-gold)" }}
                   >
                     {" "}

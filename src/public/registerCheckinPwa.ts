@@ -18,7 +18,7 @@ export function checkinManifest(pathname: string): Record<string, unknown> {
     id: "/checkin/",
     name: "Spark Check-in",
     short_name: "Check-in",
-    description: "Clock in and file your recap from the aisle.",
+    description: "Check in and file your recap from the aisle.",
     start_url: start,
     scope: "/checkin/",
     display: "standalone",
