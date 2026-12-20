@@ -5,6 +5,7 @@ import type { EventMileageSummaryQuery as EventMileageSummaryQueryType } from "@
 import { SetEventMileageTrackingMutation } from "@/api/mutations/SetEventMileageTrackingMutation";
 import type { SetEventMileageTrackingMutation as SetEventMileageTrackingMutationType } from "@api/mutations/__generated__/SetEventMileageTrackingMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import { parseLocaleNumber } from "@/utils";
 
 /**
  * Admin GPS mileage panel for a gig. Enable tracking + set the $/mile
@@ -48,7 +49,7 @@ const Inner: React.FC<{ eventUuid: string }> = ({ eventUuid }) => {
   if (!summary) return null;
 
   const save = (nextEnabled: boolean) => {
-    const rateNum = parseFloat(rate);
+    const rateNum = parseLocaleNumber(rate) ?? NaN;
     if (nextEnabled && (!Number.isFinite(rateNum) || rateNum < 0)) {
       showAlert("Enter a valid $/mile rate first.", "error");
       return;
@@ -106,10 +107,8 @@ const Inner: React.FC<{ eventUuid: string }> = ({ eventUuid }) => {
         <div className="flex items-center gap-1.5">
           <span style={{ color: "var(--spark-text-meta)", fontSize: 12 }}>$</span>
           <input
-            type="number"
+            type="text"
             inputMode="decimal"
-            step="0.005"
-            min="0"
             value={rate}
             onChange={(e) => setRate(e.target.value)}
             className="w-20 px-2 py-1 rounded-md text-xs"

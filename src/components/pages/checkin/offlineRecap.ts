@@ -747,52 +747,65 @@ export async function putCheckinPhoto(args: {
   let lastError: unknown = new Error("upload failed");
   let lastStage = "upload_url";
   let mintedOk = false;
+  let cachedSigned: { uploadUrl: string; blobName: string } | null = null;
+
+  const pauseBeforeRetry = async (attemptIdx: number, baseMs = 1200) => {
+    if (attemptIdx + 1 >= PHOTO_PUT_ATTEMPTS) return;
+    const jitter = Math.floor(Math.random() * 250);
+    await new Promise((r) =>
+      setTimeout(r, Math.min(4000, baseMs * (attemptIdx + 1) + jitter)),
+    );
+  };
 
   for (let attempt = 0; attempt < PHOTO_PUT_ATTEMPTS; attempt++) {
     let stageHere = "upload_url";
     try {
-      const urlRes = await fetchWithDeadline(
-        fetchImpl,
-        `${args.apiOrigin}/api/public/checkin/${encodeURIComponent(args.code)}/upload-url`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            session: args.token,
-            filename,
-            contentType,
-          }),
-        },
-        urlTimeoutMs,
-      );
-      let meta: { uploadUrl?: string; blobName?: string; message?: string } = {};
-      try {
-        meta = (await urlRes.json()) as typeof meta;
-      } catch {
+      let meta: { uploadUrl?: string; blobName?: string; message?: string };
+      if (cachedSigned) {
+        meta = cachedSigned;
+      } else {
+        const urlRes = await fetchWithDeadline(
+          fetchImpl,
+          `${args.apiOrigin}/api/public/checkin/${encodeURIComponent(args.code)}/upload-url`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              session: args.token,
+              filename,
+              contentType,
+            }),
+          },
+          urlTimeoutMs,
+        );
         meta = {};
-      }
-      if (!urlRes.ok || !meta.uploadUrl || !meta.blobName) {
-        lastStage = `upload_url_${urlRes.status}`;
-        const detail =
-          meta.message ||
-          (urlRes.status === 429
-            ? "Too many photo uploads — wait a minute, then tap Retry."
-            : "Couldn't prepare that photo for upload.");
-        if (isOfflineClockFailure({ status: urlRes.status })) {
-          lastError = attachUploadDiagnostic(new Error(detail), lastStage);
-          // Rate limits need breathing room; thrashing 3 remints makes it worse.
-          if (urlRes.status === 429 && attempt + 1 < PHOTO_PUT_ATTEMPTS) {
-            await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)));
-          }
-          continue;
+        try {
+          meta = (await urlRes.json()) as typeof meta;
+        } catch {
+          meta = {};
         }
-        throw attachUploadDiagnostic(new Error(detail), lastStage);
+        if (!urlRes.ok || !meta.uploadUrl || !meta.blobName) {
+          lastStage = `upload_url_${urlRes.status}`;
+          const detail =
+            meta.message ||
+            (urlRes.status === 429
+              ? "Too many photo uploads — wait a minute, then tap Retry."
+              : "Couldn't prepare that photo for upload.");
+          if (isOfflineClockFailure({ status: urlRes.status })) {
+            lastError = attachUploadDiagnostic(new Error(detail), lastStage);
+            // Rate limits need extra breathing room; transient 5xx also backs off.
+            await pauseBeforeRetry(attempt, urlRes.status === 429 ? 2500 : 1200);
+            continue;
+          }
+          throw attachUploadDiagnostic(new Error(detail), lastStage);
+        }
+        cachedSigned = { uploadUrl: meta.uploadUrl, blobName: meta.blobName };
       }
       mintedOk = true;
       stageHere = "gcs_put";
       const put = await fetchWithDeadline(
         fetchImpl,
-        meta.uploadUrl,
+        meta.uploadUrl!,
         {
           method: "PUT",
           headers: { "Content-Type": contentType },
@@ -800,10 +813,13 @@ export async function putCheckinPhoto(args: {
         },
         putTimeoutMs,
       );
-      if (put.ok) return { blobName: meta.blobName };
+      if (put.ok) return { blobName: meta.blobName! };
       lastStage = `gcs_put_${put.status}`;
       if (put.status === 401 || put.status === 403 || isOfflineClockFailure({ status: put.status })) {
+        // Expired/rejected signature must remint; transient 5xx reuses the signed URL.
+        if (put.status === 401 || put.status === 403) cachedSigned = null;
         lastError = attachUploadDiagnostic(new Error("upload failed"), lastStage);
+        await pauseBeforeRetry(attempt, put.status === 429 ? 2500 : 1000);
         continue;
       }
       throw attachUploadDiagnostic(new Error("upload failed"), lastStage);
@@ -819,6 +835,7 @@ export async function putCheckinPhoto(args: {
       // Re-trying a stalled link just triples the wait before Retry shows.
       if (error instanceof PhotoUploadTimeoutError) throw lastError;
       if (!isOfflineClockFailure({ error })) throw lastError;
+      await pauseBeforeRetry(attempt, 1000);
     }
   }
 

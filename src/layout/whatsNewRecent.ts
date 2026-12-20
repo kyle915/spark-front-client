@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-19s89o",
+    date: "December 19, 2026",
+    title: "Field Reliability Upgrades, Geofence Signals & Second-Shift Labels",
+    staffOnly: true,
+    items: [
+      "Back-to-back store recaps stay distinct — Filing another same-day recap on any store standing link now labels it Second shift (or Third shift) automatically and explains that it will not overwrite the first filing.",
+      "Smarter photo upload retries & clearer failure signals — Transient upload resets now back off and reuse the active upload link before requesting a new one, queued recap refusal alerts include a sanitized failure reason, and distance warnings over 0.5 mi now appear in Check-in signals.",
+      "Comma-decimal parity, stale-tab refresh & micro-type floor — Mileage fields on check-in and event pages now accept comma decimals cleanly, check-in pages show a gentle refresh banner when a newer update deploys, and the last 9 tiny labels in Brand Kit Studio moved up to 11px.",
+    ],
+  },
+  {
     id: "2026-12-19s88o",
     date: "December 19, 2026",
     title: "Smoother Spend Amount Entry on Mobile & Non-US Keyboards",
@@ -1021,6 +1032,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-19s89o",
   "2026-12-19s88o",
   "2026-12-19s87o",
   "2026-12-19s86o",

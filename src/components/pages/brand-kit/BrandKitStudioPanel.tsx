@@ -208,7 +208,7 @@ const StudioSpecimenPlate: React.FC<{
           className={`w-full h-full object-cover ${objectPosition} block`}
         />
         <span
-          className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full mono text-[10px] font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
+          className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full mono text-[11px] font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
           style={{ border: "1px solid rgba(255,255,255,0.18)" }}
         >
           Example specimen
@@ -217,7 +217,7 @@ const StudioSpecimenPlate: React.FC<{
       <figcaption className={compact ? "p-2.5 space-y-0.5" : "p-3 flex flex-wrap items-center justify-between gap-2"}>
         <div className="flex-1 min-w-[160px] space-y-0.5">
           <span
-            className="block mono text-[10px] tab-num"
+            className="block mono text-[11px] tab-num"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {figLabel}
@@ -1043,7 +1043,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                       }}
                     />
                     <span
-                      className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                      className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[11px] font-semibold"
                       style={{
                         background: "rgba(20,22,15,0.75)",
                         color: "#ffffff",
@@ -1052,7 +1052,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                       Before
                     </span>
                     <span
-                      className="absolute top-2 right-2 px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                      className="absolute top-2 right-2 px-2 py-0.5 rounded-md text-[11px] font-semibold"
                       style={{
                         background: "rgba(20,22,15,0.75)",
                         color: "#ffffff",
@@ -1190,12 +1190,12 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                             className="w-full h-full object-cover object-[50%_58%] opacity-90"
                           />
                           <span
-                            className="absolute top-2 left-2 px-2 py-0.5 rounded-full mono text-[9px] font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
+                            className="absolute top-2 left-2 px-2 py-0.5 rounded-full mono text-[11px] font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
                             style={{ border: "1px solid rgba(255,255,255,0.18)" }}
                           >
                             Example specimen
                           </span>
-                          <span className="absolute bottom-2 left-2 right-2 px-2 py-1 rounded-md text-[10px] leading-tight bg-[rgba(10,13,9,0.78)] text-white">
+                          <span className="absolute bottom-2 left-2 right-2 px-2 py-1 rounded-md text-[11px] leading-tight bg-[rgba(10,13,9,0.78)] text-white">
                             640×640 RGBA cutout saves straight onto the SKU
                           </span>
                         </>
@@ -1395,7 +1395,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
               <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex-1 min-w-[180px] space-y-0.5">
                   <span
-                    className="block mono text-[10px] tab-num"
+                    className="block mono text-[11px] tab-num"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Fig. 01 · Tasting Table Blueprint
@@ -1557,7 +1557,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex-1 min-w-[180px] space-y-0.5">
                       <span
-                        className="block mono text-[10px] tab-num"
+                        className="block mono text-[11px] tab-num"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         Fig. 02 · Buyer Cover Plate (16:9)
@@ -1738,7 +1738,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex-1 min-w-[180px] space-y-0.5">
                       <span
-                        className="block mono text-[10px] tab-num"
+                        className="block mono text-[11px] tab-num"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         Fig. 03 · Retail Fixture Schematic (16:9)

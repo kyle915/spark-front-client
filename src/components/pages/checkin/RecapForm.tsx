@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, Mic, ScanLine } from "lucide-react";
 import { reportFieldIssue } from "./fieldIssues";
+import { parseLocaleNumber } from "@/utils";
 import { tf, useFieldLocale } from "./fieldLocale";
 import { numberHint, wantsDecimalKeypad } from "./numberSanity";
 import {
@@ -1899,6 +1900,20 @@ export default function RecapForm({
         if (stored != null) valuesForSubmit[f.id] = stored;
       }
     }
+    // Normalize comma decimals on non-spend decimal/mileage fields (European keyboards).
+    for (const s of template?.sections ?? []) {
+      for (const f of s.fields) {
+        if (isPhotoType(f.type) || isSpendAmountField(f)) continue;
+        const rawType = (f.type || "").toLowerCase();
+        if (!rawType.includes("number") && !rawType.includes("decimal") && !/\bmileage\b/i.test(f.name || "")) {
+          continue;
+        }
+        const v = valuesForSubmit[f.id];
+        if (typeof v !== "string" || !v.includes(",")) continue;
+        const parsed = parseLocaleNumber(v);
+        if (parsed != null) valuesForSubmit[f.id] = String(parsed);
+      }
+    }
     const offlineForValidation = isNavigatorOffline() || allFailedOffline;
     const coBrandErr = isPhotosOnly
       ? null
@@ -3593,10 +3608,9 @@ export default function RecapForm({
                     </label>
                     <input
                       id={`recap-mileage-${f.id}`}
-                      type="number"
+                      type="text"
                       inputMode="decimal"
-                      min={0}
-                      step="0.1"
+                      autoComplete="off"
                       style={{
                         ...input,
                         background: "#fff",

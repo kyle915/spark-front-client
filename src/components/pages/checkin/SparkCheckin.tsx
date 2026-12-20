@@ -1,6 +1,10 @@
 import "./checkinPolish.css";
 import { timedFetch } from "./timedFetch";
 import { reportFieldIssue } from "./fieldIssues";
+import {
+  formatQueuedRecapRefusalDetail,
+  useCheckinBuildUpdate,
+} from "./checkinUpdateBanner";
 import CheckinStepBar from "./CheckinStepBar";
 import { checkinSteps } from "./checkinSteps";
 import { SwipeToConfirm } from "@/motion/ConfirmGestures";
@@ -1432,6 +1436,7 @@ function CheckedInFlow({
     eventDate: ctx.event?.date,
     today,
   });
+  const updateAvailable = useCheckinBuildUpdate();
   const [busy, setBusy] = useState<"" | "in" | "out">("");
   const [inPhase, setInPhase] = useState<ActionPhase>("idle");
   // Recap-only first landing must still go through payable mileage when enabled
@@ -1866,7 +1871,10 @@ function CheckedInFlow({
         origin: apiOrigin(),
         code,
         kind: "recap_submit_failed",
-        detail: `queued recap refused (${refused?.rejected?.status ?? "?"})`,
+        detail: formatQueuedRecapRefusalDetail(
+          refused?.rejected?.status,
+          refused?.rejected?.message,
+        ),
         session: token,
       });
       setQueuedRecap(refused);
@@ -2609,6 +2617,11 @@ function CheckedInFlow({
             programName={ctx.event?.eventType?.name ?? null}
             photosOnly={photosOnly}
             forceNew={(recapAsNew || Boolean(ctx.recapOnly && hasRecap)) && ctx.mode === "tenant"}
+            shiftLabel={
+              recapAsNew && !secondShiftOk && !pastDay && ctx.mode === "tenant"
+                ? "auto"
+                : undefined
+            }
             serverDraft={
               (recapAsNew || Boolean(ctx.recapOnly && hasRecap)) && ctx.mode === "tenant"
                 ? (ctx.session?.additionalRecapDraft ?? null)
@@ -3446,6 +3459,41 @@ function CheckedInFlow({
               }}
             >
               Shift already ended and forgot to check in? File recap
+            </button>
+          </div>
+        ) : null}
+        {updateAvailable ? (
+          <div
+            role="status"
+            data-testid="checkin-update-available-banner"
+            style={{
+              marginTop: 12,
+              padding: "10px 12px",
+              borderRadius: 12,
+              background: "rgba(var(--spark-ink-rgb, 20, 22, 15), 0.05)",
+              border: "1px solid rgba(var(--spark-ink-rgb, 20, 22, 15), 0.16)",
+              color: "#14160f",
+              fontSize: 13,
+              lineHeight: 1.4,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+            }}
+          >
+            <span>Update available. Refresh to load it — your draft stays saved.</span>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className={CHECKIN_CLASSES.pillBtn}
+              style={{
+                flexShrink: 0,
+                fontWeight: 700,
+                color: "#14160f",
+                borderColor: "rgba(20, 22, 15, 0.28)",
+              }}
+            >
+              Refresh
             </button>
           </div>
         ) : null}

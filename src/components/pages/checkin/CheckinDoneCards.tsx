@@ -636,6 +636,19 @@ export function ShiftCompleteCard({
                 >
                   {ctx.recapOnly ? "File another recap" : "File another recap (same store)"}
                 </button>
+                {!ctx.recapOnly && !pastDay ? (
+                  <p
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 1.4,
+                      color: "#57534e",
+                      margin: "6px 2px 0",
+                      textAlign: "left",
+                    }}
+                  >
+                    Creates a separate recap labeled {SECOND_SHIFT_LABEL} so it won&apos;t overwrite your first.
+                  </p>
+                ) : null}
               </>
             )}
             <button
