@@ -102,7 +102,7 @@ export const STATUS_META: Record<
 > = {
   no_show: { label: "No-show", color: "#b3261e", shape: "square", glyph: "cross", rank: 6 },
   late: { label: "Late", color: "#e69f00", shape: "diamond", glyph: "bang", rank: 5 },
-  on_clock: { label: "On the clock", color: "#00795c", shape: "circle", glyph: "play", rank: 4 },
+  on_clock: { label: "Checked in", color: "#00795c", shape: "circle", glyph: "play", rank: 4 },
   unstaffed: { label: "Nobody booked", color: "#ffffff", shape: "ring", glyph: "dash", rank: 3 },
   not_started: { label: "Not started", color: "#5f6b7a", shape: "circle", glyph: "dot", rank: 2 },
   done: { label: "Done", color: "#1f5fa8", shape: "circle", glyph: "check", rank: 1 },
@@ -409,7 +409,7 @@ export function locationAgeWords(ageMin: number | null): string {
 }
 
 export function baMarkerTitle(m: BaMarker): string {
-  return `${m.name} · on the clock at ${m.eventName}. ${locationAgeWords(m.ageMin)}.`;
+  return `${m.name} · checked in at ${m.eventName}. ${locationAgeWords(m.ageMin)}.`;
 }
 
 /**

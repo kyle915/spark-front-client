@@ -9,7 +9,7 @@ import {
 describe("routeTitleFor", () => {
   it("names list pages properly", () => {
     expect(routeTitleFor("/recaps/list")).toEqual({ parent: "Recaps", title: "Recaps" });
-    expect(routeTitleFor("/live-board")?.title).toBe("On the Clock");
+    expect(routeTitleFor("/live-board")?.title).toBe("Live Board");
     expect(routeTitleFor("/schedule/")?.title).toBe("Staffing Board");
   });
   it("uses client wording for brand users", () => {

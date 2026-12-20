@@ -177,7 +177,7 @@ describe("status marks", () => {
   it("has a plain-words label for every status, in the legend", () => {
     expect(LEGEND_ORDER.map((s) => STATUS_META[s].label)).toEqual([
       "Not started",
-      "On the clock",
+      "Checked in",
       "Late",
       "Done",
       "No-show",
@@ -477,7 +477,7 @@ describe("baMarkers", () => {
   it("explains freshness in words", () => {
     const [fresh, pinged] = baMarkers(events, pings, NOW);
     expect(baMarkerTitle(fresh)).toBe(
-      "Alicia Gomez · on the clock at Harris Teeter demo. Phone location from 4 minutes ago.",
+      "Alicia Gomez · checked in at Harris Teeter demo. Phone location from 4 minutes ago.",
     );
     expect(baMarkerTitle(pinged)).toContain("20 minutes ago, may be out of date");
     expect(locationAgeWords(0)).toBe("Phone location from just now");
@@ -640,7 +640,7 @@ describe("cards", () => {
     expect(cardLines(event, full)).toEqual({
       title: "Harris Teeter demo",
       place: "Harris Teeter",
-      status: "On the clock",
+      status: "Checked in",
       time: "9 AM – 1 PM",
       people: peopleLines(event, full),
       peopleNote: "",

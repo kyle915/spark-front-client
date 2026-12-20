@@ -389,7 +389,7 @@ describe("todayGroundKpis", () => {
   it("names the three tiles and oranges only a real gap", () => {
     expect(todayGroundKpis({ events: 4, onClock: 2, notClockedIn: 1 })).toEqual([
       { label: "Events", value: "4", count: 4 },
-      { label: "On the clock", value: "2", count: 2 },
+      { label: "Checked in", value: "2", count: 2 },
       { label: "Not checked in yet", value: "1", count: 1, tone: "orange" },
     ]);
   });

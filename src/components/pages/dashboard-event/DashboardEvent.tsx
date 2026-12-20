@@ -681,7 +681,7 @@ function DashboardInner() {
           </div>
           <Suspense
             fallback={
-              <CompactSkeletonStrip height={132} label="Loading time clock" />
+              <CompactSkeletonStrip height={132} label="Loading check-ins" />
             }
           >
             <ClockSummaryCard key={opsRefreshKey} />
@@ -706,7 +706,7 @@ function DashboardInner() {
                   className="text-xs mt-0.5"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  Keeps live shift triage, staffing coverage, and time clock
+                  Keeps live shift triage, staffing coverage, and check-ins
                   zero-scroll during active dispatch.
                 </p>
               </div>

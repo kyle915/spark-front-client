@@ -443,7 +443,7 @@ const NeedsAttention: React.FC<{
                     className="font-semibold no-underline hover:underline"
                     style={{ color: "var(--spark-lime)" }}
                   >
-                    Open On the Clock →
+                    Open Live Board →
                   </Link>
                   <Link
                     to="/schedule?filter=unstaffed"

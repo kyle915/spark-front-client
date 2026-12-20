@@ -19,7 +19,7 @@ const ROUTE_TITLES: Record<string, RouteTitle> = {
   "/upcoming": { parent: "Schedule", title: "Upcoming", clientTitle: "Schedule" },
   "/ai-connector": { parent: "Workspace", title: "AI connector" },
   "/help/ai-connector": { parent: "Workspace", title: "AI connector" },
-  "/live-board": { parent: "Today", title: "On the Clock" },
+  "/live-board": { parent: "Today", title: "Live Board" },
   "/schedule": { parent: "Today", title: "Staffing Board" },
   "/event-confirmation": { parent: "Today", title: "Event Confirmation" },
   "/recaps/list": { parent: "Recaps", title: "Recaps", clientTitle: "My Recaps" },

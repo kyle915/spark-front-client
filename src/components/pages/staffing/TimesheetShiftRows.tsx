@@ -453,7 +453,7 @@ const Body: React.FC<Props> = ({
               </td>
               <td className="px-2 py-2 whitespace-nowrap">
                 {s.onTheClock ? (
-                  <span style={{ color: "var(--spark-orange)" }}>Still on the clock</span>
+                  <span style={{ color: "var(--spark-orange)" }}>Still checked in</span>
                 ) : (
                   <>
                     {fmtTime(s.clockOutAt, s.timeZone)}

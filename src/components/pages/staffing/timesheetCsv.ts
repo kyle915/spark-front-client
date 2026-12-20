@@ -50,7 +50,7 @@ export function timesheetCsv(rows: readonly TimesheetShift[]): string {
         esc(r.date || ""),
         esc(r.address || ""),
         esc(time(r.clockInAt, r.timeZone)),
-        esc(r.onTheClock ? "Still on the clock" : time(r.clockOutAt, r.timeZone)),
+        esc(r.onTheClock ? "Still checked in" : time(r.clockOutAt, r.timeZone)),
         typeof r.hours === "number" ? r.hours.toFixed(2) : "",
         esc(r.timeZone || ""),
         esc(r.tenantName || ""),

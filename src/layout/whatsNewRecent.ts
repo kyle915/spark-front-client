@@ -12,6 +12,15 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20s92o",
+    date: "December 20, 2026",
+    title: "Checked-In Status Labels & Live Board Title",
+    staffOnly: true,
+    items: [
+      "Checked in, not on the clock — Status pills, filters, map labels, and headings on Live Board, Today, Calendar, Walk-ups, Timesheet, and BA check-in now say \"Checked in\" and \"Check-in\" instead of \"On the clock\" and \"Time clock\". The On the Clock page is now titled Live Board; open shifts read \"Still checked in\" in the Timesheet CSV.",
+    ],
+  },
+  {
     id: "2026-12-20s91o",
     date: "December 20, 2026",
     title: "Accurate AI Cost Tracking, Overnight Batch Tagging & Smarter Routing",
@@ -1054,6 +1063,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-20s92o",
   "2026-12-20s91o",
   "2026-12-20s90o",
   "2026-12-20s90",

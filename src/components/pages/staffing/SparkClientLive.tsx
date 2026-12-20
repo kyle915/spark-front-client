@@ -77,7 +77,7 @@ type Payload = {
 };
 
 const STATUS_LABEL: Record<string, string> = {
-  clocked_in: "On the clock",
+  clocked_in: "Checked in",
   clocked_out: "Done",
   no_show: "Not arrived",
   missed: "No-show",
@@ -335,7 +335,7 @@ export default function SparkClientLive() {
           const kpiItems: FusedKpiTile[] = [
             {
               key: "on-clock",
-              label: "On the clock",
+              label: "Checked in",
               figure: (
                 <span className="inline-flex items-center gap-2">
                   {data.onClock > 0 ? (
@@ -412,7 +412,7 @@ export default function SparkClientLive() {
                   {(
                     [
                       { id: "all", label: `All (${filterCounts.all})` },
-                      { id: "clocked_in", label: `On the clock (${filterCounts.clocked_in})` },
+                      { id: "clocked_in", label: `Checked in (${filterCounts.clocked_in})` },
                       { id: "late", label: `Not arrived (${filterCounts.late})` },
                       { id: "awaiting", label: `Starting (${filterCounts.awaiting})` },
                       { id: "done", label: `Done (${filterCounts.done})` },

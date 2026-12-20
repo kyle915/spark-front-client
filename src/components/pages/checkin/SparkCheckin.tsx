@@ -1335,7 +1335,7 @@ export function ShiftElapsedBadge({
               flexShrink: 0,
             }}
           />
-          <span>{queued ? "ON THE CLOCK · SAVED ON DEVICE" : "ON THE CLOCK"}</span>
+          <span>{queued ? "CHECKED IN · SAVED ON DEVICE" : "CHECKED IN"}</span>
         </span>
       </div>
     );
@@ -3190,7 +3190,7 @@ function CheckedInFlow({
                 opacity: 1,
               }}
             >
-              Time clock
+              Check-in
             </div>
             <ShiftElapsedBadge
               clockInAt={clockInAt}
@@ -3269,7 +3269,7 @@ function CheckedInFlow({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div>
             <div style={{ color: "#44403c", fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 1 }}>
-              Time clock
+              Check-in
             </div>
             {/* The one line an ambassador must never misread: whether the
                 clock-in was saved, and at what time. */}
@@ -3373,7 +3373,7 @@ function CheckedInFlow({
                 color: inkOnAccent(safeButtonAccent(accent)),
               }}
             >
-              On the clock
+              Checked in
             </span>
           ) : null}
         </div>

@@ -1404,7 +1404,7 @@ export default function IdentifyStep({
               color: "#57534e",
             }}
           >
-            You're on the clock
+            You're checked in
           </p>
           <p style={{ fontSize: 17, fontWeight: 800, margin: "0 0 2px", color: "#1c1917" }}>
             {activeOpenShift.clockInAt

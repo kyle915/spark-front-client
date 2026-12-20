@@ -610,7 +610,7 @@ const Inner: React.FC<{
         { key: "all" as const, label: "All", count: filterBuckets.all },
         {
           key: "on_clock" as const,
-          label: "On the clock",
+          label: "Checked in",
           count: filterBuckets.on_clock,
         },
         {
@@ -900,7 +900,7 @@ const Inner: React.FC<{
                 to="/live-board"
                 className="text-xs underline shrink-0 text-spark-text"
               >
-                On the clock
+                Checked in
               </Link>
             ) : null}
           </div>
@@ -1021,7 +1021,7 @@ export default function SparkToday() {
           infoTip={
             isClient
               ? "Live schedule and check-in status across today's activations."
-              : "Live bookings and check-ins for today. Punch edits live under On the clock."
+              : "Live bookings and check-ins for today. Punch edits live under Live Board."
           }
           action={
             !isClient ? (

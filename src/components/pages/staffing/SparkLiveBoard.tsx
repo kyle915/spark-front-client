@@ -81,7 +81,7 @@ const STATUS: Record<
   // `fg` is drawn straight on the page surface (status dot + label), so it
   // has to be the accent itself, which flips with the appearance, not the
   // on-accent ink.
-  clocked_in: { label: "On the clock", fg: "var(--spark-ok-ink)" },
+  clocked_in: { label: "Checked in", fg: "var(--spark-ok-ink)" },
   clocked_out: { label: "Done", fg: "var(--spark-sky, #6db3f2)" },
   no_show: { label: "No-show", fg: "var(--spark-orange)" },
   missed: { label: "Missed", fg: "var(--spark-orange)" },
@@ -976,7 +976,7 @@ const Inner: React.FC<{
                   { id: "all", label: "All", count: filterCounts.all },
                   { id: "late", label: "Late / No-show", count: filterCounts.late },
                   { id: "awaiting", label: "Not in yet", count: filterCounts.awaiting },
-                  { id: "clocked_in", label: "On the clock", count: filterCounts.clocked_in },
+                  { id: "clocked_in", label: "Checked in", count: filterCounts.clocked_in },
                   { id: "done", label: "Done", count: filterCounts.done },
                   { id: "upcoming", label: "Upcoming", count: filterCounts.upcoming },
                 ] as const
@@ -1271,7 +1271,7 @@ export default function SparkLiveBoard() {
     <div className="space-y-5 spark-scale">
       <SparkHubTabs tabs={SCHEDULE_HUB_TABS} ariaLabel="Schedule views" />
       <SparkPageHeader
-        title="On the clock"
+        title="Checked in"
         support={`Who's working right now — ${today}. Live, refreshes automatically.`}
         action={
           <button
