@@ -13,7 +13,7 @@ export const WingspanNotConnected: React.FC<{ message: string }> = ({
     <div className="flex items-start gap-4 flex-wrap">
       <div className="flex-1 min-w-0">
         <p
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-gold)",

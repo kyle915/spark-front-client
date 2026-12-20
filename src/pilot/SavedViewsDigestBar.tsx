@@ -332,7 +332,7 @@ const SavedViewsInner: React.FC<{
                   <span>{v.name}</span>
                   {v.scheduleEnabled ? (
                     <span
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[11px] font-medium"
                       style={{
                         background: isSelected
                           ? "rgba(255,255,255,0.18)"

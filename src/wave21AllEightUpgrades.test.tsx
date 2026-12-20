@@ -195,8 +195,10 @@ describe("Wave 21 — All 8 Platform & Workflow Upgrades", () => {
     expect(campaignSrc).toContain("Show all markets");
 
     const publicReportSrc = readSrc("public/reports/PublicCampaignReport.tsx");
+    const exportMenuSrc = readSrc("public/shared/PublicExportMenu.tsx");
     expect(publicReportSrc).toContain("IntersectionObserver");
-    expect(publicReportSrc).toContain('data-testid="public-report-mobile-export-menu"');
+    expect(publicReportSrc).toContain('menuTestId="public-report-mobile-export-menu"');
+    expect(exportMenuSrc).toContain("data-testid={menuTestId}");
 
     const publicRecapSrc = readSrc("public/recaps/PublicRecap.tsx");
     expect(publicRecapSrc).toContain("extractTopRecapSkuNames");

@@ -338,7 +338,7 @@ const AdminPunchControls: React.FC<Props> = ({
         }}
       >
         <span
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
         >
           {title.toUpperCase()}

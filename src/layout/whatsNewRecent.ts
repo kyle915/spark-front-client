@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20s95o",
+    date: "December 20, 2026",
+    title: "Batch Invoicing, BA Reliability Scorecard & Field Recovery Polish",
+    staffOnly: true,
+    items: [
+      "Batch invoicing & online invoice checkout — Generate multiple brand draft invoices in a single server call with per-brand error isolation, and support secure Stripe Checkout payment links on shared invoices when enabled.",
+      "Unified BA reliability scorecard & field recovery — Added a staff-only Reliability tab inside People combining show-up, on-time, recap timing, drops, flags, and ratings; Live Board highlights shifts checked out over 4 hours with no recap, and check-in warns clearly when phone storage is full.",
+      "Batch AI helpers & leaner frontend — Expanded overnight batch helpers across receipts, consumer mentions, comment insights, and feedback themes while keeping receipt flags off pending brand-view sanitization, and consolidated shared export, date, currency, and chat helpers.",
+    ],
+  },
+  {
     id: "2026-12-20s94o",
     date: "December 20, 2026",
     title: "Critical Reliability Fixes, Weekly Summary Bulk Send & Ops Automation",
@@ -1085,6 +1096,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-20s95o",
+  "2026-12-20s95",
   "2026-12-20s94o",
   "2026-12-20s94",
   "2026-12-20s93o",

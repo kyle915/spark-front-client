@@ -17,8 +17,11 @@ const read = (rel: string) => readFileSync(resolve(ROOT, rel), "utf8");
 describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy", () => {
   it("1. PublicRecap consolidates 7-button header wall into 1 primary + 1 secondary + More menu and uses 4:3 thumbnails", () => {
     const src = read("src/public/recaps/PublicRecap.tsx");
-    expect(src).toContain('aria-label="More options"');
-    expect(src).toContain('aria-label="Recap actions"');
+    const menuSrc = read("src/public/shared/PublicExportMenu.tsx");
+    expect(src).toContain('triggerAriaLabel="More options"');
+    expect(src).toContain('menuAriaLabel="Recap actions"');
+    expect(menuSrc).toContain("aria-label={triggerAriaLabel}");
+    expect(menuSrc).toContain("aria-label={menuAriaLabel}");
     expect(src).toContain("MoreHorizontal");
     expect(src).toContain("Download PDF");
     expect(src).toContain("Book Repeat Demo");

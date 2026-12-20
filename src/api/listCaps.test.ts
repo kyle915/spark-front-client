@@ -60,7 +60,8 @@ describe("list fetch caps (no silent truncation)", () => {
   });
 
   it("recap product pickers request 1000 SKUs, walked by cursor", () => {
-    expect(src("../recap/RecapCustomView.tsx")).toContain("useTenantProducts");
+    expect(src("../recap/RecapCustomView.tsx")).toContain("./RecapCustomPrimitives");
+    expect(src("../recap/RecapCustomPrimitives.tsx")).toContain("useTenantProducts");
     expect(src("../recap/SparkRecapCreate.tsx")).toContain("useTenantProducts");
     const hook = src("../hooks/useTenantProducts.ts");
     expect(hook).toContain("PRODUCT_PICKER_MAX = 1000");

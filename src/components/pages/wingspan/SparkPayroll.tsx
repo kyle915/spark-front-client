@@ -17,6 +17,8 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import useSparkRole from "@/hooks/useSparkRole";
 import { WingspanPayrollPeriodsQuery } from "@/api/queries/WingspanPayrollPeriodsQuery";
 import type { WingspanPayrollPeriodsQuery as WingspanPayrollPeriodsQueryType } from "@api/queries/__generated__/WingspanPayrollPeriodsQuery.graphql";
+import { formatCalendarDate } from "@/utils/calendarDate";
+import { formatUsd } from "@/utils/currencyFormat";
 import { WingspanNotConnected } from "./NotConnected";
 
 type Period = NonNullable<
@@ -24,24 +26,11 @@ type Period = NonNullable<
 >;
 
 const fmtUsd = (n: number | null | undefined) =>
-  typeof n === "number"
-    ? `$${n.toLocaleString("en-US", {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      })}`
-    : "—";
+  formatUsd(n, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
 const fmtDate = (raw: string | null | undefined) => {
   if (!raw) return "—";
-  try {
-    return new Date(raw).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return raw;
-  }
+  return formatCalendarDate(raw) || raw;
 };
 
 const STATUS_CHIP: Record<string, string> = {

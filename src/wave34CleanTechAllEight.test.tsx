@@ -146,11 +146,10 @@ describe("Wave 34 — All 8 Clean-Tech Dashboard, Mobile Reports, Shared Pickers
     expect(fsSrc).not.toContain("const inputStyle =");
   });
 
-  it("4. upgrades FormDatePicker (lazy cally + native popover), FormInputTime (presets + 24h), and FormAddressSearch (combobox)", () => {
+  it("4. upgrades FormDatePicker (lazy DayPicker + native popover), FormInputTime (presets + 24h), and FormAddressSearch (combobox)", () => {
     const datePicker = readRepo("src/shared/FormDatePicker.tsx");
-    expect(datePicker).toContain("ensureCallyLoaded");
-    expect(datePicker).toContain('import("cally")');
-    expect(datePicker).not.toMatch(/^import\s+["']cally["']/m);
+    expect(datePicker).toContain("LazyDayPicker");
+    expect(datePicker).not.toContain("cally");
     expect(datePicker).toContain('popover="auto"');
     expect(datePicker).toContain("popoverTarget={popoverId}");
     expect(datePicker).toContain("dropdown");

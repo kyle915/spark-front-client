@@ -3,7 +3,6 @@ import { useParams } from "react-router";
 import {
   ArrowDownToLine,
   Check,
-  ChevronDown,
   Copy,
   Download,
   ImageDown,
@@ -11,7 +10,6 @@ import {
   Printer,
 } from "lucide-react";
 import { apiOrigin } from "@/api/httpClient";
-import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import CampaignReportView from "@/reports/CampaignReportView";
 import type { CampaignReportData } from "@/reports/CampaignReportView";
 import { buildCampaignFunnel } from "@/reports/campaignFunnel";
@@ -26,6 +24,7 @@ import {
 import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { PublicExportMenu } from "@/public/shared/PublicExportMenu";
 import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
@@ -224,12 +223,10 @@ const PublicCampaignReport: React.FC = () => {
   const [activeSection, setActiveSection] =
     useState<ReportSectionKey>("overview");
   const reportBodyRef = useRef<HTMLDivElement | null>(null);
-  const [mobileExportOpen, setMobileExportOpen] = useState(false);
   const [copiedMenuLink, setCopiedMenuLink] = useState(false);
   const [copiedMenuBrief, setCopiedMenuBrief] = useState(false);
   const menuLinkTimerRef = useRef<number | null>(null);
   const menuBriefTimerRef = useRef<number | null>(null);
-  const mobileExportRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -241,13 +238,6 @@ const PublicCampaignReport: React.FC = () => {
     done: number;
     total: number;
   } | null>(null);
-
-  useDismissableLayer(
-    mobileExportOpen,
-    () => setMobileExportOpen(false),
-    mobileExportRef,
-    { priority: LAYER_PRIORITY.MENU },
-  );
 
   const jumpSections = useMemo(
     () => (report ? buildReportJumpSections(report) : []),
@@ -646,138 +636,90 @@ const PublicCampaignReport: React.FC = () => {
             />
           </div>
 
-          <div ref={mobileExportRef} className="relative sm:hidden">
-            <button
-              type="button"
-              data-testid="public-report-mobile-export-btn"
-              aria-haspopup="menu"
-              aria-expanded={mobileExportOpen}
-              onClick={() => setMobileExportOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-              style={{
-                border: "1px solid var(--recap-border, #e2e4d8)",
-                background: "#ffffff",
-                color: "var(--recap-text, #14160f)",
-              }}
-            >
-              <Download size={13} strokeWidth={1.7} aria-hidden />
-              <span>Export</span>
-              <ChevronDown
-                size={12}
-                strokeWidth={2}
-                className={`transition-transform duration-150 ${mobileExportOpen ? "rotate-180" : ""}`}
-                aria-hidden
-              />
-            </button>
-            {mobileExportOpen ? (
-              <div
-                role="menu"
-                aria-label="Export report actions"
-                data-testid="public-report-mobile-export-menu"
-                className="absolute right-0 mt-1.5 w-52 rounded-xl p-1.5 z-30 space-y-0.5"
-                style={{
-                  background: "#ffffff",
-                  border: "1px solid var(--recap-border, #e2e4d8)",
-                  boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
-                }}
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMobileExportOpen(false);
-                    if (shareUrl && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-                      void navigator.clipboard.writeText(shareUrl).then(() => {
+          <PublicExportMenu
+            triggerTestId="public-report-mobile-export-btn"
+            menuTestId="public-report-mobile-export-menu"
+            menuAriaLabel="Export report actions"
+            menuWidthClassName="w-52"
+            triggerLabel={<span>Export</span>}
+            triggerIcon={<Download size={13} strokeWidth={1.7} aria-hidden />}
+            triggerClassName="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            items={[
+              {
+                key: "copy-link",
+                label: copiedMenuLink ? "Copied" : "Copy link",
+                icon: copiedMenuLink ? (
+                  <Check size={13} strokeWidth={1.75} aria-hidden />
+                ) : (
+                  <Link2 size={13} strokeWidth={1.7} aria-hidden />
+                ),
+                onSelect: () => {
+                  if (shareUrl && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                    void navigator.clipboard
+                      .writeText(shareUrl)
+                      .then(() => {
                         setCopiedMenuLink(true);
                         if (menuLinkTimerRef.current != null) window.clearTimeout(menuLinkTimerRef.current);
                         menuLinkTimerRef.current = window.setTimeout(() => setCopiedMenuLink(false), 1800);
-                      }).catch(() => {});
-                    }
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                  style={{ color: "var(--recap-text, #14160f)" }}
-                >
-                  {copiedMenuLink ? (
-                    <Check size={13} strokeWidth={1.75} aria-hidden />
-                  ) : (
-                    <Link2 size={13} strokeWidth={1.7} aria-hidden />
-                  )}
-                  <span>{copiedMenuLink ? "Copied" : "Copy link"}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMobileExportOpen(false);
-                    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-                      void navigator.clipboard.writeText(executiveBriefText).then(() => {
+                      })
+                      .catch(() => {});
+                  }
+                },
+              },
+              {
+                key: "copy-brief",
+                label: copiedMenuBrief ? "Brief copied" : "Copy brief",
+                icon: copiedMenuBrief ? (
+                  <Check size={13} strokeWidth={1.75} aria-hidden />
+                ) : (
+                  <Copy size={13} strokeWidth={1.7} aria-hidden />
+                ),
+                onSelect: () => {
+                  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                    void navigator.clipboard
+                      .writeText(executiveBriefText)
+                      .then(() => {
                         setCopiedMenuBrief(true);
                         if (menuBriefTimerRef.current != null) window.clearTimeout(menuBriefTimerRef.current);
                         menuBriefTimerRef.current = window.setTimeout(() => setCopiedMenuBrief(false), 1800);
-                      }).catch(() => {});
-                    }
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                  style={{ color: "var(--recap-text, #14160f)" }}
-                >
-                  {copiedMenuBrief ? (
-                    <Check size={13} strokeWidth={1.75} aria-hidden />
-                  ) : (
-                    <Copy size={13} strokeWidth={1.7} aria-hidden />
-                  )}
-                  <span>{copiedMenuBrief ? "Brief copied" : "Copy brief"}</span>
-                </button>
-                {report.events.length > 0 ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMobileExportOpen(false);
-                      handleDownloadActivationsCsv();
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                    style={{ color: "var(--recap-text, #14160f)" }}
-                  >
-                    <Download size={13} strokeWidth={1.7} aria-hidden />
-                    <span>Activations CSV</span>
-                  </button>
-                ) : null}
-                {report.photos.length > 0 ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={Boolean(zipProgress)}
-                    onClick={() => {
-                      setMobileExportOpen(false);
-                      void handleDownloadPhotosZip();
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer disabled:opacity-60"
-                    style={{ color: "var(--recap-text, #14160f)" }}
-                  >
-                    <ImageDown size={13} strokeWidth={1.7} aria-hidden />
-                    <span>
-                      {zipProgress
+                      })
+                      .catch(() => {});
+                  }
+                },
+              },
+              ...(report.events.length > 0
+                ? [
+                    {
+                      key: "csv",
+                      label: "Activations CSV",
+                      icon: <Download size={13} strokeWidth={1.7} aria-hidden />,
+                      onSelect: handleDownloadActivationsCsv,
+                    },
+                  ]
+                : []),
+              ...(report.photos.length > 0
+                ? [
+                    {
+                      key: "photos-zip",
+                      label: zipProgress
                         ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
-                        : `Photos .zip (${report.photos.length})`}
-                    </span>
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMobileExportOpen(false);
-                    window.print();
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                  style={{ color: "var(--recap-text, #14160f)" }}
-                >
-                  <Printer size={13} strokeWidth={1.7} aria-hidden />
-                  <span>Print</span>
-                </button>
-              </div>
-            ) : null}
-          </div>
+                        : `Photos .zip (${report.photos.length})`,
+                      icon: <ImageDown size={13} strokeWidth={1.7} aria-hidden />,
+                      disabled: Boolean(zipProgress),
+                      onSelect: () => {
+                        void handleDownloadPhotosZip();
+                      },
+                    },
+                  ]
+                : []),
+              {
+                key: "print",
+                label: "Print",
+                icon: <Printer size={13} strokeWidth={1.7} aria-hidden />,
+                onSelect: () => window.print(),
+              },
+            ]}
+          />
 
           <a
             href={pdfUrl}

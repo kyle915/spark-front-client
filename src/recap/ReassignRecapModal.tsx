@@ -117,7 +117,7 @@ const Inner: React.FC<Props> = ({
       >
         <div className="p-5" style={{ borderBottom: "1px solid var(--spark-border)" }}>
           <p
-            className="mono text-[10px] mb-1"
+            className="mono text-[11px] mb-1"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
@@ -206,7 +206,7 @@ const Inner: React.FC<Props> = ({
                   <p className="text-sm font-medium truncate">{label}</p>
                   {ev.address && (
                     <p
-                      className="mono text-[10px] truncate"
+                      className="mono text-[11px] truncate"
                       style={{
                         letterSpacing: "0.14em",
                         color: "var(--spark-text-meta)",
@@ -217,7 +217,7 @@ const Inner: React.FC<Props> = ({
                   )}
                 </div>
                 <span
-                  className="mono text-[10px] shrink-0"
+                  className="mono text-[11px] shrink-0"
                   style={{
                     letterSpacing: "0.18em",
                     color: "var(--spark-lime)",

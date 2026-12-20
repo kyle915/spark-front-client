@@ -1020,7 +1020,7 @@ const TalentInner: React.FC = () => {
                             </div>
                             {!b.isActive && (
                               <span
-                                className="mono text-[9px] shrink-0"
+                                className="mono text-[11px] shrink-0"
                                 style={{
                                   letterSpacing: "0.16em",
                                   color: "var(--spark-text-meta)",

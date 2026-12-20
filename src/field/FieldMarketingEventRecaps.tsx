@@ -384,7 +384,7 @@ export default function FieldMarketingEventRecaps({
                       </span>
                       {row.sampleFormat ? (
                         <p
-                          className="text-[10px] whitespace-nowrap"
+                          className="text-[11px] whitespace-nowrap"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {row.sampleFormat}
@@ -392,7 +392,7 @@ export default function FieldMarketingEventRecaps({
                       ) : null}
                       {row.pours != null ? (
                         <p
-                          className="text-[10px] font-medium whitespace-nowrap"
+                          className="text-[11px] font-medium whitespace-nowrap"
                           style={{ color: "var(--spark-text-secondary)" }}
                         >
                           + {row.pours.toLocaleString()} 4oz pours

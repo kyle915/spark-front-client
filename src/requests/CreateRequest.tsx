@@ -56,19 +56,19 @@ const CreateRequestForm = ({
   const rmmClientsData = useLazyLoadQuery<RmmClientsQueryType>(
     RmmClientsQuery,
     { tenantId },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const requestTypesData = useLazyLoadQuery<RequestTypesQueryType>(
     RequestTypesQuery,
     { filters: { tenantId } },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const productTypesData = useLazyLoadQuery<ProductTypesQueryType>(
     ProductTypesQuery,
     { filters: { tenantId } },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const productTypes =
@@ -82,19 +82,19 @@ const CreateRequestForm = ({
       filters: { tenantId, productTypeId: initialProductTypeId },
       first: 100,
     },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const timezonesData = useLazyLoadQuery<TimezonesQueryType>(
     TimezonesQuery,
     {},
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const statesData = useLazyLoadQuery<StatesQueryType>(
     StatesQuery,
     {},
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   // ========================
@@ -196,7 +196,7 @@ const CreateRequestForm = ({
         filters: { tenantId, productTypeId: selectedProductTypeId },
         first: 100,
       },
-      { fetchPolicy: "network-only" },
+      { fetchPolicy: "store-or-network" },
     )
       .toPromise()
       .then((data) => {

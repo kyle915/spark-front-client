@@ -180,6 +180,7 @@ describe("Wave 4 All-Six Spark Upgrades", () => {
     );
     const brandCompare = read("src/components/brandGroup/BrandCompare.tsx");
     const billing = read("src/components/pages/billing/SparkBilling.tsx");
+    const billingModals = read("src/components/pages/billing/SparkBillingModals.tsx");
     const staffing = read("src/components/pages/staffing/SparkStaffingBoard.tsx");
 
     expect(adminHome).toContain('from "@/components/brandGroup/BrandViewSwitch"');
@@ -193,9 +194,10 @@ describe("Wave 4 All-Six Spark Upgrades", () => {
     expect(brandCompare).toContain('lazy(() => import("@/shared/SparkOverlay"))');
     expect(brandCompare).not.toContain('import SparkOverlay from "@/shared/SparkOverlay"');
 
-    expect(billing).toContain('lazy(() => import("@/shared/SparkOverlay"))');
+    expect(billingModals).toContain('lazy(() => import("@/shared/SparkOverlay"))');
     expect(billing).toContain('lazy(() => import("@/shared/SparkConfirm"))');
     expect(billing).not.toContain('import SparkOverlay from "@/shared/SparkOverlay"');
+    expect(billingModals).not.toContain('import SparkOverlay from "@/shared/SparkOverlay"');
 
     expect(staffing).toContain('lazy(() => import("@/shared/SparkOverlay"))');
     expect(staffing).toContain('lazy(() => import("@/requests/InviteBAModal"))');

@@ -1,18 +1,28 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { CheckCircle2, Send } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { Check, CheckCircle2, Copy, Send } from "lucide-react";
 import {
   inkOnAccent,
   safeButtonAccent,
 } from "@/components/pages/checkin/checkinStyles";
 import { pitchApiOrigin } from "./pitchDeckTypes";
 
-type BuyerIntent = "sample_cases" | "expansion_doors" | "buyer_call";
+export type BuyerIntent = "sample_cases" | "expansion_doors" | "buyer_call";
 
-const INTENT_OPTIONS: ReadonlyArray<{
+export interface BuyerNextStepIntentOption {
   value: BuyerIntent;
   label: string;
   placeholder: string;
-}> = [
+  subjectPrefix?: string;
+}
+
+const DEFAULT_INTENT_OPTIONS: ReadonlyArray<BuyerNextStepIntentOption> = [
   {
     value: "sample_cases",
     label: "Request sample cases",
@@ -33,6 +43,7 @@ const INTENT_OPTIONS: ReadonlyArray<{
 const ink = "var(--recap-text, #14160f)";
 const muted = "var(--recap-muted, #5c6154)";
 const border = "var(--recap-border, #e2e4d8)";
+const okInk = "#2b4c08";
 
 export function BuyerNextStepCard({
   kind,
@@ -40,12 +51,42 @@ export function BuyerNextStepCard({
   brandName,
   defaultCompany,
   accentHex = "#14160f",
+  eyebrow = "Next step for retail buyers",
+  eyebrowClassName = "text-[11px] font-semibold uppercase tracking-[0.08em] m-0",
+  heading,
+  description,
+  radiogroupAriaLabel = "Request type",
+  companyPlaceholder = "Whole Foods Market",
+  doorsPlaceholder = "e.g. 45 stores / Northeast region",
+  intentOptions = DEFAULT_INTENT_OPTIONS,
+  credentials,
+  buildCopySummary,
+  cardShadow = "0 1px 3px rgba(20, 22, 15, 0.04)",
+  dataNoPrint = false,
+  footerHint,
 }: {
-  kind: "pitch" | "program" | "recap" | "report";
+  kind: "pitch" | "program" | "recap" | "report" | "store-dossier";
   token: string;
   brandName: string;
   defaultCompany?: string;
   accentHex?: string;
+  eyebrow?: string;
+  eyebrowClassName?: string;
+  heading?: ReactNode;
+  description?: ReactNode;
+  radiogroupAriaLabel?: string;
+  companyPlaceholder?: string;
+  doorsPlaceholder?: string;
+  intentOptions?: ReadonlyArray<BuyerNextStepIntentOption>;
+  credentials?: RequestCredentials;
+  buildCopySummary?: (ctx: {
+    intent: BuyerNextStepIntentOption;
+    note: string;
+    shareUrl: string;
+  }) => string;
+  cardShadow?: string;
+  dataNoPrint?: boolean;
+  footerHint?: ReactNode;
 }) {
   const [intent, setIntent] = useState<BuyerIntent>("sample_cases");
   const [name, setName] = useState("");
@@ -56,25 +97,49 @@ export function BuyerNextStepCard({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+  const summaryTimerRef = useRef<number | null>(null);
   const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const selectedAccentBg = safeButtonAccent(accentHex);
   const selectedAccentInk = inkOnAccent(selectedAccentBg);
 
+  useEffect(() => {
+    return () => {
+      if (summaryTimerRef.current != null) window.clearTimeout(summaryTimerRef.current);
+    };
+  }, []);
+
   const handleRadioKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     let nextIdx: number | null = null;
     if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-      nextIdx = (idx + 1) % INTENT_OPTIONS.length;
+      nextIdx = (idx + 1) % intentOptions.length;
     } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-      nextIdx = (idx - 1 + INTENT_OPTIONS.length) % INTENT_OPTIONS.length;
+      nextIdx = (idx - 1 + intentOptions.length) % intentOptions.length;
     }
     if (nextIdx === null) return;
     e.preventDefault();
-    setIntent(INTENT_OPTIONS[nextIdx].value);
+    setIntent(intentOptions[nextIdx].value);
     radioRefs.current[nextIdx]?.focus();
   };
 
   const activeIntent =
-    INTENT_OPTIONS.find((opt) => opt.value === intent) ?? INTENT_OPTIONS[0];
+    intentOptions.find((opt) => opt.value === intent) ?? intentOptions[0];
+
+  const handleCopySummary = async () => {
+    if (!buildCopySummary) return;
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    const fullBody = buildCopySummary({ intent: activeIntent, note, shareUrl });
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(fullBody);
+        setCopiedSummary(true);
+        if (summaryTimerRef.current != null) window.clearTimeout(summaryTimerRef.current);
+        summaryTimerRef.current = window.setTimeout(() => setCopiedSummary(false), 2200);
+      }
+    } catch {
+      /* clipboard blocked */
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -96,6 +161,7 @@ export function BuyerNextStepCard({
       const endpoint = `${origin}/api/public/${kind}/${encodeURIComponent(token)}/inquiry`;
       const res = await fetch(endpoint, {
         method: "POST",
+        ...(credentials ? { credentials } : {}),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: cleanName,
@@ -131,28 +197,27 @@ export function BuyerNextStepCard({
   return (
     <section
       aria-label="Buyer next steps"
+      {...(dataNoPrint ? { "data-no-print": "true" } : {})}
       className="no-print print:hidden rounded-2xl p-5 sm:p-6 space-y-4"
       style={{
         background: "#ffffff",
         border: `1px solid ${border}`,
-        boxShadow: "0 1px 3px rgba(20, 22, 15, 0.04)",
+        boxShadow: cardShadow,
       }}
     >
       <div className="space-y-1">
-          <p
-            className="text-[11px] font-semibold uppercase tracking-[0.08em] m-0"
-            style={{ color: muted }}
-          >
-            Next step for retail buyers
+          <p className={eyebrowClassName} style={{ color: muted }}>
+            {eyebrow}
           </p>
           <h2
             className="display text-lg sm:text-xl font-semibold m-0"
             style={{ letterSpacing: "-0.02em", color: ink }}
           >
-            Ready to sample {brandName} or expand doors?
+            {heading ?? `Ready to sample ${brandName} or expand doors?`}
           </h2>
           <p className="text-xs sm:text-sm m-0" style={{ color: muted }}>
-            Send a direct request to the {brandName} team — replies go straight to your inbox.
+            {description ??
+              `Send a direct request to the ${brandName} team — replies go straight to your inbox.`}
           </p>
         </div>
 
@@ -163,7 +228,7 @@ export function BuyerNextStepCard({
             style={{
               background: "#ebf3e1",
               border: "1px solid rgba(43, 76, 8, 0.22)",
-              color: "#2b4c08",
+              color: okInk,
             }}
           >
             <div className="flex items-start gap-2.5">
@@ -175,19 +240,40 @@ export function BuyerNextStepCard({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setSentMessage(null)}
-              className="text-xs font-semibold underline underline-offset-2 cursor-pointer"
-              style={{ color: "#2b4c08", background: "transparent", border: "none" }}
-            >
-              Send another request
-            </button>
+            <div className="flex items-center gap-3">
+              {buildCopySummary ? (
+                <button
+                  type="button"
+                  onClick={() => void handleCopySummary()}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                  style={{
+                    background: "#ffffff",
+                    color: ink,
+                    border: `1px solid ${border}`,
+                  }}
+                >
+                  {copiedSummary ? (
+                    <Check size={12.5} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
+                  ) : (
+                    <Copy size={12.5} strokeWidth={1.85} aria-hidden="true" />
+                  )}
+                  <span>{copiedSummary ? "Summary copied" : "Copy inquiry summary"}</span>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setSentMessage(null)}
+                className="text-xs font-semibold underline underline-offset-2 cursor-pointer"
+                style={{ color: okInk, background: "transparent", border: "none" }}
+              >
+                Send another request
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5" noValidate>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Request type">
-              {INTENT_OPTIONS.map((opt, idx) => {
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={radiogroupAriaLabel}>
+              {intentOptions.map((opt, idx) => {
                 const selected = intent === opt.value;
                 return (
                   <button
@@ -264,7 +350,7 @@ export function BuyerNextStepCard({
                   maxLength={120}
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
-                  placeholder="Whole Foods Market"
+                  placeholder={companyPlaceholder}
                   className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
                     background: "#fafaf7",
@@ -283,7 +369,7 @@ export function BuyerNextStepCard({
                   maxLength={40}
                   value={storesCount}
                   onChange={(e) => setStoresCount(e.target.value)}
-                  placeholder="e.g. 45 stores / Northeast region"
+                  placeholder={doorsPlaceholder}
                   className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
                     background: "#fafaf7",
@@ -324,9 +410,29 @@ export function BuyerNextStepCard({
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-[11px]" style={{ color: muted }}>
-                Sent directly to the {brandName} team — no account needed.
-              </span>
+              {buildCopySummary ? (
+                <button
+                  type="button"
+                  onClick={() => void handleCopySummary()}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                  style={{
+                    background: "#ffffff",
+                    color: ink,
+                    border: `1px solid ${border}`,
+                  }}
+                >
+                  {copiedSummary ? (
+                    <Check size={13} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
+                  ) : (
+                    <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
+                  )}
+                  <span>{copiedSummary ? "Summary copied" : "Copy inquiry summary"}</span>
+                </button>
+              ) : (
+                <span className="text-[11px]" style={{ color: muted }}>
+                  {footerHint ?? `Sent directly to the ${brandName} team — no account needed.`}
+                </span>
+              )}
               <button
                 type="submit"
                 disabled={submitting}

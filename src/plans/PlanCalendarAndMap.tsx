@@ -293,7 +293,7 @@ export const PlanCalendarView: React.FC<PlanCalendarViewProps> = ({
                             {formatShortDay(rowDateIso(r))}
                           </span>
                           <span
-                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+                            className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full"
                             style={{
                               background: chMeta.badgeBg,
                               color: chMeta.badgeText,

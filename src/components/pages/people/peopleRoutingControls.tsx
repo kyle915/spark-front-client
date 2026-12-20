@@ -197,7 +197,7 @@ export const DefaultRmmSelector: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
-            className="mono text-[10px] uppercase px-2 py-1 rounded-md shrink-0"
+            className="mono text-[11px] uppercase px-2 py-1 rounded-md shrink-0"
             style={{
               letterSpacing: "0.14em",
               background: selectedPerson

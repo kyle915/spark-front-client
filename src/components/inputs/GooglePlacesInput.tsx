@@ -334,7 +334,7 @@ export default function GooglePlacesInput({
               }
             >
               <div
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{ letterSpacing: "0.18em" }}
               >
                 + USE “{value}” AS TYPED

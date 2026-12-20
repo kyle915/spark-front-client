@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React, { Suspense, lazy, useId, useState } from "react";
 import { Controller } from "react-hook-form";
 import type {
   Control,
@@ -6,19 +6,23 @@ import type {
   Path,
   RegisterOptions,
 } from "react-hook-form";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { extractDatePart } from "@/utils";
 
-let callyPromise: Promise<unknown> | null = null;
+const LazyDayPicker = lazy(
+  () => import("@/components/pages/reports/LazyDayPicker"),
+);
 
-// eslint-disable-next-line react-refresh/only-export-components
-export function ensureCallyLoaded(): Promise<unknown> {
-  if (!callyPromise) {
-    callyPromise = import("cally").catch(() => {
-      callyPromise = null;
+let dayPickerPreloadPromise: Promise<unknown> | null = null;
+
+function preloadDayPicker(): void {
+  if (!dayPickerPreloadPromise) {
+    dayPickerPreloadPromise = import(
+      "@/components/pages/reports/LazyDayPicker"
+    ).catch(() => {
+      dayPickerPreloadPromise = null;
     });
   }
-  return callyPromise;
 }
 
 const DATE_PRESETS: ReadonlyArray<{ label: string; offsetDays: number }> = [
@@ -26,6 +30,21 @@ const DATE_PRESETS: ReadonlyArray<{ label: string; offsetDays: number }> = [
   { label: "Tomorrow", offsetDays: 1 },
   { label: "+7d", offsetDays: 7 },
 ];
+
+const parseLocalDate = (datePart: string | undefined): Date | undefined => {
+  if (!datePart || !/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return undefined;
+  const [year, month, day] = datePart.split("-").map(Number);
+  const parsed = new Date(year, month - 1, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return undefined;
+  }
+  parsed.setHours(0, 0, 0, 0);
+  return parsed;
+};
 
 interface FormDatePickerProps<T extends FieldValues> {
   name: Path<T>;
@@ -49,8 +68,18 @@ export default function FormDatePicker<T extends FieldValues>({
   minDaysFromToday,
 }: FormDatePickerProps<T>) {
   const buttonId = useId();
-  const popoverId = `${name}-popover`;
-  const anchorVar = `--${name}`;
+  const safeId = buttonId.replace(/[^a-zA-Z0-9_-]/g, "");
+  const safeName = String(name).replace(/[^a-zA-Z0-9_-]/g, "-");
+  const popoverId = `${safeName}-${safeId}-popover`;
+  const anchorVar = `--date-${safeName}-${safeId}`;
+
+  const [hasOpened, setHasOpened] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [displayMonth, setDisplayMonth] = useState<Date>(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return today;
+  });
 
   // Rules TypeScript compliance
   const combinedRules: RegisterOptions<T, Path<T>> = {
@@ -94,8 +123,8 @@ export default function FormDatePicker<T extends FieldValues>({
       if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart))
         return "Please select a valid date";
 
-      const [year, month, day] = datePart.split("-").map(Number);
-      const selected = new Date(year, month - 1, day).setHours(0, 0, 0, 0);
+      const selected = parseLocalDate(datePart)?.getTime();
+      if (selected === undefined) return "Please select a valid date";
       const minimumDate = getMinimumDate();
 
       if (!minimumDate) return true;
@@ -130,10 +159,10 @@ export default function FormDatePicker<T extends FieldValues>({
       rules={combinedRules}
       render={({ field, fieldState: { error } }) => {
         const minimumDate = getMinimumDate();
+        const rawPart = field.value ? toDatePart(field.value) : undefined;
         const currentDatePart =
-          field.value && /^\d{4}-\d{2}-\d{2}$/.test(toDatePart(field.value))
-            ? toDatePart(field.value)
-            : undefined;
+          rawPart && /^\d{4}-\d{2}-\d{2}$/.test(rawPart) ? rawPart : undefined;
+        const selectedDate = parseLocalDate(currentDatePart);
 
         return (
           <div className="space-y-1.5 w-full">
@@ -153,16 +182,13 @@ export default function FormDatePicker<T extends FieldValues>({
                 type="button"
                 disabled={disabled}
                 popoverTarget={popoverId}
+                aria-haspopup="dialog"
+                aria-expanded={isOpen}
+                aria-controls={popoverId}
                 aria-invalid={error ? true : undefined}
-                onPointerEnter={() => {
-                  void ensureCallyLoaded();
-                }}
-                onFocus={() => {
-                  void ensureCallyLoaded();
-                }}
-                onClick={() => {
-                  void ensureCallyLoaded();
-                }}
+                onPointerEnter={preloadDayPicker}
+                onFocus={preloadDayPicker}
+                onClick={preloadDayPicker}
                 className={`spark-input w-full min-h-11 rounded-lg px-3.5 pr-12 flex items-center text-left text-sm focus:outline-none tab-num ${
                   disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer"
                 }`}
@@ -207,7 +233,7 @@ export default function FormDatePicker<T extends FieldValues>({
                   <ChevronDown
                     className={`w-4 h-4 transition-transform ${
                       disabled ? "opacity-45" : "opacity-70"
-                    }`}
+                    } ${isOpen ? "rotate-180" : ""}`}
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />
@@ -219,9 +245,17 @@ export default function FormDatePicker<T extends FieldValues>({
             <div
               id={popoverId}
               popover="auto"
+              role="dialog"
+              aria-label={label}
               onToggle={(e) => {
-                if (e.newState === "open") {
-                  void ensureCallyLoaded();
+                const opening = e.newState === "open";
+                setIsOpen(opening);
+                if (opening) {
+                  preloadDayPicker();
+                  setHasOpened(true);
+                  setDisplayMonth(
+                    selectedDate ?? minimumDate ?? getOffsetDate(0),
+                  );
                 }
               }}
               className="dropdown mt-2 w-[calc(100vw-2.5rem)] max-w-full overflow-hidden rounded-xl border p-3 sm:w-[320px]"
@@ -235,40 +269,79 @@ export default function FormDatePicker<T extends FieldValues>({
                 } as React.CSSProperties
               }
             >
-              <calendar-date
-                locale="en"
-                className="cally mx-auto"
-                style={
-                  {
-                    color: "var(--spark-text)",
-                    "--color-accent": "var(--spark-lime)",
-                    "--color-text-on-accent": "var(--spark-on-accent)",
-                  } as React.CSSProperties
-                }
-                value={currentDatePart}
-                min={
-                  minimumDaysFromToday !== null
-                    ? toDatePart(minimumDate ?? new Date())
-                    : undefined
-                }
-                ref={(el: HTMLElement | null) => {
-                  if (el) {
-                    el.onchange = (e: Event) => {
-                      const target = e.target as HTMLInputElement | null;
-                      if (target?.value) {
-                        field.onChange(target.value);
-                        closePopover();
-                      }
-                    };
+              {hasOpened ? (
+                <Suspense
+                  fallback={
+                    <div
+                      className="min-h-[268px] w-full rounded-lg spark-skeleton-bar"
+                      aria-busy="true"
+                      aria-label="Loading calendar"
+                    />
                   }
-                }}
-              >
-                {/* @ts-expect-error - React SVGProps is missing standard 'slot' attribute */}
-                <svg aria-label="Previous" className="fill-current w-4 h-4" slot="previous" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M15.75 19.5 8.25 12l7.5-7.5"></path></svg>
-                {/* @ts-expect-error - React SVGProps is missing standard 'slot' attribute */}
-                <svg aria-label="Next" className="fill-current w-4 h-4" slot="next" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m8.25 4.5 7.5 7.5-7.5 7.5"></path></svg>
-                <calendar-month></calendar-month>
-              </calendar-date>
+                >
+                  <LazyDayPicker
+                    mode="single"
+                    showOutsideDays
+                    selected={selectedDate}
+                    month={displayMonth}
+                    onMonthChange={setDisplayMonth}
+                    disabled={minimumDate ? { before: minimumDate } : undefined}
+                    onSelect={(date) => {
+                      if (!date) return;
+                      field.onChange(toDatePart(date));
+                      closePopover();
+                    }}
+                    className="w-full text-xs tab-num select-none"
+                    classNames={{
+                      root: "w-full",
+                      months: "relative w-full",
+                      month: "w-full space-y-2",
+                      month_caption:
+                        "flex h-8 items-center justify-center px-9 font-semibold text-sm text-[var(--spark-text)]",
+                      caption_label: "text-sm font-semibold",
+                      nav: "pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between",
+                      button_previous:
+                        "pointer-events-auto inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-transparent bg-transparent text-[var(--spark-text-secondary)] transition-colors hover:bg-[var(--spark-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--spark-accent-rgb),0.45)]",
+                      button_next:
+                        "pointer-events-auto inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-transparent bg-transparent text-[var(--spark-text-secondary)] transition-colors hover:bg-[var(--spark-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--spark-accent-rgb),0.45)]",
+                      month_grid: "mt-1 w-full border-collapse",
+                      weekdays: "grid grid-cols-7 mb-1",
+                      weekday:
+                        "py-1 text-center text-[11px] font-medium text-[var(--spark-text-meta)]",
+                      weeks: "space-y-0.5",
+                      week: "grid grid-cols-7",
+                      day: "p-0 text-center",
+                      day_button:
+                        "mx-auto flex h-9 w-full max-w-9 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-xs font-medium text-[var(--spark-text)] transition-colors hover:bg-[var(--spark-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--spark-accent-rgb),0.45)]",
+                      selected:
+                        "[&>button]:bg-[var(--spark-lime)] [&>button]:text-[var(--spark-on-accent)] [&>button]:font-bold [&>button]:hover:bg-[var(--spark-lime)]",
+                      today:
+                        "[&>button]:font-bold [&>button]:underline [&>button]:underline-offset-2",
+                      outside: "opacity-35",
+                      disabled:
+                        "opacity-30 [&>button]:cursor-not-allowed [&>button]:hover:bg-transparent",
+                    }}
+                    components={{
+                      Chevron: ({ orientation }) =>
+                        orientation === "left" ? (
+                          <ChevronLeft
+                            className="h-4 w-4"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ChevronRight
+                            className="h-4 w-4"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        ),
+                    }}
+                  />
+                </Suspense>
+              ) : (
+                <div className="min-h-[268px] w-full" aria-hidden="true" />
+              )}
 
               {/* Footer actions */}
               <div

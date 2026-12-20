@@ -195,7 +195,7 @@ export default function RecapsOpsPopover({
     >
       <div className="flex items-center justify-between px-1 pb-1">
         <span
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{
             letterSpacing: "0.14em",
             color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",

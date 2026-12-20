@@ -228,7 +228,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div>
           <p
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",

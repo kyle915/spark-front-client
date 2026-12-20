@@ -18,7 +18,7 @@ const PreviewDataBadge: React.FC<PreviewDataBadgeProps> = ({
   <span
     title={title}
     data-testid="preview-data-badge"
-    className={`inline-flex items-center rounded-md border border-spark-border bg-spark-surface-2 px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-[0.08em] text-spark-meta whitespace-nowrap ${className}`.trim()}
+    className={`inline-flex items-center rounded-md border border-spark-border bg-spark-surface-2 px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-[0.08em] text-spark-meta whitespace-nowrap ${className}`.trim()}
   >
     {label}
   </span>

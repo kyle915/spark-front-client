@@ -232,10 +232,10 @@ describe("extractProductsSampledTypes, filterProductsByAllowedTypes & splitChoic
   });
 
   it("wires unlisted choice removal and template product-line scoping across RecapCustomView, SparkRecapCreate, and RecapForm", () => {
-    const customView = readFileSync(
-      resolve(__dirname, "./RecapCustomView.tsx"),
-      "utf8",
-    );
+    const customView =
+      readFileSync(resolve(__dirname, "./RecapCustomView.tsx"), "utf8") +
+      "\n" +
+      readFileSync(resolve(__dirname, "./RecapCustomPrimitives.tsx"), "utf8");
     expect(customView).toContain('data-testid="recap-unlisted-choices-box"');
     expect(customView).toContain('data-testid="recap-remove-unlisted-choices-btn"');
     expect(customView).toContain('data-testid="recap-clear-unlisted-samples-btn"');

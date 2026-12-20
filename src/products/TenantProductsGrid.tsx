@@ -337,7 +337,7 @@ const EditProductModal = ({
   const productTypesData = useLazyLoadQuery<ProductTypesQueryType>(
     ProductTypesQuery,
     { filters: { tenantId } },
-    { fetchPolicy: "store-and-network" }
+    { fetchPolicy: "store-or-network" }
   );
 
   const productTypeOptions = useMemo(
@@ -747,7 +747,7 @@ const TenantProductsGridInner = ({
   const productTypesData = useLazyLoadQuery<ProductTypesQueryType>(
     ProductTypesQuery,
     { filters: { tenantId } },
-    { fetchPolicy: "store-and-network" }
+    { fetchPolicy: "store-or-network" }
   );
 
   const countsData = useLazyLoadQuery<TenantProductsGridCountsQueryType>(

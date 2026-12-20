@@ -215,7 +215,7 @@ export default function LegalDocumentView({ doc }: { doc: LegalDocument }) {
               className="spark-card overflow-hidden"
             >
               <div className="border-b border-[var(--spark-border)] px-5 py-4">
-                <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)] mb-1">
+                <p className="mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)] mb-1">
                   {doc.platform}
                 </p>
                 <h2 className="editorial-serif text-lg font-medium leading-tight text-[var(--spark-text)]">
@@ -342,7 +342,7 @@ export default function LegalDocumentView({ doc }: { doc: LegalDocument }) {
                 </nav>
 
                 <div className="space-y-3">
-                  <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
+                  <p className="mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                     Legal Document
                   </p>
                   <h1 className="editorial-serif text-3xl sm:text-4xl font-medium tracking-tight leading-tight text-[var(--spark-text)]">

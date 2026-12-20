@@ -67,6 +67,11 @@ import {
   type StreamBrandChatSource,
 } from "./brandChatStream";
 import {
+  formatEntityChipLabel,
+  formatSessionTimestamp,
+  formatThreadTranscript,
+} from "./chatFormatters";
+import {
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
@@ -405,25 +410,6 @@ function buildScopedTurnEvidenceMeta(opts: {
   return { sources, links: [] };
 }
 
-function formatThreadTranscript(
-  turns: readonly DataTurn[],
-  headerLabel?: string,
-): string {
-  const header = headerLabel ? `Ask Spark — ${headerLabel}` : "Ask Spark";
-  const blocks = turns.map((t, index) => {
-    const q = repairMojibakeText(t.question).trim();
-    const body = repairMojibakeText(
-      (t.ok ? t.answer : t.reason || t.answer) || "",
-    ).trim();
-    const num = index + 1;
-    return [
-      `Q${num}: ${q}`,
-      body ? `A${num}: ${body}` : `A${num}: (No response)`,
-    ].join("\n");
-  });
-  return [header, ...blocks].join("\n\n");
-}
-
 const ADMIN_OPS_STARTER_PROMPTS = [
   "Which brands have unstaffed shifts coming up this weekend?",
   "Show SLA breaches over 72h across all brands right now",
@@ -513,35 +499,6 @@ function scopeCopy(
       return _never;
     }
   }
-}
-
-function formatEntityChipLabel(label: string, url: string): string {
-  const clean = label.trim();
-  if (url.startsWith("/store/") || url.startsWith("/stores/")) {
-    return /^store:/i.test(clean) ? clean : `Store: ${clean}`;
-  }
-  if (url.startsWith("/recap/") || url.startsWith("/recaps/")) {
-    return /^recap:/i.test(clean) ? clean : `Recap: ${clean}`;
-  }
-  if (url.startsWith("/reports/sku-scorecard")) {
-    return /^sku:/i.test(clean) ? clean : `SKU: ${clean}`;
-  }
-  return clean;
-}
-
-function formatSessionTimestamp(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return "";
-  const diffMin = Math.max(0, Math.round((Date.now() - ms) / 60_000));
-  if (diffMin < 1) return "just now";
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  return new Date(ms).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
 }
 
 function CopyReplyButton({ text }: { text: string }) {

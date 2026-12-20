@@ -102,7 +102,7 @@ export default function WalkupCodePanel({ eventUuid }: { eventUuid: string }) {
     >
       <div className="flex items-center justify-between gap-2 mb-1">
         <p
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
         >
           WALK-UP ACCESS
@@ -134,7 +134,7 @@ export default function WalkupCodePanel({ eventUuid }: { eventUuid: string }) {
           </div>
           {expiresAt ? (
             <p
-              className="mono text-[10px] mb-3 text-center"
+              className="mono text-[11px] mb-3 text-center"
               style={{ color: "var(--spark-text-meta)", letterSpacing: "0.08em" }}
             >
               Valid through {new Date(expiresAt).toLocaleDateString()}
@@ -153,7 +153,7 @@ export default function WalkupCodePanel({ eventUuid }: { eventUuid: string }) {
               }}
             >
               <p
-                className="mono text-[10px] mb-1"
+                className="mono text-[11px] mb-1"
                 style={{ letterSpacing: "0.14em", color: "var(--spark-lime)" }}
               >
                 CHECK-IN LINK (NO APP)

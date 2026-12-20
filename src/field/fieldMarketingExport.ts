@@ -1,4 +1,5 @@
 /** CSV for the Torch field-marketing plan. Not scored against a monthly target. */
+import { downloadCsvFile, escapeCsvCell } from "@/utils/csvDownload";
 
 export const TACTIC_ACTIVITIES: Record<string, string[]> = {
   event_activation: ["event_activation", "sponsorship"],
@@ -32,12 +33,6 @@ export function matchesTactic(activity: string, tactic: string): boolean {
   if (!tactic) return true;
   const keys = TACTIC_ACTIVITIES[tactic];
   return keys ? keys.includes(activity) : activity === tactic;
-}
-
-function cell(value: string | number | null | undefined): string {
-  const raw = value == null ? "" : String(value);
-  if (/[",\n]/.test(raw)) return `"${raw.replace(/"/g, '""')}"`;
-  return raw;
 }
 
 export function fieldMarketingCsv(rows: PlanExportRow[]): string {
@@ -89,7 +84,7 @@ export function fieldMarketingCsv(rows: PlanExportRow[]): string {
         row.ambassadorCount || "",
         status,
       ]
-        .map(cell)
+        .map(escapeCsvCell)
         .join(","),
     );
   }
@@ -97,11 +92,5 @@ export function fieldMarketingCsv(rows: PlanExportRow[]): string {
 }
 
 export function downloadCsv(filename: string, csv: string) {
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadCsvFile(filename, csv);
 }

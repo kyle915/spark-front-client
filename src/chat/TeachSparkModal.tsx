@@ -139,7 +139,7 @@ export const TeachSparkModal: React.FC<{
         <div className="flex items-start justify-between gap-3">
           <div>
             <p
-              className="mono text-[10px] uppercase inline-flex items-center gap-1.5"
+              className="mono text-[11px] uppercase inline-flex items-center gap-1.5"
               style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
             >
               <BookMarked size={12} strokeWidth={1.65} /> ADMIN ONLY · TEACH SPARK

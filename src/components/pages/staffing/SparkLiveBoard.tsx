@@ -799,6 +799,134 @@ const LiveBoardCascadeSlot: React.FC<{
   return null;
 };
 
+const STUCK_RECAP_THRESHOLD_MS = 4 * 60 * 60 * 1000;
+
+interface StuckRecapRecoveryRow {
+  key: string;
+  eventUuid: string;
+  shiftLabel: string;
+  brandName: string;
+  baName: string;
+  clockOutAt: string;
+  checkinCode: string | null;
+}
+
+const computeStuckRecapRows = (shifts: Shift[]): StuckRecapRecoveryRow[] => {
+  const nowMs = Date.now();
+  const out: StuckRecapRecoveryRow[] = [];
+  for (const s of shifts) {
+    if (s.pendingApproval) continue;
+    for (const ba of s.assigned) {
+      if (ba.status !== "clocked_out" || ba.pendingApproval || !ba.clockOutAt) {
+        continue;
+      }
+      const outMs = Date.parse(ba.clockOutAt);
+      if (!Number.isFinite(outMs)) continue;
+      if (nowMs - outMs <= STUCK_RECAP_THRESHOLD_MS) continue;
+      out.push({
+        key: `${s.eventUuid}:${ba.ambassadorUuid}`,
+        eventUuid: s.eventUuid,
+        shiftLabel: s.store || s.eventName || "Shift",
+        brandName: s.brandName,
+        baName: ba.name,
+        clockOutAt: ba.clockOutAt,
+        checkinCode: s.checkinCode ?? null,
+      });
+    }
+  }
+  out.sort((a, b) => Date.parse(a.clockOutAt) - Date.parse(b.clockOutAt));
+  return out;
+};
+
+const StuckRecapRecoveryStrip: React.FC<{
+  rows: StuckRecapRecoveryRow[];
+}> = ({ rows }) => {
+  if (rows.length === 0) return null;
+  return (
+    <section
+      data-testid="live-board-stuck-recap-strip"
+      aria-label="Checked out more than 4 hours ago with no recap"
+      className="spark-card p-3.5 sm:p-4 space-y-2.5 mb-4"
+      style={{
+        borderColor: "var(--spark-warn-border, rgba(245, 158, 11, 0.36))",
+        background: "var(--spark-warn-bg, var(--spark-surface))",
+      }}
+    >
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className="chip chip-sm whitespace-nowrap tab-num"
+            style={{
+              color: "var(--spark-warn-badge-ink, var(--spark-gold))",
+              background: "var(--spark-surface)",
+              borderColor: "var(--spark-warn-border, rgba(245, 158, 11, 0.36))",
+            }}
+          >
+            {rows.length}
+          </span>
+          <h2
+            className="text-xs sm:text-sm font-semibold m-0"
+            style={{ color: "var(--spark-text)" }}
+          >
+            Checked out &gt;4h ago · no recap
+          </h2>
+        </div>
+        <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+          Follow up or file on behalf of the ambassador
+        </span>
+      </div>
+      <div className="flex flex-col divide-y divide-[var(--spark-hairline,var(--spark-border))]">
+        {rows.slice(0, 8).map((row) => (
+          <div
+            key={row.key}
+            className="py-2 first:pt-0.5 last:pb-0 flex flex-wrap items-center justify-between gap-2 text-xs"
+          >
+            <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span
+                className="font-semibold truncate"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {row.baName}
+              </span>
+              <span style={{ color: "var(--spark-text-secondary)" }}>
+                {row.shiftLabel}
+              </span>
+              <span className="mono text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                {row.brandName} · out {fmtAgo(row.clockOutAt)}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {row.checkinCode ? (
+                <a
+                  href={checkinUrl(row.checkinCode)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-medium underline underline-offset-2"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  Recap form
+                </a>
+              ) : null}
+              <Link
+                to={`/event/view/${row.eventUuid}`}
+                className="text-xs font-semibold underline underline-offset-2"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Open shift →
+              </Link>
+            </div>
+          </div>
+        ))}
+        {rows.length > 8 ? (
+          <p className="pt-2 m-0 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            +{rows.length - 8} more shift{rows.length - 8 === 1 ? "" : "s"} awaiting recap.
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+};
+
 const Inner: React.FC<{
   refreshKey: number;
   tenantId: string | null;
@@ -871,6 +999,10 @@ const Inner: React.FC<{
 
   const filterCounts = useMemo(
     () => countLiveBoardFilterBuckets(shifts),
+    [shifts],
+  );
+  const stuckRecapRows = useMemo(
+    () => computeStuckRecapRows(shifts),
     [shifts],
   );
   const visibleShifts = useMemo(
@@ -962,6 +1094,7 @@ const Inner: React.FC<{
       {staffTools ? (
         <NoShowCascadeAlertsPanel alerts={cascadeAlerts} onResolved={bump} />
       ) : null}
+      <StuckRecapRecoveryStrip rows={stuckRecapRows} />
       {shifts.length > 0 ? (
         <div className="space-y-3 mb-4">
           <div className="flex items-center justify-between gap-3 flex-wrap">

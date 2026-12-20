@@ -84,7 +84,7 @@ class ErrorBoundary extends Component<Props, State> {
         style={{ marginTop: "4vh" }}
       >
         <p
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{ letterSpacing: "0.18em", color: "var(--spark-orange)" }}
         >
           SOMETHING WENT WRONG

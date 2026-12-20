@@ -60,7 +60,7 @@ const Inner: React.FC<{
       <div className="flex items-end justify-between mb-4 flex-wrap gap-2">
         <div>
           <p
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
@@ -76,7 +76,7 @@ const Inner: React.FC<{
           </h2>
         </div>
         <p
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
         >
           BY APPROVED REACH
@@ -112,7 +112,7 @@ const Inner: React.FC<{
               {fmt(r.reach)}
             </span>
             <span
-              className="mono text-[10px] w-12 text-right"
+              className="mono text-[11px] w-12 text-right"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {r.pct}%

@@ -92,7 +92,7 @@ import { LeafTabs } from "@/motion/LeafTabs";
 import {
   ProgramPerformanceStage,
 } from "@/components/charts/ProgramPerformanceStage";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Link2 } from "lucide-react";
 import {
   computeSnapshotHorizon,
   horizonComparisonShortLabel,
@@ -213,6 +213,131 @@ function parseClientHorizonParam(
     return clean;
   }
   return null;
+}
+
+type ExecDatePreset = "mtd" | "qtd" | "ytd" | "full";
+
+const EXEC_DATE_PRESETS: ReadonlyArray<{ key: ExecDatePreset; label: string }> = [
+  { key: "mtd", label: "MTD" },
+  { key: "qtd", label: "QTD" },
+  { key: "ytd", label: "YTD" },
+  { key: "full", label: "Full Program" },
+];
+
+function parseExecPresetParam(raw: string | null | undefined): ExecDatePreset | null {
+  const clean = (raw ?? "").trim().toLowerCase();
+  if (clean === "mtd" || clean === "qtd" || clean === "ytd" || clean === "full") {
+    return clean;
+  }
+  return null;
+}
+
+function readExecPresetFromUrl(): ExecDatePreset | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return parseExecPresetParam(params.get("preset"));
+  } catch {
+    return null;
+  }
+}
+
+function execPresetStorageKey(userKey: string, tenantKey: string): string {
+  return `spark:client-exec-preset:${userKey}:${tenantKey}`;
+}
+
+function readStoredExecPreset(storageKey: string): ExecDatePreset | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return parseExecPresetParam(window.localStorage.getItem(storageKey));
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredExecPreset(storageKey: string, next: ExecDatePreset | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (next) window.localStorage.setItem(storageKey, next);
+    else window.localStorage.removeItem(storageKey);
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+function presetToHorizon(preset: ExecDatePreset): ClientSnapshotHorizon {
+  if (preset === "mtd") return "30d";
+  if (preset === "qtd") return "90d";
+  return "ytd";
+}
+
+function computeExecPresetWindow(
+  preset: ExecDatePreset,
+  now: Date = new Date(),
+): SnapshotHorizonWindow {
+  const end = startOfDay(now);
+  let start: Date;
+  let heading: string;
+  if (preset === "mtd") {
+    start = new Date(end.getFullYear(), end.getMonth(), 1);
+    heading = "Month to date";
+  } else if (preset === "qtd") {
+    const qStartMonth = Math.floor(end.getMonth() / 3) * 3;
+    start = new Date(end.getFullYear(), qStartMonth, 1);
+    heading = "Quarter to date";
+  } else if (preset === "ytd") {
+    start = new Date(end.getFullYear(), 0, 1);
+    heading = "Year to date";
+  } else {
+    start = new Date(end.getFullYear() - 3, 0, 1);
+    heading = "Full program";
+  }
+  const startDate = isoDay(start);
+  const endDate = isoDay(end);
+  const prior = computePriorDateWindow(startDate, endDate);
+  const upcomingEnd = new Date(end);
+  upcomingEnd.setDate(end.getDate() + 90);
+  if (!prior) {
+    return {
+      startDate,
+      endDate,
+      priorStart: startDate,
+      priorEnd: startDate,
+      spanDays: 30,
+      heading,
+      priorLabel: "prior window",
+      priorRangeDisplay: "",
+      upcomingEndDate: isoDay(upcomingEnd),
+    };
+  }
+  const fmtSpan = (a: string, b: string) => {
+    const [sy, sm, sd] = a.split("-").map(Number);
+    const [ey, em, ed] = b.split("-").map(Number);
+    if (!sy || !sm || !sd || !ey || !em || !ed) return "";
+    const sameYear = sy === ey;
+    const sStr = new Date(sy, sm - 1, sd).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      ...(sameYear ? {} : { year: "numeric" }),
+    });
+    const eStr = new Date(ey, em - 1, ed).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      ...(sameYear ? {} : { year: "numeric" }),
+    });
+    return `${sStr} – ${eStr}`;
+  };
+  return {
+    startDate,
+    endDate,
+    priorStart: prior.startDate,
+    priorEnd: prior.endDate,
+    spanDays: prior.spanDays,
+    heading,
+    priorLabel: `prior ${prior.spanDays}d`,
+    priorRangeDisplay: fmtSpan(prior.startDate, prior.endDate),
+    upcomingEndDate: isoDay(upcomingEnd),
+  };
 }
 
 function readClientHorizonFromUrl(): ClientSnapshotHorizon | null {
@@ -638,7 +763,12 @@ const ClientInner: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
-  const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
+  const { tenantId, tenantSlug, tenantMeta, user } = useAuthStore();
+  const userStorageKey = String(user?.uuid || user?.id || user?.email || "anon");
+  const presetStorageKey = useMemo(
+    () => execPresetStorageKey(userStorageKey, String(tenantId ?? "default")),
+    [userStorageKey, tenantId],
+  );
   const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const { program, choose } = useDashboardProgram(torch);
   const counts = useSidebarCounts();
@@ -766,24 +896,70 @@ const ClientInner: React.FC = () => {
   const initialUrlHorizonRef = useRef<ClientSnapshotHorizon | null>(
     readClientHorizonFromUrl(),
   );
+  const initialUrlPresetRef = useRef<ExecDatePreset | null>(
+    readExecPresetFromUrl(),
+  );
+  const [execPreset, setExecPreset] = useState<ExecDatePreset | null>(() => {
+    if (initialUrlPresetRef.current) return initialUrlPresetRef.current;
+    if (initialUrlHorizonRef.current) return null;
+    return readStoredExecPreset(presetStorageKey);
+  });
+  const presetHydratedKeyRef = useRef(presetStorageKey);
+  useEffect(() => {
+    if (presetHydratedKeyRef.current === presetStorageKey) return;
+    presetHydratedKeyRef.current = presetStorageKey;
+    const urlPreset = readExecPresetFromUrl();
+    if (urlPreset) {
+      setExecPreset(urlPreset);
+      return;
+    }
+    if (readClientHorizonFromUrl()) {
+      setExecPreset(null);
+      return;
+    }
+    setExecPreset(readStoredExecPreset(presetStorageKey));
+  }, [presetStorageKey]);
+
   const [horizon, setHorizon] = useState<ClientSnapshotHorizon>(() => {
+    if (initialUrlPresetRef.current) {
+      return presetToHorizon(initialUrlPresetRef.current);
+    }
     if (initialUrlHorizonRef.current) return initialUrlHorizonRef.current;
+    const savedPreset = readStoredExecPreset(presetStorageKey);
+    if (savedPreset) return presetToHorizon(savedPreset);
     return storedPeriod ? periodToClientHorizon(storedPeriod) : "30d";
   });
   const [isHorizonPending, startHorizonTransition] = useTransition();
+  const [snapshotShared, setSnapshotShared] = useState(false);
+  const shareTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current != null) {
+        window.clearTimeout(shareTimerRef.current);
+        shareTimerRef.current = null;
+      }
+    };
+  }, []);
   const [purchaseIntentSummary, setPurchaseIntentSummary] =
     useState<ClientPurchaseIntentSummary | null>(null);
-  const syncHorizonUrl = useCallback((next: ClientSnapshotHorizon) => {
-    if (typeof window === "undefined") return;
-    try {
-      const url = new URL(window.location.href);
-      if (url.searchParams.get("horizon") === next) return;
-      url.searchParams.set("horizon", next);
-      window.history.replaceState(null, "", url.toString());
-    } catch {
-      /* ignore history errors in non-browser environments */
-    }
-  }, []);
+  const syncHorizonUrl = useCallback(
+    (next: ClientSnapshotHorizon, nextPreset?: ExecDatePreset | null) => {
+      if (typeof window === "undefined") return;
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("horizon", next);
+        if (nextPreset === null) {
+          url.searchParams.delete("preset");
+        } else if (nextPreset) {
+          url.searchParams.set("preset", nextPreset);
+        }
+        window.history.replaceState(null, "", url.toString());
+      } catch {
+        /* ignore history errors in non-browser environments */
+      }
+    },
+    [],
+  );
   const prevStoredPeriodRef = useRef(storedPeriod);
   useEffect(() => {
     const urlHorizon = initialUrlHorizonRef.current;
@@ -800,22 +976,40 @@ const ClientInner: React.FC = () => {
       storedPeriod === "90d" ||
       storedPeriod === "ytd"
     ) {
+      setExecPreset(null);
+      writeStoredExecPreset(presetStorageKey, null);
       startHorizonTransition(() => {
         setHorizon((prev) => (prev === storedPeriod ? prev : storedPeriod));
       });
-      syncHorizonUrl(storedPeriod);
+      syncHorizonUrl(storedPeriod, null);
     }
-  }, [storedPeriod, syncHorizonUrl]);
+  }, [storedPeriod, syncHorizonUrl, presetStorageKey]);
   const handleHorizonChange = useCallback(
     (next: ClientSnapshotHorizon) => {
       prevStoredPeriodRef.current = next;
       useReportingPeriodStore.getState().setPeriod(next);
-      syncHorizonUrl(next);
+      setExecPreset(null);
+      writeStoredExecPreset(presetStorageKey, null);
+      syncHorizonUrl(next, null);
       startHorizonTransition(() => {
         setHorizon(next);
       });
     },
-    [syncHorizonUrl],
+    [syncHorizonUrl, presetStorageKey],
+  );
+  const handleExecPresetChange = useCallback(
+    (next: ExecDatePreset) => {
+      const nextHorizon = presetToHorizon(next);
+      prevStoredPeriodRef.current = nextHorizon;
+      useReportingPeriodStore.getState().setPeriod(nextHorizon);
+      setExecPreset(next);
+      writeStoredExecPreset(presetStorageKey, next);
+      syncHorizonUrl(nextHorizon, next);
+      startHorizonTransition(() => {
+        setHorizon(nextHorizon);
+      });
+    },
+    [syncHorizonUrl, presetStorageKey],
   );
   const handlePurchaseIntentChange = useCallback(
     (next: ClientPurchaseIntentSummary | null) => {
@@ -849,8 +1043,11 @@ const ClientInner: React.FC = () => {
   );
 
   const horizonWindow = useMemo(
-    () => computeSnapshotHorizon(horizon),
-    [horizon],
+    () =>
+      execPreset
+        ? computeExecPresetWindow(execPreset)
+        : computeSnapshotHorizon(horizon),
+    [execPreset, horizon],
   );
   const horizonDays: ClientAheadHorizon = lookaheadDaysForHorizon(horizon);
 
@@ -922,6 +1119,43 @@ const ClientInner: React.FC = () => {
       eventsRun: stageActivityForTenant?.eventsRun ?? 0,
       weeklySummary: weeklySummaryForTenant,
     });
+
+  const handleShareExecutiveSnapshot = useCallback(async () => {
+    if (typeof window === "undefined") return;
+    let shareUrl = window.location.href;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("horizon", horizon);
+      if (execPreset) url.searchParams.set("preset", execPreset);
+      else url.searchParams.delete("preset");
+      shareUrl = url.toString();
+    } catch {
+      /* fall back to raw location.href */
+    }
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(shareUrl);
+      setSnapshotShared(true);
+      if (shareTimerRef.current != null) window.clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = window.setTimeout(() => {
+        setSnapshotShared(false);
+        shareTimerRef.current = null;
+      }, 2000);
+      useAlertStore
+        .getState()
+        .showAlert("Executive snapshot link copied.", "success");
+    } catch {
+      setSnapshotShared(false);
+      useAlertStore
+        .getState()
+        .showAlert(
+          "Couldn't copy snapshot link — copy the URL from your browser bar.",
+          "warning",
+        );
+    }
+  }, [horizon, execPreset]);
 
   const handleCopyExecutiveSummary = useCallback(async () => {
     const title = brandLabel || "Program";
@@ -1103,9 +1337,36 @@ const ClientInner: React.FC = () => {
                     onChange={handleHorizonChange}
                     options={SNAPSHOT_HORIZON_OPTIONS}
                   />
+                  <div
+                    role="group"
+                    aria-label="Saved date presets"
+                    data-testid="client-exec-date-presets"
+                    className="inline-flex flex-wrap items-center gap-1"
+                  >
+                    {EXEC_DATE_PRESETS.map((opt) => {
+                      const active = execPreset === opt.key;
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => handleExecPresetChange(opt.key)}
+                          className={`px-2 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer whitespace-nowrap border ${
+                            active
+                              ? "bg-spark-surface-2 text-spark-text border-spark-text"
+                              : "bg-transparent text-spark-meta border-spark-hairline hover:text-spark-text hover:border-spark-border"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <span className="text-xs font-medium tab-num text-spark-meta">
-                    {horizonComparisonShortLabel(horizon)}
-                    {horizonWindow.priorRangeDisplay ? (
+                    {execPreset
+                      ? `${horizonWindow.heading} (${horizonWindow.startDate} – ${horizonWindow.endDate})`
+                      : horizonComparisonShortLabel(horizon)}
+                    {!execPreset && horizonWindow.priorRangeDisplay ? (
                       <span className="hidden sm:inline">
                         {" "}
                         ({horizonWindow.priorRangeDisplay})
@@ -1208,6 +1469,22 @@ const ClientInner: React.FC = () => {
                       ) : null}
                     </div>
                   ) : null}
+                  <button
+                    type="button"
+                    data-testid="share-executive-snapshot-btn"
+                    onClick={() => void handleShareExecutiveSnapshot()}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:bg-spark-surface-2 bg-transparent text-spark-secondary border border-spark-border whitespace-nowrap"
+                    title="Copy a link to this filtered dashboard view"
+                  >
+                    {snapshotShared ? (
+                      <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    <span>
+                      {snapshotShared ? "Snapshot copied" : "Share executive snapshot"}
+                    </span>
+                  </button>
                   <PresentModeControl
                     extraControls={presentHorizonControls}
                     onCopySummary={handleCopyExecutiveSummary}
@@ -1219,9 +1496,15 @@ const ClientInner: React.FC = () => {
               <div
                 className={`space-y-4 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
               >
-                {/* 2. Performance Metrics & Interactive Chart right at the top (zero scroll on laptop/mobile) */}
+                {/* 01 · Scoreboard: Performance Metrics & Interactive Chart right at the top */}
                 {tenantId ? (
-                  <div id="performance" className="scroll-mt-16">
+                  <div id="performance" className="scroll-mt-16 space-y-1.5">
+                    <p
+                      data-testid="client-step-scoreboard"
+                      className="text-[11px] font-semibold uppercase tracking-[0.14em] text-spark-meta m-0"
+                    >
+                      01 · Scoreboard
+                    </p>
                     <ProgramPerformanceStage
                       tenantId={tenantId}
                       startDate={horizonWindow.startDate}
@@ -1317,14 +1600,20 @@ const ClientInner: React.FC = () => {
                   ) : null}
                 </div>
 
-                {/* 4. Recommended Actions: live shifts, OOS/reorder/competitor signals & store insights */}
+                {/* 02 · Next Actions: live shifts, OOS/reorder/competitor signals & store insights */}
                 {tenantId ? (
                   <section
                     id="recommended-actions"
                     data-testid="client-home-recommended-actions"
                     aria-label="Recommended actions and field signals"
-                    className="space-y-3.5 scroll-mt-16"
+                    className="space-y-2.5 scroll-mt-16"
                   >
+                    <p
+                      data-testid="client-step-next-actions"
+                      className="text-[11px] font-semibold uppercase tracking-[0.14em] text-spark-meta m-0"
+                    >
+                      02 · Next Actions
+                    </p>
                     <div className="client-alert-slot-live empty:hidden">
                       <ErrorBoundary fallback={null}>
                         <Suspense fallback={null}>
@@ -1342,6 +1631,47 @@ const ClientInner: React.FC = () => {
                         />
                       </Suspense>
                     </ErrorBoundary>
+                  </section>
+                ) : null}
+
+                {/* 03 · Approved Recaps: direct entry to client-visible approved recaps & field proof */}
+                {tenantId ? (
+                  <section
+                    id="approved-recaps"
+                    data-testid="client-step-approved-recaps"
+                    aria-label="Approved recaps"
+                    className="space-y-2"
+                  >
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-spark-meta m-0">
+                      03 · Approved Recaps
+                    </p>
+                    <div className="spark-card px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <h2 className="text-sm font-semibold m-0 text-spark-text tracking-[-0.01em]">
+                          Approved Recaps &amp; Field Proof
+                        </h2>
+                        <p className="text-xs mt-0.5 m-0 text-spark-meta">
+                          Verified visit recaps and photography ready to share with buyers and leadership.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => navigate("/recaps/list?approved=true")}
+                          className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-85 bg-spark-surface-2 text-spark-text border border-spark-border"
+                        >
+                          <span>View approved recaps</span>
+                          <ArrowRight size={12.5} strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate("/photos")}
+                          className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 bg-transparent text-spark-secondary border border-spark-hairline"
+                        >
+                          <span>Photo gallery</span>
+                        </button>
+                      </div>
+                    </div>
                   </section>
                 ) : null}
 

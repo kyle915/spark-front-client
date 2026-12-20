@@ -976,7 +976,7 @@ const RecapsListFetched: React.FC<
       ) : null}
       {loadingMore ? (
         <p
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{
             letterSpacing: "0.16em",
             color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
@@ -1059,7 +1059,7 @@ const RecapsListFetched: React.FC<
                 {filterChips.map((chip) => (
                   <span
                     key={chip.key}
-                    className="mono text-[10px] px-2.5 py-1.5 rounded-full"
+                    className="mono text-[11px] px-2.5 py-1.5 rounded-full"
                     style={{
                       letterSpacing: "0.12em",
                       color: "var(--spark-ok-ink)",
@@ -1073,7 +1073,7 @@ const RecapsListFetched: React.FC<
                 <button
                   type="button"
                   onClick={onClearFilters}
-                  className="mono text-[10px] px-2.5 py-1.5 rounded-full font-semibold cursor-pointer"
+                  className="mono text-[11px] px-2.5 py-1.5 rounded-full font-semibold cursor-pointer"
                   style={{
                     letterSpacing: "0.12em",
                     color: "var(--spark-on-accent)",

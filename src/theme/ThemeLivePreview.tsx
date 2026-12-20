@@ -363,7 +363,7 @@ export function ThemeLivePreview({
               </div>
 
               <span
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
                 style={{
                   background: "rgba(63, 92, 18, 0.11)",
                   color: "#2B4C08",

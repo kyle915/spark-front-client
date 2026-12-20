@@ -33,6 +33,7 @@ import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { CountReel } from "@/motion/CountReel";
 import { KpiDeltaBadge, StudioKpiSkeleton } from "@/motion/StudioKpiCard";
+import { downloadCsvFile } from "@/utils/csvDownload";
 import { SavedViewsDigestBar } from "@/pilot/SavedViewsDigestBar";
 import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
 import type { TenantSkuScorecardQuery as TenantSkuScorecardQueryType } from "@api/queries/__generated__/TenantSkuScorecardQuery.graphql";
@@ -108,16 +109,6 @@ function sentimentChipClass(sentiment: string): string {
   if (s === "mixed") return "chip chip-sm chip-gold";
   if (s === "negative") return "chip chip-sm chip-orange";
   return "chip chip-sm chip-muted";
-}
-
-function downloadCsvFile(filename: string, csvText: string) {
-  const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 const ScorecardSkeleton: React.FC = () => (

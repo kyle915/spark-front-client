@@ -170,7 +170,7 @@ export default function ShareRecapsBulkModal({
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <p
-            className="mono text-[10px] mb-1"
+            className="mono text-[11px] mb-1"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
@@ -211,7 +211,7 @@ export default function ShareRecapsBulkModal({
           {/* Public links + copy */}
           <div>
             <p
-              className="mono text-[10px] mb-2"
+              className="mono text-[11px] mb-2"
               style={{
                 letterSpacing: "0.18em",
                 color: "var(--spark-lime)",
@@ -252,7 +252,7 @@ export default function ShareRecapsBulkModal({
           {/* Email them */}
           <div>
             <p
-              className="mono text-[10px] mb-2"
+              className="mono text-[11px] mb-2"
               style={{
                 letterSpacing: "0.18em",
                 color: "var(--spark-lime)",

@@ -49,7 +49,10 @@ describe("Wave 10 Ship Verification (All 8 Upgrades)", () => {
   });
 
   it("supports cross-brand/archived SKU cleanup, Save & Approve, and Back return paths in Recap reviewers", () => {
-    const custom = read("recap/RecapCustomView.tsx");
+    const custom =
+      read("recap/RecapCustomView.tsx") +
+      "\n" +
+      read("recap/RecapCustomPrimitives.tsx");
     expect(custom).toContain("Cross-brand / Unlisted");
     expect(custom).toContain("Save & Approve");
     expect(custom).toContain("location.state");
@@ -69,7 +72,10 @@ describe("Wave 10 Ship Verification (All 8 Upgrades)", () => {
     expect(stream).toContain("fallbackEligible");
     expect(stream).toContain("stream_interrupted");
 
-    const panel = read("components/ai/BrandChatPanel.tsx");
+    const panel =
+      read("components/ai/BrandChatPanel.tsx") +
+      "\n" +
+      read("components/ai/chatFormatters.ts");
     expect(panel).toContain('"/store/"');
     expect(panel).toContain('"/recap/"');
     expect(panel).toContain("AskSparkTerritoryPill");

@@ -255,7 +255,7 @@ export function SparkMapPopoverShell({
         <div className="min-w-0">
           {eyebrow ? (
             <div
-              className="text-[10px] font-semibold uppercase tracking-[0.12em] mb-0.5"
+              className="text-[11px] font-semibold uppercase tracking-[0.12em] mb-0.5"
               style={{ color: palette.meta }}
             >
               {eyebrow}

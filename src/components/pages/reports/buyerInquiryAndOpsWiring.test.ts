@@ -39,12 +39,15 @@ describe("Buyer inquiry pipeline statuses & Store Dossier inquiry form", () => {
 
   it("replaces mailto fallback in PublicStoreDossier with inline POST inquiry form and keeps copy summary", () => {
     const src = read("src/public/store/PublicStoreDossier.tsx");
+    const cardSrc = read("src/public/pitch/BuyerNextStepCard.tsx");
     expect(src).not.toContain("mailto:");
     expect(src).not.toContain("staffing@igniteproductions.co");
     expect(src).toContain("/api/public/store-dossier/");
-    expect(src).toContain("/inquiry");
-    expect(src).toContain("Copy inquiry summary");
-    expect(src).toContain("storesCount");
+    expect(src).toContain('kind="store-dossier"');
+    expect(cardSrc).toContain("/api/public/${kind}/");
+    expect(cardSrc).toContain("/inquiry");
+    expect(cardSrc).toContain("Copy inquiry summary");
+    expect(cardSrc).toContain("storesCount");
   });
 
   it("queries and updates buyer inquiry pipeline statuses in dashboard strip and proof pack sheet", () => {

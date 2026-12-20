@@ -666,7 +666,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                               <span className="block truncate">{label}</span>
                               {(when || ev.address) && (
                                 <span
-                                  className="block truncate mono text-[10px] mt-0.5"
+                                  className="block truncate mono text-[11px] mt-0.5"
                                   style={{
                                     color: "var(--spark-text-meta)",
                                     letterSpacing: "0.04em",
@@ -684,7 +684,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                                   (re-imports after a bad parse are legit). */}
                               {filed && (
                                 <span
-                                  className="chip shrink-0 mono text-[9px]"
+                                  className="chip shrink-0 mono text-[11px]"
                                   style={{
                                     display: "inline-flex",
                                     color: "var(--spark-ok-ink)",

@@ -159,7 +159,7 @@ export const CloseSalesAssistCard: React.FC<{
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <p
-            className="mono text-[10px] inline-flex items-center gap-1.5"
+            className="mono text-[11px] inline-flex items-center gap-1.5"
             style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
           >
             <Briefcase size={11} /> CLOSE CRM &amp; RENEWAL ASSIST
@@ -324,7 +324,7 @@ export const CloseSalesAssistCard: React.FC<{
       {brandDrafts.length > 0 ? (
         <div className="space-y-2.5">
           <p
-            className="mono text-[10px] inline-flex items-center gap-1.5"
+            className="mono text-[11px] inline-flex items-center gap-1.5"
             style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
           >
             <Briefcase size={11} strokeWidth={1.65} /> RECENT AI RENEWAL &amp; QBR DRAFTS ({brandDrafts.length})

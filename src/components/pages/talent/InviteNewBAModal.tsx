@@ -89,7 +89,7 @@ export default function InviteNewBAModal({ onClose, onInvited }: Props) {
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <p
-            className="mono text-[10px] mb-1"
+            className="mono text-[11px] mb-1"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",

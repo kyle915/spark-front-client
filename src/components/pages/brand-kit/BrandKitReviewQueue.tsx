@@ -154,7 +154,7 @@ export const BrandKitReviewQueue: React.FC<{
                       </div>
                       <div className="md:col-span-5">
                         <span
-                          className="block text-[10px] uppercase tracking-wide mb-0.5"
+                          className="block text-[11px] uppercase tracking-wide mb-0.5"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           Live to BAs
@@ -168,7 +168,7 @@ export const BrandKitReviewQueue: React.FC<{
                       </div>
                       <div className="md:col-span-5">
                         <span
-                          className="block text-[10px] uppercase tracking-wide mb-0.5"
+                          className="block text-[11px] uppercase tracking-wide mb-0.5"
                           style={{ color: "var(--spark-ok-ink)" }}
                         >
                           Proposed

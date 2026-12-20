@@ -124,7 +124,7 @@ export default function NotificationBell() {
         {unread > 0 && (
           <span
             data-testid="notification-bell-badge"
-            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-md text-[10px] font-bold tab-num flex items-center justify-center"
+            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-md text-[11px] font-bold tab-num flex items-center justify-center"
             style={{
               background: "var(--spark-badge-alert-bg, #c2410c)",
               color: "var(--spark-badge-alert-ink, #ffffff)",

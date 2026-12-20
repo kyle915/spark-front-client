@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import {
   Archive,
@@ -6,27 +6,25 @@ import {
   ArrowUp,
   ArrowUpDown,
   Check,
-  CheckCircle2,
-  ChevronDown,
   Copy,
   Download,
   Link2,
   Printer,
-  Send,
 } from "lucide-react";
 import { apiOrigin } from "@/api/httpClient";
-import {
-  inkOnAccent,
-  safeButtonAccent,
-} from "@/components/pages/checkin/checkinStyles";
-import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { PublicExportMenu } from "@/public/shared/PublicExportMenu";
+import {
+  BuyerNextStepCard,
+  type BuyerNextStepIntentOption,
+} from "@/public/pitch/BuyerNextStepCard";
 import {
   downloadCsvFile,
-  escapeCsvCell,
   sanitizeCsvFilename,
-} from "@/public/pitch/pitchCsvExport";
+  toCsvLines,
+} from "@/utils/csvDownload";
+import { formatUsd } from "@/utils/currencyFormat";
 import {
   buildRecapPhotosZipFilename,
   downloadRecapPhotosZip,
@@ -309,9 +307,7 @@ function buildStoreDossierCsv(
     }
   }
 
-  return rows
-    .map((r) => r.map(escapeCsvCell).join(","))
-    .join("\r\n");
+  return toCsvLines(rows);
 }
 
 function buildStoreBriefWithRebates(
@@ -326,10 +322,7 @@ function buildStoreBriefWithRebates(
     `${store.rebates.validated.toLocaleString("en-US")} validated`,
     `${store.rebates.paid.toLocaleString("en-US")} paid`,
     store.rebates.receiptPurchaseTotal != null
-      ? `$${store.rebates.receiptPurchaseTotal.toLocaleString("en-US", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })} receipt volume`
+      ? `${formatUsd(store.rebates.receiptPurchaseTotal)} receipt volume`
       : null,
     store.rebates.redemptionRatePct != null
       ? `${store.rebates.redemptionRatePct.toFixed(1)}% redemption rate`
@@ -359,423 +352,26 @@ const DossierSortIcon: React.FC<{ active: boolean; dir: "asc" | "desc" }> = ({
   );
 };
 
-type StoreBuyerIntent = "sample_cases" | "expansion_doors" | "buyer_call";
-
-const STORE_INTENT_OPTIONS: ReadonlyArray<{
-  value: StoreBuyerIntent;
-  label: string;
-  subjectPrefix: string;
-  bodyHint: string;
-}> = [
+const STORE_INTENT_OPTIONS: ReadonlyArray<BuyerNextStepIntentOption> = [
   {
     value: "sample_cases",
     label: "Request sample cases",
     subjectPrefix: "Buyer sample case request",
-    bodyHint: "Which flavors, pack sizes, or distribution centers should we send samples to?",
+    placeholder: "Which flavors, pack sizes, or distribution centers should we send samples to?",
   },
   {
     value: "expansion_doors",
     label: "Expand to more doors",
     subjectPrefix: "Door expansion inquiry",
-    bodyHint: "Share target regions, reset timing, or additional stores in this banner…",
+    placeholder: "Share target regions, reset timing, or additional stores in this banner…",
   },
   {
     value: "buyer_call",
     label: "Schedule buyer call",
     subjectPrefix: "Buyer call request",
-    bodyHint: "Share a couple of times that work this week or next to review this door…",
+    placeholder: "Share a couple of times that work this week or next to review this door…",
   },
 ];
-
-function StoreBuyerNextStepCard({
-  token,
-  brandName,
-  store,
-  location,
-  accentHex = "#14160f",
-}: {
-  token: string;
-  brandName: string;
-  store: StoreDossierStoreData;
-  location: string;
-  accentHex?: string;
-}) {
-  const [intent, setIntent] = useState<StoreBuyerIntent>("sample_cases");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [company, setCompany] = useState(
-    () => store.benchmark?.chainName || store.name || "",
-  );
-  const [storesCount, setStoresCount] = useState("");
-  const [note, setNote] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sentMessage, setSentMessage] = useState<string | null>(null);
-  const [copiedSummary, setCopiedSummary] = useState(false);
-  const summaryTimerRef = useRef<number | null>(null);
-  const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const selectedAccentBg = safeButtonAccent(accentHex);
-  const selectedAccentInk = inkOnAccent(selectedAccentBg);
-
-  useEffect(() => {
-    return () => {
-      if (summaryTimerRef.current != null) window.clearTimeout(summaryTimerRef.current);
-    };
-  }, []);
-
-  const handleRadioKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    let nextIdx: number | null = null;
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-      nextIdx = (idx + 1) % STORE_INTENT_OPTIONS.length;
-    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-      nextIdx = (idx - 1 + STORE_INTENT_OPTIONS.length) % STORE_INTENT_OPTIONS.length;
-    }
-    if (nextIdx === null) return;
-    e.preventDefault();
-    setIntent(STORE_INTENT_OPTIONS[nextIdx].value);
-    radioRefs.current[nextIdx]?.focus();
-  };
-
-  const activeIntent =
-    STORE_INTENT_OPTIONS.find((opt) => opt.value === intent) ??
-    STORE_INTENT_OPTIONS[0];
-
-  const shareUrl =
-    typeof window !== "undefined" ? window.location.href : "";
-  const summaryLines = [
-    `${activeIntent.subjectPrefix}: ${brandName} @ ${store.name}`,
-    location ? `Location: ${location}` : null,
-    `Store performance: ${store.totals.visits.toLocaleString("en-US")} visits · ${store.totals.consumers.toLocaleString("en-US")} sampled · ${store.totals.unitsSold.toLocaleString("en-US")} units sold${store.totals.conversion != null ? ` (${store.totals.conversion}% conversion)` : ""}`,
-    note.trim() ? `Notes: ${note.trim()}` : activeIntent.bodyHint,
-    shareUrl ? `Store dossier: ${shareUrl}` : null,
-  ].filter(Boolean);
-  const fullBody = summaryLines.join("\n");
-
-  const handleCopySummary = async () => {
-    try {
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(fullBody);
-        setCopiedSummary(true);
-        if (summaryTimerRef.current != null) window.clearTimeout(summaryTimerRef.current);
-        summaryTimerRef.current = window.setTimeout(() => setCopiedSummary(false), 2200);
-      }
-    } catch {
-      /* clipboard blocked */
-    }
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const cleanName = name.trim();
-    const cleanEmail = email.trim();
-    if (!cleanName) {
-      setError("Please enter your name.");
-      return;
-    }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
-      setError("Please enter a valid work email.");
-      return;
-    }
-
-    setSubmitting(true);
-    setError(null);
-    try {
-      const origin = apiOrigin();
-      const endpoint = `${origin}/api/public/store-dossier/${encodeURIComponent(token)}/inquiry`;
-      const res = await fetch(endpoint, {
-        method: "POST",
-        credentials: "omit",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: cleanName,
-          email: cleanEmail,
-          company: company.trim(),
-          intent,
-          storesCount: storesCount.trim(),
-          note: note.trim(),
-        }),
-      });
-      const json = (await res.json().catch(() => null)) as
-        | { ok?: boolean; message?: string }
-        | null;
-      if (res.ok && json?.ok) {
-        setSentMessage(
-          json.message ||
-            `Request sent — the ${brandName} team will follow up shortly.`,
-        );
-        setNote("");
-        return;
-      }
-      setError(
-        json?.message ||
-          "We couldn't submit your request right now. Please try again in a moment.",
-      );
-    } catch {
-      setError("Network error — please check your connection and try again.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <section
-      aria-label="Buyer next steps"
-      data-no-print="true"
-      className="no-print print:hidden rounded-2xl p-5 sm:p-6 space-y-4"
-      style={{
-        background: "#ffffff",
-        border: `1px solid ${border}`,
-        boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))",
-      }}
-    >
-      <div className="space-y-1">
-          <p
-            className="text-xs font-medium m-0"
-            style={{ color: muted }}
-          >
-            Next step for retail buyers
-          </p>
-          <h2
-            className="display text-lg sm:text-xl font-semibold m-0"
-            style={{ letterSpacing: "-0.02em", color: ink }}
-          >
-            Follow up on {brandName} at {store.name}
-          </h2>
-          <p className="text-xs sm:text-sm m-0" style={{ color: muted }}>
-            Send a direct request to the {brandName} team with this store&apos;s verified performance attached. Replies go straight to your inbox.
-          </p>
-        </div>
-
-        {sentMessage ? (
-          <div
-            role="status"
-            className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
-            style={{
-              background: okBg,
-              border: `1px solid ${okBorder}`,
-              color: okInk,
-            }}
-          >
-            <div className="flex items-start gap-2.5">
-              <CheckCircle2 size={18} strokeWidth={2} className="shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <p className="text-sm font-semibold m-0">{sentMessage}</p>
-                <p className="text-xs m-0 opacity-85">
-                  They can reply directly to {email}.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => void handleCopySummary()}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-                style={{
-                  background: "#ffffff",
-                  color: ink,
-                  border: `1px solid ${border}`,
-                }}
-              >
-                {copiedSummary ? (
-                  <Check size={12.5} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
-                ) : (
-                  <Copy size={12.5} strokeWidth={1.85} aria-hidden="true" />
-                )}
-                <span>{copiedSummary ? "Summary copied" : "Copy inquiry summary"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSentMessage(null)}
-                className="text-xs font-semibold underline underline-offset-2 cursor-pointer"
-                style={{ color: okInk, background: "transparent", border: "none" }}
-              >
-                Send another request
-              </button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5" noValidate>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Store inquiry topic">
-              {STORE_INTENT_OPTIONS.map((opt, idx) => {
-                const selected = intent === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    ref={(el) => {
-                      radioRefs.current[idx] = el;
-                    }}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => setIntent(opt.value)}
-                    onKeyDown={(e) => handleRadioKeyDown(e, idx)}
-                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-2"
-                    style={{
-                      background: selected ? selectedAccentBg : "#f6f6f2",
-                      color: selected ? selectedAccentInk : ink,
-                      border: `1px solid ${selected ? selectedAccentBg : border}`,
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block space-y-1">
-                <span className="text-xs font-medium" style={{ color: ink }}>
-                  Your name <span style={{ color: "#a8340f" }}>*</span>
-                </span>
-                <input
-                  type="text"
-                  required
-                  maxLength={120}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Jordan Rivera"
-                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
-                  style={{
-                    background: "#fafaf7",
-                    border: `1px solid ${border}`,
-                    color: ink,
-                  }}
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-xs font-medium" style={{ color: ink }}>
-                  Work email <span style={{ color: "#a8340f" }}>*</span>
-                </span>
-                <input
-                  type="email"
-                  required
-                  maxLength={160}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="jordan@retailer.com"
-                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
-                  style={{
-                    background: "#fafaf7",
-                    border: `1px solid ${border}`,
-                    color: ink,
-                  }}
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-xs font-medium" style={{ color: ink }}>
-                  Retailer / Company
-                </span>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={company}
-                  onChange={(e) => setCompany(e.target.value)}
-                  placeholder={store.name}
-                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
-                  style={{
-                    background: "#fafaf7",
-                    border: `1px solid ${border}`,
-                    color: ink,
-                  }}
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-xs font-medium" style={{ color: ink }}>
-                  Estimated door count{" "}
-                  <span className="font-normal" style={{ color: muted }}>
-                    (optional)
-                  </span>
-                </span>
-                <input
-                  type="text"
-                  maxLength={40}
-                  value={storesCount}
-                  onChange={(e) => setStoresCount(e.target.value)}
-                  placeholder="e.g. 25 stores / Midwest region"
-                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
-                  style={{
-                    background: "#fafaf7",
-                    border: `1px solid ${border}`,
-                    color: ink,
-                  }}
-                />
-              </label>
-            </div>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-medium" style={{ color: ink }}>
-                Notes{" "}
-                <span className="font-normal" style={{ color: muted }}>
-                  (optional)
-                </span>
-              </span>
-              <textarea
-                rows={2}
-                maxLength={1000}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={activeIntent.bodyHint}
-                className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1 resize-y"
-                style={{
-                  background: "#fafaf7",
-                  border: `1px solid ${border}`,
-                  color: ink,
-                }}
-              />
-            </label>
-
-            {error ? (
-              <p
-                role="alert"
-                className="text-xs font-medium m-0"
-                style={{ color: "#a8340f" }}
-              >
-                {error}
-              </p>
-            ) : null}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => void handleCopySummary()}
-                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-                style={{
-                  background: "#ffffff",
-                  color: ink,
-                  border: `1px solid ${border}`,
-                }}
-              >
-                {copiedSummary ? (
-                  <Check size={13} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
-                ) : (
-                  <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
-                )}
-                <span>{copiedSummary ? "Summary copied" : "Copy inquiry summary"}</span>
-              </button>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
-                style={{
-                  background: "#14160f",
-                  color: "#ffffff",
-                  border: "1px solid #14160f",
-                }}
-              >
-                <Send size={13} strokeWidth={2} aria-hidden="true" />
-                <span>{submitting ? "Sending…" : activeIntent.label}</span>
-              </button>
-            </div>
-          </form>
-        )}
-    </section>
-  );
-}
 
 export interface StoreProofTriptychPhoto {
   url: string;
@@ -888,17 +484,8 @@ export const PublicStoreDossier: React.FC = () => {
     };
   }, []);
   const [zipBusy, setZipBusy] = useState(false);
-  const [mobileExportOpen, setMobileExportOpen] = useState(false);
-  const mobileExportRef = useRef<HTMLDivElement | null>(null);
   const [showAllVisits, setShowAllVisits] = useState(false);
   const [showAllQuotes, setShowAllQuotes] = useState(false);
-
-  useDismissableLayer(
-    mobileExportOpen,
-    () => setMobileExportOpen(false),
-    mobileExportRef,
-    { priority: LAYER_PRIORITY.MENU },
-  );
   const [prodSort, setProdSort] = useState<{
     key: "label" | "samples" | "sold" | "conv";
     dir: "asc" | "desc";
@@ -1217,107 +804,59 @@ export const PublicStoreDossier: React.FC = () => {
               ) : null}
             </div>
 
-            <div ref={mobileExportRef} className="relative sm:hidden">
-              <button
-                type="button"
-                data-testid="dossier-mobile-export-btn"
-                aria-haspopup="menu"
-                aria-expanded={mobileExportOpen}
-                onClick={() => setMobileExportOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-                style={{
-                  background: "#ffffff",
-                  color: ink,
-                  border: `1px solid ${border}`,
-                }}
-              >
-                <Download size={13} strokeWidth={1.75} aria-hidden="true" />
-                <span>Export</span>
-                <ChevronDown
-                  size={12}
-                  strokeWidth={1.75}
-                  className={`transition-transform duration-150 ${mobileExportOpen ? "rotate-180" : ""}`}
-                  aria-hidden="true"
-                />
-              </button>
-              {mobileExportOpen ? (
-                <div
-                  role="menu"
-                  aria-label="Export store dossier actions"
-                  data-testid="dossier-mobile-export-menu"
-                  className="absolute right-0 mt-1.5 w-48 rounded-xl p-1.5 z-30 space-y-0.5"
-                  style={{
-                    background: "#ffffff",
-                    border: `1px solid ${border}`,
-                    boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(20, 22, 15, 0.1))",
-                  }}
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      void handleCopyLink();
-                      setMobileExportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                    style={{ color: ink }}
-                  >
-                    {copiedLink ? (
-                      <Check size={13} strokeWidth={1.75} style={{ color: okInk }} aria-hidden="true" />
-                    ) : (
-                      <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
-                    )}
-                    <span>{copiedLink ? "Link copied" : "Copy link"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      void handleCopyBrief();
-                      setMobileExportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                    style={{ color: ink }}
-                  >
-                    {copiedBrief ? (
-                      <Check size={13} strokeWidth={1.75} style={{ color: okInk }} aria-hidden="true" />
-                    ) : (
-                      <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
-                    )}
-                    <span>{copiedBrief ? "Brief copied" : "Copy Store Brief"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMobileExportOpen(false);
-                      handleExportCsv();
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                    style={{ color: ink }}
-                  >
-                    <Download size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Export CSV</span>
-                  </button>
-                  {allPhotos.length > 0 ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={zipBusy}
-                      onClick={() => {
-                        setMobileExportOpen(false);
-                        void handleDownloadPhotosZip();
-                      }}
-                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer disabled:opacity-50"
-                      style={{ color: ink }}
-                    >
-                      <Archive size={13} strokeWidth={1.75} aria-hidden="true" />
-                      <span>{zipBusy ? "Zipping…" : "Photos (.zip)"}</span>
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
+            <PublicExportMenu
+              triggerTestId="dossier-mobile-export-btn"
+              menuTestId="dossier-mobile-export-menu"
+              menuAriaLabel="Export store dossier actions"
+              triggerLabel={<span>Export</span>}
+              menuShadow="var(--spark-elev-2, 0 18px 36px rgba(20, 22, 15, 0.1))"
+              chevronStrokeWidth={1.75}
+              items={[
+                {
+                  key: "copy-link",
+                  label: copiedLink ? "Link copied" : "Copy link",
+                  icon: copiedLink ? (
+                    <Check size={13} strokeWidth={1.75} style={{ color: okInk }} aria-hidden="true" />
+                  ) : (
+                    <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                  ),
+                  onSelect: () => {
+                    void handleCopyLink();
+                  },
+                },
+                {
+                  key: "copy-brief",
+                  label: copiedBrief ? "Brief copied" : "Copy Store Brief",
+                  icon: copiedBrief ? (
+                    <Check size={13} strokeWidth={1.75} style={{ color: okInk }} aria-hidden="true" />
+                  ) : (
+                    <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                  ),
+                  onSelect: () => {
+                    void handleCopyBrief();
+                  },
+                },
+                {
+                  key: "csv",
+                  label: "Export CSV",
+                  icon: <Download size={13} strokeWidth={1.75} aria-hidden="true" />,
+                  onSelect: handleExportCsv,
+                },
+                ...(allPhotos.length > 0
+                  ? [
+                      {
+                        key: "photos-zip",
+                        label: zipBusy ? "Zipping…" : "Photos (.zip)",
+                        icon: <Archive size={13} strokeWidth={1.75} aria-hidden="true" />,
+                        disabled: zipBusy,
+                        onSelect: () => {
+                          void handleDownloadPhotosZip();
+                        },
+                      },
+                    ]
+                  : []),
+              ]}
+            />
 
             <button
               type="button"
@@ -1592,12 +1131,7 @@ export const PublicStoreDossier: React.FC = () => {
                 <div>
                   <p className="text-xs m-0" style={{ color: muted }}>Receipt purchase total</p>
                   <p className="font-bold m-0 mt-0.5" style={{ color: ink }}>
-                    {store.rebates.receiptPurchaseTotal != null
-                      ? `$${store.rebates.receiptPurchaseTotal.toLocaleString("en-US", {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}`
-                      : "—"}
+                    {formatUsd(store.rebates.receiptPurchaseTotal)}
                   </p>
                 </div>
                 <div>
@@ -2030,7 +1564,7 @@ export const PublicStoreDossier: React.FC = () => {
           ) : null}
 
           {store.comments.length > 0 ? (
-            <section className="rounded-xl p-5 space-y-3" style={paperCardStyle}>
+            <section className="rounded-2xl p-5 sm:p-6 space-y-3" style={paperCardStyle}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
                   Shopper Quotes ({store.comments.length})
@@ -2070,12 +1604,33 @@ export const PublicStoreDossier: React.FC = () => {
           ) : null}
 
           {token ? (
-            <StoreBuyerNextStepCard
+            <BuyerNextStepCard
+              kind="store-dossier"
               token={token}
               brandName={brandName}
-              store={store}
-              location={location}
+              defaultCompany={store.benchmark?.chainName || store.name || undefined}
               accentHex={data.brand?.primary || "#14160f"}
+              eyebrowClassName="text-xs font-medium m-0"
+              heading={`Follow up on ${brandName} at ${store.name}`}
+              description={`Send a direct request to the ${brandName} team with this store's verified performance attached. Replies go straight to your inbox.`}
+              radiogroupAriaLabel="Store inquiry topic"
+              companyPlaceholder={store.name}
+              doorsPlaceholder="e.g. 25 stores / Midwest region"
+              intentOptions={STORE_INTENT_OPTIONS}
+              credentials="omit"
+              dataNoPrint
+              cardShadow="var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))"
+              buildCopySummary={({ intent: activeIntent, note, shareUrl }) =>
+                [
+                  `${activeIntent.subjectPrefix ?? "Buyer inquiry"}: ${brandName} @ ${store.name}`,
+                  location ? `Location: ${location}` : null,
+                  `Store performance: ${store.totals.visits.toLocaleString("en-US")} visits · ${store.totals.consumers.toLocaleString("en-US")} sampled · ${store.totals.unitsSold.toLocaleString("en-US")} units sold${store.totals.conversion != null ? ` (${store.totals.conversion}% conversion)` : ""}`,
+                  note.trim() ? `Notes: ${note.trim()}` : activeIntent.placeholder,
+                  shareUrl ? `Store dossier: ${shareUrl}` : null,
+                ]
+                  .filter(Boolean)
+                  .join("\n")
+              }
             />
           ) : null}
 

@@ -36,6 +36,9 @@ import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMat
 import { PLAN_CHANNELS, isPlanChannelKey } from "./planChannels";
 import { isPureCaseDropChannels } from "./planHealth";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { formatCalendarDate } from "@/utils/calendarDate";
+import { downloadCsvFile, escapeCsvCell } from "@/utils/csvDownload";
+import { formatUsd } from "@/utils/currencyFormat";
 
 export interface PlanResultsTargets {
   name: string;
@@ -68,10 +71,11 @@ function fmtInt(n: number): string {
 }
 
 function fmtMoney(n: number): string {
-  return `$${n.toLocaleString("en-US", {
-    minimumFractionDigits: n >= 100 ? 0 : 2,
-    maximumFractionDigits: n >= 100 ? 0 : 2,
-  })}`;
+  const decimals = n >= 100 ? 0 : 2;
+  return formatUsd(n, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
 }
 
 function pctOf(actual: number, target?: number | null): number | null {
@@ -80,21 +84,7 @@ function pctOf(actual: number, target?: number | null): number | null {
 }
 
 function formatWeekDate(iso: string): string {
-  const parts = iso.slice(0, 10).split("-").map(Number);
-  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return iso;
-  return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(
-    "en-US",
-    {
-      month: "short",
-      day: "numeric",
-    },
-  );
-}
-
-function escapeCsvCell(value: string | number | null | undefined): string {
-  const raw = value == null ? "" : String(value);
-  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  return formatCalendarDate(iso.slice(0, 10), { month: "short", day: "numeric" }) || iso;
 }
 
 function marketConversionPct(samples: number, unitsSold: number): number | null {
@@ -239,18 +229,6 @@ export function buildPlanResultsCsv(results: PlanResultsData): string {
     header.map(escapeCsvCell).join(","),
     ...rows.map((r) => r.map(escapeCsvCell).join(",")),
   ].join("\n");
-}
-
-function downloadCsvFile(filename: string, csv: string): void {
-  const blob = new Blob([`${csv}\n`], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** Layout-matched skeleton mirroring the KPI band, readout card & 2-column tables. */
@@ -615,6 +593,7 @@ export const PlanResultsTab: React.FC<{
     downloadCsvFile(
       `${slug || "plan"}-results-${new Date().toISOString().slice(0, 10)}.csv`,
       csv,
+      { trailingNewline: true },
     );
   };
 

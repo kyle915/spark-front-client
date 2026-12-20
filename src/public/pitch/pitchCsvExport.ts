@@ -1,42 +1,13 @@
 import type { PitchPayload } from "./pitchDeckTypes";
 import type { ProgramSharePayload } from "../program/programShare";
+import {
+  downloadCsvFile,
+  escapeCsvCell,
+  sanitizeCsvFilename,
+  toCsvLines,
+} from "@/utils/csvDownload";
 
-const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
-
-/**
- * RFC-4180 CSV cell formatter with spreadsheet formula-injection neutralization.
- * Leading `=`, `+`, `-`, `@`, `\t`, or `\r` are prefixed with `'` so Excel and
- * Google Sheets never evaluate buyer-facing strings as formulas.
- */
-export function escapeCsvCell(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  let s = typeof value === "number" || typeof value === "boolean"
-    ? String(value)
-    : String(value);
-  if (typeof value === "string" && FORMULA_PREFIX_RE.test(s)) {
-    s = `'${s}`;
-  }
-  if (/[",\r\n]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-}
-
-function toCsvLines(rows: ReadonlyArray<ReadonlyArray<unknown>>): string {
-  return rows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
-}
-
-export function sanitizeCsvFilename(
-  rawTitle: string | undefined,
-  suffix = "store-data",
-): string {
-  const cleaned = (rawTitle || "spark-report")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 56);
-  return `${cleaned || "spark-report"}-${suffix}.csv`;
-}
+export { downloadCsvFile, escapeCsvCell, sanitizeCsvFilename };
 
 /**
  * Export Buyer Pitch Deck performance tables (store wins, retailer banner
@@ -446,23 +417,4 @@ export function buildProgramSummaryCsv(data: ProgramSharePayload): string {
   }
 
   return toCsvLines(rows);
-}
-
-/**
- * Trigger a browser download of a UTF-8 CSV file (with BOM so Excel opens
- * non-ASCII characters cleanly without mojibake).
- */
-export function downloadCsvFile(filename: string, csvContent: string): void {
-  const blob = new Blob([`\uFEFF${csvContent}`], {
-    type: "text/csv;charset=utf-8;",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.style.display = "none";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

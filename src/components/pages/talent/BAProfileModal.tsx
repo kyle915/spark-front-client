@@ -564,7 +564,7 @@ const ProfileInner: React.FC<{
                       })
                     }
                     title="Revoke this certification"
-                    className="underline text-[10px] font-bold cursor-pointer opacity-80 hover:opacity-100"
+                    className="underline text-[11px] font-bold cursor-pointer opacity-80 hover:opacity-100"
                     style={{
                       background: "none",
                       border: "none",

@@ -270,7 +270,7 @@ export const BrandOnboardingWizard: React.FC = () => {
             style={{ width: 112, height: 84 }}
           />
           <div className="space-y-1 min-w-0">
-            <p className="mono text-[10px] uppercase tracking-[0.16em]" style={META}>
+            <p className="mono text-[11px] uppercase tracking-[0.16em]" style={META}>
               LIVE WORKSPACE ONBOARDING ·{" "}
               {snapshot?.tenantName?.toUpperCase() || "BRAND SETUP"}
             </p>
@@ -412,7 +412,7 @@ export const BrandOnboardingWizard: React.FC = () => {
                   </button>
 
                   <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
                     style={
                       step.done
                         ? OK_PILL

@@ -176,7 +176,7 @@ export const RequestRestockSheet: React.FC<{
               />
               <div>
                 <p
-                  className="mono text-[10px] uppercase m-0"
+                  className="mono text-[11px] uppercase m-0"
                   style={{
                     letterSpacing: "0.1em",
                     color: "var(--spark-text-meta)",

@@ -55,6 +55,11 @@ import {
 import { routeContextLabel } from "./routeAskSparkPrompts";
 import { repairMojibakeText, streamBrandChat } from "./brandChatStream";
 import {
+  formatEntityChipLabel,
+  formatSessionTimestamp,
+  formatThreadTranscript,
+} from "./chatFormatters";
+import {
   channelLensLabel,
   useChannelLensStore,
 } from "@/store/channelLensStore";
@@ -75,34 +80,6 @@ type View = NonNullable<BrandChatQueryType["response"]["brandChat"]>;
 type Turn = View["turns"][number];
 type PanelTurn = Turn & { readonly stopped?: boolean };
 type ChatSession = View["sessions"][number];
-
-function formatEntityChipLabel(label: string, url: string): string {
-  const clean = label.trim();
-  if (url.startsWith("/store/") || url.startsWith("/stores/")) {
-    return /^store:/i.test(clean) ? clean : `Store: ${clean}`;
-  }
-  if (url.startsWith("/recap/") || url.startsWith("/recaps/")) {
-    return /^recap:/i.test(clean) ? clean : `Recap: ${clean}`;
-  }
-  if (url.startsWith("/reports/sku-scorecard")) {
-    return /^sku:/i.test(clean) ? clean : `SKU: ${clean}`;
-  }
-  return clean;
-}
-
-function formatSessionTimestamp(iso: string): string {
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return "";
-  const diffMin = Math.max(0, Math.round((Date.now() - ms) / 60_000));
-  if (diffMin < 1) return "just now";
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  return new Date(ms).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-}
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
@@ -178,23 +155,6 @@ function CopySlackReplyButton({ text }: { text: string }) {
       <span>{copied ? "Copied for Slack" : "Copy for Slack"}</span>
     </button>
   );
-}
-
-function formatThreadTranscript(
-  turns: readonly PanelTurn[],
-  brandName?: string | null,
-): string {
-  const header = brandName ? `Ask Spark — ${brandName}` : "Ask Spark";
-  const blocks = turns.map((t, index) => {
-    const q = repairMojibakeText(t.question).trim();
-    const body = repairMojibakeText(t.answer || "").trim();
-    const num = index + 1;
-    return [
-      `Q${num}: ${q}`,
-      body ? `A${num}: ${body}` : `A${num}: (No response)`,
-    ].join("\n");
-  });
-  return [header, ...blocks].join("\n\n");
 }
 
 function CopyThreadButton({

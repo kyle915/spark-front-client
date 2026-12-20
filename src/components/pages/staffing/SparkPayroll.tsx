@@ -37,6 +37,9 @@ import { fetchQuery } from "relay-runtime";
 import environment from "@/api/relay/environment";
 import { PayrollTimesheetExportQuery } from "@/api/queries/PayrollTimesheetExportQuery";
 import type { PayrollTimesheetExportQuery as ExportQueryType } from "@api/queries/__generated__/PayrollTimesheetExportQuery.graphql";
+import { formatCalendarDate, toLocalYmd } from "@/utils/calendarDate";
+import { downloadCsvFile } from "@/utils/csvDownload";
+import { formatUsd } from "@/utils/currencyFormat";
 import { timesheetCsv } from "./timesheetCsv";
 import { payrollSummaryCsv } from "./payrollSummaryCsv";
 import GeofenceBadge from "@/components/staffing/GeofenceBadge";
@@ -61,46 +64,20 @@ type Row = Sheet["rows"][number];
 type ReconcileResult = ReconcileWingspanPayrollMutation$data["reconcileWingspanPayrollApprovals"];
 
 const money = (n: number | null | undefined): string =>
-  n == null
-    ? "—"
-    : `$${n.toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}`;
+  formatUsd(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const fmtIsoDate = (raw: string | null | undefined): string => {
   if (!raw) return "—";
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return raw;
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return formatCalendarDate(raw) || raw;
 };
 
-const ymd = (d: Date): string => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-};
+const ymd = toLocalYmd;
 
 function downloadCsv(sheet: Sheet) {
-  saveCsv(
-    payrollSummaryCsv(sheet),
+  downloadCsvFile(
     `payroll_${sheet.startDate}_to_${sheet.endDate}.csv`,
+    payrollSummaryCsv(sheet),
   );
-}
-
-function saveCsv(text: string, filename: string) {
-  const blob = new Blob([text], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 const rowExtrasTotal = (r: Row): number =>
@@ -584,9 +561,9 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
         PayrollTimesheetExportQuery,
         { startDate, endDate, tenantId: tenantId || null },
       ).toPromise();
-      saveCsv(
-        timesheetCsv(res?.payrollTimesheetExport ?? []),
+      downloadCsvFile(
         `timesheet_${startDate}_to_${endDate}.csv`,
+        timesheetCsv(res?.payrollTimesheetExport ?? []),
       );
     } catch {
       showAlert("Couldn't build the time sheet. Try again.", "error");

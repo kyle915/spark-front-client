@@ -33,10 +33,10 @@ describe("First-class SKU Archive Toggle & clean pickers", () => {
       resolve(__dirname, "../requests/EditRequest.tsx"),
       "utf8",
     );
-    const recapViewSrc = readFileSync(
-      resolve(__dirname, "../recap/RecapCustomView.tsx"),
-      "utf8",
-    );
+    const recapViewSrc =
+      readFileSync(resolve(__dirname, "../recap/RecapCustomView.tsx"), "utf8") +
+      "\n" +
+      readFileSync(resolve(__dirname, "../recap/RecapCustomPrimitives.tsx"), "utf8");
 
     expect(hookSrc).toContain("isArchived: false");
     expect(hookSrc).toContain("includeArchived");

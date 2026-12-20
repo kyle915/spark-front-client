@@ -411,7 +411,7 @@ const EditGoalsModal: React.FC<{
     >
       <div>
         <p
-          className="mono text-[10px] mb-1"
+          className="mono text-[11px] mb-1"
           style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
         >
           GOALS · {year}
@@ -468,7 +468,7 @@ const EditGoalsModal: React.FC<{
           <div className="flex items-center gap-3">
             {isSaving && (
               <span
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
               >
                 SAVING…
@@ -608,7 +608,7 @@ const TenantGoalsPanel: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         </h2>
         <div className="flex items-center gap-3 flex-wrap">
           <p
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
           >
             PACE TO TARGET · {year}

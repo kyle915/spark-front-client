@@ -39,7 +39,7 @@ export const GeofenceBadge: React.FC<GeofenceBadgeProps> = ({
 
   return (
     <span
-      className="mono text-[10px] font-semibold tab-num whitespace-nowrap inline-flex items-center shrink-0"
+      className="mono text-[11px] font-semibold tab-num whitespace-nowrap inline-flex items-center shrink-0"
       style={style}
       title={
         title ??

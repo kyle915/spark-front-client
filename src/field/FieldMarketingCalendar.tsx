@@ -116,7 +116,7 @@ export default function FieldMarketingCalendar({ month, events, onMonth }: Props
                         >
                           <span className="block truncate font-medium">{row.name}</span>
                           <span
-                            className="block truncate text-[10px]"
+                            className="block truncate text-[11px]"
                             style={{
                               color: booked
                                 ? "var(--spark-ok-ink)"

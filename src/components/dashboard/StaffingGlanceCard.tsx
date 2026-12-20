@@ -194,7 +194,7 @@ export const StaffingGlanceCard: React.FC = () => {
               }}
             >
               <span
-                className="block text-[10px] font-medium truncate"
+                className="block text-[11px] font-medium truncate"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {day.label}

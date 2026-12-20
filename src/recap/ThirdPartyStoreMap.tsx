@@ -233,7 +233,7 @@ export function ThirdPartyStoreMap({
           }}
         >
           <p
-            className="mono text-[10px] mb-2"
+            className="mono text-[11px] mb-2"
             style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
           >
             SUGGESTED MATCH
@@ -281,7 +281,7 @@ export function ThirdPartyStoreMap({
       {!mapped && maybeHits.length > 0 ? (
         <div className="space-y-2 mb-4">
           <p
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
           >
             {highConfidence ? "OR PICK A DIFFERENT MATCH" : "MAYBE A MATCH"}
@@ -323,7 +323,7 @@ export function ThirdPartyStoreMap({
 
       {!mapped ? (
         <div>
-          <label className="mono text-[10px]" style={{ letterSpacing: "0.14em" }}>
+          <label className="mono text-[11px]" style={{ letterSpacing: "0.14em" }}>
             PICK A CHAIN OR STORE
           </label>
           <input

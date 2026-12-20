@@ -120,8 +120,10 @@ import {
   readPendingRecap,
   queueRetryDelayMs,
   rejectedRecapBanner,
+  STORAGE_QUOTA_EVENT,
   type PartialPhotoWarning,
   type PendingRecap,
+  type StorageQuotaExceededDetail,
 } from "./offlineRecap";
 import {
   hasUnsentWork,
@@ -642,6 +644,59 @@ export default function SparkCheckin() {
   const [pastRecapIntent, setPastRecapIntent] = useState(() =>
     readPastRecapIntent(code),
   );
+  // Calm, non-dismissible warning when phone storage fills up so BAs never
+  // lose photos silently during a shift.
+  const [storageQuotaWarning, setStorageQuotaWarning] =
+    useState<StorageQuotaExceededDetail | null>(null);
+  const [quotaActionStatus, setQuotaActionStatus] = useState<string | null>(null);
+  const [quotaUploading, setQuotaUploading] = useState(false);
+  useEffect(() => {
+    const onQuotaExceeded = (ev: Event) => {
+      const detail =
+        ev instanceof CustomEvent && ev.detail && typeof ev.detail === "object"
+          ? (ev.detail as StorageQuotaExceededDetail)
+          : { source: "storage" };
+      setStorageQuotaWarning(detail);
+      setQuotaActionStatus(null);
+    };
+    window.addEventListener(STORAGE_QUOTA_EVENT, onQuotaExceeded);
+    return () => {
+      window.removeEventListener(STORAGE_QUOTA_EVENT, onQuotaExceeded);
+    };
+  }, []);
+  const handleQuotaJumpOrUpload = useCallback(async () => {
+    if (readPendingRecap(code)) {
+      setQuotaUploading(true);
+      setQuotaActionStatus(null);
+      try {
+        const result = await flushQueuedRecap(code);
+        if (result === "flushed" || result === "already") {
+          setQuotaActionStatus("Queued recap uploaded to Spark.");
+          void refresh();
+        } else {
+          setQuotaActionStatus(
+            "Still couldn't finish upload — keep this tab open and tap again when signal improves.",
+          );
+        }
+      } catch {
+        setQuotaActionStatus("Upload paused — check signal and tap again.");
+      } finally {
+        setQuotaUploading(false);
+      }
+      return;
+    }
+    const target =
+      document.querySelector<HTMLElement>(
+        '[data-testid="checkin-submit-recap"], button[type="submit"], input[type="file"]',
+      ) ?? null;
+    if (target) {
+      target.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      if (typeof target.focus === "function") target.focus();
+      setQuotaActionStatus("Jumped to upload / submit controls below.");
+    } else {
+      setQuotaActionStatus("Open your recap form to upload your photos directly.");
+    }
+  }, [code, refresh]);
   // In-place store switch triggered from the clock-in geofence dialog when
   // storeChange is allowed — opens <StoreFix> without wiping the session.
   const [storeFixInitialOpen, setStoreFixInitialOpen] = useState(0);
@@ -852,6 +907,65 @@ export default function SparkCheckin() {
             })}
           />
         )}
+        {storageQuotaWarning ? (
+          <div
+            role="alert"
+            aria-live="assertive"
+            data-testid="checkin-storage-quota-banner"
+            style={{
+              marginBottom: 12,
+              padding: "12px 14px",
+              borderRadius: 12,
+              border: "1px solid #b45309",
+              background: "#fffbeb",
+              color: "#78350f",
+              fontSize: 13.5,
+              lineHeight: 1.45,
+            }}
+          >
+            <strong style={{ display: "block", marginBottom: 4 }}>
+              Your phone storage is full
+            </strong>
+            <span>
+              Spark couldn&apos;t save another backup copy on this device. Upload your
+              recap and photos now (or free up space) so nothing is lost.
+            </span>
+            {quotaActionStatus ? (
+              <p
+                role="status"
+                style={{
+                  margin: "6px 0 0",
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: "#92400e",
+                }}
+              >
+                {quotaActionStatus}
+              </p>
+            ) : null}
+            <div style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                disabled={quotaUploading}
+                onClick={() => void handleQuotaJumpOrUpload()}
+                className={CHECKIN_CLASSES.pillBtn}
+                style={{
+                  borderColor: "#92400e",
+                  background: "#92400e",
+                  color: "#ffffff",
+                  fontWeight: 700,
+                  opacity: quotaUploading ? 0.65 : 1,
+                }}
+              >
+                {quotaUploading
+                  ? "Uploading…"
+                  : readPendingRecap(code)
+                    ? "Upload saved recap now"
+                    : "Jump to photo upload"}
+              </button>
+            </div>
+          </div>
+        ) : null}
         {!identified && (ctx.timesheetOnly || ctx.photosOnly) && !ctx.recapOnly ? (
           <Suspense fallback={null}>
             <TimesheetIdentify

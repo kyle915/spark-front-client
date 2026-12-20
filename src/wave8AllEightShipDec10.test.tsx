@@ -328,8 +328,9 @@ describe("Wave 8 (Dec 10) — All 8 Operational, Data, AI & Buyer Deck Ship Chec
     expect(brief).toContain("https://client.igniteproductions.co/pitch/tok");
 
     const pitchSrc = read("src/public/pitch/PublicPitch.tsx");
+    const pitchPrimitivesSrc = read("src/public/pitch/PitchPrimitives.tsx");
     expect(pitchSrc).toContain("PitchSortTh");
-    expect(pitchSrc).toContain("aria-sort");
+    expect(pitchPrimitivesSrc).toContain("aria-sort");
     expect(pitchSrc).toContain("<tfoot");
     expect(pitchSrc).toContain('aria-label="Switch presentation layout"');
     expect(pitchSrc).toContain("Copy brief");

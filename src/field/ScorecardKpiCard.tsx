@@ -113,7 +113,7 @@ export default function ScorecardKpiCard({
               />
             </div>
             <p
-              className="mt-1.5 mono text-[10px] font-medium"
+              className="mt-1.5 mono text-[11px] font-medium"
               style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
             >
               {pct}% OF TARGET

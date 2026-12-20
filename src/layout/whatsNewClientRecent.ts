@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20s95",
+    date: "December 20, 2026",
+    title: "Faster Executive Snapshots, Pay-Online Ready Invoices & Easier Reading",
+    items: [
+      "Executive dashboard presets & snapshots — Switch quickly between MTD, QTD, YTD, and Full Program views on your dashboard, then share a filtered executive snapshot link in one click.",
+      "Smoother invoices, shared links & cohort views — Open invoices now support online checkout when enabled, shared workspace links sync reliably from the server with clear status labels, and retailer reports highlight stores awaiting baseline data.",
+      "Faster loading & clearer small labels — Replaced duplicate date-picker code, trimmed unused styles, reduced redundant data refreshes, and raised the smallest remaining captions and badges across Spark for comfortable reading.",
+    ],
+  },
+  {
     id: "2026-12-20s94",
     date: "December 20, 2026",
     title: "Accurate Dates, Safer Shared Comments & Accessible Leave-Behinds",

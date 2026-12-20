@@ -11,7 +11,6 @@ import {
   Printer,
 } from "lucide-react";
 import { apiOrigin } from "@/api/httpClient";
-import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   RecapClientSignoff,
   type SignoffStatus,
@@ -29,6 +28,7 @@ import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import { formatMetaDate } from "@/public/program/PublicProgram";
+import { PublicExportMenu } from "@/public/shared/PublicExportMenu";
 import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import {
   SharedPhotoGallerySheet,
@@ -45,9 +45,9 @@ import {
 } from "@/recap/recapPhotosZip";
 import {
   downloadCsvFile,
-  escapeCsvCell,
   sanitizeCsvFilename,
-} from "@/public/pitch/pitchCsvExport";
+  toCsvLines,
+} from "@/utils/csvDownload";
 import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import { formatClientSafeRecapTitle } from "@/recap/clientRecapTitle";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
@@ -296,12 +296,10 @@ const PublicRecap: React.FC = () => {
   const [zipBusy, setZipBusy] = useState(false);
   const [photoCategory, setPhotoCategory] = useState<string>("all");
   const [galleryOpen, setGalleryOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [copiedMenuLink, setCopiedMenuLink] = useState(false);
   const [copiedMenuBrief, setCopiedMenuBrief] = useState(false);
   const menuLinkTimerRef = useRef<number | null>(null);
   const menuBriefTimerRef = useRef<number | null>(null);
-  const moreContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -315,14 +313,9 @@ const PublicRecap: React.FC = () => {
     name: string | null;
   } | null>(null);
 
-  useDismissableLayer(moreOpen, () => setMoreOpen(false), moreContainerRef, {
-    priority: LAYER_PRIORITY.MENU,
-  });
-
   useEffect(() => {
     setPhotoCategory("all");
     setGalleryOpen(false);
-    setMoreOpen(false);
     setLightboxIndex(null);
   }, [endpoint]);
 
@@ -745,7 +738,7 @@ const PublicRecap: React.FC = () => {
         rows.push([f.section, f.name, f.value || f.imageUrl || ""]);
       }
     }
-    const csv = rows.map((r) => r.map(escapeCsvCell).join(",")).join("\r\n");
+    const csv = toCsvLines(rows);
     downloadCsvFile(
       sanitizeCsvFilename(`${brandName}-${displayTitle}`, "recap"),
       csv,
@@ -1108,39 +1101,25 @@ const PublicRecap: React.FC = () => {
                   style={recapBrandBtn()}
                   title="Download branded PDF matching this recap"
                 />
-                <div ref={moreContainerRef} className="relative">
-                  <button
-                    type="button"
-                    aria-label="More options"
-                    aria-haspopup="menu"
-                    aria-expanded={moreOpen}
-                    onClick={() => setMoreOpen((v) => !v)}
-                    className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-                    style={{
-                      border: "1px solid var(--recap-border, #e2e4d8)",
-                      background: "#ffffff",
-                      color: "var(--recap-text, #14160f)",
-                    }}
-                  >
-                    <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden />
-                    <span className="hidden sm:inline">More</span>
-                  </button>
-                  {moreOpen ? (
-                    <div
-                      role="menu"
-                      aria-label="Recap actions"
-                      className="absolute right-0 mt-1.5 w-52 rounded-xl p-1.5 z-30 space-y-0.5"
-                      style={{
-                        background: "#ffffff",
-                        border: "1px solid var(--recap-border, #e2e4d8)",
-                        boxShadow: "0 12px 28px rgba(20, 22, 15, 0.1)",
-                      }}
-                    >
+                <PublicExportMenu
+                  key={endpoint}
+                  containerClassName="relative"
+                  triggerAriaLabel="More options"
+                  menuAriaLabel="Recap actions"
+                  triggerIcon={<MoreHorizontal size={14} strokeWidth={1.9} aria-hidden />}
+                  triggerLabel={<span className="hidden sm:inline">More</span>}
+                  showChevron={false}
+                  menuWidthClassName="w-52"
+                  menuShadow="0 12px 28px rgba(20, 22, 15, 0.1)"
+                  triggerClassName="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                >
+                  {(closeMenu) => (
+                    <>
                       <button
                         type="button"
                         role="menuitem"
                         onClick={() => {
-                          setMoreOpen(false);
+                          closeMenu();
                           if (shareUrl && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
                             void navigator.clipboard.writeText(shareUrl).then(() => {
                               setCopiedMenuLink(true);
@@ -1164,7 +1143,7 @@ const PublicRecap: React.FC = () => {
                         type="button"
                         role="menuitem"
                         onClick={() => {
-                          setMoreOpen(false);
+                          closeMenu();
                           if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
                             void navigator.clipboard.writeText(recapBriefText).then(() => {
                               setCopiedMenuBrief(true);
@@ -1193,7 +1172,7 @@ const PublicRecap: React.FC = () => {
                         type="button"
                         role="menuitem"
                         onClick={() => {
-                          setMoreOpen(false);
+                          closeMenu();
                           handleExportRecapCsv();
                         }}
                         className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
@@ -1209,7 +1188,7 @@ const PublicRecap: React.FC = () => {
                           role="menuitem"
                           disabled={zipBusy}
                           onClick={() => {
-                            setMoreOpen(false);
+                            closeMenu();
                             void handleDownloadPhotosZip();
                           }}
                           className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer disabled:opacity-60"
@@ -1226,7 +1205,7 @@ const PublicRecap: React.FC = () => {
                         type="button"
                         role="menuitem"
                         onClick={() => {
-                          setMoreOpen(false);
+                          closeMenu();
                           window.print();
                         }}
                         className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
@@ -1236,9 +1215,9 @@ const PublicRecap: React.FC = () => {
                         <Printer size={14} strokeWidth={1.85} aria-hidden />
                         <span>Print 1-Pager</span>
                       </button>
-                    </div>
-                  ) : null}
-                </div>
+                    </>
+                  )}
+                </PublicExportMenu>
               </div>
               {repeatHref ? (
                 <span

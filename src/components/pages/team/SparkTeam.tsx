@@ -733,7 +733,7 @@ const MemberCard: React.FC<{
       <div className="mt-3 flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{
               letterSpacing: "0.16em",
               color: tone,
@@ -745,7 +745,7 @@ const MemberCard: React.FC<{
             {(user.role?.name ?? "—").toUpperCase()}
           </span>
           <span
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{
               letterSpacing: "0.12em",
               color: activation.tone,

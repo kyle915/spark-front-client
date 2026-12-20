@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { Check, ChevronDown, Copy, Download, Link2, Printer } from "lucide-react";
+import { Check, Copy, Download, Link2, Printer } from "lucide-react";
 import { apiOrigin } from "@/api/httpClient";
-import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { PublicExportMenu } from "@/public/shared/PublicExportMenu";
 import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import {
@@ -18,6 +18,7 @@ import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { formatCalendarDate } from "@/utils/calendarDate";
 import { directThumbUrl } from "@/utils/thumb";
 import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
 import { programStats, type ProgramSharePayload } from "./programShare";
@@ -51,21 +52,7 @@ export function formatMetaDate(
   iso: string | null | undefined,
   options?: Intl.DateTimeFormatOptions,
 ): string {
-  if (!iso) return "";
-  const trimmed = iso.trim();
-  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-  const d = ymd
-    ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]))
-    : new Date(trimmed);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(
-    "en-US",
-    options ?? {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    },
-  );
+  return formatCalendarDate(iso, options);
 }
 
 export interface ProgramProofTriptychPhoto {
@@ -171,17 +158,8 @@ const PublicProgram: React.FC = () => {
   const [selectedMarket, setSelectedMarket] = useState<string>("");
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
-  const [mobileExportOpen, setMobileExportOpen] = useState(false);
-  const mobileExportRef = useRef<HTMLDivElement | null>(null);
   const copyLinkTimerRef = useRef<number | null>(null);
   const copyBriefTimerRef = useRef<number | null>(null);
-
-  useDismissableLayer(
-    mobileExportOpen,
-    () => setMobileExportOpen(false),
-    mobileExportRef,
-    { priority: LAYER_PRIORITY.MENU },
-  );
 
   useEffect(() => {
     return () => {
@@ -466,104 +444,56 @@ const PublicProgram: React.FC = () => {
               />
             </div>
 
-            <div ref={mobileExportRef} className="relative sm:hidden">
-              <button
-                type="button"
-                data-testid="public-program-mobile-export-btn"
-                aria-haspopup="menu"
-                aria-expanded={mobileExportOpen}
-                onClick={() => setMobileExportOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-                style={{
-                  background: "#14160f",
-                  color: "#ffffff",
-                  border: "1px solid #14160f",
-                }}
-              >
-                <Download size={13} strokeWidth={1.9} aria-hidden="true" />
-                <span>Export / Share</span>
-                <ChevronDown
-                  size={12}
-                  strokeWidth={2}
-                  className={`transition-transform duration-150 ${mobileExportOpen ? "rotate-180" : ""}`}
-                  aria-hidden="true"
-                />
-              </button>
-              {mobileExportOpen ? (
-                <div
-                  role="menu"
-                  aria-label="Export or share program"
-                  data-testid="public-program-mobile-export-menu"
-                  className="absolute right-0 mt-1.5 w-48 rounded-xl p-1.5 z-30 space-y-0.5"
-                  style={{
-                    background: "#ffffff",
-                    border: `1px solid ${border}`,
-                    boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
-                  }}
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      void handleCopyLink();
-                      setMobileExportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                    style={{ color: text }}
-                  >
-                    {copiedLink ? (
-                      <Check size={13} strokeWidth={2.1} aria-hidden="true" />
-                    ) : (
-                      <Link2 size={13} strokeWidth={1.85} aria-hidden="true" />
-                    )}
-                    <span>{copiedLink ? "Link copied" : "Copy link"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      void handleCopyBrief();
-                      setMobileExportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                    style={{ color: text }}
-                  >
-                    {copiedBrief ? (
-                      <Check size={13} strokeWidth={2.1} aria-hidden="true" />
-                    ) : (
-                      <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
-                    )}
-                    <span>{copiedBrief ? "Brief copied" : "Copy brief"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMobileExportOpen(false);
-                      handleDownloadCsv();
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                    style={{ color: text }}
-                  >
-                    <Download size={13} strokeWidth={1.85} aria-hidden="true" />
-                    <span>Download CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMobileExportOpen(false);
-                      window.print();
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
-                    style={{ color: text }}
-                  >
-                    <Printer size={13} strokeWidth={1.85} aria-hidden="true" />
-                    <span>Print / Save PDF</span>
-                  </button>
-                </div>
-              ) : null}
-            </div>
+            <PublicExportMenu
+              triggerTestId="public-program-mobile-export-btn"
+              menuTestId="public-program-mobile-export-menu"
+              menuAriaLabel="Export or share program"
+              triggerLabel={<span>Export / Share</span>}
+              triggerIcon={<Download size={13} strokeWidth={1.9} aria-hidden="true" />}
+              triggerStyle={{
+                background: "#14160f",
+                color: "#ffffff",
+                border: "1px solid #14160f",
+              }}
+              items={[
+                {
+                  key: "copy-link",
+                  label: copiedLink ? "Link copied" : "Copy link",
+                  icon: copiedLink ? (
+                    <Check size={13} strokeWidth={2.1} aria-hidden="true" />
+                  ) : (
+                    <Link2 size={13} strokeWidth={1.85} aria-hidden="true" />
+                  ),
+                  onSelect: () => {
+                    void handleCopyLink();
+                  },
+                },
+                {
+                  key: "copy-brief",
+                  label: copiedBrief ? "Brief copied" : "Copy brief",
+                  icon: copiedBrief ? (
+                    <Check size={13} strokeWidth={2.1} aria-hidden="true" />
+                  ) : (
+                    <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
+                  ),
+                  onSelect: () => {
+                    void handleCopyBrief();
+                  },
+                },
+                {
+                  key: "csv",
+                  label: "Download CSV",
+                  icon: <Download size={13} strokeWidth={1.85} aria-hidden="true" />,
+                  onSelect: handleDownloadCsv,
+                },
+                {
+                  key: "print",
+                  label: "Print / Save PDF",
+                  icon: <Printer size={13} strokeWidth={1.85} aria-hidden="true" />,
+                  onSelect: () => window.print(),
+                },
+              ]}
+            />
           </div>
         }
       >

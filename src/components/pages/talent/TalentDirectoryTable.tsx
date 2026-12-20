@@ -425,7 +425,7 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                           </button>
                           {b.isWalkup ? (
                             <span
-                              className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] shrink-0"
+                              className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] shrink-0"
                               style={{
                                 background: "var(--spark-info-bg)",
                                 color: "var(--spark-info-ink)",
@@ -494,7 +494,7 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                       </span>
                       {tz ? (
                         <span
-                          className="mono-code inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase shrink-0"
+                          className="mono-code inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase shrink-0"
                           style={{
                             background: "var(--spark-surface-2)",
                             color: "var(--spark-text-secondary)",

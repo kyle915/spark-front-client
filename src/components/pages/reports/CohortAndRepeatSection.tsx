@@ -428,15 +428,25 @@ const CohortMatrixBody: React.FC<{
         : null,
     [matrix, allRows],
   );
-  const { maxConsumers, maxUnitsSold } = useMemo(() => {
+  const { maxConsumers, maxUnitsSold, storesAwaitingBaseline } = useMemo(() => {
     let maxC = 0;
     let maxU = 0;
+    let missingBaselineStores = 0;
     for (const r of rows) {
       if (r.consumers > maxC) maxC = r.consumers;
       if (r.unitsSold > maxU) maxU = r.unitsSold;
     }
-    return { maxConsumers: maxC, maxUnitsSold: maxU };
-  }, [rows]);
+    for (const r of allRows) {
+      if (typeof r.posLiftPct !== "number" || !Number.isFinite(r.posLiftPct)) {
+        missingBaselineStores += Math.max(0, r.uniqueStores || 0);
+      }
+    }
+    return {
+      maxConsumers: maxC,
+      maxUnitsSold: maxU,
+      storesAwaitingBaseline: missingBaselineStores,
+    };
+  }, [rows, allRows]);
 
   const handleSort = useCallback(
     (nextKey: CohortSortKey) => {
@@ -623,6 +633,21 @@ const CohortMatrixBody: React.FC<{
           {matrix.targetMsrp != null
             ? ` · Target MSRP $${matrix.targetMsrp.toFixed(2)}`
             : ""}
+          {storesAwaitingBaseline > 0 ? (
+            <>
+              {" · "}
+              <Link
+                to="/retailer-pos"
+                data-testid="cohort-pos-baseline-link"
+                className="underline underline-offset-2 hover:opacity-80 font-medium"
+                style={{ color: "var(--spark-text-secondary)" }}
+                title="Add missing baseline units in Retailer POS to unlock POS lift %"
+              >
+                {storesAwaitingBaseline.toLocaleString("en-US")}{" "}
+                {storesAwaitingBaseline === 1 ? "store" : "stores"} awaiting baseline
+              </Link>
+            </>
+          ) : null}
         </p>
         <div className="flex items-center gap-2 flex-wrap">
           <div className="relative flex items-center">

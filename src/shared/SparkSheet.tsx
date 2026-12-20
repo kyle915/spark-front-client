@@ -101,7 +101,7 @@ export function SparkSheet({
               }}
             >
               <X size={16} strokeWidth={1.85} aria-hidden="true" />
-              <span className="mono text-[10px] opacity-75">Esc</span>
+              <span className="mono text-[11px] opacity-75">Esc</span>
             </button>
           </div>
           <div

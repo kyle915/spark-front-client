@@ -41,7 +41,8 @@ import { SetClientWeeklyDigestEnabledMutation } from "@/api/mutations/SetClientW
 import type { SetClientWeeklyDigestEnabledMutation as SetClientWeeklyDigestEnabledMutationType } from "@api/mutations/__generated__/SetClientWeeklyDigestEnabledMutation.graphql";
 import { SendTestClientReportMutation } from "@/api/mutations/SendTestClientReportMutation";
 import type { SendTestClientReportMutation as SendTestClientReportMutationType } from "@api/mutations/__generated__/SendTestClientReportMutation.graphql";
-import { ArrowDown, ArrowUp, Award, Copy, Download, Send, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Award, Copy, Download, Send, ShieldCheck, Trash2 } from "lucide-react";
+import { apiOrigin, parseGuardrailError, requestStream } from "@/api/httpClient";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -145,7 +146,7 @@ function toPeopleRows(
   );
 }
 
-type PeopleViewTab = PeopleTab | "leaderboard";
+type PeopleViewTab = PeopleTab | "leaderboard" | "reliability";
 
 const resolvePeopleViewTab = (
   params: URLSearchParams,
@@ -155,33 +156,436 @@ const resolvePeopleViewTab = (
   if (isStaff && (raw === "leaderboard" || raw === "ba-leaderboard")) {
     return "leaderboard";
   }
+  if (isStaff && (raw === "reliability" || raw === "ba-reliability")) {
+    return "reliability";
+  }
   return resolvePeopleTab(params);
 };
 
-const renderUnifiedLeaderboardTab = ({
-  active,
-  onClick,
-  className,
-  style,
-}: {
-  active: boolean;
-  onClick: () => void;
-  className: string;
-  style: React.CSSProperties;
-}) => (
-  <button
-    type="button"
-    role="tab"
-    aria-selected={active}
-    data-testid="people-ba-leaderboard-tab"
-    onClick={onClick}
-    className={className}
-    style={style}
-  >
-    <Award size={14} strokeWidth={1.9} aria-hidden="true" />
-    <span>BA Leaderboard</span>
-  </button>
-);
+interface BaReliabilityRow {
+  key: string;
+  name: string;
+  email: string;
+  shifts: number | null;
+  showUpPct: number | null;
+  onTimePct: number | null;
+  recapOnTimePct: number | null;
+  drops: number;
+  checkinFlags: number;
+  avgRating: number | null;
+}
+
+const toFiniteNumber = (raw: unknown): number | null => {
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const parsed = Number(raw.trim());
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+};
+
+function normalizeBaReliabilityRows(payload: unknown): BaReliabilityRow[] {
+  const list = Array.isArray(payload)
+    ? payload
+    : payload && typeof payload === "object"
+      ? ((payload as { rows?: unknown; items?: unknown; ambassadors?: unknown }).rows ??
+          (payload as { rows?: unknown; items?: unknown; ambassadors?: unknown }).items ??
+          (payload as { rows?: unknown; items?: unknown; ambassadors?: unknown }).ambassadors ??
+          [])
+      : [];
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === "object"))
+    .map((item, idx) => ({
+      key: String(
+        item.ambassadorUuid ??
+          item.ambassador_uuid ??
+          item.ambassadorId ??
+          item.ambassador_id ??
+          item.id ??
+          item.email ??
+          idx,
+      ),
+      name: String(item.ambassadorName ?? item.ambassador_name ?? item.name ?? "Ambassador"),
+      email: String(item.email ?? ""),
+      shifts: toFiniteNumber(
+        item.completedShifts ??
+          item.completed_shifts ??
+          item.shifts ??
+          item.totalShifts ??
+          item.total_shifts,
+      ),
+      showUpPct: toFiniteNumber(item.showUpPct ?? item.show_up_pct),
+      onTimePct: toFiniteNumber(item.onTimePct ?? item.on_time_pct),
+      recapOnTimePct: toFiniteNumber(item.recapOnTimePct ?? item.recap_on_time_pct),
+      drops: toFiniteNumber(item.drops ?? item.dropCount ?? item.drop_count) ?? 0,
+      checkinFlags:
+        toFiniteNumber(
+          item.flags ??
+            item.checkinFlags ??
+            item.checkin_flags ??
+            item.flagCount ??
+            item.flag_count,
+        ) ?? 0,
+      avgRating: toFiniteNumber(item.avgRating ?? item.avg_rating),
+    }));
+}
+
+const fmtPctCell = (v: number | null): string =>
+  v == null ? "—" : `${v.toFixed(1).replace(/\.0$/, "")}%`;
+
+const avgMetric = (values: Array<number | null>): number | null => {
+  const valid = values.filter((v): v is number => v != null && Number.isFinite(v));
+  if (valid.length === 0) return null;
+  return valid.reduce((sum, n) => sum + n, 0) / valid.length;
+};
+
+const BaReliabilityScorecardPanel: React.FC<{ tenantId: string | null }> = ({
+  tenantId,
+}) => {
+  const [rows, setRows] = useState<BaReliabilityRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setLoading(true);
+    setUnavailable(false);
+    setErrorMsg(null);
+    const qs = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : "";
+    void (async () => {
+      try {
+        const res = await requestStream(`${apiOrigin()}/api/admin/ba-reliability${qs}`, {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          signal: ctrl.signal,
+        });
+        if (ctrl.signal.aborted) return;
+        if (res.status === 404 || res.status === 501) {
+          setRows([]);
+          setUnavailable(true);
+          return;
+        }
+        if (!res.ok) {
+          setRows([]);
+          setErrorMsg(
+            await parseGuardrailError(res, "Couldn't load BA reliability scorecard"),
+          );
+          return;
+        }
+        const json = await res.json().catch(() => null);
+        if (ctrl.signal.aborted) return;
+        setRows(normalizeBaReliabilityRows(json));
+      } catch (err) {
+        if (ctrl.signal.aborted) return;
+        setRows([]);
+        setErrorMsg(
+          err instanceof Error ? err.message : "Couldn't reach reliability service.",
+        );
+      } finally {
+        if (!ctrl.signal.aborted) setLoading(false);
+      }
+    })();
+    return () => {
+      ctrl.abort();
+    };
+  }, [tenantId, reloadTick]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(
+      (r) => r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q),
+    );
+  }, [rows, query]);
+
+  const summary = useMemo(
+    () => ({
+      showUp: avgMetric(rows.map((r) => r.showUpPct)),
+      onTime: avgMetric(rows.map((r) => r.onTimePct)),
+      recapOnTime: avgMetric(rows.map((r) => r.recapOnTimePct)),
+      avgRating: avgMetric(rows.map((r) => r.avgRating)),
+    }),
+    [rows],
+  );
+
+  if (loading) {
+    return <PanelSkeleton label="Loading BA reliability scorecard" />;
+  }
+
+  if (unavailable) {
+    return (
+      <div
+        data-testid="ba-reliability-unavailable"
+        className="spark-card p-6 sm:p-8 text-center space-y-2"
+      >
+        <p className="text-sm font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+          BA Reliability scorecard isn&apos;t available yet
+        </p>
+        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+          Once reliability rollups are enabled on the server, show-up, on-time, recap timing, drops, flags, and ratings will appear here.
+        </p>
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div
+        data-testid="ba-reliability-error"
+        className="spark-card p-6 text-center space-y-3"
+      >
+        <p className="text-sm font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+          Couldn&apos;t load BA reliability scorecard
+        </p>
+        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+          {errorMsg}
+        </p>
+        <button
+          type="button"
+          onClick={() => setReloadTick((k) => k + 1)}
+          className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold cursor-pointer"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <div
+        data-testid="ba-reliability-empty"
+        className="spark-card p-6 sm:p-8 text-center space-y-1.5"
+      >
+        <p className="text-sm font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+          No reliability scores yet
+        </p>
+        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+          Completed shifts with check-ins, recaps, and ratings will populate ambassador reliability metrics here.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <section
+      data-testid="ba-reliability-scorecard"
+      aria-label="Unified BA reliability scorecard"
+      className="space-y-4"
+    >
+      <div className="spark-card overflow-hidden">
+        <FusedKpiHeaderBand
+          ariaLabel="Reliability summary metrics"
+          items={[
+            {
+              key: "show-up",
+              label: "Avg Show-up",
+              figure: fmtPctCell(summary.showUp),
+              note: `${rows.length} ambassadors`,
+            },
+            {
+              key: "on-time",
+              label: "Avg On-time",
+              figure: fmtPctCell(summary.onTime),
+              note: "verified clock-ins",
+            },
+            {
+              key: "recap-on-time",
+              label: "Recap On-time",
+              figure: fmtPctCell(summary.recapOnTime),
+              note: "submitted on schedule",
+            },
+            {
+              key: "avg-rating",
+              label: "Avg Rating",
+              figure: summary.avgRating == null ? "—" : summary.avgRating.toFixed(2),
+              note: "out of 5.0",
+            },
+          ]}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search ambassador…"
+          aria-label="Search BA reliability scorecard"
+          className="spark-input rounded-lg px-3 py-1.5 text-xs w-60"
+        />
+        <span className="mono text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
+          Showing {filtered.length} of {rows.length}
+        </span>
+      </div>
+
+      <div className="spark-card overflow-hidden">
+        <div className="md:hidden divide-y divide-spark-border">
+          {filtered.map((r) => (
+            <div key={r.key} className="p-4 space-y-2 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold m-0 truncate">{r.name}</p>
+                  {r.email ? (
+                    <p className="mono m-0 truncate" style={{ color: "var(--spark-text-meta)" }}>
+                      {r.email}
+                    </p>
+                  ) : null}
+                </div>
+                <span className="mono font-semibold tab-num shrink-0">
+                  {r.avgRating == null ? "—" : `${r.avgRating.toFixed(2)}★`}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 tab-num">
+                <div>
+                  <span style={{ color: "var(--spark-text-meta)" }}>Show-up</span>
+                  <div className="font-semibold">{fmtPctCell(r.showUpPct)}</div>
+                </div>
+                <div>
+                  <span style={{ color: "var(--spark-text-meta)" }}>On-time</span>
+                  <div className="font-semibold">{fmtPctCell(r.onTimePct)}</div>
+                </div>
+                <div>
+                  <span style={{ color: "var(--spark-text-meta)" }}>Recap</span>
+                  <div className="font-semibold">{fmtPctCell(r.recapOnTimePct)}</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-4 tab-num" style={{ color: "var(--spark-text-secondary)" }}>
+                <span>Drops: {r.drops}</span>
+                <span>Flags: {r.checkinFlags}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead
+              style={{
+                background: "var(--spark-surface-2)",
+                borderBottom: "1px solid var(--spark-border)",
+              }}
+            >
+              <tr
+                className="text-left label-mini"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                <th className="px-4 py-2.5">Ambassador</th>
+                <th className="px-3 py-2.5 text-right">Show-up %</th>
+                <th className="px-3 py-2.5 text-right">On-time %</th>
+                <th className="px-3 py-2.5 text-right">Recap on-time %</th>
+                <th className="px-3 py-2.5 text-right">Drops</th>
+                <th className="px-3 py-2.5 text-right">Check-in flags</th>
+                <th className="px-4 py-2.5 text-right">Avg rating</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((r, idx) => (
+                <tr
+                  key={r.key}
+                  className={idx % 2 === 1 ? "spark-zebra spark-row-hover" : "spark-row-hover"}
+                  style={{ borderBottom: "1px solid var(--spark-border)" }}
+                >
+                  <td className="px-4 py-2.5">
+                    <div className="font-medium">{r.name}</div>
+                    {r.email ? (
+                      <div className="mono text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                        {r.email}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td className="px-3 py-2.5 text-right mono tab-num">
+                    {fmtPctCell(r.showUpPct)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right mono tab-num">
+                    {fmtPctCell(r.onTimePct)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right mono tab-num">
+                    {fmtPctCell(r.recapOnTimePct)}
+                  </td>
+                  <td
+                    className="px-3 py-2.5 text-right mono tab-num"
+                    style={{ color: r.drops > 0 ? "var(--spark-orange)" : undefined }}
+                  >
+                    {r.drops}
+                  </td>
+                  <td
+                    className="px-3 py-2.5 text-right mono tab-num"
+                    style={{ color: r.checkinFlags > 0 ? "var(--spark-orange)" : undefined }}
+                  >
+                    {r.checkinFlags}
+                  </td>
+                  <td className="px-4 py-2.5 text-right mono font-semibold tab-num">
+                    {r.avgRating == null ? "—" : r.avgRating.toFixed(2)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+const renderUnifiedStaffTabs =
+  (
+    activeTab: PeopleViewTab,
+    onSelectTab: (tab: PeopleViewTab) => void,
+  ) =>
+  ({
+    className,
+    style,
+  }: {
+    active: boolean;
+    onClick: () => void;
+    className: string;
+    style: React.CSSProperties;
+  }) => {
+    const lbActive = activeTab === "leaderboard";
+    const relActive = activeTab === "reliability";
+    return (
+      <>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={lbActive}
+          data-testid="people-ba-leaderboard-tab"
+          onClick={() => onSelectTab("leaderboard")}
+          className={className}
+          style={{
+            ...style,
+            borderBottomColor: lbActive ? "var(--spark-text)" : "transparent",
+            color: lbActive ? "var(--spark-text)" : "var(--spark-text-meta)",
+            fontWeight: lbActive ? 600 : 500,
+          }}
+        >
+          <Award size={14} strokeWidth={1.9} aria-hidden="true" />
+          <span>BA Leaderboard</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={relActive}
+          data-testid="people-ba-reliability-tab"
+          onClick={() => onSelectTab("reliability")}
+          className={className}
+          style={{
+            ...style,
+            borderBottomColor: relActive ? "var(--spark-text)" : "transparent",
+            color: relActive ? "var(--spark-text)" : "var(--spark-text-meta)",
+            fontWeight: relActive ? 600 : 500,
+          }}
+        >
+          <ShieldCheck size={14} strokeWidth={1.9} aria-hidden="true" />
+          <span>Reliability</span>
+        </button>
+      </>
+    );
+  };
 
 const Inner: React.FC<{
   activeTab: PeopleViewTab;
@@ -783,16 +1187,22 @@ const Inner: React.FC<{
   return (
     <div className="space-y-6">
       <PeopleTabsSwitcher
-        activeTab={activeTab === "leaderboard" ? "people" : activeTab}
+        activeTab={
+          activeTab === "leaderboard" || activeTab === "reliability"
+            ? "people"
+            : activeTab
+        }
         onChangeTab={onChangeTab}
         peopleCount={counts.all}
         summaryText={routingSummaryText}
         showCompliance
         onOpenCompliance={() => onChangeTab("compliance")}
         showLeaderboard={isStaff}
-        leaderboardActive={activeTab === "leaderboard"}
+        leaderboardActive={
+          activeTab === "leaderboard" || activeTab === "reliability"
+        }
         onSelectLeaderboard={() => onChangeTab("leaderboard")}
-        renderLeaderboardTab={renderUnifiedLeaderboardTab}
+        renderLeaderboardTab={renderUnifiedStaffTabs(activeTab, onChangeTab)}
       />
 
       {activeTab === "people" ? (
@@ -1320,6 +1730,8 @@ const Inner: React.FC<{
         >
           <ComplianceQueuePanel embedded />
         </Suspense>
+      ) : activeTab === "reliability" && isStaff ? (
+        <BaReliabilityScorecardPanel tenantId={tenantId ? String(tenantId) : null} />
       ) : activeTab === "leaderboard" && isStaff ? (
         <section
           aria-label="Brand ambassador performance leaderboard"
@@ -1722,13 +2134,16 @@ export default function SparkPeople() {
 
   const handleChangeTab = (next: PeopleViewTab) => {
     const resolved: PeopleViewTab =
-      next === "leaderboard" && !isStaff ? "people" : next;
+      (next === "leaderboard" || next === "reliability") && !isStaff
+        ? "people"
+        : next;
     setActiveTab(resolved);
     const updated = new URLSearchParams(searchParams);
     if (
       resolved === "routing" ||
       resolved === "compliance" ||
-      resolved === "leaderboard"
+      resolved === "leaderboard" ||
+      resolved === "reliability"
     ) {
       updated.set("tab", resolved);
     } else {
@@ -1777,14 +2192,23 @@ export default function SparkPeople() {
             fallback={
               <div className="space-y-6">
                 <PeopleTabsSwitcher
-                  activeTab={activeTab === "leaderboard" ? "people" : activeTab}
+                  activeTab={
+                    activeTab === "leaderboard" || activeTab === "reliability"
+                      ? "people"
+                      : activeTab
+                  }
                   onChangeTab={handleChangeTab}
                   showCompliance
                   onOpenCompliance={() => handleChangeTab("compliance")}
                   showLeaderboard={isStaff}
-                  leaderboardActive={activeTab === "leaderboard"}
+                  leaderboardActive={
+                    activeTab === "leaderboard" || activeTab === "reliability"
+                  }
                   onSelectLeaderboard={() => handleChangeTab("leaderboard")}
-                  renderLeaderboardTab={renderUnifiedLeaderboardTab}
+                  renderLeaderboardTab={renderUnifiedStaffTabs(
+                    activeTab,
+                    handleChangeTab,
+                  )}
                 />
                 <PanelSkeleton label="Loading roster" />
               </div>

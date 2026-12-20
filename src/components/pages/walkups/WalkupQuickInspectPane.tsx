@@ -397,7 +397,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
             >
               <Check size={13} strokeWidth={2.2} aria-hidden />
               <span>Confirm &amp; Next</span>
-              <kbd className="mono text-[10px] opacity-75 px-1 rounded border border-current">
+              <kbd className="mono text-[11px] opacity-75 px-1 rounded border border-current">
                 C
               </kbd>
             </button>
@@ -417,13 +417,13 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
           >
             <X size={13} strokeWidth={2} aria-hidden />
             <span>Reject</span>
-            <kbd className="mono text-[10px] opacity-70 px-1 rounded border border-current">
+            <kbd className="mono text-[11px] opacity-70 px-1 rounded border border-current">
               R
             </kbd>
           </button>
         </div>
         <p
-          className="mono text-[10px] text-center m-0"
+          className="mono text-[11px] text-center m-0"
           style={{ color: "var(--spark-text-meta)" }}
         >
           Shortcuts: j / k step · c confirm · r reject · esc close

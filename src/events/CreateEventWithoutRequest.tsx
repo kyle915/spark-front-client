@@ -38,7 +38,7 @@ const CreateEventWithoutRequestContent = () => {
   const rmmClientsData = useLazyLoadQuery<RmmClientsQueryType>(
     RmmClientsQuery,
     { tenantId: tenantId ?? "" },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const rmmClients = rmmClientsData.rmmClients?.map((c) => c) || [];
@@ -46,13 +46,13 @@ const CreateEventWithoutRequestContent = () => {
   const statesData = useLazyLoadQuery<StatesQueryType>(
     StatesQuery,
     {},
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const timezonesData = useLazyLoadQuery<TimezonesQueryType>(
     TimezonesQuery,
     {},
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const retailersData = useLazyLoadQuery<RetailersQueryType>(

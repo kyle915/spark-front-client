@@ -52,7 +52,7 @@ const ViewerInner: React.FC<{ uuid: string }> = ({ uuid }) => {
 
       <div>
         <span
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{
             letterSpacing: "0.18em",
             color,

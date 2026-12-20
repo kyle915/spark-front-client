@@ -3,6 +3,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { ActivityLogsQuery } from "@/api/queries/ActivityLogsQuery";
 import type { ActivityLogsQuery as ActivityLogsQueryType } from "@api/queries/__generated__/ActivityLogsQuery.graphql";
+import { apiOrigin, requestStream } from "@/api/httpClient";
 import { Check, Copy, ExternalLink, Link2, Trash2 } from "lucide-react";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { useAuthStore } from "@/store/authStore";
@@ -154,12 +155,73 @@ const ActivityComplianceFeed: React.FC = () => {
 };
 
 interface MintedWorkspaceSharedLink {
+  id?: string;
   token: string;
+  tokenPreview?: string;
+  masked?: boolean;
+  expired?: boolean;
   resourceType: string;
   visitUuid: string | null;
   label: string;
   createdAt: string;
   revoked?: boolean;
+}
+
+function normalizeServerSharedLinks(payload: unknown): MintedWorkspaceSharedLink[] {
+  const list = Array.isArray(payload)
+    ? payload
+    : payload && typeof payload === "object"
+      ? ((payload as { links?: unknown; items?: unknown; results?: unknown }).links ??
+          (payload as { links?: unknown; items?: unknown; results?: unknown }).items ??
+          (payload as { links?: unknown; items?: unknown; results?: unknown }).results ??
+          [])
+      : [];
+  if (!Array.isArray(list)) return [];
+  const out: MintedWorkspaceSharedLink[] = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    const rawToken = String(item.token ?? item.shareToken ?? item.share_token ?? "").trim();
+    const preview = String(item.tokenPreview ?? item.token_preview ?? "").trim();
+    const idRaw = item.id ?? item.uuid ?? item.linkId ?? item.link_id;
+    const idStr = idRaw != null && String(idRaw).trim() ? String(idRaw).trim() : "";
+    const masked = !rawToken;
+    const token = rawToken || preview || idStr;
+    if (!token) continue;
+    const resourceType = String(item.resourceType ?? item.resource_type ?? "buyer_report");
+    const visitUuidRaw = item.visitUuid ?? item.visit_uuid ?? null;
+    const visitUuid = visitUuidRaw ? String(visitUuidRaw) : null;
+    const labelRaw = String(item.label ?? "").trim();
+    const statusStr = String(item.status ?? "").toLowerCase();
+    const revoked = Boolean(
+      item.revoked ||
+        item.revokedAt ||
+        item.revoked_at ||
+        item.isActive === false ||
+        item.is_active === false ||
+        statusStr === "revoked",
+    );
+    const expired = statusStr === "expired";
+    out.push({
+      ...(idStr ? { id: idStr } : {}),
+      token,
+      ...(preview ? { tokenPreview: preview } : {}),
+      ...(masked ? { masked: true } : {}),
+      ...(expired ? { expired: true } : {}),
+      resourceType,
+      visitUuid,
+      label:
+        labelRaw ||
+        (resourceType === "buyer_report"
+          ? "Weekly Buyer Store Report"
+          : visitUuid
+            ? `Visit Recap · ${visitUuid.slice(0, 8)}`
+            : "Canonical Visit Recap"),
+      createdAt: String(item.createdAt ?? item.created_at ?? new Date().toISOString()),
+      revoked,
+    });
+  }
+  return out;
 }
 
 function sharedLinksStorageKey(tenantUuid: string): string {
@@ -245,7 +307,7 @@ const WorkspaceSkeleton: React.FC = () => (
 type PendingWorkspaceRevoke =
   | { kind: "provider"; uuid: string; name: string }
   | { kind: "member"; uuid: string; email: string }
-  | { kind: "sharedLink"; token: string; label: string }
+  | { kind: "sharedLink"; id?: string; token: string; label: string }
   | null;
 
 const WorkspaceBody: React.FC<{
@@ -303,15 +365,56 @@ const WorkspaceBody: React.FC<{
   const [sharedLinks, setSharedLinks] = useState<MintedWorkspaceSharedLink[]>(
     [],
   );
+  const [sharedLinksSource, setSharedLinksSource] = useState<"server" | "local">(
+    "local",
+  );
 
   const tenantUuid = ws?.tenantUuid ?? "";
   useEffect(() => {
     if (!tenantUuid) {
       setSharedLinks([]);
+      setSharedLinksSource("local");
       return;
     }
     setSharedLinks(loadMintedSharedLinks(tenantUuid));
-  }, [tenantUuid]);
+    const ctrl = new AbortController();
+    void (async () => {
+      try {
+        const res = await requestStream(
+          `${apiOrigin()}/api/pilot/workspace-share-links?tenantUuid=${encodeURIComponent(tenantUuid)}`,
+          {
+            method: "GET",
+            headers: { Accept: "application/json" },
+            signal: ctrl.signal,
+          },
+        );
+        if (ctrl.signal.aborted) return;
+        if (res.status === 404 || res.status === 501 || !res.ok) {
+          setSharedLinksSource("local");
+          return;
+        }
+        const json = await res.json().catch(() => null);
+        if (ctrl.signal.aborted || json == null) return;
+        const localRaw = loadMintedSharedLinks(tenantUuid);
+        const rawById = new Map(
+          localRaw.filter((l) => l.id && !l.masked).map((l) => [l.id as string, l.token]),
+        );
+        const normalized = normalizeServerSharedLinks(json).map((link) => {
+          const preserved = link.masked && link.id ? rawById.get(link.id) : undefined;
+          return preserved ? { ...link, token: preserved, masked: false } : link;
+        });
+        setSharedLinks(normalized);
+        setSharedLinksSource("server");
+        saveMintedSharedLinks(tenantUuid, normalized);
+      } catch {
+        // Endpoint unavailable or aborted — keep localStorage fallback cleanly.
+        if (!ctrl.signal.aborted) setSharedLinksSource("local");
+      }
+    })();
+    return () => {
+      ctrl.abort();
+    };
+  }, [tenantUuid, refreshKey]);
 
   const visitOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -360,6 +463,88 @@ const WorkspaceBody: React.FC<{
     }
   };
 
+  const revokeSharedLinkWithFallback = async (
+    target: { id?: string; token: string },
+    options?: { onSuccess?: () => void },
+  ) => {
+    setRevokingToken(target.token);
+    const revokeId = target.id || target.token;
+    if (sharedLinksSource === "server" || target.id) {
+      try {
+        const res = await requestStream(
+          `${apiOrigin()}/api/pilot/workspace-share-links/${encodeURIComponent(revokeId)}/revoke`,
+          {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({ tenantUuid, token: target.token }),
+          },
+        );
+        if (res.ok) {
+          setRevokingToken(null);
+          setPendingRevoke(null);
+          setSharedLinks((prev) => {
+            const updated = prev.map((item) =>
+              item.token === target.token || (target.id && item.id === target.id)
+                ? { ...item, revoked: true }
+                : item,
+            );
+            if (tenantUuid) saveMintedSharedLinks(tenantUuid, updated);
+            return updated;
+          });
+          options?.onSuccess?.();
+          setFeedback(`Revoked shared link ${target.token.slice(0, 14)}….`);
+          bump();
+          return;
+        }
+        if (res.status !== 404 && res.status !== 405 && res.status !== 501) {
+          const body = (await res.json().catch(() => ({}))) as {
+            error?: string;
+            message?: string;
+          };
+          setRevokingToken(null);
+          setPendingRevoke(null);
+          setFeedback(body.message || body.error || "Could not revoke shared link.");
+          return;
+        }
+      } catch {
+        // Fall through to GraphQL mutation on network unavailability.
+      }
+    }
+    commitRevokeSharedLink({
+      variables: { token: target.token },
+      onCompleted: (res, errors) => {
+        setRevokingToken(null);
+        setPendingRevoke(null);
+        const out = res?.revokeWorkspaceSharedLink;
+        if (errors?.length || !out?.ok) {
+          setFeedback(
+            out?.error ||
+              errors?.[0]?.message ||
+              "Could not revoke shared link.",
+          );
+          return;
+        }
+        setSharedLinks((prev) => {
+          const updated = prev.map((item) =>
+            item.token === target.token ? { ...item, revoked: true } : item,
+          );
+          if (tenantUuid) {
+            saveMintedSharedLinks(tenantUuid, updated);
+          }
+          return updated;
+        });
+        options?.onSuccess?.();
+        setFeedback(`Revoked shared link ${target.token.slice(0, 14)}….`);
+        bump();
+      },
+      onError: (err) => {
+        setRevokingToken(null);
+        setPendingRevoke(null);
+        setFeedback(err.message || "Could not revoke shared link.");
+      },
+    });
+  };
+
   const executePendingRevoke = () => {
     if (!pendingRevoke) return;
     if (pendingRevoke.kind === "provider") {
@@ -396,39 +581,9 @@ const WorkspaceBody: React.FC<{
       });
       return;
     }
-    const target = pendingRevoke;
-    setRevokingToken(target.token);
-    commitRevokeSharedLink({
-      variables: { token: target.token },
-      onCompleted: (res, errors) => {
-        setRevokingToken(null);
-        setPendingRevoke(null);
-        const out = res?.revokeWorkspaceSharedLink;
-        if (errors?.length || !out?.ok) {
-          setFeedback(
-            out?.error ||
-              errors?.[0]?.message ||
-              "Could not revoke shared link.",
-          );
-          return;
-        }
-        setSharedLinks((prev) => {
-          const updated = prev.map((item) =>
-            item.token === target.token ? { ...item, revoked: true } : item,
-          );
-          if (tenantUuid) {
-            saveMintedSharedLinks(tenantUuid, updated);
-          }
-          return updated;
-        });
-        setFeedback(`Revoked shared link ${target.token.slice(0, 14)}….`);
-        bump();
-      },
-      onError: (err) => {
-        setRevokingToken(null);
-        setPendingRevoke(null);
-        setFeedback(err.message || "Could not revoke shared link.");
-      },
+    void revokeSharedLinkWithFallback({
+      id: pendingRevoke.id,
+      token: pendingRevoke.token,
     });
   };
 
@@ -448,7 +603,7 @@ const WorkspaceBody: React.FC<{
       a.status !== "cancelled" &&
       a.status !== "revoked",
   ).length;
-  const activeSharedLinksCount = sharedLinks.filter((l) => !l.revoked).length;
+  const activeSharedLinksCount = sharedLinks.filter((l) => !l.revoked && !l.expired).length;
   const showAgenciesSection =
     sectionFilter === "all" || sectionFilter === "agencies";
   const showTeamSection = sectionFilter === "all" || sectionFilter === "team";
@@ -553,7 +708,9 @@ const WorkspaceBody: React.FC<{
             </p>
             <p className="text-xs m-0 mt-0.5 truncate" style={META}>
               {sharedLinks.length > 0
-                ? `${sharedLinks.length} minted in browser`
+                ? sharedLinksSource === "server"
+                  ? `${sharedLinks.length} synced from server`
+                  : `${sharedLinks.length} minted in browser`
                 : "Revocable read-only"}
             </p>
           </div>
@@ -1677,12 +1834,13 @@ const WorkspaceBody: React.FC<{
             <>
             <div className="md:hidden space-y-3">
               {sharedLinks.map((link) => {
-                const url = workspaceSharePublicUrl(link.token);
-                const copyKey = `share:${link.token}`;
+                const url = link.masked ? "" : workspaceSharePublicUrl(link.token);
+                const rowKey = link.id ? `id:${link.id}` : link.token;
+                const copyKey = `share:${rowKey}`;
                 const isRevoking = revokingToken === link.token;
                 return (
                   <article
-                    key={link.token}
+                    key={rowKey}
                     className="rounded-xl p-3.5 space-y-2.5 text-xs"
                     style={{
                       background: "var(--spark-surface-2)",
@@ -1699,7 +1857,10 @@ const WorkspaceBody: React.FC<{
                           {link.label}
                         </p>
                         <p className="mono text-xs m-0 mt-0.5 tab-num" style={META}>
-                          {link.token.slice(0, 18)}… · {link.createdAt.slice(0, 10)}
+                          {link.masked
+                            ? link.tokenPreview || link.token
+                            : `${link.token.slice(0, 18)}…`}{" "}
+                          · {link.createdAt.slice(0, 10)}
                         </p>
                       </div>
                       {link.revoked ? (
@@ -1709,38 +1870,51 @@ const WorkspaceBody: React.FC<{
                         >
                           Revoked
                         </span>
+                      ) : link.expired ? (
+                        <span
+                          className="shrink-0 mono text-xs px-1.5 py-0.5 rounded"
+                          style={META}
+                        >
+                          Expired
+                        </span>
                       ) : null}
                     </div>
                     <div
                       className="flex flex-wrap items-center gap-2 pt-2"
                       style={{ borderTop: "1px solid var(--spark-border)" }}
                     >
-                      {!link.revoked ? (
+                      {!link.revoked && !link.expired ? (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => void copyLink(url, copyKey)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-                            style={OK_BANNER_STYLE}
-                          >
-                            {copiedCode === copyKey ? (
-                              <Check size={12} strokeWidth={1.75} aria-hidden="true" />
-                            ) : (
-                              <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
-                            )}
-                            <span>
-                              {copiedCode === copyKey ? "Copied" : "Copy link"}
-                            </span>
-                          </button>
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="spark-btn-ghost !px-2 !py-1 !text-xs inline-flex items-center gap-1 no-underline"
-                          >
-                            <span>Open</span>
-                            <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
-                          </a>
+                          {!link.masked ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void copyLink(url, copyKey)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+                                style={OK_BANNER_STYLE}
+                              >
+                                {copiedCode === copyKey ? (
+                                  <Check size={12} strokeWidth={1.75} aria-hidden="true" />
+                                ) : (
+                                  <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
+                                )}
+                                <span>
+                                  {copiedCode === copyKey ? "Copied" : "Copy link"}
+                                </span>
+                              </button>
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="spark-btn-ghost !px-2 !py-1 !text-xs inline-flex items-center gap-1 no-underline"
+                              >
+                                <span>Open</span>
+                                <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
+                              </a>
+                            </>
+                          ) : (
+                            <span style={META}>Token masked</span>
+                          )}
                           {(ws.isBrandAdmin || ws.canEditBrandOps) && (
                             <button
                               type="button"
@@ -1748,6 +1922,7 @@ const WorkspaceBody: React.FC<{
                               onClick={() =>
                                 setPendingRevoke({
                                   kind: "sharedLink",
+                                  ...(link.id ? { id: link.id } : {}),
                                   token: link.token,
                                   label: link.label,
                                 })
@@ -1780,12 +1955,13 @@ const WorkspaceBody: React.FC<{
                 </thead>
                 <tbody>
                   {sharedLinks.map((link) => {
-                    const url = workspaceSharePublicUrl(link.token);
-                    const copyKey = `share:${link.token}`;
+                    const url = link.masked ? "" : workspaceSharePublicUrl(link.token);
+                    const rowKey = link.id ? `id:${link.id}` : link.token;
+                    const copyKey = `share:${rowKey}`;
                     const isRevoking = revokingToken === link.token;
                     return (
                       <tr
-                        key={link.token}
+                        key={rowKey}
                         style={{ borderTop: "1px solid var(--spark-border)" }}
                       >
                         <td className="py-2.5 pr-3">
@@ -1800,42 +1976,57 @@ const WorkspaceBody: React.FC<{
                             >
                               Revoked
                             </span>
+                          ) : link.expired ? (
+                            <span
+                              className="ml-2 mono text-xs px-1.5 py-0.5 rounded"
+                              style={META}
+                            >
+                              Expired
+                            </span>
                           ) : null}
                         </td>
                         <td className="py-2.5 pr-3 mono text-xs" style={META}>
-                          {link.token.slice(0, 18)}…
+                          {link.masked
+                            ? link.tokenPreview || link.token
+                            : `${link.token.slice(0, 18)}…`}
                         </td>
                         <td className="py-2.5 pr-3 mono tab-num" style={META}>
                           {link.createdAt.slice(0, 10)}
                         </td>
                         <td className="py-2.5 text-right">
                           <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                            {!link.revoked ? (
+                            {!link.revoked && !link.expired ? (
                               <>
-                                <button
-                                  type="button"
-                                  onClick={() => void copyLink(url, copyKey)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
-                                  style={OK_BANNER_STYLE}
-                                >
-                                  {copiedCode === copyKey ? (
-                                    <Check size={12} strokeWidth={1.75} aria-hidden="true" />
-                                  ) : (
-                                    <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
-                                  )}
-                                  <span>
-                                    {copiedCode === copyKey ? "Copied" : "Copy link"}
-                                  </span>
-                                </button>
-                                <a
-                                  href={url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="spark-btn-ghost !px-2 !py-1 !text-xs inline-flex items-center gap-1 no-underline"
-                                >
-                                  <span>Open</span>
-                                  <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
-                                </a>
+                                {!link.masked ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => void copyLink(url, copyKey)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+                                      style={OK_BANNER_STYLE}
+                                    >
+                                      {copiedCode === copyKey ? (
+                                        <Check size={12} strokeWidth={1.75} aria-hidden="true" />
+                                      ) : (
+                                        <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
+                                      )}
+                                      <span>
+                                        {copiedCode === copyKey ? "Copied" : "Copy link"}
+                                      </span>
+                                    </button>
+                                    <a
+                                      href={url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="spark-btn-ghost !px-2 !py-1 !text-xs inline-flex items-center gap-1 no-underline"
+                                    >
+                                      <span>Open</span>
+                                      <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
+                                    </a>
+                                  </>
+                                ) : (
+                                  <span style={META}>Token masked</span>
+                                )}
                                 {(ws.isBrandAdmin || ws.canEditBrandOps) && (
                                   <button
                                     type="button"
@@ -1843,6 +2034,7 @@ const WorkspaceBody: React.FC<{
                                     onClick={() =>
                                       setPendingRevoke({
                                         kind: "sharedLink",
+                                        ...(link.id ? { id: link.id } : {}),
                                         token: link.token,
                                         label: link.label,
                                       })
@@ -1881,36 +2073,11 @@ const WorkspaceBody: React.FC<{
                 e.preventDefault();
                 const clean = manualRevokeToken.trim();
                 if (!clean) return;
-                setRevokingToken(clean);
-                commitRevokeSharedLink({
-                  variables: { token: clean },
-                  onCompleted: (res, errors) => {
-                    setRevokingToken(null);
-                    const out = res?.revokeWorkspaceSharedLink;
-                    if (errors?.length || !out?.ok) {
-                      setFeedback(
-                        out?.error ||
-                          errors?.[0]?.message ||
-                          "Could not revoke token.",
-                      );
-                      return;
-                    }
-                    setManualRevokeToken("");
-                    setSharedLinks((prev) => {
-                      const updated = prev.map((item) =>
-                        item.token === clean ? { ...item, revoked: true } : item,
-                      );
-                      if (tenantUuid) saveMintedSharedLinks(tenantUuid, updated);
-                      return updated;
-                    });
-                    setFeedback(`Revoked shared link token ${clean.slice(0, 14)}….`);
-                    bump();
-                  },
-                  onError: (err) => {
-                    setRevokingToken(null);
-                    setFeedback(err.message || "Could not revoke token.");
-                  },
-                });
+                const matched = sharedLinks.find((l) => l.token === clean);
+                void revokeSharedLinkWithFallback(
+                  { ...(matched?.id ? { id: matched.id } : {}), token: clean },
+                  { onSuccess: () => setManualRevokeToken("") },
+                );
               }}
             >
               <input

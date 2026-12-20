@@ -268,7 +268,7 @@ function Connections() {
                     >
                       {row.errorsLast30Days.toLocaleString()}
                       {row.errorsLast30Days > 0 ? (
-                        <span className="ml-1 text-[10px]">
+                        <span className="ml-1 text-[11px]">
                           ({row.errorRatePct}%)
                         </span>
                       ) : null}

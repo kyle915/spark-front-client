@@ -275,7 +275,7 @@ const Inner: React.FC = () => {
                           {r.title}
                         </p>
                         <span
-                          className="mono text-[10px]"
+                          className="mono text-[11px]"
                           style={{
                             letterSpacing: "0.14em",
                             color: "var(--spark-text-meta)",

@@ -300,7 +300,7 @@ export const TenantBaLeaderboardView: React.FC<{
         </div>
         {items.length > 0 && (
           <p
-            className="mono text-[10px] m-0"
+            className="mono text-[11px] m-0"
             style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
           >
             BA LEADERBOARD

@@ -79,7 +79,7 @@ const Inner: React.FC<{ eventUuid: string }> = ({ eventUuid }) => {
   return (
     <div className="spark-card p-5">
       <p
-        className="mono text-[10px] mb-3"
+        className="mono text-[11px] mb-3"
         style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
       >
         MILEAGE REIMBURSEMENT

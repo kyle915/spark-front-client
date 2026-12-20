@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { Check, ChevronDown, Copy, Download, Link2, Printer } from "lucide-react";
+import { Check, ChevronDown, Copy, CreditCard, Download, Link2, Printer } from "lucide-react";
 import { apiOrigin } from "@/api/httpClient";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
@@ -164,6 +164,8 @@ const PublicInvoice: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedAp, setCopiedAp] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [payNotice, setPayNotice] = useState<string | null>(null);
   const [mobileExportOpen, setMobileExportOpen] = useState(false);
   const mobileExportRef = useRef<HTMLDivElement | null>(null);
   const copyLinkTimerRef = useRef<number | null>(null);
@@ -300,6 +302,76 @@ const PublicInvoice: React.FC = () => {
 
   const badge = statusBadgeStyle(invoice.status);
   const currency = invoice.currency || "USD";
+  const normalizedStatus = (invoice.status || "").trim().toLowerCase();
+  const canPayOnline =
+    Boolean(token) &&
+    (normalizedStatus === "unpaid" ||
+      normalizedStatus === "sent" ||
+      normalizedStatus === "overdue" ||
+      normalizedStatus === "open");
+
+  const handlePayNow = async () => {
+    if (!token || paying) return;
+    setPaying(true);
+    setPayNotice(null);
+    try {
+      const res = await fetch(
+        `${origin}/api/public/invoice/${encodeURIComponent(token)}/checkout`,
+        {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+        },
+      );
+      const json = (await res.json().catch(() => ({}))) as {
+        checkoutUrl?: string;
+        checkout_url?: string;
+        url?: string;
+        enabled?: boolean;
+        online_payments_enabled?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (
+        res.status === 404 ||
+        res.status === 501 ||
+        res.status === 503 ||
+        json.enabled === false ||
+        json.online_payments_enabled === false
+      ) {
+        setPayNotice(
+          json.message ||
+            "Online payments aren't enabled for this invoice yet. Use the payment instructions in the notes below or contact Ignite.",
+        );
+        return;
+      }
+      if (!res.ok) {
+        setPayNotice(
+          json.message ||
+            json.error ||
+            "We couldn't start online checkout right now. Please try again shortly.",
+        );
+        return;
+      }
+      const redirectUrl = (json.checkoutUrl || json.checkout_url || json.url || "").trim();
+      if (/^https?:\/\//i.test(redirectUrl)) {
+        window.location.assign(redirectUrl);
+        return;
+      }
+      setPayNotice(
+        json.message ||
+          "Online payments aren't enabled for this invoice yet. Use the payment instructions in the notes below or contact Ignite.",
+      );
+    } catch {
+      setPayNotice(
+        "We couldn't reach the payment service right now. Please try again shortly.",
+      );
+    } finally {
+      setPaying(false);
+    }
+  };
 
   const handleCopyLink = async (): Promise<boolean> => {
     const shareUrl = typeof window !== "undefined" ? window.location.href : "";
@@ -503,6 +575,24 @@ const PublicInvoice: React.FC = () => {
                 ) : null}
               </div>
 
+              {canPayOnline ? (
+                <button
+                  type="button"
+                  data-testid="public-invoice-pay-now-btn"
+                  disabled={paying}
+                  onClick={() => void handlePayNow()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-55 border-0"
+                  style={{
+                    background: "#2b4c08",
+                    color: "#ffffff",
+                  }}
+                  title="Pay this invoice online"
+                >
+                  <CreditCard size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{paying ? "Starting checkout…" : "Pay now"}</span>
+                </button>
+              ) : null}
+
               <a
                 href={pdfUrl}
                 target="_blank"
@@ -522,6 +612,21 @@ const PublicInvoice: React.FC = () => {
           }
         >
       <main className="recap-doc-body space-y-6">
+        {payNotice ? (
+          <div
+            role="status"
+            data-no-print="true"
+            data-testid="public-invoice-pay-notice"
+            className="no-print print:hidden rounded-xl px-4 py-3 text-xs leading-relaxed"
+            style={{
+              background: "#f8f8f4",
+              color: MUTED,
+              border: `1px solid ${BORDER}`,
+            }}
+          >
+            {payNotice}
+          </div>
+        ) : null}
         <div
           className="rounded-xl p-6 sm:p-8"
           style={{
