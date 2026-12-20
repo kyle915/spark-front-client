@@ -5,7 +5,11 @@ import SparkOverlay from "@/shared/SparkOverlay";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { TOPBAR_SHORTCUTS } from "./topbarShortcuts";
 import type { WhatsNewEntry } from "./whatsNewClientRecent";
-import { humanizeWhatsNewTitle, parseWhatsNewBullet } from "./whatsNewFormat";
+import {
+  groupConsecutiveWhatsNewEntries,
+  humanizeWhatsNewTitle,
+  parseWhatsNewBullet,
+} from "./whatsNewFormat";
 
 export interface TopbarInfoModalProps {
   panel: "whatsNew" | "shortcuts";
@@ -84,6 +88,14 @@ const WhatsNewContent: React.FC<{ isClient: boolean }> = ({ isClient }) => {
       return haystack.includes(q);
     });
   }, [entries, isClient, audience, searchQuery]);
+
+  const groupedEntries = useMemo(
+    () =>
+      groupConsecutiveWhatsNewEntries(visibleEntries, {
+        groupByAudience: !isClient,
+      }),
+    [visibleEntries, isClient],
+  );
 
   if (entries === null) {
     return (
@@ -164,100 +176,107 @@ const WhatsNewContent: React.FC<{ isClient: boolean }> = ({ isClient }) => {
           className="divide-y"
           style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
         >
-          {visibleEntries.map((entry) => {
-            const title = humanizeWhatsNewTitle(entry.title);
-            return (
-              <section
-                key={entry.id}
-                className="py-4 first:pt-0 last:pb-0"
-                style={{
-                  borderColor: "var(--spark-hairline, var(--spark-border))",
-                }}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium tab-num"
-                    style={{
-                      background: "var(--spark-surface-2)",
-                      color: "var(--spark-text-meta)",
-                      border:
-                        "1px solid var(--spark-hairline, var(--spark-border))",
-                    }}
-                  >
-                    {entry.date}
-                  </span>
-                  {!isClient ? (
-                    <span
-                      className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium"
-                      style={
-                        entry.staffOnly
-                          ? {
-                              background:
-                                "color-mix(in srgb, var(--spark-ok-ink) 12%, transparent)",
-                              color: "var(--spark-ok-ink)",
-                              border:
-                                "1px solid color-mix(in srgb, var(--spark-ok-ink) 26%, transparent)",
-                            }
-                          : {
-                              background: "var(--spark-surface-2)",
-                              color: "var(--spark-text-secondary)",
-                              border:
-                                "1px solid var(--spark-hairline, var(--spark-border))",
-                            }
-                      }
-                    >
-                      {entry.staffOnly ? "Team & Ops" : "Brand Portal"}
-                    </span>
-                  ) : null}
-                </div>
-                <h3
-                  className="text-[15px] font-semibold leading-snug mt-2 m-0 break-words [overflow-wrap:anywhere]"
-                  style={{ color: "var(--spark-text)" }}
+          {groupedEntries.map((group) => (
+            <section
+              key={group.key}
+              className="py-4 first:pt-0 last:pb-0"
+              style={{
+                borderColor: "var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium tab-num"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-text-meta)",
+                    border:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
                 >
-                  {title}
-                </h3>
-                <ul className="mt-2.5 space-y-2 list-none pl-0 text-[13.5px] leading-[1.6]">
-                  {entry.items.map((item, idx) => {
-                    const parsed = parseWhatsNewBullet(item);
-                    return (
-                      <li
-                        key={`${entry.id}-${idx}`}
-                        className="relative pl-4 break-words [overflow-wrap:anywhere]"
-                        style={{ color: "var(--spark-text-secondary)" }}
+                  {group.date}
+                </span>
+                {!isClient ? (
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium"
+                    style={
+                      group.staffOnly
+                        ? {
+                            background:
+                              "color-mix(in srgb, var(--spark-ok-ink) 12%, transparent)",
+                            color: "var(--spark-ok-ink)",
+                            border:
+                              "1px solid color-mix(in srgb, var(--spark-ok-ink) 26%, transparent)",
+                          }
+                        : {
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text-secondary)",
+                            border:
+                              "1px solid var(--spark-hairline, var(--spark-border))",
+                          }
+                    }
+                  >
+                    {group.staffOnly ? "Team & Ops" : "Brand Portal"}
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="mt-2.5 space-y-4">
+                {group.entries.map((entry) => {
+                  const title = humanizeWhatsNewTitle(entry.title);
+                  return (
+                    <div key={entry.id}>
+                      <h3
+                        className="text-[15px] font-semibold leading-snug m-0 break-words [overflow-wrap:anywhere]"
+                        style={{ color: "var(--spark-text)" }}
                       >
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-0 top-[0.62em] h-1.5 w-1.5 rounded-full"
-                          style={{
-                            background: entry.staffOnly
-                              ? "var(--spark-ok-ink)"
-                              : "var(--spark-text-meta)",
-                            opacity: entry.staffOnly ? 0.8 : 0.55,
-                          }}
-                        />
-                        {parsed.lead ? (
-                          <>
-                            <strong
-                              className="font-semibold"
-                              style={{ color: "var(--spark-text)" }}
+                        {title}
+                      </h3>
+                      <ul className="mt-2 space-y-2 list-none pl-0 text-[13.5px] leading-[1.6]">
+                        {entry.items.map((item, idx) => {
+                          const parsed = parseWhatsNewBullet(item);
+                          return (
+                            <li
+                              key={`${entry.id}-${idx}`}
+                              className="relative pl-4 break-words [overflow-wrap:anywhere]"
+                              style={{ color: "var(--spark-text-secondary)" }}
                             >
-                              {parsed.lead}
-                            </strong>
-                            <span style={{ color: "var(--spark-text-meta)" }}>
-                              {" — "}
-                            </span>
-                            <span>{parsed.body}</span>
-                          </>
-                        ) : (
-                          parsed.body
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            );
-          })}
+                              <span
+                                aria-hidden="true"
+                                className="absolute left-0 top-[0.62em] h-1.5 w-1.5 rounded-full"
+                                style={{
+                                  background: group.staffOnly
+                                    ? "var(--spark-ok-ink)"
+                                    : "var(--spark-text-meta)",
+                                  opacity: group.staffOnly ? 0.8 : 0.55,
+                                }}
+                              />
+                              {parsed.lead ? (
+                                <>
+                                  <strong
+                                    className="font-semibold"
+                                    style={{ color: "var(--spark-text)" }}
+                                  >
+                                    {parsed.lead}
+                                  </strong>
+                                  <span style={{ color: "var(--spark-text-meta)" }}>
+                                    {" — "}
+                                  </span>
+                                  <span>{parsed.body}</span>
+                                </>
+                              ) : (
+                                parsed.body
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       )}
 
@@ -340,63 +359,74 @@ export const TopbarInfoModal: React.FC<TopbarInfoModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto spark-scroll-thin px-6 py-4">
-          {panel === "whatsNew" ? (
-            <WhatsNewContent isClient={isClient} />
-          ) : (
-            <div
-              className="divide-y"
-              style={{
-                borderColor: "var(--spark-hairline, var(--spark-border))",
-              }}
-            >
-              {TOPBAR_SHORTCUTS.map((group) => (
-                <section
-                  key={group.scope}
-                  className="py-3.5 first:pt-0 last:pb-0"
-                  style={{
-                    borderColor: "var(--spark-hairline, var(--spark-border))",
-                  }}
-                >
-                  <p
-                    className="text-xs font-medium m-0"
-                    style={{ color: "var(--spark-text-meta)" }}
+        <div className="relative flex-1 min-h-0 flex flex-col">
+          <div className="flex-1 overflow-y-auto spark-scroll-thin px-6 pt-4 pb-8">
+            {panel === "whatsNew" ? (
+              <WhatsNewContent isClient={isClient} />
+            ) : (
+              <div
+                className="divide-y"
+                style={{
+                  borderColor: "var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                {TOPBAR_SHORTCUTS.map((group) => (
+                  <section
+                    key={group.scope}
+                    className="py-3.5 first:pt-0 last:pb-0"
+                    style={{
+                      borderColor: "var(--spark-hairline, var(--spark-border))",
+                    }}
                   >
-                    {group.scope}
-                  </p>
-                  <div className="mt-2 space-y-1.5">
-                    {group.keys.map(([key, what]) => (
-                      <div
-                        key={key}
-                        className="flex items-center justify-between gap-4 text-sm"
-                      >
-                        <span style={{ color: "var(--spark-text-secondary)" }}>
-                          {what}
-                        </span>
-                        <kbd
-                          className="text-xs px-2 py-0.5 rounded-md shrink-0 tab-num"
-                          style={{
-                            background: "var(--spark-surface-2)",
-                            border: "1px solid var(--spark-border)",
-                            color: "var(--spark-text)",
-                          }}
+                    <p
+                      className="text-xs font-medium m-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {group.scope}
+                    </p>
+                    <div className="mt-2 space-y-1.5">
+                      {group.keys.map(([key, what]) => (
+                        <div
+                          key={key}
+                          className="flex items-center justify-between gap-4 text-sm"
                         >
-                          {key}
-                        </kbd>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </div>
-          )}
+                          <span style={{ color: "var(--spark-text-secondary)" }}>
+                            {what}
+                          </span>
+                          <kbd
+                            className="text-xs px-2 py-0.5 rounded-md shrink-0 tab-num"
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              border: "1px solid var(--spark-border)",
+                              color: "var(--spark-text)",
+                            }}
+                          >
+                            {key}
+                          </kbd>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-8"
+            style={{
+              background:
+                "linear-gradient(to bottom, transparent, var(--spark-surface))",
+            }}
+          />
         </div>
 
         <div
           className="shrink-0 flex items-center justify-end gap-2 px-6 py-3 border-t"
           style={{
-            borderColor: "var(--spark-hairline, var(--spark-border))",
+            borderColor: "var(--spark-border)",
             background: "var(--spark-surface)",
+            boxShadow: "0 -6px 18px -14px rgba(0, 0, 0, 0.35)",
           }}
         >
           <button

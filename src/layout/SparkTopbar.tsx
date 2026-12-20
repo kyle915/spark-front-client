@@ -155,7 +155,11 @@ export const SparkTopbar: React.FC = () => {
   // Browser tab title follows the page, so several Spark tabs are tellable apart.
   useEffect(() => {
     const page =
-      crumbCurrent === "Detail" ? `${crumbParent} detail` : crumbCurrent;
+      crumbCurrent === "Detail"
+        ? `${crumbParent} detail`
+        : crumbCurrent === "Recap Detail"
+          ? "Recap detail"
+          : crumbCurrent;
     document.title = documentTitleFor(page);
   }, [crumbCurrent, crumbParent]);
   const { toggle: toggleNav } = useMobileNav();
@@ -316,7 +320,7 @@ export const SparkTopbar: React.FC = () => {
             type="button"
             data-testid="topbar-mobile-tenant-pill"
             onClick={toggleNav}
-            className="inline-flex md:hidden items-center gap-1 px-2 py-1 rounded-[6px] text-xs font-medium truncate max-w-[120px] sm:max-w-[160px] cursor-pointer hover:bg-[var(--spark-surface-2)] transition-colors"
+            className="inline-flex md:hidden items-center gap-1 px-2 py-1 rounded-[6px] text-xs font-medium truncate max-w-[180px] sm:max-w-[240px] cursor-pointer hover:bg-[var(--spark-surface-2)] transition-colors"
             style={{
               color: "var(--spark-text)",
               border: "1px solid var(--spark-border)",
@@ -381,8 +385,8 @@ export const SparkTopbar: React.FC = () => {
               className="hidden lg:inline ml-1 mono-code text-xs px-1.5 py-0.5 rounded-[5px]"
               style={{
                 background: "var(--spark-surface-2)",
-                color: "var(--spark-text-meta)",
-                border: "1px solid var(--spark-hairline, var(--spark-border))",
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
               }}
             >
               ⌘K
@@ -421,8 +425,8 @@ export const SparkTopbar: React.FC = () => {
                   className="hidden lg:inline ml-0.5 mono-code text-xs px-1.5 py-0.5 rounded-[5px]"
                   style={{
                     background: "var(--spark-surface-2)",
-                    color: "var(--spark-text-meta)",
-                    border: "1px solid var(--spark-hairline, var(--spark-border))",
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
                   }}
                 >
                   ⌘J
@@ -433,7 +437,13 @@ export const SparkTopbar: React.FC = () => {
         </div>
 
         {canToggleRole ? (
-          <div className="hidden xl:block">
+          <div className="hidden lg:flex items-center gap-1.5">
+            <span
+              className="hidden xl:inline text-xs font-medium whitespace-nowrap"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              View as
+            </span>
             <LeafTabs
               ariaLabel="Workspace role view"
               value={role}
@@ -504,7 +514,7 @@ export const SparkTopbar: React.FC = () => {
                   </p>
                 ) : null}
                 {canToggleRole ? (
-                  <div className="mt-2.5 xl:hidden">
+                  <div className="mt-2.5 lg:hidden">
                     <p
                       className="text-xs mb-1.5"
                       style={{ color: "var(--spark-text-meta)" }}

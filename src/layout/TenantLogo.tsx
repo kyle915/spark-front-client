@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   shortTenantName,
   tenantInitials,
@@ -30,16 +30,36 @@ export function TenantLogo({
   const firstCandidate = candidates[0];
   const secondCandidate = candidates[1];
   const [index, setIndex] = useState(0);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
     setIndex(0);
+    setLoadedSrc(null);
   }, [firstCandidate, secondCandidate, input.name, input.image, input.logoUrl]);
 
   const src = candidates[index] ?? null;
+
+  useEffect(() => {
+    if (!src) return;
+    const el = imgRef.current;
+    if (!el || !el.complete) return;
+    if (el.naturalWidth === 0) {
+      setIndex((i) => (i < candidates.length ? i + 1 : i));
+    } else {
+      setLoadedSrc(src);
+    }
+  }, [src, candidates.length]);
+
   const label = shortTenantName(input.name);
   const api = (input.logoUrl ?? input.image)?.trim() ?? "";
   const usingOfficialFallback = !api || src !== api;
   const plate = tenantLogoPlate(input, usingOfficialFallback);
+  const isLoaded = Boolean(src) && loadedSrc === src;
+  const handleError = () => {
+    setLoadedSrc(null);
+    setIndex((i) => (i < candidates.length ? i + 1 : i));
+  };
 
   if (variant === "header") {
     if (!src) {
@@ -66,17 +86,29 @@ export function TenantLogo({
       <span
         className={[
           "h-9 max-w-[10rem] px-2 rounded-[8px] overflow-hidden shrink-0 flex items-center justify-center",
-          plate === "dark" ? "bg-black" : "bg-white",
+          isLoaded
+            ? plate === "dark"
+              ? "bg-black"
+              : "bg-white"
+            : "bg-transparent",
         ].join(" ")}
-        style={{
-          boxShadow: "inset 0 0 0 1px rgba(var(--spark-ink-rgb, 20, 22, 15), 0.12)",
-        }}
+        style={
+          isLoaded
+            ? {
+                boxShadow:
+                  "inset 0 0 0 1px rgba(var(--spark-ink-rgb, 20, 22, 15), 0.12)",
+              }
+            : undefined
+        }
       >
         <img
+          ref={imgRef}
           src={src}
           alt={label}
-          className="h-7 w-auto max-w-[9rem] object-contain"
-          onError={() => setIndex((i) => i + 1)}
+          referrerPolicy="no-referrer"
+          className="h-7 w-auto max-w-[9rem] object-contain bg-transparent"
+          onLoad={() => setLoadedSrc(src)}
+          onError={handleError}
         />
       </span>
     );
@@ -107,17 +139,29 @@ export function TenantLogo({
     <span
       className={[
         "w-5 h-5 rounded-[6px] overflow-hidden shrink-0 flex items-center justify-center",
-        plate === "dark" ? "bg-black" : "bg-white/95",
+        isLoaded
+          ? plate === "dark"
+            ? "bg-black"
+            : "bg-white/95"
+          : "bg-transparent",
       ].join(" ")}
-      style={{
-        boxShadow: "inset 0 0 0 1px rgba(var(--spark-ink-rgb, 255, 255, 255), 0.14)",
-      }}
+      style={
+        isLoaded
+          ? {
+              boxShadow:
+                "inset 0 0 0 1px rgba(var(--spark-ink-rgb, 255, 255, 255), 0.14)",
+            }
+          : undefined
+      }
     >
       <img
+        ref={imgRef}
         src={src}
         alt=""
-        className="w-full h-full object-contain"
-        onError={() => setIndex((i) => i + 1)}
+        referrerPolicy="no-referrer"
+        className="w-full h-full object-contain bg-transparent"
+        onLoad={() => setLoadedSrc(src)}
+        onError={handleError}
       />
     </span>
   );

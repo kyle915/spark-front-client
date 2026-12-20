@@ -118,7 +118,7 @@ const BulkResults: React.FC<{
               {s.n}
             </p>
             <p
-              className="mono text-[9px] mt-0.5"
+              className="mono text-[11px] mt-0.5"
               style={{
                 letterSpacing: "0.16em",
                 color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
@@ -156,7 +156,7 @@ const BulkResults: React.FC<{
                 </p>
               </div>
               <span
-                className="mono text-[9px] px-2 py-1 rounded-md shrink-0"
+                className="mono text-[11px] px-2 py-1 rounded-md shrink-0"
                 style={{
                   letterSpacing: "0.14em",
                   background: pill.bg,
@@ -340,7 +340,7 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
     <SparkOverlay onClose={onClose} size="md" label={`Invite a ${role}`}>
       <div>
         <p
-          className="mono text-[10px] mb-1"
+          className="mono text-[11px] mb-1"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-lime)",
@@ -386,7 +386,7 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                       setRole(r);
                       if (r !== "client") setTab("single");
                     }}
-                    className="mono flex-1 text-[10px] py-2 rounded-lg"
+                    className="mono flex-1 text-[11px] py-2 rounded-lg"
                     style={{
                       letterSpacing: "0.14em",
                       background:
@@ -418,7 +418,7 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                     key={t}
                     type="button"
                     onClick={() => setTab(t)}
-                    className="mono flex-1 text-[10px] py-2 rounded-lg"
+                    className="mono flex-1 text-[11px] py-2 rounded-lg"
                     style={{
                       letterSpacing: "0.14em",
                       background:
@@ -460,7 +460,7 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                     />
                   </Suspense>
                   <p
-                    className="mono text-[10px] mt-1.5"
+                    className="mono text-[11px] mt-1.5"
                     style={{
                       letterSpacing: "0.14em",
                       color:
@@ -516,7 +516,7 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                     rows={6}
                   />
                   <p
-                    className="mono text-[10px] mt-1.5"
+                    className="mono text-[11px] mt-1.5"
                     style={{
                       letterSpacing: "0.14em",
                       color:

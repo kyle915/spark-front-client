@@ -1,3 +1,5 @@
+import { parseLocaleNumber } from "@/utils";
+
 export type InvoiceStatusFilter =
   | "all"
   | "draft"
@@ -154,9 +156,7 @@ export function formatBillingDate(raw: string | null | undefined): string {
 }
 
 export function parseBillingNumber(raw: string | null | undefined): number {
-  if (raw == null) return 0;
-  const n = Number(String(raw).trim().replace(/[$,]/g, ""));
-  return Number.isFinite(n) ? n : 0;
+  return parseLocaleNumber(raw) ?? 0;
 }
 
 export function stripPct(raw: string | null | undefined): string {

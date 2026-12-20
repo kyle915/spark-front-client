@@ -56,7 +56,7 @@ export default function CoBrandPicker({
             key={String(opt.value)}
             type="button"
             onClick={() => onEnabledChange(opt.value)}
-            className="mono text-[10px] font-semibold px-3 py-2 rounded-md transition"
+            className="mono text-[11px] font-semibold px-3 py-2 rounded-md transition"
             style={pill(enabled === opt.value)}
           >
             {opt.label}
@@ -75,7 +75,7 @@ export default function CoBrandPicker({
                   key={key}
                   type="button"
                   onClick={() => toggleBrand(key)}
-                  className="mono text-[10px] font-semibold px-3 py-2 rounded-md transition"
+                  className="mono text-[11px] font-semibold px-3 py-2 rounded-md transition"
                   style={pill(active)}
                 >
                   {active ? "✓ " : "+ "}
@@ -127,7 +127,7 @@ function CoBrandSkus({
       }}
     >
       <p
-        className="mono text-[10px] font-semibold mb-2"
+        className="mono text-[11px] font-semibold mb-2"
         style={{
           letterSpacing: "0.18em",
           color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
@@ -165,7 +165,7 @@ function CoBrandSkus({
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center">
                     <span
-                      className="mono text-[10px]"
+                      className="mono text-[11px]"
                       style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.52))" }}
                     >
                       NO IMAGE
@@ -187,7 +187,7 @@ function CoBrandSkus({
       </div>
       {loading && (
         <p
-          className="mono text-[10px] mt-2"
+          className="mono text-[11px] mt-2"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-text-meta, rgba(20, 22, 15, 0.56))",
@@ -200,7 +200,7 @@ function CoBrandSkus({
         <button
           type="button"
           onClick={loadMore}
-          className="mono text-[10px] font-semibold px-3 py-2 rounded-lg mt-2"
+          className="mono text-[11px] font-semibold px-3 py-2 rounded-lg mt-2"
           style={{
             letterSpacing: "0.16em",
             background: "var(--spark-surface-2, #f1f1ec)",

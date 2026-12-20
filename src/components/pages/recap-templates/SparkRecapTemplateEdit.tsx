@@ -527,7 +527,7 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
           {/* Add-a-section */}
           <div className="spark-card p-5">
             <p
-              className="mono text-[10px] mb-2"
+              className="mono text-[11px] mb-2"
               style={{
                 letterSpacing: "0.18em",
                 color: "var(--spark-text-meta)",
@@ -539,7 +539,7 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
               {sections.map((s) => (
                 <span
                   key={s.id}
-                  className="mono text-[10px] px-2.5 py-1 rounded-full"
+                  className="mono text-[11px] px-2.5 py-1 rounded-full"
                   style={{
                     letterSpacing: "0.12em",
                     color: "var(--spark-ok-ink, var(--spark-lime))",
@@ -582,7 +582,7 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
             <div className="flex items-center justify-between gap-3 mb-3">
               <div>
                 <p
-                  className="mono text-[10px]"
+                  className="mono text-[11px]"
                   style={{
                     letterSpacing: "0.18em",
                     color: "var(--spark-text-meta)",
@@ -629,7 +629,7 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
                             type="button"
                             onClick={() => moveField(idx, -1)}
                             disabled={idx === 0}
-                            className="text-[10px] leading-none disabled:opacity-25 cursor-pointer"
+                            className="text-[11px] leading-none disabled:opacity-25 cursor-pointer"
                             style={{
                               color: "var(--spark-text-secondary)",
                               padding: "1px 2px",
@@ -643,7 +643,7 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
                             type="button"
                             onClick={() => moveField(idx, 1)}
                             disabled={idx === fields.length - 1}
-                            className="text-[10px] leading-none disabled:opacity-25 cursor-pointer"
+                            className="text-[11px] leading-none disabled:opacity-25 cursor-pointer"
                             style={{
                               color: "var(--spark-text-secondary)",
                               padding: "1px 2px",
@@ -655,7 +655,7 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
                           </button>
                         </div>
                         <span
-                          className="mono text-[10px] tab-num w-5 text-center"
+                          className="mono text-[11px] tab-num min-w-5 text-center"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {String(idx + 1).padStart(2, "0")}

@@ -10,6 +10,7 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import LoadingButton from "@/shared/LoadingButton";
 import FormAutocomplete from "@/shared/FormAutocomplete";
 import FormInputText from "@/shared/FormInputText";
+import { parseLocaleNumber } from "@/utils";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { RmmClientsQuery } from "@/api/queries/RmmClientsQuery";
@@ -38,12 +39,7 @@ const parseOptionalInt = (value: string) => {
   return Number.isNaN(parsed) ? null : parsed;
 };
 
-const parseOptionalFloat = (value: string) => {
-  const trimmed = value?.trim();
-  if (!trimmed) return null;
-  const parsed = Number.parseFloat(trimmed);
-  return Number.isNaN(parsed) ? null : parsed;
-};
+const parseOptionalFloat = (value: string) => parseLocaleNumber(value);
 
 const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
   const { showAlert } = useAlertStore();
@@ -217,7 +213,8 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
                 name="brandAwarenessGoal"
                 label="Brand Awareness Goal"
                 placeholder="e.g. 75.5"
-                type="number"
+                type="text"
+                inputMode="decimal"
               />
 
               <FormInputText
@@ -225,7 +222,8 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
                 name="purchaseIntentGoal"
                 label="Purchase Intent Goal"
                 placeholder="e.g. 64.2"
-                type="number"
+                type="text"
+                inputMode="decimal"
               />
 
               <FormInputText
@@ -233,7 +231,8 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
                 name="femaleParticipationGoal"
                 label="Female Participation Goal"
                 placeholder="e.g. 48.0"
-                type="number"
+                type="text"
+                inputMode="decimal"
               />
 
               <FormInputText

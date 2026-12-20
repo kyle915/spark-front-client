@@ -1052,22 +1052,23 @@ const SummaryItem: React.FC<{
   style,
 }) => (
   <div className={`min-w-0 ${className}`.trim()} style={style}>
-    <dt
-      className="inline align-middle text-xs font-medium leading-snug text-spark-secondary"
-    >
-      {label}
-    </dt>
-    {infoTip || explainSlot ? (
-      <span className="inline-flex items-center gap-1 ml-1.5 align-middle print:hidden">
-        {infoTip ? (
+    <div className="flex items-center justify-between gap-2 min-h-[20px] flex-nowrap">
+      <dt className="text-xs font-medium leading-none text-spark-secondary truncate">
+        {label}
+      </dt>
+      {explainSlot ? (
+        <span className="inline-flex items-center shrink-0 whitespace-nowrap print:hidden">
+          {explainSlot}
+        </span>
+      ) : infoTip ? (
+        <span className="inline-flex items-center shrink-0 print:hidden">
           <SparkInfoTip
             note={infoTip}
             label={`How ${label.toLowerCase()} is calculated`}
           />
-        ) : null}
-        {explainSlot}
-      </span>
-    ) : null}
+        </span>
+      ) : null}
+    </div>
     <dd
       className={
         tier === "headline"
@@ -1085,6 +1086,69 @@ const SummaryItem: React.FC<{
     ) : null}
   </div>
 );
+
+const ReportsSubnavScroller: React.FC = () => {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const sync = useCallback(() => {
+    const nav = hostRef.current?.querySelector("nav");
+    if (!nav) {
+      setCanScrollRight(false);
+      return;
+    }
+    setCanScrollRight(nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 4);
+  }, []);
+
+  useEffect(() => {
+    const nav = hostRef.current?.querySelector("nav");
+    if (!nav) return;
+    sync();
+    nav.addEventListener("scroll", sync, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(sync);
+      ro.observe(nav);
+    }
+    window.addEventListener("resize", sync);
+    return () => {
+      nav.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+      ro?.disconnect();
+    };
+  }, [sync]);
+
+  const scrollRight = () => {
+    const nav = hostRef.current?.querySelector("nav");
+    if (!nav) return;
+    nav.scrollBy({ left: Math.max(180, Math.round(nav.clientWidth * 0.5)), behavior: "smooth" });
+  };
+
+  return (
+    <div
+      ref={hostRef}
+      data-present-hide="true"
+      className="relative print:hidden [&_.spark-hub-tab]:shrink-0 [&_.spark-hub-tab]:whitespace-nowrap [&_.spark-hub-tabs]:pr-10"
+    >
+      <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
+      {canScrollRight ? (
+        <button
+          type="button"
+          data-testid="reports-subnav-scroll-cue"
+          onClick={scrollRight}
+          aria-label="More analytics views to the right"
+          className="absolute right-0 top-0 bottom-0 flex items-center pl-6 pr-1.5 cursor-pointer border-0"
+          style={{
+            background: "linear-gradient(to right, transparent, var(--spark-bg, var(--spark-surface)) 55%)",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          <ChevronRight size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
+  );
+};
 
 export interface ReportsKeyTakeawaysProps {
   rangeLabel: string;
@@ -1222,6 +1286,7 @@ const ConsumersSummary: React.FC<{
   startDate: string;
   endDate: string;
   everyRecap: number | null | undefined;
+  channelSplitTotalRecaps?: number | null;
   comparePrior: boolean;
   explainYear: number | null;
   onLoaded?: (payload: { total: number; recaps: number }) => void;
@@ -1231,6 +1296,7 @@ const ConsumersSummary: React.FC<{
   startDate,
   endDate,
   everyRecap,
+  channelSplitTotalRecaps,
   comparePrior,
   explainYear,
   onLoaded,
@@ -1247,6 +1313,11 @@ const ConsumersSummary: React.FC<{
     isAdmin && typeof everyRecap === "number" && everyRecap > breakdown.total
       ? everyRecap
       : null;
+  const zeroSampledApproved =
+    typeof channelSplitTotalRecaps === "number" &&
+    channelSplitTotalRecaps > breakdown.recaps
+      ? channelSplitTotalRecaps - breakdown.recaps
+      : 0;
   const priorWin = comparePrior ? computePriorDateWindow(startDate, endDate) : null;
   return (
     <div className="min-w-0">
@@ -1261,11 +1332,9 @@ const ConsumersSummary: React.FC<{
             metric="consumers_reached"
             year={explainYear}
             label="Consumers sampled"
-            className="!w-auto inline-flex"
+            className="!w-auto inline-flex whitespace-nowrap shrink-0"
           >
-            <span
-              className="text-xs underline underline-offset-2 text-spark-meta"
-            >
+            <span className="text-xs underline underline-offset-2 whitespace-nowrap text-spark-meta">
               How counted
             </span>
           </KpiExplainTrigger>
@@ -1288,6 +1357,9 @@ const ConsumersSummary: React.FC<{
       <dd className="m-0 mt-1.5 text-xs text-spark-meta">
         on {breakdown.recaps.toLocaleString()} approved{" "}
         {breakdown.recaps === 1 ? "recap" : "recaps"}
+        {zeroSampledApproved > 0
+          ? ` (+${zeroSampledApproved.toLocaleString()} with 0 sampled)`
+          : ""}
         {waiting !== null ? (
           <span className="block">
             {waiting.toLocaleString()} counting every recap filed, approved or not
@@ -1371,11 +1443,9 @@ const PeriodUnitsSoldHeadline: React.FC<{
           metric="products_sold"
           year={explainYear}
           label="Units sold"
-          className="!w-auto inline-flex"
+          className="!w-auto inline-flex whitespace-nowrap shrink-0"
         >
-          <span
-            className="text-xs underline underline-offset-2 text-spark-meta"
-          >
+          <span className="text-xs underline underline-offset-2 whitespace-nowrap text-spark-meta">
             How counted
           </span>
         </KpiExplainTrigger>
@@ -2845,11 +2915,7 @@ function ProgramReportBodyInner({
             <SparkMark height={38} />
           </header>
 
-          {!embedded ? (
-            <div data-present-hide="true" className="print:hidden">
-              <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
-            </div>
-          ) : null}
+          {!embedded ? <ReportsSubnavScroller /> : null}
 
           {!embedded ? (
             <div className="print:hidden">
@@ -3485,6 +3551,7 @@ function ProgramReportBodyInner({
                           startDate={startYmd}
                           endDate={endYmd}
                           everyRecap={m.consumersSampled}
+                          channelSplitTotalRecaps={channelSplit?.totalRecaps ?? null}
                           comparePrior={comparePrior}
                           explainYear={explainYear}
                           onLoaded={handleConsumersLoaded}
@@ -3605,8 +3672,12 @@ function ProgramReportBodyInner({
                   label="Events run"
                   figure={fmtNum(m.totalEvents)}
                   delta={eventsDelta}
-                  note="events with a recap filed"
-                  infoTip="Completed activations with at least one recap filed in this window."
+                  note={
+                    isStaffView && channelSplit
+                      ? `events w/ any recap · ${channelSplit.totalRecaps.toLocaleString("en-US")} approved recaps`
+                      : "events with an approved recap"
+                  }
+                  infoTip="Completed activations with at least one recap filed in this window (for Ignite staff, includes pending/unapproved recaps; channel split totals below count approved unarchived recaps)."
                   explainSlot={
                     tenantId ? (
                       <KpiExplainTrigger
@@ -3614,11 +3685,9 @@ function ProgramReportBodyInner({
                         metric="total_engagements"
                         year={explainYear}
                         label="Events run"
-                        className="!w-auto inline-flex"
+                        className="!w-auto inline-flex whitespace-nowrap shrink-0"
                       >
-                        <span
-                          className="text-xs underline underline-offset-2 text-spark-meta"
-                        >
+                        <span className="text-xs underline underline-offset-2 whitespace-nowrap text-spark-meta">
                           How counted
                         </span>
                       </KpiExplainTrigger>

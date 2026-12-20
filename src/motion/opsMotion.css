@@ -346,8 +346,8 @@
   flex-shrink: 0;
   border-radius: 999px;
   padding: 2px;
-  border: 1px solid var(--spark-border);
-  background: var(--spark-surface-2);
+  border: 1px solid var(--spark-border-strong, var(--spark-border));
+  background: rgba(var(--spark-ink-rgb, 15, 23, 42), 0.14);
   transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 220ms ease;
   cursor: pointer;
@@ -363,11 +363,18 @@
 .spark-ink-switch-thumb {
   display: block;
   border-radius: 999px;
-  background: var(--spark-surface);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
   transition: transform 260ms cubic-bezier(0.34, 1.45, 0.64, 1),
     width 180ms ease,
     background-color 180ms ease;
+}
+:is([data-theme="dark"], .dark) .spark-ink-switch:not([data-checked="true"]) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+:is([data-theme="dark"], .dark) .spark-ink-switch:not([data-checked="true"]) .spark-ink-switch-thumb {
+  background: #e5e7eb;
 }
 .spark-ink-switch[data-checked="true"] .spark-ink-switch-thumb {
   background: var(--spark-on-accent);

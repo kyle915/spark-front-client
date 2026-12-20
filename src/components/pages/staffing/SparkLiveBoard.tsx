@@ -1237,8 +1237,10 @@ export default function SparkLiveBoard() {
   const [cascadeAlerts, setCascadeAlerts] = useState<
     ReadonlyArray<CascadeAlertRow | null | undefined>
   >([]);
-  const { tenantId } = useAuthStore();
-  const { canToggleRole } = useSparkRole();
+  const { tenantId, isAuthenticated, loading, user } = useAuthStore();
+  const { canToggleRole, isAdmin } = useSparkRole();
+  const authReady = isAuthenticated && !loading && Boolean(user);
+  const canQueryLiveBoard = authReady && canToggleRole && isAdmin;
 
   const handleCascadeData = useCallback(
     (rows: ReadonlyArray<CascadeAlertRow | null | undefined>) => {
@@ -1254,6 +1256,7 @@ export default function SparkLiveBoard() {
   // Live board: auto-refresh every 60s when visible inside startTransition so
   // the live list and open contact menus stay mounted without background polling.
   useVisibilityInterval(() => {
+    if (!canQueryLiveBoard) return;
     startTransition(() => setRefreshKey((k) => k + 1));
   }, 60_000);
 
@@ -1277,7 +1280,8 @@ export default function SparkLiveBoard() {
           <button
             type="button"
             onClick={triggerRefresh}
-            className="px-3 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5"
+            disabled={!canQueryLiveBoard}
+            className="px-3 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
             style={{
               background: "transparent",
               color: "var(--spark-text)",
@@ -1290,36 +1294,47 @@ export default function SparkLiveBoard() {
         }
       />
 
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <LiveBoardLowStockSlot
-            tenantId={tenantId || null}
-            refreshKey={refreshKey}
-          />
-        </Suspense>
-      </ErrorBoundary>
-      {canToggleRole ? (
-        <ErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <LiveBoardCascadeSlot
-              tenantId={tenantId || null}
-              refreshKey={refreshKey}
-              onData={handleCascadeData}
-            />
-          </Suspense>
-        </ErrorBoundary>
-      ) : null}
-      <ErrorBoundary key={`live-board-${tenantId ?? "all"}-${refreshKey}`}>
-        <Suspense fallback={<PanelSkeleton label="Loading today's shifts" />}>
-          <Inner
-            refreshKey={refreshKey}
-            tenantId={tenantId || null}
-            bump={triggerRefresh}
-            staffTools={canToggleRole}
-            cascadeAlerts={cascadeAlerts}
-          />
-        </Suspense>
-      </ErrorBoundary>
+      {!authReady ? (
+        <PanelSkeleton label="Loading today's shifts" />
+      ) : !canQueryLiveBoard ? (
+        <div
+          className="spark-card p-8 text-center text-sm"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          Staff view is required to view the live clock board.
+        </div>
+      ) : (
+        <>
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <LiveBoardLowStockSlot
+                tenantId={tenantId || null}
+                refreshKey={refreshKey}
+              />
+            </Suspense>
+          </ErrorBoundary>
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <LiveBoardCascadeSlot
+                tenantId={tenantId || null}
+                refreshKey={refreshKey}
+                onData={handleCascadeData}
+              />
+            </Suspense>
+          </ErrorBoundary>
+          <ErrorBoundary key={`live-board-${tenantId ?? "all"}-${refreshKey}`}>
+            <Suspense fallback={<PanelSkeleton label="Loading today's shifts" />}>
+              <Inner
+                refreshKey={refreshKey}
+                tenantId={tenantId || null}
+                bump={triggerRefresh}
+                staffTools={canToggleRole}
+                cascadeAlerts={cascadeAlerts}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        </>
+      )}
     </div>
   );
 }

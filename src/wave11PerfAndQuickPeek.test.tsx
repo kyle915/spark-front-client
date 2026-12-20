@@ -781,7 +781,8 @@ describe("Wave 11 Perf, Quick-Peek Batching, Deferred Report Bands & Visibility 
     );
     expect(liveBoard).toContain("useVisibilityInterval(");
     expect(liveBoard).not.toContain("window.setInterval");
-    expect(liveBoard).toContain("{canToggleRole ? (");
+    expect(liveBoard).toContain("canQueryLiveBoard");
+    expect(liveBoard).toContain("canToggleRole && isAdmin");
     expect(liveBoard).toContain("NoShowCascadeAlertsQuery");
 
     const today = readSrc("src/components/pages/today/SparkToday.tsx");

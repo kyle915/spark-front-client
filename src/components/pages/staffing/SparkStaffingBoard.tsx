@@ -260,6 +260,12 @@ export const BulkBaPicker: React.FC<{
   );
 };
 
+type VenueDisplay = {
+  title: string;
+  subtitle: string | null;
+  fullTitle: string;
+};
+
 /**
  * Row title for a shift. Prefer the store; otherwise use the event name
  * with its leading "11/10/2026 - " date stripped (the day is already the
@@ -277,6 +283,48 @@ function venueLabel(
     .replace(/\s+·\s+[^·]+$/, "")
     .trim();
   return cleaned || (eventName ?? "").trim() || "(shift)";
+}
+
+/**
+ * Separate chain/store name from inline street addresses so venue rows align
+ * cleanly across the board instead of mixing bare names and full addresses.
+ */
+function splitVenueDisplay(
+  store: string | null | undefined,
+  eventName: string | null | undefined,
+  address: string | null | undefined,
+): VenueDisplay {
+  const raw = venueLabel(store, eventName);
+  const addrTrimmed = (address ?? "").trim();
+
+  let title = raw;
+  let detail: string | null = null;
+
+  const dashMatch = raw.match(/^(.+?)\s+[—–-]\s+(\d+.*)$/);
+  const commaMatch = raw.match(/^(.+?)\s*,\s*(\d+\s+.+)$/);
+  const parenMatch = raw.match(/^(.+?)\s*\((\d+[^)]*)\)\s*$/);
+
+  if (dashMatch) {
+    title = dashMatch[1].trim();
+    detail = dashMatch[2].trim();
+  } else if (commaMatch) {
+    title = commaMatch[1].trim();
+    detail = commaMatch[2].trim();
+  } else if (parenMatch) {
+    title = parenMatch[1].trim();
+    detail = parenMatch[2].trim();
+  }
+
+  if (!detail && addrTrimmed && addrTrimmed.toLowerCase() !== title.toLowerCase()) {
+    detail = addrTrimmed;
+  }
+
+  const fullTitle =
+    detail && !raw.toLowerCase().includes(detail.toLowerCase())
+      ? `${raw} — ${detail}`
+      : raw;
+
+  return { title, subtitle: detail, fullTitle };
 }
 
 const Inner: React.FC<{
@@ -317,9 +365,12 @@ const Inner: React.FC<{
     }
   }, [filterParam]);
   const [view, setView] = useState<"venue" | "person">("venue");
+  const [gridMode, setGridMode] = useState<"week" | "active" | "agenda">("week");
   const [venueQuery, setVenueQuery] = useState("");
   const [conflictsOnly, setConflictsOnly] = useState(false);
   const [briefCopied, setBriefCopied] = useState(false);
+  const gridScrollRef = useRef<HTMLDivElement | null>(null);
+  const stickyVenueHeaderRef = useRef<HTMLDivElement | null>(null);
 
   const data = useLazyLoadQuery<StaffingBoardQueryType>(
     StaffingBoardQuery,
@@ -388,12 +439,14 @@ const Inner: React.FC<{
     boardConflicts.conflictedEventUuids,
     venueQuery,
   ]);
+  const defaultBrand = defaultClientScope(tenantId);
   const filtersActive = Boolean(
-    brandFilter ||
-      quickFilter !== "all" ||
+    quickFilter !== "all" ||
       effectiveConflictsOnly ||
-      venueQuery.trim(),
+      venueQuery.trim() ||
+      (brandFilter && brandFilter !== defaultBrand),
   );
+  const isCountFiltered = shifts.length !== allShifts.length;
   const clearFilters = () => {
     setBrandFilter(ALL_CLIENTS);
     setQuickFilter("all");
@@ -518,12 +571,27 @@ const Inner: React.FC<{
 
   // Group into rows by venue (store || event name), keep the brand for the
   // row label, and index each shift by its day so cell lookup is O(1).
-  const { rows, byRowDay, unstaffed, risk24hUnconfirmed, risk24hUnstaffed } = useMemo(() => {
+  const {
+    rows,
+    byRowDay,
+    dayShiftCount,
+    unstaffed,
+    risk24hUnconfirmed,
+    risk24hUnstaffed,
+  } = useMemo(() => {
     const rowMap = new Map<
       string,
-      { key: string; label: string; brand: string }
+      {
+        key: string;
+        label: string;
+        title: string;
+        subtitle: string | null;
+        fullTitle: string;
+        brand: string;
+      }
     >();
     const cell = new Map<string, Shift[]>(); // `${rowKey}|${dayKey}` → shifts
+    const countsByDay = new Map<string, number>();
     let unstaffedCount = 0;
     let unconfirmed24h = 0;
     let unstaffed24h = 0;
@@ -531,11 +599,21 @@ const Inner: React.FC<{
     const horizonMs = nowMs + 24 * 60 * 60 * 1000;
     for (const s of shifts) {
       const label = venueLabel(s.store, s.eventName);
+      const display = splitVenueDisplay(s.store, s.eventName, s.address);
       const rowKey = `${s.brandName}::${label}`;
-      if (!rowMap.has(rowKey))
-        rowMap.set(rowKey, { key: rowKey, label, brand: s.brandName });
+      if (!rowMap.has(rowKey)) {
+        rowMap.set(rowKey, {
+          key: rowKey,
+          label,
+          title: display.title,
+          subtitle: display.subtitle,
+          fullTitle: display.fullTitle,
+          brand: s.brandName,
+        });
+      }
       const dayKey = shiftDayKey(s.date);
       if (dayKey) {
+        countsByDay.set(dayKey, (countsByDay.get(dayKey) ?? 0) + 1);
         const k = `${rowKey}|${dayKey}`;
         const arr = cell.get(k) ?? [];
         arr.push(s);
@@ -550,16 +628,71 @@ const Inner: React.FC<{
       }
     }
     const rowList = [...rowMap.values()].sort((a, b) =>
-      (a.brand + a.label).localeCompare(b.brand + b.label),
+      (a.brand + a.title + (a.subtitle ?? "")).localeCompare(
+        b.brand + b.title + (b.subtitle ?? ""),
+      ),
     );
     return {
       rows: rowList,
       byRowDay: cell,
+      dayShiftCount: countsByDay,
       unstaffed: unstaffedCount,
       risk24hUnconfirmed: unconfirmed24h,
       risk24hUnstaffed: unstaffed24h,
     };
   }, [shifts]);
+
+  const activeDays = useMemo(
+    () => days.filter((d) => (dayShiftCount.get(ymd(d)) ?? 0) > 0),
+    [days, dayShiftCount],
+  );
+  const firstPopulatedDayKey = activeDays[0] ? ymd(activeDays[0]) : null;
+  const displayedDays = useMemo(
+    () =>
+      gridMode === "active" && activeDays.length > 0 ? activeDays : days,
+    [gridMode, activeDays, days],
+  );
+
+  // Auto-scroll horizontally to the first populated day column when empty
+  // leading days (e.g. Mon–Thu) would otherwise push weekend shifts off-screen.
+  useEffect(() => {
+    const scroller = gridScrollRef.current;
+    if (!scroller || view !== "venue" || gridMode !== "week") return;
+    if (!firstPopulatedDayKey) {
+      scroller.scrollLeft = 0;
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      const container = gridScrollRef.current;
+      if (!container) return;
+      const colEl = container.querySelector<HTMLElement>(
+        `[data-day-key="${firstPopulatedDayKey}"]`,
+      );
+      if (!colEl || container.scrollWidth <= container.clientWidth) {
+        container.scrollLeft = 0;
+        return;
+      }
+      const stickyWidth = stickyVenueHeaderRef.current?.offsetWidth ?? 200;
+      container.scrollLeft = Math.max(0, colEl.offsetLeft - stickyWidth);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [view, gridMode, startDate, firstPopulatedDayKey, rows.length]);
+
+  const agendaDayGroups = useMemo(
+    () =>
+      activeDays.map((day) => {
+        const dayKey = ymd(day);
+        const dayShifts = shifts
+          .filter((s) => shiftDayKey(s.date) === dayKey)
+          .sort((a, b) =>
+            (a.startLocal ?? a.startTime ?? "").localeCompare(
+              b.startLocal ?? b.startTime ?? "",
+            ),
+          );
+        return { day, dayKey, shifts: dayShifts };
+      }),
+    [activeDays, shifts],
+  );
 
   const openAssign = (s: Shift) =>
     setAssign({
@@ -602,8 +735,9 @@ const Inner: React.FC<{
           className="text-xs font-medium tab-num"
           style={{ color: "var(--spark-text-meta)" }}
         >
-          {shifts.length} shift{shifts.length === 1 ? "" : "s"}{" "}
-          {filtersActive ? `shown · ${allShifts.length} this week` : "this week"}
+          {isCountFiltered
+            ? `${shifts.length} of ${allShifts.length} shifts this week`
+            : `${shifts.length} shift${shifts.length === 1 ? "" : "s"} this week`}
         </span>
         <div className="ml-auto flex items-center gap-2 flex-wrap">
           <button
@@ -664,6 +798,33 @@ const Inner: React.FC<{
             By person
           </button>
         </div>
+        {view === "venue" ? (
+          <div className="spark-viewswitch" role="group" aria-label="Day layout">
+            <button
+              type="button"
+              aria-pressed={gridMode === "week"}
+              onClick={() => setGridMode("week")}
+            >
+              All days
+            </button>
+            <button
+              type="button"
+              data-testid="staffing-active-days-toggle"
+              aria-pressed={gridMode === "active"}
+              onClick={() => setGridMode("active")}
+            >
+              Active days{activeDays.length > 0 && activeDays.length < 7 ? ` (${activeDays.length})` : ""}
+            </button>
+            <button
+              type="button"
+              data-testid="staffing-agenda-toggle"
+              aria-pressed={gridMode === "agenda"}
+              onClick={() => setGridMode("agenda")}
+            >
+              Agenda
+            </button>
+          </div>
+        ) : null}
         <select
           value={brandFilter}
           onChange={(e) => setBrandFilter(e.target.value)}
@@ -685,14 +846,15 @@ const Inner: React.FC<{
         <input
           value={venueQuery}
           onChange={(e) => setVenueQuery(e.target.value)}
-          placeholder="Search venue, brand, BA, or address"
-          aria-label="Search venue, brand, BA, or address"
+          placeholder="Search venue, brand, or BA…"
+          aria-label="Search venue, brand, or BA"
           className="text-sm rounded-xl px-3 py-2"
           style={{
             background: "transparent",
             color: "var(--spark-text)",
             border: "1px solid var(--spark-border)",
-            minWidth: 230,
+            minWidth: 240,
+            maxWidth: "100%",
           }}
         />
         <div
@@ -881,6 +1043,19 @@ const Inner: React.FC<{
               >
                 Clear filters
               </button>
+            ) : brandFilter ? (
+              <button
+                type="button"
+                onClick={() => setBrandFilter(ALL_CLIENTS)}
+                className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  color: "var(--spark-text)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                Show all clients
+              </button>
             ) : undefined
           }
         />
@@ -900,6 +1075,223 @@ const Inner: React.FC<{
             onOpen={openAssign}
           />
         </div>
+      ) : gridMode === "agenda" ? (
+        <div
+          data-testid="staffing-agenda-view"
+          className="space-y-4"
+          style={{ paddingBottom: bulkBarVisible ? 96 : 0 }}
+        >
+          {agendaDayGroups.map(({ day, dayKey, shifts: dayShifts }) => (
+            <section
+              key={dayKey}
+              className="spark-card overflow-hidden"
+              aria-label={`Shifts on ${day.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}`}
+            >
+              <div
+                className="px-4 py-2.5 flex items-center justify-between gap-2"
+                style={{
+                  borderBottom: "1px solid var(--spark-border)",
+                  background: "var(--spark-surface-2)",
+                }}
+              >
+                <h2 className="text-sm font-semibold m-0">
+                  {day.toLocaleDateString(undefined, {
+                    weekday: "long",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </h2>
+                <span
+                  className="text-[11px] mono tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {dayShifts.length} shift{dayShifts.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <div className="divide-y divide-[var(--spark-border)]">
+                {dayShifts.map((s) => {
+                  const display = splitVenueDisplay(s.store, s.eventName, s.address);
+                  const isSel = selected.has(s.eventId);
+                  const hasShiftOverlap =
+                    boardConflicts.overlapEventUuids.has(s.eventUuid);
+                  const hasShiftTightGap =
+                    boardConflicts.tightTurnaroundEventUuids.has(s.eventUuid);
+                  return (
+                    <div
+                      key={s.eventUuid}
+                      className="px-4 py-3 flex items-center gap-3 flex-wrap sm:flex-nowrap"
+                      style={{
+                        background: isSel
+                          ? "rgba(var(--spark-accent-rgb),0.14)"
+                          : s.isStaffed
+                            ? "var(--spark-surface)"
+                            : "rgba(239,90,42,0.05)",
+                        borderLeft: hasShiftOverlap
+                          ? "3px solid var(--spark-badge-alert-bg)"
+                          : hasShiftTightGap
+                            ? "3px solid var(--spark-warn-ink)"
+                            : !s.isStaffed
+                              ? "3px solid var(--spark-orange)"
+                              : undefined,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSel}
+                        onChange={() => toggleSelect(s.eventId)}
+                        aria-label={`Select ${display.title} shift on ${dayKey}`}
+                        className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+                      />
+                      <span
+                        className="mono text-xs tab-num shrink-0 sm:w-[116px]"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {s.startTime
+                          ? `${shiftTime(s.startLocal ?? s.startTime)}${s.endTime ? `–${shiftTime(s.endLocal ?? s.endTime)}` : ""}`
+                          : "Time TBD"}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className="text-sm font-semibold m-0 truncate"
+                          title={display.fullTitle}
+                        >
+                          {display.title}
+                        </p>
+                        <p
+                          className="text-[11px] m-0 truncate"
+                          style={{ color: "var(--spark-text-meta)" }}
+                          title={display.subtitle ?? s.brandName}
+                        >
+                          {display.subtitle ? `${display.subtitle} · ${s.brandName}` : s.brandName}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap sm:max-w-[260px]">
+                        {hasShiftOverlap ? (
+                          <span
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded mono text-[11px] font-semibold"
+                            style={{
+                              background: "var(--spark-badge-alert-bg)",
+                              color: "var(--spark-badge-alert-ink)",
+                            }}
+                          >
+                            <AlertTriangle size={11} strokeWidth={2} aria-hidden />
+                            CONFLICT
+                          </span>
+                        ) : null}
+                        {hasShiftTightGap ? (
+                          <span
+                            className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[11px] font-semibold"
+                            style={{
+                              background: "var(--spark-warn-bg)",
+                              color: "var(--spark-warn-badge-ink)",
+                              border: "1px solid var(--spark-warn-border)",
+                            }}
+                          >
+                            &lt;30m gap
+                          </span>
+                        ) : null}
+                        {s.assigned.length > 0 ? (
+                          s.assigned.map((a) => (
+                            <span
+                              key={a.ambassadorUuid}
+                              title={a.name}
+                              className="inline-flex items-center gap-1.5 text-xs font-medium rounded-full px-2 py-0.5"
+                              style={
+                                a.isApproved
+                                  ? {
+                                      color: "var(--spark-text)",
+                                      background: "var(--spark-surface-2)",
+                                    }
+                                  : {
+                                      background: "rgba(255,196,0,0.2)",
+                                      color: "var(--spark-gold)",
+                                      border: "1px solid var(--spark-gold)",
+                                    }
+                              }
+                            >
+                              {a.isApproved ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                                  style={{ background: "var(--spark-ok-ink)" }}
+                                />
+                              ) : null}
+                              <span className="truncate">{shortBaLabel(a.name)}</span>
+                            </span>
+                          ))
+                        ) : (
+                          <span
+                            className="text-xs font-semibold"
+                            style={{ color: "var(--spark-orange)" }}
+                          >
+                            Unstaffed
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            bulkMode ? toggleSelect(s.eventId) : openAssign(s)
+                          }
+                          className="mono text-[11px] rounded-lg px-2.5 py-1.5 cursor-pointer"
+                          style={{
+                            color: bulkMode
+                              ? isSel
+                                ? "var(--spark-on-accent)"
+                                : "var(--spark-ok-ink)"
+                              : s.isStaffed
+                                ? "var(--spark-text-secondary)"
+                                : "var(--spark-ok-ink)",
+                            background: bulkMode
+                              ? isSel
+                                ? "var(--spark-lime)"
+                                : "rgba(var(--spark-accent-rgb),0.1)"
+                              : s.isStaffed
+                                ? "transparent"
+                                : "rgba(var(--spark-accent-rgb),0.1)",
+                            border: `1px solid ${
+                              bulkMode
+                                ? "rgba(var(--spark-accent-rgb),0.4)"
+                                : s.isStaffed
+                                  ? "var(--spark-border)"
+                                  : "rgba(var(--spark-accent-rgb),0.3)"
+                            }`,
+                          }}
+                        >
+                          {bulkMode
+                            ? isSel
+                              ? "Selected"
+                              : "Select"
+                            : s.assigned.length === 0
+                              ? "Assign"
+                              : "Add BA"}
+                        </button>
+                        {!bulkMode && s.assigned.length === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => runRebook(s.eventId)}
+                            disabled={isRebooking}
+                            className="mono text-[11px] rounded-lg px-2.5 py-1.5 cursor-pointer"
+                            style={{
+                              color: "var(--spark-text-secondary)",
+                              background: "transparent",
+                              border: "1px solid var(--spark-border)",
+                              opacity:
+                                isRebooking && rebookingId === s.eventId ? 0.5 : undefined,
+                            }}
+                          >
+                            {rebookingId === s.eventId ? "…" : "Last crew"}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
       ) : (
         <>
           {/* Mobile stacked venue cards (<md) */}
@@ -909,7 +1301,7 @@ const Inner: React.FC<{
             style={{ paddingBottom: bulkBarVisible ? 96 : 0 }}
           >
             {rows.map((row) => {
-              const rowDayEntries = days
+              const rowDayEntries = displayedDays
                 .map((d) => ({
                   day: d,
                   dayKey: ymd(d),
@@ -929,14 +1321,26 @@ const Inner: React.FC<{
                       type="checkbox"
                       checked={rowAllSelected}
                       onChange={() => toggleSelectMany(rowEventIds)}
-                      aria-label={`Select all shifts for ${row.label}`}
+                      aria-label={`Select all shifts for ${row.title}`}
                       className="mt-0.5 w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold m-0 truncate">
-                        {row.label}
+                      <p
+                        className="text-sm font-semibold m-0 truncate"
+                        title={row.fullTitle}
+                      >
+                        {row.title}
                       </p>
-                      <p className="text-xs m-0 truncate text-spark-meta">
+                      {row.subtitle ? (
+                        <p
+                          className="text-[11px] m-0 truncate"
+                          style={{ color: "var(--spark-text-meta)" }}
+                          title={row.subtitle}
+                        >
+                          {row.subtitle}
+                        </p>
+                      ) : null}
+                      <p className="text-[11px] m-0 truncate text-spark-meta">
                         {row.brand}
                       </p>
                     </div>
@@ -1171,46 +1575,75 @@ const Inner: React.FC<{
             })}
           </div>
 
-          <div className="hidden md:block overflow-x-auto">
-            <div style={{ minWidth: 900, paddingBottom: bulkBarVisible ? 80 : 0 }}>
-              {/* Header row: venue + 7 days */}
+          <div ref={gridScrollRef} className="hidden md:block overflow-x-auto">
+            <div
+              style={{
+                minWidth:
+                  displayedDays.length === 7
+                    ? 200 + 7 * 112
+                    : Math.max(520, 200 + displayedDays.length * 160),
+                paddingBottom: bulkBarVisible ? 80 : 0,
+              }}
+            >
+              {/* Header row: venue + displayed days */}
               <div
                 className="grid"
                 style={{
-                  gridTemplateColumns: "200px repeat(7, minmax(112px, 1fr))",
+                  gridTemplateColumns:
+                    displayedDays.length === 7
+                      ? "200px repeat(7, minmax(112px, 1fr))"
+                      : `200px repeat(${displayedDays.length}, minmax(160px, 1fr))`,
                   borderBottom: "1px solid var(--spark-border)",
                 }}
               >
                 <div
+                  ref={stickyVenueHeaderRef}
                   className="label-mini px-3 py-2"
-                  style={{ color: "var(--spark-text-meta)" }}
+                  style={{
+                    position: "sticky",
+                    left: 0,
+                    zIndex: 3,
+                    background: "var(--spark-surface)",
+                    boxShadow: "1px 0 0 var(--spark-border)",
+                    color: "var(--spark-text-meta)",
+                  }}
                 >
                   Venue
                 </div>
-                {days.map((d) => (
-                  <div
-                    key={ymd(d)}
-                    className="label-mini px-2 py-2 text-center"
-                    style={{
-                      color: "var(--spark-text-meta)",
-                      borderLeft: "1px solid var(--spark-border)",
-                    }}
-                  >
-                    {d.toLocaleDateString(undefined, { weekday: "short" })}
-                    <br />
-                    <span style={{ color: "var(--spark-text-meta)" }}>
-                      {d.toLocaleDateString(undefined, {
-                        month: "numeric",
-                        day: "numeric",
-                      })}
-                    </span>
-                  </div>
-                ))}
+                {displayedDays.map((d) => {
+                  const dk = ymd(d);
+                  const count = dayShiftCount.get(dk) ?? 0;
+                  return (
+                    <div
+                      key={dk}
+                      data-day-key={dk}
+                      className="label-mini px-2 py-2 text-center"
+                      style={{
+                        color: "var(--spark-text-meta)",
+                        borderLeft: "1px solid var(--spark-border)",
+                        opacity: count > 0 ? 1 : 0.6,
+                      }}
+                    >
+                      {d.toLocaleDateString(undefined, { weekday: "short" })}
+                      <br />
+                      <span
+                        className="tab-num"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {d.toLocaleDateString(undefined, {
+                          month: "numeric",
+                          day: "numeric",
+                        })}
+                        {count > 0 ? ` · ${count}` : ""}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
 
             {/* Body rows */}
             {rows.map((row) => {
-              const rowEventIds = days.flatMap((d) =>
+              const rowEventIds = displayedDays.flatMap((d) =>
                 (byRowDay.get(`${row.key}|${ymd(d)}`) ?? []).map((s) => s.eventId),
               );
               const rowAllSelected =
@@ -1221,12 +1654,15 @@ const Inner: React.FC<{
                 key={row.key}
                 className="grid"
                 style={{
-                  gridTemplateColumns: "200px repeat(7, minmax(112px, 1fr))",
+                  gridTemplateColumns:
+                    displayedDays.length === 7
+                      ? "200px repeat(7, minmax(112px, 1fr))"
+                      : `200px repeat(${displayedDays.length}, minmax(160px, 1fr))`,
                   borderBottom: "1px solid var(--spark-border)",
                 }}
               >
                 <div
-                  className="px-3 py-2 min-w-0 flex items-start gap-2"
+                  className="px-3 py-2.5 min-w-0 flex items-start gap-2"
                   style={{
                     position: "sticky",
                     left: 0,
@@ -1239,16 +1675,30 @@ const Inner: React.FC<{
                     type="checkbox"
                     checked={rowAllSelected}
                     onChange={() => toggleSelectMany(rowEventIds)}
-                    aria-label={`Select all shifts for ${row.label}`}
-                    title={`Select all shifts for ${row.label} this week`}
+                    aria-label={`Select all shifts for ${row.title}`}
+                    title={`Select all shifts for ${row.title} this week`}
                     className="mt-0.5 w-3.5 h-3.5 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
                   />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium truncate">{row.label}</p>
+                  <div className="min-w-0 flex-1 flex flex-col justify-start">
                     <p
-                      className="mono text-[10px] truncate"
+                      className="text-sm font-medium leading-tight truncate m-0"
+                      title={row.fullTitle}
+                    >
+                      {row.title}
+                    </p>
+                    {row.subtitle ? (
+                      <p
+                        className="text-[11px] leading-tight truncate m-0 mt-0.5"
+                        style={{ color: "var(--spark-text-meta)" }}
+                        title={row.subtitle}
+                      >
+                        {row.subtitle}
+                      </p>
+                    ) : null}
+                    <p
+                      className="mono text-[11px] leading-tight truncate m-0 mt-0.5"
                       style={{
-                        letterSpacing: "0.08em",
+                        letterSpacing: "0.06em",
                         color: "var(--spark-text-meta)",
                       }}
                     >
@@ -1256,7 +1706,7 @@ const Inner: React.FC<{
                     </p>
                   </div>
                 </div>
-                {days.map((d) => {
+                {displayedDays.map((d) => {
                   const cellShifts = byRowDay.get(`${row.key}|${ymd(d)}`) ?? [];
                   return (
                     <div
@@ -1316,7 +1766,7 @@ const Inner: React.FC<{
                             <div className="flex items-center justify-between gap-1 mb-1">
                               {s.startTime ? (
                                 <p
-                                  className="mono text-[10px] m-0 truncate"
+                                  className="mono text-[11px] m-0 truncate"
                                   style={{ color: "var(--spark-text-meta)" }}
                                 >
                                   {shiftTime(s.startLocal ?? s.startTime)}
@@ -1341,7 +1791,7 @@ const Inner: React.FC<{
                                   <span
                                     data-testid="staffing-shift-conflict-badge"
                                     title={shiftConflictMessages.join(" · ")}
-                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[10px] font-semibold"
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[11px] font-semibold"
                                     style={{
                                       background: "var(--spark-badge-alert-bg)",
                                       color: "var(--spark-badge-alert-ink)",
@@ -1355,7 +1805,7 @@ const Inner: React.FC<{
                                   <span
                                     data-testid="staffing-shift-tight-gap-badge"
                                     title={shiftConflictMessages.join(" · ")}
-                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[10px] font-semibold"
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[11px] font-semibold"
                                     style={{
                                       background: "var(--spark-warn-bg)",
                                       color: "var(--spark-warn-badge-ink)",
@@ -1369,7 +1819,7 @@ const Inner: React.FC<{
                                   <span
                                     data-testid="staffing-shift-ot-badge"
                                     title={`40h+ OT this week: ${shiftOvertimeBas.join(", ")}`}
-                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[10px] font-semibold tab-num"
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[11px] font-semibold tab-num"
                                     style={{
                                       background: "var(--spark-warn-bg)",
                                       color: "var(--spark-warn-badge-ink)",
@@ -1467,7 +1917,7 @@ const Inner: React.FC<{
                                   ? toggleSelect(s.eventId)
                                   : openAssign(s)
                               }
-                              className={`mono text-[10px] w-full rounded cursor-pointer transition-opacity ${
+                              className={`mono text-[11px] w-full rounded cursor-pointer transition-opacity ${
                                 !bulkMode && s.isStaffed
                                   ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                                   : ""
@@ -1511,7 +1961,7 @@ const Inner: React.FC<{
                                 type="button"
                                 onClick={() => runRebook(s.eventId)}
                                 disabled={isRebooking}
-                                className={`mono text-[10px] w-full rounded mt-1 cursor-pointer transition-opacity ${
+                                className={`mono text-[11px] w-full rounded mt-1 cursor-pointer transition-opacity ${
                                   s.isStaffed
                                     ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                                     : ""

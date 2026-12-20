@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { AlertTriangle, CheckCircle2, Clock, RefreshCw } from "lucide-react";
 import useSparkRole from "@/hooks/useSparkRole";
 import { switchWorkspace } from "@/layout/workspaceSwitch";
+import { TenantLogo } from "@/layout/TenantLogo.tsx";
 import { useAuthStore } from "@/store/authStore";
 import { apiOrigin, authHeader } from "@/api/httpClient";
 import type { SwitchableTenant } from "@/lib/tenantDeepLink";
@@ -233,7 +234,8 @@ export const CrossTenantOpsTriageStrip: React.FC<{
   compact?: boolean;
   initialData?: OpsTriagePayload | null;
   refreshTick?: number;
-}> = ({ compact = false, initialData = null, refreshTick = 0 }) => {
+  hideRefresh?: boolean;
+}> = ({ compact = false, initialData = null, refreshTick, hideRefresh = false }) => {
   const { isClient, isAdmin } = useSparkRole();
   const currentTenantUuid = useAuthStore((s) => s.tenantUuid);
   const navigate = useNavigate();
@@ -242,7 +244,8 @@ export const CrossTenantOpsTriageStrip: React.FC<{
   const [data, setData] = useState<OpsTriagePayload | null>(initialData);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const lastRefreshTickRef = useRef(refreshTick);
+  const showOwnRefresh = !hideRefresh && refreshTick === undefined;
+  const lastRefreshTickRef = useRef(refreshTick ?? 0);
 
   const load = useCallback(async () => {
     if (isClient || !isAdmin) return;
@@ -258,8 +261,9 @@ export const CrossTenantOpsTriageStrip: React.FC<{
   }, [isClient, isAdmin]);
 
   useEffect(() => {
-    const tickChanged = refreshTick !== lastRefreshTickRef.current;
-    lastRefreshTickRef.current = refreshTick;
+    const currentTick = refreshTick ?? 0;
+    const tickChanged = currentTick !== lastRefreshTickRef.current;
+    lastRefreshTickRef.current = currentTick;
     if (isClient || !isAdmin) return;
     if (initialData && !tickChanged) return;
     void load();
@@ -308,16 +312,18 @@ export const CrossTenantOpsTriageStrip: React.FC<{
             · 0 pending approvals, recaps, walk-ups, or receipts across active brands
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={loading}
-          className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer"
-          aria-label="Refresh cross-brand triage"
-        >
-          <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-          <span>Refresh</span>
-        </button>
+        {showOwnRefresh ? (
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer shrink-0"
+            aria-label="Refresh cross-brand triage"
+          >
+            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
+            <span>Refresh</span>
+          </button>
+        ) : null}
       </section>
     );
   }
@@ -414,16 +420,18 @@ export const CrossTenantOpsTriageStrip: React.FC<{
               <span>Review oldest →</span>
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={() => void load()}
-            disabled={loading}
-            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-            aria-label="Refresh cross-brand triage"
-          >
-            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-            <span>{loading ? "Refreshing…" : "Refresh"}</span>
-          </button>
+          {showOwnRefresh ? (
+            <button
+              type="button"
+              onClick={() => void load()}
+              disabled={loading}
+              className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              aria-label="Refresh cross-brand triage"
+            >
+              <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
+              <span>{loading ? "Refreshing…" : "Refresh"}</span>
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -442,30 +450,17 @@ export const CrossTenantOpsTriageStrip: React.FC<{
           return (
             <div
               key={brand.uuid}
-              className="py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+              className="py-2.5 flex items-center justify-between gap-2 sm:gap-2.5"
               style={{ borderColor: "var(--spark-border)" }}
             >
-              <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                {brand.logo ? (
-                  <img
-                    src={brand.logo}
-                    alt=""
-                    className="w-5 h-5 rounded object-contain shrink-0 bg-white/90 p-0.5"
-                  />
-                ) : (
-                  <span
-                    className="w-5 h-5 rounded grid place-items-center text-[11px] font-bold shrink-0"
-                    style={{
-                      background: "var(--spark-surface-2)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text-secondary)",
-                    }}
-                  >
-                    {(brand.name || "?").slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+                <TenantLogo
+                  name={brand.name}
+                  logoUrl={brand.logo}
+                  active={isCurrent}
+                />
                 <span
-                  className="text-xs font-semibold truncate"
+                  className="text-xs font-semibold truncate min-w-0"
                   style={{ color: "var(--spark-text)" }}
                   title={brand.name ?? undefined}
                 >
@@ -473,7 +468,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                 </span>
                 {isCurrent && (
                   <span
-                    className="text-[11px] font-medium px-1.5 py-0.5 rounded shrink-0"
+                    className="hidden sm:inline-flex text-[11px] font-medium px-1.5 py-0.5 rounded shrink-0"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -485,7 +480,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                 {rowAge ? (
                   <span
                     data-testid="ops-triage-oldest-age"
-                    className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded tab-num shrink-0"
+                    className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded tab-num shrink-0"
                     style={
                       rowAge.overdue
                         ? {
@@ -509,7 +504,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0 max-w-[55%] sm:max-w-none">
                 {brand.pendingApprovals > 0 && (
                   <button
                     type="button"

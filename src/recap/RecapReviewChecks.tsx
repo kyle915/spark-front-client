@@ -14,6 +14,7 @@ import type { RecapFlagExplanationQuery as RecapFlagExplanationQueryType } from 
 import { recapConversionChip, type RecapKpiRow } from "@/shared/sparkStat";
 import {
   flagExplanationLine,
+  humanizeSnakeKeys,
   isBaSubmitCheck,
   reviewCheckCounts,
   reviewCheckTint,
@@ -92,7 +93,7 @@ const Inner: React.FC<{
   const flagged = counts.flagged + (conv.status === "flag" ? 1 : 0);
   return (
     <div
-      className="rounded-2xl px-4 py-3"
+      className="rounded-2xl px-3.5 py-2"
       style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)" }}
       aria-label="Review checks"
     >
@@ -117,9 +118,9 @@ const Inner: React.FC<{
           <WhyFlagged recapId={recapId} isCustom={isCustom} />
         </Suspense>
       </QuietBoundary>
-      <div className="flex flex-wrap gap-2 mt-2">
+      <div className="flex flex-wrap gap-1.5 mt-1.5">
         <span
-          className="text-[12px] px-2.5 py-1 rounded-full inline-flex items-center gap-1.5"
+          className="text-[12px] px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5"
           style={{
             color: convTint.color,
             background: convTint.background,
@@ -132,19 +133,21 @@ const Inner: React.FC<{
         {visible.map((check) => {
           const status: ReviewCheckStatus = check.flagged ? "flag" : "pass";
           const tint = reviewCheckTint(status);
+          const cleanLabel = humanizeSnakeKeys(check.label);
+          const cleanDetail = humanizeSnakeKeys(check.detail);
           return (
             <span
               key={check.code}
-              className="text-[12px] px-2.5 py-1 rounded-full inline-flex items-center gap-1.5"
+              className="text-[12px] px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5"
               style={{
                 color: tint.color,
                 background: tint.background,
                 border: `1px solid ${tint.border}`,
               }}
-              title={check.detail || check.label}
+              title={cleanDetail || cleanLabel}
             >
               <span aria-hidden="true">{tint.mark}</span>
-              {check.label}
+              {cleanLabel}
             </span>
           );
         })}
@@ -165,14 +168,14 @@ const Inner: React.FC<{
             {askedAtSubmit.map((c) => (
               <li key={c.code}>
                 <p className="text-[13px]" style={{ color: "var(--spark-text)" }}>
-                  {c.label}
+                  {humanizeSnakeKeys(c.label)}
                 </p>
                 {c.detail ? (
                   <p
                     className="text-[12px]"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
-                    {c.detail}
+                    {humanizeSnakeKeys(c.detail)}
                   </p>
                 ) : null}
               </li>
@@ -190,7 +193,7 @@ const Inner: React.FC<{
                 className="text-[11px]"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                {c.detail}
+                {humanizeSnakeKeys(c.detail)}
               </p>
             ))}
         </div>

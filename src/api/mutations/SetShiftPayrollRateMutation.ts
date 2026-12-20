@@ -1,4 +1,5 @@
 import { graphql } from "react-relay";
+import { parseLocaleNumber } from "@/utils";
 
 /**
  * Set or update the hourly pay rate for a single shift assignment directly
@@ -47,8 +48,12 @@ export function validatePayrollHourlyRate(
   if (!cleaned) {
     return { valid: false, error: "Enter an hourly rate." };
   }
-  const parsed = Number(cleaned);
-  if (!Number.isFinite(parsed) || parsed < MIN_PAYROLL_HOURLY_RATE) {
+  const parsed = typeof raw === "number" ? raw : parseLocaleNumber(cleaned);
+  if (
+    parsed === null ||
+    !Number.isFinite(parsed) ||
+    parsed < MIN_PAYROLL_HOURLY_RATE
+  ) {
     return {
       valid: false,
       error: `Rate must be greater than $0 (min $${MIN_PAYROLL_HOURLY_RATE.toFixed(2)}/h).`,

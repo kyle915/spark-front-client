@@ -272,7 +272,6 @@ function UpcomingHeader({
 }) {
   return (
     <SparkPageHeader
-      eyebrow="Schedule · Upcoming shifts"
       title="Upcoming"
       support={
         count === undefined
@@ -886,23 +885,59 @@ const Inner: React.FC<{
                 : "Approved events and pending requests show here."
           }
           action={
-            <>
-              {isClient && scope.active ? (
-                <button
-                  type="button"
-                  onClick={() => setMode("national")}
-                  className="spark-btn-ghost"
-                >
-                  Switch to All National
-                </button>
-              ) : null}
-              <Link to="/requests/create" className="spark-btn-primary">
-                Create a request
-              </Link>
-              <Link to="/requests/list" className="spark-btn-ghost">
-                Open the tracker
-              </Link>
-            </>
+            <div className="flex flex-col items-center gap-3 w-full">
+              <div
+                data-testid="upcoming-empty-range-pills"
+                role="group"
+                aria-label="Quick upcoming date range"
+                className="inline-flex items-center gap-1.5 flex-wrap justify-center"
+              >
+                {UPCOMING_HORIZONS.map((opt) => {
+                  const active = horizonDays === opt.days;
+                  return (
+                    <button
+                      key={opt.days}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onHorizonChange(opt.days)}
+                      className="px-3 py-1.5 rounded-full text-xs font-semibold tab-num cursor-pointer transition"
+                      style={
+                        active
+                          ? {
+                              background: "var(--spark-text)",
+                              color: "var(--spark-surface)",
+                              border: "1px solid var(--spark-text)",
+                            }
+                          : {
+                              background: "var(--spark-surface)",
+                              color: "var(--spark-text-secondary)",
+                              border: "1px solid var(--spark-border)",
+                            }
+                      }
+                    >
+                      Next {opt.days} days
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-2 flex-wrap justify-center">
+                {isClient && scope.active ? (
+                  <button
+                    type="button"
+                    onClick={() => setMode("national")}
+                    className="spark-btn-ghost"
+                  >
+                    Switch to All National
+                  </button>
+                ) : null}
+                <Link to="/requests/create" className="spark-btn-primary">
+                  Create Request
+                </Link>
+                <Link to="/requests/list" className="spark-btn-ghost">
+                  Open the tracker
+                </Link>
+              </div>
+            </div>
           }
         />
       ) : visibleRows.length === 0 ? (

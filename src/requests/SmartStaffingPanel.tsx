@@ -142,7 +142,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
     <div className="spark-card p-5">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <p
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-lime)",
@@ -152,7 +152,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
         </p>
         {needed != null ? (
           <span
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{
               letterSpacing: "0.16em",
               color:
@@ -165,7 +165,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
           </span>
         ) : (
           <span
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{
               letterSpacing: "0.16em",
               color: "var(--spark-text-secondary)",
@@ -251,7 +251,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
                   <p className="text-sm font-medium truncate">{s.name}</p>
                   <div className="flex items-center gap-2 flex-wrap mt-0.5">
                     <span
-                      className="mono text-[10px]"
+                      className="mono text-[11px]"
                       style={{
                         letterSpacing: "0.12em",
                         color: "var(--spark-gold)",
@@ -262,7 +262,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
                     </span>
                     {s.distanceMiles != null && (
                       <span
-                        className="mono text-[10px]"
+                        className="mono text-[11px]"
                         style={{
                           letterSpacing: "0.12em",
                           color: "var(--spark-text-meta)",
@@ -273,7 +273,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
                     )}
                     {s.isAvailable === true && (
                       <span
-                        className="mono text-[9px] shrink-0"
+                        className="mono text-[11px] shrink-0"
                         style={{
                           letterSpacing: "0.16em",
                           color: "var(--spark-lime)",
@@ -290,7 +290,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
                 </div>
                 {locked && (
                   <span
-                    className="mono text-[10px] shrink-0"
+                    className="mono text-[11px] shrink-0"
                     style={{
                       letterSpacing: "0.16em",
                       color: s.alreadyAssigned
@@ -308,7 +308,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
 
           <div className="flex items-center justify-between gap-3 mt-4">
             <span
-              className="mono text-[10px]"
+              className="mono text-[11px]"
               style={{
                 letterSpacing: "0.18em",
                 color:

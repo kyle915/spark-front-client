@@ -53,7 +53,7 @@ export const BUDGET_PNL_SUBTABS: readonly HubTabItem[] = [
 
 export const BILLING_HUB_TABS: readonly HubTabItem[] = [
   { label: "Invoices & Billing", to: "/billing", exact: true },
-  { label: "Plans & Billing", to: "/plans-billing", adminOnly: true },
+  { label: "Plans & Usage", to: "/plans-billing", adminOnly: true },
 ];
 
 export const COMMUNICATION_HUB_TABS: readonly HubTabItem[] = [

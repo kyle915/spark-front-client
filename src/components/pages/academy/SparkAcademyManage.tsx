@@ -240,7 +240,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       <div className="flex items-end justify-between flex-wrap gap-3">
         <div>
           <p
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
@@ -335,7 +335,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
                   <span
-                    className="mono text-[10px]"
+                    className="mono text-[11px]"
                     style={{
                       letterSpacing: "0.16em",
                       color: "var(--spark-lime)",
@@ -430,7 +430,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             <div className="space-y-3">
               <label className="block">
                 <span
-                  className="mono text-[10px]"
+                  className="mono text-[11px]"
                   style={{
                     letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
@@ -454,7 +454,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span
-                    className="mono text-[10px]"
+                    className="mono text-[11px]"
                     style={{
                       letterSpacing: "0.16em",
                       color: "var(--spark-text-meta)",
@@ -481,7 +481,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 </label>
                 <label className="block">
                   <span
-                    className="mono text-[10px]"
+                    className="mono text-[11px]"
                     style={{
                       letterSpacing: "0.16em",
                       color: "var(--spark-text-meta)",
@@ -506,7 +506,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               </div>
               <label className="block">
                 <span
-                  className="mono text-[10px]"
+                  className="mono text-[11px]"
                   style={{
                     letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",

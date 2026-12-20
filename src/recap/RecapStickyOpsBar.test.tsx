@@ -73,6 +73,13 @@ describe("RecapStickyOpsBar markup", () => {
     expect(html).not.toContain("Approve &amp; next");
   });
 
+  it("centers stickily inside main instead of fixed to the full viewport", () => {
+    expect(html).toContain("sticky bottom-");
+    expect(html).toContain("md:bottom-3");
+    expect(html).toContain("justify-center");
+    expect(html).not.toContain("fixed left-1/2");
+  });
+
   it("has no More button when there is nothing to put in it", () => {
     const bare = renderToStaticMarkup(
       <RecapStickyOpsBar>

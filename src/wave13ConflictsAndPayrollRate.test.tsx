@@ -697,9 +697,8 @@ describe("Feature #10B — SetShiftPayrollRateMutation, TimesheetShiftRows & Spa
       expect(openHtml).toContain(`$${preset}`);
     }
     expect(openHtml).toContain('data-testid="payroll-rate-input"');
-    expect(openHtml).toContain('min="0.01"');
-    expect(openHtml).toContain('max="500"');
-    expect(openHtml).toContain('step="0.5"');
+    expect(openHtml).toContain('type="text"');
+    expect(openHtml).toContain('inputMode="decimal"');
     expect(openHtml).toContain('data-testid="payroll-rate-save-btn"');
   });
 

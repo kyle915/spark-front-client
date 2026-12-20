@@ -175,11 +175,8 @@ const TodaysSnapshot: React.FC = () => {
 
   return (
     <div
-      className="py-3.5"
-      style={{
-        borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-        borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
-      }}
+      className="spark-card px-4 py-3.5"
+      data-testid="needs-you-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -280,7 +277,7 @@ const OpsLowStockGuardrailSlot: React.FC<{
  * Ops-only cockpit toggle for peak weekend dispatch.
  */
 function DashboardInner() {
-  const { tenantId, tenantMeta, tenantSlug } = useAuthStore();
+  const { user, tenantId, tenantMeta, tenantSlug } = useAuthStore();
   const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const { program, choose } = useDashboardProgram(torch);
   const { isClient, isAdmin } = useSparkRole();
@@ -533,7 +530,7 @@ function DashboardInner() {
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto sm:flex-wrap pb-0.5 sm:pb-0">
               {OPS_STATUS_JUMPS.map((jump) => {
                 const Icon = jump.icon;
                 return (
@@ -542,7 +539,7 @@ function DashboardInner() {
                     type="button"
                     data-testid={`ops-jump-${jump.key}`}
                     onClick={() => scrollToOpsSection(jump.targetId)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.06)] active:scale-[0.98]"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.06)] active:scale-[0.98]"
                     style={{
                       background: "transparent",
                       color: "var(--spark-text-secondary)",
@@ -601,7 +598,7 @@ function DashboardInner() {
 
                 {!isClient ? <TodayAttentionStrip /> : null}
 
-                {!isClient ? (
+                {user && isAdmin && !isClient ? (
                   <ErrorBoundary fallback={null}>
                     <Suspense fallback={null}>
                       <OpsLowStockGuardrailSlot
@@ -612,14 +609,16 @@ function DashboardInner() {
                   </ErrorBoundary>
                 ) : null}
 
-                <Suspense
-                  fallback={<PanelSkeleton label="Loading today's attention" />}
-                >
-                  <TodayAttentionPanels
-                    key={opsRefreshKey}
-                    staff={!isClient}
-                  />
-                </Suspense>
+                <ErrorBoundary fallback={null}>
+                  <Suspense
+                    fallback={<PanelSkeleton label="Loading today's attention" />}
+                  >
+                    <TodayAttentionPanels
+                      key={opsRefreshKey}
+                      staff={!isClient}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
               </div>
             )}
 
@@ -668,24 +667,28 @@ function DashboardInner() {
             </ErrorBoundary>
           ) : null}
           <div id="ops-staffing" style={{ scrollMarginTop: 84 }}>
+            <ErrorBoundary fallback={null}>
+              <Suspense
+                fallback={
+                  <CompactSkeletonStrip
+                    height={140}
+                    label="Loading staffing coverage"
+                  />
+                }
+              >
+                <StaffingGlanceCard key={opsRefreshKey} />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+          <ErrorBoundary fallback={null}>
             <Suspense
               fallback={
-                <CompactSkeletonStrip
-                  height={140}
-                  label="Loading staffing coverage"
-                />
+                <CompactSkeletonStrip height={132} label="Loading check-ins" />
               }
             >
-              <StaffingGlanceCard key={opsRefreshKey} />
+              <ClockSummaryCard key={opsRefreshKey} />
             </Suspense>
-          </div>
-          <Suspense
-            fallback={
-              <CompactSkeletonStrip height={132} label="Loading check-ins" />
-            }
-          >
-            <ClockSummaryCard key={opsRefreshKey} />
-          </Suspense>
+          </ErrorBoundary>
         </div>
       )}
 

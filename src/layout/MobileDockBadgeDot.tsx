@@ -18,6 +18,23 @@ export const MobileDockBadgeDot: React.FC<{
       : counts.recapsNeedsReview + counts.recapsDue;
   }
   if (count <= 0) return null;
+  if (dockKey === "recaps") {
+    const label = count > 99 ? "99+" : String(count);
+    return (
+      <span
+        data-testid="mobile-dock-recaps-count"
+        aria-label={`${count} pending recaps`}
+        className="absolute top-0.5 left-[calc(50%+3px)] min-w-[16px] h-[16px] px-1 rounded-full text-[10px] font-bold leading-[16px] text-center tabular-nums"
+        style={{
+          background: "var(--spark-orange)",
+          color: "var(--spark-badge-alert-ink, #ffffff)",
+          boxShadow: "0 0 0 1.5px var(--spark-surface)",
+        }}
+      >
+        {label}
+      </span>
+    );
+  }
   return (
     <span
       aria-label={`${count} pending`}

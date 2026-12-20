@@ -12,6 +12,7 @@ export const ACTIVATION_BADGE_LABEL: Record<string, string> = {
   retail: "Retail demos",
   onprem: "On-prem samplings",
   event: "Events",
+  other: "Other",
 };
 
 export type MixBucket = { key: string; label: string; count: number };

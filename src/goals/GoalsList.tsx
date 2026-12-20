@@ -15,6 +15,7 @@ import type { Column } from "@/types/columnsTypes";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import FormInputText from "@/shared/FormInputText";
+import { parseLocaleNumber } from "@/utils";
 import {
   SetGoalsMutation,
   type SetGoalsMutationType,
@@ -92,12 +93,7 @@ const toInputInt = (value: string) => {
   return Number.isNaN(parsed) ? null : parsed;
 };
 
-const toInputFloat = (value: string) => {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const parsed = Number.parseFloat(trimmed);
-  return Number.isNaN(parsed) ? null : parsed;
-};
+const toInputFloat = (value: string) => parseLocaleNumber(value);
 
 const PAGE_SIZE = 10;
 
@@ -438,19 +434,22 @@ const GoalsList = () => {
                   control={control}
                   name="brandAwarenessGoal"
                   label="Brand Awareness Goal"
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                 />
                 <FormInputText
                   control={control}
                   name="purchaseIntentGoal"
                   label="Purchase Intent Goal"
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                 />
                 <FormInputText
                   control={control}
                   name="femaleParticipationGoal"
                   label="Female Participation Goal"
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                 />
                 <FormInputText
                   control={control}

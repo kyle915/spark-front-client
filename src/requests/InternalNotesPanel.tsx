@@ -345,7 +345,7 @@ export const InternalNotesPanel: React.FC<{
     >
       <div className="flex items-center justify-between mb-3">
         <p
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-lime)",
@@ -355,7 +355,7 @@ export const InternalNotesPanel: React.FC<{
         </p>
         <button
           onClick={() => setShipmentMode((v) => !v)}
-          className="mono text-[10px] transition"
+          className="mono text-[11px] transition"
           style={{
             letterSpacing: "0.14em",
             color: shipmentMode
@@ -442,7 +442,7 @@ export const InternalNotesPanel: React.FC<{
                 <div className="min-w-0">
                   <p className="text-sm font-medium truncate">{m.name}</p>
                   <p
-                    className="mono text-[10px]"
+                    className="mono text-[11px]"
                     style={{
                       letterSpacing: "0.14em",
                       color: "var(--spark-text-meta)",
@@ -498,7 +498,7 @@ export const InternalNotesPanel: React.FC<{
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="text-sm font-semibold">{n.authorName}</p>
                   <span
-                    className="mono text-[10px]"
+                    className="mono text-[11px]"
                     style={{
                       letterSpacing: "0.14em",
                       color: "var(--spark-text-meta)",
@@ -520,7 +520,7 @@ export const InternalNotesPanel: React.FC<{
                   >
                     <p className="text-xs font-semibold">{n.shipment.label}</p>
                     <p
-                      className="mono text-[10px] mt-0.5"
+                      className="mono text-[11px] mt-0.5"
                       style={{
                         letterSpacing: "0.14em",
                         color: "var(--spark-text-meta)",
@@ -541,7 +541,7 @@ export const InternalNotesPanel: React.FC<{
                 )}
                 {n.mentions.length > 0 && (
                   <p
-                    className="mono text-[10px] mt-2"
+                    className="mono text-[11px] mt-2"
                     style={{
                       letterSpacing: "0.14em",
                       color: "var(--spark-text-meta)",

@@ -132,7 +132,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 <span className="truncate">{m.name}</span>
                 {m.brandCertified ? (
                   <span
-                    className="mono text-[9px] shrink-0 uppercase"
+                    className="mono text-[11px] shrink-0 uppercase"
                     style={{
                       letterSpacing: "0.1em",
                       color: summaryColor,
@@ -146,7 +146,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 ) : null}
                 {m.holdsBrandKit ? (
                   <span
-                    className="mono text-[9px] shrink-0 uppercase"
+                    className="mono text-[11px] shrink-0 uppercase"
                     title={m.heldKitLabel || "Holds reusable demo kit for this brand"}
                     style={{
                       letterSpacing: "0.1em",
@@ -162,7 +162,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 ) : null}
                 {m.isComplianceReady === false && (m.readinessMissing?.length ?? 0) > 0 ? (
                   <span
-                    className="mono text-[9px] font-semibold shrink-0 uppercase"
+                    className="mono text-[11px] font-semibold shrink-0 uppercase"
                     title={`Pre-shift readiness missing: ${m.readinessMissing!.join(", ")}`}
                     style={{
                       letterSpacing: "0.06em",
@@ -181,7 +181,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 ) : null}
                 {conflict.kind === "double_booked" && !invited ? (
                   <span
-                    className="mono text-[9px] font-semibold shrink-0"
+                    className="mono text-[11px] font-semibold shrink-0"
                     title={
                       conflict.summary ||
                       "This ambassador has an overlapping shift across tenants."
@@ -199,7 +199,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                   </span>
                 ) : conflict.kind === "tight_travel" && !invited ? (
                   <span
-                    className="mono text-[9px] font-semibold shrink-0 tab-num"
+                    className="mono text-[11px] font-semibold shrink-0 tab-num"
                     title={
                       conflict.summary ||
                       "Tight travel buffer between shifts."
@@ -242,7 +242,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 {m.reasons.map((reason, ri) => (
                   <span
                     key={ri}
-                    className="mono text-[9px] shrink-0"
+                    className="mono text-[11px] shrink-0"
                     style={{
                       letterSpacing: "0.12em",
                       color: onOps ? "var(--spark-text-secondary)" : FOREST_MUTED,
@@ -259,10 +259,10 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 ))}
               </div>
             </div>
-            <div className="shrink-0 flex flex-col items-end gap-1" style={{ width: 48 }}>
+            <div className="shrink-0 flex flex-col items-end gap-1" style={{ minWidth: 56 }}>
               {invited ? (
                 <span
-                  className="mono text-[10px]"
+                  className="mono text-[11px] whitespace-nowrap"
                   style={{
                     letterSpacing: "0.14em",
                     color: accent,
@@ -272,7 +272,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 </span>
               ) : busy ? (
                 <span
-                  className="mono text-[10px]"
+                  className="mono text-[11px]"
                   style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
                 >
                   …

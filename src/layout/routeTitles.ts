@@ -19,9 +19,9 @@ const ROUTE_TITLES: Record<string, RouteTitle> = {
   "/upcoming": { parent: "Schedule", title: "Upcoming", clientTitle: "Schedule" },
   "/ai-connector": { parent: "Workspace", title: "AI connector" },
   "/help/ai-connector": { parent: "Workspace", title: "AI connector" },
-  "/live-board": { parent: "Today", title: "Live Board" },
-  "/schedule": { parent: "Today", title: "Staffing Board" },
-  "/event-confirmation": { parent: "Today", title: "Event Confirmation" },
+  "/live-board": { parent: "Schedule", title: "Live Board" },
+  "/schedule": { parent: "Schedule", title: "Staffing Board" },
+  "/event-confirmation": { parent: "Schedule", title: "Event Confirmation" },
   "/recaps/list": { parent: "Recaps", title: "Recaps", clientTitle: "My Recaps" },
   "/recaps/missing": { parent: "Recaps", title: "Missing Recaps" },
   "/recaps/templates": { parent: "Build", title: "Recap Templates" },
@@ -50,8 +50,8 @@ const ROUTE_TITLES: Record<string, RouteTitle> = {
   "/jobs": { parent: "Workspace", title: "Jobs" },
   "/recent": { parent: "Workspace", title: "Recent Submissions" },
   "/chat": { parent: "Workspace", title: "Chat" },
-  "/calendar": { parent: "Workspace", title: "Calendar" },
-  "/connect-calendar": { parent: "Workspace", title: "Calendar" },
+  "/calendar": { parent: "Schedule", title: "Calendar" },
+  "/connect-calendar": { parent: "Schedule", title: "Calendar" },
   "/account-map": { parent: "Workspace", title: "Account Map" },
   "/workspace": { parent: "Workspace", title: "Workspace & Agencies" },
   "/imports": { parent: "Workspace", title: "Provider CSV Imports" },
@@ -59,7 +59,8 @@ const ROUTE_TITLES: Record<string, RouteTitle> = {
   "/roi-pacing": { parent: "Workspace", title: "Budget Pacing & ROI" },
   "/finance-queue": { parent: "Workspace", title: "Finance Queue" },
   "/retailer-pos": { parent: "Workspace", title: "Retailer POS & ROI" },
-  "/plans-billing": { parent: "Workspace", title: "Plans & Billing" },
+  "/plans-billing": { parent: "System", title: "Plans & Usage" },
+  "/weekly-summaries": { parent: "Analytics", title: "Weekly Summaries" },
   "/onboarding": { parent: "Workspace", title: "Team Onboarding" },
   "/sandbox": { parent: "Spark", title: "Sample Brand Sandbox" },
   "/buyer-report": { parent: "Outputs", title: "Buyer Store Report" },
@@ -121,7 +122,12 @@ export function routeTitleFor(
 ): { parent: string; title: string } | null {
   const clean = pathname.replace(/\/+$/, "") || "/";
   const hit = ROUTE_TITLES[clean];
-  if (!hit) return null;
+  if (!hit) {
+    if (/^\/recap\/view(?:-custom)?\/[^/]+$/i.test(clean)) {
+      return { parent: "Recaps", title: "Recap Detail" };
+    }
+    return null;
+  }
   return {
     parent: opts.isClient && hit.clientParent ? hit.clientParent : hit.parent,
     title: opts.isClient && hit.clientTitle ? hit.clientTitle : hit.title,

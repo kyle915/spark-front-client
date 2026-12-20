@@ -70,7 +70,7 @@ export function attentionSnapshotKpis(input: {
       count: input.recapsDue,
       hint:
         input.recapsDue > 0
-          ? `Review the ${input.recapsDue} recap${input.recapsDue === 1 ? "" : "s"} due`
+          ? "Missing recap submissions"
           : "Caught up",
       tone: input.recapsDue > 0 ? "orange" : "default",
       delta: input.recapsDue > 0 ? "Due" : undefined,

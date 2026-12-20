@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20s93",
+    date: "December 20, 2026",
+    title: "Cleaner Dashboards, Readable Calendars & Clearer Recap Totals",
+    items: [
+      "Clearer recap totals & photo previews — Recap cards now show accurate engagement counts for dry demos, avoid duplicate status badges, display blurred previews on extra photo tiles, and explain channel recap counts beside event totals on Reports.",
+      "Easier-to-read calendars & navigation — Busy calendar days now stack shifts vertically with a quick view popover for extra shifts, Schedules keep navigation headings consistent, and the mobile navigation bar shows exact recap counts.",
+      "Calmer error screens & better contrast — Friendly error messages keep technical details tucked away, broken brand logos fall back cleanly to crisp initials, and dark mode contrast is clearer on switches, shortcuts, and photo badges.",
+    ],
+  },
+  {
     id: "2026-12-20s90",
     date: "December 20, 2026",
     title: "More Legible Labels & Smoother Decimal Entry Across Billing and Recaps",

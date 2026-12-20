@@ -1057,7 +1057,7 @@ const Inner: React.FC<{
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
                   <span
-                    className="chip text-[10px] mono"
+                    className="chip text-[11px] mono"
                     style={{
                       letterSpacing: "0.14em",
                       background: chip.background,
@@ -1071,7 +1071,7 @@ const Inner: React.FC<{
                   </span>
                   {row.stateCode && (
                     <span
-                      className="mono text-[10px]"
+                      className="mono text-[11px]"
                       style={{
                         letterSpacing: "0.14em",
                         color: "var(--spark-text-meta)",
@@ -1114,7 +1114,7 @@ const Inner: React.FC<{
                 }}
               >
                 <span
-                  className="chip text-[10px] mono"
+                  className="chip text-[11px] mono"
                   style={{
                     letterSpacing: "0.12em",
                     background: "rgba(var(--spark-accent-rgb),0.12)",
@@ -1195,7 +1195,7 @@ const Inner: React.FC<{
                       `/recap/create?event=${row.eventUuid}&q=${encodeURIComponent(row.eventName)}`,
                     )
                   }
-                  className="mono text-[10px] ml-3"
+                  className="mono text-[11px] ml-3"
                   style={{
                     letterSpacing: "0.14em",
                     color: "var(--spark-lime)",
@@ -1244,7 +1244,7 @@ const Inner: React.FC<{
                           {ba.name}
                           {!ba.isApproved && (
                             <span
-                              className="mono text-[10px] ml-2"
+                              className="mono text-[11px] ml-2"
                               style={{
                                 letterSpacing: "0.14em",
                                 color: "rgba(255,200,60,0.85)",
@@ -1256,7 +1256,7 @@ const Inner: React.FC<{
                         </p>
                         {ba.email && (
                           <p
-                            className="mono text-[10px] truncate"
+                            className="mono text-[11px] truncate"
                             style={{
                               letterSpacing: "0.14em",
                               color: "var(--spark-text-meta)",
@@ -1269,7 +1269,7 @@ const Inner: React.FC<{
                         )}
                         {ba.lastNudgedAt && (
                           <p
-                            className="mono text-[10px] mt-0.5"
+                            className="mono text-[11px] mt-0.5"
                             style={{
                               letterSpacing: "0.14em",
                               color: "var(--spark-text-meta)",

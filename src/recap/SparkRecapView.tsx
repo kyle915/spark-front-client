@@ -956,7 +956,7 @@ const SparkRecapInner: React.FC<{
   // icons match the previous fixed layout; "Samples" keeps its glow.
   const kpiTiles = (
     [
-      { label: "Samples", value: totalConsumer, glow: true },
+      { label: "Samples", value: totalConsumer, glow: totalConsumer != null && totalConsumer > 0 },
       { label: "First-time", value: firstTime },
       { label: "Brand aware", value: brandAware },
       { label: "Willing to buy", value: willing },
@@ -1613,17 +1613,12 @@ const SparkRecapInner: React.FC<{
 
   return (
     <div
-      className={`space-y-6 max-w-7xl recap-min-type${
-        !isClient ? " recap-sticky-ops-pad" : ""
+      className={`space-y-3 max-w-7xl recap-min-type${
+        !isClient ? " pb-6" : ""
       }`}
     >
       <RecapDetailBackLink onClick={() => navigate(backToListUrl)}>
         ← {backLabel}
-        {displayTitle ? ` / ${displayTitle}` : ""}
-        {event?.request?.retailer?.name || event?.address
-          ? ` / ${event?.request?.retailer?.name ?? event?.address}`
-          : ""}
-        {` / ${fmtDate(fieldDate)}`}
       </RecapDetailBackLink>
 
       <Suspense fallback={null}>
@@ -1637,9 +1632,9 @@ const SparkRecapInner: React.FC<{
         status={recap.approved ? "APPROVED" : "DRAFT"}
         brandLogoUrl={isClient ? useAuthStore.getState().tenantMeta?.logo : null}
       >
-      <div className="space-y-6">
+      <div className="space-y-4">
       {/* Title card */}
-      <div className="spark-card p-6">
+      <div className="spark-card p-4 sm:p-5">
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div className="min-w-0">
             {(approvalMeta || (!isClient && lastEditedNote)) ? (
@@ -2011,25 +2006,23 @@ const SparkRecapInner: React.FC<{
           className="group spark-card overflow-hidden print:hidden"
         >
           <summary
-            className="list-none [&::-webkit-details-marker]:hidden w-full flex items-center justify-between gap-3 px-5 py-3.5 text-left cursor-pointer transition hover:opacity-90"
+            className="list-none [&::-webkit-details-marker]:hidden w-full flex items-center justify-between gap-3 px-4 py-2 text-left cursor-pointer transition hover:opacity-90"
             style={{ color: "var(--spark-text)" }}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <ShieldCheck
-                size={15}
+                size={14}
                 strokeWidth={1.85}
                 style={{ color: "var(--spark-text-meta)" }}
                 aria-hidden
               />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold m-0">Staff Review</p>
-                <p
-                  className="text-xs m-0 truncate"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  Quality checks &amp; photo reuse
-                </p>
-              </div>
+              <p className="text-xs sm:text-sm font-semibold m-0 shrink-0">Staff Review</p>
+              <span
+                className="text-xs truncate hidden sm:inline"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                · Quality checks &amp; photo reuse
+              </span>
             </div>
             <span
               className="inline-flex items-center gap-1 text-xs font-medium shrink-0"

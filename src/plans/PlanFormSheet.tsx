@@ -23,6 +23,7 @@ import SparkGhostButton from "@/shared/SparkGhostButton";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { ChipInput } from "@/motion/ChipInput";
+import { parseLocaleNumber } from "@/utils";
 import {
   normalizeChipToken,
   validateChipToken,
@@ -99,10 +100,8 @@ function parseOptionalInt(raw: string): number | null {
 }
 
 function parseOptionalFloat(raw: string): number | null {
-  const trimmed = raw.replace(/[$,\s]/g, "").trim();
-  if (!trimmed) return null;
-  const n = Number(trimmed);
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  const n = parseLocaleNumber(raw);
+  return n !== null && n >= 0 ? n : null;
 }
 
 function openNativeDatePicker(e: React.MouseEvent<HTMLInputElement>) {
@@ -1194,9 +1193,8 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
                 Budget ($)
               </span>
               <input
-                type="number"
-                min={0}
-                step="any"
+                type="text"
+                inputMode="decimal"
                 className="plans-input"
                 placeholder="e.g. 15000"
                 value={budgetDollars}

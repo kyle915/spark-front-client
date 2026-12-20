@@ -211,12 +211,17 @@ describe("billingHelpers — overdue & invoice bucket classification", () => {
 });
 
 describe("billingHelpers — currency, date & draft line math", () => {
-  it("parses formatted currency strings and rejects NaN / null safely", () => {
+  it("parses formatted currency strings, European comma decimals, and rejects NaN / null safely", () => {
     expect(parseBillingNumber("$1,250.50")).toBe(1250.5);
+    expect(parseBillingNumber("38,50")).toBe(38.5);
+    expect(parseBillingNumber("€1.234,56")).toBe(1234.56);
+    expect(parseBillingNumber("12,5")).toBe(12.5);
+    expect(parseBillingNumber("1,234")).toBe(1234);
     expect(parseBillingNumber(" 42 ")).toBe(42);
     expect(parseBillingNumber(null)).toBe(0);
     expect(parseBillingNumber(undefined)).toBe(0);
     expect(parseBillingNumber("abc")).toBe(0);
+    expect(parseBillingNumber("")).toBe(0);
     expect(stripPct(" 8.5% ")).toBe("8.5");
     expect(stripPct("$1,200.00")).toBe("1200.00");
     expect(stripPct(null)).toBe("");

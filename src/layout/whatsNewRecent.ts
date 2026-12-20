@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20s93o",
+    date: "December 20, 2026",
+    title: "Dashboard Cold-Load Fix, Weekend Staffing View & Denser Recap Triage",
+    staffOnly: true,
+    items: [
+      "Cold-load crash & sidebar cleanup — Role-restricted dashboard queries now wait for sign-in to finish so home loads cleanly; secondary nav groups stay collapsed by default, duplicate account buttons are removed, and the recap action bar centers properly inside the page.",
+      "Staffing Board weekend view & System Health — Added auto-scroll to active days plus Active days and Agenda toggles on the Staffing Board, widened System Health and Weekly Summaries with active-week browsing, and added search to recent error lists.",
+      "Faster recap review & accurate attention queue — Compacted recap list filters, surfaced inline bulk actions, reconciled missing-photo warnings and repeated confirmation badges, and aligned Receipt & clock checks links with clear store, date, and BA context.",
+    ],
+  },
+  {
     id: "2026-12-20s92o",
     date: "December 20, 2026",
     title: "Checked-In Status Labels & Live Board Title",
@@ -23,23 +34,23 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "2026-12-20s91o",
     date: "December 20, 2026",
-    title: "Accurate AI Cost Tracking, Overnight Batch Tagging & Smarter Routing",
+    title: "Accurate AI Cost Tracking, Overnight Photo Tagging & Smarter Routing",
     staffOnly: true,
     items: [
-      "Accurate spend tracking after tier fallbacks — When a Flex AI request is busy and automatically retries on the standard tier, Spark now logs the real billed tier so daily spend reports no longer undercount those calls by half.",
-      "Overnight batch photo tagging ready to run — Added a dry-run-by-default Batch API command for photo library tagging (50% token discount over 24 hours) that skips stale files if a photo changed before results return.",
-      "Faster checks & modernized fallback chain — Quick receipt photo counts skip unnecessary reasoning overhead, bulk Hours Check explanations and inbound POS alias matching now use Flex pricing, and store lookup fallbacks prioritize newer models while dropping legacy ones.",
+      "Accurate spend tracking after fallback retries — When a lower-cost background AI call is busy and retries on the standard tier, Spark now records the real billed tier so daily spend totals stay accurate.",
+      "Overnight batch photo tagging ready to run — Added an optional overnight photo-library tagging job (half-price over a 24-hour window, dry-run by default) that skips photos changed before results return.",
+      "Faster checks & updated backup models — Quick receipt photo counts skip extra thinking time, bulk Hours Check notes and emailed POS alias matching use lower-cost background capacity, and store lookup fallbacks prioritize newer models.",
     ],
   },
   {
     id: "2026-12-20s90o",
     date: "December 20, 2026",
-    title: "Resilient Photo Capture, Distance Warning Filter & Type-Safety Hardening",
+    title: "More Reliable Photo Capture, Distance Filter & Readability Fixes",
     staffOnly: true,
     items: [
-      "Fewer unreadable photo drops on mobile — Check-in now snapshots picked photos into memory immediately and retries readability once before flagging a file unreadable, protecting Android and iCloud uploads from temporary read errors.",
-      "Distance warnings filter in System Health — Added a calm Distance warnings filter pill with live counts inside Check-in signals so staff can spot mis-pinned venues quickly without mixing them into critical failures.",
-      "Comma-decimal & 11px parity plus backend error-path fixes — Upgraded all 11 remaining decimal inputs to locale-aware text fields, cleared 163 sub-11px labels across the 8 largest views, and fixed latent unbound exception imports in AI alias matching and ambassador group services.",
+      "Fewer unreadable photo drops on mobile — Check-in now saves picked photos into memory immediately and retries once before flagging a file unreadable, protecting mobile and iCloud uploads from temporary read hiccups.",
+      "Distance warnings filter in System Health — Added a calm Distance warnings filter pill with live counts inside Check-in signals so staff can spot mis-pinned venues without mixing them into critical failures.",
+      "Comma-decimal inputs, clearer labels & reliability fixes — Upgraded remaining decimal inputs to accept comma decimals, raised tiny labels across the largest views for easier reading, and fixed two rare backend error-handling paths.",
     ],
   },
   {
@@ -1063,6 +1074,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-20s93o",
+  "2026-12-20s93",
   "2026-12-20s92o",
   "2026-12-20s91o",
   "2026-12-20s90o",

@@ -14,6 +14,7 @@ import {
   useBuyerPackStore,
 } from "@/store/buyerPackStore";
 import { storeActionLabel, type StoreActionTypeKind } from "@/pilot/pilotHelpers";
+import { parseLocaleNumber } from "@/utils";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
@@ -152,6 +153,7 @@ const RecommendationActionDrawer: React.FC<{
   const chosenStoreLabel =
     (item.eligibleStores ?? []).find((st) => st.storeKey === selectedStoreKey)
       ?.storeLabel || item.subject;
+  const parsedBudget = parseLocaleNumber(budgetAmount);
   const rebookRequestHref = (() => {
     const params = new URLSearchParams();
     if (chosenStoreLabel?.trim()) params.set("venue", chosenStoreLabel.trim());
@@ -159,7 +161,9 @@ const RecommendationActionDrawer: React.FC<{
     const noteParts = [
       notes.trim() || item.text.trim(),
       targetDate ? `Target date: ${targetDate}` : "",
-      budgetAmount.trim() ? `Approved budget: $${budgetAmount.trim()}` : "",
+      budgetAmount.trim()
+        ? `Approved budget: $${parsedBudget !== null ? parsedBudget : budgetAmount.trim()}`
+        : "",
     ].filter(Boolean);
     if (noteParts.length > 0) {
       params.set("notes", noteParts.join(" · ").slice(0, 600));
@@ -177,6 +181,12 @@ const RecommendationActionDrawer: React.FC<{
       onSubmit={(e) => {
         e.preventDefault();
         setErrorMsg(null);
+        const budgetTrimmed = budgetAmount.trim();
+        const normalizedBudget = budgetTrimmed ? parseLocaleNumber(budgetTrimmed) : null;
+        if (budgetTrimmed && (normalizedBudget === null || normalizedBudget < 0)) {
+          setErrorMsg("Enter a valid demo budget amount.");
+          return;
+        }
         commitCreate({
           variables: {
             findingId: String(item.id),
@@ -187,7 +197,8 @@ const RecommendationActionDrawer: React.FC<{
             ownerUserId: null,
             targetDate: targetDate || null,
             dueDate: dueDate || null,
-            budgetAmount: budgetAmount.trim() || null,
+            budgetAmount:
+              normalizedBudget !== null ? normalizedBudget.toFixed(2) : null,
             holdReason: holdReason.trim(),
             nextReviewDate: nextReviewDate || null,
             notes: notes.trim(),
@@ -287,8 +298,8 @@ const RecommendationActionDrawer: React.FC<{
           <label className="space-y-1">
             <span style={META}>Approved Demo Budget ($)</span>
             <input
-              type="number"
-              step="0.01"
+              type="text"
+              inputMode="decimal"
               value={budgetAmount}
               onChange={(e) => setBudgetAmount(e.target.value)}
               placeholder="250.00"

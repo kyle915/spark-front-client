@@ -176,12 +176,14 @@ export function RecapStickyOpsBar({
   const firstDangerKey = menuActions.find((a) => a.tone === "danger")?.key;
 
   return (
-    <div
-      ref={rootRef}
-      className="recap-sticky-ops fixed left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.5rem)]"
-      role="toolbar"
-      aria-label="Recap actions"
-    >
+    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-3 z-40 mt-4 flex justify-center pointer-events-none">
+      <div
+        ref={rootRef}
+        className="recap-sticky-ops pointer-events-auto relative max-w-full"
+        style={{ bottom: 0 }}
+        role="toolbar"
+        aria-label="Recap actions"
+      >
       {menuOpen && menuActions.length > 0 ? (
         <div
           ref={menuRef}
@@ -344,6 +346,7 @@ export function RecapStickyOpsBar({
             ) : null}
           </span>
         ) : null}
+      </div>
       </div>
     </div>
   );

@@ -248,6 +248,7 @@ const Inner: React.FC = () => {
   const [emailActionNote, setEmailActionNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorQuery, setErrorQuery] = useState("");
   const [issueKindFilter, setIssueKindFilter] = useState<string>("all");
   const [aiTab, setAiTab] = useState<"feature" | "model" | "tenant">("feature");
   const [aiWindowHours, setAiWindowHours] = useState<AiTelemetryWindowHours>(24);
@@ -488,14 +489,41 @@ const Inner: React.FC = () => {
       ].filter(Boolean).length
     : null;
 
+  const filteredRecentErrors = useMemo(() => {
+    const all = health?.recentErrors ?? [];
+    const q = errorQuery.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter(
+      (r) =>
+        r.signature.toLowerCase().includes(q) ||
+        r.location.toLowerCase().includes(q) ||
+        r.message.toLowerCase().includes(q),
+    );
+  }, [health?.recentErrors, errorQuery]);
+
+  const isLocalOrDevBuild =
+    !health?.revision ||
+    health.revision.toLowerCase() === "local" ||
+    health.revision.toLowerCase() === "dev" ||
+    health.revision.toLowerCase().startsWith("dev-");
+
   return (
-    <div className="space-y-5 w-full max-w-[1600px]">
+    <div className="space-y-5 w-full">
       <SparkPageHeader
         eyebrow="System"
         title="System health"
-        support="Backend errors, webhook/email delivery status, and the running production build."
+        support={
+          isLocalOrDevBuild
+            ? "Backend errors, webhook/email delivery status, and the active dev/local build."
+            : "Backend errors, webhook/email delivery status, and the running server build."
+        }
+        className="sm:flex-nowrap"
         action={
-          <SparkGhostButton onClick={() => void load()} disabled={loading}>
+          <SparkGhostButton
+            onClick={() => void load()}
+            disabled={loading}
+            className="shrink-0 whitespace-nowrap"
+          >
             <RefreshCw
               size={14}
               strokeWidth={1.75}
@@ -519,19 +547,25 @@ const Inner: React.FC = () => {
         </div>
       ) : (
         <>
-          {/* Unified 5-cell cockpit summary band */}
+          {/* Unified 5-cell cockpit summary band (5 equal on lg+, balanced 3+2 on sm/md) */}
           <div className="spark-kpi-band">
             <div
-              className="grid grid-cols-2 lg:grid-cols-5 gap-px"
+              className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-5 gap-px"
               style={{ background: "var(--spark-hairline, var(--spark-border))" }}
             >
               <KpiCell
                 label="DB & build"
                 value={health.databaseOk ? "OK" : "DOWN"}
                 tone={health.databaseOk ? "var(--spark-ok-ink)" : "var(--spark-orange)"}
+                className="sm:col-span-2 lg:col-span-1"
                 subline={
-                  <span title={`${health.gitSha} · ${health.revision} · ${fmt(health.serverTime)}`}>
-                    <span className="mono">{health.gitSha}</span> · {health.revision} · {fmt(health.serverTime)}
+                  <span
+                    className="block whitespace-normal break-words leading-snug"
+                    title={`${health.gitSha} · ${health.revision} · ${fmt(health.serverTime)}`}
+                  >
+                    <span className="mono">{health.gitSha}</span> · {health.revision}
+                    <br />
+                    {fmt(health.serverTime)}
                   </span>
                 }
               />
@@ -539,6 +573,7 @@ const Inner: React.FC = () => {
                 label="24h errors"
                 value={health.errors24h.toLocaleString()}
                 tone={errTone(health.errors24h)}
+                className="sm:col-span-2 lg:col-span-1"
                 subline={
                   <span className="tab-num">
                     {health.distinctSignatures} distinct · {health.errors7d} in 7d
@@ -555,6 +590,7 @@ const Inner: React.FC = () => {
                       ? "var(--spark-ok-ink)"
                       : undefined
                 }
+                className="sm:col-span-2 lg:col-span-1"
                 subline={
                   totalCrons === 0
                     ? "No heartbeats yet"
@@ -567,6 +603,7 @@ const Inner: React.FC = () => {
                 label="Check-in signals"
                 value={checkinIssues24h.toLocaleString()}
                 tone={errTone(checkinIssues24h)}
+                className="sm:col-span-3 lg:col-span-1"
                 subline={<span className="tab-num">{checkinIssues72h} in last 72h</span>}
               />
               <KpiCell
@@ -588,7 +625,7 @@ const Inner: React.FC = () => {
                     "Telemetry unavailable"
                   )
                 }
-                className="col-span-2 lg:col-span-1"
+                className="col-span-2 sm:col-span-3 lg:col-span-1"
               />
             </div>
           </div>
@@ -618,8 +655,8 @@ const Inner: React.FC = () => {
                   </span>
                 </div>
                 <div className="divide-y divide-spark-hairline">
-                  <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                    <div>
+                  <div className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                    <div className="min-w-0 flex-1">
                       <span className="font-medium">Automations &amp; email delivery</span>
                       <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
                         {healthyCrons}/{totalCrons} crons OK
@@ -629,14 +666,14 @@ const Inner: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                      className="spark-btn-ghost text-xs !px-3 !py-1.5 shrink-0 whitespace-nowrap ml-auto"
                       onClick={() => handleTabChange("crons")}
                     >
                       Inspect crons &amp; email
                     </button>
                   </div>
-                  <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                    <div>
+                  <div className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                    <div className="min-w-0 flex-1">
                       <span className="font-medium">Field check-in signals</span>
                       <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
                         {checkinIssues24h} in last 24h · {checkinIssues72h} in last 72h across BA phone uploads, GPS, and crashes
@@ -644,14 +681,14 @@ const Inner: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                      className="spark-btn-ghost text-xs !px-3 !py-1.5 shrink-0 whitespace-nowrap ml-auto"
                       onClick={() => handleTabChange("checkin")}
                     >
                       View signals
                     </button>
                   </div>
-                  <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                    <div>
+                  <div className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                    <div className="min-w-0 flex-1">
                       <span className="font-medium">AI spend &amp; reliability</span>
                       <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
                         {health.aiTelemetry
@@ -661,7 +698,7 @@ const Inner: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                      className="spark-btn-ghost text-xs !px-3 !py-1.5 shrink-0 whitespace-nowrap ml-auto"
                       onClick={() => handleTabChange("ai")}
                     >
                       Open AI telemetry
@@ -669,8 +706,8 @@ const Inner: React.FC = () => {
                   </div>
                   {opsSummary ? (
                     <>
-                      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                        <div>
+                      <div className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                        <div className="min-w-0 flex-1">
                           <span className="font-medium">Vision photo tagging queue</span>
                           <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
                             {opsSummary.photoLibrary.tagged.toLocaleString()} tagged · {opsSummary.photoLibrary.excluded.toLocaleString()} excluded ·{" "}
@@ -688,13 +725,13 @@ const Inner: React.FC = () => {
                         </div>
                         <Link
                           to="/photos"
-                          className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                          className="spark-btn-ghost text-xs !px-3 !py-1.5 shrink-0 whitespace-nowrap ml-auto"
                         >
                           Open photos
                         </Link>
                       </div>
-                      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                        <div>
+                      <div className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                        <div className="min-w-0 flex-1">
                           <span className="font-medium">Cross-tenant ops queue</span>
                           <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
                             {opsSummary.opsQueue.brandsWithPending} brands waiting · {opsSummary.opsQueue.approvals} approvals ({opsSummary.opsQueue.overdueApprovals72h} overdue) · {opsSummary.opsQueue.recaps} recaps ({opsSummary.opsQueue.overdueRecaps24h} overdue) · {opsSummary.opsQueue.walkups} walk-ups · {opsSummary.opsQueue.receipts} receipts
@@ -702,7 +739,7 @@ const Inner: React.FC = () => {
                         </div>
                         <Link
                           to="/approvals"
-                          className="spark-btn-ghost text-xs !px-3 !py-1.5"
+                          className="spark-btn-ghost text-xs !px-3 !py-1.5 shrink-0 whitespace-nowrap ml-auto"
                         >
                           Review queue
                         </Link>
@@ -714,18 +751,44 @@ const Inner: React.FC = () => {
 
               {/* Recent errors */}
               <div>
-                <div className="flex flex-wrap items-baseline gap-3 mb-3">
-                  <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
-                    Recent errors
-                  </h2>
-                  <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                    Most recent 25 signatures · throttled to one alert email per signature per hour.
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                  <div className="flex flex-wrap items-baseline gap-3 min-w-0">
+                    <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
+                      Recent errors
+                    </h2>
+                    <span className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                      {errorQuery.trim()
+                        ? `Showing ${filteredRecentErrors.length} of ${health.recentErrors.length} signatures`
+                        : "Most recent 25 signatures · throttled to one alert email per signature per hour."}
+                    </span>
+                  </div>
+                  {health.recentErrors.length > 0 ? (
+                    <input
+                      type="search"
+                      value={errorQuery}
+                      onChange={(e) => setErrorQuery(e.target.value)}
+                      placeholder="Filter errors…"
+                      aria-label="Filter recent backend errors"
+                      className="spark-input text-xs px-3 py-1.5 rounded-xl w-full sm:w-56"
+                    />
+                  ) : null}
                 </div>
                 <div className="spark-card overflow-hidden">
                   {health.recentErrors.length === 0 ? (
                     <div className="p-6 text-sm" style={{ color: "var(--spark-ok-ink)" }}>
                       No backend errors recorded. All clear.
+                    </div>
+                  ) : filteredRecentErrors.length === 0 ? (
+                    <div className="p-6 text-sm flex flex-wrap items-center gap-3" style={{ color: "var(--spark-text-meta)" }}>
+                      <span>No errors match &ldquo;{errorQuery.trim()}&rdquo;.</span>
+                      <button
+                        type="button"
+                        onClick={() => setErrorQuery("")}
+                        className="underline font-semibold cursor-pointer bg-transparent border-0 p-0"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        Clear filter
+                      </button>
                     </div>
                   ) : (
                     <div className="overflow-x-auto">
@@ -739,7 +802,7 @@ const Inner: React.FC = () => {
                           </tr>
                         </thead>
                         <tbody>
-                          {health.recentErrors.map((r) => (
+                          {filteredRecentErrors.map((r) => (
                             <tr key={r.signature} style={{ borderBottom: "1px solid var(--spark-border)" }}>
                               <td className="px-4 py-3">
                                 <div className="mono text-xs">{r.signature}</div>

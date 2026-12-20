@@ -23,6 +23,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import PreviewDataBadge from "@/shared/PreviewDataBadge";
 import { isPreviewRecord } from "@/field/torch";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { parseLocaleNumber } from "@/utils";
 import { ClientSignalCountsQuery } from "@/api/queries/ClientSignalCountsQuery";
 import type { ClientSignalCountsQuery as ClientSignalCountsQueryType } from "@api/queries/__generated__/ClientSignalCountsQuery.graphql";
 import { TenantStoreInsightsQuery } from "@/api/queries/TenantStoreInsightsQuery";
@@ -315,6 +316,7 @@ const WorkbenchActionDrawer: React.FC<{
   const chosenStoreLabel =
     (item.eligibleStores ?? []).find((st) => st.storeKey === selectedStoreKey)
       ?.storeLabel || item.subject;
+  const parsedBudget = parseLocaleNumber(budgetAmount);
   const rebookRequestHref = (() => {
     const params = new URLSearchParams();
     if (chosenStoreLabel?.trim()) params.set("venue", chosenStoreLabel.trim());
@@ -322,7 +324,9 @@ const WorkbenchActionDrawer: React.FC<{
     const noteParts = [
       notes.trim() || item.text.trim(),
       targetDate ? `Target date: ${targetDate}` : "",
-      budgetAmount.trim() ? `Approved budget: $${budgetAmount.trim()}` : "",
+      budgetAmount.trim()
+        ? `Approved budget: $${parsedBudget !== null ? parsedBudget : budgetAmount.trim()}`
+        : "",
     ].filter(Boolean);
     if (noteParts.length > 0) {
       params.set("notes", noteParts.join(" · ").slice(0, 600));
@@ -339,6 +343,12 @@ const WorkbenchActionDrawer: React.FC<{
       onSubmit={(e) => {
         e.preventDefault();
         setErrorMsg(null);
+        const budgetTrimmed = budgetAmount.trim();
+        const normalizedBudget = budgetTrimmed ? parseLocaleNumber(budgetTrimmed) : null;
+        if (budgetTrimmed && (normalizedBudget === null || normalizedBudget < 0)) {
+          setErrorMsg("Enter a valid demo budget amount.");
+          return;
+        }
         commitCreate({
           variables: {
             findingId: String(item.id),
@@ -349,7 +359,8 @@ const WorkbenchActionDrawer: React.FC<{
             ownerUserId: null,
             targetDate: targetDate || null,
             dueDate: dueDate || null,
-            budgetAmount: budgetAmount.trim() || null,
+            budgetAmount:
+              normalizedBudget !== null ? normalizedBudget.toFixed(2) : null,
             holdReason: holdReason.trim(),
             nextReviewDate: nextReviewDate || null,
             notes: notes.trim(),
@@ -436,8 +447,8 @@ const WorkbenchActionDrawer: React.FC<{
           <label className="space-y-1">
             <span className="text-spark-meta">Approved Demo Budget ($)</span>
             <input
-              type="number"
-              step="0.01"
+              type="text"
+              inputMode="decimal"
               value={budgetAmount}
               onChange={(e) => setBudgetAmount(e.target.value)}
               placeholder="250.00"

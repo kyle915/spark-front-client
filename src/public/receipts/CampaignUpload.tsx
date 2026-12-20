@@ -671,7 +671,7 @@ const CampaignUpload: React.FC = () => {
         ) : null}
         <div className="flex items-center justify-between gap-2 mb-2">
           <p
-            className="mono text-[10px] font-semibold uppercase tracking-[0.18em]"
+            className="mono text-[11px] font-semibold uppercase tracking-[0.18em]"
             style={{
               color: isRejected ? "#a8340f" : "#2b4c08",
             }}
@@ -891,7 +891,7 @@ const CampaignUpload: React.FC = () => {
       <div className="flex items-start justify-between gap-4 mb-4">
         <div className="flex-1">
           <p
-            className="mono text-[10px] font-semibold uppercase tracking-[0.18em] mb-1"
+            className="mono text-[11px] font-semibold uppercase tracking-[0.18em] mb-1"
             style={{
               color: "#5c6154",
             }}
@@ -957,7 +957,7 @@ const CampaignUpload: React.FC = () => {
               <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
                 Preparing receipt photo…
               </span>
-              <span className="mono text-[10px]" style={{ letterSpacing: "0.14em", color: "rgba(20, 22, 15, 0.54)" }}>
+              <span className="mono text-[11px]" style={{ letterSpacing: "0.14em", color: "rgba(20, 22, 15, 0.54)" }}>
                 OPTIMIZING FOR FAST UPLOAD
               </span>
             </div>
@@ -982,7 +982,7 @@ const CampaignUpload: React.FC = () => {
                 <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
                   Choose from photo library
                 </span>
-                <span className="mono text-[10px]" style={{ letterSpacing: "0.14em", color: "rgba(20, 22, 15, 0.54)" }}>
+                <span className="mono text-[11px]" style={{ letterSpacing: "0.14em", color: "rgba(20, 22, 15, 0.54)" }}>
                   JPG · PNG · HEIC
                 </span>
                 <input
@@ -1029,7 +1029,7 @@ const CampaignUpload: React.FC = () => {
               {prechecking ? (
                 <span
                   role="status"
-                  className="mono text-[10px] uppercase tracking-[0.12em] px-2 py-1 rounded-md"
+                  className="mono text-[11px] uppercase tracking-[0.12em] px-2 py-1 rounded-md"
                   style={{ background: "#f0f1ea", color: "#4a4e42" }}
                 >
                   Reading receipt details…
@@ -1037,7 +1037,7 @@ const CampaignUpload: React.FC = () => {
               ) : precheckAutoFilled ? (
                 <span
                   role="status"
-                  className="mono text-[10px] uppercase tracking-[0.12em] px-2 py-1 rounded-md font-semibold"
+                  className="mono text-[11px] uppercase tracking-[0.12em] px-2 py-1 rounded-md font-semibold"
                   style={{
                     background: "rgba(43, 76, 8, 0.1)",
                     color: "#2b4c08",
@@ -1335,7 +1335,7 @@ function formatReward(raw: string | null | undefined): string {
 }
 
 const LABEL_CLS =
-  "block mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#4a4e42] mb-1.5";
+  "block mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4a4e42] mb-1.5";
 const CONTROL_CLS =
   "w-full rounded-lg border border-[#dcddd5] bg-white px-3 py-2.5 text-base text-[#14160f] focus:outline-none focus:border-[#14160f]";
 

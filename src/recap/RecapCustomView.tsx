@@ -337,6 +337,59 @@ export function normalizePhotoWallFileId(
   return trimmed;
 }
 
+const HYPHEN_COMPOUNDS = new Set([
+  "in-store",
+  "on-premise",
+  "off-premise",
+  "on-site",
+  "off-site",
+  "pop-up",
+  "walk-up",
+  "drop-off",
+  "sign-off",
+  "check-in",
+  "check-out",
+  "follow-up",
+  "set-up",
+  "first-time",
+  "third-party",
+  "co-op",
+  "co-activation",
+  "non-alcoholic",
+  "pre-built",
+  "one-off",
+  "multi-pack",
+  "full-service",
+  "self-service",
+  "all-natural",
+  "mid-week",
+  "cross-sell",
+  "t-shirt",
+]);
+
+function formatTemplatePillName(raw: string): string {
+  return raw
+    .trim()
+    .replace(/(\S)\s*-\s*(\S)/g, (match, a: string, b: string) => {
+      if (/\s-|- /.test(match)) return `${a} - ${b}`;
+      return match;
+    })
+    .replace(
+      /\b([A-Za-z0-9]+)-([A-Z][A-Za-z]+)\b/g,
+      (match, left: string, right: string) => {
+        if (HYPHEN_COMPOUNDS.has(`${left}-${right}`.toLowerCase())) return match;
+        if (
+          /^(?:on|off|in|co|non|pre|re|sub|mid|self|pop|walk|drop|sign|check|follow|set|first|third|multi|full|half|high|low|all|cross|one|two|four|six|eight|twelve|t)$/i.test(
+            left,
+          )
+        ) {
+          return match;
+        }
+        return `${left} - ${right}`;
+      },
+    );
+}
+
 /**
  * Collect ordered, deduplicated photo section/bucket names for staff in-place
  * re-bucketing on custom recaps: template photo buckets + tenant categories +
@@ -2517,16 +2570,10 @@ const RecapCustomViewInner = ({
           </Suspense>
         </ErrorBoundary>
       ) : null}
-      <div className="space-y-6 max-w-7xl recap-sticky-ops-pad recap-min-type">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="space-y-3 max-w-7xl pb-6 recap-min-type">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <RecapDetailBackLink to={backToListUrl}>
               ← {backLabel}
-              {displayRecapName ? ` / ${displayRecapName}` : ""}
-              {place &&
-              place.trim().toLowerCase() !== (displayRecapName ?? "").trim().toLowerCase()
-                ? ` / ${place}`
-                : ""}
-              {` / ${formatDate(recap.event?.date ?? recap.eventDate ?? null)}`}
             </RecapDetailBackLink>
             {/* Edit-values toolbar. Toggles every custom-field value
                 in the sections below into an editable input, with
@@ -2838,25 +2885,23 @@ const RecapCustomViewInner = ({
                 aria-expanded={staffReviewOpen}
                 aria-controls="recap-staff-review-panels"
                 onClick={() => setStaffReviewOpen((open) => !open)}
-                className="w-full flex items-center justify-between gap-3 px-5 py-3.5 text-left bg-transparent border-0 cursor-pointer transition hover:opacity-90"
+                className="w-full flex items-center justify-between gap-3 px-4 py-2 text-left bg-transparent border-0 cursor-pointer transition hover:opacity-90"
                 style={{ color: "var(--spark-text)" }}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <ShieldCheck
-                    size={15}
+                    size={14}
                     strokeWidth={1.85}
                     style={{ color: "var(--spark-text-meta)" }}
                     aria-hidden
                   />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold m-0">Staff Review</p>
-                    <p
-                      className="text-xs m-0 truncate"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      Quality checks, photo reuse, AI QA, featured photos &amp; shelf audit
-                    </p>
-                  </div>
+                  <p className="text-xs sm:text-sm font-semibold m-0 shrink-0">Staff Review</p>
+                  <span
+                    className="text-xs truncate hidden sm:inline"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    · Quality checks, photo reuse, AI QA, featured photos &amp; shelf audit
+                  </span>
                 </div>
                 <span
                   className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
@@ -2889,7 +2934,13 @@ const RecapCustomViewInner = ({
                   </div>
                   <div className="p-4">
                     <Suspense fallback={null}>
-                      <RecapAiQaCard recapId={recap.id} isCustom={true} />
+                      <RecapAiQaCard
+                        recapId={recap.id}
+                        isCustom={true}
+                        presentPhotoCategories={flatImages
+                          .map((f) => f.fileRecapCategory?.name ?? "")
+                          .filter(Boolean)}
+                      />
                     </Suspense>
                   </div>
                   <div className="p-4">
@@ -2908,9 +2959,9 @@ const RecapCustomViewInner = ({
           )}
 
           <RecapDocument status={recap.approved ? "APPROVED" : "DRAFT"}>
-          <div className="space-y-6">
-          <div className="spark-card p-6">
-            <div className="flex items-start justify-between flex-wrap gap-4">
+          <div className="space-y-4">
+          <div className="spark-card p-4 sm:p-5">
+            <div className="flex items-start justify-between flex-wrap gap-3">
               <div>
                 {((!isClient && recap.customRecapTemplate?.name) ||
                   recap.late ||
@@ -2919,13 +2970,13 @@ const RecapCustomViewInner = ({
                   (!isClient && recap.sourceLabel) ||
                   recap.coActivation?.brandNames?.length ||
                   (!isClient && lastEditedNote)) ? (
-                  <div className="flex items-center gap-2 flex-wrap mb-2">
+                  <div className="flex items-center gap-2 flex-wrap mb-1.5">
                     {!isClient && recap.customRecapTemplate?.name && (
                       <span
                         className="chip recap-program-chip is-selected"
                         aria-current="true"
                       >
-                        {recap.customRecapTemplate.name}
+                        {formatTemplatePillName(recap.customRecapTemplate.name)}
                       </span>
                     )}
                     {recap.late && <span className="chip chip-orange">LATE</span>}
@@ -3037,11 +3088,16 @@ const RecapCustomViewInner = ({
                       eager
                       alt={file.name || "Recap photo"}
                       className="w-full h-full"
+                      imgClassName={more > 0 ? "blur-[2px] scale-105" : undefined}
                     />
                     {more > 0 ? (
                       <span
-                        className="absolute inset-0 grid place-items-center text-base font-semibold"
-                        style={{ background: "rgba(0,0,0,0.55)", color: "#fff" }}
+                        className="absolute inset-0 grid place-items-center text-base font-semibold backdrop-blur-[2px]"
+                        style={{
+                          background: "rgba(10, 11, 13, 0.52)",
+                          color: "#ffffff",
+                          textShadow: "0 1px 4px rgba(0, 0, 0, 0.45)",
+                        }}
                       >
                         +{more} more
                       </span>
@@ -3059,35 +3115,50 @@ const RecapCustomViewInner = ({
               photoCount={flatImages.length}
             />
 
-            {!isEditingValues && (
-              <RecapKpiStrip
-                items={[
-                  {
-                    label: "Engagements",
-                    value:
-                      typeof recap.totalEngagements === "number"
-                        ? recap.totalEngagements.toLocaleString()
-                        : "—",
-                    glow: true,
-                  },
-                  ...(recap.customRecapProductSample &&
-                  recap.customRecapProductSample.length > 0
-                    ? [
-                        {
-                          label: qtyLabels.total || "Units sampled",
-                          value: recap.customRecapProductSample
-                            .reduce((sum, s) => sum + (s.quantity ?? 0), 0)
-                            .toLocaleString(),
-                        },
-                      ]
-                    : []),
-                  {
-                    label: "Photos",
-                    value: String(flatImages.length),
-                  },
-                ]}
-              />
-            )}
+            {!isEditingValues && (() => {
+              const peopleEngagedCount =
+                typeof recap.peopleEngaged === "number" && recap.peopleEngaged > 0
+                  ? recap.peopleEngaged
+                  : null;
+              const usePeopleEngaged =
+                (recap.totalEngagements == null || recap.totalEngagements === 0) &&
+                peopleEngagedCount != null;
+              const primaryLabel = usePeopleEngaged ? "People engaged" : "Engagements";
+              const primaryValue = usePeopleEngaged
+                ? peopleEngagedCount
+                : recap.totalEngagements;
+              const primaryPositive =
+                typeof primaryValue === "number" && primaryValue > 0;
+              return (
+                <RecapKpiStrip
+                  items={[
+                    {
+                      label: primaryLabel,
+                      value:
+                        typeof primaryValue === "number"
+                          ? primaryValue.toLocaleString()
+                          : "—",
+                      glow: primaryPositive,
+                    },
+                    ...(recap.customRecapProductSample &&
+                    recap.customRecapProductSample.length > 0
+                      ? [
+                          {
+                            label: qtyLabels.total || "Units sampled",
+                            value: recap.customRecapProductSample
+                              .reduce((sum, s) => sum + (s.quantity ?? 0), 0)
+                              .toLocaleString(),
+                          },
+                        ]
+                      : []),
+                    {
+                      label: "Photos",
+                      value: String(flatImages.length),
+                    },
+                  ]}
+                />
+              );
+            })()}
           </RecapDetailChrome>
 
           <RecapDetailPanel
@@ -3344,11 +3415,30 @@ const RecapCustomViewInner = ({
                       aria-label="Total engagements"
                     />
                   ) : (
-                    <span className="text-xl font-bold tab-num" style={lime}>
+                    <span
+                      className="text-xl font-bold tab-num"
+                      style={
+                        typeof recap.totalEngagements === "number" &&
+                        recap.totalEngagements > 0
+                          ? lime
+                          : { color: "var(--recap-text, #14160f)" }
+                      }
+                    >
                       {recap.totalEngagements ?? "—"}
                     </span>
                   )}
                 </div>
+                {!isEditingValues &&
+                (recap.totalEngagements == null || recap.totalEngagements === 0) &&
+                typeof recap.peopleEngaged === "number" &&
+                recap.peopleEngaged > 0 ? (
+                  <div className="flex justify-between items-center rounded-lg p-3" style={inset}>
+                    <span className="text-sm">People engaged</span>
+                    <span className="text-xl font-bold tab-num" style={lime}>
+                      {recap.peopleEngaged.toLocaleString()}
+                    </span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between items-center p-3 rounded-lg" style={inset}>
                   <span className="text-sm">Corporate Card Used</span>
                   {isEditingValues ? (

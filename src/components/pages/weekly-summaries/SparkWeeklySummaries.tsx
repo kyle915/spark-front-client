@@ -29,8 +29,6 @@ import type { WeeklyClientSummaryMutationsSaveMutation } from "@api/mutations/__
 import type { WeeklyClientSummaryMutationsReviewedMutation } from "@api/mutations/__generated__/WeeklyClientSummaryMutationsReviewedMutation.graphql";
 import {
   isEdited,
-  isLatestMonth,
-  isLatestWeek,
   monthLabel,
   recapBasis,
   shiftMonth,
@@ -40,6 +38,22 @@ import {
   writtenLine,
   type SummaryPeriod,
 } from "@/lib/weeklySummary";
+
+/**
+ * Current-period bounds allow staff to step up through the active in-progress
+ * week/month (e.g. to inspect recaps already filed this week) while preventing
+ * navigation into future periods that have not started yet.
+ */
+function currentMondayIso(today: Date = new Date()): string {
+  const utc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  return shiftWeek(utc.toISOString().slice(0, 10), 0);
+}
+
+function currentMonthIso(today: Date = new Date()): string {
+  return new Date(Date.UTC(today.getFullYear(), today.getMonth(), 1))
+    .toISOString()
+    .slice(0, 10);
+}
 import StoreInsightsReview from "@/components/pages/weekly-summaries/StoreInsightsReview";
 import SendWeeklySummaryModal from "@/components/pages/weekly-summaries/SendWeeklySummaryModal";
 
@@ -476,7 +490,9 @@ const WeekBody: React.FC<{
   }
 
   const monthly = period === "month";
-  const latest = monthly ? isLatestMonth(week.weekStart) : isLatestWeek(week.weekStart);
+  const currentBound = monthly ? currentMonthIso() : currentMondayIso();
+  const latest = week.weekStart >= currentBound;
+  const isCurrentPeriod = week.weekStart === currentBound;
   const step = (by: number) =>
     onWeek(monthly ? shiftMonth(week.weekStart, by) : shiftWeek(week.weekStart, by));
 
@@ -522,8 +538,22 @@ const WeekBody: React.FC<{
           >
             {monthly ? "Earlier month" : "Earlier week"}
           </button>
-          <p className="text-sm font-medium" style={{ color: "var(--spark-text)" }}>
-            {monthly ? monthLabel(week.weekStart) : weekLabel(week.weekStart, week.weekEnd)}
+          <p className="text-sm font-medium inline-flex items-center gap-2" style={{ color: "var(--spark-text)" }}>
+            <span>
+              {monthly ? monthLabel(week.weekStart) : weekLabel(week.weekStart, week.weekEnd)}
+            </span>
+            {isCurrentPeriod ? (
+              <span
+                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                In progress
+              </span>
+            ) : null}
           </p>
           <button
             type="button"
@@ -623,16 +653,22 @@ const WeekBody: React.FC<{
               className="display tab-num text-xl font-bold mt-1 mb-0"
               style={{
                 color:
-                  queueCounts.needs_draft > 0
-                    ? "var(--spark-orange)"
-                    : "var(--spark-ok-ink)",
+                  queueCounts.all === 0
+                    ? "var(--spark-text-meta)"
+                    : queueCounts.needs_draft > 0
+                      ? "var(--spark-orange)"
+                      : "var(--spark-ok-ink)",
                 letterSpacing: "-0.02em",
               }}
             >
               {queueCounts.needs_draft.toLocaleString()}
             </p>
             <p className="text-xs mt-1 mb-0" style={META}>
-              {queueCounts.needs_draft > 0 ? "Ready to write" : "All drafted"}
+              {queueCounts.all === 0
+                ? "No brands in period"
+                : queueCounts.needs_draft > 0
+                  ? "Ready to write"
+                  : "All drafted"}
             </p>
           </div>
         </div>
@@ -740,21 +776,23 @@ export default function SparkWeeklySummaries() {
   };
   return (
     <Layout>
-      <div className="spark-scale max-w-5xl flex flex-col gap-5">
+      <div className="spark-scale w-full max-w-[1440px] flex flex-col gap-4">
         <SparkPageHeader
           title="Client summaries"
           infoTip="Weekly briefs, monthly email drafts, and store recommendations written from approved recaps."
+          action={
+            <LeafTabs<View>
+              ariaLabel="View"
+              size="sm"
+              value={view}
+              onChange={choose}
+              options={VIEW_OPTIONS}
+            />
+          }
         />
         <p className="text-xs sm:hidden" style={META}>
           Written from approved recaps. Use Send to email the branded summary to the brand.
         </p>
-        <LeafTabs<View>
-          ariaLabel="View"
-          value={view}
-          onChange={choose}
-          className="self-start"
-          options={VIEW_OPTIONS}
-        />
         {view === "insights" ? (
           <p className="text-sm" style={SECONDARY}>
             Where to go next and alerts, worked out each day from approved recaps. A brand sees a

@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { parseLocaleNumber } from "@/utils";
 import {
   ArrowUpDown,
   ArrowUpRight,
@@ -982,8 +983,13 @@ const PosBody: React.FC<{
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!contribInput.trim()) return;
+                const parsedContrib = parseLocaleNumber(contribInput);
+                if (parsedContrib === null || parsedContrib < 0) {
+                  setFeedback("Enter a valid contribution margin per unit.");
+                  return;
+                }
                 commitContrib({
-                  variables: { contributionPerUnit: contribInput.trim() },
+                  variables: { contributionPerUnit: parsedContrib.toFixed(2) },
                   onCompleted: (r) => {
                     if (r.setWorkspaceDefaultContribution.ok) {
                       setFeedback("Updated contribution margin per unit.");
@@ -995,8 +1001,8 @@ const PosBody: React.FC<{
             >
               <span style={META}>Contribution Margin / Unit ($):</span>
               <input
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 value={contribInput}
                 onChange={(e) => setContribInput(e.target.value)}
                 placeholder="2.40"

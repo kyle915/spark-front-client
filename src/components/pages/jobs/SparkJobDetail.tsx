@@ -9,6 +9,7 @@ import {
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import type { IEnvironment } from "relay-runtime";
 import { useNavigate, useParams } from "react-router";
+import { parseLocaleNumber } from "@/utils";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { LeafTabs } from "@/motion/LeafTabs";
@@ -99,10 +100,8 @@ const readMinutes = (body: string): number =>
   Math.max(1, Math.round(body.split(/\s+/).filter(Boolean).length / 200));
 
 const parseOptionalNonNegativeNumber = (raw: string): number | null => {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  const parsed = parseLocaleNumber(raw);
+  return parsed !== null && parsed >= 0 ? parsed : null;
 };
 
 const fmtTime = (raw: string | null | undefined): string => {
@@ -1497,13 +1496,23 @@ const GigTemplateRow: React.FC<{
       showAlert("A template name is required.", "warning");
       return;
     }
+    const parsedRate = parseOptionalNonNegativeNumber(rate);
+    const parsedHours = parseOptionalNonNegativeNumber(hours);
+    if (rate.trim() !== "" && parsedRate === null) {
+      showAlert("Enter a valid non-negative hourly rate.", "warning");
+      return;
+    }
+    if (hours.trim() !== "" && parsedHours === null) {
+      showAlert("Enter a valid non-negative hour count.", "warning");
+      return;
+    }
     commitUpdate({
       variables: {
         input: {
           templateId: template.uuid,
           name: trimmedName,
-          hourlyRate: rate.trim() === "" ? null : Number(rate),
-          totalHours: hours.trim() === "" ? null : Number(hours),
+          hourlyRate: parsedRate,
+          totalHours: parsedHours,
           uniformNotes: uniformNotes.trim(),
           defaultOpenToAll: openToAll,
         },
@@ -1572,9 +1581,8 @@ const GigTemplateRow: React.FC<{
         <div>
           <label className="label-mini block mb-1">HOURLY RATE ($)</label>
           <input
-            type="number"
-            min="0"
-            step="0.5"
+            type="text"
+            inputMode="decimal"
             value={rate}
             onChange={(e) => setRate(e.target.value)}
             placeholder="—"
@@ -1584,9 +1592,8 @@ const GigTemplateRow: React.FC<{
         <div>
           <label className="label-mini block mb-1">TOTAL HOURS</label>
           <input
-            type="number"
-            min="0"
-            step="0.5"
+            type="text"
+            inputMode="decimal"
             value={hours}
             onChange={(e) => setHours(e.target.value)}
             placeholder="—"
@@ -1730,8 +1737,8 @@ const PostJobModal: React.FC<{
   const [commitCreateTemplate, savingTemplate] =
     useMutation<CreateGigTemplateMutationType>(CreateGigTemplateMutation);
 
-  const hoursNum = Number(totalHours);
-  const rateNum = Number(hourlyRate);
+  const hoursNum = parseLocaleNumber(totalHours) ?? NaN;
+  const rateNum = parseLocaleNumber(hourlyRate) ?? NaN;
   const hoursValid = totalHours.trim() !== "" && hoursNum > 0;
   const rateValid = hourlyRate.trim() !== "" && rateNum > 0;
   const valid = hoursValid && rateValid;
@@ -1898,9 +1905,8 @@ const PostJobModal: React.FC<{
               <label className="label-mini block mb-1.5">TOTAL HOURS *</label>
               <input
                 autoFocus
-                type="number"
-                min="0"
-                step="0.5"
+                type="text"
+                inputMode="decimal"
                 value={totalHours}
                 onChange={(e) => setTotalHours(e.target.value)}
                 placeholder="6"
@@ -1917,9 +1923,8 @@ const PostJobModal: React.FC<{
             <div>
               <label className="label-mini block mb-1.5">HOURLY RATE ($) *</label>
               <input
-                type="number"
-                min="0"
-                step="0.5"
+                type="text"
+                inputMode="decimal"
                 value={hourlyRate}
                 onChange={(e) => setHourlyRate(e.target.value)}
                 placeholder="28"
@@ -2187,9 +2192,8 @@ const EditJobModal: React.FC<{
             <div>
               <label className="label-mini block mb-1.5">HOURLY RATE ($)</label>
               <input
-                type="number"
-                min="0"
-                step="0.5"
+                type="text"
+                inputMode="decimal"
                 value={hourlyRate}
                 onChange={(e) => setHourlyRate(e.target.value)}
                 placeholder="28"
@@ -2199,9 +2203,8 @@ const EditJobModal: React.FC<{
             <div>
               <label className="label-mini block mb-1.5">TOTAL HOURS</label>
               <input
-                type="number"
-                min="0"
-                step="0.5"
+                type="text"
+                inputMode="decimal"
                 value={totalHours}
                 onChange={(e) => setTotalHours(e.target.value)}
                 placeholder="6"

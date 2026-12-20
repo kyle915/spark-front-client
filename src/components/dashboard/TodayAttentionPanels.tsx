@@ -7,6 +7,7 @@ import type { LiveShiftBoardQuery as LiveShiftBoardQueryType } from "@api/querie
 import { useRequestAttentionCounts } from "@/components/pages/dashboard-event/AttentionEngine";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { SheetShiftsQuery } from "@/api/queries/SheetShiftsQuery";
 import type { SheetShiftsQuery as SheetShiftsQueryType } from "@api/queries/__generated__/SheetShiftsQuery.graphql";
 import { fetchEventPeekDetail, type EventPeekDetail } from "./eventPeekClient";
@@ -468,7 +469,7 @@ const NeedsAttention: React.FC<{
  * booking agrees. Spark only reads the sheets; each row opens its sheet row.
  * Renders nothing when the sheets have nobody on today.
  */
-export const OnTheSheets: React.FC<{ tenantId: string | null }> = ({
+const OnTheSheetsBody: React.FC<{ tenantId: string | null }> = ({
   tenantId,
 }) => {
   const [expanded, setExpanded] = useState(false);
@@ -519,6 +520,18 @@ export const OnTheSheets: React.FC<{ tenantId: string | null }> = ({
         </button>
       ) : null}
     </Panel>
+  );
+};
+
+export const OnTheSheets: React.FC<{ tenantId: string | null }> = ({
+  tenantId,
+}) => {
+  const user = useAuthStore((s) => s.user);
+  if (!user) return null;
+  return (
+    <ErrorBoundary fallback={null}>
+      <OnTheSheetsBody tenantId={tenantId} />
+    </ErrorBoundary>
   );
 };
 
@@ -704,11 +717,17 @@ const ClientPanel: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
 };
 
 const TodayAttentionPanels: React.FC<{ staff: boolean }> = ({ staff }) => {
-  const { tenantId } = useAuthStore();
-  return staff ? (
-    <StaffPanels tenantId={tenantId || null} />
-  ) : (
-    <ClientPanel tenantId={tenantId || null} />
+  const { tenantId, user } = useAuthStore();
+  // Wait for auth/role hydration before mounting staff-only LiveShiftBoardQuery.
+  if (staff && !user) return null;
+  return (
+    <ErrorBoundary fallback={null}>
+      {staff ? (
+        <StaffPanels tenantId={tenantId || null} />
+      ) : (
+        <ClientPanel tenantId={tenantId || null} />
+      )}
+    </ErrorBoundary>
   );
 };
 

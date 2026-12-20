@@ -15,6 +15,7 @@ interface FormInputTextProps<T extends FieldValues> {
   rules?: RegisterOptions<T, Path<T>>;
   disabled?: boolean;
   type?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
 }
 
 const FormInputText = <T extends FieldValues>({
@@ -24,6 +25,7 @@ const FormInputText = <T extends FieldValues>({
   placeholder,
   rules,
   type = "text",
+  inputMode,
   disabled = false,
 }: FormInputTextProps<T>) => {
   const inputId = useId();
@@ -46,6 +48,7 @@ const FormInputText = <T extends FieldValues>({
             {...field}
             id={inputId}
             type={type}
+            inputMode={inputMode}
             placeholder={placeholder}
             disabled={disabled}
             aria-invalid={error ? true : undefined}

@@ -97,10 +97,155 @@ const REVIEW_FLAG_BADGE_LABEL: Record<string, string> = {
   sales_exceed_sampled: "Sold > Sampled",
   engagements_rate: "Hours",
   gps_distance: "GPS",
+  clock_out_distance: "Clock-out GPS",
+  clock_punches: "Clock punches",
   photo_buckets: "Photos",
   duplicate_photos: "Dupes",
   spend_without_receipt: "Receipt",
+  receipt_total_mismatch: "Receipt total mismatch",
+  spend_mismatch: "Spend mismatch",
+  duplicate_receipt: "Duplicate receipt",
+  data_quality: "Data quality",
+  unmapped_store: "Unmapped store",
+  no_photos: "No photos",
+  photo_low_quality: "Low-quality photo",
+  photo_unreadable: "Unreadable photo",
+  photo_screenshot: "Screenshot photo",
+  photo_low_resolution: "Low-res photo",
+  photo_not_an_image: "Non-image file",
+  photo_missing_file: "Missing photo file",
+  shelf_product_missing: "Product missing on shelf",
+  shelf_oos_gap: "Out-of-stock gap",
+  shelf_missing_price_tag: "Missing price tag",
 };
+
+/**
+ * Convert a raw snake_case / kebab-case key (e.g. `clock_punches`,
+ * `receipt_total_mismatch`) into sentence-case staff-facing text.
+ */
+export function humanizeFlagCode(raw: string | null | undefined): string {
+  const cleaned = (raw ?? "")
+    .trim()
+    .replace(/^(?:submit_check:|staff_flag:)/i, "");
+  if (!cleaned) return "Flag";
+  if (REVIEW_FLAG_BADGE_LABEL[cleaned]) return REVIEW_FLAG_BADGE_LABEL[cleaned];
+  if (!cleaned.includes("_") && !cleaned.includes("-")) return cleaned;
+  const words = cleaned.split(/[_-]+/).filter(Boolean);
+  if (words.length === 0) return "Flag";
+  const sentence = words.join(" ");
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1).toLowerCase();
+}
+
+const SNAKE_KEY_RE =
+  /(?<![/@\w.-])([a-z]{2,}(?:_[a-z0-9]+)+)(?![/@\w=-])/g;
+
+/**
+ * Humanize any raw snake_case review/flag tokens embedded in staff-facing prose
+ * while leaving URLs, emails, paths, and ordinary prose untouched.
+ */
+export function humanizeSnakeKeys(text: string | null | undefined): string {
+  const raw = text ?? "";
+  if (!raw || !raw.includes("_")) return raw;
+  return raw.replace(SNAKE_KEY_RE, (match) => {
+    if (REVIEW_FLAG_BADGE_LABEL[match]) return REVIEW_FLAG_BADGE_LABEL[match];
+    if (match.startsWith("ba_check_")) return "BA check";
+    return humanizeFlagCode(match);
+  });
+}
+
+function normalizePhotoBucketToken(raw: string | null | undefined): string {
+  return (raw ?? "")
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean)
+    .map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w))
+    .join(" ");
+}
+
+/**
+ * True when a missing-photo-bucket warning explicitly names bucket(s) that
+ * actually have photos loaded in the viewer. Leaves count-shortage warnings
+ * (e.g. "need 4, have 3") alone so real shortages still surface.
+ */
+export function reconcileMissingPhotoWarning(
+  label: string,
+  presentCategories: readonly string[] | null | undefined,
+): string | null {
+  if (!label || !presentCategories || presentCategories.length === 0) {
+    return label;
+  }
+  const present = new Set(
+    presentCategories.map(normalizePhotoBucketToken).filter(Boolean),
+  );
+  if (present.size === 0) return label;
+  if (/\b(?:need|needed|only|at least)\s+\d+|\d+\s*\/\s*\d+/i.test(label)) {
+    return label;
+  }
+
+  const matchesPresent = (bucketName: string): boolean => {
+    const norm = normalizePhotoBucketToken(bucketName);
+    if (!norm) return false;
+    if (present.has(norm)) return true;
+    for (const cat of present) {
+      if (cat && (cat.includes(norm) || norm.includes(cat))) return true;
+    }
+    return false;
+  };
+
+  const prefixMatch = /^missing photo buckets?:\s*(.+)$/i.exec(label.trim());
+  if (prefixMatch) {
+    const items = prefixMatch[1]
+      .split(/,\s*|\s+and\s+/i)
+      .map((s) => s.replace(/[.]+$/, "").trim())
+      .filter(Boolean);
+    const remaining = items.filter((item) => !matchesPresent(item));
+    if (remaining.length === 0) return null;
+    if (remaining.length < items.length) {
+      return `Missing photo bucket${remaining.length > 1 ? "s" : ""}: ${remaining.join(", ")}`;
+    }
+    return label;
+  }
+
+  const suffixMatch = /^(.+?)\s+(?:are|is)\s+missing\.?$/i.exec(label.trim());
+  if (suffixMatch) {
+    const items = suffixMatch[1]
+      .split(/,\s*|\s+and\s+/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const remaining = items.filter((item) => !matchesPresent(item));
+    if (remaining.length === 0) return null;
+    if (remaining.length < items.length) {
+      return `${remaining.join(", ")} ${remaining.length > 1 ? "are" : "is"} missing`;
+    }
+  }
+  return label;
+}
+
+/**
+ * Filter a `needsEyesWhy` sentence list to drop clauses that falsely claim a
+ * photo bucket is missing when matching photos are already present, and
+ * humanize any embedded snake_case keys.
+ */
+export function cleanNeedsEyesWhy(
+  text: string | null | undefined,
+  presentCategories?: readonly string[] | null,
+): string | null {
+  const clean = (text ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return null;
+  const humanized = humanizeSnakeKeys(clean);
+  if (!presentCategories || presentCategories.length === 0) return humanized;
+  const parts = humanized.split(/(?<=[.!?;])\s+|\s*·\s*/).filter(Boolean);
+  const kept = parts.filter((part) => {
+    const stripped = part.replace(/[.!?;]+$/, "").trim();
+    if (!/\bmissing\b/i.test(stripped)) return true;
+    return reconcileMissingPhotoWarning(stripped, presentCategories) !== null;
+  });
+  return kept.length > 0 ? kept.join(" · ") : null;
+}
 
 export type ReviewFlagBadge = {
   code: string;
@@ -108,6 +253,8 @@ export type ReviewFlagBadge = {
   badge: string;
   /** Full server label — used as the chip title/tooltip. */
   label: string;
+  /** Number of duplicate badges collapsed into this single chip. */
+  count?: number;
 };
 
 /**
@@ -139,7 +286,7 @@ function baSubmitBadge(label: string): string {
   return label.startsWith("BA confirmed") ? "BA confirmed" : "BA check";
 }
 
-/** Map batched flagged summaries onto short list badges (stable code order). */
+/** Map batched flagged summaries onto short, deduplicated list badges (stable code order). */
 export function reviewFlagBadges(
   flags: readonly { code: string; label: string }[] | null | undefined,
 ): ReviewFlagBadge[] {
@@ -147,33 +294,55 @@ export function reviewFlagBadges(
   const byCode = new Map<string, string>();
   for (const flag of flags ?? []) {
     if (!flag?.code) continue;
-    byCode.set(flag.code, flag.label || flag.code);
+    byCode.set(flag.code, humanizeSnakeKeys(flag.label || humanizeFlagCode(flag.code)));
   }
-  const badges: ReviewFlagBadge[] = [];
+  const rawBadges: ReviewFlagBadge[] = [];
   for (const code of order) {
     const label = byCode.get(code);
     if (!label) continue;
-    badges.push({
+    rawBadges.push({
       code,
-      badge: REVIEW_FLAG_BADGE_LABEL[code] ?? code,
+      badge: REVIEW_FLAG_BADGE_LABEL[code] ?? humanizeFlagCode(code),
       label,
     });
     byCode.delete(code);
   }
   for (const [code, label] of byCode) {
-    badges.push({
+    rawBadges.push({
       code,
-      badge: isBaSubmitCheck(code) ? baSubmitBadge(label) : code,
+      badge: isBaSubmitCheck(code) ? baSubmitBadge(label) : humanizeFlagCode(code),
       label,
     });
   }
-  return badges;
+  // Collapse repeated identical badge text (e.g. 3× "BA confirmed" -> "BA confirmed ×3").
+  const grouped = new Map<string, { first: ReviewFlagBadge; labels: string[] }>();
+  for (const item of rawBadges) {
+    const key = item.badge.trim().toLowerCase();
+    const existing = grouped.get(key);
+    if (existing) {
+      if (!existing.labels.includes(item.label)) {
+        existing.labels.push(item.label);
+      }
+    } else {
+      grouped.set(key, { first: item, labels: [item.label] });
+    }
+  }
+  return Array.from(grouped.values()).map(({ first, labels }) =>
+    labels.length > 1
+      ? {
+          code: first.code,
+          badge: `${first.badge} ×${labels.length}`,
+          label: labels.join(" · "),
+          count: labels.length,
+        }
+      : first,
+  );
 }
 
 /** Short list-badge copy for a flagged check code (GPS / Photos / …). */
 export function reviewFlagShortLabel(code: string): string {
   if (isBaSubmitCheck(code)) return "BA check";
-  return REVIEW_FLAG_BADGE_LABEL[code] ?? "Flag";
+  return REVIEW_FLAG_BADGE_LABEL[code] ?? humanizeFlagCode(code);
 }
 
 export type ReviewFlagSummary = {

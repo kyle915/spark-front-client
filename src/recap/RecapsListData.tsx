@@ -116,6 +116,7 @@ export type RecapCardProps = {
   needsEyesWhy?: string | null;
   merchandisingSignals?: readonly RecapMerchandisingSignal[] | null;
   brandName?: string | null;
+  activePipeline?: StatusKey;
 };
 
 type RecapsListInnerSharedProps = {
@@ -1129,6 +1130,7 @@ const RecapsListFetched: React.FC<
           key={r.uuid}
           recap={r}
           brandName={brandDisplayName}
+          activePipeline={pipeline}
           selected={selectedIds.has(r.id)}
           onToggleSelect={() => onToggleSelected(r.id)}
           selectMode={selectMode}

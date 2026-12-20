@@ -2675,7 +2675,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             >
               Paste list
               {pasteQueue ? (
-                <span className="mono ml-1 text-[10px] opacity-75">
+                <span className="mono ml-1 text-[11px] opacity-75">
                   {pasteQueue.index + 1}/{pasteQueue.drafts.length}
                 </span>
               ) : null}
@@ -3088,7 +3088,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                           key={p.label}
                           type="button"
                           onClick={() => setDate(p.iso)}
-                          className="mono text-[10px] px-2.5 py-1.5 rounded-lg transition"
+                          className="mono text-[11px] px-2.5 py-1.5 rounded-lg transition"
                           style={{
                             letterSpacing: "0.14em",
                             background: selected
@@ -3613,7 +3613,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               }}
             >
               <p
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{
                   letterSpacing: "0.18em",
                   color: "var(--spark-lime)",
@@ -3650,7 +3650,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 </div>
               ))}
               <p
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{
                   letterSpacing: "0.14em",
                   color: "var(--spark-text-meta)",
@@ -3783,7 +3783,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                     setSelectedProducts(new Set());
                     setPrefilledSkuCount(0);
                   }}
-                  className="mono text-[10px] transition cursor-pointer"
+                  className="mono text-[11px] transition cursor-pointer"
                   style={{
                     letterSpacing: "0.14em",
                     color: "var(--spark-text-meta)",
@@ -3852,7 +3852,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                       ) : (
                         <div className="absolute inset-0 grid place-items-center px-2">
                           <span
-                            className="mono text-[10px] text-center"
+                            className="mono text-[11px] text-center"
                             style={{
                               letterSpacing: "0.12em",
                               color: "var(--spark-text-meta)",

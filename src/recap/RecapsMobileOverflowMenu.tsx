@@ -120,7 +120,7 @@ export function RecapsMobileOverflowMenu({
           }}
         >
           <span
-            className="mono text-[10px] uppercase px-2.5 pt-1 pb-0.5"
+            className="mono text-[11px] uppercase px-2.5 pt-1 pb-0.5"
             style={{
               letterSpacing: "0.12em",
               color: "var(--spark-text-meta)",
@@ -170,7 +170,7 @@ export function RecapsMobileOverflowMenu({
             }}
           />
           <span
-            className="mono text-[10px] uppercase px-2.5 pt-0.5 pb-0.5"
+            className="mono text-[11px] uppercase px-2.5 pt-0.5 pb-0.5"
             style={{
               letterSpacing: "0.12em",
               color: "var(--spark-text-meta)",
@@ -200,7 +200,7 @@ export function RecapsMobileOverflowMenu({
               >
                 <span>{chip.label}</span>
                 {typeof chip.count === "number" ? (
-                  <span className="mono text-[10px] opacity-70 tab-num">
+                  <span className="mono text-[11px] opacity-70 tab-num">
                     {chip.count}
                   </span>
                 ) : null}
@@ -222,7 +222,7 @@ export function RecapsMobileOverflowMenu({
                   }}
                 />
                 <span
-                  className="mono text-[10px] uppercase px-2.5 pt-0.5 pb-0.5"
+                  className="mono text-[11px] uppercase px-2.5 pt-0.5 pb-0.5"
                   style={{
                     letterSpacing: "0.12em",
                     color: "var(--spark-text-meta)",
@@ -253,7 +253,7 @@ export function RecapsMobileOverflowMenu({
                   }}
                 >
                   <span>Clean to approve</span>
-                  <span className="mono text-[10px] opacity-80">
+                  <span className="mono text-[11px] opacity-80">
                     {triageCounts.clean}
                   </span>
                 </button>
@@ -281,7 +281,7 @@ export function RecapsMobileOverflowMenu({
                     }}
                   >
                     <span>Needs Eyes</span>
-                    <span className="mono text-[10px] opacity-80">
+                    <span className="mono text-[11px] opacity-80">
                       {triageCounts.needsEyes}
                     </span>
                   </button>
@@ -296,7 +296,7 @@ export function RecapsMobileOverflowMenu({
             }}
           />
           <span
-            className="mono text-[10px] uppercase px-2.5 pt-1 pb-0.5"
+            className="mono text-[11px] uppercase px-2.5 pt-1 pb-0.5"
             style={{
               letterSpacing: "0.12em",
               color: "var(--spark-text-meta)",
@@ -358,7 +358,7 @@ export function RecapsMobileOverflowMenu({
             }}
           />
           <span
-            className="mono text-[10px] uppercase px-2.5 pt-0.5 pb-0.5"
+            className="mono text-[11px] uppercase px-2.5 pt-0.5 pb-0.5"
             style={{
               letterSpacing: "0.12em",
               color: "var(--spark-text-meta)",
@@ -429,7 +429,7 @@ export function RecapsMobileOverflowMenu({
             >
               <span>Unlisted SKUs</span>
               {unlistedSkuCount > 0 ? (
-                <span className="mono text-[10px] opacity-80">
+                <span className="mono text-[11px] opacity-80">
                   {unlistedSkuCount}
                 </span>
               ) : null}

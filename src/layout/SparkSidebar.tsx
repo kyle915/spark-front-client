@@ -105,6 +105,7 @@ type ChipTone = "lime" | "orange" | "sky" | "purple" | "gold" | "muted";
 
 type NavItem = {
   label: string;
+  hint?: string;
   Icon: React.ComponentType<{
     className?: string;
     size?: number;
@@ -248,7 +249,7 @@ const SECTIONS: NavSection[] = [
         clientLabel: "Reports & ROI",
       },
       {
-        label: "Client summaries",
+        label: "Weekly Summaries",
         Icon: FileText,
         to: "/weekly-summaries",
         adminOnly: true,
@@ -434,8 +435,19 @@ const SECTIONS: NavSection[] = [
       { label: "System Health", Icon: Activity, to: "/system-health" },
       { label: "Settings", Icon: Settings, to: "/settings" },
       { label: "Calendar Sync", Icon: CalendarClock, to: "/settings/calendar" },
-      { label: "Billing", Icon: DollarSign, to: "/billing" },
-      { label: "Plans & Billing", Icon: CreditCard, to: "/plans-billing", adminOnly: true },
+      {
+        label: "Billing & Invoices",
+        hint: "Invoices & payments",
+        Icon: DollarSign,
+        to: "/billing",
+      },
+      {
+        label: "Plans & Usage",
+        hint: "Workspace tier & seats",
+        Icon: CreditCard,
+        to: "/plans-billing",
+        adminOnly: true,
+      },
     ],
   },
 ];
@@ -922,7 +934,17 @@ const NavRow: React.FC<{
       >
         <Icon size={16} strokeWidth={active ? 1.95 : 1.75} />
       </span>
-      <span className="truncate spark-sidebar-label">{label}</span>
+      <span className="min-w-0 flex-1 spark-sidebar-label">
+        <span className="block truncate">{label}</span>
+        {item.hint ? (
+          <span
+            className="block truncate text-[10.5px] font-normal leading-tight mt-0.5"
+            style={{ color: "rgba(242, 243, 238, 0.5)" }}
+          >
+            {item.hint}
+          </span>
+        ) : null}
+      </span>
       {item.chip?.quiet ? (
         <span className="nav-count-quiet" aria-label={item.chip.label ?? item.chip.text}>
           {item.chip.text}
@@ -1112,7 +1134,8 @@ const SidebarNav: React.FC<{
 
   return (
     <nav
-      className="spark-rail-nav flex-1 overflow-y-auto px-2 py-2 hide-scroll"
+      className="spark-rail-nav flex-1 min-h-0 overflow-y-auto px-2 pt-1.5 pb-4 hide-scroll"
+      style={{ scrollPaddingBottom: 16 }}
       onScroll={() => {
         if (collapsed) hideTip(true);
       }}
@@ -1131,7 +1154,7 @@ const SidebarNav: React.FC<{
       ))}
       {secondarySections.length > 0 ? (
         <div
-          className="mx-2 my-2 spark-sidebar-expand-only"
+          className="mx-2 my-1.5 spark-sidebar-expand-only"
           style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
           aria-hidden="true"
         />
@@ -1417,7 +1440,10 @@ export const SparkSidebar: React.FC = () => {
   const pinnedFallback = visibleSections.filter((s) => s.pinned);
   const secondaryFallback = visibleSections.filter((s) => !s.pinned);
   const navFallback = (
-    <nav className="spark-rail-nav flex-1 overflow-y-auto px-2 py-2 hide-scroll">
+    <nav
+      className="spark-rail-nav flex-1 min-h-0 overflow-y-auto px-2 pt-1.5 pb-4 hide-scroll"
+      style={{ scrollPaddingBottom: 16 }}
+    >
       {pinnedFallback.map((section) => (
         <CollapsibleNavSection
           key={section.title}
@@ -1432,7 +1458,7 @@ export const SparkSidebar: React.FC = () => {
       ))}
       {secondaryFallback.length > 0 ? (
         <div
-          className="mx-2 my-2 spark-sidebar-expand-only"
+          className="mx-2 my-1.5 spark-sidebar-expand-only"
           style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
           aria-hidden="true"
         />
@@ -1497,8 +1523,8 @@ export const SparkSidebar: React.FC = () => {
           open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
         ].join(" ")}
         style={{
-          background: "rgba(var(--spark-bg-rgb),0.92)",
-          borderRight: "1px solid var(--spark-border)",
+          background: "var(--spark-obsidian-elev, #131519)",
+          borderRight: "1px solid rgba(255, 255, 255, 0.1)",
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
         }}
         aria-label="Main navigation"
@@ -1661,11 +1687,15 @@ export const SparkSidebar: React.FC = () => {
           </Suspense>
         </ErrorBoundary>
 
-        {/* Footer — adds a quiet persistent expand control in collapsed mode
-            for touch & discoverability alongside the interactive user avatar. */}
+        {/* Footer — hidden on desktop when expanded so the top-right account
+            menu stays the single account trigger (also gives Workspace extra
+            breathing room on 1440×900). Kept on mobile drawer and as the quiet
+            expand trigger on the collapsed desktop rail. */}
         <div
           ref={accountContainerRef}
-          className="spark-sidebar-footer px-3 py-3 shrink-0 flex items-center gap-2"
+          className={`spark-sidebar-footer px-3 py-3 shrink-0 flex items-center gap-2 ${
+            collapsed ? "" : "md:hidden"
+          }`}
           style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
         >
           {collapsed ? (
@@ -1735,9 +1765,9 @@ export const SparkSidebar: React.FC = () => {
             onBlur={() => {
               if (collapsed) hideTip();
             }}
-            className={`spark-focus-ring flex items-center gap-3 rounded-[10px] text-left transition-colors hover:bg-white/[0.07] cursor-pointer ${
+            className={`md:hidden spark-focus-ring flex items-center gap-3 rounded-[10px] text-left transition-colors hover:bg-white/[0.07] cursor-pointer ${
               collapsed
-                ? "md:p-0.5 md:w-auto flex-1 min-w-0 p-1 -m-1"
+                ? "p-1 -m-1 flex-1 min-w-0"
                 : "flex-1 min-w-0 p-1.5 -m-1.5"
             }`}
             style={{ background: "transparent", border: "none", color: "inherit" }}

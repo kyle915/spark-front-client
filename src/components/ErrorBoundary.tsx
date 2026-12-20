@@ -104,15 +104,29 @@ class ErrorBoundary extends Component<Props, State> {
             ? message
             : isPermission
               ? "If you think this is a mistake, ping the Ignite team — the rest of the app still works."
-              : "The rest of the app is still up. Try again, or reload the page."}
+              : "We couldn't load this section right now. The rest of the app is still up — try again or reload the page."}
         </p>
         {isGuardrail ? null : (
-          <p
-            className="mono text-[11px] mt-4 break-words"
-            style={{ color: "var(--spark-text-meta)" }}
+          <details
+            className="mt-5 text-left mx-auto max-w-lg rounded-lg px-3.5 py-2.5"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+            }}
           >
-            {message.slice(0, 300)}
-          </p>
+            <summary
+              className="text-xs font-medium cursor-pointer select-none"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Technical details
+            </summary>
+            <p
+              className="mono text-[11px] mt-2 break-words whitespace-pre-wrap"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              {(message.split("\n")[0] ?? message).trim().slice(0, 240)}
+            </p>
+          </details>
         )}
         <div className="flex items-center justify-center gap-2 mt-6">
           <button

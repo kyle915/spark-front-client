@@ -943,7 +943,7 @@ const Inner: React.FC<{
 };
 
 const TodayPreloader: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
-  const { tenantId } = useAuthStore();
+  const { tenantId, user } = useAuthStore();
   const { isClient } = useSparkRole();
   const [tick, setTick] = useState(0);
   const [now, setNow] = useState(() => new Date());
@@ -967,6 +967,9 @@ const TodayPreloader: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) =>
   }, 60_000);
 
   useEffect(() => {
+    // Wait until auth/role hydrates so cold-load clients never fire staff-only
+    // live board / GPS queries before user role is known.
+    if (!user) return;
     const fire = () => {
       // Clients never receive BA phone GPS pings — skip the query completely
       // on mount and 60s polls instead of firing an empty/discarded request.
@@ -990,9 +993,9 @@ const TodayPreloader: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) =>
     } else {
       fire();
     }
-  }, [tenantId, isClient, tick, loadPings, loadShifts, loadLowStock]);
+  }, [tenantId, user, isClient, tick, loadPings, loadShifts, loadLowStock]);
 
-  if (!shiftQueryRef || !lowStockQueryRef || (!isClient && !pingQueryRef)) {
+  if (!user || !shiftQueryRef || !lowStockQueryRef || (!isClient && !pingQueryRef)) {
     return <DashboardSkeleton />;
   }
 
@@ -1034,9 +1037,17 @@ export default function SparkToday() {
           }
         />
 
-        <Suspense fallback={<DashboardSkeleton />}>
-          <TodayPreloader apiKey={apiKey} />
-        </Suspense>
+        <ErrorBoundary
+          fallback={
+            <p className="spark-card px-4 py-3 text-sm text-spark-meta">
+              Today&apos;s live schedule couldn&apos;t load right now. Try refreshing.
+            </p>
+          }
+        >
+          <Suspense fallback={<DashboardSkeleton />}>
+            <TodayPreloader apiKey={apiKey} />
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </Layout>
   );

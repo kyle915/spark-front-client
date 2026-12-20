@@ -233,10 +233,7 @@ export const ShiftRateEditorCell: React.FC<ShiftRateEditorCellProps> = ({
             $
           </span>
           <input
-            type="number"
-            min="0.01"
-            max="500"
-            step="0.5"
+            type="text"
             inputMode="decimal"
             autoFocus
             disabled={inFlight}

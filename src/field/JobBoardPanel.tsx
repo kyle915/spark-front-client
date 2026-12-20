@@ -13,6 +13,7 @@ import SparkConfirm from "@/shared/SparkConfirm";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import { jobBoardUrl } from "@/utils/publicHosts";
+import { parseLocaleNumber } from "@/utils";
 import { postGql } from "./fieldMarketingGql";
 
 type JobBoardBooking = {
@@ -361,8 +362,8 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
     const rateTrim = defaultHourlyRate.trim();
     let parsedRate: number | null = null;
     if (enabled && rateTrim !== "") {
-      const n = Number(rateTrim);
-      if (!Number.isFinite(n) || n < 0) {
+      const n = parseLocaleNumber(rateTrim);
+      if (n === null || n < 0) {
         setError("Default hourly rate must be a valid non-negative number.");
         return;
       }
@@ -434,9 +435,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
           <label className="block text-xs space-y-1.5 text-spark-secondary">
             <span className="font-medium">Default hourly rate ($/hr)</span>
             <input
-              type="number"
-              min={0}
-              step="0.5"
+              type="text"
               inputMode="decimal"
               value={defaultHourlyRate}
               onChange={(e) => setDefaultHourlyRate(e.target.value)}
@@ -601,9 +600,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
             <label className="block text-xs space-y-1.5 text-spark-secondary">
               <span className="font-medium">Default hourly rate ($/hr)</span>
               <input
-                type="number"
-                min={0}
-                step="0.5"
+                type="text"
                 inputMode="decimal"
                 value={defaultHourlyRate}
                 onChange={(e) => setDefaultHourlyRate(e.target.value)}

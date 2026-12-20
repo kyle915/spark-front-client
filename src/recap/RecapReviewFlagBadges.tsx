@@ -1,6 +1,5 @@
 import { useSparkRole } from "@/hooks/useSparkRole";
 import {
-  reviewCheckTint,
   reviewFlagBadges,
   withoutStaffOnlyChecks,
   type ReviewFlagBadge,
@@ -24,7 +23,6 @@ export function RecapReviewFlagBadges({
     withoutStaffOnlyChecks(flags, isAdmin && canToggleRole),
   );
   if (badges.length === 0) return null;
-  const tint = reviewCheckTint("flag");
   return (
     <span
       className={`relative z-10 inline-flex items-center flex-wrap ${compact ? "gap-1" : "gap-1.5"}`}
@@ -35,14 +33,14 @@ export function RecapReviewFlagBadges({
           key={badge.code}
           className={`mono font-bold whitespace-nowrap ${
             compact
-              ? "text-[9px] px-1.5 py-0.5 rounded-full"
-              : "text-[10px] px-2 py-1 rounded-full"
+              ? "text-[11px] px-2 py-0.5 rounded-full"
+              : "text-[11px] px-2.5 py-0.5 rounded-full"
           }`}
           style={{
-            letterSpacing: "0.08em",
-            color: tint.color,
-            background: tint.background,
-            border: `1px solid ${tint.border}`,
+            letterSpacing: "0.04em",
+            color: "var(--spark-flag-ink, #ffb59d)",
+            background: "color-mix(in srgb, var(--spark-surface, #141416) 86%, rgba(239, 90, 42, 0.22))",
+            border: "1px solid color-mix(in srgb, var(--spark-flag-ink, #ef5a2a) 55%, transparent)",
           }}
           title={badge.label}
         >

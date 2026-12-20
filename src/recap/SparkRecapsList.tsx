@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer, useEscapeClose } from "@/hooks/useEscapeClose";
-import { formatRecapDisplayDate } from "@/utils/eventLabel";
+import { cleanEventName, formatRecapDisplayDate } from "@/utils/eventLabel";
 import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import {
   useMutation,
@@ -112,7 +112,7 @@ import {
 import { NeedsEyesWhy } from "./NeedsEyesWhy";
 import { RecapReviewFlagBadges } from "./RecapReviewFlagBadges";
 import { useRecapReviewFlags } from "./useRecapReviewFlags";
-import type { ReviewFlagSummary } from "./reviewCheckDisplay";
+import { humanizeSnakeKeys, type ReviewFlagSummary } from "./reviewCheckDisplay";
 import { useRecapTypeCounts } from "./useRecapTypeCounts";
 import { recapShareOrigin } from "@/utils/publicHosts";
 import {
@@ -184,7 +184,8 @@ const loadRecapsMoreFiltersPopover = () => import("./RecapsMoreFiltersPopover");
 const RecapsMoreFiltersPopover = lazy(loadRecapsMoreFiltersPopover);
 const loadRecapsOpsPopover = () => import("./RecapsOpsPopover");
 const RecapsOpsPopover = lazy(loadRecapsOpsPopover);
-const RecapsBulkActionsBar = lazy(() => import("./RecapsBulkActionsBar"));
+const loadRecapsBulkActionsBar = () => import("./RecapsBulkActionsBar");
+const RecapsBulkActionsBar = lazy(loadRecapsBulkActionsBar);
 const RecapsKeyboardHelpModal = lazy(() => import("./RecapsKeyboardHelpModal"));
 const SparkPromptOverlay = lazy(() => import("@/shared/SparkPromptOverlay"));
 const SparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
@@ -202,7 +203,7 @@ const SlaHours: React.FC<{ since: string }> = ({ since }) => {
   const label = hours < 24 ? `${Math.max(1, Math.round(hours))}h since event` : `${Math.round(days)}d since event`;
   const color = days > 9 ? "var(--spark-orange)" : hours > 3 ? "var(--spark-warn-ink, #f5c042)" : "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))";
   return (
-    <p className="mono text-[10px] mt-1" style={{ letterSpacing: "0.12em", color }} title="Time since the activation — 3h is the sell, not 9 days.">
+    <p className="mono text-[11px] mt-1" style={{ letterSpacing: "0.08em", color }} title="Time since the activation — 3h is the sell, not 9 days.">
       {label}
     </p>
   );
@@ -357,7 +358,8 @@ export const RecapCard: React.FC<{
   needsEyesWhy?: string | null;
   merchandisingSignals?: readonly RecapMerchandisingSignal[] | null;
   brandName?: string | null;
-}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy, merchandisingSignals, brandName }) => {
+  activePipeline?: StatusKey;
+}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy, merchandisingSignals, brandName, activePipeline }) => {
   const baLabel = useBaLabel();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -421,6 +423,14 @@ export const RecapCard: React.FC<{
   );
   const displayDate = formatRecapDisplayDate(recap.eventDate, recap.date);
   const dateKindLabel = recap.eventDate ? "Event" : "Filed";
+  const cardHeading = displayDate
+    ? cleanEventName(displayTitle) || displayTitle
+    : displayTitle;
+  const hideRedundantPhotoStatus =
+    (isClient && status.tone === "done") ||
+    (activePipeline === "needs_review" &&
+      status.tone === "attention" &&
+      statusText === "Needs review");
   const completeness = emptyShell
     ? "Not filed"
     : [
@@ -485,6 +495,9 @@ export const RecapCard: React.FC<{
     {/* Always-visible top-left checkbox so multi-select works without toggling a mode first. */}
     <label
       onClick={(e) => e.stopPropagation()}
+      onPointerEnter={() => {
+        void loadRecapsBulkActionsBar().catch(() => {});
+      }}
       className="absolute top-2 left-2 z-20 cursor-pointer"
       style={{
         background: selected ? "var(--spark-surface)" : "rgba(0,0,0,0.55)",
@@ -545,16 +558,16 @@ export const RecapCard: React.FC<{
           style={
             recap.heroImage
               ? {
-                  fontSize: 10,
-                  letterSpacing: "0.04em",
-                  color: "rgba(255,255,255,0.92)",
-                  background: "rgba(0,0,0,0.52)",
+                  fontSize: 11,
+                  letterSpacing: "0.03em",
+                  color: "rgba(255,255,255,0.95)",
+                  background: "rgba(0,0,0,0.62)",
                   padding: "2px 6px",
                   borderRadius: 6,
                 }
               : {
-                  fontSize: 10,
-                  letterSpacing: "0.04em",
+                  fontSize: 11,
+                  letterSpacing: "0.03em",
                   color: "var(--spark-text-meta)",
                   background: "var(--spark-surface)",
                   border: "1px solid var(--spark-border)",
@@ -566,33 +579,34 @@ export const RecapCard: React.FC<{
           {photoCountLabel}
         </span>
       ) : null}
-      {!(isClient && status.tone === "done") ? (
+      {!hideRedundantPhotoStatus ? (
         <span
-          className={`absolute top-2 right-2 chip ${
-            status.tone === "attention" ? "chip-orange" : ""
-          }`}
+          className="absolute top-2 right-2 chip"
           style={
             status.tone === "neutral"
               ? {
-                  background: "rgba(var(--spark-ink-rgb),0.06)",
-                  border: "1px solid rgba(var(--spark-ink-rgb),0.18)",
+                  background: "var(--spark-surface)",
+                  border: "1px solid rgba(var(--spark-ink-rgb),0.24)",
                   color: "var(--spark-text-secondary)",
+                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.24)",
                 }
               : status.tone === "done"
                 ? {
                     // Reminted chip-lime is off-white outline — unreadable as
                     // "approved" on busy hero photos. Match the green used by
                     // the "Approved by …" meta line under the card title.
-                    background: "rgba(var(--spark-ok-rgb),0.92)",
+                    background: "rgba(var(--spark-ok-rgb),0.94)",
                     border: "1px solid rgba(var(--spark-ok-rgb),1)",
                     color: "var(--spark-on-accent)",
+                    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.24)",
                   }
                 : {
-                    // Sits on a photo: needs its own solid ground to be
-                    // readable in either appearance.
+                    // Sits on a photo: high-contrast solid ground + lightened
+                    // ink in dark mode so brick-red pills stay legible.
                     background: "var(--spark-surface)",
-                    border: "1px solid var(--spark-orange)",
-                    color: "var(--spark-orange)",
+                    border: "1px solid var(--spark-flag-ink, var(--spark-orange))",
+                    color: "var(--spark-flag-ink, var(--spark-orange))",
+                    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.35)",
                   }
           }
         >
@@ -602,14 +616,14 @@ export const RecapCard: React.FC<{
     </div>
 
     <div className="p-3.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="font-bold text-sm truncate min-w-0" title={displayTitle}>
-          {displayTitle}
+      <div className="flex items-start justify-between gap-2">
+        <p className="font-bold text-sm leading-snug line-clamp-2 min-w-0 break-words" title={displayTitle}>
+          {cardHeading}
         </p>
         <span
-          className="mono text-[10px] tab-num shrink-0"
+          className="mono text-[11px] tab-num shrink-0 pt-0.5"
           style={{
-            letterSpacing: "0.06em",
+            letterSpacing: "0.04em",
             color: "var(--spark-text-meta)",
           }}
         >
@@ -629,7 +643,7 @@ export const RecapCard: React.FC<{
               className="shrink-0 opacity-75"
               aria-hidden
             />
-            <span className="mono text-[10px] uppercase tracking-[0.08em] opacity-75">
+            <span className="mono text-[11px] uppercase tracking-[0.06em] opacity-75">
               {dateKindLabel}
             </span>
             <span aria-hidden className="opacity-50">
@@ -640,7 +654,7 @@ export const RecapCard: React.FC<{
         ) : null}
         <span
           data-testid="recap-channel-badge"
-          className="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-[10.5px] font-medium leading-tight shrink-0 whitespace-nowrap"
+          className="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-[11px] font-medium leading-tight shrink-0 whitespace-nowrap"
           style={recapChannelBadgeStyle(channelBadge.tone)}
         >
           {channelBadge.label}
@@ -737,7 +751,7 @@ export const RecapCard: React.FC<{
               <span
                 data-testid="recap-merch-signal-pill"
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
-                title={merchandisingSignals.map((s) => s.label).join(" · ")}
+                title={merchandisingSignals.map((s) => humanizeSnakeKeys(s.label)).join(" · ")}
                 style={{
                   background: "var(--spark-warn-bg, rgba(217, 119, 6, 0.12))",
                   border: "1px solid var(--spark-warn-border, rgba(217, 119, 6, 0.34))",
@@ -2498,7 +2512,7 @@ export default function SparkRecapsList() {
 
   return (
     <Layout>
-      <div className="space-y-3 w-full max-w-[1600px] spark-fade-in spark-scale">
+      <div className="space-y-2.5 w-full max-w-[1600px] pb-24 md:pb-8 spark-fade-in spark-scale">
         <SparkPageHeader
           title="Recaps"
           support={
@@ -2521,11 +2535,11 @@ export default function SparkRecapsList() {
           }
         />
 
-        {/* Slim single-row sticky bar: solid background so cards never bleed
+        {/* Compact sticky bar: solid background so cards never bleed
             underneath on scroll, and secondary drawers float as popovers
             instead of freezing half the viewport. */}
         <div
-          className="spark-subbar-sticky sticky top-12 md:top-0 z-20 py-2 flex flex-wrap gap-2 items-center"
+          className="spark-subbar-sticky sticky top-12 md:top-0 z-20 py-1.5 flex flex-wrap gap-1.5 items-center"
           style={{
             background: "var(--spark-bg)",
             borderBottom:
@@ -2563,7 +2577,7 @@ export default function SparkRecapsList() {
             {!searchInput ? (
               <kbd
                 aria-hidden
-                className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono absolute right-2"
+                className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono absolute right-2"
                 style={{
                   color: "var(--spark-text-meta)",
                   border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -2588,27 +2602,40 @@ export default function SparkRecapsList() {
             )}
           </div>
           {!isClient && (
-            <LeafTabs
-              ariaLabel="Recap pipeline filter"
-              className="overflow-x-auto max-w-full spark-scroll-fade"
-              value={pipelineKey}
-              onChange={setStatusFilter}
-              options={[
-                {
-                  key: "needs_review",
-                  label: (
-                    <>
-                      Needs review
-                      <SidebarTabCount pick="recapsNeedsReview" />
-                    </>
-                  ),
-                },
-                { key: "approved", label: "Approved" },
-                { key: "shared", label: "Shared" },
-                { key: "archived", label: "Archived" },
-                { key: "submitted", label: "Submitted" },
-              ]}
-            />
+            <div className="relative max-w-full min-w-0">
+              <LeafTabs
+                size="sm"
+                ariaLabel="Recap pipeline filter"
+                className="overflow-x-auto max-w-full pr-6 sm:pr-0 spark-scroll-fade"
+                value={pipelineKey}
+                onChange={setStatusFilter}
+                options={[
+                  {
+                    key: "needs_review",
+                    label: (
+                      <>
+                        Needs review
+                        <SidebarTabCount pick="recapsNeedsReview" />
+                      </>
+                    ),
+                  },
+                  { key: "approved", label: "Approved" },
+                  { key: "shared", label: "Shared" },
+                  { key: "archived", label: "Archived" },
+                  { key: "submitted", label: "Submitted" },
+                ]}
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none sm:hidden absolute right-0 top-0 bottom-0 w-7 flex items-center justify-end pr-0.5 text-xs font-bold"
+                style={{
+                  background: "linear-gradient(to left, var(--spark-bg) 40%, transparent)",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                ›
+              </span>
+            </div>
           )}
 
           {!isClient && (
@@ -2809,7 +2836,7 @@ export default function SparkRecapsList() {
                     >
                       <span>{chip.label}</span>
                       {typeof chip.count === "number" ? (
-                        <span className="mono text-[10px] opacity-70 tab-num">
+                        <span className="mono text-[11px] opacity-70 tab-num">
                           {chip.count}
                         </span>
                       ) : null}
@@ -2906,7 +2933,7 @@ export default function SparkRecapsList() {
                 >
                   <div className="flex items-center justify-between">
                     <span
-                      className="mono text-[10px] uppercase"
+                      className="mono text-[11px] uppercase"
                       style={{
                         letterSpacing: "0.12em",
                         color: "var(--spark-text-meta)",
@@ -3176,7 +3203,7 @@ export default function SparkRecapsList() {
                   aria-pressed={splitInspect}
                   aria-label="Split inspect pane"
                   title="Dock Quick Inspect side-by-side while triaging"
-                  className={`pill-btn !py-1 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer ${
+                  className={`pill-btn !py-1 !px-2 !text-xs hidden md:inline-flex items-center gap-1 cursor-pointer ${
                     splitInspect ? "on" : ""
                   }`}
                 >
@@ -3323,7 +3350,7 @@ export default function SparkRecapsList() {
 
         {/* Inline .tab-num summary strip replacing multi-card bento stack */}
         <div
-          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-2 rounded-xl text-xs tab-num"
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5 rounded-xl text-xs tab-num"
           aria-label="Recap totals in view"
           style={{
             background: "var(--spark-surface)",
@@ -3332,7 +3359,7 @@ export default function SparkRecapsList() {
           }}
         >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span aria-label="Current recap filter context">
+            <span aria-label="Current recap filter context" className="whitespace-nowrap">
               <strong style={{ color: "var(--spark-text)" }}>
                 {meta.filteredTotal.toLocaleString()}
               </strong>
@@ -3360,10 +3387,7 @@ export default function SparkRecapsList() {
             )
               .filter((k) => k.label !== "Recaps")
               .map((k) => (
-                <span key={k.label} className="inline-flex items-center gap-1">
-                  <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
-                    ·
-                  </span>
+                <span key={k.label} className="inline-flex items-center gap-1 whitespace-nowrap">
                   <strong
                     style={{
                       color:
@@ -3382,7 +3406,57 @@ export default function SparkRecapsList() {
                 </span>
               ))}
           </div>
-          {(() => {
+          {selectedIds.size > 0 && (
+          <div
+            data-testid="recaps-inline-selection-bar"
+            role="region"
+            aria-label="Bulk selection actions"
+            className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-xs tab-num"
+            style={{
+              background: "var(--spark-selected-bg, rgba(var(--spark-ink-rgb),0.06))",
+              border: "1px solid var(--spark-text)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <strong className="font-semibold">
+                {selectedIds.size} selected
+              </strong>
+              <button
+                type="button"
+                onClick={toggleSelectAllVisible}
+                className="underline underline-offset-2 cursor-pointer font-medium"
+                style={{ background: "transparent", border: 0, color: "var(--spark-text-secondary)" }}
+              >
+                {allVisibleSelected ? "Unselect all" : "Select all"}
+              </button>
+              <button
+                type="button"
+                onClick={clearSelection}
+                className="underline underline-offset-2 cursor-pointer font-medium"
+                style={{ background: "transparent", border: 0, color: "var(--spark-text-secondary)" }}
+              >
+                Clear
+              </button>
+            </div>
+            {!isClient ? (
+              <button
+                type="button"
+                disabled={isBulkApproving || approvePhase !== "idle"}
+                onClick={approveSelected}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-45"
+                style={{
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
+                }}
+              >
+                {isBulkApproving ? "Approving…" : "Approve selected"}
+              </button>
+            ) : null}
+          </div>
+        )}
+
+        {(() => {
             const defaultStatusForRole: StatusKey = isClient
               ? "approved"
               : "needs_review";
@@ -3512,7 +3586,7 @@ export default function SparkRecapsList() {
                   type="button"
                   data-testid="recaps-copy-view-link"
                   onClick={() => void handleCopyViewLink()}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-90"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition hover:opacity-90"
                   style={{
                     border: viewLinkCopied
                       ? "1px solid var(--spark-ok-ink)"
@@ -3543,6 +3617,56 @@ export default function SparkRecapsList() {
           })()}
         </div>
 
+
+        {selectedIds.size > 0 && (
+          <div
+            data-testid="recaps-inline-selection-bar"
+            role="region"
+            aria-label="Bulk selection actions"
+            className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-xs tab-num"
+            style={{
+              background: "var(--spark-selected-bg, rgba(var(--spark-ink-rgb),0.06))",
+              border: "1px solid var(--spark-text)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <strong className="font-semibold">
+                {selectedIds.size} selected
+              </strong>
+              <button
+                type="button"
+                onClick={toggleSelectAllVisible}
+                className="underline underline-offset-2 cursor-pointer font-medium"
+                style={{ background: "transparent", border: 0, color: "var(--spark-text-secondary)" }}
+              >
+                {allVisibleSelected ? "Unselect all" : "Select all"}
+              </button>
+              <button
+                type="button"
+                onClick={clearSelection}
+                className="underline underline-offset-2 cursor-pointer font-medium"
+                style={{ background: "transparent", border: 0, color: "var(--spark-text-secondary)" }}
+              >
+                Clear
+              </button>
+            </div>
+            {!isClient ? (
+              <button
+                type="button"
+                disabled={isBulkApproving || approvePhase !== "idle"}
+                onClick={approveSelected}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-45"
+                style={{
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
+                }}
+              >
+                {isBulkApproving ? "Approving…" : "Approve selected"}
+              </button>
+            ) : null}
+          </div>
+        )}
 
         {(() => {
           const dockedIdx = peekUuid
@@ -3788,9 +3912,9 @@ export default function SparkRecapsList() {
         {meta.total > 0 && meta.loaded > 0 && (
           <div className="flex flex-col items-center gap-2 py-2">
             <p
-              className="mono text-[10px]"
+              className="mono text-[11px]"
               style={{
-                letterSpacing: "0.16em",
+                letterSpacing: "0.14em",
                 color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
               }}
             >
@@ -3817,6 +3941,13 @@ export default function SparkRecapsList() {
                 <span className="spark-floating-bulk-count tab-num">
                   {selectedIds.size} selected
                 </span>
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs cursor-pointer"
+                >
+                  Clear
+                </button>
               </div>
             </div>
           }

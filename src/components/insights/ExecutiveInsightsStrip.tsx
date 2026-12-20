@@ -18,6 +18,7 @@ import {
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { collapseSamplingKpis } from "@/lib/collapseSamplingKpis";
 import {
   audienceGapLabel,
@@ -47,6 +48,23 @@ const ACTIVATION_BADGE_COLOR: Record<string, string> = {
   retail: "var(--spark-orange)",
   onprem: "rgba(var(--spark-ink-rgb),0.65)",
   event: "var(--spark-sky)",
+  other: "var(--spark-text-meta)",
+};
+
+const CHANNEL_SPLIT_PULSE_QUERY = `query ProgramPulseChannelSplit($tenantId: ID!, $startDate: String, $endDate: String) {
+  tenantChannelSplit(tenantId: $tenantId, startDate: $startDate, endDate: $endDate) {
+    retailRecaps
+    onpremRecaps
+    fieldRecaps
+    totalRecaps
+  }
+}`;
+
+type PulseChannelCounts = {
+  retailRecaps: number;
+  onpremRecaps: number;
+  fieldRecaps: number;
+  totalRecaps: number;
 };
 
 const rateChip = (
@@ -611,6 +629,7 @@ const PulseCard: React.FC<{
   cadence: CadenceValue;
   compare: CompareValue;
   mixData: MixValue;
+  channelCounts?: PulseChannelCounts | null;
   skuState: { topSkus: SkuRow[]; totalSamples: number };
   whatChanged?: WhatChangedValue;
   onCrossFilterChain?: (chain: string) => void;
@@ -626,6 +645,7 @@ const PulseCard: React.FC<{
   cadence,
   compare,
   mixData,
+  channelCounts,
   skuState,
   whatChanged,
   onCrossFilterChain,
@@ -635,9 +655,19 @@ const PulseCard: React.FC<{
   const [copying, setCopying] = useState(false);
   const topSkus = skuState.topSkus;
 
+  // Match Program performance's approved-recap scope/window when available so
+  // Program pulse never reads 0 · 0 · 0 beneath non-zero approved recaps (e.g.
+  // walk-ups or custom request statuses excluded from tenantActivationBreakdown).
   const mix = useMemo((): MixBucket[] => {
+    if (channelCounts && channelCounts.totalRecaps > 0) {
+      return [
+        { key: "retail", label: ACTIVATION_BADGE_LABEL.retail, count: channelCounts.retailRecaps },
+        { key: "onprem", label: ACTIVATION_BADGE_LABEL.onprem, count: channelCounts.onpremRecaps },
+        { key: "event", label: ACTIVATION_BADGE_LABEL.event, count: channelCounts.fieldRecaps },
+      ];
+    }
     const buckets = mixData?.buckets ?? [];
-    return (["retail", "onprem", "event"] as const).map((key) => {
+    const base: MixBucket[] = (["retail", "onprem", "event"] as const).map((key) => {
       const row = buckets.find((b) => b.key === key);
       return {
         key,
@@ -645,7 +675,16 @@ const PulseCard: React.FC<{
         count: row?.count ?? 0,
       };
     });
-  }, [mixData]);
+    const otherRow = buckets.find((b) => b.key === "other");
+    if (otherRow && otherRow.count > 0) {
+      base.push({
+        key: "other",
+        label: ACTIVATION_BADGE_LABEL.other,
+        count: otherRow.count,
+      });
+    }
+    return base;
+  }, [channelCounts, mixData]);
 
   const convDelta = useMemo(
     () =>
@@ -1018,7 +1057,33 @@ function PulseQueries(props: PulseProps) {
   const cadence = useReported<CadenceValue>(sameRef);
   const compare = useReported<CompareValue>(sameRef);
   const mix = useReported<MixValue>(sameRef);
+  const [channelCounts, setChannelCounts] = useState<PulseChannelCounts | null>(null);
   const [whatChanged, setWhatChanged] = useState<WhatChangedValue>(null);
+
+  useEffect(() => {
+    if (props.mode === "what-changed" || !tenantId) return;
+    let cancelled = false;
+    void executeAuthenticatedGraphQL<{
+      tenantChannelSplit?: PulseChannelCounts | null;
+    }>(
+      CHANNEL_SPLIT_PULSE_QUERY,
+      { tenantId, startDate, endDate },
+      { operationName: "ProgramPulseChannelSplit" },
+    )
+      .then((res) => {
+        if (cancelled) return;
+        const split = res?.data?.tenantChannelSplit ?? null;
+        if (split && typeof split.totalRecaps === "number") {
+          setChannelCounts(split);
+        }
+      })
+      .catch(() => {
+        // Non-blocking fallback: keep tenantActivationBreakdown counts on error.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [props.mode, tenantId, startDate, endDate]);
   const onWhatChanged = useCallback((next: WhatChangedValue) => {
     setWhatChanged((prev) => (prev === next ? prev : next));
   }, []);
@@ -1116,6 +1181,7 @@ function PulseQueries(props: PulseProps) {
             cadence={cadence.slot.value}
             compare={compare.slot.value}
             mixData={mix.slot.value}
+            channelCounts={channelCounts}
             skuState={skuState}
             whatChanged={whatChanged}
             onCrossFilterChain={props.onCrossFilterChain}

@@ -18,8 +18,9 @@ import type { RoiPacingQueriesTodayAttentionQueueQuery as QueueQueryType } from 
 import type { RoiPacingMutationsDiscardTodayAttentionItemsMutation as DiscardMutationType } from "@/api/mutations/__generated__/RoiPacingMutationsDiscardTodayAttentionItemsMutation.graphql";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useAuthStore } from "@/store/authStore";
 import {
-  BUCKET_VIEW_ALL,
+  bucketViewAllUrl,
   bucketsWithItems,
   itemKey,
   nextFocusIndex,
@@ -245,10 +246,7 @@ const StripBody: React.FC = () => {
   if (!queue || queue.totalCount === 0 || buckets.length === 0) return null;
 
   const openCount = queue.totalCount;
-  const viewAll =
-    BUCKET_VIEW_ALL[activeBucket?.key ?? ""] ??
-    activeBucket?.items[0]?.actionUrl ??
-    "/";
+  const viewAll = bucketViewAllUrl(activeBucket);
   const showViewAll = (activeBucket?.count ?? 0) > (activeBucket?.items.length ?? 0);
 
   return (
@@ -333,11 +331,15 @@ const StripBody: React.FC = () => {
           tabIndex={-1}
           onKeyDown={onQueueKeyDown}
         >
-          <div className="flex items-center justify-end gap-2 pb-1">
+          <div className="flex items-center justify-end gap-2 pb-1.5">
             <button
               type="button"
-              className="text-xs font-medium underline-offset-2 hover:underline disabled:opacity-50"
-              style={{ color: "var(--spark-text-meta)" }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-90"
+              style={{
+                background: "var(--spark-surface-2)",
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
+              }}
               disabled={discarding || visibleItems.length === 0}
               onClick={() => discardItems(visibleItems)}
               title="Discard every visible notice in this tab for all admins"
@@ -373,19 +375,21 @@ const StripBody: React.FC = () => {
                   >
                     {sev.slice(0, 1)}
                   </span>
-                  <div className="min-w-0 flex-1 leading-tight">
+                  <div className="min-w-0 flex-1 leading-snug">
                     <p
-                      className="text-sm font-medium truncate"
+                      className="text-sm font-medium m-0"
                       style={{ color: "var(--spark-text)" }}
                     >
                       {primaryLine(row)}
-                      {(row.subtitle || "").trim() ? (
-                        <span className="font-normal" style={META}>
-                          {" "}
-                          · {(row.subtitle || "").trim()}
-                        </span>
-                      ) : null}
                     </p>
+                    {(row.subtitle || "").trim() ? (
+                      <p
+                        className="text-xs font-normal m-0 mt-0.5 break-words"
+                        style={META}
+                      >
+                        {(row.subtitle || "").trim()}
+                      </p>
+                    ) : null}
                   </div>
                   <Link
                     to={row.actionUrl || "/"}
@@ -422,8 +426,9 @@ const StripBody: React.FC = () => {
 };
 
 export const TodayAttentionStrip: React.FC = () => {
+  const user = useAuthStore((s) => s.user);
   const { isClient } = useSparkRole();
-  if (isClient) return null;
+  if (!user || isClient) return null;
   return (
     <ErrorBoundary fallback={null}>
       <Suspense fallback={null}>

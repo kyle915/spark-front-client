@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState, use
 import { Link, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
+import { parseLocaleNumber } from "@/utils";
 import {
   evidenceBadgeMeta,
   filterAndSortDemoCostRollups,
@@ -1166,13 +1167,18 @@ const DemoCostsBody: React.FC<{
                     e.preventDefault();
                     if (!lineVisitUuid) return;
                     const trimmedAmt = lineAmount.trim();
+                    const parsedAmt = trimmedAmt ? parseLocaleNumber(trimmedAmt) : null;
+                    if (trimmedAmt && parsedAmt === null) {
+                      setBanner("Enter a valid cost line amount.");
+                      return;
+                    }
                     commitCostLine({
                       variables: {
                         visitUuid: lineVisitUuid,
                         category: lineCat,
                         sourceType: "invoice_line",
-                        amount: trimmedAmt || null,
-                        isConfirmedZero: trimmedAmt === "0" || trimmedAmt === "0.00",
+                        amount: parsedAmt !== null ? parsedAmt.toFixed(2) : null,
+                        isConfirmedZero: parsedAmt === 0,
                         description: lineDesc.trim(),
                         settlementStatus: lineSettlement,
                         evidenceStatus: null,
@@ -1222,8 +1228,8 @@ const DemoCostsBody: React.FC<{
                       <option value="credit_deduction">Credit / deduction (-)</option>
                     </select>
                     <input
-                      type="number"
-                      step="0.01"
+                      type="text"
+                      inputMode="decimal"
                       value={lineAmount}
                       onChange={(e) => setLineAmount(e.target.value)}
                       placeholder="Amount $ (leave blank if unknown)"
@@ -1281,7 +1287,7 @@ const DemoCostsBody: React.FC<{
                             })),
                           );
                         } else {
-                          const total = Number.parseFloat(splitTotal);
+                          const total = parseLocaleNumber(splitTotal) ?? NaN;
                           if (!Number.isFinite(total) || total <= 0) return;
                           const cents = Math.round(total * 100);
                           const each = Math.floor(cents / count);
@@ -1305,7 +1311,7 @@ const DemoCostsBody: React.FC<{
                     onSubmit={(e) => {
                       e.preventDefault();
                       setSplitError(null);
-                      const totalNum = Number.parseFloat(splitTotal);
+                      const totalNum = parseLocaleNumber(splitTotal) ?? NaN;
                       if (!Number.isFinite(totalNum) || totalNum <= 0) {
                         setSplitError("Enter a positive total shared cost amount.");
                         return;
@@ -1313,7 +1319,7 @@ const DemoCostsBody: React.FC<{
                       const cleaned = splitRows
                         .map((r) => ({
                           visitUuid: r.visitUuid.trim(),
-                          num: Number.parseFloat(r.value),
+                          num: parseLocaleNumber(r.value) ?? NaN,
                         }))
                         .filter((r) => r.visitUuid.length > 0);
                       if (cleaned.length < 1) {
@@ -1382,9 +1388,8 @@ const DemoCostsBody: React.FC<{
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                       <input
-                        type="number"
-                        step="0.01"
-                        min="0.01"
+                        type="text"
+                        inputMode="decimal"
                         required
                         value={splitTotal}
                         onChange={(e) => setSplitTotal(e.target.value)}
@@ -1506,9 +1511,8 @@ const DemoCostsBody: React.FC<{
                           </div>
 
                           <input
-                            type="number"
-                            step="0.01"
-                            min="0.01"
+                            type="text"
+                            inputMode="decimal"
                             required
                             value={row.value}
                             onChange={(e) => {

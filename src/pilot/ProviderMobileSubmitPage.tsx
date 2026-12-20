@@ -11,6 +11,7 @@ import {
 import { coerceHeicFile } from "@/components/pages/checkin/heicUpload";
 import FieldLangToggle from "@/components/pages/checkin/FieldLangToggle";
 import { tf, useFieldLocale } from "@/components/pages/checkin/fieldLocale";
+import { parseLocaleNumber } from "@/utils";
 
 interface AssignmentContext {
   ok: boolean;
@@ -429,17 +430,35 @@ export const ProviderMobileSubmitPage: React.FC = () => {
         is_itemized: boolean;
       }[] = [];
       if (productSpendAmount.trim()) {
+        const parsedProduct = parseLocaleNumber(productSpendAmount);
+        if (parsedProduct === null || parsedProduct < 0) {
+          setSubmitError(
+            lang === "es"
+              ? "Ingresa un gasto de producto válido."
+              : "Enter a valid product spend amount.",
+          );
+          return;
+        }
         expenseLines.push({
           category: "product",
-          amount: productSpendAmount.trim(),
+          amount: parsedProduct.toFixed(2),
           description: "Field product purchase",
           is_itemized: isReceiptItemized,
         });
       }
       if (supplySpendAmount.trim()) {
+        const parsedSupply = parseLocaleNumber(supplySpendAmount);
+        if (parsedSupply === null || parsedSupply < 0) {
+          setSubmitError(
+            lang === "es"
+              ? "Ingresa un gasto de suministros válido."
+              : "Enter a valid supplies spend amount.",
+          );
+          return;
+        }
         expenseLines.push({
           category: "supplies",
-          amount: supplySpendAmount.trim(),
+          amount: parsedSupply.toFixed(2),
           description: "Demo supplies",
           is_itemized: isReceiptItemized,
         });
@@ -792,9 +811,8 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             <label className="block text-xs text-spark-secondary">
               Product Spend ($)
               <input
-                type="number"
-                step="0.01"
-                min="0"
+                type="text"
+                inputMode="decimal"
                 value={productSpendAmount}
                 onChange={(e) => setProductSpendAmount(e.target.value)}
                 placeholder="0.00"
@@ -804,9 +822,8 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             <label className="block text-xs text-spark-secondary">
               Supplies Spend ($)
               <input
-                type="number"
-                step="0.01"
-                min="0"
+                type="text"
+                inputMode="decimal"
                 value={supplySpendAmount}
                 onChange={(e) => setSupplySpendAmount(e.target.value)}
                 placeholder="0.00"

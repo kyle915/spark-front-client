@@ -7,6 +7,8 @@ import type { LiveShiftBoardQuery as LiveShiftBoardQueryType } from "@api/querie
 import { PayrollTimesheetQuery } from "@/api/queries/PayrollTimesheetQuery";
 import type { PayrollTimesheetQuery as PayrollTimesheetQueryType } from "@api/queries/__generated__/PayrollTimesheetQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import useSparkRole from "@/hooks/useSparkRole";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { LeafTabs } from "@/motion/LeafTabs";
 import {
   AUTO_SYNC_INTERVAL_MS,
@@ -408,7 +410,8 @@ const Row: React.FC<{
 
 // ── Card ────────────────────────────────────────────────────────────────────
 const ClockSummaryCard: React.FC = () => {
-  const { tenantId } = useAuthStore();
+  const { tenantId, user } = useAuthStore();
+  const { isClient } = useSparkRole();
   const [tab, setTab] = useState<Tab>("today");
   const [fetchKey, setFetchKey] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<number>(() => Date.now());
@@ -470,38 +473,42 @@ const ClockSummaryCard: React.FC = () => {
     };
   }, []);
 
-  if (!tenantId) return null;
+  // Wait for auth/role hydration so cold-load clients never fire staff-only
+  // LiveShiftBoard / PayrollTimesheet queries.
+  if (!user || isClient || !tenantId) return null;
 
   const syncLabel = formatSyncAge(lastSyncedAt, nowMs);
 
   return (
     <>
-      <Suspense fallback={null}>
-        {tab === "today" ? (
-          <TodayView
-            tenantId={tenantId}
-            fetchKey={fetchKey}
-            nowMs={nowMs}
-            syncLabel={syncLabel}
-            onRefresh={triggerSync}
-            setTab={setTab}
-            weekLabel={weekLabel}
-            onOpenBa={(uuid, name) => setSelectedBa({ uuid, name })}
-          />
-        ) : (
-          <WeekView
-            tenantId={tenantId}
-            start={start}
-            end={end}
-            fetchKey={fetchKey}
-            syncLabel={syncLabel}
-            onRefresh={triggerSync}
-            setTab={setTab}
-            weekLabel={weekLabel}
-            onOpenBa={(uuid, name) => setSelectedBa({ uuid, name })}
-          />
-        )}
-      </Suspense>
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          {tab === "today" ? (
+            <TodayView
+              tenantId={tenantId}
+              fetchKey={fetchKey}
+              nowMs={nowMs}
+              syncLabel={syncLabel}
+              onRefresh={triggerSync}
+              setTab={setTab}
+              weekLabel={weekLabel}
+              onOpenBa={(uuid, name) => setSelectedBa({ uuid, name })}
+            />
+          ) : (
+            <WeekView
+              tenantId={tenantId}
+              start={start}
+              end={end}
+              fetchKey={fetchKey}
+              syncLabel={syncLabel}
+              onRefresh={triggerSync}
+              setTab={setTab}
+              weekLabel={weekLabel}
+              onOpenBa={(uuid, name) => setSelectedBa({ uuid, name })}
+            />
+          )}
+        </Suspense>
+      </ErrorBoundary>
 
       {selectedBa ? (
         <Suspense fallback={null}>

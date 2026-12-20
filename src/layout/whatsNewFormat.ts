@@ -11,6 +11,55 @@ export interface ParsedWhatsNewBullet {
   body: string;
 }
 
+export interface WhatsNewEntryLike {
+  id: string;
+  date: string;
+  title: string;
+  items: readonly string[];
+  staffOnly?: boolean;
+}
+
+export interface WhatsNewEntryGroup<
+  T extends WhatsNewEntryLike = WhatsNewEntryLike,
+> {
+  key: string;
+  date: string;
+  staffOnly: boolean;
+  entries: T[];
+}
+
+/**
+ * Merges consecutive release-note entries that share the same date and
+ * audience badge under a single group header so identical date/audience pills
+ * do not repeat back-to-back down the modal.
+ */
+export function groupConsecutiveWhatsNewEntries<T extends WhatsNewEntryLike>(
+  entries: readonly T[],
+  opts: { groupByAudience?: boolean } = {},
+): WhatsNewEntryGroup<T>[] {
+  const groupByAudience = opts.groupByAudience !== false;
+  const groups: WhatsNewEntryGroup<T>[] = [];
+  for (const entry of entries) {
+    const staffOnly = Boolean(entry.staffOnly);
+    const prev = groups[groups.length - 1];
+    const sameGroup =
+      prev &&
+      prev.date === entry.date &&
+      (!groupByAudience || prev.staffOnly === staffOnly);
+    if (sameGroup) {
+      prev.entries.push(entry);
+    } else {
+      groups.push({
+        key: entry.id,
+        date: entry.date,
+        staffOnly,
+        entries: [entry],
+      });
+    }
+  }
+  return groups;
+}
+
 const FILE_OR_GLOB_RE =
   /(?:\.[a-z0-9]{1,8}\b|\{[^}]+\}|\/api\/|\/internal\/|\bsrc\/|\b[a-z_]+\/[a-z_]+\.py\b)/i;
 

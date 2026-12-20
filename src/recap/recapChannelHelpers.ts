@@ -93,9 +93,23 @@ export function resolveRecapChannelStats(
   conv: { convValue: string; convLive: boolean },
 ): [RecapChannelStat, RecapChannelStat, RecapChannelStat] {
   const { key } = classifyRecapChannelBadge(recap.recapType);
-  const reachLabel =
-    recap.consumersSampled != null && !recap.isDryDemo ? "Sampled" : "Reached";
-  const reachValue = fmtCount(recap.engagements ?? recap.consumersSampled);
+  const hasDryPeople = Boolean(
+    recap.isDryDemo && recap.peopleEngaged != null && recap.peopleEngaged > 0,
+  );
+  const hasSampled = recap.consumersSampled != null && recap.consumersSampled > 0;
+  const hasEngagements = recap.engagements != null && recap.engagements > 0;
+  const reachLabel = hasDryPeople
+    ? "Engaged"
+    : recap.consumersSampled != null && !recap.isDryDemo
+      ? "Sampled"
+      : "Reached";
+  const reachValue = hasDryPeople
+    ? fmtCount(recap.peopleEngaged)
+    : hasEngagements
+      ? fmtCount(recap.engagements)
+      : hasSampled
+        ? fmtCount(recap.consumersSampled)
+        : fmtCount(recap.engagements ?? recap.consumersSampled);
 
   if (key === "onprem") {
     const hasSpend =

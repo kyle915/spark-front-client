@@ -1005,10 +1005,11 @@ export const ChannelComparisonStrip: React.FC<{
               {lane.title}
             </span>
             <span
-              className="text-xs tab-num"
+              className="text-xs tab-num whitespace-nowrap"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              ({lane.count.toLocaleString("en-US")})
+              ({lane.count.toLocaleString("en-US")}{" "}
+              {lane.count === 1 ? "recap" : "recaps"})
             </span>
           </span>
           <dl className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tab-num">

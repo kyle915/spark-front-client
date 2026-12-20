@@ -7,6 +7,54 @@ import type { RecapAiQaQueriesSummaryQuery as QaQueryType } from "@api/queries/_
 import { RunRecapAiQaMutation } from "@/api/mutations/RecapOpsQaMutations";
 import type { RecapOpsQaMutationsSummarizeMutation as SummarizeMutType } from "@api/mutations/__generated__/RecapOpsQaMutationsSummarizeMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  humanizeFlagCode,
+  humanizeSnakeKeys,
+  reconcileMissingPhotoWarning,
+} from "./reviewCheckDisplay";
+
+/**
+ * Format bare runs of 3+ space-separated integers (e.g. "10 3 0 5") into
+ * comma-separated lists ("10, 3, 0, 5") while leaving dates/codes intact.
+ */
+function formatNumberRuns(text: string): string {
+  return text.replace(
+    /(?<![\d/-])(\b\d+(?:\s+\d+){2,}\b)(?![\d/-])/g,
+    (run) => run.replace(/\s+/g, ", "),
+  );
+}
+
+/**
+ * Clean a hard mid-word slice tail produced by server preview caps (e.g.
+ * "... regardi") back to the last clean word boundary with an ellipsis.
+ */
+function trimMidWordSlice(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length < 220 || /[.!?"'”’…)]$/.test(trimmed)) return trimmed;
+  if (!/\s[a-z]{2,}$/.test(trimmed)) return trimmed;
+  const lastSpace = trimmed.lastIndexOf(" ");
+  if (lastSpace <= 0) return trimmed;
+  return `${trimmed.slice(0, lastSpace).replace(/[,;:\s-]+$/, "")}…`;
+}
+
+function formatQaProse(
+  raw: string,
+  presentPhotoCategories?: ReadonlyArray<string> | null,
+): string {
+  const humanized = formatNumberRuns(humanizeSnakeKeys(raw));
+  const reconciled =
+    presentPhotoCategories && presentPhotoCategories.length > 0 && /\bmissing\b/i.test(humanized)
+      ? humanized
+          .split(/(?<=[.!?])\s+/)
+          .filter((sentence) => {
+            const stripped = sentence.replace(/[.!?]+$/, "").trim();
+            if (!/\bmissing\b/i.test(stripped)) return true;
+            return reconcileMissingPhotoWarning(stripped, presentPhotoCategories) !== null;
+          })
+          .join(" ")
+      : humanized;
+  return trimMidWordSlice(reconciled);
+}
 
 export type QaData = {
   whatHappened: string;
@@ -24,7 +72,16 @@ const RecapAiQaView: React.FC<{
   isCustom: boolean;
   compact?: boolean;
   initialSummary: QaData | null;
-}> = ({ recapId, isCustom, compact = false, initialSummary }) => {
+  activeFlagCount?: number;
+  presentPhotoCategories?: ReadonlyArray<string>;
+}> = ({
+  recapId,
+  isCustom,
+  compact = false,
+  initialSummary,
+  activeFlagCount = 0,
+  presentPhotoCategories,
+}) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [generated, setGenerated] = useState<{
     forRecapId: string;
@@ -119,7 +176,7 @@ const RecapAiQaView: React.FC<{
                   <div className="flex flex-wrap gap-1">
                     {qa.moderationFlags.map((cat) => (
                       <span key={cat} className="chip chip-sm chip-orange">
-                        {cat}
+                        {humanizeFlagCode(cat)}
                       </span>
                     ))}
                   </div>
@@ -128,51 +185,100 @@ const RecapAiQaView: React.FC<{
             </div>
           ) : null}
 
-          {qa.whatHappened ? (
-            <p className="m-0 leading-relaxed" style={{ color: "var(--spark-text)" }}>
-              {qa.whatHappened}
-            </p>
-          ) : null}
-
-          {qa.looksOff.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {qa.looksOff.map((flag) => (
-                <span
-                  key={flag.code}
-                  className={
-                    flag.severity === "high"
-                      ? "chip chip-sm chip-orange"
-                      : "chip chip-sm chip-gold"
-                  }
-                >
-                  <AlertTriangle size={11} />
-                  {flag.label}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className="m-0 font-medium" style={{ color: "var(--spark-ok-ink)" }}>
-              No AI anomalies flagged.
-            </p>
-          )}
-
-          {qa.visualQaNotes && qa.visualQaNotes.length > 0 ? (
-            <div
-              className="border-t pt-2.5 space-y-1"
-              style={{
-                borderColor: "var(--spark-hairline, var(--spark-border))",
-              }}
-            >
-              <p className="m-0 mono text-[10px] font-semibold" style={{ color: "var(--spark-text-meta)" }}>
-                VISUAL QA ACROSS PHOTOS
+          {(() => {
+            const cleanedSummary = qa.whatHappened
+              ? formatQaProse(qa.whatHappened, presentPhotoCategories)
+              : "";
+            return cleanedSummary ? (
+              <p className="m-0 leading-relaxed" style={{ color: "var(--spark-text)" }}>
+                {cleanedSummary}
               </p>
-              <ul className="m-0 pl-4 space-y-0.5" style={{ color: "var(--spark-text-secondary)" }}>
-                {qa.visualQaNotes.map((note, idx) => (
-                  <li key={idx}>{note}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+            ) : null;
+          })()}
+
+          {(() => {
+            const visibleLooksOff = qa.looksOff
+              .map((flag) => {
+                const rawLabel = humanizeSnakeKeys(flag.label || humanizeFlagCode(flag.code));
+                const reconciled =
+                  presentPhotoCategories && presentPhotoCategories.length > 0 && /\bmissing\b/i.test(rawLabel)
+                    ? reconcileMissingPhotoWarning(rawLabel, presentPhotoCategories)
+                    : rawLabel;
+                return reconciled ? { ...flag, label: reconciled } : null;
+              })
+              .filter((f): f is NonNullable<typeof f> => Boolean(f));
+            const hasSafetyAlert = Boolean(
+              qa.safetyWarning || (qa.moderationFlags && qa.moderationFlags.length > 0),
+            );
+            if (visibleLooksOff.length > 0) {
+              return (
+                <div className="flex flex-wrap gap-1.5">
+                  {visibleLooksOff.map((flag) => (
+                    <span
+                      key={flag.code}
+                      className={
+                        flag.severity === "high"
+                          ? "chip chip-sm chip-orange"
+                          : "chip chip-sm chip-gold"
+                      }
+                    >
+                      <AlertTriangle size={11} />
+                      {flag.label}
+                    </span>
+                  ))}
+                </div>
+              );
+            }
+            if (hasSafetyAlert) {
+              return (
+                <p
+                  className="m-0 font-medium"
+                  style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
+                >
+                  Review safety alert above.
+                </p>
+              );
+            }
+            if (activeFlagCount > 0) {
+              return (
+                <p
+                  className="m-0 font-medium"
+                  style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
+                >
+                  No additional AI anomalies — {activeFlagCount} active review flag
+                  {activeFlagCount === 1 ? "" : "s"} above.
+                </p>
+              );
+            }
+            return (
+              <p className="m-0 font-medium" style={{ color: "var(--spark-ok-ink)" }}>
+                No AI anomalies flagged.
+              </p>
+            );
+          })()}
+
+          {(() => {
+            const visibleNotes = (qa.visualQaNotes ?? [])
+              .map((note) => formatQaProse(note, presentPhotoCategories))
+              .filter(Boolean);
+            return visibleNotes.length > 0 ? (
+              <div
+                className="border-t pt-2.5 space-y-1"
+                style={{
+                  borderColor: "var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <p className="m-0 mono text-[11px] font-semibold" style={{ color: "var(--spark-text-meta)" }}>
+                  VISUAL QA ACROSS PHOTOS
+                </p>
+                <ul className="m-0 pl-4 space-y-0.5" style={{ color: "var(--spark-text-secondary)" }}>
+                  {visibleNotes.map((note, idx) => (
+                    <li key={idx}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null;
+          })()}
 
           {qa.followUpQuestion ? (
             <div
@@ -183,7 +289,7 @@ const RecapAiQaView: React.FC<{
             >
               <p className="m-0 flex-1" style={{ color: "var(--spark-text-secondary)" }}>
                 <strong style={{ color: "var(--spark-text)" }}>Suggested BA follow-up: </strong>
-                {qa.followUpQuestion}
+                {formatQaProse(qa.followUpQuestion, presentPhotoCategories)}
               </p>
               <button
                 type="button"
@@ -209,7 +315,9 @@ const RecapAiQaInner: React.FC<{
   recapId: string;
   isCustom: boolean;
   compact?: boolean;
-}> = ({ recapId, isCustom, compact = false }) => {
+  activeFlagCount?: number;
+  presentPhotoCategories?: ReadonlyArray<string>;
+}> = ({ recapId, isCustom, compact = false, activeFlagCount = 0, presentPhotoCategories }) => {
   const data = useLazyLoadQuery<QaQueryType>(
     RecapAiQaQuery,
     { recapId, isCustom },
@@ -221,6 +329,8 @@ const RecapAiQaInner: React.FC<{
       isCustom={isCustom}
       compact={compact}
       initialSummary={data.recapReviewerSummary ?? null}
+      activeFlagCount={activeFlagCount}
+      presentPhotoCategories={presentPhotoCategories}
     />
   );
 };
@@ -232,6 +342,8 @@ export const RecapAiQaCard: React.FC<{
   preloadedSummary?: QaData | null;
   preloadedReady?: boolean;
   preloadedPending?: boolean;
+  activeFlagCount?: number;
+  presentPhotoCategories?: ReadonlyArray<string>;
 }> = ({
   recapId,
   isCustom,
@@ -239,6 +351,8 @@ export const RecapAiQaCard: React.FC<{
   preloadedSummary,
   preloadedReady = false,
   preloadedPending = false,
+  activeFlagCount = 0,
+  presentPhotoCategories,
 }) => {
   if (!recapId) return null;
   if (preloadedPending && !preloadedReady) return null;
@@ -251,9 +365,17 @@ export const RecapAiQaCard: React.FC<{
             isCustom={isCustom}
             compact={compact}
             initialSummary={preloadedSummary ?? null}
+            activeFlagCount={activeFlagCount}
+            presentPhotoCategories={presentPhotoCategories}
           />
         ) : (
-          <RecapAiQaInner recapId={recapId} isCustom={isCustom} compact={compact} />
+          <RecapAiQaInner
+            recapId={recapId}
+            isCustom={isCustom}
+            compact={compact}
+            activeFlagCount={activeFlagCount}
+            presentPhotoCategories={presentPhotoCategories}
+          />
         )}
       </Suspense>
     </ErrorBoundary>

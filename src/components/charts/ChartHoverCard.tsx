@@ -76,7 +76,7 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
         </span>
         {data.isProvisional ? (
           <span
-            className="inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap shrink-0"
+            className="inline-flex items-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap shrink-0"
             style={{
               background: "var(--spark-surface-2)",
               color: "var(--spark-text-secondary)",
@@ -91,7 +91,7 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
       <div className="grid grid-cols-3 gap-x-3 gap-y-0.5">
         <div className="min-w-0">
           <div
-            className="text-[10px] font-medium"
+            className="text-[11px] font-medium"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Current
@@ -106,7 +106,7 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
 
         <div className="min-w-0">
           <div
-            className="text-[10px] font-medium truncate"
+            className="text-[11px] font-medium truncate"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {data.priorColumnLabel}
@@ -121,7 +121,7 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
 
         <div className="min-w-0 text-right">
           <div
-            className="text-[10px] font-medium"
+            className="text-[11px] font-medium"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Variance
@@ -134,7 +134,7 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
           </div>
           {data.varianceDeltaAbs && data.varianceFormatted !== "—" ? (
             <div
-              className="text-[10px] whitespace-nowrap"
+              className="text-[11px] whitespace-nowrap"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {data.varianceDeltaAbs}
@@ -173,7 +173,7 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
             </span>
             {overlay.deltaText ? (
               <span
-                className="text-[10px] font-semibold"
+                className="text-[11px] font-semibold"
                 style={{ color: overlayDeltaColor }}
               >
                 {overlay.deltaText}

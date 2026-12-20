@@ -56,12 +56,17 @@ import { recapRowStatus } from "./recapRowStatus";
 import { NeedsEyesWhy } from "./NeedsEyesWhy";
 import { RecapReviewFlagBadges } from "./RecapReviewFlagBadges";
 import { RecapAiQaCard } from "./RecapAiQaCard";
-import type { ReviewFlagSummary } from "./reviewCheckDisplay";
+import {
+  cleanNeedsEyesWhy,
+  humanizeSnakeKeys,
+  reconcileMissingPhotoWarning,
+  type ReviewFlagSummary,
+} from "./reviewCheckDisplay";
 import { resolveRecapQuickPeekKey } from "./recapQuickPeek";
 import { prefetchQuickPeekPhotos, useQuickPeekPhotos } from "./useQuickPeekPhotos";
 import { useRecapGeofenceMismatch } from "./useRecapGeofenceMismatch";
 import GeofenceBadge from "@/components/staffing/GeofenceBadge";
-import { formatEventDateLong } from "@/utils/eventLabel";
+import { cleanEventName, formatEventDateLong } from "@/utils/eventLabel";
 import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import RecapPhotoImg from "./RecapPhotoImg";
 import {
@@ -745,6 +750,32 @@ export function RecapQuickPeekSheet({
     { ...recap, fileCount: totalPhotoDisplay },
     { convValue, convLive: convValue !== "—" },
   );
+  const displayName = cleanEventName(recap.name) || recap.name;
+  const presentPhotoCategories = loadingPhotos
+    ? []
+    : photos.map((p) => (p.category ?? "").trim()).filter(Boolean);
+  const reconciledReviewFlags = (reviewFlags ?? [])
+    .map((flag) => {
+      if (
+        presentPhotoCategories.length > 0 &&
+        (flag.code === "photo_buckets" || /\bmissing\b/i.test(flag.label || ""))
+      ) {
+        const nextLabel = reconcileMissingPhotoWarning(
+          flag.label,
+          presentPhotoCategories,
+        );
+        if (!nextLabel) return null;
+        return nextLabel === flag.label ? flag : { ...flag, label: nextLabel };
+      }
+      return flag;
+    })
+    .filter((f): f is ReviewFlagSummary => Boolean(f));
+  const reconciledNeedsEyesWhy = cleanNeedsEyesWhy(
+    needsEyesWhy,
+    presentPhotoCategories,
+  );
+  const activeFlagCount =
+    reconciledReviewFlags.length + (merchandisingSignals?.length ?? 0);
 
   const inspectorBody = (
     <div className="space-y-4">
@@ -781,7 +812,7 @@ export function RecapQuickPeekSheet({
 
           {!isClient && !emptyShell && !approved ? (
             <div>
-              <RecapReviewFlagBadges flags={reviewFlags} />
+              <RecapReviewFlagBadges flags={reconciledReviewFlags} />
               {merchandisingSignals && merchandisingSignals.length > 0 ? (
                 <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
                   {merchandisingSignals.map((sig) => (
@@ -795,18 +826,21 @@ export function RecapQuickPeekSheet({
                         color: "var(--spark-warn-badge-ink, #b45309)",
                       }}
                     >
-                      Shelf signal · {sig.label}
+                      Shelf signal · {humanizeSnakeKeys(sig.label)}
                     </span>
                   ))}
                 </div>
               ) : null}
-              <NeedsEyesWhy text={needsEyesWhy ?? null} />
+              <NeedsEyesWhy
+                text={reconciledNeedsEyesWhy}
+                presentPhotoCategories={presentPhotoCategories}
+              />
             </div>
           ) : !isClient &&
             !emptyShell &&
-            (reviewFlags ?? []).some((f) => f.code === "out_of_template_skus") ? (
+            reconciledReviewFlags.some((f) => f.code === "out_of_template_skus") ? (
             <div>
-              <RecapReviewFlagBadges flags={reviewFlags} />
+              <RecapReviewFlagBadges flags={reconciledReviewFlags} />
             </div>
           ) : null}
 
@@ -822,7 +856,7 @@ export function RecapQuickPeekSheet({
             >
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className="mono text-[10px] font-semibold uppercase"
+                  className="mono text-[11px] font-semibold uppercase"
                   style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
                 >
                   Quick fixes
@@ -1071,6 +1105,8 @@ export function RecapQuickPeekSheet({
               preloadedSummary={reviewerSummary}
               preloadedReady={Boolean(opsReady)}
               preloadedPending={Boolean(opsPending)}
+              activeFlagCount={!approved ? activeFlagCount : 0}
+              presentPhotoCategories={presentPhotoCategories}
             />
           ) : null}
 
@@ -1109,7 +1145,7 @@ export function RecapQuickPeekSheet({
                 />
                 {activePhoto?.category ? (
                   <span
-                    className="absolute left-2.5 bottom-2.5 px-2 py-0.5 rounded-md text-[10.5px] font-medium"
+                    className="absolute left-2.5 bottom-2.5 px-2 py-0.5 rounded-md text-[11px] font-medium"
                     style={{
                       background: "rgba(15, 19, 16, 0.72)",
                       color: "#f6f6f2",
@@ -1121,7 +1157,7 @@ export function RecapQuickPeekSheet({
                 ) : null}
                 {totalPhotoDisplay > 1 ? (
                   <span
-                    className="absolute right-2.5 top-2.5 px-2 py-0.5 rounded-md text-[10.5px] font-semibold tab-num"
+                    className="absolute right-2.5 top-2.5 px-2 py-0.5 rounded-md text-[11px] font-semibold tab-num"
                     style={{
                       background: "rgba(15, 19, 16, 0.72)",
                       color: "#f6f6f2",
@@ -1475,7 +1511,7 @@ export function RecapQuickPeekSheet({
                     )}
                     <span>{copiedShare ? "Link copied" : "Copy share link"}</span>
                   </span>
-                  <kbd className="mono text-[10px] opacity-60">S</kbd>
+                  <kbd className="mono text-[11px] opacity-60">S</kbd>
                 </button>
               ) : null}
               {recap.shareToken && onOpenShareModal ? (
@@ -1510,7 +1546,7 @@ export function RecapQuickPeekSheet({
                     <FileDown size={13} strokeWidth={1.75} aria-hidden="true" />
                     <span>{downloadingPdf ? "Building PDF…" : "Download PDF"}</span>
                   </span>
-                  <kbd className="mono text-[10px] opacity-60">P</kbd>
+                  <kbd className="mono text-[11px] opacity-60">P</kbd>
                 </button>
               ) : null}
               {photos.length > 0 ? (
@@ -1667,10 +1703,10 @@ export function RecapQuickPeekSheet({
                 type="button"
                 disabled={approving}
                 onClick={() => onApprove(recap)}
-                className="spark-btn-primary !py-2 !px-3.5 !text-xs disabled:opacity-50"
+                className="spark-btn-primary !py-2 !px-3.5 !text-xs whitespace-nowrap shrink-0 disabled:opacity-50"
               >
                 <span>{approving ? "Approving…" : "Approve"}</span>
-                <kbd className="mono text-[10px] opacity-75 px-1 py-0.5 rounded bg-black/15">
+                <kbd className="mono text-[11px] opacity-75 px-1 py-0.5 rounded bg-black/15">
                   A
                 </kbd>
               </button>
@@ -1680,7 +1716,7 @@ export function RecapQuickPeekSheet({
                   disabled={approving}
                   onClick={() => handleApproveAndNext(recap)}
                   title="Approve this recap and jump to the next in queue (Shift+A)"
-                  className="px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+                  className="px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition disabled:opacity-50 cursor-pointer"
                   style={{
                     border: "1px solid var(--spark-lime)",
                     color: "var(--spark-text)",
@@ -1688,7 +1724,7 @@ export function RecapQuickPeekSheet({
                   }}
                 >
                   <span>Approve &amp; next</span>
-                  <kbd className="mono text-[10px] opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
+                  <kbd className="mono text-[11px] opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
                     ⇧A
                   </kbd>
                 </button>
@@ -1698,7 +1734,7 @@ export function RecapQuickPeekSheet({
                   type="button"
                   disabled={approving}
                   onClick={() => setFeedbackOpen((v) => !v)}
-                  className="spark-btn-ghost !py-2 !px-3 !text-xs disabled:opacity-50"
+                  className="spark-btn-ghost !py-2 !px-3 !text-xs whitespace-nowrap shrink-0 disabled:opacity-50"
                   style={{
                     borderColor: feedbackOpen ? "var(--spark-orange)" : undefined,
                     color: feedbackOpen ? "var(--spark-orange)" : undefined,
@@ -1714,7 +1750,7 @@ export function RecapQuickPeekSheet({
                   disabled={approving || declining}
                   onClick={() => setDeclineOpen((v) => !v)}
                   title="Send back to ambassador for edits or photo retake (D)"
-                  className="spark-btn-ghost !py-2 !px-3 !text-xs disabled:opacity-50"
+                  className="spark-btn-ghost !py-2 !px-3 !text-xs whitespace-nowrap shrink-0 disabled:opacity-50"
                   style={{
                     borderColor: declineOpen ? "var(--spark-orange)" : undefined,
                     color: declineOpen ? "var(--spark-orange)" : undefined,
@@ -1722,7 +1758,7 @@ export function RecapQuickPeekSheet({
                   }}
                 >
                   <span>Send back / Retake</span>
-                  <kbd className="mono text-[10px] opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
+                  <kbd className="mono text-[11px] opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
                     D
                   </kbd>
                 </button>
@@ -1732,7 +1768,7 @@ export function RecapQuickPeekSheet({
             <button
               type="button"
               onClick={() => void handleCopyShare()}
-              className="spark-btn-ghost !py-2 !px-3 !text-xs"
+              className="spark-btn-ghost !py-2 !px-3 !text-xs whitespace-nowrap shrink-0"
             >
               {copiedShare ? (
                 <Check size={13} strokeWidth={2.1} aria-hidden="true" />
@@ -1740,7 +1776,7 @@ export function RecapQuickPeekSheet({
                 <Link2 size={13} strokeWidth={1.85} aria-hidden="true" />
               )}
               <span>{copiedShare ? "Link copied" : "Copy link"}</span>
-              <kbd className="mono text-[10px] opacity-65">S</kbd>
+              <kbd className="mono text-[11px] opacity-65">S</kbd>
             </button>
           ) : (
             <span
@@ -1768,12 +1804,12 @@ export function RecapQuickPeekSheet({
           }}
           className={
             showApproveControls
-              ? "spark-btn-ghost !py-2 !px-3 !text-xs no-underline ml-auto"
-              : "spark-btn-primary !py-2 !px-3.5 !text-xs no-underline ml-auto"
+              ? "spark-btn-ghost !py-2 !px-3 !text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 no-underline ml-auto"
+              : "spark-btn-primary !py-2 !px-3.5 !text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 no-underline ml-auto"
           }
         >
           <span>Open full recap ↗</span>
-          <kbd className="mono text-[10px] opacity-70">↵</kbd>
+          <kbd className="mono text-[11px] opacity-70">↵</kbd>
         </a>
       </div>
     </div>
@@ -1801,7 +1837,7 @@ export function RecapQuickPeekSheet({
               Recap quick peek · {shortCode}
             </p>
             <h2 className="display text-base font-bold truncate m-0 mt-0.5">
-              {recap.name}
+              {displayName}
             </h2>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -1841,7 +1877,7 @@ export function RecapQuickPeekSheet({
       dismissDisabled={approving}
       side="right"
       eyebrow={`Recap quick peek · ${shortCode}`}
-      title={recap.name}
+      title={displayName}
       headerActions={headerControls}
       footer={stickyFooter}
     >
