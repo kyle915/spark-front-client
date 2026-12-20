@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20s91o",
+    date: "December 20, 2026",
+    title: "Accurate AI Cost Tracking, Overnight Batch Tagging & Smarter Routing",
+    staffOnly: true,
+    items: [
+      "Accurate spend tracking after tier fallbacks — When a Flex AI request is busy and automatically retries on the standard tier, Spark now logs the real billed tier so daily spend reports no longer undercount those calls by half.",
+      "Overnight batch photo tagging ready to run — Added a dry-run-by-default Batch API command for photo library tagging (50% token discount over 24 hours) that skips stale files if a photo changed before results return.",
+      "Faster checks & modernized fallback chain — Quick receipt photo counts skip unnecessary reasoning overhead, bulk Hours Check explanations and inbound POS alias matching now use Flex pricing, and store lookup fallbacks prioritize newer models while dropping legacy ones.",
+    ],
+  },
+  {
     id: "2026-12-20s90o",
     date: "December 20, 2026",
     title: "Resilient Photo Capture, Distance Warning Filter & Type-Safety Hardening",
@@ -1043,6 +1054,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-20s91o",
   "2026-12-20s90o",
   "2026-12-20s90",
   "2026-12-19s89o",
