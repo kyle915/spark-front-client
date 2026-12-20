@@ -407,8 +407,20 @@ const Inner: React.FC = () => {
     [health, suppressedBadgeCount, checkinBadgeCount],
   );
 
+  const distanceWarningCount = useMemo(() => {
+    const fromSummary = (health?.checkinIssueSummary ?? []).find(
+      (s) => s.kind === "geofence_prompt",
+    );
+    if (fromSummary) return fromSummary.count72h;
+    return (health?.recentCheckinIssues ?? []).filter(
+      (row) => row.kind === "geofence_prompt",
+    ).length;
+  }, [health?.checkinIssueSummary, health?.recentCheckinIssues]);
+
   const issueKindOptions = useMemo(() => {
-    const summary = health?.checkinIssueSummary ?? [];
+    const summary = (health?.checkinIssueSummary ?? []).filter(
+      (s) => s.kind !== "geofence_prompt",
+    );
     return [
       { key: "all", label: "All", count: checkinIssues72h },
       ...summary.map((s) => ({
@@ -973,16 +985,55 @@ const Inner: React.FC = () => {
                     Last 72 hours ({checkinIssues72h} total · {checkinIssues24h} in last 24h) — reported directly from BA phones on photo uploads, GPS, and crashes.
                   </span>
                 </div>
-                {(health.checkinIssueSummary ?? []).length > 0 ? (
-                  <LeafTabs<string>
-                    size="sm"
-                    ariaLabel="Filter field issues by kind"
-                    value={issueKindFilter}
-                    onChange={setIssueKindFilter}
-                    className="flex-wrap"
-                    options={issueKindOptions}
-                  />
-                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  {(health.checkinIssueSummary ?? []).length > 0 ? (
+                    <LeafTabs<string>
+                      size="sm"
+                      ariaLabel="Filter field issues by kind"
+                      value={issueKindFilter}
+                      onChange={setIssueKindFilter}
+                      className="flex-wrap"
+                      options={issueKindOptions}
+                    />
+                  ) : null}
+                  <button
+                    type="button"
+                    data-testid="checkin-filter-distance-warnings"
+                    aria-pressed={issueKindFilter === "geofence_prompt"}
+                    onClick={() =>
+                      setIssueKindFilter((prev) =>
+                        prev === "geofence_prompt" ? "all" : "geofence_prompt",
+                      )
+                    }
+                    className="pill-btn rounded-lg whitespace-nowrap inline-flex items-center gap-1.5 !px-2.5 !py-1 !text-xs"
+                    style={
+                      issueKindFilter === "geofence_prompt"
+                        ? {
+                            background: "var(--spark-warn-bg)",
+                            border: "1px solid var(--spark-warn-border)",
+                            color: "var(--spark-warn-badge-ink)",
+                          }
+                        : {
+                            background: "var(--spark-surface-2)",
+                            border: "1px solid var(--spark-border)",
+                            color: "var(--spark-text-secondary)",
+                          }
+                    }
+                  >
+                    <span>Distance warnings</span>
+                    {distanceWarningCount > 0 ? (
+                      <span
+                        className="text-xs tab-num px-1.5 py-0.5 rounded-full leading-none"
+                        style={{
+                          background: "var(--spark-warn-badge-bg)",
+                          color: "var(--spark-warn-badge-ink)",
+                        }}
+                      >
+                        {distanceWarningCount}
+                      </span>
+                    ) : null}
+                  </button>
+                </div>
               </div>
               <div className="spark-card overflow-hidden">
                 {(() => {
@@ -994,7 +1045,9 @@ const Inner: React.FC = () => {
                   if (visibleIssues.length === 0) {
                     return (
                       <div className="p-6 text-sm" style={{ color: "var(--spark-ok-ink)" }}>
-                        No field check-in issues recorded in the last 72 hours.
+                        {issueKindFilter === "geofence_prompt"
+                          ? "No distance warnings recorded in the last 72 hours."
+                          : "No field check-in issues recorded in the last 72 hours."}
                       </div>
                     );
                   }
@@ -1016,6 +1069,7 @@ const Inner: React.FC = () => {
                               row.kind === "photo_upload_failed" ||
                               row.kind === "page_crashed" ||
                               row.kind === "recap_submit_failed";
+                            const isDistanceWarning = row.kind === "geofence_prompt";
                             return (
                               <tr key={row.id} style={{ borderBottom: "1px solid var(--spark-border)" }}>
                                 <td className="px-4 py-3 whitespace-nowrap text-xs tab-num">
@@ -1030,7 +1084,13 @@ const Inner: React.FC = () => {
                                             borderColor: "rgba(239, 90, 42, 0.45)",
                                             color: "var(--spark-orange)",
                                           }
-                                        : undefined
+                                        : isDistanceWarning
+                                          ? {
+                                              background: "var(--spark-warn-bg)",
+                                              borderColor: "var(--spark-warn-border)",
+                                              color: "var(--spark-warn-badge-ink)",
+                                            }
+                                          : undefined
                                     }
                                   >
                                     {row.label}

@@ -419,7 +419,7 @@ const QrPanel: React.FC<{
       </div>
       <div className="min-w-0">
         <p
-          className="mono text-[10px] uppercase"
+          className="mono text-[11px] uppercase"
           style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
         >
           Scan to open the public page
@@ -512,7 +512,7 @@ const BudgetBar: React.FC<{ campaign: Campaign }> = ({ campaign }) => {
       </div>
       {committed > 0 && (
         <p
-          className="mono text-[10px] mt-1.5 text-spark-meta"
+          className="mono text-[11px] mt-1.5 text-spark-meta"
           style={{ letterSpacing: "0.08em" }}
         >
           {formatMoney(campaign.totalCommitted)} awaiting payout
@@ -520,7 +520,7 @@ const BudgetBar: React.FC<{ campaign: Campaign }> = ({ campaign }) => {
       )}
       {reached && (
         <p
-          className="mono text-[10px] mt-1.5 text-spark-meta"
+          className="mono text-[11px] mt-1.5 text-spark-meta"
           style={{ letterSpacing: "0.08em" }}
         >
           Budget reached
@@ -818,7 +818,7 @@ const ReceiptCard: React.FC<{
             <div className="flex flex-col items-end gap-1.5 shrink-0">
               <span className={chip.cls}>{chip.label}</span>
               <span
-                className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px]"
+                className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px]"
                 style={{
                   letterSpacing: "0.06em",
                   background: badge.bg,
@@ -845,7 +845,7 @@ const ReceiptCard: React.FC<{
           )}
 
           <div
-            className="mono text-[10px] uppercase mt-2"
+            className="mono text-[11px] uppercase mt-2"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
           >
             {effectiveStore}
@@ -859,7 +859,7 @@ const ReceiptCard: React.FC<{
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {ocrLine && (
               <span
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{ letterSpacing: "0.06em", color: "var(--spark-text-meta)" }}
                 title={receipt.ocrText || undefined}
               >
@@ -870,7 +870,7 @@ const ReceiptCard: React.FC<{
               type="button"
               onClick={onOcr}
               disabled={ocrBusy}
-              className="mono inline-flex items-center gap-1.5 text-[10px] disabled:opacity-50"
+              className="mono inline-flex items-center gap-1.5 text-[11px] disabled:opacity-50"
               style={{
                 letterSpacing: "0.1em",
                 color: "var(--spark-sky)",
@@ -1220,7 +1220,7 @@ const ReceiptQuickInspectCockpit: React.FC<{
               {active.paidAt ? "PAID" : activeChip.label}
             </span>
             <span
-              className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px]"
+              className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px]"
               style={{
                 background: activeBadge.bg,
                 border: `1px solid ${activeBadge.border}`,
@@ -1442,7 +1442,7 @@ const ReceiptQuickInspectCockpit: React.FC<{
                 type="button"
                 onClick={() => onOcr(active)}
                 disabled={isOcrBusy}
-                className="mono text-[10px] font-semibold cursor-pointer bg-transparent border-0 p-0 disabled:opacity-50"
+                className="mono text-[11px] font-semibold cursor-pointer bg-transparent border-0 p-0 disabled:opacity-50"
                 style={{ color: "var(--spark-sky)" }}
               >
                 {isOcrBusy
@@ -1618,11 +1618,11 @@ const ReceiptQuickInspectCockpit: React.FC<{
         aria-label="Keyboard shortcuts"
       >
         <span className="inline-flex items-center gap-1">
-          <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+          <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[11px]">
             J
           </kbd>
           <span>/</span>
-          <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+          <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[11px]">
             K
           </kbd>
           <span>step</span>
@@ -1631,14 +1631,14 @@ const ReceiptQuickInspectCockpit: React.FC<{
           <>
             <span aria-hidden>·</span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+              <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[11px]">
                 A
               </kbd>
               <span>approve</span>
             </span>
             <span aria-hidden>·</span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+              <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[11px]">
                 R
               </kbd>
               <span>flag/reject</span>
@@ -1649,7 +1649,7 @@ const ReceiptQuickInspectCockpit: React.FC<{
           <>
             <span aria-hidden>·</span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+              <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[11px]">
                 P
               </kbd>
               <span>mark paid</span>
@@ -1658,7 +1658,7 @@ const ReceiptQuickInspectCockpit: React.FC<{
         ) : null}
         <span aria-hidden>·</span>
         <span className="inline-flex items-center gap-1">
-          <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[10px]">
+          <kbd className="px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 font-mono text-[11px]">
             Z
           </kbd>
           <span>zoom</span>
@@ -2777,14 +2777,14 @@ const SubmissionsQueue: React.FC<{
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="mono text-[10px] tab-num text-spark-meta">
+                          <span className="mono text-[11px] tab-num text-spark-meta">
                             {idx + 1}. RC-{r.uuid.slice(-4).toUpperCase()}
                           </span>
                           <span className={chip.cls}>
                             {r.paidAt ? "PAID" : chip.label}
                           </span>
                           <span
-                            className="mono inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px]"
+                            className="mono inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px]"
                             style={{
                               background: badge.bg,
                               border: `1px solid ${badge.border}`,
@@ -2795,7 +2795,7 @@ const SubmissionsQueue: React.FC<{
                           </span>
                           {r.isFlagged ? (
                             <span
-                              className="text-[10px] px-1.5 py-0.5 rounded font-semibold leading-none text-spark-orange"
+                              className="text-[11px] px-1.5 py-0.5 rounded font-semibold leading-none text-spark-orange"
                               style={{ background: "rgba(217, 119, 6, 0.16)" }}
                             >
                               Flagged
@@ -2819,7 +2819,7 @@ const SubmissionsQueue: React.FC<{
                         <p className="mono text-xs font-semibold tab-num text-spark-text">
                           {formatMoney(r.rewardAmount) || "—"}
                         </p>
-                        <p className="mono text-[10px] tab-num text-spark-meta">
+                        <p className="mono text-[11px] tab-num text-spark-meta">
                           {r.amount || r.ocrAmount
                             ? formatMoney(r.amount || r.ocrAmount)
                             : r.submittedAt
@@ -2922,7 +2922,7 @@ const SubmissionsQueue: React.FC<{
                                 {pre.label}
                               </span>
                               {r.isFlagged ? (
-                                <span className="ml-1.5 text-[10px] font-semibold text-spark-orange">
+                                <span className="ml-1.5 text-[11px] font-semibold text-spark-orange">
                                   Flagged
                                 </span>
                               ) : null}

@@ -881,7 +881,7 @@ const ProductSamplesEditor = ({
                   />
                 ) : (
                   <span
-                    className="text-[9px] font-bold tracking-wider"
+                    className="text-[11px] font-bold tracking-wider"
                     style={faint}
                   >
                     SKU
@@ -895,7 +895,7 @@ const ProductSamplesEditor = ({
                 <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                   {p.isOrphan ? (
                     <span
-                      className="mono text-[10px] font-semibold px-1.5 py-0.5 rounded"
+                      className="mono text-[11px] font-semibold px-1.5 py-0.5 rounded"
                       style={{
                         background:
                           "var(--spark-warn-bg, rgba(239, 90, 42, 0.12))",
@@ -910,7 +910,7 @@ const ProductSamplesEditor = ({
                   ) : null}
                   {p.isArchived ? (
                     <span
-                      className="mono text-[10px] font-semibold px-1.5 py-0.5 rounded"
+                      className="mono text-[11px] font-semibold px-1.5 py-0.5 rounded"
                       style={{
                         background:
                           "var(--spark-warn-bg, rgba(239, 90, 42, 0.10))",
@@ -948,7 +948,7 @@ const ProductSamplesEditor = ({
           );
         })}
       </div>
-      <p className="mono text-[10px] mt-3" style={{ ...lime, letterSpacing: "0.14em" }}>
+      <p className="mono text-[11px] mt-3" style={{ ...lime, letterSpacing: "0.14em" }}>
         {totalUnits} UNIT{totalUnits === 1 ? "" : "S"} SAMPLED
       </p>
     </>
@@ -964,7 +964,7 @@ function RecapVideoThumb({ src }: { src: string }) {
         style={{ color: "var(--spark-lime)" }}
       >
         <Video className="h-8 w-8" />
-        <span className="text-[10px] font-black uppercase tracking-wider">
+        <span className="text-[11px] font-black uppercase tracking-wider">
           Video
         </span>
       </div>
@@ -2542,7 +2542,7 @@ const RecapCustomViewInner = ({
                     </span>
                     {!isClient && approvalMeta ? (
                       <span
-                        className="mono text-[10px]"
+                        className="mono text-[11px]"
                         style={{
                           letterSpacing: "0.1em",
                           color: "rgba(var(--spark-ink-rgb),0.55)",
@@ -5049,7 +5049,7 @@ const RecapCustomViewInner = ({
                                               }}
                                             >
                                               {isMovingThisFile ? (
-                                                <span className="text-[10px]">
+                                                <span className="text-[11px]">
                                                   …
                                                 </span>
                                               ) : (
@@ -5080,7 +5080,7 @@ const RecapCustomViewInner = ({
                                                 }}
                                               >
                                                 <div
-                                                  className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                                                  className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider"
                                                   style={{
                                                     color:
                                                       "var(--recap-muted, #5c6154)",
@@ -5134,7 +5134,7 @@ const RecapCustomViewInner = ({
                                                             {sectionName}
                                                           </span>
                                                           {isCurrent ? (
-                                                            <span className="inline-flex items-center gap-1 shrink-0 text-[10px] font-semibold">
+                                                            <span className="inline-flex items-center gap-1 shrink-0 text-[11px] font-semibold">
                                                               <Check
                                                                 size={11}
                                                                 strokeWidth={2.4}
@@ -5184,7 +5184,7 @@ const RecapCustomViewInner = ({
                                           >
                                             {isDeletingFile &&
                                             deletingFileId === file.id ? (
-                                              <span className="text-[10px]">…</span>
+                                              <span className="text-[11px]">…</span>
                                             ) : (
                                               <Trash2 className="h-3.5 w-3.5" />
                                             )}
@@ -5216,7 +5216,7 @@ const RecapCustomViewInner = ({
                                             style={faint}
                                           >
                                             <FileText className="h-8 w-8" />
-                                            <span className="text-[10px] font-semibold uppercase tracking-wider">
+                                            <span className="text-[11px] font-semibold uppercase tracking-wider">
                                               {isPdf
                                                 ? "PDF"
                                                 : (
@@ -5533,7 +5533,7 @@ const RecapCustomViewInner = ({
           <div className="space-y-4">
             <div>
               <p
-                className="mono text-[10px] mb-1"
+                className="mono text-[11px] mb-1"
                 style={{ letterSpacing: "0.16em", color: "var(--spark-orange)" }}
               >
                 SEND BACK FOR RETAKE
@@ -5919,7 +5919,7 @@ const RecapCustomViewInner = ({
               className="spark-card p-5 sm:p-6 order-1 w-full xl:order-2 xl:w-[min(42%,32rem)] xl:shrink-0 xl:sticky xl:top-4"
             >
               <p
-                className="mono text-[10px] mb-4"
+                className="mono text-[11px] mb-4"
                 style={{ letterSpacing: "0.18em", color: "var(--recap-muted, #5c6154)" }}
               >
                 PHOTOS · {flatImages.length}

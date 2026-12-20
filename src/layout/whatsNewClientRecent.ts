@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20s90",
+    date: "December 20, 2026",
+    title: "More Legible Labels & Smoother Decimal Entry Across Billing and Recaps",
+    items: [
+      "Easier-to-read labels across Spark — Raised the smallest badges and captions on recaps, receipts, calendars, brand comparison tables, and request forms to a clearer, more legible size.",
+      "Smoother decimal entry on international keyboards — Numeric fields across billing, receipts, recap numbers, and search filters now accept comma decimals cleanly alongside standard periods.",
+    ],
+  },
+  {
     id: "2026-12-19s86",
     date: "December 19, 2026",
     title: "Clearer Mobile Readability, Unified AI Chat Styling & Smoother Loading",

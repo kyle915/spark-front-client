@@ -1,5 +1,6 @@
 import { useState } from "react";
 import SparkOverlay from "@/shared/SparkOverlay";
+import { parseLocaleNumber } from "@/utils";
 
 /**
  * Admin modal that posts an event's job to the PUBLIC BA job board so
@@ -82,23 +83,22 @@ export default function PostToBoardModal({
 
   // Both numeric fields must parse to a positive, finite number before
   // the primary button enables — mirrors the backend's Float! contract.
-  const rateNum = Number(rate);
-  const hoursNum = Number(hours);
-  const rateValid = rate.trim() !== "" && Number.isFinite(rateNum) && rateNum > 0;
-  const hoursValid =
-    hours.trim() !== "" && Number.isFinite(hoursNum) && hoursNum > 0;
+  const rateNum = parseLocaleNumber(rate);
+  const hoursNum = parseLocaleNumber(hours);
+  const rateValid = rateNum !== null && rateNum > 0;
+  const hoursValid = hoursNum !== null && hoursNum > 0;
   const canSubmit = rateValid && hoursValid && !submitting;
 
   const submit = async () => {
-    if (!canSubmit) return;
+    if (!canSubmit || rateNum === null || hoursNum === null) return;
     setSubmitting(true);
     setError(null);
     try {
       const data = await postGql<PostEventToBoardResponse>(POST_EVENT_TO_BOARD, {
         input: {
           eventId,
-          hourlyRate: Number(rate),
-          totalHours: Number(hours),
+          hourlyRate: rateNum,
+          totalHours: hoursNum,
           uniformNotes: notes.trim() || null,
         },
       });
@@ -186,10 +186,9 @@ export default function PostToBoardModal({
                   HOURLY RATE ($) *
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min="0"
-                  step="0.01"
+                  autoComplete="off"
                   value={rate}
                   onChange={(e) => setRate(e.target.value)}
                   placeholder="e.g. 25"
@@ -216,10 +215,9 @@ export default function PostToBoardModal({
                   TOTAL HOURS *
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min="0"
-                  step="0.25"
+                  autoComplete="off"
                   value={hours}
                   onChange={(e) => setHours(e.target.value)}
                   placeholder="e.g. 4"

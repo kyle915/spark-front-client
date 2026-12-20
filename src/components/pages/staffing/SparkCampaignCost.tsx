@@ -38,6 +38,7 @@ import {
 } from "@/store/reportingPeriodStore";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
 import { inputColorScheme } from "@/theme/inputColorScheme";
+import { parseLocaleNumber } from "@/utils";
 import { clientLivePublicUrl } from "@/utils/publicHosts";
 
 /**
@@ -315,11 +316,8 @@ const Inner: React.FC<{
     const map = new Map<string, BrandRowFinance>();
     for (const r of rows) {
       const rawOverride = revenueOverrides[r.tenantId];
-      const parsedOverride =
-        rawOverride !== undefined && rawOverride.trim() !== ""
-          ? parseFloat(rawOverride)
-          : NaN;
-      if (r.billableRevenue == null && !Number.isNaN(parsedOverride)) {
+      const parsedOverride = parseLocaleNumber(rawOverride);
+      if (r.billableRevenue == null && parsedOverride !== null) {
         const margin = parsedOverride - r.totalCost;
         const marginPct =
           parsedOverride > 0 ? (margin / parsedOverride) * 100 : null;
@@ -1119,8 +1117,9 @@ const Inner: React.FC<{
                       </>
                     ) : (
                       <input
-                        type="number"
+                        type="text"
                         inputMode="decimal"
+                        autoComplete="off"
                         placeholder="No rate card"
                         aria-label={`Manual revenue override for ${r.tenantName}`}
                         value={revenueOverrides[r.tenantId] ?? ""}
@@ -1431,8 +1430,9 @@ const Inner: React.FC<{
                         </div>
                       ) : (
                         <input
-                          type="number"
+                          type="text"
                           inputMode="decimal"
+                          autoComplete="off"
                           placeholder="No rate card"
                           aria-label={`Manual revenue override for ${r.tenantName}`}
                           value={revenueOverrides[r.tenantId] ?? ""}

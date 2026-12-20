@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20s90o",
+    date: "December 20, 2026",
+    title: "Resilient Photo Capture, Distance Warning Filter & Type-Safety Hardening",
+    staffOnly: true,
+    items: [
+      "Fewer unreadable photo drops on mobile — Check-in now snapshots picked photos into memory immediately and retries readability once before flagging a file unreadable, protecting Android and iCloud uploads from temporary read errors.",
+      "Distance warnings filter in System Health — Added a calm Distance warnings filter pill with live counts inside Check-in signals so staff can spot mis-pinned venues quickly without mixing them into critical failures.",
+      "Comma-decimal & 11px parity plus backend error-path fixes — Upgraded all 11 remaining decimal inputs to locale-aware text fields, cleared 163 sub-11px labels across the 8 largest views, and fixed latent unbound exception imports in AI alias matching and ambassador group services.",
+    ],
+  },
+  {
     id: "2026-12-19s89o",
     date: "December 19, 2026",
     title: "Field Reliability Upgrades, Geofence Signals & Second-Shift Labels",
@@ -1032,6 +1043,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-20s90o",
+  "2026-12-20s90",
   "2026-12-19s89o",
   "2026-12-19s88o",
   "2026-12-19s87o",

@@ -69,6 +69,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { apiOrigin } from "@/api/httpClient";
+import { parseLocaleNumber } from "@/utils";
 import { invoicePublicUrl } from "@/utils/publicHosts";
 import {
   ROLLUP_WINDOW_PRESETS,
@@ -254,7 +255,19 @@ const newLine = (): DraftLine => ({
   eventId: null,
 });
 
-const lineAmount = (l: DraftLine): number => computeDraftLineAmount(l);
+const parseDraftNum = (raw: string | null | undefined): number =>
+  parseLocaleNumber(raw) ?? 0;
+
+const normalizeDraftNum = (raw: string): string => {
+  const parsed = parseLocaleNumber(raw);
+  return parsed == null ? "" : String(parsed);
+};
+
+const lineAmount = (l: DraftLine): number =>
+  computeDraftLineAmount({
+    quantity: normalizeDraftNum(l.quantity),
+    unitPrice: normalizeDraftNum(l.unitPrice),
+  });
 
 const LineItemEditor: React.FC<{
   lines: DraftLine[];
@@ -268,8 +281,11 @@ const LineItemEditor: React.FC<{
   const add = () => onChange([...lines, newLine()]);
 
   const { subtotal, taxPct, taxAmount, total } = computeDraftInvoiceTotals(
-    lines,
-    taxRate,
+    lines.map((l) => ({
+      quantity: normalizeDraftNum(l.quantity),
+      unitPrice: normalizeDraftNum(l.unitPrice),
+    })),
+    normalizeDraftNum(taxRate),
   );
 
   return (
@@ -359,10 +375,9 @@ const LineItemEditor: React.FC<{
                   Qty
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="any"
-                  min="0"
+                  autoComplete="off"
                   value={l.quantity}
                   onChange={(e) => update(l.key, { quantity: e.target.value })}
                   placeholder="1"
@@ -380,10 +395,9 @@ const LineItemEditor: React.FC<{
                   Unit price
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.01"
-                  min="0"
+                  autoComplete="off"
                   value={l.unitPrice}
                   onChange={(e) => update(l.key, { unitPrice: e.target.value })}
                   placeholder="0.00"
@@ -520,7 +534,10 @@ const InvoiceFormModal: React.FC<{
     if (inFlight) return;
 
     const filled = lines.filter(
-      (l) => l.description.trim() || num(l.quantity) || num(l.unitPrice),
+      (l) =>
+        l.description.trim() ||
+        parseDraftNum(l.quantity) ||
+        parseDraftNum(l.unitPrice),
     );
     if (filled.length === 0) {
       showAlert("Add at least one line item.", "warning");
@@ -533,16 +550,17 @@ const InvoiceFormModal: React.FC<{
     }
 
     const taxTrimmed = taxRate.trim();
-    const taxNum = taxTrimmed === "" ? undefined : Number(taxTrimmed);
-    if (taxNum !== undefined && !Number.isFinite(taxNum)) {
+    const taxNum =
+      taxTrimmed === "" ? undefined : parseLocaleNumber(taxTrimmed);
+    if (taxNum === null) {
       showAlert("Tax rate must be a number (e.g. 8.5).", "warning");
       return;
     }
 
     const lineItems = filled.map((l) => ({
       description: l.description.trim(),
-      quantity: num(l.quantity),
-      unitPrice: num(l.unitPrice),
+      quantity: parseDraftNum(l.quantity),
+      unitPrice: parseDraftNum(l.unitPrice),
       eventId: l.eventId || null,
     }));
 
@@ -650,10 +668,9 @@ const InvoiceFormModal: React.FC<{
             </Field>
             <Field label="Tax rate (%)">
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.01"
-                min="0"
+                autoComplete="off"
                 value={taxRate}
                 onChange={(e) => setTaxRate(e.target.value)}
                 placeholder="0"

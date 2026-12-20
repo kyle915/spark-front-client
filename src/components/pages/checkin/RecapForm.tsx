@@ -33,6 +33,10 @@ const VoiceConflictRow = lazy(() =>
 const VoiceFilledMark = lazy(() =>
   import("./VoiceRecapCard").then((m) => ({ default: m.VoiceFilledMark })),
 );
+import {
+  ensureFileReadableWithRetry,
+  materializePickedFile,
+} from "./photoReadRetry";
 import { PHOTO_CAP } from "./photoCap";
 import {
   AUTO_RETRY_DELAYS_MS,
@@ -1230,7 +1234,13 @@ export default function RecapForm({
   // Upload one photo, keyed by its stable id.
   const uploadOne = async (id: string, original: File, alreadyPrepared = false) => {
     try {
-      if (!(await fileIsReadable(original))) {
+      const readCheck = await ensureFileReadableWithRetry(
+        original,
+        fileIsReadable,
+        materializePickedFile,
+      );
+      if (!photosRef.current.some((ph) => ph.id === id)) return;
+      if (!readCheck.ok) {
         cancelAutoRetry(id);
         patchPhoto(id, {
           state: "failed",
@@ -1244,16 +1254,20 @@ export default function RecapForm({
             origin: apiOrigin(),
             code,
             kind: "photo_upload_failed",
-            detail: `file_unreadable (${original.size}B ${original.type || "unknown"})`,
+            detail: `file_unreadable (${readCheck.file.size}B ${readCheck.file.type || "unknown"})`,
             session: token,
           });
         }
         void deleteDraftPhotoFiles(code, token, [id]);
         return;
       }
+      const readableOriginal = readCheck.file;
+      if (readCheck.recovered && readableOriginal !== original) {
+        patchPhoto(id, { file: readableOriginal });
+      }
       const { file } = alreadyPrepared
-        ? { file: original }
-        : await prepareOne(id, original);
+        ? { file: readableOriginal }
+        : await prepareOne(id, readableOriginal);
       if (!photosRef.current.some((ph) => ph.id === id)) return;
       // Short-circuit immediately when offline: stage bytes straight into the
       // IndexedDB offline queue instead of burning 3×20s fetch timeouts.
@@ -1505,9 +1519,17 @@ export default function RecapForm({
     // still sees the true remaining room.
     photosRef.current = [...photosRef.current, ...batch];
     setPhotos(photosRef.current);
-    // Uploads start first (or stage directly to IndexedDB if offline);
-    // quality/duplicate assessment runs alongside and merges its warnings in.
-    const uploads = batch.map((ph) => uploadOne(ph.id, ph.file));
+    // Snapshot picked files into RAM right away so Android content:// grants
+    // cannot be revoked mid-upload. Update photosRef synchronously first so a
+    // second library pick mid-upload still sees the true remaining room.
+    const uploads = batch.map(async (ph) => {
+      const ready = await materializePickedFile(ph.file);
+      if (!photosRef.current.some((p) => p.id === ph.id)) return;
+      if (ready !== ph.file) {
+        patchPhoto(ph.id, { file: ready });
+      }
+      await uploadOne(ph.id, ready);
+    });
     void assessPhotos(batch);
     await Promise.all(uploads);
   };

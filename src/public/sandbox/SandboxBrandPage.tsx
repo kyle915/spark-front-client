@@ -846,7 +846,7 @@ export const SandboxBrandPage: React.FC = () => {
                         </p>
                       </div>
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
                         style={s.osaRatePct >= 85 ? OK_PILL : WARN_PILL}
                       >
                         OSA {s.osaRatePct}%
@@ -855,13 +855,13 @@ export const SandboxBrandPage: React.FC = () => {
 
                     <div className="grid grid-cols-3 gap-2 text-xs pt-1">
                       <div>
-                        <span className="block text-[10px]" style={META}>
+                        <span className="block text-[11px]" style={META}>
                           Conversion
                         </span>
                         <strong className="tab-num">{s.conversionPct}%</strong>
                       </div>
                       <div>
-                        <span className="block text-[10px]" style={META}>
+                        <span className="block text-[11px]" style={META}>
                           POS Lift
                         </span>
                         <strong className="tab-num" style={{ color: "#2b4c08" }}>
@@ -869,7 +869,7 @@ export const SandboxBrandPage: React.FC = () => {
                         </strong>
                       </div>
                       <div>
-                        <span className="block text-[10px]" style={META}>
+                        <span className="block text-[11px]" style={META}>
                           Price
                         </span>
                         <strong className="tab-num">
@@ -1041,7 +1041,7 @@ export const SandboxBrandPage: React.FC = () => {
                           </td>
                           <td className="py-2.5 px-2">
                             <span
-                              className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                              className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                               style={
                                 s.latestStatus === "on_shelf"
                                   ? OK_PILL
@@ -1062,7 +1062,7 @@ export const SandboxBrandPage: React.FC = () => {
                           <td className="py-2.5 px-2 tab-num">
                             {drift ? (
                               <span
-                                className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                                className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                                 style={drift.isDrift ? WARN_PILL : OK_PILL}
                               >
                                 {drift.deltaPct > 0 ? "+" : ""}
@@ -1076,7 +1076,7 @@ export const SandboxBrandPage: React.FC = () => {
                             <div className="flex flex-wrap gap-1">
                               {s.missingTagVisits > 0 && (
                                 <span
-                                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                                  className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                                   style={WARN_PILL}
                                 >
                                   Missing tag ({s.missingTagVisits})
@@ -1084,7 +1084,7 @@ export const SandboxBrandPage: React.FC = () => {
                               )}
                               {s.oosGapVisits > 0 && (
                                 <span
-                                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                                  className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                                   style={WARN_PILL}
                                 >
                                   OOS gap ({s.oosGapVisits})
@@ -1092,7 +1092,7 @@ export const SandboxBrandPage: React.FC = () => {
                               )}
                               {s.competitorPromo && (
                                 <span
-                                  className="px-2 py-0.5 rounded-full text-[10px]"
+                                  className="px-2 py-0.5 rounded-full text-[11px]"
                                   style={SOFT}
                                 >
                                   {s.competitorPromo}
@@ -1186,7 +1186,7 @@ export const SandboxBrandPage: React.FC = () => {
                               {c.mentionCount} mentions
                             </span>
                             <span
-                              className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                              className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                               style={{
                                 background: badge.bg,
                                 color: badge.color,
@@ -1302,7 +1302,7 @@ export const SandboxBrandPage: React.FC = () => {
                     Brand Visual Studio · Complete Meadowlark Pack
                   </h2>
                   <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold mono"
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold mono"
                     style={OK_PILL}
                   >
                     Instant Demo · Pre-Generated
@@ -1357,7 +1357,7 @@ export const SandboxBrandPage: React.FC = () => {
                     </h3>
                   </div>
                   <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                     style={SOFT}
                   >
                     640×640 Transparent PNG
@@ -1431,13 +1431,13 @@ export const SandboxBrandPage: React.FC = () => {
                         }}
                       />
                       <span
-                        className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-semibold"
+                        className="absolute top-2 left-2 px-2 py-0.5 rounded text-[11px] font-semibold"
                         style={{ background: "rgba(20,22,15,0.78)", color: "#ffffff" }}
                       >
                         Phone Photo
                       </span>
                       <span
-                        className="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-semibold"
+                        className="absolute top-2 right-2 px-2 py-0.5 rounded text-[11px] font-semibold"
                         style={{ background: "rgba(43,76,8,0.88)", color: "#ffffff" }}
                       >
                         Studio Cutout
@@ -1525,7 +1525,7 @@ export const SandboxBrandPage: React.FC = () => {
                     </h3>
                   </div>
                   <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                     style={OK_PILL}
                   >
                     Offline-Cached in Check-In
@@ -1630,7 +1630,7 @@ export const SandboxBrandPage: React.FC = () => {
                     </h3>
                   </div>
                   <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                     style={SOFT}
                   >
                     12-Facing Brand Block
@@ -1732,7 +1732,7 @@ export const SandboxBrandPage: React.FC = () => {
                 </p>
                 <div className="grid grid-cols-3 gap-2.5">
                   <div className="rounded-lg p-3" style={SOFT}>
-                    <span className="text-[10px] block" style={META}>
+                    <span className="text-[11px] block" style={META}>
                       Demo Week Lift
                     </span>
                     <strong className="display text-xl tab-num" style={{ color: "#2b4c08" }}>
@@ -1740,7 +1740,7 @@ export const SandboxBrandPage: React.FC = () => {
                     </strong>
                   </div>
                   <div className="rounded-lg p-3" style={SOFT}>
-                    <span className="text-[10px] block" style={META}>
+                    <span className="text-[11px] block" style={META}>
                       Post-Demo Halo
                     </span>
                     <strong className="display text-xl tab-num" style={{ color: "#2b4c08" }}>
@@ -1748,7 +1748,7 @@ export const SandboxBrandPage: React.FC = () => {
                     </strong>
                   </div>
                   <div className="rounded-lg p-3" style={SOFT}>
-                    <span className="text-[10px] block" style={META}>
+                    <span className="text-[11px] block" style={META}>
                       Shelf OSA
                     </span>
                     <strong className="display text-xl tab-num">
@@ -1771,7 +1771,7 @@ export const SandboxBrandPage: React.FC = () => {
                         </p>
                       </div>
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
                         style={OK_PILL}
                       >
                         {w.posCoverageLabel}
@@ -1824,7 +1824,7 @@ export const SandboxBrandPage: React.FC = () => {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               <div className="rounded-lg p-3" style={SOFT}>
-                <span className="block text-[10px]" style={META}>
+                <span className="block text-[11px]" style={META}>
                   Conversion
                 </span>
                 <strong className="display text-lg tab-num">
@@ -1832,7 +1832,7 @@ export const SandboxBrandPage: React.FC = () => {
                 </strong>
               </div>
               <div className="rounded-lg p-3" style={SOFT}>
-                <span className="block text-[10px]" style={META}>
+                <span className="block text-[11px]" style={META}>
                   POS Lift
                 </span>
                 <strong className="display text-lg tab-num" style={{ color: "#2b4c08" }}>
@@ -1840,7 +1840,7 @@ export const SandboxBrandPage: React.FC = () => {
                 </strong>
               </div>
               <div className="rounded-lg p-3" style={SOFT}>
-                <span className="block text-[10px]" style={META}>
+                <span className="block text-[11px]" style={META}>
                   OSA %
                 </span>
                 <strong className="display text-lg tab-num">
@@ -1848,7 +1848,7 @@ export const SandboxBrandPage: React.FC = () => {
                 </strong>
               </div>
               <div className="rounded-lg p-3" style={SOFT}>
-                <span className="block text-[10px]" style={META}>
+                <span className="block text-[11px]" style={META}>
                   Retail Price
                 </span>
                 <strong className="display text-lg tab-num">
@@ -1932,7 +1932,7 @@ export const SandboxBrandPage: React.FC = () => {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="mono text-[10px] uppercase tracking-wider" style={META}>
+                <p className="mono text-[11px] uppercase tracking-wider" style={META}>
                   Ask Spark · Sandbox Mode
                 </p>
                 <h2 className="display text-xl font-bold mt-0.5">

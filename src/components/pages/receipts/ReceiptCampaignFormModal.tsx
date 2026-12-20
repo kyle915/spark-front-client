@@ -11,6 +11,7 @@ import type { CreateReceiptCampaignMutation as CreateReceiptCampaignMutationType
 import { UpdateReceiptCampaignMutation } from "@/api/mutations/UpdateReceiptCampaignMutation";
 import type { UpdateReceiptCampaignMutation as UpdateReceiptCampaignMutationType } from "@api/mutations/__generated__/UpdateReceiptCampaignMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import { parseLocaleNumber } from "@/utils";
 import { receiptCampaignPublicUrl } from "@/utils/publicHosts";
 import { inkRgba } from "@/theme/chartInk";
 import { InkSwitch } from "@/motion/InkSwitch";
@@ -209,16 +210,18 @@ const CampaignFormModal: React.FC<CampaignFormModalProps> = ({
     }
     // Reward is sent as a Float (dollars). Leave undefined if blank so the
     // server keeps its default / existing value.
-    const rewardNum = reward.trim() === "" ? undefined : Number(reward.trim());
-    if (rewardNum !== undefined && !Number.isFinite(rewardNum)) {
+    const rewardNum =
+      reward.trim() === "" ? undefined : parseLocaleNumber(reward);
+    if (rewardNum === null) {
       showAlert("Reward amount must be a number (e.g. 5 or 5.00).", "warning");
       return;
     }
     // Budget cap is an optional Float (dollars). Blank clears it (null);
     // a non-numeric value is rejected.
     const budgetTrimmed = budgetCap.trim();
-    const budgetNum = budgetTrimmed === "" ? undefined : Number(budgetTrimmed);
-    if (budgetNum !== undefined && !Number.isFinite(budgetNum)) {
+    const budgetNum =
+      budgetTrimmed === "" ? undefined : parseLocaleNumber(budgetTrimmed);
+    if (budgetNum === null) {
       showAlert(
         "Budget cap must be a number (e.g. 500 or 500.00).",
         "warning",
@@ -337,10 +340,9 @@ const CampaignFormModal: React.FC<CampaignFormModalProps> = ({
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Reward amount ($)">
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.01"
-                  min="0"
+                  autoComplete="off"
                   value={reward}
                   onChange={(e) => setReward(e.target.value)}
                   placeholder="5.00"
@@ -360,10 +362,9 @@ const CampaignFormModal: React.FC<CampaignFormModalProps> = ({
 
             <Field label="Budget cap ($, optional)">
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.01"
-                min="0"
+                autoComplete="off"
                 value={budgetCap}
                 onChange={(e) => setBudgetCap(e.target.value)}
                 placeholder="Total to spend on this campaign — leave blank for no cap."

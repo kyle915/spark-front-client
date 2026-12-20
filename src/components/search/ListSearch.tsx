@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { fetchQuery, useRelayEnvironment } from "react-relay";
 import FilterChips from "@/components/filters/FilterChips";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { parseLocaleNumber } from "@/utils";
 import { ListSearchQuery } from "@/api/queries/ListSearchQuery";
 import type {
   ListSearchQuery as ListSearchQueryType,
@@ -87,6 +88,7 @@ export default function ListSearch({
   const id = `list-search-${list}`;
   const [question, setQuestion] = useState("");
   const [filter, setFilter] = useState<ListFilter>(EMPTY_LIST_FILTER);
+  const [conditionDrafts, setConditionDrafts] = useState<Record<number, string>>({});
   const [boxesOpen, setBoxesOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
@@ -125,6 +127,7 @@ export default function ListSearch({
     latest.current += 1;
     setLoading(false);
     setFilter(EMPTY_LIST_FILTER);
+    setConditionDrafts({});
     setResult(null);
     setNotice("");
     setQuestion("");
@@ -148,6 +151,7 @@ export default function ListSearch({
     }
     setResult(found);
     setFilter(filterFromServer(found.filter));
+    setConditionDrafts({});
   };
 
   const ask = async (event: FormEvent) => {
@@ -179,6 +183,7 @@ export default function ListSearch({
     }
     const read = filterFromServer(found.filter);
     setFilter(read);
+    setConditionDrafts({});
     setResult(found);
     if (isEmptyFilter(read)) setBoxesOpen(true);
   };
@@ -196,6 +201,16 @@ export default function ListSearch({
       ...prev,
       conditions: prev.conditions.map((c, i) => (i === index ? { ...c, ...patch } : c)),
     }));
+  const dropConditionDraft = (index: number) =>
+    setConditionDrafts((prev) => {
+      const next: Record<number, string> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        const idx = Number(k);
+        if (idx < index) next[idx] = v;
+        else if (idx > index) next[idx - 1] = v;
+      }
+      return next;
+    });
 
   const chips = filterChips(filter, list, isClient);
   const inputClass = "w-full text-sm rounded-xl px-3 py-2";
@@ -267,7 +282,10 @@ export default function ListSearch({
         chips={chips}
         disabled={loading}
         onEdit={editChip}
-        onRemove={(key) => void searchWith(withoutChip(filter, key))}
+        onRemove={(key) => {
+          if (key.startsWith("cond:")) dropConditionDraft(Number(key.slice(5)));
+          void searchWith(withoutChip(filter, key));
+        }}
       />
 
       {result && result.ignored.length > 0 && !notice ? (
@@ -440,18 +458,28 @@ export default function ListSearch({
                 </select>
                 <input
                   aria-label="Number"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min={0}
-                  step="any"
-                  value={Number.isFinite(c.value) ? c.value : ""}
-                  onChange={(e) => setCondition(i, { value: Number(e.target.value) })}
+                  autoComplete="off"
+                  value={
+                    conditionDrafts[i] ??
+                    (Number.isFinite(c.value) ? String(c.value) : "")
+                  }
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setConditionDrafts((prev) => ({ ...prev, [i]: raw }));
+                    const parsed = parseLocaleNumber(raw);
+                    setCondition(i, { value: parsed ?? Number.NaN });
+                  }}
                   className="text-sm rounded-xl px-3 py-2 w-28"
                   style={fieldStyle}
                 />
                 <button
                   type="button"
-                  onClick={() => setFilter((prev) => withoutChip(prev, `cond:${i}`))}
+                  onClick={() => {
+                    dropConditionDraft(i);
+                    setFilter((prev) => withoutChip(prev, `cond:${i}`));
+                  }}
                   className="text-[13px] underline"
                   style={{ ...meta, background: "transparent" }}
                 >
