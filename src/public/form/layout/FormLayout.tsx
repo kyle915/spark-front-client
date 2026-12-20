@@ -80,6 +80,8 @@ export default function SparkFormLayout({
     >
       {loading && (
         <div
+          role="status"
+          aria-label="Loading form"
           className="fixed inset-0 z-50 flex items-center justify-center"
           style={{ background: "rgba(246, 246, 242, 0.72)" }}
         >
@@ -111,16 +113,17 @@ export default function SparkFormLayout({
             }}
           />
           <span
-            className="hidden sm:inline mono text-[10px] ml-3"
+            aria-hidden="true"
+            className="hidden sm:inline mono text-[11px] ml-3"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-text-meta, rgba(20, 22, 15, 0.45))",
+              color: "var(--spark-text-meta, rgba(20, 22, 15, 0.70))",
             }}
           >
             /
           </span>
           <span
-            className="hidden sm:inline mono text-[10px] font-semibold ml-2"
+            className="hidden sm:inline mono text-[11px] font-semibold ml-2"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",

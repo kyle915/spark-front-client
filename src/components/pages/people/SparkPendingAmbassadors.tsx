@@ -282,7 +282,7 @@ const Inner: React.FC = () => {
         style={{ color: "var(--spark-text-meta)" }}
       >
         <p
-          className="mono text-[10px]"
+          className="mono text-[11px]"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-text-meta)",
@@ -493,7 +493,7 @@ const Inner: React.FC = () => {
                           {name}
                         </p>
                         <span
-                          className="mono text-[10px] shrink-0"
+                          className="mono text-[11px] shrink-0"
                           style={{
                             letterSpacing: "0.06em",
                             color: "var(--spark-text-secondary)",
@@ -503,7 +503,7 @@ const Inner: React.FC = () => {
                         </span>
                       </div>
                       <p
-                        className="mono text-[10px] mt-0.5 m-0"
+                        className="mono text-[11px] mt-0.5 m-0"
                         style={{
                           letterSpacing: "0.14em",
                           color: "var(--spark-text-meta)",
@@ -624,7 +624,7 @@ const Inner: React.FC = () => {
                         <div>
                           <p style={{ color: "var(--spark-text)" }}>{name}</p>
                           <p
-                            className="mono text-[10px] mt-0.5"
+                            className="mono text-[11px] mt-0.5"
                             style={{
                               letterSpacing: "0.14em",
                               color: "var(--spark-text-meta)",

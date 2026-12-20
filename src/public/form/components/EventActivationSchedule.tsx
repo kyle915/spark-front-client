@@ -1,4 +1,4 @@
-import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
+import { TIME_SLOTS } from "@/components/inputs/timeSlots";
 import {
   BA_COUNT_MAX,
   BA_COUNT_MIN,
@@ -50,7 +50,7 @@ export default function EventActivationSchedule({
         >
           <div className="flex items-center justify-between gap-2">
             <span
-              className="mono text-[10px] font-semibold"
+              className="mono text-[11px] font-semibold"
               style={{
                 letterSpacing: "0.14em",
                 color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
@@ -62,7 +62,7 @@ export default function EventActivationSchedule({
               <button
                 type="button"
                 onClick={() => onChange(slots.filter((_, i) => i !== index))}
-                className="mono text-[10px] font-semibold inline-flex items-center min-h-[44px] px-2 -mr-2 cursor-pointer"
+                className="mono text-[11px] font-semibold inline-flex items-center min-h-[44px] px-2 -mr-2 cursor-pointer"
                 style={{
                   letterSpacing: "0.14em",
                   color: "var(--spark-flag-ink, #a8340f)",
@@ -88,24 +88,50 @@ export default function EventActivationSchedule({
               />
             </div>
             <div>
-              <label className={labelClass}>Start time *</label>
-              <TimeSlotSelect
+              <label className={labelClass} htmlFor={`visit-start-${index}`}>
+                Start time *
+              </label>
+              <select
+                id={`visit-start-${index}`}
                 value={slot.startTime}
-                onChange={(startTime) => update(index, { startTime })}
+                onChange={(e) => update(index, { startTime: e.target.value })}
                 style={inputStyle}
                 className={inputClassName}
-                aria-label={`Start time for visit ${index + 1}`}
-              />
+              >
+                {(TIME_SLOTS.some((s) => s.value === slot.startTime)
+                  ? TIME_SLOTS
+                  : slot.startTime
+                    ? [{ value: slot.startTime, label: `${slot.startTime} (custom)` }, ...TIME_SLOTS]
+                    : TIME_SLOTS
+                ).map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
-              <label className={labelClass}>End time *</label>
-              <TimeSlotSelect
+              <label className={labelClass} htmlFor={`visit-end-${index}`}>
+                End time *
+              </label>
+              <select
+                id={`visit-end-${index}`}
                 value={slot.endTime}
-                onChange={(endTime) => update(index, { endTime })}
+                onChange={(e) => update(index, { endTime: e.target.value })}
                 style={inputStyle}
                 className={inputClassName}
-                aria-label={`End time for visit ${index + 1}`}
-              />
+              >
+                {(TIME_SLOTS.some((s) => s.value === slot.endTime)
+                  ? TIME_SLOTS
+                  : slot.endTime
+                    ? [{ value: slot.endTime, label: `${slot.endTime} (custom)` }, ...TIME_SLOTS]
+                    : TIME_SLOTS
+                ).map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </div>
@@ -115,7 +141,7 @@ export default function EventActivationSchedule({
         onClick={() =>
           onChange([...slots, blankVisitSlot(slots[slots.length - 1])])
         }
-        className="mono text-[10px] font-semibold inline-flex items-center min-h-[44px] px-2 -ml-2 cursor-pointer"
+        className="mono text-[11px] font-semibold inline-flex items-center min-h-[44px] px-2 -ml-2 cursor-pointer"
         style={{ letterSpacing: "0.14em", color: "var(--spark-text, #14160f)" }}
       >
         + Add another date

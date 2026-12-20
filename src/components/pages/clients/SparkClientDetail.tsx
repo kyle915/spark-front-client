@@ -213,7 +213,7 @@ const ClientStakeholdersBody: React.FC<{
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <p
-            className="mono text-[10px]"
+            className="mono text-[11px]"
             style={{
               letterSpacing: "0.16em",
               color: "var(--spark-text-meta)",
@@ -302,7 +302,7 @@ const ClientStakeholdersBody: React.FC<{
                       type="button"
                       disabled={busy}
                       onClick={() => void handleResend(u)}
-                      className="mono text-[10px] px-2.5 py-1 rounded-lg transition"
+                      className="mono text-[11px] px-2.5 py-1 rounded-lg transition"
                       style={{
                         letterSpacing: "0.12em",
                         border: "1px solid var(--spark-border)",
@@ -440,7 +440,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     <div className="space-y-6 max-w-7xl">
       <Link
         to="/clients"
-        className="mono text-[10px] inline-flex items-center gap-1"
+        className="mono text-[11px] inline-flex items-center gap-1"
         style={{
           letterSpacing: "0.16em",
           color: "var(--spark-text-meta)",
@@ -587,7 +587,7 @@ export default function SparkClientDetail() {
           </p>
           <Link
             to="/clients"
-            className="mono text-[10px] inline-flex items-center gap-1"
+            className="mono text-[11px] inline-flex items-center gap-1"
             style={{
               letterSpacing: "0.16em",
               color: "var(--spark-ok-ink)",

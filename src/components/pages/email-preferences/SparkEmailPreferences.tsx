@@ -306,7 +306,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span
-                className="mono text-[10px] uppercase tracking-[0.14em] font-semibold"
+                className="mono text-[11px] uppercase tracking-[0.14em] font-semibold"
                 style={META}
               >
                 US States ({states.length === 0 ? "All" : `${states.length} selected`})
@@ -397,7 +397,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
             style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
           >
             <span
-              className="block mono text-[10px] uppercase tracking-[0.14em] font-semibold"
+              className="block mono text-[11px] uppercase tracking-[0.14em] font-semibold"
               style={META}
             >
               Retailers / Chains (
@@ -822,7 +822,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                 </span>
                 {detectedProvider !== "unknown" ? (
                   <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -970,7 +970,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold">{w.name}</span>
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                         style={{
                           background: "var(--spark-info-bg, var(--spark-surface))",
                           color: "var(--spark-info-ink, var(--spark-text))",
@@ -980,7 +980,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                         {providerLabel}
                       </span>
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                         style={
                           w.isActive
                             ? {

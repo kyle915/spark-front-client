@@ -1,5 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { CheckCircle2, Send } from "lucide-react";
+import {
+  inkOnAccent,
+  safeButtonAccent,
+} from "@/components/pages/checkin/checkinStyles";
 import { pitchApiOrigin } from "./pitchDeckTypes";
 
 type BuyerIntent = "sample_cases" | "expansion_doors" | "buyer_call";
@@ -52,6 +56,22 @@ export function BuyerNextStepCard({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
+  const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const selectedAccentBg = safeButtonAccent(accentHex);
+  const selectedAccentInk = inkOnAccent(selectedAccentBg);
+
+  const handleRadioKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      nextIdx = (idx + 1) % INTENT_OPTIONS.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      nextIdx = (idx - 1 + INTENT_OPTIONS.length) % INTENT_OPTIONS.length;
+    }
+    if (nextIdx === null) return;
+    e.preventDefault();
+    setIntent(INTENT_OPTIONS[nextIdx].value);
+    radioRefs.current[nextIdx]?.focus();
+  };
 
   const activeIntent =
     INTENT_OPTIONS.find((opt) => opt.value === intent) ?? INTENT_OPTIONS[0];
@@ -167,20 +187,25 @@ export function BuyerNextStepCard({
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5" noValidate>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Request type">
-              {INTENT_OPTIONS.map((opt) => {
+              {INTENT_OPTIONS.map((opt, idx) => {
                 const selected = intent === opt.value;
                 return (
                   <button
                     key={opt.value}
+                    ref={(el) => {
+                      radioRefs.current[idx] = el;
+                    }}
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    tabIndex={selected ? 0 : -1}
                     onClick={() => setIntent(opt.value)}
-                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer"
+                    onKeyDown={(e) => handleRadioKeyDown(e, idx)}
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-2"
                     style={{
-                      background: selected ? accentHex : "#f6f6f2",
-                      color: selected ? "#ffffff" : ink,
-                      border: `1px solid ${selected ? accentHex : border}`,
+                      background: selected ? selectedAccentBg : "#f6f6f2",
+                      color: selected ? selectedAccentInk : ink,
+                      border: `1px solid ${selected ? selectedAccentBg : border}`,
                     }}
                   >
                     {opt.label}
@@ -201,7 +226,7 @@ export function BuyerNextStepCard({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Jordan Rivera"
-                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
                     background: "#fafaf7",
                     border: `1px solid ${border}`,
@@ -221,7 +246,7 @@ export function BuyerNextStepCard({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="jordan@retailer.com"
-                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
                     background: "#fafaf7",
                     border: `1px solid ${border}`,
@@ -240,7 +265,7 @@ export function BuyerNextStepCard({
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
                   placeholder="Whole Foods Market"
-                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
                     background: "#fafaf7",
                     border: `1px solid ${border}`,
@@ -259,7 +284,7 @@ export function BuyerNextStepCard({
                   value={storesCount}
                   onChange={(e) => setStoresCount(e.target.value)}
                   placeholder="e.g. 45 stores / Northeast region"
-                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
                     background: "#fafaf7",
                     border: `1px solid ${border}`,
@@ -279,7 +304,7 @@ export function BuyerNextStepCard({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={activeIntent.placeholder}
-                className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-y"
+                className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1 resize-y"
                 style={{
                   background: "#fafaf7",
                   border: `1px solid ${border}`,

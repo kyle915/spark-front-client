@@ -51,7 +51,7 @@ export default function PublicDeadLink({
             className="mono text-xs font-semibold uppercase mb-2"
             style={{
               letterSpacing: "0.2em",
-              color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))",
+              color: "var(--spark-text-meta, rgba(20, 22, 15, 0.70))",
             }}
           >
             {eyebrow}
@@ -73,14 +73,14 @@ export default function PublicDeadLink({
           </p>
           <p
             className="text-sm leading-relaxed"
-            style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.64))" }}
+            style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.70))" }}
           >
             {nextStep}
           </p>
         </div>
         <p
           className="mt-6 text-center text-xs"
-          style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.56))" }}
+          style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.70))" }}
         >
           Questions?{" "}
           <a

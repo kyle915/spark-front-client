@@ -82,6 +82,10 @@ import {
 } from "./spendAmount";
 import { useAuthStore } from "@/store/authStore";
 import { useAdoptRecordTenant } from "@/hooks/useAdoptRecordTenant";
+import { RecapReviewChecksQuery } from "@/api/queries/RecapReviewChecksQuery";
+import type { RecapReviewChecksQuery as RecapReviewChecksQueryType } from "@api/queries/__generated__/RecapReviewChecksQuery.graphql";
+import { reviewCheckCounts, withoutStaffOnlyChecks } from "./reviewCheckDisplay";
+import { recapConversionChip, type RecapKpiRow } from "@/shared/sparkStat";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { RecapStoreLink } from "@/components/store/StoreLinks";
 import {
@@ -274,6 +278,31 @@ const PushToPlanButton = lazy(() => import("@/field/PushToPlanButton"));
  * Isolated non-blocking loader for tenant FileRecapCategoriesQuery so initial
  * custom recap render never waterfalls behind upload-category metadata.
  */
+const RecapReviewFlagCountSync: React.FC<{
+  recapId: string;
+  isCustom: boolean;
+  conversion: RecapKpiRow;
+  onCountChange: (count: number) => void;
+}> = ({ recapId, isCustom, conversion, onCountChange }) => {
+  const data = useLazyLoadQuery<RecapReviewChecksQueryType>(
+    RecapReviewChecksQuery,
+    { recapId, isCustom },
+    { fetchPolicy: "store-or-network" },
+  );
+  const { isAdmin, canToggleRole } = useSparkRole();
+  const isStaff = isAdmin && canToggleRole;
+  const flagged = useMemo(() => {
+    const checks = withoutStaffOnlyChecks(data?.recapReviewChecks, isStaff);
+    const counts = reviewCheckCounts(checks);
+    const conv = recapConversionChip(conversion);
+    return counts.flagged + (conv.status === "flag" ? 1 : 0);
+  }, [data, isStaff, conversion]);
+  useEffect(() => {
+    onCountChange(flagged);
+  }, [flagged, onCountChange]);
+  return null;
+};
+
 const FileRecapCategoriesLoader: React.FC<{
   tenantId: string;
   onLoaded: (options: FileRecapCategoryOption[]) => void;
@@ -2302,6 +2331,33 @@ const RecapCustomViewInner = ({
   const [isZipping, setIsZipping] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [staffReviewOpen, setStaffReviewOpen] = useState(false);
+  const [activeReviewFlagCount, setActiveReviewFlagCount] = useState(0);
+  useEffect(() => {
+    setActiveReviewFlagCount(0);
+  }, [recap?.id]);
+  const reviewConversionRow = useMemo<RecapKpiRow>(
+    () => ({
+      requestType: null,
+      recapType: recapTypeForRow(
+        recap?.recapType,
+        recap?.customRecapTemplate?.name,
+      ),
+      engagements: recap?.totalEngagements ?? null,
+      consumersSampled: recap?.consumersSampled ?? null,
+      productsSold: recap?.soldUnits ?? null,
+      isDryDemo: recap?.isDryDemo ?? null,
+      peopleEngaged: recap?.peopleEngaged ?? null,
+    }),
+    [
+      recap?.recapType,
+      recap?.customRecapTemplate?.name,
+      recap?.totalEngagements,
+      recap?.consumersSampled,
+      recap?.soldUnits,
+      recap?.isDryDemo,
+      recap?.peopleEngaged,
+    ],
+  );
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
   const moreActionsRef = useRef<HTMLDivElement | null>(null);
   useDismissableLayer(moreActionsOpen, () => setMoreActionsOpen(false), moreActionsRef, {
@@ -2851,18 +2907,7 @@ const RecapCustomViewInner = ({
               <RecapReviewChecks
                 recapId={recap.id}
                 isCustom={true}
-                conversion={{
-                  requestType: null,
-                  recapType: recapTypeForRow(
-                    recap.recapType,
-                    recap.customRecapTemplate?.name,
-                  ),
-                  engagements: recap.totalEngagements,
-                  consumersSampled: recap.consumersSampled,
-                  productsSold: recap.soldUnits,
-                  isDryDemo: recap.isDryDemo,
-                  peopleEngaged: recap.peopleEngaged,
-                }}
+                conversion={reviewConversionRow}
               />
             </Suspense>
           )}
@@ -2922,10 +2967,39 @@ const RecapCustomViewInner = ({
                   className="divide-y border-t"
                   style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
                 >
-                  <div className="p-4">
+                  <ErrorBoundary fallback={null}>
                     <Suspense fallback={null}>
-                      <RecapQualityPanel recapId={recap.id} isCustom={true} />
+                      <RecapReviewFlagCountSync
+                        recapId={recap.id}
+                        isCustom={true}
+                        conversion={reviewConversionRow}
+                        onCountChange={setActiveReviewFlagCount}
+                      />
                     </Suspense>
+                  </ErrorBoundary>
+                  <div className="p-4 space-y-2">
+                    <div
+                      data-review-warnings={activeReviewFlagCount}
+                      className={
+                        activeReviewFlagCount > 0
+                          ? "rounded-[18px] ring-1 ring-amber-500/35 opacity-95"
+                          : undefined
+                      }
+                    >
+                      <Suspense fallback={null}>
+                        <RecapQualityPanel recapId={recap.id} isCustom={true} />
+                      </Suspense>
+                    </div>
+                    {activeReviewFlagCount > 0 ? (
+                      <p
+                        className="text-xs m-0 px-1 font-medium"
+                        style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
+                      >
+                        Photo &amp; fields completeness score — {activeReviewFlagCount}{" "}
+                        active review check{activeReviewFlagCount === 1 ? "" : "s"} above
+                        still need a look.
+                      </p>
+                    ) : null}
                   </div>
                   <div className="p-4">
                     <Suspense fallback={null}>
@@ -2937,6 +3011,7 @@ const RecapCustomViewInner = ({
                       <RecapAiQaCard
                         recapId={recap.id}
                         isCustom={true}
+                        activeFlagCount={activeReviewFlagCount}
                         presentPhotoCategories={flatImages
                           .map((f) => f.fileRecapCategory?.name ?? "")
                           .filter(Boolean)}
@@ -2963,6 +3038,15 @@ const RecapCustomViewInner = ({
           <div className="spark-card p-4 sm:p-5">
             <div className="flex items-start justify-between flex-wrap gap-3">
               <div>
+                <p
+                  className="mono text-xs uppercase font-semibold mb-1.5 m-0"
+                  style={{
+                    letterSpacing: "0.14em",
+                    color: "var(--recap-muted, #5c6154)",
+                  }}
+                >
+                  Recap Detail
+                </p>
                 {((!isClient && recap.customRecapTemplate?.name) ||
                   recap.late ||
                   recap.incomplete ||

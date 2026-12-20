@@ -527,9 +527,9 @@ const ReceiptUpload: React.FC = () => {
 };
 
 const LABEL_CLS =
-  "block text-xs font-medium text-[#4a4e42] mb-1.5";
+  "block text-xs font-medium text-recap-muted mb-1.5";
 const CONTROL_CLS =
-  "w-full rounded-lg border border-[#dcddd5] bg-white px-3 py-2.5 text-base text-[#14160f] focus:outline-none focus:border-[#14160f]";
+  "w-full rounded-lg border border-spark-border bg-white px-3 py-2.5 text-base text-recap-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text/20 focus-visible:border-recap-text";
 
 const Field: React.FC<{
   label: string;

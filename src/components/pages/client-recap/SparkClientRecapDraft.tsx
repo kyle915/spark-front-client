@@ -988,8 +988,19 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
   const building = draft?.status === "building";
   useEffect(() => {
     if (!building) return;
-    const timer = window.setInterval(() => void load(), BUILD_POLL_MS);
-    return () => window.clearInterval(timer);
+    const poll = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void load();
+    };
+    const timer = window.setInterval(poll, BUILD_POLL_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [building, load]);
 
   const current: DraftText = useMemo(

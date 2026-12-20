@@ -1,7 +1,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ArrowLeft } from "lucide-react";
 
 import Layout from "@/layout/Layout";
@@ -32,17 +32,36 @@ type GoalFormValues = {
   firstTimeBuyersGoal: string;
 };
 
-const parseOptionalInt = (value: string) => {
-  const trimmed = value?.trim();
-  if (!trimmed) return null;
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isNaN(parsed) ? null : parsed;
+const parseOptionalInt = (
+  value: string,
+): { value: number | null; error?: string } => {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return { value: null };
+  const parsed = parseLocaleNumber(trimmed);
+  if (parsed === null || !Number.isFinite(parsed)) {
+    return { value: null, error: "must be a valid whole number." };
+  }
+  if (!Number.isInteger(parsed)) {
+    return { value: null, error: "must be a whole number (no decimals)." };
+  }
+  return { value: parsed };
 };
 
-const parseOptionalFloat = (value: string) => parseLocaleNumber(value);
+const parseOptionalFloat = (
+  value: string,
+): { value: number | null; error?: string } => {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return { value: null };
+  const parsed = parseLocaleNumber(trimmed);
+  if (parsed === null || !Number.isFinite(parsed)) {
+    return { value: null, error: "must be a valid number." };
+  }
+  return { value: parsed };
+};
 
 const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
   const { showAlert } = useAlertStore();
+  const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [commitSetGoals, isMutationInFlight] =
     useMutation<SetGoalsMutationType>(SetGoalsMutation);
@@ -55,7 +74,7 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
 
   const defaultYear = String(new Date().getFullYear());
 
-  const { control, handleSubmit } = useForm<GoalFormValues>({
+  const { control, handleSubmit, reset } = useForm<GoalFormValues>({
     defaultValues: {
       userId: null,
       year: defaultYear,
@@ -88,9 +107,30 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
       return;
     }
 
-    const year = Number.parseInt(values.year, 10);
-    if (Number.isNaN(year)) {
-      showAlert("Year must be a valid number", "error");
+    const parsedYear = parseLocaleNumber(values.year);
+    if (parsedYear === null || !Number.isFinite(parsedYear) || !Number.isInteger(parsedYear)) {
+      showAlert("Year must be a valid whole number.", "error");
+      return;
+    }
+    const year = parsedYear;
+
+    const eventTarget = parseOptionalInt(values.eventTargetGoal);
+    const consumerSampling = parseOptionalInt(values.consumerSamplingGoal);
+    const brandAwareness = parseOptionalFloat(values.brandAwarenessGoal);
+    const purchaseIntent = parseOptionalFloat(values.purchaseIntentGoal);
+    const femaleParticipation = parseOptionalFloat(values.femaleParticipationGoal);
+    const firstTimeBuyers = parseOptionalInt(values.firstTimeBuyersGoal);
+
+    const fieldError =
+      (eventTarget.error && `Event Target Goal ${eventTarget.error}`) ||
+      (consumerSampling.error && `Consumer Sampling Goal ${consumerSampling.error}`) ||
+      (brandAwareness.error && `Brand Awareness Goal ${brandAwareness.error}`) ||
+      (purchaseIntent.error && `Purchase Intent Goal ${purchaseIntent.error}`) ||
+      (femaleParticipation.error && `Female Participation Goal ${femaleParticipation.error}`) ||
+      (firstTimeBuyers.error && `First-Time Buyers Goal ${firstTimeBuyers.error}`) ||
+      null;
+    if (fieldError) {
+      showAlert(fieldError, "error");
       return;
     }
 
@@ -103,14 +143,12 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
               tenantId,
               userId,
               year,
-              eventTargetGoal: parseOptionalInt(values.eventTargetGoal),
-              consumerSamplingGoal: parseOptionalInt(values.consumerSamplingGoal),
-              brandAwarenessGoal: parseOptionalFloat(values.brandAwarenessGoal),
-              purchaseIntentGoal: parseOptionalFloat(values.purchaseIntentGoal),
-              femaleParticipationGoal: parseOptionalFloat(
-                values.femaleParticipationGoal,
-              ),
-              firstTimeBuyersGoal: parseOptionalInt(values.firstTimeBuyersGoal),
+              eventTargetGoal: eventTarget.value,
+              consumerSamplingGoal: consumerSampling.value,
+              brandAwarenessGoal: brandAwareness.value,
+              purchaseIntentGoal: purchaseIntent.value,
+              femaleParticipationGoal: femaleParticipation.value,
+              firstTimeBuyersGoal: firstTimeBuyers.value,
             },
           },
           onCompleted: (_response, errors) => {
@@ -118,6 +156,8 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
               showAlert(errors[0]?.message ?? "Error creating goals", "error");
             } else {
               showAlert("Goals created successfully", "success");
+              reset();
+              navigate("/goals/list");
             }
             resolve();
           },
@@ -180,11 +220,13 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
                 label="Year *"
                 placeholder="e.g. 2026"
                 type="number"
+                step="1"
                 rules={{
                   required: "Year is required",
                   validate: (value) => {
-                    const parsed = Number.parseInt(value ?? "", 10);
-                    if (Number.isNaN(parsed)) return "Year must be a valid number";
+                    const parsed = parseLocaleNumber(value ?? "");
+                    if (parsed === null || !Number.isFinite(parsed)) return "Year must be a valid number";
+                    if (!Number.isInteger(parsed)) return "Year must be a whole number (no decimals)";
                     if (parsed < 2000) return "Year must be 2000 or later";
                     if (parsed > 2100) return "Year must be 2100 or earlier";
                     return true;
@@ -198,6 +240,7 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
                 label="Event Target Goal"
                 placeholder="e.g. 120"
                 type="number"
+                step="1"
               />
 
               <FormInputText
@@ -206,6 +249,7 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
                 label="Consumer Sampling Goal"
                 placeholder="e.g. 500"
                 type="number"
+                step="1"
               />
 
               <FormInputText
@@ -241,6 +285,7 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
                 label="First-Time Buyers Goal"
                 placeholder="e.g. 80"
                 type="number"
+                step="1"
               />
             </div>
           </section>

@@ -1,8 +1,10 @@
 import React, { lazy, Suspense, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, RotateCw, Search } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
@@ -60,6 +62,40 @@ const FINANCE_STATUS_TABS = [
 function formatExceptionTypeLabel(raw: string): string {
   const clean = raw.replace(/_/g, " ").trim();
   return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : "Exception";
+}
+
+const OPERATIONAL_NOTICE_KIND_LABELS: Record<string, string> = {
+  duplicate_photo: "Duplicate photo",
+  short_clock: "Short check-in",
+  short_check_in: "Short check-in",
+};
+
+function formatOperationalNoticeKind(raw: string): string {
+  const key = raw.trim().toLowerCase();
+  return OPERATIONAL_NOTICE_KIND_LABELS[key] ?? formatExceptionTypeLabel(raw);
+}
+
+function formatOperationalNoticeStatus(raw: string): string {
+  const clean = raw.replace(/_/g, " ").trim();
+  return clean
+    ? clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase()
+    : "Open";
+}
+
+function operationalNoticeTarget(notice: {
+  kind: string;
+  eventId?: string | number | null;
+}): { to: string; label: string } | null {
+  if (/receipt|photo|duplicate|proof|expense/i.test(notice.kind)) {
+    return { to: "/receipt-checks", label: "Review in Receipt checks" };
+  }
+  if (notice.eventId) {
+    return {
+      to: `/event/view/${encodeURIComponent(notice.eventId)}`,
+      label: "Open event",
+    };
+  }
+  return null;
 }
 
 function formatSeverityLabel(raw: string): string {
@@ -1219,20 +1255,37 @@ const FinanceBody: React.FC<{
               Short check-ins and duplicate activation photos stay visible for ops coaching without blocking financial reconciliation.
             </p>
           </div>
-          {q.operationalNotices.map((n) => (
-            <div
-              key={n.id}
-              className="px-5 py-3 flex items-center justify-between gap-2 text-xs"
-            >
-              <span>
-                <strong className="mono mr-2">{n.kind}</strong>
-                {n.detail}
-              </span>
-              <span className="mono text-xs shrink-0" style={META}>
-                {n.status}
-              </span>
-            </div>
-          ))}
+          {q.operationalNotices.map((n) => {
+            const target = operationalNoticeTarget(n);
+            return (
+              <div
+                key={n.id}
+                className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs min-w-0"
+              >
+                <span className="min-w-0 break-words">
+                  <strong className="font-semibold mr-2">
+                    {formatOperationalNoticeKind(n.kind)}
+                  </strong>
+                  {n.detail}
+                  {target ? (
+                    <>
+                      {" "}
+                      <Link
+                        to={target.to}
+                        className="font-medium underline underline-offset-2 whitespace-nowrap"
+                        style={{ color: "var(--spark-sky, var(--spark-text))" }}
+                      >
+                        {target.label}
+                      </Link>
+                    </>
+                  ) : null}
+                </span>
+                <span className="text-xs font-medium shrink-0" style={META}>
+                  {formatOperationalNoticeStatus(n.status)}
+                </span>
+              </div>
+            );
+          })}
         </section>
       )}
     </div>
@@ -1245,19 +1298,21 @@ export const FinanceQueuePage: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState("");
   const [fetchKey, setFetchKey] = useState(0);
   return (
-    <Suspense fallback={<PanelSkeleton label="Loading finance exception queue" />}>
-      <FinanceBody
-        key={tenantId ?? "none"}
-        tenantId={tenantId ?? null}
-        statusFilter={statusFilter}
-        setStatusFilter={setStatusFilter}
-        typeFilter={typeFilter}
-        setTypeFilter={setTypeFilter}
-        fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
-        refreshKey={fetchKey}
-        bump={() => setFetchKey((k) => k + 1)}
-      />
-    </Suspense>
+    <ErrorBoundary key={`finance-queue-${tenantId ?? "none"}`}>
+      <Suspense fallback={<PanelSkeleton label="Loading finance exception queue" />}>
+        <FinanceBody
+          key={tenantId ?? "none"}
+          tenantId={tenantId ?? null}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          typeFilter={typeFilter}
+          setTypeFilter={setTypeFilter}
+          fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+          refreshKey={fetchKey}
+          bump={() => setFetchKey((k) => k + 1)}
+        />
+      </Suspense>
+    </ErrorBoundary>
   );
 };
 

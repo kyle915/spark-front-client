@@ -308,16 +308,35 @@ const Results: React.FC<{ filters: Filters }> = ({ filters }) => {
   );
 };
 
-class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class Boundary extends Component<
+  { children: ReactNode; onRetry?: () => void },
+  { failed: boolean }
+> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  handleRetry = () => {
+    this.setState({ failed: false });
+    this.props.onRetry?.();
+  };
   render() {
     return this.state.failed ? (
-      <p className="text-[14px]" style={meta}>
-        Couldn't load receipt checks. Try again in a moment.
-      </p>
+      <div
+        role="alert"
+        className="spark-card p-5 flex flex-wrap items-center justify-between gap-3"
+      >
+        <p className="text-[14px] m-0" style={meta}>
+          Couldn&apos;t load receipt checks right now.
+        </p>
+        <button
+          type="button"
+          onClick={this.handleRetry}
+          className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold cursor-pointer"
+        >
+          Retry
+        </button>
+      </div>
     ) : (
       this.props.children
     );
@@ -337,6 +356,7 @@ export default function SparkReceiptChecks() {
   const [kind, setKind] = useState("");
   const [unresolvedOnly, setUnresolvedOnly] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   const filters: Filters = {
     tenantId: allBrands ? null : tenantId,
@@ -471,9 +491,9 @@ export default function SparkReceiptChecks() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 min-w-0">
           <span className="text-xs font-medium" style={meta}>Flag kind</span>
-          <div className="overflow-x-auto max-w-full pb-0.5">
+          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto max-w-full pb-1 spark-scroll-fade">
             <LeafTabs
               size="sm"
               ariaLabel="Filter by flag kind"
@@ -485,7 +505,10 @@ export default function SparkReceiptChecks() {
         </div>
       </div>
 
-      <Boundary key={JSON.stringify(filters)}>
+      <Boundary
+        key={`${JSON.stringify(filters)}:${retryKey}`}
+        onRetry={() => setRetryKey((k) => k + 1)}
+      >
         <Suspense fallback={<PanelSkeleton label="Loading receipt checks" />}>
           <Results filters={filters} />
         </Suspense>

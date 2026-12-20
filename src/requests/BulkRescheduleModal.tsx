@@ -162,7 +162,7 @@ export const BulkRescheduleModal: React.FC<BulkRescheduleModalProps> = ({
         >
           <div>
             <p
-              className="mono text-[10px] mb-1 uppercase"
+              className="mono text-[11px] mb-1 uppercase"
               style={{
                 letterSpacing: "0.16em",
                 color: "var(--spark-text-meta)",
@@ -359,7 +359,7 @@ export const BulkRescheduleModal: React.FC<BulkRescheduleModalProps> = ({
                 <div>
                   <label
                     htmlFor="bulk-reschedule-delta"
-                    className="mono text-[10px] uppercase block mb-1.5"
+                    className="mono text-[11px] uppercase block mb-1.5"
                     style={{
                       letterSpacing: "0.14em",
                       color: "var(--spark-text-meta)",
@@ -399,7 +399,7 @@ export const BulkRescheduleModal: React.FC<BulkRescheduleModalProps> = ({
               <div>
                 <label
                   htmlFor="bulk-reschedule-target-date"
-                  className="mono text-[10px] uppercase block mb-1.5"
+                  className="mono text-[11px] uppercase block mb-1.5"
                   style={{
                     letterSpacing: "0.14em",
                     color: "var(--spark-text-meta)",
@@ -442,7 +442,7 @@ export const BulkRescheduleModal: React.FC<BulkRescheduleModalProps> = ({
             <div>
               <label
                 htmlFor="bulk-reschedule-reason"
-                className="mono text-[10px] uppercase block mb-1.5"
+                className="mono text-[11px] uppercase block mb-1.5"
                 style={{
                   letterSpacing: "0.14em",
                   color: "var(--spark-text-meta)",

@@ -49,7 +49,7 @@ const STUDIO = {
   border: "#e2e4d8",
   ink: "#14160f",
   muted: "#5c6154",
-  faint: "#7a7f70",
+  faint: "#5f6457",
 } as const;
 
 const DEFAULT_GROUP = "Field photos";
@@ -99,6 +99,9 @@ export function SharedPhotoGallerySheet({
     number | null
   >(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -112,12 +115,52 @@ export function SharedPhotoGallerySheet({
 
   useEffect(() => {
     if (!open || typeof document === "undefined") return;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const raf = window.requestAnimationFrame(() => {
+      closeButtonRef.current?.focus();
+    });
     return () => {
+      window.cancelAnimationFrame(raf);
       document.body.style.overflow = prevOverflow;
+      previousFocusRef.current?.focus();
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || internalLightboxIndex != null || typeof document === "undefined") {
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const root = dialogRef.current;
+      if (!root) return;
+      const focusables = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !root.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !root.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open, internalLightboxIndex]);
 
   const allGroups = useMemo(() => buildPhotoGalleryGroups(photos), [photos]);
 
@@ -201,6 +244,7 @@ export function SharedPhotoGallerySheet({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         className="relative flex flex-col w-full max-w-7xl mx-auto h-full overflow-hidden sm:rounded-2xl"
         style={{
           background: STUDIO.sheet,
@@ -219,10 +263,11 @@ export function SharedPhotoGallerySheet({
         >
           <div className="flex items-center gap-3 min-w-0">
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
               aria-label="Close photo gallery"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
               style={{
                 background: STUDIO.backdrop,
                 border: `1px solid ${STUDIO.border}`,
@@ -264,7 +309,7 @@ export function SharedPhotoGallerySheet({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search stores or captions…"
                   aria-label="Search gallery photos"
-                  className="pl-8 pr-3 py-1.5 rounded-lg text-xs focus:outline-none w-48 sm:w-56"
+                  className="pl-8 pr-3 py-1.5 rounded-lg text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1 w-48 sm:w-56"
                   style={{
                     background: STUDIO.surfaceSubtle,
                     border: `1px solid ${STUDIO.border}`,
@@ -331,7 +376,7 @@ export function SharedPhotoGallerySheet({
                   role="tab"
                   aria-selected={activeGroup === "all"}
                   onClick={() => setActiveGroup("all")}
-                  className="group shrink-0 w-[108px] text-left cursor-pointer focus:outline-none"
+                  className="group shrink-0 w-[108px] text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                 >
                   <div
                     className="w-[108px] h-[68px] rounded-lg overflow-hidden transition"
@@ -404,7 +449,7 @@ export function SharedPhotoGallerySheet({
                           prev === group.name ? "all" : group.name,
                         )
                       }
-                      className="group shrink-0 w-[108px] text-left cursor-pointer focus:outline-none"
+                      className="group shrink-0 w-[108px] text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                     >
                       <div
                         className="w-[108px] h-[68px] rounded-lg overflow-hidden transition"

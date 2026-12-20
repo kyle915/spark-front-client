@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { postGql } from "@/api/httpClient";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { isWalkupPlaceholderEmail } from "@/utils/clientSafeBaName";
 
 /**
  * BA activation panel — every ambassador booked on this workspace's events
@@ -192,7 +193,14 @@ const BaActivationPanel: React.FC = () => {
                     <td className="px-4 py-3">{fmtDate(r.nextShift)}</td>
                     <td className="px-4 py-3">{fmtDate(r.lastLogin)}</td>
                     <td className="px-4 py-3 text-right">
-                      {armed === r.email ? (
+                      {isWalkupPlaceholderEmail(r.email) ? (
+                        <span
+                          className="chip chip-muted"
+                          title="Walk-up check-in accounts use SMS only and do not have a routable email address."
+                        >
+                          Walk-up SMS only
+                        </span>
+                      ) : armed === r.email ? (
                         <span className="inline-flex items-center gap-2">
                           <span
                             className="text-xs"

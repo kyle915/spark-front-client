@@ -2,9 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import {
   ArrowDownToLine,
+  Check,
   ChevronDown,
+  Copy,
   Download,
   ImageDown,
+  Link2,
   Printer,
 } from "lucide-react";
 import { apiOrigin } from "@/api/httpClient";
@@ -51,9 +54,9 @@ import {
  *   {API_ORIGIN}/api/public/report/<token>/pdf  (application/pdf)
  *
  * Renders the SAME <CampaignReportView> the admin view uses, wrapped in
- * standalone spark-v2 dark chrome (the admin shell normally applies the
- * theme; a public page must set it itself). API_ORIGIN is derived from
- * VITE_GRAPHQL_ENDPOINT, exactly like CampaignUpload.tsx.
+ * Spark's light studio paper shell (`PublicPaperAppearanceGuard` +
+ * `RecapDocument page`). API_ORIGIN is derived from VITE_GRAPHQL_ENDPOINT,
+ * exactly like CampaignUpload.tsx.
  */
 
 type ApiError = { error: string; message: string };
@@ -85,8 +88,8 @@ function errorCopy(status: number, code: string, serverMessage?: string): string
   return serverMessage || "We couldn't load this report. Please try again.";
 }
 
-// Standalone dark chrome for the public surface — mirrors the public form
-// layout's near-black background + Spark mark, but self-contained.
+// Light studio paper shell for the public report surface (`RecapDocument page`
+// locked to `data-spark-mode="light"` via `PublicPaperAppearanceGuard`).
 const Shell: React.FC<{
   children: React.ReactNode;
   brandName?: string | null;
@@ -222,7 +225,18 @@ const PublicCampaignReport: React.FC = () => {
     useState<ReportSectionKey>("overview");
   const reportBodyRef = useRef<HTMLDivElement | null>(null);
   const [mobileExportOpen, setMobileExportOpen] = useState(false);
+  const [copiedMenuLink, setCopiedMenuLink] = useState(false);
+  const [copiedMenuBrief, setCopiedMenuBrief] = useState(false);
+  const menuLinkTimerRef = useRef<number | null>(null);
+  const menuBriefTimerRef = useRef<number | null>(null);
   const mobileExportRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (menuLinkTimerRef.current != null) window.clearTimeout(menuLinkTimerRef.current);
+      if (menuBriefTimerRef.current != null) window.clearTimeout(menuBriefTimerRef.current);
+    };
+  }, []);
   const [zipProgress, setZipProgress] = useState<{
     done: number;
     total: number;
@@ -667,32 +681,52 @@ const PublicCampaignReport: React.FC = () => {
                   boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
                 }}
               >
-                <div role="none">
-                  <CopyMorphButton
-                    text={shareUrl}
-                    label="Copy link"
-                    copiedLabel="Copied"
-                    className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      color: "var(--recap-text, #14160f)",
-                    }}
-                  />
-                </div>
-                <div role="none">
-                  <CopyMorphButton
-                    text={executiveBriefText}
-                    label="Copy brief"
-                    copiedLabel="Brief copied"
-                    className="w-full !justify-start px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2]"
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      color: "var(--recap-text, #14160f)",
-                    }}
-                  />
-                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMobileExportOpen(false);
+                    if (shareUrl && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                      void navigator.clipboard.writeText(shareUrl).then(() => {
+                        setCopiedMenuLink(true);
+                        if (menuLinkTimerRef.current != null) window.clearTimeout(menuLinkTimerRef.current);
+                        menuLinkTimerRef.current = window.setTimeout(() => setCopiedMenuLink(false), 1800);
+                      }).catch(() => {});
+                    }
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
+                  style={{ color: "var(--recap-text, #14160f)" }}
+                >
+                  {copiedMenuLink ? (
+                    <Check size={13} strokeWidth={1.75} aria-hidden />
+                  ) : (
+                    <Link2 size={13} strokeWidth={1.7} aria-hidden />
+                  )}
+                  <span>{copiedMenuLink ? "Copied" : "Copy link"}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMobileExportOpen(false);
+                    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                      void navigator.clipboard.writeText(executiveBriefText).then(() => {
+                        setCopiedMenuBrief(true);
+                        if (menuBriefTimerRef.current != null) window.clearTimeout(menuBriefTimerRef.current);
+                        menuBriefTimerRef.current = window.setTimeout(() => setCopiedMenuBrief(false), 1800);
+                      }).catch(() => {});
+                    }
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
+                  style={{ color: "var(--recap-text, #14160f)" }}
+                >
+                  {copiedMenuBrief ? (
+                    <Check size={13} strokeWidth={1.75} aria-hidden />
+                  ) : (
+                    <Copy size={13} strokeWidth={1.7} aria-hidden />
+                  )}
+                  <span>{copiedMenuBrief ? "Brief copied" : "Copy brief"}</span>
+                </button>
                 {report.events.length > 0 ? (
                   <button
                     type="button"
@@ -701,7 +735,7 @@ const PublicCampaignReport: React.FC = () => {
                       setMobileExportOpen(false);
                       handleDownloadActivationsCsv();
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                     style={{ color: "var(--recap-text, #14160f)" }}
                   >
                     <Download size={13} strokeWidth={1.7} aria-hidden />
@@ -717,7 +751,7 @@ const PublicCampaignReport: React.FC = () => {
                       setMobileExportOpen(false);
                       void handleDownloadPhotosZip();
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-60"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer disabled:opacity-60"
                     style={{ color: "var(--recap-text, #14160f)" }}
                   >
                     <ImageDown size={13} strokeWidth={1.7} aria-hidden />
@@ -735,7 +769,7 @@ const PublicCampaignReport: React.FC = () => {
                     setMobileExportOpen(false);
                     window.print();
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                   style={{ color: "var(--recap-text, #14160f)" }}
                 >
                   <Printer size={13} strokeWidth={1.7} aria-hidden />
@@ -771,7 +805,7 @@ const PublicCampaignReport: React.FC = () => {
       }
     >
       {jumpSections.length > 1
-        ? renderJumpPills("flex xl:hidden sticky top-14 z-20 overflow-x-auto py-2.5 -mt-1 mb-2 bg-[#f6f6f2]/95 backdrop-blur-sm")
+        ? renderJumpPills("flex xl:hidden sticky top-14 z-20 overflow-x-auto py-2.5 -mt-1 mb-2 bg-spark-bg/95 backdrop-blur-sm")
         : null}
       <div ref={reportBodyRef}>
         <CampaignReportView report={report} />

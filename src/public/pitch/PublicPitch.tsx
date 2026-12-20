@@ -461,7 +461,7 @@ function MiniSlidePreview({
               ))}
             </div>
           </div>
-          <div className="col-span-5 h-full rounded-[4px] overflow-hidden bg-[#14160f]">
+          <div className="col-span-5 h-full rounded-[4px] overflow-hidden bg-recap-text">
             <img
               src={coverImageUrl}
               alt=""
@@ -554,7 +554,7 @@ function MiniSlidePreview({
   if (slide.id === "shelf-concept") {
     if (shelfConceptImageUrl) {
       return (
-        <div className="h-10 w-full rounded-[4px] overflow-hidden bg-[#14160f]">
+        <div className="h-10 w-full rounded-[4px] overflow-hidden bg-recap-text">
           <img
             src={shelfConceptImageUrl}
             alt=""
@@ -780,7 +780,9 @@ export function PitchSlideFilmstrip({
                 aria-selected={active}
                 aria-current={active ? "step" : undefined}
                 onClick={() => onSelect(idx)}
-                className="shrink-0 w-[156px] sm:w-[168px] rounded-xl overflow-hidden text-left transition cursor-pointer flex flex-col focus:outline-none"
+                className={`shrink-0 w-[156px] sm:w-[168px] rounded-xl overflow-hidden text-left transition cursor-pointer flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${
+                  isDarkStage ? "focus-visible:ring-white/80" : "focus-visible:ring-recap-text"
+                }`}
                 style={{
                   background: "#ffffff",
                   border: active
@@ -946,6 +948,7 @@ const PublicPitch: React.FC = () => {
   const [presenting, setPresenting] = useState(false);
   const [projectorFilmstripOpen, setProjectorFilmstripOpen] = useState(false);
   const deckStageRef = useRef<HTMLDivElement | null>(null);
+  const prevFocusBeforePresentRef = useRef<HTMLElement | null>(null);
   const deckSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const enteredFullscreenRef = useRef(false);
 
@@ -1157,17 +1160,32 @@ const PublicPitch: React.FC = () => {
     }
   }, [presenting]);
 
-  const handleCopyLink = useCallback(async () => {
+  useEffect(() => {
+    if (!presenting || typeof document === "undefined") return;
+    prevFocusBeforePresentRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const raf = window.requestAnimationFrame(() => {
+      deckStageRef.current?.focus();
+    });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      document.body.style.overflow = prevOverflow;
+      prevFocusBeforePresentRef.current?.focus();
+    };
+  }, [presenting]);
+
+  const handleCopyLink = useCallback(async (): Promise<boolean> => {
     const shareUrl =
       typeof window !== "undefined" ? window.location.href : "";
+    if (!shareUrl || typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      return false;
+    }
     try {
-      if (
-        shareUrl &&
-        typeof navigator !== "undefined" &&
-        navigator.clipboard
-      ) {
-        await navigator.clipboard.writeText(shareUrl);
-      }
+      await navigator.clipboard.writeText(shareUrl);
       setCopiedLink(true);
       if (copyTimerRef.current != null) {
         window.clearTimeout(copyTimerRef.current);
@@ -1175,8 +1193,10 @@ const PublicPitch: React.FC = () => {
       copyTimerRef.current = window.setTimeout(() => {
         setCopiedLink(false);
       }, 1800);
+      return true;
     } catch {
       // Clipboard blocked
+      return false;
     }
   }, []);
 
@@ -3793,7 +3813,7 @@ const PublicPitch: React.FC = () => {
                       type="button"
                       role="menuitem"
                       onClick={() => void handleCopyLink()}
-                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
                       style={{ color: ink }}
                     >
                       <span className="inline-flex items-center gap-2">
@@ -3812,7 +3832,7 @@ const PublicPitch: React.FC = () => {
                         void handleCopyBrief();
                         setMoreOpen(false);
                       }}
-                      className="sm:hidden w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                      className="sm:hidden w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
                       style={{ color: ink }}
                     >
                       <span className="inline-flex items-center gap-2">
@@ -3835,7 +3855,7 @@ const PublicPitch: React.FC = () => {
                       csv,
                     );
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
                   style={{ color: ink }}
                 >
                   <FileSpreadsheet size={13} strokeWidth={1.85} />
@@ -3848,7 +3868,7 @@ const PublicPitch: React.FC = () => {
                     setMoreOpen(false);
                     window.print();
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
                   style={{ color: ink }}
                 >
                   <FileDown size={13} strokeWidth={1.85} />
@@ -3866,7 +3886,7 @@ const PublicPitch: React.FC = () => {
                     setViewMode("readout");
                     setMoreOpen(false);
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
                   style={{ color: ink }}
                 >
                   <span className="inline-flex items-center gap-2">
@@ -3884,7 +3904,7 @@ const PublicPitch: React.FC = () => {
                     setViewMode("deck");
                     setMoreOpen(false);
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
                   style={{ color: ink }}
                 >
                   <span className="inline-flex items-center gap-2">
@@ -3902,7 +3922,7 @@ const PublicPitch: React.FC = () => {
                     setViewMode("scroll");
                     setMoreOpen(false);
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
                   style={{ color: ink }}
                 >
                   <span className="inline-flex items-center gap-2">
@@ -5820,6 +5840,14 @@ const PublicPitch: React.FC = () => {
                     }
                   : undefined
               }
+              role={presenting ? "dialog" : undefined}
+              aria-modal={presenting ? true : undefined}
+              aria-label={
+                presenting
+                  ? `${data.title || brandDisplayName || "Buyer pitch deck"} presentation`
+                  : undefined
+              }
+              tabIndex={presenting ? -1 : undefined}
               data-testid={presenting ? "pitch-projector-stage" : undefined}
               data-presenting={presenting ? "true" : "false"}
               className={
@@ -6061,7 +6089,7 @@ const PublicPitch: React.FC = () => {
                                 setActiveSlide(slideIdx);
                                 setMobileSlideJumpOpen(false);
                               }}
-                              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition hover:bg-spark-bg cursor-pointer"
                               style={{
                                 background: isCurrent ? "#f4f5ef" : "transparent",
                                 color: ink,

@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import {
   CalendarPlus,
+  Check,
+  Copy,
   FileSpreadsheet,
   Images,
+  Link2,
   MoreHorizontal,
   Printer,
 } from "lucide-react";
@@ -25,6 +28,7 @@ import { RecapShareFieldSections } from "@/recap/RecapFieldRows";
 import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { formatMetaDate } from "@/public/program/PublicProgram";
 import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import {
   SharedPhotoGallerySheet,
@@ -34,7 +38,6 @@ import { RecapComments } from "./RecapComments";
 import type { RecapCommentItem } from "./recapCommentValidation";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
 import { RecapVideoPlayer } from "@/shared/RecapVideoPlayer";
-import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { DownloadRingButton } from "@/motion/FeedbackActionButton";
 import {
   buildRecapPhotosZipFilename,
@@ -250,16 +253,14 @@ function extractTopRecapSkuNames(recap: PublicRecapPayload): string[] {
 
 const fmtDate = (raw: string | null | undefined) => {
   if (!raw) return "—";
-  try {
-    return new Date(raw).toLocaleDateString("en-US", {
+  return (
+    formatMetaDate(raw, {
       weekday: "short",
       month: "short",
       day: "numeric",
       year: "numeric",
-    });
-  } catch {
-    return raw;
-  }
+    }) || raw
+  );
 };
 
 const PublicRecap: React.FC = () => {
@@ -296,7 +297,18 @@ const PublicRecap: React.FC = () => {
   const [photoCategory, setPhotoCategory] = useState<string>("all");
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [copiedMenuLink, setCopiedMenuLink] = useState(false);
+  const [copiedMenuBrief, setCopiedMenuBrief] = useState(false);
+  const menuLinkTimerRef = useRef<number | null>(null);
+  const menuBriefTimerRef = useRef<number | null>(null);
   const moreContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (menuLinkTimerRef.current != null) window.clearTimeout(menuLinkTimerRef.current);
+      if (menuBriefTimerRef.current != null) window.clearTimeout(menuBriefTimerRef.current);
+    };
+  }, []);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [playingVideo, setPlayingVideo] = useState<{
     url: string;
@@ -453,8 +465,8 @@ const PublicRecap: React.FC = () => {
     authorName: string;
     authorEmail: string;
     body: string;
-  }) => {
-    if (!commentsUrl) return;
+  }): Promise<boolean> => {
+    if (!commentsUrl) return false;
     setCommentBusy(true);
     setCommentError(null);
     try {
@@ -468,12 +480,14 @@ const PublicRecap: React.FC = () => {
         setCommentError(
           (json as ApiError).message || "Couldn't post your comment.",
         );
-        return;
+        return false;
       }
       const payload = (json as { recap?: PublicRecapPayload }).recap;
       if (payload) setRecap(payload);
+      return true;
     } catch {
       setCommentError("We couldn't post your comment. Check your connection and try again.");
+      return false;
     } finally {
       setCommentBusy(false);
     }
@@ -1122,36 +1136,54 @@ const PublicRecap: React.FC = () => {
                         boxShadow: "0 12px 28px rgba(20, 22, 15, 0.1)",
                       }}
                     >
-                      <div role="none">
-                        <CopyMorphButton
-                          text={shareUrl}
-                          label="Share"
-                          copiedLabel="Copied"
-                          iconSize={14}
-                          className="w-full !justify-start px-2.5 py-2 rounded-md text-xs font-medium text-left hover:bg-[#f6f6f2]"
-                          style={{
-                            background: "transparent",
-                            border: "none",
-                            color: "var(--recap-text, #14160f)",
-                          }}
-                          title="Copy public link to this recap"
-                        />
-                      </div>
-                      <div role="none">
-                        <CopyMorphButton
-                          text={recapBriefText}
-                          label="Copy Recap Brief"
-                          copiedLabel="Brief copied"
-                          iconSize={14}
-                          className="w-full !justify-start px-2.5 py-2 rounded-md text-xs font-medium text-left hover:bg-[#f6f6f2]"
-                          style={{
-                            background: "transparent",
-                            border: "none",
-                            color: "var(--recap-text, #14160f)",
-                          }}
-                          title="Copy a plain-text summary of this recap"
-                        />
-                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          if (shareUrl && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                            void navigator.clipboard.writeText(shareUrl).then(() => {
+                              setCopiedMenuLink(true);
+                              if (menuLinkTimerRef.current != null) window.clearTimeout(menuLinkTimerRef.current);
+                              menuLinkTimerRef.current = window.setTimeout(() => setCopiedMenuLink(false), 1800);
+                            }).catch(() => {});
+                          }
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
+                        style={{ color: "var(--recap-text, #14160f)" }}
+                        title="Copy public link to this recap"
+                      >
+                        {copiedMenuLink ? (
+                          <Check size={14} strokeWidth={1.85} aria-hidden />
+                        ) : (
+                          <Link2 size={14} strokeWidth={1.85} aria-hidden />
+                        )}
+                        <span>{copiedMenuLink ? "Copied" : "Share"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                            void navigator.clipboard.writeText(recapBriefText).then(() => {
+                              setCopiedMenuBrief(true);
+                              if (menuBriefTimerRef.current != null) window.clearTimeout(menuBriefTimerRef.current);
+                              menuBriefTimerRef.current = window.setTimeout(() => setCopiedMenuBrief(false), 1800);
+                            }).catch(() => {});
+                          }
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
+                        style={{ color: "var(--recap-text, #14160f)" }}
+                        title="Copy a plain-text summary of this recap"
+                      >
+                        {copiedMenuBrief ? (
+                          <Check size={14} strokeWidth={1.85} aria-hidden />
+                        ) : (
+                          <Copy size={14} strokeWidth={1.85} aria-hidden />
+                        )}
+                        <span>{copiedMenuBrief ? "Brief copied" : "Copy Recap Brief"}</span>
+                      </button>
                       <div
                         role="separator"
                         className="my-1"
@@ -1164,7 +1196,7 @@ const PublicRecap: React.FC = () => {
                           setMoreOpen(false);
                           handleExportRecapCsv();
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
                         style={{ color: "var(--recap-text, #14160f)" }}
                         title="Export recap metrics, SKUs, and field responses as CSV"
                       >
@@ -1180,7 +1212,7 @@ const PublicRecap: React.FC = () => {
                             setMoreOpen(false);
                             void handleDownloadPhotosZip();
                           }}
-                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-60"
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer disabled:opacity-60"
                           style={{ color: "var(--recap-text, #14160f)" }}
                           title="Download all recap photos as a single ZIP archive"
                         >
@@ -1197,7 +1229,7 @@ const PublicRecap: React.FC = () => {
                           setMoreOpen(false);
                           window.print();
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
                         style={{ color: "var(--recap-text, #14160f)" }}
                         title="Print a clean 1-page buyer summary"
                       >

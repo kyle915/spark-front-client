@@ -5,6 +5,7 @@ import { apiOrigin } from "@/api/httpClient";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
+import { formatMetaDate } from "@/public/program/PublicProgram";
 import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
 import { RecapDocument } from "@/recap/RecapDocument";
 import {
@@ -83,15 +84,7 @@ const formatMoney = (raw: string | null | undefined, currency: string): string =
 
 const formatDate = (raw: string | null | undefined): string => {
   if (!raw) return "—";
-  try {
-    return new Date(raw).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return raw;
-  }
+  return formatMetaDate(raw) || raw;
 };
 
 const statusBadgeStyle = (status: string): { label: string; bg: string; color: string; border: string } => {
@@ -173,7 +166,8 @@ const PublicInvoice: React.FC = () => {
   const [copiedAp, setCopiedAp] = useState(false);
   const [mobileExportOpen, setMobileExportOpen] = useState(false);
   const mobileExportRef = useRef<HTMLDivElement | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
+  const copyLinkTimerRef = useRef<number | null>(null);
+  const copyApTimerRef = useRef<number | null>(null);
 
   useDismissableLayer(
     mobileExportOpen,
@@ -184,7 +178,8 @@ const PublicInvoice: React.FC = () => {
 
   useEffect(() => {
     return () => {
-      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+      if (copyLinkTimerRef.current != null) window.clearTimeout(copyLinkTimerRef.current);
+      if (copyApTimerRef.current != null) window.clearTimeout(copyApTimerRef.current);
     };
   }, []);
 
@@ -306,16 +301,18 @@ const PublicInvoice: React.FC = () => {
   const badge = statusBadgeStyle(invoice.status);
   const currency = invoice.currency || "USD";
 
-  const handleCopyLink = async () => {
+  const handleCopyLink = async (): Promise<boolean> => {
     const shareUrl = typeof window !== "undefined" ? window.location.href : "";
-    if (!shareUrl) return;
+    if (!shareUrl) return false;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedLink(true);
-      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2000);
+      if (copyLinkTimerRef.current != null) window.clearTimeout(copyLinkTimerRef.current);
+      copyLinkTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2000);
+      return true;
     } catch {
       /* clipboard unavailable */
+      return false;
     }
   };
 
@@ -328,8 +325,8 @@ const PublicInvoice: React.FC = () => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedAp(true);
-      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopiedAp(false), 2000);
+      if (copyApTimerRef.current != null) window.clearTimeout(copyApTimerRef.current);
+      copyApTimerRef.current = window.setTimeout(() => setCopiedAp(false), 2000);
     } catch {
       /* clipboard unavailable */
     }
@@ -449,7 +446,7 @@ const PublicInvoice: React.FC = () => {
                         void handleCopyLink();
                         setMobileExportOpen(false);
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                       style={{ color: INK }}
                     >
                       {copiedLink ? (
@@ -466,7 +463,7 @@ const PublicInvoice: React.FC = () => {
                         void handleCopyApSummary();
                         setMobileExportOpen(false);
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                       style={{ color: INK }}
                     >
                       {copiedAp ? (
@@ -483,7 +480,7 @@ const PublicInvoice: React.FC = () => {
                         setMobileExportOpen(false);
                         handleDownloadLineItemsCsv();
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                       style={{ color: INK }}
                     >
                       <Download size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -496,7 +493,7 @@ const PublicInvoice: React.FC = () => {
                         setMobileExportOpen(false);
                         window.print();
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                       style={{ color: INK }}
                     >
                       <Printer size={13} strokeWidth={1.75} aria-hidden="true" />

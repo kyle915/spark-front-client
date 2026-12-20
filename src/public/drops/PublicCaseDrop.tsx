@@ -231,7 +231,10 @@ export const CaseDropCardView: React.FC<{
                       : null,
                     info.deliveryProof.note || null,
                     info.deliveryProof.confirmedAt
-                      ? new Date(info.deliveryProof.confirmedAt).toLocaleString()
+                      ? (() => {
+                          const d = new Date(info.deliveryProof.confirmedAt);
+                          return Number.isNaN(d.getTime()) ? null : d.toLocaleString();
+                        })()
                       : null,
                   ]
                     .filter(Boolean)
@@ -447,7 +450,7 @@ export const CaseDropCardView: React.FC<{
 
           <p
             className="text-[11px] text-center m-0"
-            style={{ color: "#7a7f70" }}
+            style={{ color: "#5f6457" }}
           >
             No account or login needed · Powered by Spark
           </p>

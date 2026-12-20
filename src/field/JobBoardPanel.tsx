@@ -688,7 +688,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                         {gig.dateLabel} · <span className="font-normal text-spark-meta">{gig.timeLabel}</span>
                       </p>
                       {kindLabel ? (
-                        <span className="mono text-[10px] px-2 py-0.5 rounded-full bg-spark-surface-2 text-spark-secondary border border-spark-hairline">
+                        <span className="mono text-[11px] px-2 py-0.5 rounded-full bg-spark-surface-2 text-spark-secondary border border-spark-hairline">
                           {kindLabel}
                         </span>
                       ) : null}
@@ -699,7 +699,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                       ) : null}
                     </div>
                     <p className="text-sm text-spark-text m-0 mt-0.5">{gig.venue}</p>
-                    <p className="mono text-[10px] tracking-[0.12em] text-spark-meta mt-0.5 m-0">
+                    <p className="mono text-[11px] tracking-[0.12em] text-spark-meta mt-0.5 m-0">
                       {[gig.market, gig.typeLabel].filter(Boolean).join(" · ").toUpperCase()}
                       {gig.requestCode ? (
                         <>
@@ -784,7 +784,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                     style={{ borderColor: "var(--spark-warn-border)" }}
                   >
                     <p
-                      className="mono text-[10px] font-semibold tracking-[0.14em] m-0"
+                      className="mono text-[11px] font-semibold tracking-[0.14em] m-0"
                       style={{ color: "var(--spark-warn-badge-ink)" }}
                     >
                       BACKUP WAITLIST ({waitlistEntries.length || gig.waitlistCount})
@@ -854,7 +854,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                   <p className="text-sm text-spark-text">
                     {startsOnLabel(p.startsOn)} · {p.name}
                   </p>
-                  <p className="mono text-[10px] tracking-[0.12em] text-spark-meta mt-0.5">
+                  <p className="mono text-[11px] tracking-[0.12em] text-spark-meta mt-0.5">
                     {[p.market, `${p.openShifts} BA${p.openShifts === 1 ? "" : "s"}`].filter(Boolean).join(" · ").toUpperCase()}{" "}
                     ·{" "}
                     <a href={p.requestUrl} className="underline text-spark-secondary hover:text-spark-text">

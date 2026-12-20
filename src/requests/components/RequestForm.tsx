@@ -18,6 +18,7 @@ import {
   resolveTimezoneIdByCoordinates,
   resolveTimezoneIdByDate,
   getCoordinatesByCity,
+  parseLocaleNumber,
 } from "@/utils";
 
 import { useMutation } from "react-relay/hooks";
@@ -1866,8 +1867,18 @@ export default function RequestForm({
                 control={control}
                 label="Table Size"
                 placeholder="Enter table size"
-                type="number"
-                rules={{ required: "Table Size is required" }}
+                type="text"
+                inputMode="decimal"
+                rules={{
+                  required: "Table Size is required",
+                  validate: (value) => {
+                    const parsed = parseLocaleNumber(String(value ?? ""));
+                    if (parsed == null || parsed <= 0) {
+                      return "Enter a valid positive table size";
+                    }
+                    return true;
+                  },
+                }}
               />
             )}
           </div>

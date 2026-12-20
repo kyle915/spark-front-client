@@ -2385,7 +2385,7 @@ export default function FieldMarketing() {
                         <span>· {row.activityLabel}</span>
                         {row.setupDay ? (
                           <span
-                            className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                            className="inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold"
                             style={{
                               color: "var(--spark-warn-badge-ink)",
                               background: "var(--spark-warn-badge-bg)",
@@ -2428,7 +2428,7 @@ export default function FieldMarketing() {
                   {/* Planned/logged metric grid */}
                   <div className="grid grid-cols-4 gap-1.5 rounded-lg p-2 bg-spark-surface-2 border border-spark-hairline tabular-nums">
                     <div>
-                      <span className="block text-[10px] uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-[11px] uppercase tracking-[0.06em] text-spark-meta">
                         Cans
                       </span>
                       <span
@@ -2444,7 +2444,7 @@ export default function FieldMarketing() {
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[10px] uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-[11px] uppercase tracking-[0.06em] text-spark-meta">
                         Pours
                       </span>
                       <span
@@ -2460,7 +2460,7 @@ export default function FieldMarketing() {
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[10px] uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-[11px] uppercase tracking-[0.06em] text-spark-meta">
                         Cases
                       </span>
                       <span
@@ -2476,7 +2476,7 @@ export default function FieldMarketing() {
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[10px] uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-[11px] uppercase tracking-[0.06em] text-spark-meta">
                         Emails
                       </span>
                       <span

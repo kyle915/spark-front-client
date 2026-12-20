@@ -87,7 +87,7 @@ const LinkedSheetIntegrationPanel: React.FC = () => {
     <div className="spark-card p-5 space-y-4">
       <div>
         <p
-          className="mono text-[10px] mb-1"
+          className="mono text-[11px] mb-1"
           style={{ letterSpacing: "0.18em", color: "var(--spark-sky)" }}
         >
           GOOGLE SHEET INTEGRATION
@@ -112,7 +112,7 @@ const LinkedSheetIntegrationPanel: React.FC = () => {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl p-3" style={{ border: "1px solid var(--spark-border)" }}>
-          <p className="mono text-[9px]" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+          <p className="mono text-[11px]" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
             STATUS
           </p>
           <p className="text-sm font-semibold mt-1" style={{ color: statusColor }}>
@@ -120,13 +120,13 @@ const LinkedSheetIntegrationPanel: React.FC = () => {
           </p>
         </div>
         <div className="rounded-xl p-3" style={{ border: "1px solid var(--spark-border)" }}>
-          <p className="mono text-[9px]" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+          <p className="mono text-[11px]" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
             LAST SYNC
           </p>
           <p className="text-sm font-semibold mt-1">{fmtWhen(lastSync)}</p>
         </div>
         <div className="rounded-xl p-3" style={{ border: "1px solid var(--spark-border)" }}>
-          <p className="mono text-[9px]" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+          <p className="mono text-[11px]" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
             LAST REQUEST
           </p>
           <p className="text-sm font-semibold mt-1">
@@ -154,7 +154,7 @@ const LinkedSheetIntegrationPanel: React.FC = () => {
             color: "var(--spark-text)",
           }}
         >
-          <p className="mono text-[9px] mb-1" style={{ letterSpacing: "0.14em", color: "#ef5a2a" }}>
+          <p className="mono text-[11px] mb-1" style={{ letterSpacing: "0.14em", color: "#ef5a2a" }}>
             LAST ERROR
           </p>
           {lastError}

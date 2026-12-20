@@ -35,6 +35,88 @@ export const NO_SIGNAL_PHOTO_MESSAGE =
 export const OFFLINE_QUEUED_PHOTO_MESSAGE =
   "Offline — photo saved on this device. Will upload automatically when signal returns.";
 
+export const STORAGE_QUOTA_EVENT = "spark:storage-quota-exceeded";
+
+export type StorageQuotaExceededDetail = {
+  source: string;
+  key?: string;
+  errorName?: string;
+};
+
+/** Returns true for browser quota-exceeded storage errors across WebKit/Chromium/Gecko. */
+export function isQuotaExceededError(error: unknown): boolean {
+  if (!error) return false;
+  if (typeof error === "object") {
+    const rec = error as { name?: unknown; code?: unknown; message?: unknown };
+    const name = typeof rec.name === "string" ? rec.name : "";
+    if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED") {
+      return true;
+    }
+    if (rec.code === 22 || rec.code === 1014) return true;
+    if (typeof rec.message === "string" && /QuotaExceeded|quota/i.test(rec.message)) {
+      return true;
+    }
+  }
+  if (typeof error === "string" && /QuotaExceeded|quota/i.test(error)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Emit a lightweight window event + warning log when device storage is full
+ * so check-in UI can surface a friendly banner without crashing saves.
+ */
+export function notifyStorageQuotaExceeded(
+  source: string,
+  error: unknown,
+  key?: string,
+): boolean {
+  if (!isQuotaExceededError(error)) return false;
+  const errorName =
+    error && typeof error === "object" && "name" in error
+      ? String((error as { name?: unknown }).name ?? "") || undefined
+      : undefined;
+  console.warn("[spark-storage] Storage quota exceeded", { source, key, errorName });
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+    try {
+      window.dispatchEvent(
+        new CustomEvent<StorageQuotaExceededDetail>(STORAGE_QUOTA_EVENT, {
+          detail: { source, ...(key ? { key } : {}), ...(errorName ? { errorName } : {}) },
+        }),
+      );
+    } catch {
+      /* ignore event dispatch failures on restricted webviews */
+    }
+  }
+  return true;
+}
+
+/**
+ * Best-effort Background Sync registration guarded behind feature detection.
+ * Safe no-op on browsers (e.g. iOS Safari) without SyncManager support.
+ */
+export async function registerOfflineBackgroundSync(
+  tag = "spark-checkin-sync",
+): Promise<boolean> {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    return false;
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const syncMgr = (
+      reg as ServiceWorkerRegistration & {
+        sync?: { register: (syncTag: string) => Promise<void> };
+      }
+    ).sync;
+    if (!syncMgr || typeof syncMgr.register !== "function") return false;
+    await syncMgr.register(tag);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function isNavigatorOffline(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
@@ -48,7 +130,8 @@ export async function stageOfflinePhotoFile(
   try {
     await photos.put(id, file);
     return true;
-  } catch {
+  } catch (error) {
+    notifyStorageQuotaExceeded("offlineRecap.stageOfflinePhotoFile", error, id);
     return false;
   }
 }
@@ -418,8 +501,8 @@ export function writePartialPhotoWarning(
   if (!code) return;
   try {
     storage.setItem(partialPhotoWarningKey(code), JSON.stringify(warning));
-  } catch {
-    /* private mode / quota */
+  } catch (error) {
+    notifyStorageQuotaExceeded("offlineRecap.writePartialPhotoWarning", error, partialPhotoWarningKey(code));
   }
 }
 
@@ -474,7 +557,8 @@ export function writePendingRecap(
   try {
     storage.setItem(pendingRecapKey(pending.code), JSON.stringify(pending));
     return pending;
-  } catch {
+  } catch (error) {
+    notifyStorageQuotaExceeded("offlineRecap.writePendingRecap", error, pendingRecapKey(pending.code));
     return null;
   }
 }
@@ -621,8 +705,8 @@ export async function enqueueRecap(
     for (const [id, file] of Object.entries(args.photoFiles)) {
       try {
         await photos.put(id, file);
-      } catch {
-        /* quota / private — flush can still send blobNames that already landed */
+      } catch (error) {
+        notifyStorageQuotaExceeded("offlineRecap.enqueueRecap", error, id);
       }
     }
   }

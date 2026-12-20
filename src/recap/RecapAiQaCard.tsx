@@ -245,7 +245,7 @@ const RecapAiQaView: React.FC<{
                   className="m-0 font-medium"
                   style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
                 >
-                  No additional AI anomalies — {activeFlagCount} active review flag
+                  No additional AI anomalies — {activeFlagCount} active review check
                   {activeFlagCount === 1 ? "" : "s"} above.
                 </p>
               );

@@ -858,7 +858,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                   ) : null}
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
-                                  <span className="mono text-[10px] tab-num" style={META}>
+                                  <span className="mono text-[11px] tab-num" style={META}>
                                     {d.createdAt.slice(0, 19).replace("T", " ")} UTC
                                   </span>
                                   <button
@@ -897,7 +897,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                   }}
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="mono text-[10px]" style={META}>
+                                    <span className="mono text-[11px]" style={META}>
                                       Delivery ID: {d.eventId}
                                     </span>
                                     {d.payloadJson ? (
@@ -908,7 +908,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                             formatJsonPretty(d.payloadJson),
                                           )
                                         }
-                                        className="px-2 py-0.5 rounded text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                        className="px-2 py-0.5 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                                         style={FIELD}
                                       >
                                         <Copy size={10} />
@@ -920,7 +920,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                     <div>
                                       <p className="label-mini mb-1">RESPONSE EXCERPT</p>
                                       <pre
-                                        className="mono text-[10px] whitespace-pre-wrap break-all rounded p-2 max-h-32 overflow-y-auto m-0"
+                                        className="mono text-[11px] whitespace-pre-wrap break-all rounded p-2 max-h-32 overflow-y-auto m-0"
                                         style={{
                                           background: "var(--spark-surface-2)",
                                           ...BORDER,
@@ -934,7 +934,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                     <div>
                                       <p className="label-mini mb-1">SIGNED PAYLOAD</p>
                                       <pre
-                                        className="mono text-[10px] whitespace-pre-wrap break-all rounded p-2 max-h-48 overflow-y-auto m-0"
+                                        className="mono text-[11px] whitespace-pre-wrap break-all rounded p-2 max-h-48 overflow-y-auto m-0"
                                         style={{
                                           background: "var(--spark-surface-2)",
                                           ...BORDER,

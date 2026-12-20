@@ -240,7 +240,7 @@ const TriggerBackupAlertButton: React.FC<{
         type="button"
         disabled={busy || hasCascade}
         onClick={() => setConfirmOpen(true)}
-        className="mono text-[9px] uppercase disabled:opacity-50"
+        className="mono text-[11px] uppercase disabled:opacity-50"
         style={{
           letterSpacing: "0.08em",
           padding: "3px 8px",
@@ -370,7 +370,7 @@ const BARow: React.FC<{
       </div>
 
       <span
-        className="spark-live-ba-status mono text-[10px]"
+        className="spark-live-ba-status mono text-[11px]"
         style={{ letterSpacing: "0.1em", color: s.fg }}
       >
         {s.label.toUpperCase()}
@@ -682,7 +682,7 @@ const NoShowCascadeAlertsPanel: React.FC<{
                       </span>
                     )}
                     <span
-                      className="mono text-[10px] uppercase px-2 py-0.5 rounded-md"
+                      className="mono text-[11px] uppercase px-2 py-0.5 rounded-md"
                       style={{
                         letterSpacing: "0.08em",
                         background: "var(--spark-surface-2)",
@@ -1105,7 +1105,7 @@ const Inner: React.FC<{
                     {s.store || s.eventName}
                   </Link>
                   <p
-                    className="mono text-[10px]"
+                    className="mono text-[11px]"
                     style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
                   >
                     {s.brandName}
@@ -1120,7 +1120,7 @@ const Inner: React.FC<{
                       text={checkinUrl(s.checkinCode)}
                       label="Check-in link"
                       copiedLabel="Copied link"
-                      className="mono text-[9px] uppercase cursor-pointer"
+                      className="mono text-[11px] uppercase cursor-pointer"
                       style={{
                         letterSpacing: "0.08em",
                         padding: "3px 8px",

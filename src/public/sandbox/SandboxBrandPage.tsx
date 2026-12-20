@@ -736,7 +736,7 @@ export const SandboxBrandPage: React.FC = () => {
                       <tr
                         key={s.storeKey}
                         onClick={() => setSelectedStore(s)}
-                        className="cursor-pointer hover:bg-[#f6f6f2] transition-colors"
+                        className="cursor-pointer hover:bg-spark-bg transition-colors"
                         style={{ borderBottom: "1px solid #ecece6" }}
                       >
                         <td className="py-2.5 pr-3 font-semibold">
@@ -834,7 +834,7 @@ export const SandboxBrandPage: React.FC = () => {
                     key={s.storeKey}
                     type="button"
                     onClick={() => setSelectedStore(s)}
-                    className="text-left rounded-xl p-4 space-y-2.5 cursor-pointer hover:border-[#14160f] transition-colors"
+                    className="text-left rounded-xl p-4 space-y-2.5 cursor-pointer hover:border-recap-text transition-colors"
                     style={SOFT}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1030,7 +1030,7 @@ export const SandboxBrandPage: React.FC = () => {
                         <tr
                           key={s.storeKey}
                           onClick={() => setSelectedStore(s)}
-                          className="cursor-pointer hover:bg-[#f6f6f2]"
+                          className="cursor-pointer hover:bg-spark-bg"
                           style={{ borderBottom: "1px solid #ecece6" }}
                         >
                           <td className="py-2.5 pr-3">
@@ -1956,7 +1956,7 @@ export const SandboxBrandPage: React.FC = () => {
                   key={q}
                   type="button"
                   onClick={() => runAskQuestion(q)}
-                  className="text-left px-2.5 py-1.5 rounded-lg text-xs cursor-pointer hover:border-[#14160f]"
+                  className="text-left px-2.5 py-1.5 rounded-lg text-xs cursor-pointer hover:border-recap-text"
                   style={SOFT}
                 >
                   {q}

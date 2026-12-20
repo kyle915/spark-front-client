@@ -86,14 +86,32 @@ type GoalEditFormValues = {
   firstTimeBuyersGoal: string;
 };
 
-const toInputInt = (value: string) => {
+const parseOptionalInt = (
+  value: string,
+): { value: number | null; error?: string } => {
   const trimmed = value.trim();
-  if (!trimmed) return null;
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isNaN(parsed) ? null : parsed;
+  if (!trimmed) return { value: null };
+  const parsed = parseLocaleNumber(trimmed);
+  if (parsed === null || !Number.isFinite(parsed)) {
+    return { value: null, error: "must be a valid whole number." };
+  }
+  if (!Number.isInteger(parsed)) {
+    return { value: null, error: "must be a whole number (no decimals)." };
+  }
+  return { value: parsed };
 };
 
-const toInputFloat = (value: string) => parseLocaleNumber(value);
+const parseOptionalFloat = (
+  value: string,
+): { value: number | null; error?: string } => {
+  const trimmed = value.trim();
+  if (!trimmed) return { value: null };
+  const parsed = parseLocaleNumber(trimmed);
+  if (parsed === null || !Number.isFinite(parsed)) {
+    return { value: null, error: "must be a valid number." };
+  }
+  return { value: parsed };
+};
 
 const PAGE_SIZE = 10;
 
@@ -264,6 +282,26 @@ const GoalsList = () => {
   const onSubmitEdit = async (values: GoalEditFormValues) => {
     if (!tenantId || !editingGoal) return;
 
+    const eventTarget = parseOptionalInt(values.eventTargetGoal);
+    const consumerSampling = parseOptionalInt(values.consumerSamplingGoal);
+    const brandAwareness = parseOptionalFloat(values.brandAwarenessGoal);
+    const purchaseIntent = parseOptionalFloat(values.purchaseIntentGoal);
+    const femaleParticipation = parseOptionalFloat(values.femaleParticipationGoal);
+    const firstTimeBuyers = parseOptionalInt(values.firstTimeBuyersGoal);
+
+    const fieldError =
+      (eventTarget.error && `Event Target Goal ${eventTarget.error}`) ||
+      (consumerSampling.error && `Consumer Sampling Goal ${consumerSampling.error}`) ||
+      (brandAwareness.error && `Brand Awareness Goal ${brandAwareness.error}`) ||
+      (purchaseIntent.error && `Purchase Intent Goal ${purchaseIntent.error}`) ||
+      (femaleParticipation.error && `Female Participation Goal ${femaleParticipation.error}`) ||
+      (firstTimeBuyers.error && `First-Time Buyers Goal ${firstTimeBuyers.error}`) ||
+      null;
+    if (fieldError) {
+      showAlert(fieldError, "error");
+      return;
+    }
+
     try {
       await new Promise<void>((resolve) => {
         commitSetGoals({
@@ -272,14 +310,12 @@ const GoalsList = () => {
               tenantId,
               userId: editingGoal.userId,
               year: editingGoal.year,
-              eventTargetGoal: toInputInt(values.eventTargetGoal),
-              consumerSamplingGoal: toInputInt(values.consumerSamplingGoal),
-              brandAwarenessGoal: toInputFloat(values.brandAwarenessGoal),
-              purchaseIntentGoal: toInputFloat(values.purchaseIntentGoal),
-              femaleParticipationGoal: toInputFloat(
-                values.femaleParticipationGoal,
-              ),
-              firstTimeBuyersGoal: toInputInt(values.firstTimeBuyersGoal),
+              eventTargetGoal: eventTarget.value,
+              consumerSamplingGoal: consumerSampling.value,
+              brandAwarenessGoal: brandAwareness.value,
+              purchaseIntentGoal: purchaseIntent.value,
+              femaleParticipationGoal: femaleParticipation.value,
+              firstTimeBuyersGoal: firstTimeBuyers.value,
             },
           },
           onCompleted: (_response, errors) => {
@@ -379,20 +415,37 @@ const GoalsList = () => {
             isNavigating={loading}
             customActions={{
               headerLabel: "Actions",
-              render: (row) => (
-                <button
-                  type="button"
-                  className="spark-btn-ghost !p-1.5"
-                  aria-label="Edit goal"
-                  title="Edit goal"
-                  onClick={() => openEditModal(row)}
-                >
-                  <Pencil className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              ),
+              render: (row) => {
+                const editLabel = `Edit goal for ${row.userName || "RMM"} (${row.year})`;
+                return (
+                  <button
+                    type="button"
+                    className="spark-btn-ghost !p-1.5"
+                    aria-label={editLabel}
+                    title={editLabel}
+                    onClick={() => openEditModal(row)}
+                  >
+                    <Pencil className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                );
+              },
             }}
             emptyState={
-              <SparkEmptyState title="No goals found for this tenant." />
+              <SparkEmptyState
+                title="No goals set for this workspace yet."
+                action={
+                  <Link
+                    to="/goals/create"
+                    className="spark-press px-3.5 py-1.5 rounded-[8px] text-xs font-semibold no-underline"
+                    style={{
+                      background: "var(--spark-lime)",
+                      color: "var(--spark-on-accent)",
+                    }}
+                  >
+                    Create Goal
+                  </Link>
+                }
+              />
             }
           />
         )}
@@ -423,12 +476,14 @@ const GoalsList = () => {
                   name="eventTargetGoal"
                   label="Event Target Goal"
                   type="number"
+                  step="1"
                 />
                 <FormInputText
                   control={control}
                   name="consumerSamplingGoal"
                   label="Consumer Sampling Goal"
                   type="number"
+                  step="1"
                 />
                 <FormInputText
                   control={control}
@@ -456,6 +511,7 @@ const GoalsList = () => {
                   name="firstTimeBuyersGoal"
                   label="First-Time Buyers Goal"
                   type="number"
+                  step="1"
                 />
               </div>
 

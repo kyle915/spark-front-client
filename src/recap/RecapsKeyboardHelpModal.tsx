@@ -1,8 +1,21 @@
+import { useEffect } from "react";
+
 export default function RecapsKeyboardHelpModal({
   onClose,
 }: {
   onClose: () => void;
 }) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   return (
     <div
       className="fixed inset-0 z-[60] grid place-items-center px-4"
@@ -13,6 +26,9 @@ export default function RecapsKeyboardHelpModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Keyboard shortcuts"
         className="spark-card p-5 w-full max-w-sm"
         onClick={(e) => e.stopPropagation()}
       >
@@ -32,7 +48,7 @@ export default function RecapsKeyboardHelpModal({
             <div key={key} className="spark-inset-row justify-between">
               <span className="text-sm">{label}</span>
               <span
-                className="mono text-[10px]"
+                className="mono text-[11px]"
                 style={{
                   letterSpacing: "0.08em",
                   color: "var(--spark-text-secondary)",

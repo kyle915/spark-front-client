@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20s94",
+    date: "December 20, 2026",
+    title: "Accurate Dates, Safer Shared Comments & Accessible Leave-Behinds",
+    items: [
+      "Accurate calendar dates on shared links — Shared invoices, recaps, and approval lists now display exact event and due dates without shifting a day early in US time zones.",
+      "Safer comment & copy feedback — Shared recap comments keep your draft intact if sending fails, copy buttons only confirm when copying succeeds, and multiple copy buttons reset cleanly on their own.",
+      "Stronger contrast & keyboard navigation — Improved readability and focus outlines across buyer action cards, photo galleries, pitch decks, maps, and request forms, and replaced broken brand logo boxes with clean initials.",
+    ],
+  },
+  {
     id: "2026-12-20s93",
     date: "December 20, 2026",
     title: "Cleaner Dashboards, Readable Calendars & Clearer Recap Totals",

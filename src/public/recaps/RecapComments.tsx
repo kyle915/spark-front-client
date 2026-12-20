@@ -21,22 +21,33 @@ export function RecapComments({
     authorName: string;
     authorEmail: string;
     body: string;
-  }) => void;
+  }) => boolean | void | Promise<boolean | void>;
 }) {
   const [authorName, setAuthorName] = useState("");
   const [authorEmail, setAuthorEmail] = useState("");
   const [body, setBody] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const submit = () => {
+  const submit = async () => {
+    if (busy) return;
     const problem = validateRecapComment(body);
     if (problem) {
       setLocalError(problem);
       return;
     }
     setLocalError(null);
-    onSubmit({ authorName: authorName.trim(), authorEmail: authorEmail.trim(), body: body.trim() });
-    setBody("");
+    try {
+      const ok = await onSubmit({
+        authorName: authorName.trim(),
+        authorEmail: authorEmail.trim(),
+        body: body.trim(),
+      });
+      if (ok !== false) {
+        setBody("");
+      }
+    } catch {
+      /* keep user's comment text when submission fails */
+    }
   };
 
   return (
@@ -64,7 +75,7 @@ export function RecapComments({
                 {c.body}
               </p>
               {c.createdAt ? (
-                <p className="mono text-xs mt-1" style={{ color: "var(--recap-faint, #7a7f70)" }}>
+                <p className="mono text-xs mt-1" style={{ color: "var(--recap-muted, #5f6457)" }}>
                   {new Date(c.createdAt).toLocaleString()}
                 </p>
               ) : null}
@@ -119,7 +130,7 @@ export function RecapComments({
       <button
         type="button"
         disabled={busy}
-        onClick={submit}
+        onClick={() => void submit()}
         className="mt-3 px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
         style={{
           background: "var(--recap-brand, var(--spark-lime))",

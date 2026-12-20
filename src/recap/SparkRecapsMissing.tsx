@@ -9,6 +9,7 @@ import {
 import { Navigate, useNavigate } from "react-router";
 import { Check, Copy, Download, Search } from "lucide-react";
 import Layout from "@/layout/Layout";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -104,6 +105,33 @@ const fmtDate = (raw: string | null | undefined): string => {
   }
 };
 
+const effectiveHoursOverdue = (row: {
+  hoursOverdue?: number | null;
+  date?: string | null;
+  endTime?: string | null;
+}): number | null => {
+  if (row.hoursOverdue != null && Number.isFinite(row.hoursOverdue)) {
+    return row.hoursOverdue;
+  }
+  const raw = row.endTime ?? row.date ?? null;
+  if (!raw) return null;
+  const ymdMatch = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const parsedMs = ymdMatch
+    ? new Date(
+        Number(ymdMatch[1]),
+        Number(ymdMatch[2]) - 1,
+        Number(ymdMatch[3]),
+        23,
+        59,
+        59,
+      ).getTime()
+    : Date.parse(String(raw));
+  if (!Number.isFinite(parsedMs)) return null;
+  const diffMs = Date.now() - parsedMs;
+  if (diffMs <= 0) return null;
+  return Math.floor(diffMs / 3_600_000);
+};
+
 const overdueChipStyle = (
   hoursOverdue: number | null,
 ): { background: string; color: string; border: string; label: string } => {
@@ -172,7 +200,8 @@ const Inner: React.FC<{
     let overdue_24_72h = 0;
     let under_24h = 0;
     for (const row of rows) {
-      const hrs = row.hoursOverdue ?? 0;
+      const hrs = effectiveHoursOverdue(row);
+      if (hrs == null) continue;
       if (hrs >= 72) critical_72h += 1;
       else if (hrs >= 24) overdue_24_72h += 1;
       else under_24h += 1;
@@ -202,10 +231,11 @@ const Inner: React.FC<{
     });
     return searched.filter((row) => {
       if (walkupOnly && row.suggestedWalkupAttach == null) return false;
-      const hrs = row.hoursOverdue ?? 0;
-      if (slaTier === "critical_72h") return hrs >= 72;
-      if (slaTier === "overdue_24_72h") return hrs >= 24 && hrs < 72;
-      if (slaTier === "under_24h") return hrs < 24;
+      const hrs = effectiveHoursOverdue(row);
+      if (slaTier === "critical_72h") return hrs != null && hrs >= 72;
+      if (slaTier === "overdue_24_72h")
+        return hrs != null && hrs >= 24 && hrs < 72;
+      if (slaTier === "under_24h") return hrs != null && hrs < 24;
       return true;
     });
   }, [rows, searchQuery, slaTier, walkupOnly]);
@@ -594,18 +624,20 @@ const Inner: React.FC<{
         const place = row.stateCode
           ? `${venueLabel} (${row.stateCode})`
           : venueLabel;
+        const rowHoursOverdue = effectiveHoursOverdue(row);
         const overdue =
-          row.hoursOverdue != null
-            ? ` · ${row.hoursOverdue >= 24 ? `${Math.floor(row.hoursOverdue / 24)}d` : `${row.hoursOverdue}h`} overdue`
+          rowHoursOverdue != null
+            ? ` · ${rowHoursOverdue >= 24 ? `${Math.floor(rowHoursOverdue / 24)}d` : `${rowHoursOverdue}h`} overdue`
             : "";
         lines.push(`- [Unassigned BA] ${place} · ${shiftDateLabel}${overdue}`);
       } else {
+        const rowHoursOverdue = effectiveHoursOverdue(row);
         for (const ba of row.assignedAmbassadors) {
           const note = formatMissingRecapChaseNote({
             baName: ba.name,
             venueLabel,
             shiftDateLabel,
-            hoursOverdue: row.hoursOverdue ?? null,
+            hoursOverdue: rowHoursOverdue,
             stateCode: row.stateCode ?? null,
           });
           lines.push(`- ${ba.name}: ${note}`);
@@ -1038,7 +1070,7 @@ const Inner: React.FC<{
         </div>
       ) : null}
       {visibleRows.map((row) => {
-        const chip = overdueChipStyle(row.hoursOverdue ?? null);
+        const chip = overdueChipStyle(effectiveHoursOverdue(row));
         const venueLabel = row.venue || row.eventName;
         return (
           <div
@@ -1305,7 +1337,7 @@ const Inner: React.FC<{
                               ba.name,
                               venueLabel,
                               fmtDate(row.date ?? row.endTime ?? null),
-                              row.hoursOverdue ?? null,
+                              effectiveHoursOverdue(row),
                               row.stateCode ?? null,
                             )
                           }
@@ -1374,7 +1406,7 @@ export default function SparkRecapsMissing() {
 
   return (
     <Layout>
-      <div className="w-full max-w-[1400px] mx-auto px-4 py-6 space-y-5 spark-scale">
+      <div className="w-full max-w-[1400px] mx-auto space-y-5 spark-scale">
         <SparkPageHeader
           eyebrow="Recaps · Missing"
           title="Shifts still owing a recap"
@@ -1406,33 +1438,37 @@ export default function SparkRecapsMissing() {
         )}
 
         {isAdmin && view === "dismissed" ? (
-          <Suspense fallback={<PanelSkeleton label="Loading dismissed recaps" />}>
-            <LazyDismissedRecapsList
-              tenantId={tenantId ?? null}
-              lookbackDays={lookbackDays}
-              onRestored={() => {
-                // The Missing tab reads the store: refetch so the restored
-                // row is there when the tab is opened, and fix the badge.
-                void fetchQuery<MissingRecapEventsQueryType>(
-                  environment,
-                  MissingRecapEventsQuery,
-                  { tenantId: tenantId ?? null, lookbackDays },
-                  { fetchPolicy: "network-only" },
-                )
-                  .toPromise()
-                  .catch(() => undefined);
-                void refreshSidebarCounts(environment, tenantId);
-              }}
-            />
-          </Suspense>
+          <ErrorBoundary key={`dismissed-${tenantId ?? "none"}-${lookbackDays}`}>
+            <Suspense fallback={<PanelSkeleton label="Loading dismissed recaps" />}>
+              <LazyDismissedRecapsList
+                tenantId={tenantId ?? null}
+                lookbackDays={lookbackDays}
+                onRestored={() => {
+                  // The Missing tab reads the store: refetch so the restored
+                  // row is there when the tab is opened, and fix the badge.
+                  void fetchQuery<MissingRecapEventsQueryType>(
+                    environment,
+                    MissingRecapEventsQuery,
+                    { tenantId: tenantId ?? null, lookbackDays },
+                    { fetchPolicy: "network-only" },
+                  )
+                    .toPromise()
+                    .catch(() => undefined);
+                  void refreshSidebarCounts(environment, tenantId);
+                }}
+              />
+            </Suspense>
+          </ErrorBoundary>
         ) : (
-          <Suspense fallback={<PanelSkeleton label="Loading missing recaps" />}>
-            <Inner
-              tenantId={tenantId ?? null}
-              lookbackDays={lookbackDays}
-              canDismiss={isAdmin}
-            />
-          </Suspense>
+          <ErrorBoundary key={`missing-${tenantId ?? "none"}-${lookbackDays}`}>
+            <Suspense fallback={<PanelSkeleton label="Loading missing recaps" />}>
+              <Inner
+                tenantId={tenantId ?? null}
+                lookbackDays={lookbackDays}
+                canDismiss={isAdmin}
+              />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
     </Layout>

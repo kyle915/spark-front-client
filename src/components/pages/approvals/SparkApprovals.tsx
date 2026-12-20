@@ -77,8 +77,17 @@ import { decodeReqLabel } from "./decodeReqLabel";
 
 const formatDate = (raw: string | null | undefined) => {
   if (!raw) return "";
+  const ymdMatch = String(raw).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   try {
-    return new Date(raw).toLocaleDateString("en-US", {
+    const d = ymdMatch
+      ? new Date(
+          Number(ymdMatch[1]),
+          Number(ymdMatch[2]) - 1,
+          Number(ymdMatch[3]),
+        )
+      : new Date(raw);
+    if (Number.isNaN(d.getTime())) return raw;
+    return d.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
     });
@@ -2398,7 +2407,7 @@ const ApprovalsInner: React.FC<{
                 }}
               >
                 <kbd
-                  className="mono text-[10px] px-1 py-0.2 rounded"
+                  className="mono text-[11px] px-1 py-0.2 rounded"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
@@ -2546,7 +2555,7 @@ const ApprovalsInner: React.FC<{
                   }}
                 >
                   <kbd
-                    className="mono text-[10px] px-1 py-0.2 rounded"
+                    className="mono text-[11px] px-1 py-0.2 rounded"
                     style={{
                       background: "var(--spark-surface)",
                       border: "1px solid var(--spark-border)",
@@ -2887,7 +2896,7 @@ const OpsCleanQueueInner: React.FC = () => {
               </span>
               {totals.needsEyes > 0 && firstNeedsEyesBrand ? (
                 <a
-                  href="/recaps/list?status=needs_review"
+                  href={`/recaps/list?status=needs_review&t=${encodeURIComponent(firstNeedsEyesBrand.tenantId)}`}
                   onClick={(e) => {
                     e.preventDefault();
                     void openBrandNeedsReview(firstNeedsEyesBrand);
@@ -3091,7 +3100,7 @@ const OpsCleanQueueInner: React.FC = () => {
                     <td className="py-2.5 px-3 text-right mono tab-num font-semibold">
                       {brand.needsEyesCount > 0 ? (
                         <a
-                          href="/recaps/list?status=needs_review"
+                          href={`/recaps/list?status=needs_review&t=${encodeURIComponent(brand.tenantId)}`}
                           data-testid={`ops-clean-queue-needs-eyes-${brand.tenantId}`}
                           onClick={(e) => {
                             e.preventDefault();
@@ -3152,7 +3161,7 @@ const OpsCleanQueueInner: React.FC = () => {
                         </button>
                       ) : brand.needsEyesCount > 0 ? (
                         <a
-                          href="/recaps/list?status=needs_review"
+                          href={`/recaps/list?status=needs_review&t=${encodeURIComponent(brand.tenantId)}`}
                           onClick={(e) => {
                             e.preventDefault();
                             void openBrandNeedsReview(brand);
@@ -3371,6 +3380,22 @@ export const ApprovalsBody: React.FC = () => {
           admin tenant access, the query 403'd, and the whole page
           blank-screened. The boundary now renders a useful message
           instead and points them to the email reply path. */}
+      {isAdmin ? (
+        <div className="flex items-baseline justify-between gap-2 flex-wrap pt-1">
+          <div className="flex items-baseline gap-2.5 flex-wrap">
+            <h2 className="display text-base font-bold m-0">
+              Request Approvals
+            </h2>
+            <span
+              className="text-xs"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Requests only — recap QA is in the queue above.
+            </span>
+          </div>
+        </div>
+      ) : null}
+
       <ApprovalsErrorBoundary>
         <Suspense fallback={<ApprovalsQueueSkeleton />}>
           <ApprovalsInner onRegisterActions={setQueueActions} />
@@ -3384,7 +3409,7 @@ export const ApprovalsBody: React.FC = () => {
         <SparkPageHeader
           eyebrow="Pending approvals"
           title="Review & approve"
-          infoTip="Approval routing: external requests (no login) email the mapped client user with one-click Approve/Decline links plus an admin FYI; logged-in internal submissions auto-approve with admin confirmation; a daily digest emails end-of-day pending, approved, and declined counts."
+          infoTip="Approval routing: external requests email the mapped client with Approve/Decline links; internal submissions auto-approve with an admin FYI."
           action={
             <div className="flex flex-wrap items-center gap-2">
               <LinkedSheetChip />

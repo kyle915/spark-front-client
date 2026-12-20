@@ -381,7 +381,7 @@ const Grid: React.FC<{
                   </span>
                 </button>
                 <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
-                  <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                  <div className="opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                     <CopyBrandedCardButton
                       variant="overlay"
                       card={{
@@ -439,7 +439,7 @@ const Grid: React.FC<{
                   className={`absolute top-2 left-2 z-10 rounded-lg transition-opacity ${
                     on || selected.size > 0
                       ? "opacity-100"
-                      : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100"
+                      : "opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-within:opacity-100"
                   }`}
                 >
                   <label
@@ -755,7 +755,7 @@ const TerritoryPhotoGrid: React.FC<{
                   </span>
                 </button>
                 <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
-                  <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                  <div className="opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                     <CopyBrandedCardButton
                       variant="overlay"
                       card={{
@@ -813,7 +813,7 @@ const TerritoryPhotoGrid: React.FC<{
                   className={`absolute top-2 left-2 z-10 rounded-lg transition-opacity ${
                     on || selected.size > 0
                       ? "opacity-100"
-                      : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100"
+                      : "opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-within:opacity-100"
                   }`}
                 >
                   <label
@@ -2199,42 +2199,42 @@ const SparkPhotoGallery: React.FC = () => {
                     className="absolute bottom-0.5 left-0.5 px-1 rounded text-[11px] leading-tight mono font-semibold"
                     style={{
                       background: "rgba(10, 11, 13, 0.76)",
-                      color: idx === 0 && includeCover ? "var(--spark-lime)" : "#ffffff",
+                      color: idx === 0 && includeCover ? "#f2f3ee" : "#ffffff",
                     }}
                   >
                     {idx === 0 && includeCover ? "COVER" : idx + 1}
                   </span>
-                  <div className="absolute inset-x-0 top-0.5 flex items-center justify-between px-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
+                  <div className="absolute inset-x-0 top-0.5 flex items-center justify-between px-0.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition">
                     <div className="flex items-center gap-0.5">
                       <button
                         type="button"
                         disabled={idx === 0}
                         onClick={() => movePhoto(p.id, -1)}
                         aria-label={`Move photo ${idx + 1} earlier`}
-                        className="w-4 h-4 rounded flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                        className="min-w-[28px] min-h-[28px] p-1.5 rounded flex items-center justify-center disabled:opacity-30 cursor-pointer"
                         style={{ background: "rgba(10, 11, 13, 0.78)", color: "#ffffff" }}
                       >
-                        <ChevronLeft size={10} />
+                        <ChevronLeft size={12} />
                       </button>
                       <button
                         type="button"
                         disabled={idx === chosen.length - 1}
                         onClick={() => movePhoto(p.id, 1)}
                         aria-label={`Move photo ${idx + 1} later`}
-                        className="w-4 h-4 rounded flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                        className="min-w-[28px] min-h-[28px] p-1.5 rounded flex items-center justify-center disabled:opacity-30 cursor-pointer"
                         style={{ background: "rgba(10, 11, 13, 0.78)", color: "#ffffff" }}
                       >
-                        <ChevronRight size={10} />
+                        <ChevronRight size={12} />
                       </button>
                     </div>
                     <button
                       type="button"
                       onClick={() => toggle(p)}
                       aria-label={`Remove photo ${idx + 1} from deck`}
-                      className="w-4 h-4 rounded flex items-center justify-center cursor-pointer"
+                      className="min-w-[28px] min-h-[28px] p-1.5 rounded flex items-center justify-center cursor-pointer"
                       style={{ background: "rgba(10, 11, 13, 0.82)", color: "#ffffff" }}
                     >
-                      <X size={10} />
+                      <X size={12} />
                     </button>
                   </div>
                 </div>

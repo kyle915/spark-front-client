@@ -2342,7 +2342,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               }
             }}
             aria-pressed={withSignalsOnly}
-            title="Stores with out-of-stock alerts, buyer reorder leads, or competitor promos from recent recaps"
+            aria-label={`Filter to ${signalStoreCount.toLocaleString("en-US")} stores with field signals out of ${scopedStores.length.toLocaleString("en-US")} stores in view (${scopedStoreSignals.length.toLocaleString("en-US")} signal alerts)`}
+            title={`${signalStoreCount.toLocaleString("en-US")} of ${scopedStores.length.toLocaleString("en-US")} stores have active field signals (${scopedStoreSignals.length.toLocaleString("en-US")} total alerts: out-of-stock, reorder leads, or competitor promos)`}
             className="chip chip-muted tab-num cursor-pointer"
             style={
               withSignalsOnly
@@ -2354,7 +2355,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 : undefined
             }
           >
-            Field signals · {signalStoreCount.toLocaleString("en-US")}
+            Field signals · {signalStoreCount.toLocaleString("en-US")} stores
           </button>
         ) : null}
         {hasMultiChannelPins ? (

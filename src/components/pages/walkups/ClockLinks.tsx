@@ -72,9 +72,42 @@ const duration = (minutes: number | null | undefined): string =>
 
 function Kicker({ children }: { children: ReactNode }) {
   return (
-    <p className="mono text-[10px] mb-1" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}>
+    <p className="mono text-[11px] mb-1" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
       {children}
     </p>
+  );
+}
+
+function CopySyncEmailChip({ email }: { email: string }) {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopied(true);
+      showAlert("Sync email copied.", "success");
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      showAlert("Couldn't copy sync email. Select it manually.", "warning");
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleCopy()}
+      title={email}
+      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium mono cursor-pointer transition hover:opacity-85 max-w-full"
+      style={{
+        background: "var(--spark-surface-2)",
+        color: "var(--spark-text-secondary)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      <span className="truncate max-w-[210px]">{email}</span>
+      <span style={{ color: "var(--spark-lime)" }}>{copied ? "Copied" : "Copy"}</span>
+    </button>
   );
 }
 
@@ -86,7 +119,7 @@ function Pill({ tone, children }: { tone: "lime" | "orange" | "muted"; children:
   }[tone];
   return (
     <span
-      className="mono text-[9px]"
+      className="mono text-[11px]"
       style={{
         letterSpacing: "0.14em",
         color: colors[0],
@@ -189,8 +222,8 @@ function CreateClockLink({ serviceAccountEmail, onCreated }: { serviceAccountEma
       <div className="flex items-center gap-4 mt-3 text-sm flex-wrap">
         {(
           [
-            ["paste", "Use my own Sheet"],
-            ["create", "Have Spark create one (Google often blocks this)"],
+            ["paste", "Connect my own Google Sheet"],
+            ["create", "Create a new Google Sheet automatically"],
           ] as const
         ).map(([id, text]) => (
           <label key={id} className="flex items-center gap-2 cursor-pointer">
@@ -206,24 +239,31 @@ function CreateClockLink({ serviceAccountEmail, onCreated }: { serviceAccountEma
         ))}
       </div>
       {mode === "create" ? (
-        <label className="flex flex-col gap-1 text-[11px] mt-3" style={{ color: muted }}>
-          SHARE THE NEW SHEET WITH (EDITOR, COMMA-SEPARATED)
-          <input style={fieldStyle} value={shareWith} onChange={(e) => setShareWith(e.target.value)} />
-        </label>
+        <div className="mt-3 space-y-1.5">
+          <label className="flex flex-col gap-1 text-[11px]" style={{ color: muted }}>
+            Share the new sheet with (editor, comma-separated)
+            <input style={fieldStyle} value={shareWith} onChange={(e) => setShareWith(e.target.value)} />
+          </label>
+          <p className="text-[11px] m-0" style={{ color: muted }}>
+            If your Google Workspace restricts automated sheet creation, switch to connecting your own blank sheet instead.
+          </p>
+        </div>
       ) : (
-        <label className="flex flex-col gap-1 text-[11px] mt-3" style={{ color: muted }}>
-          GOOGLE SHEET LINK — MAKE A BLANK SHEET, SHARE IT WITH{" "}
-          <span className="mono" style={{ color: "var(--spark-lime)", textTransform: "none" }}>
-            {serviceAccountEmail}
-          </span>{" "}
-          AS EDITOR, PASTE ITS LINK
-          <input
-            style={fieldStyle}
-            value={sheetUrl}
-            placeholder="https://docs.google.com/spreadsheets/d/…"
-            onChange={(e) => setSheetUrl(e.target.value)}
-          />
-        </label>
+        <div className="mt-3 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: muted }}>
+            <span>Create a blank Google Sheet, share it as Editor with the Spark sync account, then paste its link below.</span>
+            {serviceAccountEmail ? <CopySyncEmailChip email={serviceAccountEmail} /> : null}
+          </div>
+          <label className="flex flex-col gap-1 text-[11px]" style={{ color: muted }}>
+            Google Sheet link
+            <input
+              style={fieldStyle}
+              value={sheetUrl}
+              placeholder="https://docs.google.com/spreadsheets/d/…"
+              onChange={(e) => setSheetUrl(e.target.value)}
+            />
+          </label>
+        </div>
       )}
       <div className="flex justify-end mt-4">
         <button
@@ -276,7 +316,7 @@ function SessionsTable({ linkId, refreshKey, onChanged }: { linkId: string; refr
     <div className="overflow-x-auto mt-3">
       <table className="w-full text-[12px]" style={{ borderCollapse: "collapse", minWidth: 900 }}>
         <thead>
-          <tr className="mono text-[9px]" style={{ color: "var(--spark-text-meta)", letterSpacing: "0.12em" }}>
+          <tr className="mono text-[11px]" style={{ color: "var(--spark-text-meta)", letterSpacing: "0.08em" }}>
             {["NAME", "MARKET · ADDRESS", "IN", "OUT", "HRS", "GPS IN", "GPS OUT", "SHEET", ""].map((h) => (
               <th key={h} className="text-left font-normal py-2 pr-3">
                 {h}
@@ -408,8 +448,8 @@ function LinkCard({ link, serviceAccountEmail, bump, refreshKey }: { link: Link;
           <p className="mono text-[11px] mt-1 break-all" style={{ color: "var(--spark-text-secondary)" }}>
             {link.url}
           </p>
-          <p className="mono text-[10px] mt-1" style={{ color: "var(--spark-text-meta)", letterSpacing: "0.06em" }}>
-            {link.sessionCount} punch{link.sessionCount === 1 ? "" : "es"} · last {fmt(link.lastClockAt)}
+          <p className="mono text-[11px] mt-1" style={{ color: "var(--spark-text-meta)" }}>
+            {`${link.sessionCount} ${link.sessionCount === 1 ? "punch" : "punches"} · last ${fmt(link.lastClockAt)}`}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -442,7 +482,7 @@ function LinkCard({ link, serviceAccountEmail, bump, refreshKey }: { link: Link;
       {link.sheetUrl && link.syncPending > 0 ? (
         <div className="flex items-center justify-between gap-3 mt-3 text-[12px] flex-wrap" style={{ color: "var(--spark-orange)" }}>
           <span>
-            {link.syncPending} punch{link.syncPending === 1 ? "" : "es"} not in the Sheet yet
+            {`${link.syncPending} ${link.syncPending === 1 ? "punch" : "punches"} not in the Sheet yet`}
             {link.syncError ? ` — ${link.syncError}` : " (retrying automatically)"}
           </span>
           <button
@@ -472,10 +512,10 @@ function LinkCard({ link, serviceAccountEmail, bump, refreshKey }: { link: Link;
 
       {!link.sheetUrl ? (
         <div className="mt-3">
-          <p className="text-[12px] mb-2" style={{ color: "var(--spark-orange)" }}>
-            No Google Sheet yet — punches are saved in Spark. Share a Sheet with{" "}
-            <span className="mono">{serviceAccountEmail}</span> (Editor) and paste it here.
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-[12px] mb-2" style={{ color: "var(--spark-orange)" }}>
+            <span>No Google Sheet connected yet — punches are saved in Spark. Share a blank Sheet as Editor and paste its link below.</span>
+            {serviceAccountEmail ? <CopySyncEmailChip email={serviceAccountEmail} /> : null}
+          </div>
           <div className="flex gap-2">
             <input
               style={fieldStyle}

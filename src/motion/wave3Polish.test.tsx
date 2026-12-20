@@ -231,7 +231,7 @@ describe("Wave 3 UI/UX & Craft Upgrades", () => {
     );
     expect(publicRecapSrc).toContain("Recap summary bar");
     expect(publicRecapSrc).toContain("Filter photos by category");
-    expect(publicRecapSrc).toContain("CopyMorphButton");
+    expect(publicRecapSrc).toContain('role="menuitem"');
     expect(publicRecapSrc).toContain("DownloadRingButton");
 
     const publicReportSrc = readFileSync(

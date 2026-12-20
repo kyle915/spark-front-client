@@ -41,6 +41,10 @@ export const PitchFootprintMap: React.FC<{
           const ratio = row ? (row.visits || row.stores || 1) / maxVal : 0;
           const fill = row ? blendFootprintColor(ratio, accentHex) : "#EEF0E8";
           const isHovered = hoveredCode === shape.code;
+          const stateName = STATE_BY_CODE[shape.code]?.name ?? shape.code;
+          const label = row
+            ? `${stateName}: ${row.stores} ${row.stores === 1 ? "door" : "doors"}, ${row.visits} ${row.visits === 1 ? "visit" : "visits"}, ${row.samples.toLocaleString()} samples, ${row.repUnits.toLocaleString()} rep units`
+            : undefined;
           return (
             <path
               key={shape.code}
@@ -48,6 +52,14 @@ export const PitchFootprintMap: React.FC<{
               fill={fill}
               stroke={isHovered ? "#14160F" : "#FFFFFF"}
               strokeWidth={isHovered ? 2 : 1.2}
+              tabIndex={row ? 0 : undefined}
+              role={row ? "button" : undefined}
+              aria-label={label}
+              className={
+                row
+                  ? "focus-visible:outline-none focus-visible:stroke-[#14160F] focus-visible:stroke-[2.5]"
+                  : undefined
+              }
               style={{
                 cursor: row ? "pointer" : "default",
                 transition: "fill 0.15s ease, stroke 0.15s ease",
@@ -56,6 +68,30 @@ export const PitchFootprintMap: React.FC<{
                 if (row) setHoveredCode(shape.code);
               }}
               onMouseLeave={() => setHoveredCode(null)}
+              onFocus={() => {
+                if (row) setHoveredCode(shape.code);
+              }}
+              onBlur={() =>
+                setHoveredCode((prev) => (prev === shape.code ? null : prev))
+              }
+              onClick={() => {
+                if (row) {
+                  setHoveredCode((prev) =>
+                    prev === shape.code ? null : shape.code,
+                  );
+                }
+              }}
+              onKeyDown={(e) => {
+                if (!row) return;
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setHoveredCode((prev) =>
+                    prev === shape.code ? null : shape.code,
+                  );
+                } else if (e.key === "Escape") {
+                  setHoveredCode(null);
+                }
+              }}
             />
           );
         })}
@@ -80,7 +116,7 @@ export const PitchFootprintMap: React.FC<{
                 x={shape.cx}
                 y={shape.cy + 10}
                 textAnchor="middle"
-                fontSize={9.5}
+                fontSize={11}
                 fontWeight={600}
                 fill={textFill}
                 opacity={0.86}

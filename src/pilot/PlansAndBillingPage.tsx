@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import environment from "@/api/relay/environment";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { escapeCsvCell } from "@/lib/sparkChart";
 import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
@@ -81,6 +82,25 @@ const PlansAndBillingBody: React.FC<{
   const usage = ov.usage;
   const badge = planBadgeMeta(ov.effectivePlanCode);
   const statusBadge = subscriptionStatusBadge(ov.subscriptionStatus);
+  const isUncapped =
+    usage.effectiveVisitCap == null || usage.effectiveVisitCap <= 0;
+  const currentPlanCodeLower = (ov.effectivePlanCode ?? "").toLowerCase();
+  const isHigherTierPlan =
+    isUncapped ||
+    /managed|sow|enterprise|scale/.test(currentPlanCodeLower) ||
+    /managed|sow|enterprise/.test(badge.label.toLowerCase());
+  const planRank = (code: string): number => {
+    const c = code.toLowerCase();
+    if (c.includes("managed") || c.includes("sow") || c.includes("enterprise")) return 4;
+    if (c.includes("scale")) return 3;
+    if (c.includes("pro") || c.includes("pilot")) return 2;
+    if (c.includes("core")) return 1;
+    return 0;
+  };
+  const currentPlanRank = isUncapped
+    ? 4
+    : planRank(ov.effectivePlanCode ?? "");
+
   const meter = computeVisitMeterProgress({
     completedVisitsUsed: usage.completedVisitsUsed,
     effectiveVisitCap: usage.effectiveVisitCap,
@@ -925,12 +945,52 @@ const PlansAndBillingBody: React.FC<{
           </div>
         </div>
 
-        <TideProgress
-          percent={meter.percent}
-          barColor={meter.barColor}
-          showPercentBadge
-          ariaLabel="Monthly canonical visit meter"
-        />
+        {isUncapped ? (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] mono">
+              <span
+                className="px-2 py-0.5 rounded-full font-semibold"
+                style={{
+                  background: "var(--pilot-ok-bg)",
+                  color: "var(--pilot-ok-fg)",
+                }}
+              >
+                In progress
+              </span>
+              <span
+                className="tab-num font-semibold"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                No visit cap
+              </span>
+            </div>
+            <div
+              role="status"
+              aria-label="Monthly visits are uncapped under your contracted plan"
+              className="w-full rounded-full overflow-hidden"
+              style={{
+                height: 12,
+                background: "var(--pilot-meter-track, var(--spark-surface-2))",
+              }}
+            >
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: "100%",
+                  background:
+                    "color-mix(in srgb, var(--pilot-meter-ok) 32%, transparent)",
+                }}
+              />
+            </div>
+          </div>
+        ) : (
+          <TideProgress
+            percent={meter.percent}
+            barColor={meter.barColor}
+            showPercentBadge
+            ariaLabel="Monthly canonical visit meter"
+          />
+        )}
 
         {mintedVisitLink ? (
           <div
@@ -1199,6 +1259,13 @@ const PlansAndBillingBody: React.FC<{
                     >
                       Request Scale Quote →
                     </a>
+                  ) : isHigherTierPlan && planRank(plan.planCode) < currentPlanRank ? (
+                    <p
+                      className="text-[11px] text-center py-2 m-0 font-medium"
+                      style={META}
+                    >
+                      {isUncapped ? "Included in Managed SOW" : `Included in ${badge.label}`}
+                    </p>
                   ) : ov.canManageBilling ? (
                     <button
                       type="button"
@@ -1210,7 +1277,7 @@ const PlansAndBillingBody: React.FC<{
                         color: "var(--pilot-cta-fg)",
                       }}
                     >
-                      {monthlyUsd > Number(ov.monthlyPriceUsd)
+                      {!isHigherTierPlan && monthlyUsd > Number(ov.monthlyPriceUsd)
                         ? `Upgrade to ${plan.displayName} →`
                         : `Switch to ${plan.displayName}`}
                     </button>
@@ -1690,12 +1757,14 @@ const PlansAndBillingBody: React.FC<{
 export const PlansAndBillingPage: React.FC = () => {
   const [fetchKey, setFetchKey] = useState(0);
   return (
-    <Suspense fallback={<PanelSkeleton label="Loading plans, visit meter & billing" />}>
-      <PlansAndBillingBody
-        fetchKey={fetchKey}
-        bump={() => setFetchKey((k) => k + 1)}
-      />
-    </Suspense>
+    <ErrorBoundary>
+      <Suspense fallback={<PanelSkeleton label="Loading plans, visit meter & billing" />}>
+        <PlansAndBillingBody
+          fetchKey={fetchKey}
+          bump={() => setFetchKey((k) => k + 1)}
+        />
+      </Suspense>
+    </ErrorBoundary>
   );
 };
 

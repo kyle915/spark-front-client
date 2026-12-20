@@ -167,7 +167,7 @@ export const MsrpDispersionPanel: React.FC<{
                 )}
                 {row.missingPriceTagCount > 0 ? (
                   <span
-                    className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full tab-num"
+                    className="shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-full tab-num"
                     style={{
                       background: "rgba(239, 90, 42, 0.12)",
                       color: "var(--spark-orange, #c2410c)",
@@ -500,7 +500,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                         {funnel.ntbSharePct.toFixed(1)}%
                       </p>
                       {funnel.firstTimeConsumers > 0 ? (
-                        <p className="text-[10px] m-0" style={metaStyle}>
+                        <p className="text-[11px] m-0" style={metaStyle}>
                           {fmtInt(funnel.firstTimeConsumers)} new triers
                         </p>
                       ) : null}
@@ -604,7 +604,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                         </p>
                       </div>
                       <span
-                        className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                        className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full"
                         style={{ background: qInfo.bg, color: qInfo.color }}
                       >
                         {qInfo.label.split(" ")[0]}
@@ -910,7 +910,7 @@ export const StoreActionMatrixPanel: React.FC<{
                         {row.storeName}
                       </button>
                       {row.state ? (
-                        <span className="text-[10px]" style={metaStyle}>
+                        <span className="text-[11px]" style={metaStyle}>
                           {row.state}
                         </span>
                       ) : null}

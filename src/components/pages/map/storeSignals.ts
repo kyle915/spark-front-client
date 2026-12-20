@@ -96,7 +96,9 @@ export function buildStoreSignalMailto(
     "Sent from Spark Field Intelligence",
   );
 
-  const to = encodeURIComponent((sig.rmmEmail || "").trim());
+  const email = (sig.rmmEmail || "").trim();
+  if (!email) return "";
+  const to = encodeURIComponent(email);
   const qs = `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
   return `mailto:${to}?${qs}`;
 }

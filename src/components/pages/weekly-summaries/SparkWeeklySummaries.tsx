@@ -1,6 +1,7 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
+import { commitMutation } from "relay-runtime";
 import { Download } from "lucide-react";
 import { Link } from "react-router";
 import Layout from "@/layout/Layout";
@@ -17,15 +18,18 @@ import {
 } from "@/public/pitch/pitchCsvExport";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
+import { EMAIL_RE, parseRecipients } from "@/utils/emailRecipients";
 import { WeeklyClientSummariesQuery } from "@/api/queries/WeeklyClientSummariesQuery";
 import type { WeeklyClientSummariesQuery as WeekQueryType } from "@api/queries/__generated__/WeeklyClientSummariesQuery.graphql";
 import {
   GenerateWeeklyClientSummaryMutation,
   SaveWeeklyClientSummaryMutation,
+  SendWeeklyClientSummaryMutation,
   SetWeeklyClientSummaryReviewedMutation,
 } from "@/api/mutations/WeeklyClientSummaryMutations";
 import type { WeeklyClientSummaryMutationsGenerateMutation } from "@api/mutations/__generated__/WeeklyClientSummaryMutationsGenerateMutation.graphql";
 import type { WeeklyClientSummaryMutationsSaveMutation } from "@api/mutations/__generated__/WeeklyClientSummaryMutationsSaveMutation.graphql";
+import type { WeeklyClientSummaryMutationsSendMutation } from "@api/mutations/__generated__/WeeklyClientSummaryMutationsSendMutation.graphql";
 import type { WeeklyClientSummaryMutationsReviewedMutation } from "@api/mutations/__generated__/WeeklyClientSummaryMutationsReviewedMutation.graphql";
 import {
   isEdited,
@@ -74,16 +78,57 @@ type Week = NonNullable<WeekQueryType["response"]["weeklyClientSummaries"]>;
 type Row = Week["rows"][number];
 type Summary = NonNullable<Row["summary"]>;
 
+function validRecipientsForRow(row: Row): string[] {
+  const joined = (row.suggestedRecipients ?? []).join(", ");
+  return parseRecipients(joined).filter((email) => EMAIL_RE.test(email));
+}
+
+function bulkSelectDisabledReason(
+  row: Row,
+  summary: Summary | null | undefined,
+  dirty: boolean,
+): string | null {
+  if (!summary) return "Write a summary first.";
+  if (summary.sentAt) return "Already sent for this period.";
+  if (summary.status !== "reviewed") return "Mark reviewed before bulk sending.";
+  if (!summary.text.trim()) return "Summary text is empty.";
+  if (dirty) return "Save edits before bulk sending.";
+  if (validRecipientsForRow(row).length === 0) {
+    return "No valid recipients configured — use Send to enter emails.";
+  }
+  return null;
+}
+
 const BrandSummary: React.FC<{
   row: Row;
   weekStart: string;
   weekEnd: string;
   period: SummaryPeriod;
   first: boolean;
-}> = ({ row, weekStart, weekEnd, period, first }) => {
+  summaryOverride?: Summary | null;
+  selected?: boolean;
+  bulkDisabled?: boolean;
+  onToggleSelect?: () => void;
+  onSummaryChange?: (tenantId: string, next: Summary | null) => void;
+  onDirtyChange?: (tenantId: string, dirty: boolean) => void;
+}> = ({
+  row,
+  weekStart,
+  weekEnd,
+  period,
+  first,
+  summaryOverride,
+  selected = false,
+  bulkDisabled = false,
+  onToggleSelect,
+  onSummaryChange,
+  onDirtyChange,
+}) => {
   const showAlert = useAlertStore((s) => s.showAlert);
-  const [summary, setSummary] = useState<Summary | null>(row.summary ?? null);
-  const [text, setText] = useState(row.summary?.text ?? "");
+  const [summary, setSummary] = useState<Summary | null>(
+    summaryOverride ?? row.summary ?? null,
+  );
+  const [text, setText] = useState((summaryOverride ?? row.summary)?.text ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const [sendOpen, setSendOpen] = useState(false);
   const [confirmRewrite, setConfirmRewrite] = useState(false);
@@ -98,7 +143,12 @@ const BrandSummary: React.FC<{
   const [review, reviewing] = useMutation<WeeklyClientSummaryMutationsReviewedMutation>(
     SetWeeklyClientSummaryReviewedMutation,
   );
-  const busy = writing || saving || reviewing;
+  const busy = writing || saving || reviewing || bulkDisabled;
+
+  const commitSummary = (next: Summary | null) => {
+    setSummary(next);
+    onSummaryChange?.(row.tenantId, next);
+  };
 
   const take = (
     result: { ok: boolean; reason: string | null | undefined; summary: Summary | null | undefined },
@@ -110,7 +160,7 @@ const BrandSummary: React.FC<{
       return false;
     }
     setProblem(null);
-    setSummary(result.summary);
+    commitSummary(result.summary);
     if (!keepText) setText(result.summary.text);
     return true;
   };
@@ -120,10 +170,15 @@ const BrandSummary: React.FC<{
   dirtyRef.current = dirty;
 
   useEffect(() => {
+    onDirtyChange?.(row.tenantId, dirty);
+  }, [row.tenantId, dirty, onDirtyChange]);
+
+  useEffect(() => {
     if (dirtyRef.current) return;
-    setSummary(row.summary ?? null);
-    setText(row.summary?.text ?? "");
-  }, [row.summary]);
+    const next = summaryOverride ?? row.summary ?? null;
+    setSummary(next);
+    setText(next?.text ?? "");
+  }, [row.summary, summaryOverride]);
 
   const reviewed = summary?.status === "reviewed";
 
@@ -192,7 +247,7 @@ const BrandSummary: React.FC<{
     if (!summary || busy || !text.trim()) return;
     if (dirty) {
       saveEdits((saved) => {
-        setSummary(saved);
+        commitSummary(saved);
         setSendOpen(true);
       });
       return;
@@ -205,18 +260,37 @@ const BrandSummary: React.FC<{
   const periodLabel = monthly
     ? monthLabel(weekStart)
     : weekLabel(weekStart, weekEnd);
+  const selectDisabledReason = bulkSelectDisabledReason(row, summary, dirty);
+  const canSelect = selectDisabledReason === null && !bulkDisabled;
 
   return (
     <li
       className="py-6 first:pt-0 last:pb-0"
       style={first ? undefined : { borderTop: "1px solid var(--spark-border)" }}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-base font-semibold" style={{ color: "var(--spark-text)" }}>
-          <label htmlFor={boxId}>{row.tenantName}</label>
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="flex items-center gap-2.5">
+          {summary && onToggleSelect ? (
+            <input
+              type="checkbox"
+              checked={canSelect && selected}
+              disabled={!canSelect}
+              onChange={onToggleSelect}
+              aria-label={
+                canSelect
+                  ? `Select ${row.tenantName} summary to send`
+                  : `${row.tenantName}: ${selectDisabledReason ?? "Not ready for bulk send"}`
+              }
+              title={selectDisabledReason ?? `Include ${row.tenantName} in bulk send`}
+              className="checkbox checkbox-xs shrink-0 disabled:opacity-35"
+            />
+          ) : null}
+          <h2 className="text-base font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+            <label htmlFor={boxId}>{row.tenantName}</label>
+          </h2>
+        </div>
         {summary ? (
-          <p className="text-xs" style={summary.sentAt || reviewed ? SECONDARY : META}>
+          <p className="text-xs m-0" style={summary.sentAt || reviewed ? SECONDARY : META}>
             {statusLine(summary)}
           </p>
         ) : null}
@@ -311,7 +385,7 @@ const BrandSummary: React.FC<{
           suggestedRecipients={row.suggestedRecipients ?? []}
           onClose={() => setSendOpen(false)}
           onSent={(next) => {
-            setSummary(next);
+            commitSummary(next);
             setText(next.text);
             setProblem(null);
           }}
@@ -389,12 +463,50 @@ const WeekBody: React.FC<{
   onWeek: (weekStart: string) => void;
 }> = ({ period, weekStart, onWeek }) => {
   const { tenantId: activeTenantId } = useAuthStore();
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const environment = useRelayEnvironment();
   const [scopeMode, setScopeMode] = useState<"workspace" | "all">(() =>
     activeTenantId ? "workspace" : "all",
   );
   const [statusFilter, setStatusFilter] = useState<SummaryQueueFilter>("all");
   const [brandQuery, setBrandQuery] = useState("");
   const brandSearchRef = useRef<HTMLInputElement | null>(null);
+  const [summaryOverrides, setSummaryOverrides] = useState<Record<string, Summary | null>>({});
+  const [dirtyByTenant, setDirtyByTenant] = useState<Record<string, boolean>>({});
+  const [selectedTenantIds, setSelectedTenantIds] = useState<Set<string>>(() => new Set());
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkSending, setBulkSending] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<{
+    done: number;
+    total: number;
+    current: string;
+  } | null>(null);
+
+  const handleSummaryChange = useCallback((tenantId: string, next: Summary | null) => {
+    setSummaryOverrides((prev) => ({ ...prev, [tenantId]: next }));
+    if (!next || next.status !== "reviewed" || next.sentAt) {
+      setSelectedTenantIds((prev) => {
+        if (!prev.has(tenantId)) return prev;
+        const copy = new Set(prev);
+        copy.delete(tenantId);
+        return copy;
+      });
+    }
+  }, []);
+
+  const handleDirtyChange = useCallback((tenantId: string, isDirty: boolean) => {
+    setDirtyByTenant((prev) =>
+      prev[tenantId] === isDirty ? prev : { ...prev, [tenantId]: isDirty },
+    );
+    if (isDirty) {
+      setSelectedTenantIds((prev) => {
+        if (!prev.has(tenantId)) return prev;
+        const copy = new Set(prev);
+        copy.delete(tenantId);
+        return copy;
+      });
+    }
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -425,12 +537,21 @@ const WeekBody: React.FC<{
   );
   const week = data.weeklyClientSummaries;
 
+  const effectiveRows = useMemo(() => {
+    if (!week) return [];
+    return week.rows.map((r) =>
+      Object.prototype.hasOwnProperty.call(summaryOverrides, r.tenantId)
+        ? { ...r, summary: summaryOverrides[r.tenantId] }
+        : r,
+    );
+  }, [week, summaryOverrides]);
+
   const scopedRows = useMemo(() => {
     if (!week) return [];
     return scopeMode === "workspace" && activeTenantId
-      ? week.rows.filter((r) => String(r.tenantId) === String(activeTenantId))
-      : week.rows;
-  }, [week, scopeMode, activeTenantId]);
+      ? effectiveRows.filter((r) => String(r.tenantId) === String(activeTenantId))
+      : effectiveRows;
+  }, [week, effectiveRows, scopeMode, activeTenantId]);
 
   const queueCounts = useMemo(() => {
     const counts = {
@@ -456,6 +577,123 @@ const WeekBody: React.FC<{
       return true;
     });
   }, [scopedRows, statusFilter, brandQuery]);
+
+  const eligibleVisibleRows = useMemo(
+    () =>
+      visibleRows.filter(
+        (r) => bulkSelectDisabledReason(r, r.summary, Boolean(dirtyByTenant[r.tenantId])) === null,
+      ),
+    [visibleRows, dirtyByTenant],
+  );
+
+  const selectedEligibleRows = useMemo(
+    () => eligibleVisibleRows.filter((r) => selectedTenantIds.has(r.tenantId)),
+    [eligibleVisibleRows, selectedTenantIds],
+  );
+
+  const allEligibleSelected =
+    eligibleVisibleRows.length > 0 &&
+    selectedEligibleRows.length === eligibleVisibleRows.length;
+
+  const toggleRowSelect = useCallback((tenantId: string) => {
+    setSelectedTenantIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(tenantId)) next.delete(tenantId);
+      else next.add(tenantId);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAllReviewed = () => {
+    if (allEligibleSelected) {
+      setSelectedTenantIds((prev) => {
+        const next = new Set(prev);
+        for (const r of eligibleVisibleRows) next.delete(r.tenantId);
+        return next;
+      });
+      return;
+    }
+    setSelectedTenantIds((prev) => {
+      const next = new Set(prev);
+      for (const r of eligibleVisibleRows) next.add(r.tenantId);
+      return next;
+    });
+  };
+
+  const runBulkSend = async () => {
+    const targets = [...selectedEligibleRows];
+    setBulkConfirmOpen(false);
+    if (targets.length === 0 || bulkSending) return;
+    setBulkSending(true);
+    let sent = 0;
+    let skipped = 0;
+    const failedNames: string[] = [];
+    const sentTenantIds = new Set<string>();
+
+    for (let i = 0; i < targets.length; i += 1) {
+      const row = targets[i];
+      const currentSummary = row.summary;
+      const recipients = validRecipientsForRow(row);
+      if (
+        !currentSummary ||
+        currentSummary.status !== "reviewed" ||
+        currentSummary.sentAt ||
+        !currentSummary.text.trim() ||
+        dirtyByTenant[row.tenantId] ||
+        recipients.length === 0
+      ) {
+        skipped += 1;
+        continue;
+      }
+      setBulkProgress({ done: i, total: targets.length, current: row.tenantName });
+      try {
+        const ok = await new Promise<boolean>((resolve) => {
+          commitMutation<WeeklyClientSummaryMutationsSendMutation>(environment, {
+            mutation: SendWeeklyClientSummaryMutation,
+            variables: {
+              id: currentSummary.id,
+              recipients,
+              message: null,
+            },
+            onCompleted: (resp) => {
+              const r = resp.sendWeeklyClientSummary;
+              if (r?.ok && r.summary) {
+                setSummaryOverrides((prev) => ({ ...prev, [row.tenantId]: r.summary! }));
+                resolve(true);
+              } else {
+                resolve(false);
+              }
+            },
+            onError: () => resolve(false),
+          });
+        });
+        if (ok) {
+          sent += 1;
+          sentTenantIds.add(row.tenantId);
+        } else {
+          failedNames.push(row.tenantName);
+        }
+      } catch {
+        failedNames.push(row.tenantName);
+      }
+    }
+
+    setBulkProgress(null);
+    setBulkSending(false);
+    if (sentTenantIds.size > 0) {
+      setSelectedTenantIds((prev) => {
+        const next = new Set(prev);
+        for (const id of sentTenantIds) next.delete(id);
+        return next;
+      });
+    }
+
+    const parts = [`Sent ${sent} of ${targets.length} reviewed ${targets.length === 1 ? "summary" : "summaries"}`];
+    if (skipped > 0) parts.push(`${skipped} skipped`);
+    if (failedNames.length > 0) parts.push(`${failedNames.length} failed (${failedNames.slice(0, 3).join(", ")})`);
+    const tone = failedNames.length > 0 ? (sent > 0 ? "warning" : "error") : sent > 0 ? "success" : "warning";
+    showAlert(`${parts.join(" · ")}.`, tone);
+  };
 
   const scopeOptions = useMemo(
     () =>
@@ -696,6 +934,44 @@ const WeekBody: React.FC<{
         </div>
       ) : null}
 
+      {eligibleVisibleRows.length > 0 || bulkSending ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-xl"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              className="spark-btn-ghost text-xs"
+              disabled={bulkSending || eligibleVisibleRows.length === 0}
+              onClick={toggleSelectAllReviewed}
+            >
+              {allEligibleSelected
+                ? "Clear selection"
+                : `Select all reviewed (${eligibleVisibleRows.length})`}
+            </button>
+            <span className="text-xs" style={META}>
+              {bulkProgress
+                ? `Sending ${bulkProgress.done + 1} of ${bulkProgress.total}: ${bulkProgress.current}…`
+                : `${selectedEligibleRows.length} reviewed ready to send`}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="spark-btn-primary text-xs disabled:opacity-50"
+            disabled={bulkSending || selectedEligibleRows.length === 0}
+            onClick={() => setBulkConfirmOpen(true)}
+          >
+            {bulkSending && bulkProgress
+              ? `Sending ${bulkProgress.done + 1} of ${bulkProgress.total}…`
+              : `Send all reviewed (${selectedEligibleRows.length})`}
+          </button>
+        </div>
+      ) : null}
+
       <section className="spark-card p-5 sm:p-6">
         {visibleRows.length === 0 ? (
           <div className="text-sm flex flex-wrap items-center gap-3" style={META}>
@@ -737,11 +1013,40 @@ const WeekBody: React.FC<{
                 weekEnd={week.weekEnd}
                 period={period}
                 first={i === 0}
+                summaryOverride={
+                  Object.prototype.hasOwnProperty.call(summaryOverrides, row.tenantId)
+                    ? summaryOverrides[row.tenantId]
+                    : undefined
+                }
+                selected={selectedTenantIds.has(row.tenantId)}
+                bulkDisabled={bulkSending}
+                onToggleSelect={() => toggleRowSelect(row.tenantId)}
+                onSummaryChange={handleSummaryChange}
+                onDirtyChange={handleDirtyChange}
               />
             ))}
           </ul>
         )}
       </section>
+
+      {bulkConfirmOpen ? (
+        <SparkConfirm
+          kicker="Bulk send"
+          title={`Send ${selectedEligibleRows.length} reviewed ${selectedEligibleRows.length === 1 ? "summary" : "summaries"}?`}
+          body={`Emails branded HTML sequentially to each brand's configured recipients: ${selectedEligibleRows
+            .slice(0, 6)
+            .map((r) => `${r.tenantName} (${validRecipientsForRow(r).length})`)
+            .join(", ")}${
+            selectedEligibleRows.length > 6
+              ? `, and ${selectedEligibleRows.length - 6} more`
+              : ""
+          }. Only reviewed, unsent summaries are included.`}
+          confirmLabel={`Send all reviewed (${selectedEligibleRows.length})`}
+          busy={bulkSending}
+          onConfirm={() => void runBulkSend()}
+          onCancel={() => setBulkConfirmOpen(false)}
+        />
+      ) : null}
     </>
   );
 };

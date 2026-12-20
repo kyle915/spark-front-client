@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-20s94o",
+    date: "December 20, 2026",
+    title: "Critical Reliability Fixes, Weekly Summary Bulk Send & Ops Automation",
+    staffOnly: true,
+    items: [
+      "Recap decline, support email & queue fixes — Resolved a bug that interrupted recap decline alerts and dropped support reply emails, fixed System Health cross-tenant queue totals, excluded archived brands from Approvals totals, restored Account Map store signals, and fixed carrier tracking and public drop page branding.",
+      "Accurate overdue aging & cleaner ops screens — Missing recaps now age from the event date when shift times are missing, Inbox and Approvals separate direct items from cross-brand queues, People skips email welcomes for walk-up placeholder numbers, Plans & Billing handles uncapped tiers accurately, and mobile filters scroll cleanly.",
+      "Bulk weekly sends, automation & faster chats — Added multi-select Send all reviewed on Weekly Summaries, eliminated chat inbox query fan-out, rate-limited public signup, added an overnight photo-batch cron, daily Wingspan reconciliation cron, morning digest exception rollup, and an optional disabled-by-default Gemini lane.",
+    ],
+  },
+  {
     id: "2026-12-20s93o",
     date: "December 20, 2026",
     title: "Dashboard Cold-Load Fix, Weekend Staffing View & Denser Recap Triage",
@@ -1074,6 +1085,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-20s94o",
+  "2026-12-20s94",
   "2026-12-20s93o",
   "2026-12-20s93",
   "2026-12-20s92o",

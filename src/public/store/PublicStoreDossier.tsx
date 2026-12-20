@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import React, { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useParams } from "react-router";
 import {
   Archive,
@@ -15,6 +15,10 @@ import {
   Send,
 } from "lucide-react";
 import { apiOrigin } from "@/api/httpClient";
+import {
+  inkOnAccent,
+  safeButtonAccent,
+} from "@/components/pages/checkin/checkinStyles";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
@@ -408,6 +412,29 @@ function StoreBuyerNextStepCard({
   const [error, setError] = useState<string | null>(null);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const summaryTimerRef = useRef<number | null>(null);
+  const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const selectedAccentBg = safeButtonAccent(accentHex);
+  const selectedAccentInk = inkOnAccent(selectedAccentBg);
+
+  useEffect(() => {
+    return () => {
+      if (summaryTimerRef.current != null) window.clearTimeout(summaryTimerRef.current);
+    };
+  }, []);
+
+  const handleRadioKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      nextIdx = (idx + 1) % STORE_INTENT_OPTIONS.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      nextIdx = (idx - 1 + STORE_INTENT_OPTIONS.length) % STORE_INTENT_OPTIONS.length;
+    }
+    if (nextIdx === null) return;
+    e.preventDefault();
+    setIntent(STORE_INTENT_OPTIONS[nextIdx].value);
+    radioRefs.current[nextIdx]?.focus();
+  };
 
   const activeIntent =
     STORE_INTENT_OPTIONS.find((opt) => opt.value === intent) ??
@@ -429,7 +456,8 @@ function StoreBuyerNextStepCard({
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(fullBody);
         setCopiedSummary(true);
-        window.setTimeout(() => setCopiedSummary(false), 2200);
+        if (summaryTimerRef.current != null) window.clearTimeout(summaryTimerRef.current);
+        summaryTimerRef.current = window.setTimeout(() => setCopiedSummary(false), 2200);
       }
     } catch {
       /* clipboard blocked */
@@ -568,20 +596,25 @@ function StoreBuyerNextStepCard({
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5" noValidate>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Store inquiry topic">
-              {STORE_INTENT_OPTIONS.map((opt) => {
+              {STORE_INTENT_OPTIONS.map((opt, idx) => {
                 const selected = intent === opt.value;
                 return (
                   <button
                     key={opt.value}
+                    ref={(el) => {
+                      radioRefs.current[idx] = el;
+                    }}
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    tabIndex={selected ? 0 : -1}
                     onClick={() => setIntent(opt.value)}
-                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer"
+                    onKeyDown={(e) => handleRadioKeyDown(e, idx)}
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-2"
                     style={{
-                      background: selected ? accentHex : "#f6f6f2",
-                      color: selected ? "#ffffff" : ink,
-                      border: `1px solid ${selected ? accentHex : border}`,
+                      background: selected ? selectedAccentBg : "#f6f6f2",
+                      color: selected ? selectedAccentInk : ink,
+                      border: `1px solid ${selected ? selectedAccentBg : border}`,
                     }}
                   >
                     {opt.label}
@@ -602,7 +635,7 @@ function StoreBuyerNextStepCard({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Jordan Rivera"
-                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
                     background: "#fafaf7",
                     border: `1px solid ${border}`,
@@ -622,7 +655,7 @@ function StoreBuyerNextStepCard({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="jordan@retailer.com"
-                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
                     background: "#fafaf7",
                     border: `1px solid ${border}`,
@@ -641,7 +674,7 @@ function StoreBuyerNextStepCard({
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
                   placeholder={store.name}
-                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
                     background: "#fafaf7",
                     border: `1px solid ${border}`,
@@ -663,7 +696,7 @@ function StoreBuyerNextStepCard({
                   value={storesCount}
                   onChange={(e) => setStoresCount(e.target.value)}
                   placeholder="e.g. 25 stores / Midwest region"
-                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
                     background: "#fafaf7",
                     border: `1px solid ${border}`,
@@ -686,7 +719,7 @@ function StoreBuyerNextStepCard({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={activeIntent.bodyHint}
-                className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-y"
+                className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1 resize-y"
                 style={{
                   background: "#fafaf7",
                   border: `1px solid ${border}`,
@@ -845,6 +878,15 @@ export const PublicStoreDossier: React.FC = () => {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
+  const copyLinkTimerRef = useRef<number | null>(null);
+  const copyBriefTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyLinkTimerRef.current != null) window.clearTimeout(copyLinkTimerRef.current);
+      if (copyBriefTimerRef.current != null) window.clearTimeout(copyBriefTimerRef.current);
+    };
+  }, []);
   const [zipBusy, setZipBusy] = useState(false);
   const [mobileExportOpen, setMobileExportOpen] = useState(false);
   const mobileExportRef = useRef<HTMLDivElement | null>(null);
@@ -1045,7 +1087,8 @@ export const PublicStoreDossier: React.FC = () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
       setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 2000);
+      if (copyLinkTimerRef.current != null) window.clearTimeout(copyLinkTimerRef.current);
+      copyLinkTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2000);
     } catch {
       /* ignore clipboard restrictions */
     }
@@ -1056,7 +1099,8 @@ export const PublicStoreDossier: React.FC = () => {
     try {
       await navigator.clipboard.writeText(brief);
       setCopiedBrief(true);
-      window.setTimeout(() => setCopiedBrief(false), 2000);
+      if (copyBriefTimerRef.current != null) window.clearTimeout(copyBriefTimerRef.current);
+      copyBriefTimerRef.current = window.setTimeout(() => setCopiedBrief(false), 2000);
     } catch {
       /* ignore clipboard restrictions */
     }
@@ -1215,7 +1259,7 @@ export const PublicStoreDossier: React.FC = () => {
                       void handleCopyLink();
                       setMobileExportOpen(false);
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                     style={{ color: ink }}
                   >
                     {copiedLink ? (
@@ -1232,7 +1276,7 @@ export const PublicStoreDossier: React.FC = () => {
                       void handleCopyBrief();
                       setMobileExportOpen(false);
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                     style={{ color: ink }}
                   >
                     {copiedBrief ? (
@@ -1249,7 +1293,7 @@ export const PublicStoreDossier: React.FC = () => {
                       setMobileExportOpen(false);
                       handleExportCsv();
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                     style={{ color: ink }}
                   >
                     <Download size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -1264,7 +1308,7 @@ export const PublicStoreDossier: React.FC = () => {
                         setMobileExportOpen(false);
                         void handleDownloadPhotosZip();
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-50"
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer disabled:opacity-50"
                       style={{ color: ink }}
                     >
                       <Archive size={13} strokeWidth={1.75} aria-hidden="true" />

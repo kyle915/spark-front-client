@@ -979,6 +979,7 @@ const TrackerTable: React.FC<{
   selectionEnabled?: boolean;
   blockingOverlayOpen?: boolean;
   kbdHintsOpen?: boolean;
+  hasActiveFilters?: boolean;
   onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
   onClone?: (row: Row) => void;
   onAssignBa?: (row: Row) => void;
@@ -997,6 +998,7 @@ const TrackerTable: React.FC<{
   selectionEnabled,
   blockingOverlayOpen = false,
   kbdHintsOpen = false,
+  hasActiveFilters = false,
   onRowPatched,
   onClone,
   onAssignBa,
@@ -1341,8 +1343,19 @@ const TrackerTable: React.FC<{
           <SparkEmptyState
             illustration="calendar"
             className="border-0 rounded-none"
-            title="No events match"
-            body="Try clearing status, when, or market filters."
+            title={hasActiveFilters ? "No events match" : "No scheduled requests yet"}
+            body={
+              hasActiveFilters
+                ? "Try clearing status, when, or market filters."
+                : "No scheduled requests yet in this workspace. Walk-ups live under Walk-ups."
+            }
+            action={
+              !hasActiveFilters ? (
+                <Link to="/walkups" className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold no-underline">
+                  Open Walk-ups
+                </Link>
+              ) : undefined
+            }
           />
         ) : (
           <ul className="divide-y" style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}>
@@ -1689,8 +1702,19 @@ const TrackerTable: React.FC<{
                   <SparkEmptyState
                     illustration="calendar"
                     className="border-0 rounded-none"
-                    title="No events match"
-                    body="Try clearing status, when, or market filters."
+                    title={hasActiveFilters ? "No events match" : "No scheduled requests yet"}
+                    body={
+                      hasActiveFilters
+                        ? "Try clearing status, when, or market filters."
+                        : "No scheduled requests yet in this workspace. Walk-ups live under Walk-ups."
+                    }
+                    action={
+                      !hasActiveFilters ? (
+                        <Link to="/walkups" className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold no-underline">
+                          Open Walk-ups
+                        </Link>
+                      ) : undefined
+                    }
                   />
                 </td>
               </tr>
@@ -2739,6 +2763,7 @@ const MasterTrackerInner: React.FC<{
   onToggleSelectAllVisible?: () => void;
   selectionEnabled?: boolean;
   blockingOverlayOpen?: boolean;
+  hasActiveFilters?: boolean;
   rowEdits?: Record<string, TrackerQuickEditPatch>;
   onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
   onNotesOpened?: () => void;
@@ -2771,6 +2796,7 @@ const MasterTrackerInner: React.FC<{
   onToggleSelectAllVisible,
   selectionEnabled,
   blockingOverlayOpen = false,
+  hasActiveFilters = false,
   rowEdits,
   onRowPatched,
   onNotesOpened,
@@ -3134,6 +3160,7 @@ const MasterTrackerInner: React.FC<{
         selectionEnabled={selectionEnabled}
         blockingOverlayOpen={blockingOverlayOpen}
         kbdHintsOpen={kbdHintsOpen}
+        hasActiveFilters={hasActiveFilters}
         onRowPatched={onRowPatched}
         onClone={onClone}
         onAssignBa={onAssignBa}
@@ -4353,7 +4380,7 @@ export default function MasterTracker() {
           }
         >
           <div
-            className="inline-flex items-center gap-1.5 max-w-full overflow-x-auto spark-scroll-fade py-0.5"
+            className="flex w-full min-w-0 items-center gap-1.5 max-w-full overflow-x-auto spark-scroll-fade py-0.5"
             role="group"
             aria-label="Status filters"
           >
@@ -4910,6 +4937,11 @@ export default function MasterTracker() {
                   onToggleSelectAllVisible={toggleSelectAllVisible}
                   selectionEnabled={isAdmin}
                   kbdHintsOpen={kbdHintsOpen}
+                  hasActiveFilters={
+                    activeStatus !== "all" ||
+                    Boolean(search.trim()) ||
+                    refineActiveCount > 0
+                  }
                   blockingOverlayOpen={
                     sheetMenuOpen ||
                     editingSheet ||

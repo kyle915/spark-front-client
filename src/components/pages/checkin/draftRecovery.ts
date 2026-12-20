@@ -16,7 +16,13 @@
  * phone" (CheckinErrorBoundary).
  */
 import type { StorageLike } from "./offlineClock";
-import { livePhotoStore, liveStorage, readPendingRecap, type PhotoBlobStore } from "./offlineRecap";
+import {
+  livePhotoStore,
+  liveStorage,
+  notifyStorageQuotaExceeded,
+  readPendingRecap,
+  type PhotoBlobStore,
+} from "./offlineRecap";
 import {
   asRecapDraft,
   draftHasAnswers,
@@ -112,8 +118,12 @@ export async function adoptOtherSessionDraft(
     try {
       const file = await blobs.get(draftPhotoBlobId(code, fromTail, photo.id));
       if (file) await blobs.put(draftPhotoBlobId(code, token, photo.id), file);
-    } catch {
-      /* quota / private mode — the photo list still carries uploaded names */
+    } catch (error) {
+      notifyStorageQuotaExceeded(
+        "draftRecovery.adoptOtherSessionDraft.photo",
+        error,
+        draftPhotoBlobId(code, token, photo.id),
+      );
     }
   }
   writeDraftPhotos(code, token, photos, storage);
@@ -124,7 +134,12 @@ export async function adoptOtherSessionDraft(
       JSON.stringify({ ...draft, photos: draft.photos ?? photos }),
     );
     return true;
-  } catch {
+  } catch (error) {
+    notifyStorageQuotaExceeded(
+      "draftRecovery.adoptOtherSessionDraft.draft",
+      error,
+      draftStorageKey(code, token),
+    );
     return false;
   }
 }

@@ -43,6 +43,7 @@ import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import { ActionMorphButton } from "@/motion/ActionMorphButton";
 import type { ActionPhase } from "@/motion/opsMotion";
 import { useAuthStore } from "@/store/authStore";
+import { apiOrigin, authHeader } from "@/api/httpClient";
 import { useAlertStore } from "@/store/alertStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -416,7 +417,7 @@ const Inner: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { tenantId } = useAuthStore();
-  const { isClient } = useSparkRole();
+  const { isClient, isAdmin } = useSparkRole();
   const environment = useRelayEnvironment();
   const showAlert = useAlertStore((s) => s.showAlert);
   const isDesktopSplit = useIsDesktopSplit();
@@ -1341,6 +1342,33 @@ const Inner: React.FC = () => {
     showAlert("Marked inbox and recent activity as read.", "success");
   };
 
+  const [crossBrandTriageCount, setCrossBrandTriageCount] = useState(0);
+
+  useEffect(() => {
+    if (isClient || !isAdmin || counts.all > 0) return;
+    let active = true;
+    const url = `${apiOrigin()}/api/admin/ops-triage?limit=1`;
+    void fetch(url, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        ...authHeader(),
+      },
+    })
+      .then((resp) => (resp.ok ? resp.json() : null))
+      .then((body: { ok?: boolean; totals?: { totalActionable?: number } } | null) => {
+        if (!active || !body?.ok) return;
+        const total = Number(body.totals?.totalActionable ?? 0);
+        setCrossBrandTriageCount(Number.isFinite(total) && total > 0 ? total : 0);
+      })
+      .catch(() => {
+        // Non-blocking reconciliation hint.
+      });
+    return () => {
+      active = false;
+    };
+  }, [isClient, isAdmin, counts.all]);
+
   const approvalsRoute = isClient ? "/my-approvals" : "/approvals";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const shortcutsRef = useRef<HTMLDivElement | null>(null);
@@ -1768,16 +1796,20 @@ const Inner: React.FC = () => {
                 className="text-xs font-semibold mb-1.5"
                 style={{ color: "var(--spark-ok-ink, var(--spark-lime))" }}
               >
-                All clear
+                {crossBrandTriageCount > 0 ? "Direct inbox clear" : "All clear"}
               </p>
               <p
                 className="text-sm font-medium"
                 style={{ color: "var(--spark-text)" }}
               >
-                Inbox zero.
+                {crossBrandTriageCount > 0
+                  ? "Your direct inbox is clear."
+                  : "Inbox zero."}
               </p>
               <p className="text-xs mt-1">
-                Nothing in your action queue needs a decision right now.
+                {crossBrandTriageCount > 0
+                  ? `No personal action items — see Morning Ops Triage above (${crossBrandTriageCount} cross-brand item${crossBrandTriageCount === 1 ? "" : "s"}).`
+                  : "Nothing in your action queue needs a decision right now."}
               </p>
             </div>
           ) : (

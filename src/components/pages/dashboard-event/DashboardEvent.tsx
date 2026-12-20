@@ -378,10 +378,19 @@ function DashboardInner() {
 
   useEffect(() => {
     if (!showOpsOnlySwitch) return;
-    const intervalId = window.setInterval(() => {
+    const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       setFreshnessNowMs(Date.now());
-    }, FRESHNESS_TICK_MS);
-    return () => window.clearInterval(intervalId);
+    };
+    const intervalId = window.setInterval(tick, FRESHNESS_TICK_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") setFreshnessNowMs(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [showOpsOnlySwitch]);
 
   useEffect(() => {

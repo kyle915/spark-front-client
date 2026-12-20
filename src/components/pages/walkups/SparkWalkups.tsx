@@ -635,7 +635,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   <span>Tools</span>
                   {hasActiveFilters ? (
                     <span
-                      className="tab-num text-[10px] font-semibold px-1.5 rounded-full"
+                      className="tab-num text-[11px] font-semibold px-1.5 rounded-full"
                       style={{
                         background: "var(--spark-surface-2)",
                         color: "var(--spark-text-meta)",

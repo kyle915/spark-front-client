@@ -13,7 +13,12 @@
  * token like the text draft, so the next shift starts clean.
  */
 import type { StorageLike } from "./offlineClock";
-import { liveStorage, livePhotoStore, type PhotoBlobStore } from "./offlineRecap";
+import {
+  liveStorage,
+  livePhotoStore,
+  notifyStorageQuotaExceeded,
+  type PhotoBlobStore,
+} from "./offlineRecap";
 
 export type DraftPhoto = {
   id: string;
@@ -91,8 +96,8 @@ export function writeDraftPhotos(
   try {
     if (photos.length === 0) storage.removeItem(draftPhotosKey(code, token));
     else storage.setItem(draftPhotosKey(code, token), JSON.stringify(photos));
-  } catch {
-    /* quota / private mode — the in-memory photos still submit */
+  } catch (error) {
+    notifyStorageQuotaExceeded("photoDraft.writeDraftPhotos", error, draftPhotosKey(code, token));
   }
 }
 
@@ -106,8 +111,12 @@ export async function saveDraftPhotoFile(
   if (!code || !token) return;
   try {
     await blobs.put(draftPhotoBlobId(code, token, id), file);
-  } catch {
-    /* quota / private mode — losing the reload safety net must not fail the upload */
+  } catch (error) {
+    notifyStorageQuotaExceeded(
+      "photoDraft.saveDraftPhotoFile",
+      error,
+      draftPhotoBlobId(code, token, id),
+    );
   }
 }
 
@@ -239,7 +248,7 @@ export function writeOpenRecap(
   try {
     if (kind) storage.setItem(openRecapKey(code, token), kind);
     else storage.removeItem(openRecapKey(code, token));
-  } catch {
-    /* disposable */
+  } catch (error) {
+    notifyStorageQuotaExceeded("photoDraft.writeOpenRecap", error, openRecapKey(code, token));
   }
 }

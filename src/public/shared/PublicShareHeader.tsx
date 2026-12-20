@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Link2, Printer } from "lucide-react";
 import { SparkMark } from "@/recap/SparkMark";
 
@@ -16,8 +16,8 @@ export type PublicShareHeaderProps = {
   status?: string | null;
   /** Explicit URL copied by Copy link (defaults to window.location.href). */
   shareUrl?: string;
-  /** Optional custom handler invoked when Copy link is clicked. */
-  onCopyLink?: () => void | Promise<void>;
+  /** Optional custom handler invoked when Copy link is clicked. Return false to indicate copy failed. */
+  onCopyLink?: () => void | boolean | Promise<void | boolean>;
   /** Optional custom handler invoked when Print / Save PDF is clicked. */
   onPrint?: () => void;
   showCopyLink?: boolean;
@@ -71,23 +71,67 @@ export function PublicShareHeader({
 }: PublicShareHeaderProps) {
   const [copied, setCopied] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current != null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setLogoFailed(false);
   }, [brandLogoUrl]);
 
+  const fallbackExecCopy = (value: string): boolean => {
+    if (typeof document === "undefined" || typeof document.execCommand !== "function") {
+      return false;
+    }
+    const ta = document.createElement("textarea");
+    ta.value = value;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    ta.style.pointerEvents = "none";
+    document.body.appendChild(ta);
+    try {
+      ta.select();
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      document.body.removeChild(ta);
+    }
+  };
+
   const handleCopy = async () => {
+    let ok = false;
     try {
       if (onCopyLink) {
-        await onCopyLink();
+        const result = await onCopyLink();
+        ok = result !== false;
       } else if (typeof window !== "undefined") {
         const target = shareUrl || window.location.href;
         if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(target);
+          try {
+            await navigator.clipboard.writeText(target);
+            ok = true;
+          } catch {
+            ok = fallbackExecCopy(target);
+          }
+        } else {
+          ok = fallbackExecCopy(target);
         }
       }
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      if (ok) {
+        setCopied(true);
+        if (copyTimerRef.current != null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+      }
     } catch {
       /* restricted clipboard context — keep button responsive */
     }

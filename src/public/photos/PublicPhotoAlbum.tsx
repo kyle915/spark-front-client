@@ -61,7 +61,7 @@ export function PublicPhotoAlbumHeroSpread({
         type="button"
         onClick={() => onOpen(idx)}
         aria-label={p.caption || p.store || p.retailer || `Inspect field photo ${idx + 1}`}
-        className="group block w-full flex-1 text-left cursor-zoom-in p-0 border-0 overflow-hidden"
+        className="group block w-full flex-1 text-left cursor-zoom-in p-0 border-0 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-inset"
         style={{ background: "#f2f3ec" }}
       >
         <RecapPhotoImg
@@ -257,11 +257,13 @@ export const PublicPhotoAlbum: React.FC = () => {
     [visiblePhotos],
   );
 
-  const handleCopyLink = async () => {
+  const handleCopyLink = async (): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(window.location.href);
+      return true;
     } catch {
       // Clipboard unavailable in restricted embeds
+      return false;
     }
   };
 
@@ -549,7 +551,8 @@ export const PublicPhotoAlbum: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setLightboxIdx(idx)}
-                        className="block w-full text-left cursor-zoom-in p-0 border-0"
+                        aria-label={p.caption || p.store || p.retailer || `Inspect field photo ${idx + 1}`}
+                        className="block w-full text-left cursor-zoom-in p-0 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-inset"
                         style={{ background: "#f2f3ec" }}
                       >
                         <RecapPhotoImg

@@ -20,10 +20,18 @@ export const MobileDockBadgeDot: React.FC<{
   if (count <= 0) return null;
   if (dockKey === "recaps") {
     const label = count > 99 ? "99+" : String(count);
+    const needsReview = isClient ? 0 : counts.recapsNeedsReview;
+    const due = counts.recapsDue;
+    const ariaLabel =
+      needsReview > 0 && due > 0
+        ? `${count} pending recaps: ${needsReview} to review, ${due} missing`
+        : needsReview > 0
+          ? `${needsReview} to review`
+          : `${due} missing`;
     return (
       <span
         data-testid="mobile-dock-recaps-count"
-        aria-label={`${count} pending recaps`}
+        aria-label={ariaLabel}
         className="absolute top-0.5 left-[calc(50%+3px)] min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold leading-[18px] text-center tabular-nums"
         style={{
           background: "#b93815",

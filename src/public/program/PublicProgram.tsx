@@ -46,7 +46,11 @@ type ProgramSharePayloadWithWindow = Omit<ProgramSharePayload, "photos"> & {
   periodEnd?: string | null;
 };
 
-function formatMetaDate(iso: string | null | undefined): string {
+// eslint-disable-next-line react-refresh/only-export-components
+export function formatMetaDate(
+  iso: string | null | undefined,
+  options?: Intl.DateTimeFormatOptions,
+): string {
   if (!iso) return "";
   const trimmed = iso.trim();
   const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
@@ -54,11 +58,14 @@ function formatMetaDate(iso: string | null | undefined): string {
     ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]))
     : new Date(trimmed);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return d.toLocaleDateString(
+    "en-US",
+    options ?? {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    },
+  );
 }
 
 export interface ProgramProofTriptychPhoto {
@@ -166,7 +173,8 @@ const PublicProgram: React.FC = () => {
   const [copiedBrief, setCopiedBrief] = useState(false);
   const [mobileExportOpen, setMobileExportOpen] = useState(false);
   const mobileExportRef = useRef<HTMLDivElement | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
+  const copyLinkTimerRef = useRef<number | null>(null);
+  const copyBriefTimerRef = useRef<number | null>(null);
 
   useDismissableLayer(
     mobileExportOpen,
@@ -177,7 +185,8 @@ const PublicProgram: React.FC = () => {
 
   useEffect(() => {
     return () => {
-      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+      if (copyLinkTimerRef.current != null) window.clearTimeout(copyLinkTimerRef.current);
+      if (copyBriefTimerRef.current != null) window.clearTimeout(copyBriefTimerRef.current);
     };
   }, []);
 
@@ -356,16 +365,18 @@ const PublicProgram: React.FC = () => {
   const brandPrimary =
     brandMeta?.primary ?? brandCssVariables?.["--color-primary"] ?? null;
 
-  const handleCopyLink = async () => {
+  const handleCopyLink = async (): Promise<boolean> => {
     const shareUrl = typeof window !== "undefined" ? window.location.href : "";
-    if (!shareUrl) return;
+    if (!shareUrl) return false;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedLink(true);
-      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2000);
+      if (copyLinkTimerRef.current != null) window.clearTimeout(copyLinkTimerRef.current);
+      copyLinkTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2000);
+      return true;
     } catch {
       /* clipboard unavailable */
+      return false;
     }
   };
 
@@ -378,8 +389,8 @@ const PublicProgram: React.FC = () => {
     try {
       await navigator.clipboard.writeText(brief);
       setCopiedBrief(true);
-      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopiedBrief(false), 2000);
+      if (copyBriefTimerRef.current != null) window.clearTimeout(copyBriefTimerRef.current);
+      copyBriefTimerRef.current = window.setTimeout(() => setCopiedBrief(false), 2000);
     } catch {
       /* clipboard unavailable */
     }
@@ -497,7 +508,7 @@ const PublicProgram: React.FC = () => {
                       void handleCopyLink();
                       setMobileExportOpen(false);
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                     style={{ color: text }}
                   >
                     {copiedLink ? (
@@ -514,7 +525,7 @@ const PublicProgram: React.FC = () => {
                       void handleCopyBrief();
                       setMobileExportOpen(false);
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                     style={{ color: text }}
                   >
                     {copiedBrief ? (
@@ -531,7 +542,7 @@ const PublicProgram: React.FC = () => {
                       setMobileExportOpen(false);
                       handleDownloadCsv();
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                     style={{ color: text }}
                   >
                     <Download size={13} strokeWidth={1.85} aria-hidden="true" />
@@ -544,7 +555,7 @@ const PublicProgram: React.FC = () => {
                       setMobileExportOpen(false);
                       window.print();
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-[#f6f6f2] cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:bg-spark-bg cursor-pointer"
                     style={{ color: text }}
                   >
                     <Printer size={13} strokeWidth={1.85} aria-hidden="true" />

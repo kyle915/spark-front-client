@@ -609,7 +609,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1">
               <kbd
-                className="mono px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                className="mono px-1.5 py-0.5 rounded text-[11px] font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -623,7 +623,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1">
               <kbd
-                className="mono px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                className="mono px-1.5 py-0.5 rounded text-[11px] font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -637,7 +637,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1">
               <kbd
-                className="mono px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                className="mono px-1.5 py-0.5 rounded text-[11px] font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -651,7 +651,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1">
               <kbd
-                className="mono px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                className="mono px-1.5 py-0.5 rounded text-[11px] font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -662,7 +662,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
               </kbd>
               <span>or</span>
               <kbd
-                className="mono px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                className="mono px-1.5 py-0.5 rounded text-[11px] font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",

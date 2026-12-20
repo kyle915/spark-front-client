@@ -197,7 +197,7 @@ const WingspanReconcileModal: React.FC<{
         >
           <div>
             <p
-              className="mono text-[10px] mb-0.5"
+              className="mono text-[11px] mb-0.5"
               style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
             >
               WINGSPAN AUTO-RECONCILIATION
@@ -746,7 +746,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
               </p>
               {sheet.totalHighHoursCheckWarnings > 0 ? (
                 <span
-                  className="mono text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
+                  className="mono text-[11px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
                   style={{
                     background: "rgba(239, 90, 42, 0.14)",
                     color: "var(--spark-orange)",
@@ -1079,7 +1079,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                 <th
                   key={h.label}
                   aria-sort={h.key ? ariaSortFor(h.key) : undefined}
-                  className="mono text-[10px] px-3 py-2 whitespace-nowrap"
+                  className="mono text-[11px] px-3 py-2 whitespace-nowrap"
                   style={{
                     letterSpacing: "0.12em",
                     color: "var(--spark-text-meta)",
@@ -1176,7 +1176,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                         </button>
                         {hasHigh ? (
                           <span
-                            className="mono text-[10px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1"
+                            className="mono text-[11px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1"
                             style={{
                               background: "rgba(239, 90, 42, 0.16)",
                               color: "var(--spark-orange)",
@@ -1244,7 +1244,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                             {breakdown.map((item) => (
                               <span
                                 key={item}
-                                className="mono text-[10px] whitespace-nowrap"
+                                className="mono text-[11px] whitespace-nowrap"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
                                 {item}

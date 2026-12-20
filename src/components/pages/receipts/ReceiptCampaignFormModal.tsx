@@ -112,7 +112,7 @@ const ImagePickerField: React.FC<{
       />
     ) : (
       <div
-        className="h-10 w-16 rounded-lg flex-shrink-0 flex items-center justify-center text-[10px] text-spark-meta"
+        className="h-10 w-16 rounded-lg flex-shrink-0 flex items-center justify-center text-[11px] text-spark-meta"
         style={{ background: inkRgba(0.06) }}
       >
         none
@@ -401,7 +401,7 @@ const CampaignFormModal: React.FC<CampaignFormModalProps> = ({
                   emptyLabel="Upload banner"
                 />
                 <p
-                  className="text-[10px] mt-1"
+                  className="text-[11px] mt-1"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Wide lifestyle/brand photo shown above the fold.
@@ -415,7 +415,7 @@ const CampaignFormModal: React.FC<CampaignFormModalProps> = ({
                   emptyLabel="Upload product shot"
                 />
                 <p
-                  className="text-[10px] mt-1"
+                  className="text-[11px] mt-1"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Smaller decorative product/can photo.
@@ -446,7 +446,7 @@ const CampaignFormModal: React.FC<CampaignFormModalProps> = ({
               />
               {slug.trim() && (
                 <p
-                  className="mono text-[10px] mt-1"
+                  className="mono text-[11px] mt-1"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {campaignShareUrl(slug.trim())}

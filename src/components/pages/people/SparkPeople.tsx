@@ -817,7 +817,7 @@ const Inner: React.FC<{
                 {
                   key: "clients",
                   label: "Clients",
-                  figure: counts.client || "—",
+                  figure: counts.client ?? 0,
                   note: "brand stakeholders",
                 },
                 {
@@ -916,20 +916,34 @@ const Inner: React.FC<{
               className="md:hidden divide-y divide-spark-border"
             >
               {visibleFiltered.length === 0 ? (
-                <p
-                  className="px-4 py-10 text-center text-sm m-0"
-                  style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
-                >
-                  No people match.
-                </p>
+                <div className="px-4 py-10 text-center space-y-2.5">
+                  <p
+                    className="text-sm m-0"
+                    style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
+                  >
+                    No people match.
+                  </p>
+                  {(search.trim() || roleFilter !== "all") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch("");
+                        setRoleFilter("all");
+                      }}
+                      className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold cursor-pointer"
+                    >
+                      Reset filters
+                    </button>
+                  )}
+                </div>
               ) : (
                 visibleFiltered.map((p) => {
                   const isWalkup = isWalkupPlaceholderEmail(p.email);
                   const walkupPhone = isWalkup ? walkupPhoneFromEmail(p.email) : null;
                   return (
-                    <div key={p.uuid} className="p-4 space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-3 min-w-0">
+                    <div key={p.uuid} className="p-4 space-y-2.5 min-w-0">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                           <span className="spark-avatar shrink-0">{p.initials}</span>
                           <div className="min-w-0">
                             <p className="font-medium text-sm truncate m-0">{p.name}</p>
@@ -949,7 +963,8 @@ const Inner: React.FC<{
                           {p.role.toUpperCase()}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         {isWalkup ? (
                           walkupPhone ? (
                             <button
@@ -958,7 +973,7 @@ const Inner: React.FC<{
                                 void navigator.clipboard.writeText(walkupPhone);
                                 showAlert(`Copied ${walkupPhone}.`, "info");
                               }}
-                              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
                             >
                               <Copy size={12} aria-hidden="true" />
                               <span>Copy phone</span>
@@ -972,7 +987,7 @@ const Inner: React.FC<{
                                 void navigator.clipboard.writeText(p.email);
                                 showAlert(`Copied ${p.email}.`, "info");
                               }}
-                              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
                             >
                               <Copy size={12} aria-hidden="true" />
                               <span>Copy email</span>
@@ -980,7 +995,7 @@ const Inner: React.FC<{
                             <button
                               type="button"
                               onClick={() => void handleResendMagicLink(p.email)}
-                              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
                               title="Re-send a magic-link sign-in email to this user"
                             >
                               <Send size={12} aria-hidden="true" />
@@ -988,10 +1003,11 @@ const Inner: React.FC<{
                             </button>
                           </>
                         )}
+                        </div>
                         <button
                           type="button"
                           onClick={() => setRemoving(p)}
-                          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer ml-auto"
+                          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
                           style={{
                             color: "var(--spark-danger-ink, var(--spark-orange))",
                           }}
@@ -1123,7 +1139,21 @@ const Inner: React.FC<{
                         className="px-4 py-10 text-center text-sm"
                         style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
                       >
-                        No people match.
+                        <div className="space-y-2.5">
+                          <p className="m-0">No people match.</p>
+                          {(search.trim() || roleFilter !== "all") && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSearch("");
+                                setRoleFilter("all");
+                              }}
+                              className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold cursor-pointer"
+                            >
+                              Reset filters
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   )}
@@ -1742,34 +1772,31 @@ export default function SparkPeople() {
             </div>
           }
         />
-        <Suspense
-          fallback={
-            <div className="space-y-6">
-              <PeopleTabsSwitcher
-                activeTab={activeTab === "leaderboard" ? "people" : activeTab}
-                onChangeTab={handleChangeTab}
-                showCompliance
-                onOpenCompliance={() => handleChangeTab("compliance")}
-                showLeaderboard={isStaff}
-                leaderboardActive={activeTab === "leaderboard"}
-                onSelectLeaderboard={() => handleChangeTab("leaderboard")}
-                renderLeaderboardTab={renderUnifiedLeaderboardTab}
-              />
-              <div
-                className="spark-card p-8 text-center text-sm"
-                style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
-              >
-                Loading roster…
+        <ErrorBoundary key={`people-${activeTab}`}>
+          <Suspense
+            fallback={
+              <div className="space-y-6">
+                <PeopleTabsSwitcher
+                  activeTab={activeTab === "leaderboard" ? "people" : activeTab}
+                  onChangeTab={handleChangeTab}
+                  showCompliance
+                  onOpenCompliance={() => handleChangeTab("compliance")}
+                  showLeaderboard={isStaff}
+                  leaderboardActive={activeTab === "leaderboard"}
+                  onSelectLeaderboard={() => handleChangeTab("leaderboard")}
+                  renderLeaderboardTab={renderUnifiedLeaderboardTab}
+                />
+                <PanelSkeleton label="Loading roster" />
               </div>
-            </div>
-          }
-        >
-          <Inner
-            activeTab={activeTab}
-            isStaff={isStaff}
-            onChangeTab={handleChangeTab}
-          />
-        </Suspense>
+            }
+          >
+            <Inner
+              activeTab={activeTab}
+              isStaff={isStaff}
+              onChangeTab={handleChangeTab}
+            />
+          </Suspense>
+        </ErrorBoundary>
       </div>
       {inviteOpen && (
         <Suspense fallback={null}>

@@ -81,7 +81,27 @@ const Inner: React.FC = () => {
       <SparkPageHeader
         eyebrow="Payroll · Hours"
         title="Ambassador payroll"
-        support="Brand Ambassador payouts run through Wingspan. Spark reflects recent pay cycles — open Payments for individual disbursements."
+        support={
+          <>
+            Brand Ambassador payouts run through Wingspan. Spark reflects recent pay cycles — open{" "}
+            <Link
+              to="/payments"
+              className="font-medium underline underline-offset-2"
+              style={{ color: "var(--spark-sky, var(--spark-text))" }}
+            >
+              Payments
+            </Link>{" "}
+            for individual disbursements or{" "}
+            <Link
+              to="/timesheet"
+              className="font-medium underline underline-offset-2"
+              style={{ color: "var(--spark-sky, var(--spark-text))" }}
+            >
+              Timesheet
+            </Link>{" "}
+            for shift hours.
+          </>
+        }
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Link
