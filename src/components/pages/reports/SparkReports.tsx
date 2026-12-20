@@ -1051,36 +1051,41 @@ const SummaryItem: React.FC<{
   className = "",
   style,
 }) => (
-  <div className={`min-w-0 ${className}`.trim()} style={style}>
-    <div className="flex items-center justify-between gap-2 min-h-[20px] flex-nowrap">
-      <dt className="text-xs font-medium leading-none text-spark-secondary truncate">
-        {label}
-      </dt>
-      {explainSlot ? (
-        <span className="inline-flex items-center shrink-0 whitespace-nowrap print:hidden">
-          {explainSlot}
-        </span>
-      ) : infoTip ? (
-        <span className="inline-flex items-center shrink-0 print:hidden">
-          <SparkInfoTip
-            note={infoTip}
-            label={`How ${label.toLowerCase()} is calculated`}
-          />
-        </span>
-      ) : null}
-    </div>
+  <div
+    className={`min-w-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 ${className}`.trim()}
+    style={style}
+  >
+    <dt className="col-start-1 row-start-1 text-xs font-medium leading-none text-spark-secondary truncate min-h-[20px] flex items-center">
+      {label}
+    </dt>
     <dd
       className={
         tier === "headline"
-          ? "display tab-num m-0 mt-1.5 text-2xl sm:text-3xl font-semibold truncate leading-none text-spark-text tracking-[-0.03em]"
-          : "display tab-num m-0 mt-1.5 text-xl sm:text-2xl font-semibold truncate leading-none text-spark-text tracking-[-0.03em]"
+          ? "col-span-2 row-start-2 display tab-num m-0 mt-1.5 text-2xl sm:text-3xl font-semibold truncate leading-none text-spark-text tracking-[-0.03em]"
+          : "col-span-2 row-start-2 display tab-num m-0 mt-1.5 text-xl sm:text-2xl font-semibold truncate leading-none text-spark-text tracking-[-0.03em]"
       }
     >
       {figure}
     </dd>
-    <DeltaPill badge={delta ?? null} />
+    {explainSlot ? (
+      <span className="col-start-2 row-start-1 inline-flex items-center shrink-0 whitespace-nowrap min-h-[20px] print:hidden">
+        {explainSlot}
+      </span>
+    ) : infoTip ? (
+      <span className="col-start-2 row-start-1 inline-flex items-center shrink-0 min-h-[20px] print:hidden">
+        <SparkInfoTip
+          note={infoTip}
+          label={`How ${label.toLowerCase()} is calculated`}
+        />
+      </span>
+    ) : null}
+    {delta ? (
+      <div className="col-span-2">
+        <DeltaPill badge={delta} />
+      </div>
+    ) : null}
     {note ? (
-      <dd className="m-0 mt-1.5 text-xs tab-num leading-snug text-spark-meta">
+      <dd className="col-span-2 m-0 mt-1.5 text-xs tab-num leading-snug text-spark-meta">
         {note}
       </dd>
     ) : null}
